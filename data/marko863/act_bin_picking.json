@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "RWE Americas, LLC",
-      "url": "https://www.rwe.com/der-konzern/rwe-americas/",
-      "snippet": "RWE Americas, eine Tochtergesellschaft des RWE-Konzerns, ist ein führendes Unternehmen im Bereich der Erneuerbaren Energien …"
-    },
-    {
-      "title": "marko863 (Marko Ivkovic) - Hugging Face",
-      "url": "https://huggingface.co/marko863",
-      "snippet": "Recent Activity updated a modelabout 5 hours ago marko863/act_cube_in_box published a modelabout 5 hours ago marko863/act_cube_in_box updated a dataset27 days ago marko863/cube_in_box View all activity"
-    },
-    {
-      "title": "Contacts | RWE in the Americas",
-      "url": "https://americas.rwe.com/contacts/",
-      "snippet": "RWE is a full–service provider of operations, maintenance and asset management services in the American Market. You need a …"
-    },
-    {
-      "title": "marko863 (Marko Ivkovic) - Hugging Face",
-      "url": "https://huggingface.co/marko863/models",
-      "snippet": "marko863's models1 Sort: Recently updated marko863/act_cube_in_box Robotics • 51.7M•Updated about 14 hours ago"
-    },
-    {
-      "title": "RWE in the Americas",
-      "url": "https://americas.rwe.com/",
-      "snippet": "RWE Americas, a subsidiary of RWE, is a US-based energy company that is helping to meet the growing demand for energy across …"
-    }
-  ]
+  "sources": []
 }

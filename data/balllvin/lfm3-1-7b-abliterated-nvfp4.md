@@ -2,87 +2,86 @@
 
 ## Resumen
 
-LFM3-1.7B-Abliterated-NVFP4 es una cuantización en formato NVFP4 (4 bits, con capa de 8 bits según los tags del repositorio) del modelo orcarouter/LFM3-1.7B-abliterated, publicada por el usuario balllvin en Hugging Face. El modelo base pertenece a la familia LFM3 (Liquid Foundation Models, tercera generación) de Liquid AI, de la que hereda la arquitectura y el tokenizador; la variante "abliterated" implica que se ha aplicado una técnica de eliminación de la dirección de rechazo en el espacio de activaciones para reducir las negativas del modelo ante peticiones sensibles.
+LFM3-1.7B-Abliterated-NVFP4 es una cuantización de 4 bits en formato NVFP4 del modelo orcarouter/LFM3-1.7B-abliterated, publicada por el usuario balllvin en Hugging Face. El modelo subyacente pertenece a la familia LFM3 (Liquid Foundation Models, tercera generación) de 1.728.801.536 parámetros y está orientado a generación de texto conversacional en inglés. La variante "abliterated" implica que se han eliminado o atenuado las capas de rechazo del modelo original mediante técnicas de abliteración, lo que modifica su comportamiento ante peticiones que el modelo base rechazaría.
 
-Se trata de un modelo de generación de texto de 1.728.801.536 parámetros (aproximadamente 1,7 mil millones), concebido para inferencia eficiente en hardware moderno con soporte de FP4 nativo (GPU Blackwell de NVIDIA y pipelines basados en TensorRT Model Optimizer / modelopt). El repositorio incluye código personalizado (`custom_code`) y pesos en safetensors, y está pensado para cargarse con la librería transformers.
+La relevancia de esta ficha radica en dos factores. Por un lado, el formato NVFP4 es una cuantización de punto flotante de 4 bits con bloque de escala, pensada para aprovechar las unidades de tensor de las GPU Blackwell de NVIDIA mediante la librería NVIDIA ModelOpt; el tag `modelopt` y el tag `8-bit` en el repo sugieren un pipeline de cuantización mixto. Por otro lado, el modelo está publicado con acceso restringido (gated) y licencia LFM1.0, lo que condiciona su uso comercial y su distribución.
 
-La relevancia de esta ficha es doble: por un lado, documenta una cuantización de muy baja precisión (4 bits NVFP4) de un modelo pequeño, lo que interesa a quien busque minimizar huella de VRAM; por otro, advierte de que se trata de un derivado "abliterated" con acceso restringido (gated) y licencia `lfm1.0`, lo que condiciona su uso comercial. El modelo solo declara soporte de inglés.
+Se trata de un modelo pequeño (1,7 mil millones de parámetros) con ventana de contexto no especificada en la información disponible, pensado para despliegues con requisitos de memoria reducidos. El repo ocupa 1,8 GB, coherente con pesos de 4 bits más metadatos de cuantización. No se han publicado resultados de benchmarks ni detalles del dataset de entrenamiento en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia LFM3; el repositorio no detalla la arquitectura interna) |
+| Arquitectura | Transformer (familia LFM3; detalles internos no disponibles) |
 | Parametros totales | 1.728.801.536 |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits) con componentes de 8 bits según tags; formato modelopt |
-| Idiomas soportados | en (inglés) |
-| Licencia | lfm1.0 (etiquetada como `license:other` en los tags) |
-| Formato de pesos | safetensors (con `custom_code` y configuración modelopt) |
+| Tipos de cuantizacion | NVFP4 (4 bits, float con bloque de escala); el repo incluye tag `8-bit` y `modelopt`, lo que sugiere componentes auxiliares en 8 bits |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | LFM1.0 (etiquetada como `license:other` en Hugging Face) |
+| Formato de pesos | safetensors (con `custom_code` y `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no proporciona detalles sobre la arquitectura interna del modelo base LFM3-1.7B más allá de la etiqueta de familia (`lfm3`) y del pipeline de generación de texto. No se especifican el número de capas, la dimensión oculta, el mecanismo de atención ni si emplea componentes híbridos (SSM/atención) propios de la familia LFM. Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del corpus ni si hubo fases de RLHF o DPO.
+La información disponible no detalla la arquitectura interna del modelo base LFM3 más allá de su pertenencia a la familia Liquid Foundation Models y su naturaleza de transformer para generación de texto. El modelo base es orcarouter/LFM3-1.7B-abliterated, que a su vez deriva de un LFM3 de 1,7 mil millones de parámetros. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO.
 
-Lo que sí consta es el proceso de esta publicación concreta: una cuantización a NVFP4 realizada con las herramientas de NVIDIA (tag `modelopt`), que reduce los pesos a 4 bits con escalas de bloque en FP8/FP4 y conserva algunas capas en 8 bits (tags `4-bit` y `8-bit`). Sobre el modelo base, la variante "abliterated" implica una modificación post-entrenamiento orientada a suprimir la dirección de rechazo, práctica habitual en la comunidad para obtener modelos más permisivos; no se detalla la metodología exacta empleada por el autor del modelo base (orcarouter).
+La innovación técnica destacable de esta publicación concreta es la cuantización NVFP4 mediante NVIDIA ModelOpt. NVFP4 es un formato de 4 bits con exponente compartido por bloque (típicamente bloques de 16 valores) y una escala FP8 por bloque, diseñado para mantener precisión numérica aceptable en modelos pequeños mientras se aprovechan las instrucciones nativas de las GPU Blackwell. El proceso de abliteración del modelo base, por su parte, consiste en identificar y neutralizar direcciones de activación asociadas al rechazo, lo que altera el comportamiento del modelo sin reentrenamiento completo; no se documentan en la información disponible los detalles concretos del método aplicado.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con formato de chat (tag `conversational`).
-- Razonamiento y respuesta multi-turno, limitado por el contexto no documentado.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), pensada para despliegue como API.
-- Carga mediante `transformers` con código personalizado (`custom_code`), lo que exige `trust_remote_code=True`.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo "thinking".
-- Capacidades multilingües: solo inglés declarado; no se garantiza calidad en otros idiomas.
-- Al ser "abliterated", se espera una menor tasa de rechazos ante peticiones sensibles, aunque este comportamiento no está cuantificado en la información disponible.
+- Generación de texto conversacional en inglés, orientada a diálogo multi-turno.
+- Comportamiento "abliterated": el modelo base ha atenuado sus mecanismos de rechazo, por lo que responde a peticiones que el LFM3 original declinaría.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el tag de idioma del repo.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse en Inference Endpoints de Hugging Face.
 
 ## Casos de uso
 
-- Despliegue en GPU Blackwell con FP4 nativo: el formato NVFP4 está diseñado para aprovechar los tensor cores de FP4 de las GPU de NVIDIA de última generación, lo que permite servir el modelo con menor huella de VRAM y mayor throughput que una cuantización de 8 o 16 bits.
-- Prototipado de asistentes conversacionales en inglés: al ser un modelo de 1,7 B parámetros, encaja en entornos de desarrollo con recursos limitados para iterar sobre prompts y flujos de chat.
-- Investigación sobre cuantización extrema: útil para estudiar la degradación de calidad al pasar de pesos completos a NVFP4 en un modelo pequeño, comparando con el modelo base sin cuantizar.
-- Evaluación de técnicas de abliteration: permite analizar cómo se comporta una variante sin dirección de rechazo tras una cuantización agresiva, un escenario relevante para estudios de seguridad y alineamiento.
-- Generación de texto de bajo coste en pipelines por lotes: tareas de resumen, clasificación o reescritura en inglés donde el coste por token prima sobre la calidad máxima.
-- Integración en servicios compatibles con endpoints: el tag `endpoints_compatible` sugiere su uso en infraestructuras de inferencia que aceptan el formato de pesos modelopt, aunque la disponibilidad real depende del proveedor.
+- Despliegue en GPU Blackwell con memoria limitada: la cuantización NVFP4 reduce el peso del modelo a aproximadamente 0,9 GB de pesos, lo que permite servirlo en una sola GPU con instrucciones nativas de 4 bits y maximizar el throughput en tarjetas como RTX 5090 o B200.
+- Experimentación con modelos sin rechazo: investigadores que estudian el comportamiento de modelos abliterated pueden usar esta variante cuantizada para comparar respuestas frente al LFM3 original con un coste de memoria mínimo.
+- Prototipado de asistentes conversacionales en inglés: con 1,7 mil millones de parámetros y pesos de 4 bits, el modelo cabe en entornos de desarrollo modestos y permite iterar rápidamente sobre prompts y flujos de diálogo.
+- Evaluación de pipelines de cuantización ModelOpt: sirve como caso de estudio para validar la pérdida de calidad de NVFP4 frente a FP16/BF16 en un modelo pequeño, comparando salidas generadas.
+- Generación de texto en lote con restricciones de VRAM: para tareas de generación masiva en inglés donde el coste por token importa, el formato de 4 bits reduce el ancho de banda de memoria y aumenta la cantidad de peticiones concurrentes por GPU.
+- Investigación sobre seguridad y alineación: el contraste entre el modelo base y su versión abliterated permite analizar qué tipos de contenido se ven afectados por la eliminación de capas de rechazo, siempre dentro de los términos de la licencia LFM1.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1,73 B parámetros en NVFP4 (4 bits), los pesos ocupan aproximadamente 0,9 GB; el repositorio pesa 1,8 GB, lo que incluye posibles capas de 8 bits y metadatos. Sumando activaciones y caché KV, se estima un consumo de 1,5-3 GB según longitud de contexto (estimación, no dato oficial).
-- GPU recomendadas: GPU NVIDIA Blackwell (serie RTX 50, B200, GB200) para aprovechar FP4 de forma nativa; en arquitecturas anteriores (Hopper, Ada) el soporte de NVFP4 depende del runtime y puede requerir de-cuantización o kernels específicos.
-- Cabe en GPU de consumo con al menos 4-8 GB de VRAM si el runtime soporta NVFP4; en su defecto, puede requerir conversión a otro formato.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`; el ecosistema modelopt/TensorRT-LLM es el camino natural para NVFP4. No se documenta soporte directo en vLLM, llama.cpp, Ollama o TGI para este formato concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1 GB solo para pesos en NVFP4; con caché KV y overhead del runtime, entre 2 y 4 GB según longitud de contexto y lote.
+- GPU recomendadas: NVIDIA Blackwell (B200, RTX 5090, RTX 5080) para aprovechar las instrucciones nativas NVFP4; en arquitecturas anteriores (Ampere, Hopper) el formato requiere emulación o dequantización a FP16/BF16, con menor ventaja.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4 GB de VRAM si se dequantiza; para NVFP4 nativo se requiere Blackwell.
+- Opciones de despliegue: transformers con `custom_code` y ModelOpt; vLLM y TensorRT-LLM son candidatos habituales para NVFP4, aunque su compatibilidad con este repo concreto no está confirmada en la información disponible; llama.cpp y Ollama no soportan NVFP4 de forma nativa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| balllvin/LFM3-1.7B-Abliterated-NVFP4 | 1,73 B | no disponible | NVFP4 (4 bits) | lfm1.0 (gated) | Hugging Face, acceso restringido |
-| orcarouter/LFM3-1.7B-abliterated | ~1,7 B | no disponible | pesos originales (presumiblemente BF16/FP16) | lfm1.0 | Hugging Face |
-| LFM3-1.7B (modelo original de Liquid AI) | ~1,7 B | no disponible | BF16/FP16 | lfm1.0 | Hugging Face |
+| LFM3-1.7B-Abliterated-NVFP4 (este) | 1,73 B | no disponible | NVFP4 | LFM1.0 | Gated en HF |
+| orcarouter/LFM3-1.7B-abliterated | 1,73 B | no disponible | original (BF16/FP16 presumiblemente) | no disponible | HF |
+| LFM3-1.7B (original) | 1,73 B | no disponible | original | LFM1.0 | HF |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada. Como alternativas de tamaño similar en el ecosistema open source podrían citarse Qwen2.5-1.5B o Llama-3.2-1B, pero no se han aportado métricas que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia `lfm1.0`: impone condiciones específicas de uso; conviene revisar los términos antes de cualquier despliegue comercial, ya que no es una licencia permisiva estándar (Apache 2.0 o MIT).
-- Modelo "abliterated": la supresión de la dirección de rechazo puede aumentar la probabilidad de generar contenido dañino, ofensivo o inseguro; no debe usarse en producción orientada a usuarios sin filtros adicionales.
-- Solo inglés declarado: el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea deficiente.
-- Cuantización NVFP4: la pérdida de precisión puede degradar la coherencia y el razonamiento respecto al modelo base; no hay evaluaciones publicadas que cuantifiquen esta degradación.
-- Riesgo de alucinación: inherente a modelos de 1,7 B parámetros, especialmente en tareas de conocimiento factual.
-- Requiere `trust_remote_code=True` por el código personalizado, lo que implica ejecutar código del repositorio; auditar antes de usar en entornos sensibles.
-- Soporte limitado de runtimes: NVFP4 no está universalmente soportado; la portabilidad a vLLM, llama.cpp u Ollama no está documentada.
-- Sesgos: no documentados; los modelos pequeños entrenados mayoritariamente en inglés tienden a reflejar sesgos culturales y lingüísticos de ese corpus.
+- El modelo base está abliterated: se han atenuado sus mecanismos de rechazo, lo que aumenta el riesgo de generar contenido dañino, sesgado o inexacto sin advertencia. No es apto para producción orientada al usuario final sin filtros adicionales.
+- Riesgo de alucinación elevado por su tamaño reducido (1,7 B) y por la cuantización agresiva a 4 bits, que puede degradar la coherencia en comparación con el modelo en precisión completa.
+- Solo soporta inglés según los metadatos; no hay evidencia de capacidades multilingües.
+- La licencia LFM1.0 impone condiciones específicas de uso comercial; es necesario revisar el texto completo antes de desplegar el modelo en productos.
+- El acceso es restringido (gated): hay que aceptar las condiciones en Hugging Face para descargar los pesos.
+- El formato NVFP4 requiere hardware Blackwell para aprovechar sus ventajas; en otras GPU el rendimiento puede ser inferior al de una cuantización GGUF o GPTQ equivalente.
+- No se documentan el contexto máximo, la composición del dataset ni los resultados de evaluación, lo que dificulta estimar su calidad real frente a alternativas.
+- La autoría corresponde a un usuario individual (balllvin) sobre un modelo base de terceros (orcarouter); no hay garantías de mantenimiento ni soporte.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-NVFP4
+- Hugging Face: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-NVFP4
 - Modelo base: https://huggingface.co/orcarouter/LFM3-1.7B-abliterated
-- Familia LFM3 de Liquid AI: no disponible en la información proporcionada
-- Documentación de NVIDIA TensorRT Model Optimizer (modelopt): no disponible en la información proporcionada
+- NVIDIA ModelOpt (librería de cuantización referenciada por el tag `modelopt`): https://github.com/NVIDIA/TensorRT-Model-Optimizer
+- Documentación de NVFP4 en ModelOpt: https://nvidia.github.io/TensorRT-Model-Optimizer/

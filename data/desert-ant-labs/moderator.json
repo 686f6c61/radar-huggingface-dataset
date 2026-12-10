@@ -5,7 +5,7 @@
   "author": "desert-ant-labs",
   "url": "https://huggingface.co/desert-ant-labs/moderator",
   "created_at": "2026-07-03T11:56:18.000Z",
-  "updated_at": "2026-12-03T14:17:33.000Z",
+  "updated_at": "2026-12-09T18:11:31.000Z",
   "license": "desert-ant-labs-source-available",
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
@@ -25,7 +25,7 @@
     "not-for-all-audiences"
   ],
   "likes": 10,
-  "downloads_30d": 1523,
+  "downloads_30d": 1590,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

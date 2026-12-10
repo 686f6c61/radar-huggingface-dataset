@@ -2,52 +2,50 @@
 
 ## Resumen
 
-`HirCoir/piper-checkpoint-es-mx-astra` es un repositorio publicado por el usuario HirCoir en Hugging Face. Por la convención de nombres empleada (`piper-checkpoint-es-mx-...`) y por los repositorios hermanos del mismo autor (`piper-voice-es_MX-Cortana-CE-Legacy`, `piper-checkpoint-es-mx-elena`, `piper-checkpoint-es-mx-sorahv2`), todo apunta a que se trata de un checkpoint de entrenamiento para una voz de síntesis de voz (TTS) del sistema Piper, orientada a español de México y con nombre de voz "astra". Esta interpretación es una inferencia a partir del nombre y del contexto del autor, no un dato declarado en la model card, ya que la información proporcionada no incluye pipeline, licencia ni idiomas.
+Piper-checkpoint-es-mx-astra es un checkpoint de síntesis de voz (text-to-speech) publicado por el usuario HirCoir en Hugging Face bajo el pipeline `text-to-audio`. Por el nombre se deduce que se trata de un modelo de la familia Piper, un sistema TTS neuronal ligero y orientado a inferencia en tiempo real, con un checkpoint orientado a la variante de castellano de México ("es-mx") y una voz identificada como "astra". El repositorio tiene un tamaño de 152,3 GB, lo que sugiere que contiene pesos en múltiples formatos o checkpoints intermedios de entrenamiento más que un único modelo de inferencia.
 
-El repositorio ocupa 19,2 GB, un tamaño compatible con un checkpoint de entrenamiento (pesos más estados del optimizador) y no con un modelo Piper exportado a ONNX para inferencia, que suele ser de decenas de megabytes. El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargarlo. Fue creado el 23 de octubre de 2026 y actualizado el 24 de octubre de 2026, con 1 descarga y 0 likes en el momento de la consulta.
+La relevancia de este artefacto es limitada y muy específica: no se trata de un modelo publicado con model card técnica, benchmarks ni documentación de entrenamiento, sino de un checkpoint alojado en un repositorio con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face. La información pública disponible es mínima: no consta licencia, no constan idiomas declarados y no hay resultados de evaluación. Cualquier uso en producción exige verificar manualmente el contenido del repositorio tras obtener acceso.
 
-La relevancia de esta ficha es limitada por la escasez de metadatos publicados: no hay model card con arquitectura, datos de entrenamiento, benchmarks ni licencia. Se recomienda tratar cualquier uso en producción con cautela hasta que el autor publique documentación o hasta verificar el contenido real del repositorio.
+Por todo ello, esta ficha describe lo que puede afirmarse con rigor a partir de los metadatos y del conocimiento de la familia Piper, y marca explícitamente como "no disponible" todo aquello que no está documentado. No debe interpretarse como una evaluación de calidad del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. Por el nombre se infiere Piper TTS (familia VITS), sin confirmar en la informacion proporcionada |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no consta como modelo MoE) |
-| Longitud de contexto | No disponible (no aplica a un modelo de sintesis de voz) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible. El nombre sugiere es-MX (espanol de Mexico), sin confirmar |
-| Licencia | No disponible (acceso restringido/gated; requiere aceptar condiciones) |
-| Formato de pesos | No disponible. Por el termino "checkpoint" se infiere un fichero de entrenamiento (posible `.ckpt` de PyTorch Lightning), sin confirmar |
+| Arquitectura | Piper (TTS neuronal; arquitectura concreta del checkpoint no disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (el nombre sugiere es-MX) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (repo de 152,3 GB; probablemente múltiples artefactos) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publicada sobre la arquitectura, el numero de parametros, el volumen de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineacion (RLHF, DPO u otras). El nombre del repositorio incluye el termino "checkpoint", lo que sugiere un estado intermedio o final de entrenamiento mas que un artefacto de inferencia listo para desplegar.
+No se ha publicado información sobre la arquitectura concreta de este checkpoint. La familia Piper emplea habitualmente modelos TTS neuronales de tipo VITS (end-to-end, con encoder de texto, decoder acústico y vocoder integrados) entrenados con datos de voz y sus transcripciones, y exportados a ONNX para inferencia ligera en CPU. El nombre del repositorio sugiere una variante para castellano de México, pero no hay confirmación documental.
 
-Por analogia con la familia Piper, cabria esperar una arquitectura de sintesis de voz extremo a extremo basada en VITS (inferencia variacional con entrenamiento adversarial), con un codificador de texto, un predictor de duracion, un flujo normalizador y un decodificador HiFi-GAN. No obstante, esta descripcion es una inferencia a partir del ecosistema Piper y no un dato confirmado en la informacion disponible para este repositorio concreto.
+Tampoco hay datos sobre el corpus de entrenamiento: número de horas de audio, hablantes, calidad de las grabaciones, composición del dataset ni si se aplicaron técnicas de alineamiento forzado o ajuste fino. El tamaño del repositorio (152,3 GB) es anómalo para un modelo Piper típico, que suele ocupar decenas o centenares de megabytes en ONNX; esto apunta a que el repositorio contiene checkpoints de entrenamiento, logs u otros artefactos además de los pesos de inferencia. No se dispone de información sobre innovaciones técnicas ni sobre el proceso de entrenamiento.
 
 ## Capacidades
 
-- No se documentan capacidades en la informacion proporcionada.
-- Por la convencion de nombres y los repos hermanos del autor, se infiere sintesis de voz en espanol de Mexico con una voz identificada como "astra"; no confirmado.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue mas alla del posible es-MX inferido.
-- No consta vision, audio de entrada ni otras capacidades multimodales.
-- No consta modo "thinking" ni capacidades especiales de generacion de texto.
+- Síntesis de voz a partir de texto (text-to-audio), presumiblemente con salida en formato de audio.
+- Voz con identidad "astra", según el nombre del checkpoint.
+- Orientación presumible a castellano de México (es-MX), no confirmada por metadatos.
+- No consta soporte de control de estilo, emoción, velocidad o prosodia más allá de lo que ofrezca la implementación Piper subyacente.
+- No consta soporte de clonación de voz, multihablante ni zero-shot voice cloning.
+- No consta soporte de tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-Los siguientes casos son condicionales a que el repositorio contenga efectivamente un checkpoint Piper para TTS en espanol de Mexico, extremo no confirmado por la informacion disponible.
-
-- Sintesis de voz para lectura de articulos o audiolibros en espanol de Mexico: se usaria el modelo exportado a ONNX desde el checkpoint para generar locuciones largas, aprovechando la naturaleza local de Piper y su bajo coste por caracter.
-- Accesibilidad para personas con discapacidad visual: integracion en lectores de pantalla o herramientas de lectura de documentos que requieran una voz en espanol de Mexico con latencia baja y funcionamiento sin conexion.
-- Sistemas de respuesta interactiva de voz (IVR) telefonia: generacion dinamica de prompts y mensajes en espanol de Mexico, donde el coste por inferencia es un factor critico y Piper esta disenado para entornos con CPU.
-- Asistentes de voz embebidos en dispositivos de bajo consumo (Raspberry Pi, moviles, electrodomesticos): el modelo exportado permitiria sintesis local sin dependencia de la nube.
-- Doblaje y locucion automatizada de contenido corto (videos, anuncios, tutoriales): generacion rapida de pistas de audio en espanol de Mexico a partir de guiones de texto.
-- Educacion y e-learning: locucion de materiales didacticos y ejercicios de pronunciacion para aprendices de espanol de Mexico.
-- Prototipado de interfaces conversacionales: sustitucion de voces comerciales en fases de prueba con una voz autoalojada, siempre que se resuelva la cuestion de licencia.
+- Lectura de artículos y documentos: el modelo puede convertir texto en audio para aplicaciones de accesibilidad o consumo de contenido, siempre que se verifique tras obtener acceso que la voz y el idioma son los adecuados.
+- Audiolibros y pódcast automatizados: generación de narración en castellano de México para contenido editorial, previa validación de calidad y de la licencia del checkpoint.
+- Asistentes de voz embebidos: la familia Piper está diseñada para inferencia ligera, por lo que encaja en dispositivos con recursos limitados si el checkpoint exportado es ONNX y su tamaño es reducido.
+- Sistemas de megafonía y avisos automatizados: anuncios de transporte, comercios o espacios públicos en los que se requiere una voz sintética consistente en español de México.
+- Prototipado de interfaces conversacionales: integración en demos de asistentes o chatbots para evaluar la naturalidad de la voz antes de comprometerse con un proveedor comercial.
+- Generación de contenido educativo: narración de materiales didácticos o cursos en línea en español de México, con revisión humana de la pronunciación.
+- Investigación en TTS: uso como punto de partida o referencia en experimentos de síntesis de voz en español, siempre que la licencia lo permita (actualmente no disponible).
 
 ## Benchmarks y rendimiento
 
@@ -55,44 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 19,2 GB, por lo que cargar el checkpoint en un entorno de entrenamiento o exportacion requiere al menos ~20 GB de RAM o VRAM; esta cifra es una estimacion a partir del tamano del repositorio, no un dato del autor.
-- No se dispone de informacion sobre VRAM necesaria para inferencia, ya que se desconoce si el repositorio contiene un modelo exportado listo para usar.
-- En caso de exportarse a ONNX (patron habitual de Piper), la inferencia suele ejecutarse en CPU; no se dispone del dato concreto para este repositorio.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible (depende del formato final del artefacto).
-- Opciones de despliegue: no disponible. Si se confirma que es Piper, las vias habituales serian `piper` (binario o `piper-tts` en Python) y `onnxruntime`; no confirmado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. Si el checkpoint se exporta a ONNX y sigue el patrón habitual de Piper, la inferencia puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no disponible. Para TTS ligero de la familia Piper no suele ser necesaria GPU; para entrenamiento o ajuste fino se requeriría hardware que no está documentado.
+- Cabe en GPU de consumo: presumiblemente sí en el caso de un modelo Piper exportado a ONNX, pero no puede confirmarse sin inspeccionar el repositorio.
+- Opciones de despliegue: presumiblemente Piper (binario oficial o librería Python) y ONNX Runtime; no consta compatibilidad con vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-Se comparan los repositorios de la misma familia y autor encontrados en la busqueda web. Los datos de rendimiento no estan disponibles para ninguno de ellos.
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HirCoir/piper-checkpoint-es-mx-astra | TTS Piper (presunto) | no disponible (presunto es-MX) | no disponible | Gated en Hugging Face |
+| Piper voces es_ES / es_MX oficiales (rhasspy/piper-voices) | TTS Piper | Español (España y México) | MIT (según repositorio oficial) | Pública |
+| Coqui TTS (modelos multilingües) | TTS neuronal | Varios, incluido español | MPL-2.0 (según proyecto) | Pública |
+| Modelos TTS comerciales (p. ej. APIs de nube) | TTS neuronal propietario | Amplio | Propietaria | Comercial |
 
-| Modelo | Autor | Tipo inferido | Tamano | Licencia | Estado |
-|---|---|---|---|---|---|
-| HirCoir/piper-checkpoint-es-mx-astra | HirCoir | Checkpoint Piper TTS (inferido) | 19,2 GB | No disponible | Gated |
-| HirCoir/piper-checkpoint-es-mx-sorahv2 | HirCoir | Checkpoint Piper TTS (inferido) | No disponible | No disponible | No disponible |
-| HirCoir/piper-checkpoint-es-mx-elena | HirCoir | Checkpoint Piper TTS (inferido) | No disponible | No disponible | No disponible |
-| HirCoir/piper-voice-es_MX-Cortana-CE-Legacy | HirCoir | Text-to-Speech (etiqueta HF) | No disponible | No disponible | No disponible |
-| HirCoir/piper-checkpoint-es-mx-cortana-ce-legacy | HirCoir | Checkpoint Piper TTS (inferido) | No disponible | No disponible | No disponible |
-
-No se han localizado comparativas con modelos Piper de otros autores en la informacion proporcionada.
+La comparación se limita a categoría y disponibilidad porque no hay datos de parámetros, contexto ni rendimiento de este checkpoint. Las licencias de los modelos alternativos se indican según el conocimiento general de dichos proyectos y deben verificarse en sus repositorios oficiales.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; el autor no publica informacion sobre el dataset ni sobre sesgos de la voz entrenada.
-- Riesgo de alucinacion: no aplica de forma directa a un modelo de TTS, pero un checkpoint mal entrenado puede producir pronunciaciones incorrectas, artefactos o inestabilidad en la prosodia.
-- Limitaciones de contexto o idioma: la informacion publicada no declara idiomas; el nombre sugiere es-MX, lo que implicaria un rendimiento limitado fuera del espanol de Mexico.
-- Restricciones de licencia: la licencia no esta declarada y el acceso es gated; el uso comercial no esta garantizado y requiere verificar las condiciones que impone el autor en Hugging Face.
-- El repositorio contiene presumiblemente un checkpoint de entrenamiento y no un modelo de inferencia listo para produccion, lo que obliga a un proceso de exportacion y validacion previo.
-- Con 1 descarga y 0 likes, no existe validacion por parte de la comunidad; se desconoce la calidad real de la voz "astra".
-- El autor es un particular sin documentacion tecnica publicada en el repositorio, lo que dificulta la reproducibilidad.
-- La fecha de creacion (23 de octubre de 2026) debe contrastarse, ya que puede deberse a metadatos del repositorio y no a una fecha real de publicacion.
+- Ausencia total de model card: no hay información sobre datos de entrenamiento, arquitectura exacta, licencia ni idiomas, lo que impide una evaluación rigurosa.
+- Licencia no disponible: no puede asumirse uso comercial; es imprescindible contactar con el autor o revisar las condiciones del acceso restringido antes de cualquier despliegue.
+- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que añade una dependencia operativa para su descarga y uso.
+- Tamaño del repositorio desproporcionado (152,3 GB) para un modelo Piper: probablemente incluye artefactos de entrenamiento; conviene inspeccionar el contenido antes de descargarlo.
+- Riesgo de alucinación no aplica en el sentido de un LLM, pero sí existe riesgo de pronunciación incorrecta, prosodia defectuosa o artefactos acústicos, no evaluados.
+- Sesgos de voz: al desconocerse el corpus, no puede evaluarse la representatividad de la voz ni posibles sesgos de género, acento o registro.
+- Sin benchmarks ni evaluaciones subjetivas (MOS) publicadas: la calidad de la síntesis es desconocida.
+- Sin garantías de mantenimiento: el autor es un usuario individual y la última actualización consta en noviembre de 2026, sin información sobre soporte.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HirCoir/piper-checkpoint-es-mx-astra
-- Repo hermano sorahv2: https://huggingface.co/HirCoir/piper-checkpoint-es-mx-sorahv2
-- Perfil del autor en Hugging Face: https://huggingface.co/HirCoir/models
-- Ficha externa de otro modelo del autor (elena): https://www.toolify.ai/ai-model/hircoir-piper-checkpoint-es-mx-elena
-- Perfil del autor en GitHub: https://github.com/HirCoir
-- Repo relacionado con Piper + LLM (contexto, no del autor): https://github.com/RobotKitAI/piper-astra-jev/tree/main
+- Repositorio en Hugging Face: https://huggingface.co/HirCoir/piper-checkpoint-es-mx-astra
+- Proyecto Piper (referencia de la familia): https://github.com/rhasspy/piper
+- Voces oficiales de Piper: https://huggingface.co/rhasspy/piper-voices
+- No se han encontrado en la búsqueda web papers, blogs, demos ni repositorios adicionales asociados a este checkpoint concreto.

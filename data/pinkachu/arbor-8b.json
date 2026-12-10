@@ -26,8 +26,6 @@
     "base_model:merge:ChiKoi7/Llama-3.1-8B-Lexi-Uncensored-V2-Heretic",
     "base_model:DavidAU/L3.1-Dark-Reasoning-Unholy-Hermes-R1-Uncensored-8B",
     "base_model:merge:DavidAU/L3.1-Dark-Reasoning-Unholy-Hermes-R1-Uncensored-8B",
-    "base_model:DavidAU/Llama-3.1-DeepSeek-8B-DarkIdol-Instruct-1.2-Uncensored",
-    "base_model:merge:DavidAU/Llama-3.1-DeepSeek-8B-DarkIdol-Instruct-1.2-Uncensored",
     "base_model:akjindal53244/Llama-3.1-Storm-8B",
     "base_model:merge:akjindal53244/Llama-3.1-Storm-8B",
     "base_model:c4tdr0ut/Revenant-8B",
@@ -41,7 +39,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 12,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": 8030261248,
   "parameters_human": "8.03B",

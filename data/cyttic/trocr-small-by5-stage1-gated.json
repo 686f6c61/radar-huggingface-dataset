@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Fazer o download e instalar o Google Chrome",
-      "url": "https://support.google.com/chrome/answer/95346?hl=pt-BR&co=GENIE.Platform%3DDesktop",
-      "snippet": "Você pode baixar e instalar o navegador da Web Chrome sem custos financeiros e usá-lo para navegar na Web. Conferir os …"
-    },
-    {
-      "title": "A Google Chrome letöltése és telepítése",
-      "url": "https://support.google.com/chrome/answer/95346?hl=hu&co=GENIE.Platform%3DDesktop",
-      "snippet": "A Chrome böngészőt díjmentesen letöltheti és telepítheti, majd használhatja az interneten való böngészéshez. A Chrome …"
-    },
-    {
-      "title": "A Google beállítása alapértelmezett keresőmotorként",
-      "url": "https://support.google.com/websearch/answer/464?hl=hu",
-      "snippet": "Ha minden keresés alkalmával a Google találatait szeretné látni, beállíthatja a Google-t alapértelmezett keresőmotorként. A Google …"
-    },
-    {
-      "title": "www.gogle.com - Komunitas Google Penelusuran",
-      "url": "https://support.google.com/websearch/thread/379079128/www-gogle-com?hl=id",
-      "snippet": "Oct 8, 2025 · www.gogle.com Jadikan private aktivitas perangkat akun aplikasi saya kesemua situs Detail google_images, Android"
-    },
-    {
-      "title": "Ayuda de Gmail",
-      "url": "https://support.google.com/mail/?hl=es",
-      "snippet": "Ayuda de Gmail: lee sobre cómo recuperar tu Cuenta y resolver problemas. Aprende cómo funciona Gmail, las Etiquetas, Filtros, …"
-    }
-  ]
+  "sources": []
 }

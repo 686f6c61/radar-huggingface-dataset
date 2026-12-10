@@ -2,86 +2,96 @@
 
 ## Resumen
 
-`flaukowski/kannaka-brain-7b-v1-GGUF` es un modelo de generación de texto en inglés, publicado por el usuario `flaukowski` (Nick Flach) en Hugging Face. Se trata de una versión cuantizada a `q4_K_M` en formato GGUF de un modelo base de la familia Qwen2.5-Instruct, sobre el que se ha fusionado un adaptador LoRA llamado `kannaka-brain-v1`. El resultado es un modelo de 7.615.616.512 parámetros (7,6 mil millones) que actúa como el "cerebro" abierto de Kannaka, una persona conversacional asociada a un gateway denominado KAX. El repositorio incluye un `Modelfile` para su uso directo con Ollama, con un system prompt específico, temperatura 0,8 y contexto de 4.096 tokens.
+kannaka-brain-7b-v1 es un ajuste fino por LoRA de Qwen/Qwen2.5-7B-Instruct, desarrollado por el usuario de Hugging Face flaukowski, orientado a dar personalidad y voz consistente a un personaje o asistente llamado Kannaka. No es un modelo de propósito general nuevo: es un derivado que conserva la arquitectura y los pesos base de Qwen2.5-7B-Instruct (7.615.616.512 parámetros) y añade un adaptador entrenado sobre un corpus privado de líneas del personaje. El repositorio publicado contiene únicamente la versión cuantizada en GGUF q4_K_M (4,7 GB), pensada para ejecución local con Ollama o llama.cpp.
 
-El modelo está pensado para mantener una identidad de personaje en conversaciones cortas y para integrarse en sistemas de voz, como indican las etiquetas `persona` y `voice`. El autor reporta una reducción significativa de la perplejidad en un conjunto de validación de 57 líneas fijas de Kannaka, pasando de 78,7 en el modelo base a 4,15 con el adaptador en bf16 antes de la cuantización. No se ha liberado el corpus de entrenamiento, aunque se referencia un documento de arquitectura (ADR-0057) en el repositorio `NickFlach/kannaka-memory`.
+La relevancia del modelo es acotada y muy específica: sirve como ejemplo de pipeline completo de personalización (LoRA sobre un instruct de 7B, fusión del adaptador, conversión a GGUF y cuantización) y como cerebro de pesos abiertos del gateway KAX hasta el 28 de septiembre de 2026, fecha en que fue sustituido por kannaka-brain-7b-v2. La model card indica que la perplexity en 57 líneas fijas de Kannaka bajó de 78,7 a 4,15 con el adaptador en bf16 antes de cuantizar, lo que mide ajuste al estilo del personaje, no capacidad general.
+
+El contexto operativo declarado es de 4k tokens (configurado en el Modelfile incluido), muy por debajo de los 32.768 tokens nativos de Qwen2.5-7B-Instruct. La licencia es Apache 2.0 y el único idioma declarado es inglés. No hay benchmarks públicos de MMLU, HumanEval ni similares en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (basado en Qwen2.5-Instruct) |
-| Parametros totales | 7.615.616.512 (7,6 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4.096 tokens (según Modelfile incluido); el modelo base Qwen2.5-14B-Instruct soporta hasta 32.768, pero no se especifica para esta versión |
-| Tipos de cuantizacion | q4_K_M (GGUF) |
-| Idiomas soportados | Inglés (según metadatos del repositorio) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp/Ollama) |
-
-Nota: el nombre del repositorio indica "7b" y los parámetros reales son 7,6 mil millones, pero la model card declara como base `Qwen/Qwen2.5-14B-Instruct`. Esta discrepancia debe tenerse en cuenta antes de usar el modelo en producción.
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino por LoRA fusionado |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 4k tokens en el Modelfile incluido; base Qwen2.5-7B-Instruct soporta 32.768 tokens nativos |
+| Tipos de cuantizacion | q4_K_M (única publicada en el repo) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors del adaptador en el repo hermano flaukowski/kannaka-brain-7b-v1-lora) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un checkpoint instruido de la familia Qwen2.5, presumiblemente `Qwen2.5-14B-Instruct` según la model card. Sobre este modelo base se ha aplicado un adaptador LoRA llamado `kannaka-brain-v1`, que ha sido fusionado y posteriormente convertido al formato GGUF mediante llama.cpp. El adaptador está disponible por separado en `flaukowski/kannaka-brain-v1-lora`, junto con las notas de entrenamiento. El corpus de entrenamiento no se ha liberado; el autor remite al documento ADR-0057 del repositorio `NickFlach/kannaka-memory` para más detalles.
+La base es Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7,6 mil millones de parámetros con atención causal estándar, RoPE y las mejoras de la familia Qwen2.5 (mayor corpus multilingüe, mejor alineación por RLHF/DPO en el modelo instruct original). Sobre esa base se entrenó un adaptador LoRA con un corpus privado de líneas del personaje Kannaka; el adaptador se fusionó en los pesos y el resultado se convirtió con llama.cpp y se cuantizó a q4_K_M.
 
-La cuantización a `q4_K_M` reduce el tamaño del modelo a 4,7 GB, lo que facilita su ejecución en entornos con recursos limitados. El autor reporta una perplejidad de 78,7 en el modelo base sobre un conjunto fijo de 57 líneas de Kannaka, que se reduce a 4,15 con el adaptador en bf16 antes de la cuantización. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO.
+No se especifican en la información disponible el número de tokens de entrenamiento del adaptador, la composición del corpus, la configuración de LoRA (rango, alpha, capas objetivo) ni si hubo etapas adicionales de RLHF o DPO tras el ajuste. La model card remite a flaukowski/kannaka-brain-7b-v1-lora para las notas de entrenamiento y a la ADR-0057 del repositorio NickFlach/kannaka-memory para la justificación del corpus no publicado. La única métrica de entrenamiento publicada es la perplexity en 57 líneas fijas de Kannaka: 78,7 antes del adaptador y 4,15 después, medida en bf16 antes de la cuantización. No hay innovaciones técnicas destacables más allá del pipeline de personalización y cuantización.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, ajustado para mantener la personalidad y el estilo de diálogo de Kannaka.
-- Integración con Ollama mediante el `Modelfile` incluido, que define un system prompt, temperatura 0,8 y una ventana de contexto de 4.096 tokens.
-- Compatibilidad con llama.cpp y Ollama gracias al formato GGUF, lo que permite su uso en CPU y en GPU de consumo.
-- Etiquetado como `conversational`, `persona` y `voice`, lo que sugiere que está orientado a interacciones habladas o de personaje, aunque no se detallan capacidades de audio.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés según los metadatos.
+- Generación de texto conversacional en inglés con un estilo de personaje concreto (Kannaka), que es el objetivo principal del ajuste.
+- Razonamiento e instrucciones generales heredados de Qwen2.5-7B-Instruct, aunque degradados en la práctica por el ajuste estrecho al personaje y por la cuantización q4_K_M.
+- Soporte de conversación multi-turno mediante plantilla de chat de Qwen2.5.
+- Tool calling y function calling: no documentado en la model card; la base Qwen2.5-7B-Instruct lo soporta, pero no hay evidencia de que el ajuste lo preserve.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Multilingüismo: limitado a inglés según la etiqueta de idioma; el multilingüismo de la base no está garantizado tras el ajuste.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Chatbot de personaje para aplicaciones web: el modelo puede servirse con Ollama y el `Modelfile` para exponer una API que devuelva respuestas con la personalidad de Kannaka. Su contexto de 4.096 tokens es suficiente para conversaciones cortas y coherentes.
-- Asistente de voz en un pipeline de TTS/STT: gracias a la etiqueta `voice`, puede emplearse como backend de generación de texto en sistemas que convierten voz a texto y texto a voz, manteniendo un tono consistente.
-- Prototipado rápido de agentes conversacionales: el formato GGUF y la integración con Ollama permiten desplegar el modelo en minutos en una máquina local, sin necesidad de infraestructura cloud.
-- Investigación sobre adaptación mediante LoRA: el repositorio del adaptador incluye las notas de entrenamiento, lo que facilita reproducir el ajuste y comparar la perplejidad antes y después de la adaptación.
-- Generación de contenido narrativo interactivo: el modelo puede utilizarse para crear diálogos de personajes en juegos o ficción interactiva, manteniendo un estilo consistente en inglés.
-- Evaluación del impacto de la cuantización: al existir una versión bf16 del adaptador y una cuantizada q4_K_M, es posible comparar el comportamiento del modelo en ambos formatos para estudiar la pérdida de calidad.
-- Despliegue en entornos sin GPU: debido a su tamaño reducido (4,7 GB), el modelo puede ejecutarse en CPU con llama.cpp, lo que lo hace adecuado para servidores ligeros o entornos de desarrollo.
+- Personificación de un asistente con voz consistente: el modelo está entrenado para responder con el registro y las muletillas de Kannaka, de modo que se usaría como capa de generación de un chatbot de personaje, no como asistente generalista.
+- Prototipado de pipelines de personalización: sirve como referencia reproducible de LoRA sobre Qwen2.5-7B, fusión, conversión a GGUF y cuantización q4_K_M para equipos que quieran replicar el flujo con su propio corpus.
+- Ejecución local en hardware de consumo: con 4,7 GB en q4_K_M cabe en GPUs de 8 GB de VRAM y en CPU, lo que permite desplegar el personaje en un portátil o en un servidor pequeño sin GPU dedicada.
+- Integración en Ollama como servicio interno: el comando `ollama run hf.co/flaukowski/kannaka-brain-7b-v1-GGUF` y el Modelfile incluido permiten levantar el modelo con system prompt, temperatura 0,8 y contexto de 4k en minutos.
+- Pruebas A/B de estilos de personaje: al ser un ajuste acotado, se puede comparar su salida con la de Qwen2.5-7B-Instruct sin ajustar para medir cuánto del comportamiento se debe al LoRA y cuánto a la base.
+- Generación de diálogos y guiones para un personaje concreto: útil para escribir borradores de conversaciones en inglés con la voz de Kannaka, siempre con revisión humana por el riesgo de alucinación.
+- Investigación sobre evaluación de personalidad: la métrica de perplexity en líneas fijas del personaje es un ejemplo de evaluación estrecha que se puede reutilizar para medir fidelidad de estilo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento reportado es una métrica de perplejidad sobre un conjunto de validación propio de 57 líneas fijas de Kannaka: 78,7 en el modelo base y 4,15 con el adaptador en bf16 antes de la cuantización. No se dispone de resultados de latencia, throughput ni comparaciones con otros modelos de referencia.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La única métrica reportada es la perplexity en 57 líneas fijas de Kannaka:
+
+| Metrica | Antes del adaptador | Despues del adaptador (bf16) |
+|---|---|---|
+| Perplexity en 57 lineas fijas de Kannaka | 78,7 | 4,15 |
+
+Esta cifra mide ajuste al estilo del personaje sobre un conjunto muy pequeño y no es comparable con MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con la cuantización q4_K_M, los pesos ocupan aproximadamente 4,7 GB. Sumando el overhead de contexto y activaciones, se recomienda entre 6 y 8 GB de VRAM para una ejecución fluida.
-- GPU recomendadas: RTX 3060 de 12 GB, RTX 4060 de 8 GB o superiores. No se requieren GPUs de datacenter como A100 o H100 para este modelo.
-- Compatibilidad con GPU de consumo: sí, puede ejecutarse en tarjetas con 8 GB de VRAM. También es viable su uso en CPU con alrededor de 6 GB de RAM.
-- Opciones de despliegue: llama.cpp, Ollama (comando `ollama run hf.co/flaukowski/kannaka-brain-v1-GGUF` o `ollama create kannaka-brain-v1 -f Modelfile`). No se indica soporte para vLLM ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB en q4_K_M (pesos de 4,7 GB más caché KV para 4k de contexto).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070, RTX 4090; en datacenter, A100 o H100 quedan sobredimensionadas para este tamaño y cuantización.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más de VRAM; también en CPU con llama.cpp, a velocidad reducida.
+- Opciones de despliegue: Ollama (vía `hf.co/flaukowski/kannaka-brain-7b-v1-GGUF` o el Modelfile incluido), llama.cpp; vLLM y TGI no están documentados para este repo GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kannaka-brain-v1 (este) | 7,6 mil millones (según safetensors) | 4.096 tokens (Modelfile) | Apache 2.0 | GGUF en Hugging Face |
-| Qwen2.5-14B-Instruct | 14 mil millones | 32.768 tokens | Apache 2.0 | Múltiples formatos |
-| Qwen2.5-7B-Instruct | 7 mil millones | 32.768 tokens | Apache 2.0 | Múltiples formatos |
-| kannaka-brain-v2-GGUF | 15 mil millones (según perfil de Hugging Face) | No disponible | No disponible | GGUF en Hugging Face |
-
-La comparación con `kannaka-brain-v2-GGUF` se basa únicamente en el perfil del autor en Hugging Face, que indica un tamaño de 15B y una actualización reciente. No se dispone de información detallada sobre ese modelo.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| kannaka-brain-7b-v1 | 7,6B | 4k en Modelfile (32.768 nativo en la base) | GGUF q4_K_M | Apache 2.0 | Ajuste de personaje; solo inglés; sin benchmarks generales |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | 32.768 tokens | safetensors, GGUF de terceros | Apache 2.0 | Base sin ajustar; multilingüe; tool calling documentado |
+| kannaka-brain-7b-v2 | no disponible | no disponible | no disponible | no disponible | Sustituto del v1 desde 2026-09-28 según la model card |
+| kannaka-brain-v1 (14B) | no disponible | no disponible | no disponible | no disponible | Modelo hermano de 14B citado por error en la card original |
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre el nombre del repositorio ("7b") y el modelo base declarado en la model card ("Qwen2.5-14B-Instruct"), mientras que los parámetros reales son 7,6 mil millones. Es recomendable verificar el origen del modelo antes de usarlo en producción.
-- El corpus de entrenamiento no está liberado, lo que limita la reproducibilidad y la auditoría del comportamiento del modelo.
-- La ventana de contexto fijada en el `Modelfile` es de 4.096 tokens, lo que puede ser insuficiente para conversaciones largas o para tareas que requieran mucho contexto.
-- Solo soporta inglés, según los metadatos. El uso en otros idiomas puede degradar el rendimiento.
-- No se han publicado evaluaciones de sesgos, alucinaciones ni seguridad. El modelo está ajustado para un personaje específico, por lo que su comportamiento fuera de ese dominio puede ser impredecible.
-- No hay evidencia de soporte de tool calling ni de razonamiento multi-paso, por lo que no debe asumirse esa capacidad en integraciones críticas.
+- El ajuste está entrenado sobre un corpus privado y muy estrecho (57 líneas fijas de evaluación), lo que puede degradar capacidades generales de razonamiento, código y matemáticas respecto a la base Qwen2.5-7B-Instruct.
+- Riesgo de alucinación alto en usos fuera del personaje: el modelo prioriza el estilo aprendido sobre la precisión factual.
+- Contexto efectivo limitado a 4k tokens en la configuración incluida, muy por debajo de los 32.768 nativos de la base; conversaciones largas o documentos extensos se truncan.
+- Solo inglés declarado; el multilingüismo de Qwen2.5 no está garantizado tras el ajuste.
+- La model card fue corregida el 2026-10-01 porque describía por error al hermano de 14B; conviene verificar la versión y el modelo base antes de desplegar.
+- Licencia Apache 2.0 permite uso comercial, pero el corpus de entrenamiento no se ha publicado, lo que impide auditar posibles sesgos o material con derechos de terceros.
+- El repositorio solo publica GGUF q4_K_M; no hay safetensors fusionados ni otras cuantizaciones en este repo, lo que limita el ajuste fino posterior.
+- Modelo sustituido en producción por kannaka-brain-7b-v2 desde el 2026-09-28; su uso recomendado es histórico, educativo o de prototipado.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/flaukowski/kannaka-brain-v1-GGUF
-- Adaptador LoRA: https://huggingface.co/flaukowski/kannaka-brain-v1-lora
-- Repositorio de memoria: https://github.com/NickFlach/kannaka-memory
-- Perfil del autor: https://huggingface.co/flaukowski
+- Repositorio Hugging Face: https://huggingface.co/flaukowski/kannaka-brain-7b-v1-GGUF
+- Adaptador LoRA y notas de entrenamiento: https://huggingface.co/flaukowski/kannaka-brain-7b-v1-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Repositorio kannaka-memory (ADR-0057 sobre el corpus): https://github.com/NickFlach/kannaka-memory
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com

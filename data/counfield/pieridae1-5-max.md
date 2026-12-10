@@ -2,83 +2,98 @@
 
 ## Resumen
 
-Pieridae1.5-Max es un modelo publicado en Hugging Face por el usuario Counfield bajo licencia MIT. La model card asociada no contiene ninguna descripcion tecnica, documentacion de arquitectura, datos de entrenamiento ni ejemplos de uso: se reduce a la declaracion de licencia. Esto lo situa en la categoria de repositorios sin documentacion verificable, algo frecuente en publicaciones experimentales o personales.
+Pieridae1.5-Max es una release de inferencia comprimida del modelo Mixture-of-Experts Qwen/Qwen3.8-Flash-Next, desarrollada por Counfield. El modelo base cuenta con 180.000 millones de parámetros, 48 capas y 512 expertos enrutados con top-10 activo. Pieridae1.5-Max lo comprime mediante la técnica propietaria CSQ v2 (Randomized Hadamard Transform combinada con cuantización E8P de 2 bits y CSQ-3 de 3 bits) hasta un artefacto de 52,07 GB, lo que equivale a una tasa efectiva de 2,1577 bits por peso MoE.
 
-El identificador sugiere una version 1.5 de una familia previa ("Pieridae"), con el sufijo "Max" indicando presumiblemente una variante de mayor tamano, pero no hay evidencia en la informacion disponible que confirme parametros, arquitectura ni contexto. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+La propuesta del autor no es solo la compresión de pesos, sino un paquete completo de ejecución: incluye un runtime propio en PyTorch y Triton que escala automáticamente desde GPUs de 8 GB hasta más de 80 GB, atención de recuperación de contexto largo (QSA) con archivo de KV de 16K a 128K, un servidor HTTP compatible con la API de OpenAI con tool calling nativo en XML y JSON, y un solver de restricciones discretas (MTZ + Ω v2.2) accesible vía API.
 
-Su relevancia practica es, por tanto, muy limitada para evaluacion en produccion: sin model card, sin benchmarks y sin ficha de arquitectura, cualquier uso requeriria inspeccion directa de los pesos y validacion empirica por parte del equipo que lo adopte.
+Es relevante para desarrolladores que quieran ejecutar un modelo de escala 180B en hardware de consumo mediante streaming de expertos desde NVMe, a costa de una latencia muy elevada en los tiers bajos de VRAM. La licencia Apache 2.0 facilita su integración comercial, aunque el rendimiento real en GPUs pequeñas limita seriamente su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (Qwen3.8-Flash-Next), 48 capas, 512 expertos enrutados, top-10 activo |
+| Parametros totales | 180.000 millones (modelo base) |
+| Parametros activos | top-10 de 512 expertos por capa (número exacto no disponible) |
+| Longitud de contexto | 16K / 32K / 128K mediante archivo QSA de KV, dimensionado automáticamente según RAM del host |
+| Tipos de cuantizacion | CSQ v2: RHT + E8P 2-bit + CSQ-3 3-bit; 483 expertos a 2 bits y 29 a 3 bits por capa; 0 expertos a 1 bit; embeddings en bfloat16 exacto; lm_head en INT8 |
+| Idiomas soportados | Inglés, turco y multilingüe (según model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Ficheros `.csq` propietarios (53 ficheros) + 128 shards PLE n-gram; runtime propio en PyTorch/Triton |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El modelo base es un transformer MoE de 48 capas con 512 expertos enrutados y enrutamiento top-10. Pieridae1.5-Max no reentrena el modelo: aplica una compresión post-entrenamiento sobre los pesos MoE. La cuantización CSQ v2 combina una Randomized Hadamard Transform para reducir los valores atípicos, cuantización E8P de 2 bits (basada en retículos E8) y CSQ-3 de 3 bits, con una asignación por experto que garantiza que ningún experto quede a 1 bit. La calibración se realizó con 4.096 tokens de texto multilingüe real (inglés, turco, código y matemáticas). Los embeddings se conservan en bfloat16 exacto y la cabeza LM en INT8.
 
-La unica informacion estructural disponible es la etiqueta `region:us` en los metadatos de Hugging Face, que indica la region de almacenamiento del repositorio y no aporta nada sobre el modelo en si.
+El paquete incorpora además una atención de recuperación de contexto largo denominada QSA (Query-Sparse Attention), preentrenada, que mantiene un archivo de KV expulsado de 16K a 128K tokens activado por defecto. El runtime `pieridae_engine.py` usa matemáticas FP16/FP32 y kernels Triton, sin dependencia de BF16 ni FP8, y aplica streaming de expertos fríos desde SSD NVMe cuando no caben en VRAM. Opcionalmente se incluye una sonda de incertidumbre epistémica calibrada que no altera los logits base, y un solver de restricciones discretas (MTZ + Ω v2.2) con verificación exacta en enteros de Python.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No se ha declarado soporte multilingue.
-- No se ha declarado ninguna capacidad especial (modo de razonamiento, vision, audio).
-- Cualquier capacidad atribuible al modelo requeriria verificacion empirica directa sobre los pesos.
+- Generación de texto conversacional y razonamiento general, heredados del modelo base Qwen3.8-Flash-Next.
+- Tool calling nativo en formatos XML y JSON, integrado en el servidor compatible con OpenAI.
+- Servidor HTTP/SSE compatible con la API de OpenAI (`/v1/chat/completions`), utilizable con el SDK oficial de OpenAI.
+- Recuperación de contexto largo mediante QSA, con ventanas de 2K a 32K según el tier de VRAM detectado.
+- Resolución de restricciones discretas vía `POST /v1/mtz/solve` y la herramienta `mtz_solve_constraints`: SAT booleano, restricciones lineales enteras/booleanas, 3-coloring de grafos, subset-sum entero exacto y vidrios de spin de Ising, con verificación exacta de testigos.
+- Sonda opcional de incertidumbre epistémica calibrada, sin impacto en el texto generado (desplazamiento de logits de 0,0).
+- Capacidades multilingües en inglés, turco y otros idiomas (composición exacta no disponible).
+- CLI interactivo de terminal (`pieridae_chat_cli.py`) con soporte opcional de MTZ.
 
 ## Casos de uso
 
-Dado que no existe documentacion tecnica, los siguientes escenarios son unicamente plausibles y exigirian validacion previa:
-
-- Evaluacion comparativa interna: usar el modelo como candidato en un banco de pruebas propio (MMLU, HumanEval, GSM8K) antes de considerar cualquier adopcion.
-- Investigacion sobre modelos sin documentar: analizar sus pesos para estudiar arquitecturas o tecnicas de entrenamiento no descritas por el autor.
-- Experimentacion academica: servir como referencia en estudios sobre trazabilidad y reproducibilidad de modelos publicados sin model card.
-- Prototipado de bajo riesgo: probar el modelo en tareas internas no criticas donde un fallo no tenga consecuencias en produccion.
-- Fine-tuning exploratorio: partir de los pesos como base para ajuste supervisado, siempre que la licencia MIT y la inspeccion de los pesos lo permitan.
-- Benchmarking de infraestructura: medir latencia y throughput en distintos backends (vLLM, llama.cpp, TGI) para caracterizar el modelo en hardware propio.
+- Investigación en cuantización extrema: el paquete permite reproducir y evaluar la técnica CSQ v2 sobre un MoE de 180B, comparando la calidad frente al modelo base en bfloat16, con la ventaja de que todo el pipeline de inferencia está incluido.
+- Despliegue de un modelo de gran escala en hardware de consumo: en GPUs de 22-24 GB (RTX 3090, RTX 4090) el runtime mantiene las 48 capas no-MoE residentes con una caché de expertos de 12.288 MB y ventana KV de 8.192 tokens, lo que permite experimentación local sin clúster.
+- Servicio compatible con OpenAI en entornos controlados: el servidor HTTP/SSE permite sustituir un endpoint de OpenAI por el modelo local en aplicaciones existentes que usen el SDK oficial, útil para pruebas de integración y entornos con requisitos de privacidad.
+- Automatización con tool calling: pipelines de agentes que necesiten invocar herramientas vía XML/JSON pueden apuntar al servidor local, aunque el throughput en GPUs pequeñas limita el uso a flujos de baja concurrencia.
+- Resolución de problemas combinatorios: el endpoint `/v1/mtz/solve` resuelve SAT, programación lineal entera, 3-coloring y subset-sum con verificación exacta, adecuado para validación de soluciones en investigación operativa o verificación formal ligera.
+- Evaluación de incertidumbre en producción: la sonda epistémica opcional permite registrar puntuaciones de confianza sin modificar las respuestas, útil en sistemas de enrutamiento a revisión humana.
+- Experimentación con contexto largo: QSA con archivo de hasta 128K tokens en GPUs de 72 GB o más permite probar tareas de recuperación documental extensa en un modelo comprimido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Los únicos datos de rendimiento proporcionados son de velocidad: en GPUs de 8 GB, los expertos fríos se transmiten desde SSD NVMe a aproximadamente 0,6-1,0 tokens por segundo con un pico de VRAM de 5,5-5,9 GB. En GPUs de 48-80 GB los expertos permanecen total o mayoritariamente residentes en VRAM, sin streaming desde disco, aunque no se especifica el throughput en esos tiers.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: no documentadas; requeriria inspeccion de los pesos para determinar si son compatibles con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- GPU NVIDIA con Compute Capability >= 7.0 (Volta, Turing, Ampere, Ada, Hopper, Blackwell) y al menos 8 GB de VRAM.
+- Almacenamiento: unos 55 GB libres en SSD NVMe, obligatorio para el streaming de expertos fríos en GPUs de 8-24 GB.
+- RAM del sistema: 16 GB mínimo; 64 GB o más recomendado para el page caching del sistema operativo.
+- Sistema operativo: Linux x86_64 o Windows mediante WSL2.
+- Escalado automático por tier de VRAM:
+  - >= 72 GB (A100 80GB, H100, H200): caché de expertos de 40.960 MB, ventana KV de 32.768, 48/48 capas residentes.
+  - >= 44 GB (A6000, L40S, RTX 6000 Ada): caché de 36.864 MB, ventana de 16.384, 48/48 capas.
+  - >= 22 GB (RTX 3090, RTX 4090, L4): caché de 12.288 MB, ventana de 8.192, 48/48 capas.
+  - >= 14 GB (RTX 4060 Ti 16GB, RTX 4080, T4): caché de 4.096 MB, ventana de 4.096.
+  - >= 10 GB (RTX 3060 12GB, RTX 4070): caché de 2.048 MB, ventana de 4.096.
+  - < 10 GB (mínimo 8 GB; RTX 2060 SUPER, RTX 3060 Ti, RTX 4060): caché de 768 MB, ventana de 2.048.
+- Despliegue: runtime propio (`src/pieridae_engine.py`), servidor OpenAI-compatible (`src/pieridae_openai_server.py`) y CLI (`src/pieridae_chat_cli.py`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: aproximadamente 0,6-1,0 tok/s en el tier de 8 GB; sin datos para el resto de tiers.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable: se desconocen parametros, contexto y rendimiento del modelo, y no hay informacion que permita identificar alternativas de la misma categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
+| Modelo | Parametros | Contexto | Formato / licencia | Disponibilidad |
 |---|---|---|---|---|
-| Pieridae1.5-Max | no disponible | no disponible | MIT | Solo declaracion de licencia |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Pieridae1.5-Max | 180B MoE (top-10 de 512), comprimido a 52 GB | 16K-128K (QSA) | `.csq` propietario, Apache 2.0 | Hugging Face, runtime propio |
+| Qwen/Qwen3.8-Flash-Next | 180B MoE (top-10 de 512) | no disponible en la información | pesos originales, licencia no disponible | Hugging Face (modelo base) |
+| Alternativas de tamaño comparable | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento ni sesgos conocidos.
-- Riesgo elevado de alucinacion no caracterizado: sin benchmarks ni evaluaciones publicadas no se puede estimar la fiabilidad.
-- Idiomas soportados desconocidos: no se puede garantizar un comportamiento correcto en castellano ni en ningun otro idioma.
-- Licencia MIT: permite uso comercial y modificacion, pero no exime de validar el origen de los datos de entrenamiento, que el autor no declara.
-- Cero descargas y cero interacciones: no existe comunidad ni evidencia de uso real que respalde el modelo.
-- Fecha de creacion futura en los metadatos (2026-12-07): conviene verificar la integridad y autenticidad del repositorio antes de descargar los pesos.
-- No apto para produccion sin una evaluacion exhaustiva previa por parte del equipo adoptante.
+- La cuantización a 2,1577 bits por peso MoE introduce degradación de calidad respecto al modelo base; no se publican evaluaciones que cuantifiquen esa pérdida.
+- En GPUs de 8 GB el rendimiento de 0,6-1,0 tok/s hace inviable el uso interactivo o en producción; el streaming desde NVMe es el cuello de botella.
+- El formato de pesos `.csq` es propietario y requiere el runtime incluido; no hay soporte documentado para vLLM, llama.cpp, Ollama ni otros motores estándar, lo que limita la portabilidad.
+- La model card solo declara inglés, turco y multilingüe sin detallar la cobertura real por idioma; el rendimiento en castellano no está verificado.
+- Riesgo de alucinación inherente a los modelos de lenguaje, sin datos específicos de evaluación publicados para esta release.
+- Sesgos conocidos: no disponible.
+- El solver MTZ y la sonda de incertidumbre son componentes opcionales del autor; su corrección y calibración no están avaladas por evaluaciones independientes.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen3.8-Flash-Next antes de un uso comercial, ya que la información disponible no detalla su licencia.
+- Requiere SSD NVMe y al menos 55 GB de espacio libre; en discos mecánicos el streaming de expertos sería inviable.
+- El repositorio tiene 79 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Counfield/Pieridae1.5-Max
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Counfield/Pieridae1.5-Max
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next

@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube Help",
-      "url": "https://support.google.com/youtube/?hl=en",
-      "snippet": "Official YouTube Help Center where you can find tips and tutorials on using YouTube and other answers to frequently asked questions."
-    },
-    {
-      "title": "YouTube Creator Awards",
-      "url": "https://support.google.com/youtube/answer/7682560?hl=en",
-      "snippet": "YouTube Creator Awards are our way of recognizing the extraordinary effort creators put into their growing channels and to build …"
-    },
-    {
-      "title": "NFL Sunday Ticket pricing & billing - YouTube TV Help",
-      "url": "https://support.google.com/youtubetv/answer/15137773?hl=en",
-      "snippet": "YouTube TV is $82.99 per month. Learn how to get NFL Sunday Ticket on YouTube TV. NFL Sunday Ticket on YouTube Primetime …"
-    },
-    {
-      "title": "Verify your YouTube account - Google Help",
-      "url": "https://support.google.com/youtube/answer/171664?hl=en",
-      "snippet": "Verify your YouTube account To verify your channel, you’ll be asked to enter a phone number. We’ll send a verification code by text …"
-    },
-    {
-      "title": "Channel or account terminations - YouTube Help - Google Help",
-      "url": "https://support.google.com/youtube/answer/2802168?hl=en",
-      "snippet": "Open YouTube Studio. View confirmation of your appeal submission, and check your appeal’s anticipated review time. You’ll be …"
-    }
-  ]
+  "sources": []
 }

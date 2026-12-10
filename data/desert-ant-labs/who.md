@@ -2,103 +2,108 @@
 
 ## Resumen
 
-Who es un modelo de diarización de hablantes (speaker diarization) desarrollado por Desert Ant Labs, diseñado para etiquetar quién habla y cuándo en grabaciones de audio y vídeo. El modelo produce turnos por persona con marcas de tiempo, numerando a los hablantes en el orden en que aparecen por primera vez y marcando solapamientos cuando dos personas hablan a la vez. Su propuesta diferencial es la ejecución íntegra en el dispositivo (on-device): funciona en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node, sin depender de la nube.
+Who es un modelo de diarización de hablantes (speaker diarization) desarrollado por Desert Ant Labs, diseñado para etiquetar quién habla y cuándo en grabaciones de audio y vídeo, enteramente en el dispositivo. El modelo resuelve el problema de segmentar una grabación en turnos de habla atribuidos a personas concretas, devolviendo marcas temporales de inicio y fin para cada intervención. Es relevante porque combina una calidad competitiva en benchmarks estándar (DER de 8,4% en VoxConverse hasta 4 hablantes) con un despliegue totalmente local en plataformas muy diversas: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
 
-La arquitectura y el número de parámetros no están detallados en la información disponible; lo que sí se conoce es que se distribuye en formatos LiteRT (TFLite), ONNX y Core ML, con un tamaño de repositorio de 0,4 GB y un build Core ML de 81 MB en float16 o 42 MB con pesos de 8 bits. El modelo procesa secciones de cinco minutos en una sola pasada y empareja voces entre secciones, lo que le permite manejar grabaciones de cualquier duración.
+La arquitectura subyacente no está detallada en la información disponible; el modelo se distribuye como artefactos compilados para LiteRT (TFLite), Core ML y ONNX, con pesos en float16 (81 MB) u 8 bits (42 MB) para la build de Core ML. Procesa secciones de cinco minutos en una pasada y empareja voces entre secciones, lo que le permite manejar grabaciones de cualquier duración manteniendo la coherencia de identidad de hablante. Está en estado beta y su licencia es source-available, no open source plena.
 
-Es relevante ahora porque cubre un caso de uso clásico (transcripción etiquetada por hablante en pódcasts, entrevistas, llamadas y reuniones) con un enfoque de privacidad y latencia: según el autor, una entrevista de 50 minutos se procesa en 3 segundos en un MacBook Pro, enteramente en local. El modelo está en estado Beta y su licencia es source-available, no open source plena.
+El modelo se posiciona para podcasts, entrevistas, llamadas y reuniones, con un rendimiento notable: una entrevista de 50 minutos se procesa en unos 3 segundos en un MacBook Pro usando el Neural Engine. Numera a los hablantes por orden de primera aparición y marca simultáneamente a ambos interlocutores cuando hablan a la vez.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (procesa secciones de 5 minutos en una pasada) |
-| Tipos de cuantizacion | float16 y pesos de 8 bits (build Core ML); cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | desert-ant-labs-source-available (source-available, no open source plena) |
-| Formato de pesos | Core ML, LiteRT/TFLite, ONNX, WebAssembly |
+| Arquitectura | No disponible (se distribuye como artefactos compilados LiteRT/TFLite, Core ML y ONNX) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible (procesa secciones de 5 minutos en una pasada) |
+| Tipos de cuantización | Float16 (81 MB) y 8 bits (42 MB) en Core ML |
+| Idiomas soportados | No disponible |
+| Licencia | desert-ant-labs-source-available (source-available, no open source) |
+| Formato de pesos | LiteRT/TFLite, Core ML, ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la información disponible la arquitectura interna del modelo (tipo de red, número de parámetros, composición del dataset de entrenamiento ni si se empleó RLHF o ajuste fino supervisado). Lo que sí se documenta es el diseño de inferencia: Who procesa cada sección de cinco minutos en una sola pasada y luego empareja las voces entre secciones, lo que le permite etiquetar grabaciones de longitud arbitraria manteniendo la coherencia de identidad de los hablantes.
+La información disponible no detalla la arquitectura interna del modelo (tipo de red, capas, mecanismo de atención ni diseño del encoder de audio). Lo que sí se documenta es su estrategia de procesamiento: el modelo divide la entrada en secciones de cinco minutos que procesa en una sola pasada, y posteriormente empareja las voces detectadas entre secciones para mantener una identidad de hablante consistente a lo largo de grabaciones largas. Esta segmentación por bloques con re-identificación posterior es lo que le permite escalar a grabaciones de duración arbitraria sin una ventana de contexto fija.
 
-La innovación técnica destacable es la portabilidad y el rendimiento en dispositivo: el modelo se ejecuta en el Neural Engine en plataformas Apple, mediante LiteRT en Linux, Windows y Android, y mediante WebAssembly en navegador y Node, además de existir un build ONNX. El autor indica que los builds Core ML en float16 (81 MB) y con pesos de 8 bits (42 MB) obtienen la misma tasa de error en AMI (12,6%), lo que sugiere que la cuantización a 8 bits no degrada la calidad en ese conjunto.
+No se han publicado en la información proporcionada datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o ajuste fino supervisado. El modelo se distribuye exclusivamente como artefactos compilados para inferencia (LiteRT, Core ML, ONNX), sin pesos en safetensors ni acceso a los parámetros originales, lo que impide inspeccionar la arquitectura. La build de Core ML en 8 bits mantiene el mismo error que la de float16 en AMI (12,6% DER), lo que sugiere una cuantización robusta.
 
 ## Capacidades
 
-- Diarización de hablantes: identifica quién habla y cuándo, con turnos por persona y marcas de tiempo de inicio y fin.
-- Numeración de hablantes en orden de primera aparición.
-- Detección de solapamientos: cuando dos personas hablan a la vez, marca a ambas.
+- Diarización de hablantes con marcas temporales de inicio y fin por turno de habla.
+- Numeración de hablantes por orden de primera aparición (0, 1, 2...).
+- Detección y marcado de solapamiento: cuando dos personas hablan a la vez, marca a ambas.
 - Procesamiento de grabaciones de cualquier duración mediante secciones de cinco minutos con emparejamiento de voces entre secciones.
-- Entrada de audio decodificado en mono a cualquier frecuencia de muestreo (por ejemplo, 48 kHz en el ejemplo de Swift).
-- Ejecución on-device multiplataforma: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
-- Aceleración por hardware: Neural Engine en Apple, LiteRT en Linux/Windows/Android, WebAssembly en navegador y Node, y build ONNX.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; es un modelo específico de audio.
+- Entrada desde fichero de audio/vídeo o desde muestras mono decodificadas a cualquier frecuencia de muestreo.
+- Ejecución totalmente en el dispositivo: Neural Engine en Apple, LiteRT en Linux/Windows/Android, WebAssembly en navegador y Node, y build ONNX.
+- API multiplataforma con SDK en Swift, Kotlin y JavaScript/TypeScript.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; es un modelo especializado exclusivamente en audio.
 
 ## Casos de uso
 
-- Etiquetado de transcripciones por hablante: el modelo devuelve turnos con marcas de tiempo que permiten asignar cada fragmento de una transcripción al hablante correcto, útil en pódcasts, entrevistas y reuniones.
-- Navegación por entrevistas: usar los timestamps para saltar al siguiente turno de un invitado concreto o para cortar automáticamente cada vez que cambia el hablante en la edición de vídeo o audio.
-- Reuniones y llamadas: procesar grabaciones de meetings (el autor evalúa en AMI y NOTSOFAR-1) para obtener un registro de quién intervino y cuándo, con soporte de solapamientos.
-- Procesamiento en local con privacidad: al ejecutarse íntegramente en el dispositivo, es adecuado para audio sensible (llamadas de atención al cliente, entrevistas médicas o legales) que no debe salir del terminal.
-- Aplicaciones móviles y de escritorio: los SDK de Swift y Kotlin permiten integrar la diarización en apps iOS, macOS y Android sin backend, reutilizando una instancia de `Who` para evitar descargas y cargas repetidas.
-- Herramientas web y Node: el build WebAssembly y el paquete npm permiten diarizar en el navegador o en servicios Node sin infraestructura GPU.
-- Análisis de grabaciones largas: gracias al procesamiento por secciones de cinco minutos con emparejamiento de voces, encaja en la indexación de archivos de audio de horas de duración (archivos de reuniones, soporte, medios).
+- Transcripción etiquetada por hablante en podcasts y entrevistas: el modelo devuelve turnos con timestamps que se pueden cruzar con la salida de un sistema ASR para atribuir cada frase a su interlocutor, aprovechando que procesa grabaciones de cualquier longitud.
+- Reuniones y actas automáticas: en grabaciones de sala (AMI, NOTSOFAR) el modelo identifica cuántas personas intervienen y cuándo, lo que permite generar resúmenes con atribución de intervenciones y métricas de participación por persona.
+- Análisis de llamadas de atención al cliente: sobre grabaciones de call center (Earnings-21) se pueden medir tiempos de habla de agente y cliente, detectar solapamientos e incidencias, y alimentar analítica de calidad sin enviar audio a la nube.
+- Edición de audio y vídeo asistida: los timestamps permiten saltar a la siguiente intervención de un invitado concreto o cortar automáticamente en cada cambio de hablante, integrándose en herramientas de edición locales.
+- Aplicaciones móviles de accesibilidad y notas de voz: al ejecutarse en el Neural Engine de iOS/macOS y en LiteRT en Android, permite etiquetar notas de voz y grabaciones en el propio dispositivo, sin conectividad ni costes de servidor.
+- Procesamiento por lotes en servidor o CI: la build ONNX y el soporte en Linux/Node permiten integrar la diarización en pipelines de post-proceso de audio de forma reproducible y sin dependencia de GPU dedicada.
+- Herramientas en navegador: mediante WebAssembly, se puede ofrecer diarización en una web app sin backend, útil para demos o para procesar audio sensible que no debe salir del cliente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente). La métrica es la tasa de error de diarización (DER), donde menor es mejor.
+Resultados declarados por el autor del modelo (no verificados de forma independiente), métrica Diarization error rate (DER, menor es mejor):
 
-| Conjunto de datos | Condiciones | Muestras | DER |
+| Dataset | Condiciones | Muestras | DER |
 |---|---|---|---|
-| AMI meetings | headset mix, reuniones completas | 16 | 0,126 |
-| VoxConverse | grabaciones completas, hasta 4 hablantes | 86 | 0,084 |
-| VoxConverse | grabaciones completas, 2-21 hablantes | 232 | 0,175 |
-| NOTSOFAR-1 meetings | campo lejano, reuniones completas, hasta 4 hablantes | 65 | 0,162 |
-| NOTSOFAR-1 meetings | campo lejano, reuniones completas, 3-8 hablantes | 129 | 0,243 |
-| Earnings-21 calls | llamadas completas, 2-20 hablantes | 44 | 0,277 |
-| DiPCo dinner parties | campo lejano, sesiones completas | 10 | 0,411 |
-| CHiME-6 dinner parties | campo lejano, sesiones completas | 2 | 0,399 |
+| AMI meetings | Headset mix, reuniones completas | 16 | 0,126 |
+| VoxConverse | Grabaciones completas, hasta 4 hablantes | 86 | 0,084 |
+| VoxConverse | Grabaciones completas, 2-21 hablantes | 232 | 0,175 |
+| NOTSOFAR-1 | Far-field, reuniones completas, hasta 4 hablantes | 65 | 0,162 |
+| NOTSOFAR-1 | Far-field, reuniones completas, 3-8 hablantes | 129 | 0,243 |
+| Earnings-21 | Llamadas completas, 2-20 hablantes | 44 | 0,277 |
+| DiPCo | Cenas far-field, sesiones completas | 10 | 0,411 |
+| CHiME-6 | Cenas far-field, sesiones completas | 2 | 0,399 |
 
-No se han publicado en la información disponible resultados de benchmarks de otros modelos comparables ni métricas de latencia o throughput más allá de la indicación cualitativa del autor (entrevista de 50 minutos en 3 segundos en un MacBook Pro).
+El rendimiento es sólido en audio cercano y limpio (VoxConverse hasta 4 hablantes, 8,4% DER) y se degrada de forma esperable en escenarios far-field con muchos hablantes y solapamiento (DiPCo 41,1%, CHiME-6 39,9%). El autor indica que la build de 8 bits iguala el DER de la de float16 en AMI (12,6%).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecución en dispositivo, no en GPU de servidor.
-- Tamaño de los artefactos: build Core ML de 81 MB en float16 y 42 MB con pesos de 8 bits; repositorio completo de 0,4 GB.
-- GPU recomendadas: no aplica en el sentido habitual; el modelo usa Neural Engine en Apple y aceleración LiteRT en Linux, Windows y Android.
-- Cabe en hardware de consumo: sí, por diseño; se ejecuta en MacBook Pro (ejemplo del autor), dispositivos iOS/Android y navegador.
-- Opciones de despliegue: SDK Swift (paquete `desert-ant-core`), SDK Kotlin (`ai.desertant:who`), paquete npm `@desert-ant-labs/who` con `@litertjs/core` para navegador y core nativo precompilado para Node; build ONNX adicional.
-- Latencia y throughput: el autor indica 3 segundos para una entrevista de 50 minutos en un MacBook Pro; no se ofrecen más cifras de latencia o throughput.
+- Inferencia totalmente en dispositivo; no requiere GPU de servidor.
+- Tamaño de pesos: 81 MB en float16 y 42 MB en 8 bits (Core ML).
+- Apple: ejecuta en el Neural Engine (iOS, macOS, tvOS, visionOS); ejemplo documentado de 50 minutos de audio procesados en unos 3 segundos en un MacBook Pro.
+- Linux, Windows y Android: mediante LiteRT (TFLite).
+- Navegador y Node: mediante WebAssembly; también hay build ONNX.
+- Al ser un modelo de decenas de MB, cabe holgadamente en cualquier dispositivo de consumo moderno; no se especifican requisitos mínimos de RAM ni de VRAM.
+- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo); el despliegue se realiza a través de los SDK oficiales (Swift, Kotlin, JavaScript/TypeScript) y de los runtimes LiteRT, Core ML y ONNX.
+- No se publican cifras de latencia o throughput más allá del ejemplo de 3 segundos para 50 minutos de audio en MacBook Pro.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de otros modelos de diarización comparables (parámetros, contexto, rendimiento, licencia y disponibilidad). Por tanto, la comparativa se indica como no disponible.
+La información proporcionada no incluye comparativas con otros modelos de diarización ni sus métricas, por lo que no es posible construir una tabla comparativa fiable sin inventar datos.
 
-| Modelo | Parametros | Contexto | DER | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | DER (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Who (desert-ant-labs) | no disponible | secciones de 5 min | 0,126 en AMI (declarado) | source-available | Hugging Face, SDK Swift/Kotlin/npm, ONNX |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Who (desert-ant-labs) | No disponible | Secciones de 5 min | 0,084 (VoxConverse ≤4 hablantes) | Source-available | LiteRT, Core ML, ONNX, WASM |
+| Alternativas de diarización | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Estado Beta: el propio autor marca el modelo como Beta, lo que implica posibles cambios de API y de comportamiento entre versiones.
-- Licencia source-available: no es open source plena; el uso comercial y la redistribución están sujetos a los términos de `desert-ant-labs-source-available`, que deben revisarse antes de integrar en producción.
-- Resultados no verificados: los DER publicados son declarados por el autor y no han sido verificados de forma independiente.
-- Idiomas no especificados: no se documenta qué idiomas cubre el modelo ni si el rendimiento varía por idioma.
-- Degradación en escenarios difíciles: los DER empeoran notablemente en campo lejano y fiestas (DiPCo 0,411; CHiME-6 0,399), por lo que no es adecuado sin validación en entornos muy ruidosos o con muchos hablantes solapados.
-- Sin datos de sesgo: no se publica información sobre sesgos por acento, género, edad o idioma.
-- Riesgo de confusión de hablantes: el emparejamiento de voces entre secciones de cinco minutos puede fallar en grabaciones con voces muy similares o cambios de canal; conviene validar en el dominio concreto.
-- Sin métricas de latencia detalladas: solo se ofrece un dato cualitativo, insuficiente para dimensionar un despliegue en producción.
-- No es un modelo de lenguaje: no genera texto, no hace razonamiento ni tool calling; debe combinarse con un ASR para obtener transcripciones etiquetadas.
+- Estado beta: el propio autor marca el modelo como beta, por lo que la API y el comportamiento pueden cambiar.
+- Licencia source-available, no open source: el uso comercial está sujeto a los términos de la licencia desert-ant-labs-source-available; es necesario revisar el enlace de licencia antes de usarlo en producción.
+- No se distribuyen pesos en formato abierto inspeccionable (solo artefactos compilados), lo que limita la auditoría, el ajuste fino y la reproducibilidad.
+- Degradación notable en escenarios far-field y con muchos hablantes: DER de 0,411 en DiPCo y 0,399 en CHiME-6 frente a 0,084 en VoxConverse con pocos hablantes.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente.
+- No se documentan idiomas soportados; no se puede asumir cobertura multilingüe.
+- No se documentan sesgos conocidos ni tasas de alucinación (no aplica generación de texto, pero sí posibles errores de atribución de hablante).
+- El emparejamiento de voces entre secciones de cinco minutos puede fallar en grabaciones con voces muy similares o cambios de canal, afectando la consistencia de la numeración de hablantes.
+- No se especifican requisitos mínimos de hardware ni límites de duración máxima documentados más allá de la afirmación de "cualquier duración".
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/who
 - Pesos v0.3.4: https://huggingface.co/desert-ant-labs/who/tree/v0.3.4
 - Demo: https://desertant.com/models/who/
-- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
 - Licencia: https://license.desertant.com/
+- Repositorio del SDK (desert-ant-core): https://github.com/Desert-Ant-Labs/desert-ant-core
+- Documentación de requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
+- Documentación de requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
+- Documentación de requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript

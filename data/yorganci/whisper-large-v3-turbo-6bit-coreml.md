@@ -2,106 +2,104 @@
 
 ## Resumen
 
-yorganci/whisper-large-v3-turbo-6bit-coreml es una conversión del modelo de reconocimiento automático de voz OpenAI Whisper large-v3-turbo a formato Core ML, optimizada para ejecutarse en el Neural Engine de los chips Apple Silicon (series M). El paquete lo publica el desarrollador yorganci dentro del proyecto `transcribe` y está pensado para ser cargado por la crate de Rust `transcribe-model-darwin` (`AnyModel::load`).
+whisper-large-v3-turbo-6bit-coreml es una conversión a Core ML del modelo de reconocimiento automático del habla (ASR) openai/whisper-large-v3-turbo, publicada por el desarrollador yorganci dentro del proyecto transcribe. El paquete compila los pesos originales de Whisper en cuatro submodelos Core ML (frontend, encoder, decoder y prompt) y los ejecuta mayoritariamente sobre la Neural Engine de los chips Apple Silicon, con el encoder y el decoder cuantizados a 6 bits mediante paletas k-means por tensor.
 
-El modelo base, openai/whisper-large-v3-turbo, es un transformer encoder-decoder de aproximadamente 809 millones de parámetros (la variante "turbo" recorta el decoder respecto a large-v3 para reducir latencia). Esta conversión mantiene la arquitectura `whisper` (formato 3 del paquete `transcribe`) pero aplica compresión de pesos de 6 bits mediante paletas k-means por tensor en el encoder y el decoder, mientras que el frontend se deja sin comprimir. El resultado ocupa 583 MiB repartidos en 17 ficheros.
+El modelo resuelve el problema de desplegar Whisper large-v3-turbo de forma local y eficiente en Macs con macOS 15.0 o superior, sin depender de frameworks de inferencia genéricos como PyTorch o llama.cpp. El paquete ocupa 697 MiB en 21 ficheros, frente a los aproximadamente 1,6 GB de los pesos originales en float16, gracias a la compresión de pesos del encoder, decoder y prompt.
 
-Su relevancia radica en que permite transcripción multilingüe (100 idiomas) en local sobre hardware Apple, sin GPU dedicada y sin depender de servicios en la nube, con requisito de macOS 15.0 o superior en Apple Silicon. La licencia es MIT y el paquete se distribuye como modelos Core ML compilados que aprovechan CPU y Neural Engine.
+Es relevante para desarrolladores que quieran integrar transcripción multilingüe en aplicaciones nativas de Apple con latencia baja y consumo controlado, usando el crate de Rust transcribe-model-darwin. La licencia es MIT, heredada de OpenAI Whisper, lo que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia Whisper), convertido a Core ML |
-| Parametros totales | no disponible en la informacion proporcionada (el modelo base openai/whisper-large-v3-turbo ronda los 809 M) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), empaquetado como Core ML |
+| Parametros totales | no disponible (el modelo base large-v3-turbo tiene 809 M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 s por chunk; long-form mediante troceado con timestamps |
-| Tipos de cuantizacion | 6 bits con paletas k-means por tensor (encoder y decoder); frontend sin comprimir; conversión base en float16 (constantes del frontend en float32) |
-| Idiomas soportados | 100 idiomas (af, am, ar, as, az, ba, be, bg, bn, bo, br, bs, ca, cs, cy, da, de, el, en, es, et, eu, fa, fi, fo, fr, gl, gu, ha, haw, he, hi, hr, ht, hu, hy, id, is, it, ja, jw, ka, kk, km, kn, ko, la, lb, ln, lo, lt, lv, mg, mi, mk, ml, mn, mr, ms, mt, my, ne, nl, nn, no, oc, pa, pl, ps, pt, ro, ru, sa, sd, si, sk, sl, sn, so, sq, sr, su, sv, sw, ta, te, tg, th, tk, tl, tr, tt, uk, ur, uz, vi, yi, yo, yue, zh) |
+| Longitud de contexto | 30 segundos por ventana de audio (ventanas multiples con marcas de tiempo en modo long-form) |
+| Tipos de cuantizacion | 6 bits con paletas k-means por tensor (encoder, decoder, prompt); frontend sin comprimir en float32 |
+| Idiomas soportados | 100 idiomas, incluidos es, en, de, fr, ja, zh, ar, hi, ru, pt, entre otros |
 | Licencia | MIT |
-| Formato de pesos | Core ML compilado (paquete `transcribe` formato 3, arquitectura `whisper`; 3 submodelos: frontend, encoder, decoder) |
+| Formato de pesos | Core ML (paquete de modelos compilados con manifest.json y SHA-256 por fichero) |
+
+Otros datos: tamano del repo 0,8 GB (697 MiB en 21 ficheros), requiere macOS 15.0 en Apple Silicon, construido con transcribe-models 0.0.1 (commit ff6f176) y coremltools 9.0.
 
 ## Arquitectura y entrenamiento
 
-El modelo base openai/whisper-large-v3-turbo es un transformer encoder-decoder de tipo seq2seq, entrenado por OpenAI sobre cientos de miles de horas de audio etiquetado y pseudolabelado multilingüe. La variante "turbo" reduce el numero de capas del decoder respecto a large-v3 para abaratar la decodificación, a cambio de una pérdida pequena de precision frente al modelo grande. El entrenamiento original incluye tecnicas de supervision debil y ajuste para transcription y traduccion de voz.
+La arquitectura subyacente es el transformer encoder-decoder de Whisper large-v3-turbo de OpenAI, una variante destilada de large-v3 con 4 capas de decoder en lugar de 32, lo que reduce la latencia de decodificacion manteniendo la calidad del encoder. El paquete Core ML divide el modelo en cuatro submodelos: frontend (procesamiento de audio en CPU, con constantes en float32), encoder (CPU y Neural Engine, 6 bits), decoder (CPU y Neural Engine, 6 bits) y prompt (CPU y Neural Engine, 6 bits). El encoder expone tres funciones segun la longitud de audio (160.000, 320.000 y 480.000 muestras).
 
-Esta publicacion concreta no reentrena el modelo: es una conversion. Segun la model card, el proyecto `transcribe-models` (0.0.1, commit `f2d171f91efaba91053e99586c694d82c4238479`) porto los pesos originales a PyTorch y los convirtio a Core ML con coremltools 9.0, en float16 (con las constantes del frontend en float32). Sobre el encoder y el decoder se aplico compresion de pesos de 6 bits mediante paletas k-means por tensor. El paquete se descompone en tres submodelos: `frontend` (unidades de computo CPU, con funciones `audio_160000`, `audio_320000`, `audio_480000`), `encoder` (CPU y Neural Engine, mismas funciones) y `decoder` (CPU y Neural Engine, una unica funcion). En la primera carga, Core ML compila los modelos para el Neural Engine, lo que puede tardar de segundos a un par de minutos; las cargas posteriores son rapidas.
+No se ha realizado entrenamiento adicional: es una conversion de los pesos originales publicados por OpenAI (large-v3-turbo.pt). La innovacion tecnica principal es la compresion de pesos mediante paletas k-means de 6 bits por tensor, que reduce el tamano del paquete a 697 MiB y permite ejecutar la mayor parte del calculo en la Neural Engine. La primera carga compila los modelos para la Neural Engine (de segundos a un par de minutos) y las cargas posteriores son rapidas.
 
 ## Capacidades
 
-- Reconocimiento automatico de voz (ASR) en 100 idiomas, con soporte nativo de espanol, ingles, aleman, frances, japones, chino, arabe, hindi, entre otros.
-- Transcripcion de audio de 30 segundos por chunk y modo long-form con marcas de tiempo mediante troceado del audio.
-- Transcripcion con marcas temporales a nivel de segmento (funcion long-form con timestamps reportada en la evaluacion).
-- Ejecucion local en Apple Silicon aprovechando CPU y Neural Engine, sin dependencia de servicios externos.
-- Carga mediante la crate de Rust `transcribe-model-darwin` (API `AnyModel::load` + `Transcriber::transcribe`) y la crate auxiliar `transcribe-core`.
-- Verificacion de integridad de los ficheros descargados a partir de `manifest.json` (tamano y SHA-256 por fichero).
-- No se documentan capacidades de traduccion de voz, diarizacion de hablantes, tool calling ni modo de razonamiento en la informacion proporcionada.
+- Transcripcion de voz a texto en 100 idiomas, con deteccion automatica de idioma.
+- Procesamiento de audio en ventanas de 30 segundos y modo long-form con marcas de tiempo para clips mas largos.
+- Salida con marcas de tiempo a nivel de segmento en modo long-form.
+- Ejecucion local en Apple Silicon, mayoritariamente en la Neural Engine, con fallback a CPU.
+- Integracion via el crate de Rust transcribe-model-darwin (AnyModel::load) y la API transcribe_core.
+- Verificacion de integridad de ficheros mediante manifest.json con tamanos y SHA-256.
+- No soporta tool calling, agentes ni generacion de texto general: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en local sobre un Mac con Apple Silicon: el modelo procesa audio en ventanas de 30 s y permite flujo long-form con timestamps, sin enviar datos a la nube, lo que ayuda a cumplir requisitos de privacidad.
-- Subtitulado automatico de videos multilingues: al soportar 100 idiomas y salida con marcas temporales, se puede integrar en un pipeline que genere ficheros SRT/VTT a partir de la pista de audio.
-- Dictado y notas de voz en aplicaciones macOS nativas: la crate de Rust y el formato Core ML permiten empaquetar la transcripcion dentro de una app de escritorio sin backend remoto.
-- Asistentes de voz embebidos: la ejecucion en Neural Engine reduce el consumo energetico frente a la inferencia en GPU, adecuado para aplicaciones de escritorio o portatiles que funcionan de forma continua.
-- Indexacion y busqueda de audio corporativo: convirtiendo reuniones, llamadas o podcasts a texto con este modelo se pueden generar indices buscables sobre archivos de audio almacenados localmente.
-- Investigacion en ASR en espanol y otras lenguas: el paquete ofrece un punto de comparacion en hardware Apple y cuantizacion de 6 bits, util para medir el impacto de la compresion frente al modelo original.
-- Preprocesado de datasets de audio para pipelines de NLP: transcripcion en lote sobre un Mac para alimentar tareas posteriores (resumen, analisis de sentimiento, extraccion de entidades).
-- Prototipado rapido sin infraestructura GPU: al requerir unicamente macOS 15.0 en Apple Silicon, permite validar prototipos de ASR sin contratar instancias con GPU.
+- Transcripcion de reuniones en local: una app de macOS puede cargar el paquete y transcribir grabaciones de audio con marcas de tiempo, sin enviar datos a la nube, aprovechando la Neural Engine para reducir consumo.
+- Subtitulado de video en aplicaciones de edicion: el modo long-form con marcas de tiempo permite generar subtitulos sincronizados para clips de varios minutos en 100 idiomas.
+- Dictado por voz en apps nativas: la latencia baja de la Neural Engine y el decoder reducido de large-v3-turbo lo hacen adecuado para dictado en tiempo casi real en un Mac.
+- Notas de voz y podcasts: transcripcion por lotes de ficheros de audio largos en un pipeline local, con verificacion de integridad de los modelos mediante SHA-256.
+- Accesibilidad: conversion de audio a texto para personas con discapacidad auditiva en aplicaciones de escritorio, con soporte multilingue amplio.
+- Investigacion en ASR: banco de pruebas para evaluar el rendimiento de Whisper cuantizado a 6 bits en Neural Engine frente a otras plataformas (CUDA, CPU), usando transcribe-eval.
+- Herramientas CLI y servicios locales: integracion en utilidades de linea de comandos o demonios de macOS escritos en Rust que necesiten transcripcion sin dependencias de Python.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos con `transcribe-eval` en un Apple M4 (tasa de error en caracteres para japones, palabras en el resto):
+Resultados publicados por el autor con transcribe-eval en un Apple M4 (tasa de error: caracteres para japones, palabras para el resto):
 
-| Conjunto | Tasa de error | Substituciones | Eliminaciones | Inserciones | Unidades de referencia |
+| Conjunto | Tasa de error | Sustituciones | Deleciones | Inserciones | Unidades de referencia |
 |---|---|---|---|---|---|
 | LibriSpeech test-clean, 20 utterances | 1,20 % | 3 | 1 | 2 | 500 |
-| LibriSpeech test-clean, clip de 62 s, long-form con timestamps | 1,41 % | 2 | 0 | 0 | 142 |
+| LibriSpeech test-clean, clip de 62 s, long-form con marcas de tiempo | 1,41 % | 2 | 0 | 0 | 142 |
 | FLEURS de, 10 utterances | 3,79 % | 4 | 1 | 3 | 211 |
 | FLEURS fr, 10 utterances | 10,32 % | 5 | 2 | 19 | 252 |
 | FLEURS es, 10 utterances | 5,08 % | 7 | 3 | 3 | 256 |
 | FLEURS ja, 10 utterances | 3,46 % | 12 | 3 | 1 | 462 |
 
-No se han publicado en la informacion disponible comparaciones directas contra el modelo original sin cuantizar ni contra otras conversiones Core ML.
+No se han publicado comparaciones directas con el modelo original en float16 ni con otras conversiones en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Plataforma: macOS 15.0 o superior sobre Apple Silicon (series M). No compatible con Macs Intel ni con otros sistemas operativos.
-- Almacenamiento: 583 MiB en 17 ficheros segun el repositorio (tamano aproximado de 0,6 GB).
-- Memoria unificada: no se especifica un minimo en la model card; al tratarse de submodelos Core ML compilados, cabria esperar un consumo moderado, pero el dato concreto no esta disponible.
-- GPU y aceleradores: el calculo se reparte entre CPU y Neural Engine de los chips Apple Silicon (M1 en adelante). No utiliza GPU discretas tipo A100, H100 o RTX 4090.
-- Cabe en equipos de consumo: si, siempre que sean Macs con Apple Silicon y macOS 15.0 o superior.
-- Opciones de despliegue: la ruta documentada es la crate de Rust `transcribe-model-darwin` sobre el paquete `transcribe` (formato 3). No se documentan rutas oficiales para vLLM, llama.cpp, Ollama ni TGI, ya que el artefacto es Core ML y no un modelo GGUF/safetensors generico.
-- Latencia y throughput: la model card indica que la primera carga compila los modelos para el Neural Engine (de segundos a un par de minutos) y que las cargas posteriores son rapidas, pero no publica cifras de latencia por segundo de audio ni de throughput.
+- Plataforma: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con macOS 15.0 o superior.
+- VRAM: no aplica; usa memoria unificada del SoC. El paquete ocupa 697 MiB en disco y la carga en memoria es del mismo orden.
+- GPU/NPU: Neural Engine para encoder, decoder y prompt; CPU para el frontend.
+- No es compatible con GPUs NVIDIA, AMD ni con CPU x86.
+- Despliegue: crate de Rust transcribe-model-darwin y transcribe_core; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: no se publican cifras de throughput; la primera carga compila los modelos para la Neural Engine (de segundos a un par de minutos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Ventana / contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| yorganci/whisper-large-v3-turbo-6bit-coreml | no disponible (base ~809 M) | 30 s por chunk, long-form por troceado | Core ML, 6 bits k-means por tensor | MIT | Ejecucion en Neural Engine de Apple Silicon; resultados de error publicados en LibriSpeech y FLEURS |
-| openai/whisper-large-v3-turbo (original) | no disponible en esta ficha (referencia publica ~809 M) | 30 s por chunk, long-form por troceado | PyTorch (.pt) | MIT | Pesos de referencia; sin cuantizar; pensado para GPU/CPU genericas |
-| Conversiones whisper.cpp / GGUF de large-v3-turbo | no disponible | 30 s por chunk | GGUF con cuantizaciones de 4 a 8 bits tipicamente | MIT | Orientadas a CPU y Metal, no a Neural Engine; ampliamente usadas en herramientas de escritorio |
-| Otros modelos Core ML de Whisper | no disponible | 30 s por chunk | Core ML | habitualmente MIT | Publicaciones de la comunidad con distintos esquemas de cuantizacion; sin datos comparables aportados aqui |
+| whisper-large-v3-turbo-6bit-coreml | 809 M (base) | 30 s por ventana | 100 | MIT | Apple Silicon (Core ML) |
+| openai/whisper-large-v3-turbo | 809 M | 30 s por ventana | 100 | MIT | Multiplataforma (PyTorch) |
+| openai/whisper-large-v3 | 1.550 M | 30 s por ventana | 100 | MIT | Multiplataforma (PyTorch) |
+| whisper-large-v3-turbo (otras conversiones GGUF/MLX) | 809 M | 30 s por ventana | 100 | MIT | CPU/GPU generica o Apple Silicon (MLX) |
 
-Los datos de parametros y rendimiento de las alternativas no estan incluidos en la informacion proporcionada, por lo que no se realiza una comparacion cuantitativa directa.
+La ventaja principal de esta conversion es el despliegue nativo en Neural Engine con un paquete compacto de 697 MiB; su limitacion es la dependencia exclusiva de macOS 15.0 en Apple Silicon.
 
 ## Limitaciones y advertencias
 
-- Requiere macOS 15.0 o superior y Apple Silicon; no es portable a Linux, Windows, CUDA ni a GPU discretas.
-- La ventana de audio es de 30 s por chunk; el modo long-form depende de troceado y puede degradar la coherencia en audios largos con cambios de idioma o de hablante.
-- La cuantizacion a 6 bits con paletas k-means reduce el tamano, pero puede introducir perdida de precision respecto al modelo original (no se publica comparacion directa).
-- Los resultados publicados se han obtenido en subconjuntos muy pequenos (10 a 20 utterances por conjunto), por lo que las tasas de error no deben extrapolarse a produccion sin validacion propia.
-- La tasa de error reportada en FLEURS fr (10,32 %) es notablemente superior a la de de, es y ja, lo que sugiere un comportamiento desigual entre idiomas.
-- No se documentan mecanismos de mitigacion de sesgos ni evaluaciones demograficas; los sesgos del corpus original de Whisper pueden persistir.
-- Riesgo de alucinacion tipico en modelos ASR seq2seq, especialmente con audio ruidoso, silencios largos o dominios alejados del entrenamiento.
-- Licencia MIT, sin restricciones explicitas para uso comercial segun la model card, siempre que se respeten las condiciones de la licencia del modelo base.
-- La integridad de los ficheros debe comprobarse contra `manifest.json` (tamano y SHA-256); no se documenta un instalador oficial que lo automatice.
-- No se publican cifras de latencia, throughput ni consumo de memoria, lo que dificulta planificar capacidad en produccion.
+- Solo funciona en Apple Silicon con macOS 15.0 o superior; no hay version para otras plataformas.
+- La cuantizacion a 6 bits puede degradar ligeramente la precision frente a los pesos originales en float16; el autor no publica una comparacion directa con el modelo base.
+- Los errores en FLEURS fr (10,32 %) y FLEURS es (5,08 %) son relativamente altos, aunque la muestra es pequena (10 utterances por idioma).
+- Riesgo de alucinacion tipico de Whisper en audio con ruido, silencios largos o habla no nativa.
+- Ventana de contexto de 30 segundos: los audios largos requieren el modo long-form con marcas de tiempo, que puede introducir errores en las fronteras de segmento.
+- El rendimiento varia segun el idioma y el acento; los datos de evaluacion solo cubren en, de, fr, es y ja.
+- La primera carga compila los modelos y puede tardar hasta un par de minutos.
+- Licencia MIT heredada de OpenAI Whisper: permite uso comercial, pero conviene conservar el aviso de licencia y el NOTICE del paquete.
+- Depende del crate transcribe-model-darwin, en version 0.0.1, por lo que la API puede cambiar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yorganci/whisper-large-v3-turbo-6bit-coreml
+- Hugging Face: https://huggingface.co/yorganci/whisper-large-v3-turbo-6bit-coreml
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Repositorio del proyecto transcribe: https://github.com/atahanyorganci/transcribe
-- Pesos originales de OpenAI (large-v3-turbo): https://openaipublic.azureedge.net/main/whisper/models/aff26ae408abcba5fbf8813c21e62b0941638c5f6eebfb145be0c9839262a19a/large-v3-turbo.pt
-- Repositorio oficial de OpenAI Whisper: https://github.com/openai/whisper
-- Herramienta coremltools: https://github.com/apple/coremltools
+- Repositorio transcribe: https://github.com/atahanyorganci/transcribe
+- Repositorio OpenAI Whisper: https://github.com/openai/whisper
+- Pesos originales: https://openaipublic.azureedge.net/main/whisper/models/aff26ae408abcba5fbf8813c21e62b0941638c5f6eebfb145be0c9839262a19a/large-v3-turbo.pt

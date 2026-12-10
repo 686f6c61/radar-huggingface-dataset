@@ -2,87 +2,98 @@
 
 ## Resumen
 
-elon-lfm2.5-1.2b es un ajuste fino (LoRA) del modelo instructivo unsloth/LFM2.5-1.2B-Instruct, entrenado para responder preguntas imitando el estilo conversacional de Elon Musk. Lo desarrolla el usuario Yarahossam3077 como parte de un proyecto universitario llamado "Talk Like Elon", y se distribuye unicamente como archivo GGUF cuantizado en Q4_K_M (0,73 GB), pensado para ejecutarse con llama.cpp o llama-cpp-python en CPU.
+elon-lfm2.5-1.2b es un ajuste fino por LoRA del modelo unsloth/LFM2.5-1.2B-Instruct, desarrollado por Yarahossam3077 (a partir del trabajo original del equipo bassatbassat) para el proyecto academico "Talk Like Elon". Su proposito es responder preguntas imitando el estilo conversacional de Elon Musk: frases cortas, razonamiento de primeros principios, cifras concretas y humor seco. No es un modelo de proposito general, sino un adaptador de persona empaquetado como GGUF cuantizado en Q4_K_M.
 
-El modelo parte de una base de aproximadamente 1.170 millones de parametros (1,17 B) y se ha afinado sobre 988 pares pregunta/respuesta extraidos de transcripciones publicas de entrevistas. No es un modelo de proposito general ni un asistente de produccion: es un modelo de persona, especializado en mantener un registro concreto (primera persona, frases cortas, razonamiento de primeros principios, cifras concretas y humor seco) bajo un system prompt fijado durante el entrenamiento.
+El modelo base cuenta con 1.170.340.608 parametros (aproximadamente 1,2 mil millones) y una ventana de contexto no documentada en la informacion disponible. El repositorio publica unicamente el archivo GGUF cuantizado (0,73 GB), pensado para ejecutarse con llama.cpp o llama-cpp-python en CPU, lo que lo situa en el segmento de modelos pequenos desplegables en hardware modesto.
 
-Su relevancia es acotada pero ilustrativa: demuestra el flujo completo de ajuste con Unsloth sobre un modelo pequeno, cuantizacion a GGUF y validacion en CPU, un patron reproducible para experimentos de persona en hardware de consumo. No hay informacion publica sobre benchmarks, licencia efectiva mas alla de "other" ni idiomas soportados.
+Su relevancia es limitada y muy especifica: sirve como ejemplo de ajuste de persona sobre un modelo pequeno, con un dataset reconstruido de 1.112 pares pregunta-respuesta extraidos de transcripciones publicas de entrevistas, y con metricas de validacion publicadas (ROUGE-L de 0,1177 y 11,2 tokens/s en CPU). Es una pieza de demostracion, no una herramienta de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM2.5-1.2B-Instruct; arquitectura no detallada en la informacion proporcionada) |
-| Parametros totales | 1.170.340.608 (~1,17 B) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer (modelo base LFM2.5-1.2B-Instruct; detalles de arquitectura del base no disponibles) |
+| Parametros totales | 1.170.340.608 |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M (unico archivo publicado, 0,73 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | GGUF (chat template embebida) |
+| Idiomas soportados | no disponible (entrenado sobre transcripciones en ingles) |
+| Licencia | other (heredada del modelo base; condiciones no detalladas) |
+| Formato de pesos | GGUF (plantilla de chat embebida) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base LFM2.5-1.2B-Instruct (no se especifica si es un transformer denso, hibrido o de otro tipo). Lo que si se documenta es el proceso de ajuste: se aplico LoRA mediante Unsloth sobre el modelo instructivo base, con un dataset de 988 pares pregunta/respuesta procedentes de transcripciones publicas de entrevistas a Elon Musk. El entrenamiento fijo un system prompt concreto que instruye al modelo a responder en primera persona, con frases cortas, razonamiento de primeros principios, numeros concretos y humor seco, y a no declararse nunca como IA.
+El modelo parte de unsloth/LFM2.5-1.2B-Instruct y se ajusta mediante LoRA con r=16, alpha=16 y dropout de 0,05, durante 5 epocas con tasa de aprendizaje 1e-4 y NEFTune con alpha=5. La perdida se calcula unicamente sobre la respuesta, y se conserva el mejor checkpoint segun la perdida de validacion. El adaptador resultante se fusiona con el modelo base y se cuantiza a Q4_K_M para su distribucion en GGUF. No se documentan innovaciones arquitectonicas propias; la unica modificacion respecto al base es el ajuste de estilo.
 
-No se indica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO posteriores al ajuste supervisado. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). El unico artefacto publicado es la cuantizacion Q4_K_M con la plantilla de chat embebida, validada y benchmarkeada en CPU por el autor de la republicacion.
+El dataset de la version 2 (data/elon_qa_v2.json) contiene 1.112 pares pregunta-respuesta construidos a partir de transcripciones publicas de entrevistas: 989 para entrenamiento y 123 para validacion. Se eliminaron las respuestas demasiado cortas y, cuando la pregunta lo requeria, se anadieron las lineas previas de la entrevista como contexto. El prompt de sistema de entrenamiento instruye al modelo a responder en primera persona con estilo directo y conversacional, razonamiento de primeros principios, cifras concretas y humor seco, y a no declararse una IA. No se menciona el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en primera persona imitando el estilo de Elon Musk (frases cortas, tono directo, humor seco).
-- Razonamiento de primeros principios como patron estilistico aprendido, no como capacidad de razonamiento verificada.
-- Respuesta a preguntas de entrevista de tematica abierta (tecnologia, empresa, vision de futuro), dentro del dominio del dataset de entrenamiento.
-- Conversacion multi-turno basica, limitada por la ventana de contexto del modelo base (no documentada).
-- Uso con llama.cpp y llama-cpp-python gracias a la plantilla de chat embebida en el GGUF.
-- No hay evidencia de soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidades multilingues: no disponibles; el dataset de entrenamiento esta en ingles, por lo que el registro aprendido es probablemente anglosajon.
+- Generacion de texto conversacional en primera persona imitando el estilo de Elon Musk.
+- Respuestas de estilo directo con frases cortas, razonamiento de primeros principios y cifras concretas.
+- Mantenimiento de un tono seco y humoristico segun el prompt de sistema de entrenamiento.
+- Conversacion de un solo turno orientada a preguntas de entrevista; el soporte multiturno no esta documentado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue; el entrenamiento se realizo sobre transcripciones en ingles.
+- No dispone de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Demostraciones educativas de ajuste de persona: el modelo sirve para ilustrar en clase o en un blog el ciclo completo de LoRA con Unsloth, cuantizacion a GGUF y validacion en CPU, con un caso reconocible y de bajo coste.
-- Prototipos de chatbots de personaje: integrable en una aplicacion de chat local con llama-cpp-python para experimentar con respuestas en estilo Musk sin depender de APIs externas.
-- Pruebas de inferencia en CPU: con 0,73 GB en Q4_K_M cabe en cualquier portatil y permite medir latencia y throughput en hardware sin GPU.
-- Generacion de texto creativo de estilo: util para redactar parodias, guiones o contenido satirico que imite el registro del personaje, siempre con divulgacion de que es una imitacion.
-- Evaluacion de sesgos y riesgos de modelos de persona: sirve como caso de estudio para analizar como un ajuste pequeno hereda y amplifica el estilo y las afirmaciones del personaje imitado.
-- Pruebas de regresion de pipelines GGUF: por su tamano reducido, es un candidato comodo para validar toolchains de cuantizacion, plantillas de chat y despliegue en entornos de CI.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion ni tareas que requieran precision factual, dado que el propio autor advierte de la invencion de hechos y cifras.
+- Demostracion academica de ajuste de persona: el modelo sirve para ilustrar en un curso como un LoRA sobre un modelo de 1,2B puede reproducir un estilo conversacional concreto, con metricas de validacion publicadas.
+- Prototipado de chatbots de personaje en local: al ser un GGUF de 0,73 GB, permite probar la experiencia de un bot con personalidad definida en un portatil sin GPU, usando llama.cpp.
+- Generacion de respuestas de estilo para contenido editorial: puede producir borradores con tono directo y cifras para guiones o articulos de divulgacion, siempre con revision humana por el riesgo de datos inventados.
+- Experimentacion con hiperparametros de decodificacion: la model card documenta el efecto de temperatura, top-p y penalizacion de repeticion sobre la tasa de repeticion (0,7-3,7 % frente al 77 % con decodificacion greedy), lo que lo convierte en un caso practico para estudiar estos parametros.
+- Base para nuevos ajustes de persona: el adaptador y el pipeline de datos (1.112 pares QA) sirven como plantilla para construir otros personajes sobre el mismo modelo base.
+- Pruebas de integracion con llama-cpp-python: util para validar pipelines de inferencia en CPU con plantilla de chat embebida antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a resultados de validacion y benchmarking en CPU en el repositorio de GitHub del proyecto (https://github.com/rokayyaaly/talk-like-elon-llm/tree/main/quantization), pero no se incluyen cifras concretas en la informacion proporcionada.
+La model card publica un unico benchmark en CPU (GitHub Codespaces, 20 preguntas reservadas, 2 hilos de CPU, temperatura 0,7, top-p 0,9, top-k 0, penalizacion de repeticion 1,15, maximo 256 tokens generados):
+
+| Metrica | Resultado |
+|---|---:|
+| Tamano del modelo (MB) | 730,89 |
+| Latencia media (s) | 8,182 |
+| Tokens por segundo | 11,226 |
+| ROUGE-L | 0,1177 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el archivo Q4_K_M ocupa 0,73 GB y puede ejecutarse en RAM de sistema.
-- GPU recomendadas: no disponibles; el autor documenta validacion en CPU. Cualquier GPU con al menos 1-2 GB de memoria libre podria alojar el modelo, aunque no se han publicado mediciones.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna, dado el tamano del archivo; no hay datos de rendimiento por modelo.
-- Opciones de despliegue: llama.cpp y llama-cpp-python (soportados explicitamente); Ollama y otros runners compatibles con GGUF son plausibles pero no estan documentados.
-- Latencia y throughput: no disponibles; la model card remite al repositorio de GitHub para los resultados de benchmarking en CPU.
+- VRAM estimada para inferencia: al ser un GGUF Q4_K_M de 0,73 GB, cabe en CPU con unos 1-2 GB de RAM; en GPU, la huella es inferior a 2 GB.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM (GTX 1650, RTX 3060, RTX 4090); tambien funciona en CPU pura.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en Raspberry Pi y telefonos con llama.cpp.
+- Opciones de despliegue: llama.cpp y llama-cpp-python (soporte documentado); Ollama y vLLM no estan confirmados en la informacion disponible.
+- Latencia y throughput: 8,182 s de latencia media y 11,226 tokens/s en CPU con 2 hilos (GitHub Codespaces); no hay datos de GPU.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de benchmarks comparables de otros modelos de persona en la informacion proporcionada. La comparacion se limita a caracteristicas estructurales:
+
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| elon-lfm2.5-1.2b | ~1,17 B | no disponible | GGUF Q4_K_M | other | Ajuste de persona sobre LFM2.5-1.2B-Instruct |
-| unsloth/LFM2.5-1.2B-Instruct (base) | ~1,17 B | no disponible | safetensors y otros | no disponible | Modelo instructivo generalista del que deriva |
-| bassatbassat/elon-lfm2.5-1.2b | ~1,17 B | no disponible | no disponible | no disponible | Modelo original del equipo, segun la model card |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+| elon-lfm2.5-1.2b | 1,17B | no disponible | GGUF Q4_K_M | other | Ajuste de persona sobre LFM2.5-1.2B-Instruct |
+| unsloth/LFM2.5-1.2B-Instruct (base) | 1,17B | no disponible | safetensors (segun el base) | no disponible | Modelo instruct generalista sin ajuste de persona |
+| bassatbassat/elon-lfm2.5-1.2b (original) | 1,17B | no disponible | no disponible | no disponible | Version original del equipo; este repo la republica |
 
 ## Limitaciones y advertencias
 
-- Es una imitacion no oficial: no es Elon Musk y puede atribuirle afirmaciones que nunca hizo, incluidos hechos y cifras inventados.
-- Riesgo alto de alucinacion factual: el propio autor advierte de la invencion de datos; no debe presentarse su salida como palabras reales del personaje.
-- Dataset de entrenamiento muy pequeno (988 pares), lo que limita la cobertura tematica y favorece la repeticion de patrones.
-- No se documentan sesgos especificos, pero al imitar a una figura publica concreta hereda su estilo, opiniones y posibles sesgos de las transcripciones usadas.
-- Longitud de contexto e idiomas soportados no documentados; el entrenamiento en ingles sugiere un rendimiento pobre en castellano.
-- Licencia "other" sin texto visible: es necesario consultar los terminos del modelo base y del autor antes de cualquier uso comercial.
-- Sin descargas ni likes en el momento de la consulta y creado en diciembre de 2026: proyecto academico sin mantenimiento ni garantias.
-- No dispone de soporte documentado de tool calling, agentes ni modo de razonamiento; no debe usarse en pipelines de produccion que dependan de esas capacidades.
+- Es una imitacion no oficial: no es Elon Musk y genera afirmaciones que el nunca hizo, incluidos hechos y cifras inventados. No debe presentarse su salida como palabras reales.
+- Riesgo alto de alucinacion: el propio autor advierte de datos y numeros fabricados, lo que lo inutiliza para tareas factuales.
+- La decodificacion greedy provoca repeticiones en el 77 % de las respuestas; es obligatorio usar temperatura 0,7, top-p 0,9, top-k 0 y penalizacion de repeticion 1,15 (y no_repeat_ngram_size=4 en transformers, no disponible en llama.cpp).
+- Incluso con los ajustes recomendados, entre el 0,7 % y el 3,7 % de las respuestas se repiten en las preguntas de test.
+- Licencia "other" heredada del modelo base: no se detallan las condiciones de uso comercial; hay que consultar la licencia de unsloth/LFM2.5-1.2B-Instruct antes de cualquier uso en produccion.
+- Idiomas y contexto no documentados; el entrenamiento se basa en transcripciones en ingles, por lo que el rendimiento en castellano es incierto.
+- Solo se publica la cuantizacion Q4_K_M; no hay pesos en safetensors ni otras cuantizaciones en este repositorio.
+- Modelo de 1,2B parametros: capacidad de razonamiento y conocimiento factual muy limitados frente a modelos mayores.
+- Proyecto academico con 73 descargas y 0 likes en el momento de la consulta; sin mantenimiento ni soporte documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Yarahossam3077/elon-lfm2.5-1.2b
+- Repositorio Hugging Face: https://huggingface.co/Yarahossam3077/elon-lfm2.5-1.2b
 - Modelo base: https://huggingface.co/unsloth/LFM2.5-1.2B-Instruct
+- Adaptador LoRA original: https://huggingface.co/bassatbassat/elon-lfm2.5-1.2b-lora
 - Modelo original del equipo: https://huggingface.co/bassatbassat/elon-lfm2.5-1.2b
-- Repositorio del proyecto y benchmarks de cuantizacion: https://github.com/rokayyaaly/talk-like-elon-llm/tree/main/quantization
+- Documentacion del benchmark: https://github.com/rokayyaaly/talk-like-elon-llm/tree/main/quantization

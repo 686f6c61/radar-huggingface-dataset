@@ -48,31 +48,5 @@
   "renamed_to": "intel-ai/Z-Image-Turbo-MXFP8-AutoRound",
   "renamed_at": "2026-11-11T02:55:43.332Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Login | GPS",
-      "url": "https://www.gps.bg/fm/site/index.jsp",
-      "snippet": "Всички полета са задължителни Изчисти"
-    },
-    {
-      "title": "GPS Bulgaria",
-      "url": "https://iot.gps.bg/",
-      "snippet": "Fleet Expert Language English"
-    },
-    {
-      "title": "Registration | GPS",
-      "url": "https://www.gps.bg/fm/register",
-      "snippet": "Регистрация на услугата Smart Fleet Физически лица Юридически лица"
-    },
-    {
-      "title": "GPS Bulgaria",
-      "url": "https://www.gps.bg/en/",
-      "snippet": "Track your drivers, the location and duration of their stops, idling, speeding and reckless driving."
-    },
-    {
-      "title": "GPS Bulgaria",
-      "url": "https://iot.gps.bg/?mode=fgtpass",
-      "snippet": "Forgotten password Send"
-    }
-  ]
+  "sources": []
 }

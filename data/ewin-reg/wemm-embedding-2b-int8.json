@@ -64,32 +64,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Sabrina Prezotte, the Transvestite with a Big Dick, Visits Her Client's ...",
-      "url": "https://xhamster.com/videos/sabrina-prezotte-the-transvestite-with-a-big-dick-visits-her-clients-farm-and-squirts-a-lot-of-milk-xhJa2jg",
-      "snippet": "Watch Sabrina Prezotte, the Transvestite with a Big Dick, Visits Her Client's Farm and Squirts a Lot of Milk porn. Starring: …"
+      "task": null,
+      "dataset": "24-query text fidelity protocol",
+      "metric": "mean cosine vs FP8 sibling",
+      "value": 0.999798
     },
     {
-      "title": "Prezottes_House Trans Porn Videos: Shemale Sex | xHamster",
-      "url": "https://xhamster.com/shemale/creators/prezottes-house",
-      "snippet": "Find nude Prezottes_House trans porn videos featuring the shemale model fucks in XXX scenes, including anal, solo, creampie. Visit …"
-    },
-    {
-      "title": "Sabrina Prezotte Porn Star Videos - EPORNER",
-      "url": "https://www.eporner.com/pornstar/sabrina-prezotte/",
-      "snippet": "Watch Sabrina Prezotte HD porn videos for free on Eporner.com. We have 39 full length hd movies with Sabrina Prezotte in our …"
-    },
-    {
-      "title": "Sabrina Prezotte the Transvestite with a Big Dick Visits Her ... - xHamster",
-      "url": "https://xhamster.desi/videos/sabrina-prezotte-the-transvestite-with-a-big-dick-visits-her-clients-farm-and-squirts-a-lot-of-milk-xhJa2jg",
-      "snippet": "Aug 27, 2025 · Watch Sabrina Prezotte the Transvestite with a Big Dick Visits Her Client's Farm and Squirts a Lot of Milk shemale …"
-    },
-    {
-      "title": "Tattooed Trans Sabrina Prezotte Strokes Her Thick Cock",
-      "url": "https://www.pornhub.com/view_video.php?viewkey=ph623030c737bbb",
-      "snippet": "Watch Tattooed Trans Sabrina Prezotte Strokes Her Thick Cock on Pornhub.com, the best hardcore porn site. Pornhub is home to …"
+      "task": null,
+      "dataset": "24-query text fidelity protocol",
+      "metric": "mean cosine vs unquantized base",
+      "value": 0.992999
     }
-  ]
+  ],
+  "sources": []
 }

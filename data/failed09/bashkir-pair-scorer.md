@@ -2,124 +2,107 @@
 
 ## Resumen
 
-El Bashkir-Russian Pair Scorer es un conjunto de tres modelos compactos en formato ONNX publicados por el usuario `failed09` cuyo objetivo es estimar si un par de frases en bashkir y ruso son paralelas y, por tanto, aptas para el filtrado de corpus bilingues. No es un modelo de traduccion ni un generador de texto: devuelve una puntuacion de compatibilidad (logit que se transforma en score mediante sigmoide) para un par de textos. Se distribuye en tres variantes de tamano creciente, `nano`, `mini` y `medium`, pensadas para construir cascadas de filtrado con distinto equilibrio entre coste y calidad.
+El bashkir-pair-scorer es una familia de tres modelos ONNX compactos (nano, mini y medium) desarrollados por el usuario failed09 para estimar si un par de frases bashkir-ruso es paralelo y apto para filtrar corpus bilingues. No es un modelo de traduccion: devuelve una puntuacion de compatibilidad entre 0 y 1 tras aplicar sigmoide al logit de salida, lo que permite construir cascadas de filtrado sobre grandes volumenes de texto alineado. El artefacto recomendado es `mini` (15 MB), con `nano` (9,1 MB) como primera pasada rapida y `medium` (23,2 MB) como verificador de mayor calidad.
 
-El modelo esta orientado a un caso de uso muy concreto: la limpieza y curacion de corpus paralelos bashkir-ruso, un par de lenguas de bajos recursos donde la disponibilidad de datos alineados es limitada. Las tres variantes comparten el mismo tokenizador SentencePiece BPE de 16.000 unidades (`spm_bpe_16k.model`) y el mismo perfil de ejecucion `fast128`, con pesos en FP16, dimension de lote dinamica y un maximo de 128 tokens por lado, con truncado de las entradas mas largas. La model card no especifica la arquitectura interna de la red ni el numero de parametros de cada variante.
+La relevancia del modelo reside en su perfil de rendimiento: procesa entre 2.555 y 7.472 pares por segundo en una RTX 4060, entre 23 y 167 veces mas rapido que LaBSE, a costa de una perdida moderada de discriminacion (ROC-AUC de 0,95-0,96 frente a 0,99 de LaBSE). Para lenguas de bajos recursos como el bashkir, donde los corpus paralelos revisados son escasos, un filtro de alto throughput permite procesar candidatos masivamente antes de aplicar verificadores mas costosos.
 
-La relevancia actual del modelo radica en su rendimiento en terminos de throughput: segun la tabla de benchmarks incluida en la model card, `nano` procesa 7.472,2 pares por segundo en una RTX 4060, frente a los 44,8 pares por segundo de LaBSE, a costa de una perdida moderada de calidad discriminativa (ROC-AUC de 0,9498 frente a 0,9944). Esto lo hace util como primera etapa de filtrado masivo antes de verificar con modelos de referencia mas costosos. La licencia es Apache-2.0 y el repositorio no incluye texto del corpus de origen.
+Todos los modelos comparten tokenizador SentencePiece BPE de 16k, perfil `fast128` (FP16, batch dinamico, maximo 128 tokens por lado) y licencia Apache-2.0. La release incluye solo pesos y activos de tokenizacion; el corpus fuente no se distribuye.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica el tipo de red; se exporta a ONNX con tokenizador SentencePiece BPE) |
+| Arquitectura | Cross-encoder compacto (transformer) exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no procede (no es un modelo MoE) |
-| Longitud de contexto | 128 tokens por lado (perfil `fast128`); las entradas mas largas se truncan |
-| Tipos de cuantizacion | FP16 (pesos del perfil `fast128`); no se documentan otras cuantizaciones |
-| Idiomas soportados | bashkir (`ba`) y ruso (`ru`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens por lado (perfil fast128); entradas mayores se truncan |
+| Tipos de cuantizacion | FP16 e INT8 (exportacion ONNX); pesos FP16 por defecto |
+| Idiomas soportados | bashkir (ba), ruso (ru) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`models/nano/model.onnx`, `models/mini/model.onnx`, `models/medium/model.onnx`) |
-| Tamano del repositorio | 0,0 GB (segun Hugging Face) |
-| Tokenizador | SentencePiece BPE compartido, vocabulario de 16k (`spm_bpe_16k.model`) |
-| Libreria de inferencia | onnxruntime |
-| Tarea (pipeline) | text-classification |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-10 |
+| Formato de pesos | ONNX (model.onnx) + tokenizador SentencePiece (`spm_bpe_16k.model`) |
+| Tamano de artefactos | nano 9,1 MB; mini 15,0 MB; medium 23,2 MB |
+| Tarea | Text classification (pair scoring) |
+| Salida | `score_logit` con sigmoide a rango 0,0-1,0 |
+| Runtime | ONNX Runtime (CPU o GPU, CUDAExecutionProvider) |
+| Direcciones | ba_ru y ru_ba |
+| Umbrales iniciales | accepted >= 0,80; review >= 0,50 (heuristicos) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna de las tres variantes (no se indica si se trata de un transformer encoder, un modelo tipo bi-encoder ni el numero de capas o dimensiones ocultas). Lo que si se documenta es el contrato de ejecucion: exportacion a ONNX con un tokenizador SentencePiece BPE de 16k compartido por las tres configuraciones y el perfil `fast128`, que fija pesos en FP16, dimension de lote dinamica y un maximo de 128 tokens por lado. La secuencia de entrada se construye concatenando los identificadores del texto ruso, un separador y los del texto bashkir, con relleno hasta la longitud maxima; la salida es un unico logit `score_logit` que se transforma en probabilidad mediante una funcion sigmoide. El modelo se entreno y exporto en el marco del proyecto BashkirCorpus para la estimacion de calidad de corpus paralelos bashkir-ruso.
+El modelo es un cross-encoder que recibe la concatenacion de ambos textos codificados con el tokenizador SentencePiece BPE de 16k, con tokens especiales de separacion y padding hasta 128 posiciones. La construccion del input sigue el esquema `[CLS] ru_ids [SEP] ba_ids [SEP] [PAD]*`, con truncado simetrico a `(max_len - 3) // 2` tokens por lado. La salida es un unico logit que, tras sigmoide, se interpreta como puntuacion de compatibilidad del par.
 
-En cuanto a los datos, el entrenamiento utilizo datos paralelos revisados, pares negativos duros y senales de puntuacion de profesor/referencia (scoring de un modelo maestro). No se especifican el numero de tokens de entrenamiento ni la composicion exacta del dataset, y la model card indica explicitamente que la release ONNX solo contiene pesos y activos del tokenizador, no el texto del corpus de origen. La evaluacion se realizo sobre un conjunto bilingue derivado de Aygiz, con 10.000 pares positivos y 20.000 negativos duros deterministas (globales y locales), muestra que quedo excluida del entrenamiento. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo coherente con que no es un modelo generativo.
+El entrenamiento parte de datos paralelos revisados, pares negativos duros (hard negatives) y senales de un modelo profesor, con destilacion calibrada por margen. El pipeline descrito en la model card incluye la construccion de pares ba+ru, el entrenamiento del cross-encoder compacto, la optimizacion de grafos de inferencia con el perfilado `fast128` y la exportacion de la familia ONNX en FP16 e INT8. No se especifica el numero de tokens de entrenamiento ni la composicion detallada del dataset.
 
 ## Capacidades
 
-- Puntuacion de compatibilidad de pares de frases bashkir-ruso: devuelve un logit que puede convertirse en una puntuacion entre 0 y 1 mediante sigmoide.
-- Deteccion de pares no paralelos: disenado para descartar pares claramente no alineados en una primera pasada de filtrado.
-- Filtrado de corpus a gran escala: pensado para procesar lotes de forma eficiente y streaming de ficheros Parquet, CSV/TSV o JSONL mediante el runner por lotes del proyecto de origen.
-- Construccion de cascadas de verificacion: las tres variantes (`nano`, `mini`, `medium`) permiten repartir el trabajo entre una etapa rapida de descarte y una capa de revision mas exigente.
-- Inferencia en ONNX Runtime con `CUDAExecutionProvider` o `CPUExecutionProvider`.
-- Soporte de idiomas limitado a bashkir (`ba`) y ruso (`ru`).
-- No dispone de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No dispone de tool calling, function calling ni soporte de agentes o razonamiento multi-paso.
-- No se documenta un modo de pensamiento (thinking mode), audio ni multimodalidad.
+- Puntuacion de calidad de alineacion para pares de frases bashkir-ruso en ambas direcciones (ba_ru y ru_ba).
+- Clasificacion binaria implicita mediante umbrales calibrables (accepted, review, quarantine).
+- Filtrado de corpus a gran escala con throughput de miles de pares por segundo en GPU de consumo.
+- Construccion de cascadas de filtrado combinando nano, mini y medium con verificadores de mayor coste.
+- Inferencia en CPU o GPU mediante ONNX Runtime, con batch dinamico.
+- No realiza traduccion, generacion de texto, tool calling ni razonamiento multi-paso: es exclusivamente un scorer de pares.
 
 ## Casos de uso
 
-- Filtrado de corpus paralelos bashkir-ruso a escala: usar `nano` o `mini` como primera pasada para eliminar pares claramente no paralelos y reservar `medium` o modelos de referencia para los casos dudosos, reduciendo el coste computacional total del pipeline.
-- Curacion de datos de entrenamiento para traduccion automatica ba-ru: aplicar el scorer para limpiar el corpus antes de entrenar un sistema de traduccion, descartando pares mal alineados que degradarian la calidad del modelo final.
-- Control de calidad en memorias de traduccion y ficheros TMX: puntuar segmentos bilingues existentes para detectar alineaciones erroneas acumuladas en la memoria antes de reutilizarla en produccion.
-- Deteccion de pares mal alineados en corpus extraidos de la web: filtrar pares generados por mineria web donde la alineacion automatica suele producir falsos positivos, usando los umbrales `accepted`, `review` y `quarantine` que deben calibrarse sobre una muestra revisada.
-- Pre-filtrado en pipelines de mineria de datos multilingues: integrar el scorer como etapa barata en un flujo mayor que despues aplique LaBSE o LASER solo a los pares que superen el filtro inicial.
-- Verificacion de alineacion en documentacion oficial bilingue: comprobar que los segmentos de un documento administrativo o normativo en bashkir y ruso se corresponden entre si.
-- Evaluacion rapida de la calidad de un dataset paralelo: ejecutar el modelo sobre una muestra y analizar la distribucion de puntuaciones para decidir si merece la pena invertir en una revision manual mas profunda.
-- Triage de grandes volumenes con salida en tres categorias: aceptar, revisar y cuarentena, segun umbrales calibrados especificamente para el corpus objetivo.
+- Filtrado de corpus web bilingue: aplicar `nano` o `mini` como primera pasada sobre millones de pares candidatos extraidos de webs, wikis o documentos alineados, descartando pares con score bajo antes de un verificador mas caro.
+- Construccion de corpus paralelos para entrenamiento de traduccion automatica: usar `medium` para generar la columna `pair_score` de un corpus publicable, como hace el dataset Bashkir-Russian Wikipedia Parallel Corpus del mismo autor.
+- Minería de datos de Wikipedia: alinear articulos ba y ru por secciones y puntuar cada par de frases para conservar solo las alineaciones fiables.
+- Control de calidad en pipelines de memoria de traduccion: detectar pares desalineados en memorias de traduccion existentes y marcar para revision humana los que caigan en la banda 0,50-0,80.
+- Curaduria de datasets para lenguas de bajos recursos: priorizar pares de alta confianza para anotacion humana, reduciendo el coste de revision manual.
+- Verificacion en produccion de traducciones asistidas: comprobar que una frase bashkir y su traduccion rusa propuesta son mutuamente compatibles antes de publicarlas.
+- Investigacion en alineacion bilingue: usar la familia como baseline ligero y reproducible para comparar estrategias de filtrado frente a LaBSE o LASER.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en `benchmark_summary.json` y en la tabla de la model card. La evaluacion usa un conjunto bilingue derivado de Aygiz con 10.000 pares positivos y 20.000 negativos duros globales y locales, excluido del entrenamiento. El throughput se midio en una RTX 4060.
+Evaluacion sobre un conjunto bilingue calibrado de 10.000 pares positivos y 20.000 negativos duros (globales y locales) excluidos del entrenamiento. Throughput medido en una RTX 4060.
 
-| Modelo | ROC-AUC | Average precision | Throughput (RTX 4060) |
+| Modelo | ROC-AUC | Average Precision | Throughput (pares/s) |
 |---|---:|---:|---:|
-| LaBSE | 0,9944 | 0,9895 | 44,8 pares/s |
-| LaBSE + LASER | 0,9939 | 0,9871 | 44,8 pares/s |
-| DevLake BERT | 0,9896 | 0,9706 | 112,5 pares/s |
-| Medium Scorer | 0,9633 | 0,9155 | 2.555,9 pares/s |
-| Mini Scorer | 0,9590 | 0,9040 | 4.673,5 pares/s |
-| Nano Scorer | 0,9498 | 0,8785 | 7.472,2 pares/s |
+| LaBSE | 0,9944 | 0,9895 | 44,8 |
+| LaBSE + LASER | 0,9939 | 0,9871 | 44,8 |
+| DevLake BERT | 0,9896 | 0,9706 | 112,5 |
+| Medium | 0,9633 | 0,9155 | 2.555,9 |
+| Mini | 0,9590 | 0,9040 | 4.673,5 |
+| Nano | 0,9498 | 0,8785 | 7.472,2 |
 
-Los autores senalan que los scorers compactos intercambian una cantidad moderada de calidad discriminativa por una ganancia grande de throughput, y proponen usar `nano` o `mini` en la primera pasada, `medium` para los pares inciertos y LaBSE/LASER solo en la capa final de revision.
+Los resultados completos estan en `benchmark_summary.json` dentro del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; la model card no publica cifras de memoria. El tamano del repositorio se reporta como 0,0 GB.
-- GPU de referencia en las pruebas: RTX 4060, con 2.555,9 pares/s (`medium`), 4.673,5 pares/s (`mini`) y 7.472,2 pares/s (`nano`).
-- Cabe en GPU de consumo: si, dado que las mediciones se realizaron en una RTX 4060 y el perfil `fast128` mantiene una longitud fija de 128 tokens por lado con lote dinamico.
-- Ejecucion en CPU: soportada mediante `CPUExecutionProvider` de ONNX Runtime; no se publican cifras de throughput en CPU.
-- Opciones de despliegue documentadas: ONNX Runtime (con proveedor CUDA o CPU) y el runner por lotes directo del proyecto de origen, que evita la sobrecarga de HTTP/JSON y permite streaming de Parquet, CSV/TSV o JSONL.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; son frameworks orientados a modelos generativos y este modelo es un clasificador de pares.
-- Latencia y throughput: los unicos datos publicados son las cifras de pares por segundo en RTX 4060 indicadas arriba. No se detallan latencias por lote ni factores de escalado con el tamano de lote.
+- VRAM estimada: muy baja; los artefactos pesan entre 9,1 y 23,2 MB, por lo que cualquier GPU con al menos 1-2 GB libres puede ejecutar el modelo con batch dinamico.
+- GPU recomendadas: RTX 4060 (referencia de los benchmarks), RTX 3060, RTX 4090, A100 o H100; el modelo no necesita GPUs de datacenter para alcanzar throughput alto.
+- Cabe en cualquier GPU de consumo e incluso en CPU: ONNX Runtime con CPUExecutionProvider es viable para lotes moderados.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, Java), con CUDAExecutionProvider o CPUExecutionProvider; integrable en pipelines de preprocesamiento con sentencepiece y numpy.
+- Throughput de referencia en RTX 4060: 2.555,9 pares/s (medium), 4.673,5 (mini) y 7.472,2 (nano). La latencia por lote depende del tamano de batch y de la longitud de las secuencias.
+- Dependencias: `onnxruntime`, `sentencepiece`, `numpy`.
 
 ## Comparativa con modelos similares
 
-| Modelo | ROC-AUC | Average precision | Throughput (RTX 4060) | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|---|---|
-| Nano Scorer (este release) | 0,9498 | 0,8785 | 7.472,2 pares/s | no disponible | 128 tokens por lado | Apache-2.0 | Hugging Face, ONNX |
-| Mini Scorer (este release) | 0,9590 | 0,9040 | 4.673,5 pares/s | no disponible | 128 tokens por lado | Apache-2.0 | Hugging Face, ONNX |
-| Medium Scorer (este release) | 0,9633 | 0,9155 | 2.555,9 pares/s | no disponible | 128 tokens por lado | Apache-2.0 | Hugging Face, ONNX |
-| LaBSE | 0,9944 | 0,9895 | 44,8 pares/s | no disponible | no disponible | no disponible en la informacion proporcionada | utilizado como referencia en el benchmark |
-| LaBSE + LASER | 0,9939 | 0,9871 | 44,8 pares/s | no disponible | no disponible | no disponible en la informacion proporcionada | utilizado como referencia en el benchmark |
-| DevLake BERT | 0,9896 | 0,9706 | 112,5 pares/s | no disponible | no disponible | no disponible en la informacion proporcionada | utilizado como referencia en el benchmark |
+| Modelo | Tipo | Contexto | ROC-AUC | Throughput (RTX 4060) | Licencia |
+|---|---|---|---:|---:|---|
+| bashkir-pair-scorer mini | Cross-encoder ONNX compacto | 128 tokens/lado | 0,9590 | 4.673,5 pares/s | Apache-2.0 |
+| bashkir-pair-scorer medium | Cross-encoder ONNX compacto | 128 tokens/lado | 0,9633 | 2.555,9 pares/s | Apache-2.0 |
+| LaBSE | Embedding multilingue + similitud | 256 tokens | 0,9944 | 44,8 pares/s | Apache-2.0 |
+| DevLake BERT | Cross-encoder BERT | no disponible | 0,9896 | 112,5 pares/s | no disponible |
 
-La comparativa se limita a los modelos incluidos en el benchmark del autor. No se dispone de datos de parametros, contexto, licencia ni forma de distribucion de LaBSE, LaBSE + LASER y DevLake BERT mas alla de sus resultados numericos en esta evaluacion concreta.
+La familia compacta sacrifica entre 2,6 y 4,5 puntos de ROC-AUC frente a LaBSE a cambio de un throughput entre 57 y 167 veces superior. La estrategia recomendada por el autor es una cascada: nano/mini en primera pasada, medium para pares inciertos y LaBSE/LASER solo en la capa final de revision.
 
 ## Limitaciones y advertencias
 
-- Las puntuaciones no son probabilidades humanas calibradas: los umbrales `accepted`, `review` y `quarantine` deben calibrarse para cada corpus objetivo usando una muestra revisada manualmente.
-- El benchmark esta pensado para comparacion y no garantiza la precision en produccion sobre cualquier dominio; los resultados pueden degradarse en generos o registros no representados en la muestra de evaluacion.
-- El perfil `fast128` trunca las entradas largas, por lo que en segmentos literarios o documentos extensos se recomienda una capa de revision con un scorer de contexto mas largo o con LaBSE/LASER.
-- El modelo solo cubre el par de lenguas bashkir-ruso; no es aplicable a otras combinaciones sin reentrenamiento.
-- No es un modelo de traduccion: no genera traducciones, solo estima la compatibilidad de un par de textos.
-- No es un modelo generativo y no soporta tool calling, agentes ni razonamiento multi-paso.
-- La model card no documenta sesgos especificos, composicion del dataset de entrenamiento ni numero de tokens utilizados, lo que dificulta auditar el origen y las posibles desviaciones de los datos.
-- El repositorio no incluye el texto del corpus de origen, solo pesos y activos del tokenizador.
-- Uso comercial permitido bajo Apache-2.0, siempre que se conserve el aviso de licencia y se cumplan las condiciones de la misma.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue publicado el 2026-09-10, por lo que se trata de una release muy reciente y sin validacion independiente conocida.
+- Las puntuaciones son estimaciones del modelo, no juicios humanos; no deben interpretarse como probabilidades calibradas.
+- Los umbrales accepted (0,80) y review (0,50) son heuristicos y requieren calibracion por corpus con una muestra revisada.
+- El perfil `fast128` trunca entradas de mas de 128 tokens por lado; para segmentos literarios o documentales largos hace falta una capa de revision con contexto mayor.
+- El benchmark no garantiza la precision en produccion sobre todos los dominios; puede degradarse en generos o registros alejados de los datos de entrenamiento.
+- Solo cubre bashkir y ruso; no es un modelo multilingue general.
+- No traduce ni genera texto: usarlo como traductor o corrector produciria resultados invalidos.
+- La licencia Apache-2.0 permite uso comercial, pero no se documentan sesgos especificos ni evaluaciones de robustez frente a texto ruidoso u OCR.
+- El repositorio tiene un tamano de 0,0 GB reportado y solo 21 descargas, por lo que la validacion externa es practicamente inexistente.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/failed09/bashkir-pair-scorer
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Cita recomendada por el autor:
-  ```
-  @software{failed09_bashkir_pair_scorer_2026,
-    title = {Bashkir-Russian Pair Scorer},
-    author = {failed09},
-    year = {2026},
-    publisher = {Hugging Face},
-    url = {https://huggingface.co/failed09/bashkir-pair-scorer},
-    note = {Open-source compact alignment models for the Bashkir language}
-  }
-  ```
-- No se han encontrado enlaces adicionales relevantes (papers, blogs, repositorios o demos) en la busqueda web realizada; los resultados devueltos no guardaban relacion con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/failed09/bashkir-pair-scorer
+- Dataset relacionado (Bashkir-Russian Wikipedia Parallel Corpus): https://huggingface.co/datasets/failed09/bashkir-wikipedia-parallel
+- Fichero de benchmarks: https://huggingface.co/failed09/bashkir-pair-scorer/blob/main/benchmark_summary.json
+- Configuracion del runtime: https://huggingface.co/failed09/bashkir-pair-scorer/blob/main/config.json
+- Pasaporte de release: https://huggingface.co/failed09/bashkir-pair-scorer/blob/main/META.json
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

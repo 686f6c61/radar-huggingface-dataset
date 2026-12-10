@@ -52,31 +52,5 @@
   "renamed_to": "hermitdave/Agnes-3.0-Flash-MLX-oQ4e-MTP",
   "renamed_at": "2026-11-11T05:32:47.015Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MSN | Personalized News, Top Headlines, Live Updates and more",
-      "url": "https://www.msn.com/",
-      "snippet": "Your personalized and curated collection of the best in trusted news, weather, sports, money, travel, entertainment, gaming, and …"
-    },
-    {
-      "title": "MSN | Personalisierte Nachrichten, Schlagzeilen, Live-Updates und mehr",
-      "url": "https://www.msn.com/de-de/",
-      "snippet": "Ihre personalisierte und zusammengestellte Sammlung vertrauenswürdiger Nachrichten-, Wetter- und Sport-, Geld-, Reise-, …"
-    },
-    {
-      "title": "MSN | Personalisierte Nachrichten, Schlagzeilen, Live-Updates und mehr",
-      "url": "https://www.msn.com/de-ch",
-      "snippet": "MSN bietet aktuelle Nachrichten aus Politik, Sport, Finanzen, Wetter, Entertainment und Lifestyle sowie Zugang zu Hotmail, Outlook, …"
-    },
-    {
-      "title": "Tägliche lokale Wettervorhersage, Radarkarten, Neuigkeiten zu ... - MSN",
-      "url": "https://www.msn.com/de-de/wetter",
-      "snippet": "Erhalten Sie genaue stündliche Vorhersagen für heute, heute Abend und morgen, sowie 10-tägige Tagesvorhersagen und …"
-    },
-    {
-      "title": "MSN | Personalized News, Top Headlines, Live Updates and more",
-      "url": "https://www.msn.com/en-xl/",
-      "snippet": "Stay updated with the latest international news, sports results, technology updates, entertainment stories, photos, and videos on MSN."
-    }
-  ]
+  "sources": []
 }

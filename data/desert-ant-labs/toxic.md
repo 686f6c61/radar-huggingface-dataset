@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Toxic es un clasificador de toxicidad y discurso de odio disenado para ejecucion en dispositivo (on-device), desarrollado por Desert Ant Labs. Resuelve un problema concreto: detectar texto odioso, abusivo o amenazante antes de que se publique, sin enviar el contenido a un servidor. El modelo clasifica el texto en tres cabeceras de contenido (HATEFUL, ABUSIVE, THREAT) y ocho cabeceras de colectivo objetivo (RACE, RELIGION, NATIONAL_ETHNIC_ORIGIN, SEXUAL_ORIENTATION, GENDER, DISABILITY, AGE, OTHER), devolviendo probabilidades en el rango 0-1 y un conjunto de etiquetas activadas segun umbrales calibrados.
+Toxic es un clasificador de texto multilingüe especializado en detección de discurso de odio, abuso y amenazas, desarrollado por Desert Ant Labs. El modelo está diseñado para funcionar íntegramente en el dispositivo (on-device), sin enviar texto a servidores externos, lo que lo hace adecuado para moderación de contenido en aplicaciones móviles, de escritorio y web. Cubre 35 idiomas y clasifica el contenido en tres cabeceras de contenido (HATEFUL, ABUSIVE, THREAT) y ocho cabeceras de colectivo objetivo (RACE, RELIGION, NATIONAL_ETHNIC_ORIGIN, SEXUAL_ORIENTATION, GENDER, DISABILITY, AGE, OTHER).
 
-La relevancia actual del modelo radica en su enfoque de despliegue: se distribuye compilado para Core ML (Neural Engine en Apple) y LiteRT/TFLite (Android, Linux, Windows, Node y navegador), con pesos cuantizados a 8 bits en las capas y una tabla de embeddings a 4 bits. Segun la model card, procesa un mensaje corto en 2,0 ms en un iPhone 16 Pro, lo que lo hace viable para moderacion en tiempo real en clientes moviles y web.
+La arquitectura es un modelo compacto de tipo embedding + graph optimizado para inferencia en el edge: la tabla de embeddings se almacena en 4 bits (50 MB) y el grafo se compila en Core ML (8 bits, 43 MB) para plataformas Apple y LiteRT/TFLite (8 bits, 44 MB) para Android, Linux, Windows, Node y navegador. En un iPhone 16 Pro, el modelo puntúa un mensaje corto en 2,0 ms, lo que lo sitúa como una opción de triaje en tiempo real para moderación previa a la publicación.
 
-No es un modelo generativo ni un LLM: es un clasificador de texto de tipo encoder con ventana de 128 tokens (unas 80 palabras) y ventanas solapadas para textos mas largos. Su interes esta en la cobertura multilingue (35 idiomas declarados en la model card, 24 en los metadatos de Hugging Face) y en que el texto nunca sale del dispositivo.
+El modelo se encuentra en estado beta (versión de pesos v0.2.2) y su licencia es propietaria de tipo source-available (desert-ant-labs-source-available), no open source. Su relevancia actual radica en la creciente demanda de moderación de contenido local y con baja latencia, sin dependencia de APIs en la nube y con cumplimiento de privacidad por diseño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador de texto tipo encoder (detalles de capas no disponibles); grafo compilado para Core ML y LiteRT |
+| Arquitectura | Modelo de clasificación de texto con embedding table + grafo optimizado para edge (Core ML / LiteRT); no se especifica la topología interna (transformer u otra) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens por ventana (unas 80 palabras); ventanas solapadas para textos largos |
-| Tipos de cuantizacion | Capas a 8 bits; tabla de embeddings a 4 bits |
-| Idiomas soportados | 35 segun la model card (ar, bg, ca, cs, da, de, el, en, es, et, fi, fr, he, hi, hr, hu, id, it, ja, ko, lt, lv, nl, pl, pt, ro, ru, sk, sl, sv, th, tr, uk, vi, zh); los metadatos de Hugging Face listan 24 |
-| Licencia | desert-ant-labs-source-available (source-available, no open source) |
-| Formato de pesos | Core ML compilado (.mlmodelc), LiteRT (.tflite), tabla de embeddings binaria (.bin), tokenizer binario; tambien se mencionan ONNX y Core ML en los tags |
+| Longitud de contexto | 128 tokens por ventana (aprox. 80 palabras); textos largos se procesan con ventanas solapadas |
+| Tipos de cuantizacion | 8 bits en las capas del grafo (Core ML y LiteRT); 4 bits en la tabla de embeddings (toxic_table.bin) |
+| Idiomas soportados | 35 idiomas (ar, bg, ca, cs, da, de, el, en, es, et, fi, fr, he, hi, hr, hu, id, it, ja, ko, lt, lv, nl, pl, pt, ro, ru, sk, sl, sv, th, tr, uk, vi, zh) |
+| Licencia | desert-ant-labs-source-available (propietaria, source-available) |
+| Formato de pesos | Core ML compilado (.mlmodelc), LiteRT/TFLite (.tflite), tabla de embeddings binaria (.bin), tokenizer binario (.bin); también se mencionan ONNX y Core ML en los tags |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un clasificador de texto con multiples cabeceras de salida (tres de contenido y ocho de colectivo objetivo) y de que el grafo se exporta compilado para Core ML y LiteRT. El modelo se distribuye como artefactos ya compilados y cuantizados, no como pesos en safetensors, lo que sugiere un pipeline de entrenamiento propio seguido de conversion y cuantizacion para despliegue en edge.
+No se dispone de información detallada sobre la arquitectura interna (tipo de transformer, número de capas, dimensión oculta o mecanismo de atención) en la información proporcionada. El modelo se distribuye como un grafo compilado con una tabla de embeddings separada: la tabla se almacena en 4 bits (50 MB) y el SDK realiza la búsqueda de tokens y alimenta el grafo, que tiene sus capas cuantizadas a 8 bits. En Apple, todos los operadores se ejecutan en la Neural Engine; en el resto de plataformas se usa LiteRT.
 
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas de atencion. Lo que si se documenta es el mecanismo de inferencia: lectura de 128 tokens por ventana con solapamiento para textos largos, asignacion al texto de la puntuacion maxima de cualquiera de sus ventanas, y umbrales por cabecera calibrados sobre texto de validacion. El SDK no normaliza la entrada (no pasa a minusculas, no recorta, no elimina puntuacion, emoji ni marcado), lo que implica que el tokenizer y el modelo fueron entrenados para consumir el texto tal cual se escribe.
+Tampoco se especifican los datos de entrenamiento (número de tokens, composición del corpus, si hubo RLHF/DPO o ajuste fino supervisado). La model card indica que los umbrales por defecto de cada cabecera se eligieron sobre texto de validación, lo que sugiere un proceso de calibración supervisado, pero no se detalla la metodología de entrenamiento ni las fuentes de datos. El modelo se encuentra en estado beta y la versión de pesos documentada es v0.2.2.
 
 ## Capacidades
 
-- Clasificacion de contenido toxico en tres categorias: HATEFUL (incitacion al odio o a la violencia contra un colectivo), ABUSIVE (lenguaje insultante o degradante, dirigido o no) y THREAT (amenaza de violencia).
-- Identificacion del colectivo objetivo en textos odiosos mediante ocho cabeceras: raza, religion, origen nacional o etnico, orientacion sexual, genero, discapacidad, edad y otros.
-- Salida de probabilidades por cabecera (0-1), umbrales aplicados y conjunto de etiquetas activadas, ademas de un booleano `isToxic`.
-- Umbrales configurables por cabecera para ajustar la sensibilidad (subir para marcar menos, bajar para marcar mas).
-- Procesamiento multilingue en 35 idiomas segun la model card.
-- Ejecucion completamente en dispositivo: Neural Engine en Apple, LiteRT en Android, Linux, Windows, Node y navegador; el texto no sale del dispositivo.
-- Procesamiento de textos largos mediante ventanas solapadas de 128 tokens.
-- Cancelacion de analisis en curso mediante `CancellationError` en Swift.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un clasificador.
+- Clasificación de contenido tóxico en tres dimensiones: HATEFUL (incitación al odio o violencia contra un grupo), ABUSIVE (lenguaje insultante o degradante) y THREAT (amenaza de violencia).
+- Identificación del colectivo objetivo en textos hateful mediante ocho cabeceras: RACE, RELIGION, NATIONAL_ETHNIC_ORIGIN, SEXUAL_ORIENTATION, GENDER, DISABILITY, AGE y OTHER.
+- Salida de probabilidades (0–1) por cada cabecera, umbrales por cabecera y lista de cabeceras activadas (`flagged`).
+- Procesamiento multilingüe en 35 idiomas, incluyendo árabe, chino, japonés, coreano, hindi, tailandés, vietnamita, hebreo, turco, ruso y la mayoría de lenguas europeas.
+- Ejecución on-device en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
+- Procesamiento de textos largos mediante ventanas solapadas de 128 tokens, asignando al texto la puntuación máxima de cualquiera de sus ventanas.
+- Umbrales configurables por cabecera para ajustar la sensibilidad (subir para flaggear menos, bajar para flaggear más).
+- No se mencionan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderacion en tiempo real en apps de mensajeria y redes sociales: el modelo clasifica cada mensaje antes de enviarlo (2,0 ms en iPhone 16 Pro) y permite retener la publicacion para revision o avisar al autor sin salir del cliente.
-- Filtrado de comentarios en foros y secciones de noticias: con ventanas solapadas de 128 tokens cubre comentarios largos y devuelve la puntuacion maxima, adecuado para pipelines de moderacion previa a publicacion.
-- Revision de contenido generado por usuarios en marketplaces y plataformas de reviews: detecta insultos y amenazas en resenas de producto o perfiles sin enviar texto a un backend, lo que simplifica el cumplimiento de privacidad.
-- Moderacion en dispositivos sin conectividad o con requisitos de soberania del dato: al ejecutarse offline en iOS, Android, Linux, Windows y navegador, encaja en entornos donde el texto no puede salir del dispositivo (salud, educacion, administracion).
-- Triaje previo en herramientas de soporte al cliente: clasifica mensajes abusivos hacia agentes y los enruta a un flujo distinto, con la ventaja de que el contenido sensible no abandona el terminal del agente.
-- Moderacion en comunidades infantiles y apps educativas: la deteccion de amenazas y de colectivos objetivo permite alertar a tutores o moderadores con etiquetas concretas (religion, genero, edad), no solo con un score generico.
-- Analisis de toxicidad en navegador para extensiones: el paquete npm `@desert-ant-labs/toxic` con LiteRT.js permite clasificar texto en el cliente sin backend, util para previsualizar el tono de un borrador antes de publicarlo.
+- Moderación previa a la publicación en redes sociales y foros: el SDK analiza el comentario antes de enviarlo y, si `isToxic` es verdadero, retiene el mensaje para revisión humana, con latencia de 2,0 ms en iPhone 16 Pro.
+- Filtrado en aplicaciones de mensajería y chats: integración en el cliente móvil para advertir al autor antes de enviar un mensaje abusivo, sin enviar el texto a servidores externos.
+- Moderación en plataformas de vídeo y streaming: análisis de comentarios y chats en directo en el dispositivo del usuario o en el servidor Node, con ventanas de 128 tokens para mensajes cortos.
+- Cumplimiento normativo y privacidad: aplicaciones que deben moderar contenido sin transferir texto a terceros (sector sanitario, educativo o administración pública), aprovechando que el texto permanece en el dispositivo.
+- Triaje en pipelines de moderación existentes: uso del clasificador como primera etapa de bajo coste para descartar contenido claramente tóxico antes de enviar el resto a modelos más grandes o a revisores humanos.
+- Aplicaciones de control parental: detección de abuso y amenazas en mensajes recibidos por menores, con identificación del colectivo objetivo para contextualizar la alerta.
+- Análisis de reseñas y comentarios en comercio electrónico: filtrado automatizado de reseñas con lenguaje abusivo en 35 idiomas, con ejecución en el navegador mediante el paquete JavaScript.
+- Investigación en ciencias sociales y moderación: clasificación por lotes de corpus multilingües en local, sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica cifra de rendimiento documentada es la latencia de inferencia: 2,0 ms para un mensaje corto en un iPhone 16 Pro, con el modelo ejecutandose integramente en el Neural Engine.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una latencia de 2,0 ms por mensaje corto en un iPhone 16 Pro, sin métricas de precisión, recall, F1 ni comparaciones con otros clasificadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo esta pensado para ejecucion en dispositivo, no para GPU de servidor.
-- Tamano de los artefactos: 43 MB (Core ML compilado, capas a 8 bits), 44 MB (LiteRT/TFLite, capas a 8 bits) y 50 MB (tabla de embeddings a 4 bits). Repositorio completo: 1,1 GB.
-- GPU recomendadas: no aplica en el sentido habitual; en Apple se ejecuta en el Neural Engine y en el resto de plataformas sobre CPU o aceleradores LiteRT. El SDK permite elegir unidades de computo en Apple mediante `computeUnits:`.
-- Cabe en cualquier dispositivo movil moderno: iPhone, iPad, Mac, Apple TV, Vision Pro, Android, Linux, Windows, navegador y Node.
-- Opciones de despliegue: SDK Swift (Swift Package Manager), SDK Kotlin (Maven con BOM `ai.desertant:bom:6.0.1`), SDK JavaScript (`@desert-ant-labs/toxic` para navegador con `@litertjs/core`, y variante nativa para Node).
-- Latencia: 2,0 ms por mensaje corto en iPhone 16 Pro segun la model card. Throughput no disponible.
-- Los pesos se descargan de Hugging Face en el primer uso y se cachean localmente.
+- VRAM estimada: no aplica en el sentido tradicional; el modelo ocupa aproximadamente 43 MB (Core ML) o 44 MB (LiteRT) para el grafo, más 50 MB para la tabla de embeddings en 4 bits, con un total de repo de 1,1 GB (incluye todas las variantes y metadatos).
+- GPU recomendadas: no requiere GPU dedicada; en Apple se ejecuta en la Neural Engine; en Android, Linux, Windows y Node usa LiteRT (CPU/GPU/NPU según el runtime); en navegador usa LiteRT.js con WebGPU/WebAssembly según disponibilidad.
+- Cabe en cualquier dispositivo consumer: iPhone, iPad, Mac, Apple TV, Vision Pro, móviles Android, PC convencionales y navegadores modernos.
+- Opciones de despliegue: SDKs oficiales Swift (Core ML), Kotlin (LiteRT) y JavaScript/TypeScript (LiteRT.js para navegador y núcleo nativo para Node); los pesos se descargan de Hugging Face en el primer uso y se cachean.
+- Latencia: 2,0 ms por mensaje corto en iPhone 16 Pro (Neural Engine). No se dispone de datos de throughput ni de latencia en otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
-|---|---|---|---|---|---|---|
-| Toxic (Desert Ant Labs) | Clasificador multi-cabecera | no disponible | 128 tokens/ventana | 35 (24 en metadatos) | source-available | Core ML, LiteRT, Node, navegador |
-| Modelos de toxicidad tipo BERT multilingue (p. ej. variantes de toxic-bert) | Clasificador encoder | cientos de millones | 512 tokens | variable, a menudo solo ingles | habitualmente Apache 2.0 o similar | PyTorch, ONNX, servidor |
-| APIs de moderacion en la nube (p. ej. servicios gestionados de content moderation) | Servicio propietario | no disponible | variable | amplio | propietaria | API remota |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, existen clasificadores de toxicidad multilingües de código abierto (por ejemplo, variantes de XLM-R o modelos de la familia BERT afinados para hate speech), pero no se han proporcionado datos de rendimiento, tamaño ni licencia de esos modelos en esta ficha, por lo que no se puede establecer una comparación cuantitativa rigurosa.
 
-La comparativa con modelos concretos no esta disponible en la informacion proporcionada; las filas anteriores son categorias genericas y no deben interpretarse como resultados medidos. La diferencia principal de Toxic frente a clasificadores tipo BERT es el despliegue on-device con artefactos compilados y cuantizados, y frente a APIs en la nube, que el texto no abandona el dispositivo.
+| Modelo | Parametros | Contexto | Licencia | Despliegue edge |
+|---|---|---|---|---|
+| Toxic (desert-ant-labs) | no disponible | 128 tokens/ventana | source-available propietaria | Sí (Core ML, LiteRT, navegador, Node) |
+| Alternativas open source de clasificación de toxicidad | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo en estado beta segun la propia model card; no se recomienda como unico mecanismo de moderacion en produccion sin validacion propia.
-- Ventana de 128 tokens (unas 80 palabras): los textos largos se evaluan por ventanas solapadas y se asigna la puntuacion maxima, lo que puede sobrerreaccionar a un fragmento aislado.
-- No normaliza la entrada: el texto debe pasarse tal cual se escribio; preprocesar (minusculas, eliminar emoji o marcado) puede degradar la clasificacion.
-- Los umbrales por defecto se calibraron sobre texto de validacion del autor; la sensibilidad y la tasa de falsos positivos pueden variar en dominios distintos y requieren ajuste.
-- Cobertura multilingue declarada de forma inconsistente: 35 idiomas en la model card frente a 24 en los metadatos de Hugging Face; conviene verificar el rendimiento en los idiomas concretos de cada despliegue.
-- Sesgos conocidos: no se documentan en la informacion disponible; como clasificador de discurso de odio, es esperable sensibilidad a variacion dialectal, argot y contexto cultural, que debe evaluarse por idioma.
-- Riesgo de alucinacion no aplica (no es generativo), pero si riesgo de falsos positivos y falsos negativos en la clasificacion.
-- Licencia source-available (`desert-ant-labs-source-available`), no open source: revisar los terminos en https://license.desertant.com/ antes de uso comercial; las condiciones concretas no estan disponibles en la informacion proporcionada.
-- La descarga de pesos desde Hugging Face en el primer uso introduce una dependencia de red y de cache local en el arranque.
+- Modelo en estado beta (v0.2.2): la API y los pesos pueden cambiar sin garantías de estabilidad.
+- Licencia propietaria source-available (desert-ant-labs-source-available): no es open source; es necesario revisar los términos en https://license.desertant.com/ antes de un uso comercial.
+- Ventana de 128 tokens (aprox. 80 palabras): los textos largos se evalúan por ventanas solapadas y se asigna la puntuación máxima, lo que puede sobredimensionar la toxicidad de un documento largo por un fragmento aislado.
+- No se han publicado métricas de precisión, recall ni F1: no es posible evaluar cuantitativamente el riesgo de falsos positivos y falsos negativos.
+- Riesgo de sesgos: no se documenta la composición del corpus de entrenamiento ni se han publicado evaluaciones de equidad por idioma, dialecto o colectivo.
+- Cobertura lingüística desigual: aunque se declaran 35 idiomas, no se especifica el rendimiento por idioma; los idiomas con menos recursos podrían tener una precisión inferior.
+- El SDK no normaliza el texto (no pasa a minúsculas, no recorta ni elimina puntuación, emoji o marcado): el rendimiento puede variar según el preprocesado que aplique la aplicación.
+- Dependencia de la descarga de pesos desde Hugging Face en el primer uso: requiere conectividad inicial y gestión de caché.
+- No apto para generación de texto, razonamiento ni otras tareas distintas de la clasificación.
 
 ## Enlaces
 
@@ -91,8 +88,9 @@ La comparativa con modelos concretos no esta disponible en la informacion propor
 - Pesos v0.2.2: https://huggingface.co/desert-ant-labs/toxic/tree/v0.2.2
 - Demo: https://desertant.com/models/toxic/
 - Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Documentación fuente de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/toxic.md
+- Licencia: https://license.desertant.com/
 - Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
 - Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
 - Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
-- Descargas y cache de modelos: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching
-- Licencia: https://license.desertant.com/
+- Descargas y caché de modelos: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching

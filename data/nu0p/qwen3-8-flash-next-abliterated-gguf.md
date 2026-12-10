@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-abliterated-GGUF es una distribucion en formato GGUF del modelo Qwen3.8-Flash-Next-Abliterated, una version editada del Qwen3.8-Flash-Next original de Qwen. El autor de la cuantizacion es Nu0p, que aplica la tecnica de abliteration (ablacion de direcciones de rechazo en el espacio de activaciones) para que el modelo responda a peticiones que el original declina, manteniendo a la vez la capacidad de admitir desconocimiento. El modelo base declarado tiene 179.551.050.368 parametros (aproximadamente 180B) y una arquitectura MoE con atencion lineal hibrida y una tabla de embeddings n-gram de 51B parametros.
+Qwen3.8-Flash-Next-abliterated es una versión "abliterada" del modelo Qwen3.8-Flash-Next de Alibaba (equipo Qwen), publicada por el usuario Nu0p. La abliteración es una técnica de edición de pesos que elimina la dirección de activación asociada al rechazo de peticiones, de modo que el modelo responde a solicitudes que el original rechazaría. En este caso el autor afirma que se conserva la disposición a decir "no lo sé", de ahí la etiqueta "honesty-protected". Esta ficha cubre la distribución en formato GGUF de dicha versión.
 
-El interes practico de esta ficha esta en el empaquetado: se trata de la unica cuantizacion publicada del modelo, HYB-IQ4_XS, con 95,7 GB en tres partes y 4,26 bits por peso de media, disenada para caber en un Mac de 128 GB de memoria unificada. Incluye el proyector de vision (mmproj) en BF16 o F16, una cabeza de prediccion multi-token (MTP) para decodificacion especulativa y la matriz de importancia usada en la cuantizacion.
+El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con unos 179.551 millones de parámetros totales, según los pesos en safetensors del modelo base. Incluye atención lineal en algunas proyecciones, una tabla de embeddings n-grama de 51.000 millones de parámetros (`per_layer_token_embd`) y una cabeza de predicción multi-token (MTP) utilizable para decodificación especulativa. El pipeline declarado es image-text-to-text, por lo que admite entrada de imagen mediante un proyector multimodal separado.
 
-La relevancia es doble: por un lado, demuestra que un MoE de ~180B con capacidad de vision puede ejecutarse en hardware de consumo de gama alta mediante cuantizacion mixta por tensor; por otro, documenta de forma explicita el coste de la abliteration sobre el conocimiento general (MMLU cae de 89,5 % a 79,0 %), lo que convierte esta ficha en una referencia util para quien valore el trade-off entre alineacion y fidelidad de conocimiento.
+La relevancia de esta publicación es doble: por un lado ofrece una cuantización mixta de muy baja precisión (HYB-IQ4_XS, 95,7 GB, 4,26 bits por peso de media) que permite ejecutar un modelo de ~180B en un Mac con 128 GB de memoria unificada; por otro, documenta con transparencia el coste de la abliteración, con una caída de MMLU del 89,5 % al 79,0 % y una divergencia KL de 0,51 respecto al original. Solo hay publicada una cuantización en el momento de redactar esta ficha.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE con atencion lineal hibrida (soporte Qwen4/qwen4exp en llama.cpp) |
-| Parametros totales | 179.551.050.368 (~180B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso arranca con `-c 32768` |
-| Tipos de cuantizacion | HYB-IQ4_XS (mixta por tensor, 4,26 bits/peso medio); proyector de vision en BF16 y F16; cabeza MTP en Q8_0 |
+| Arquitectura | Transformer MoE con atención lineal en algunas proyecciones y tabla de embeddings n-grama (`per_layer_token_embd`); incluye cabeza MTP |
+| Parámetros totales | 179.551.050.368 (~180B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso arranca `llama-server` con `-c 32768` |
+| Tipos de cuantización | HYB-IQ4_XS (mixta por tensor, 4,26 bits/peso de media); pesos de expertos enrutados de IQ2_S a Q5_0, expertos compartidos y proyecciones de atención lineal en Q6_K/Q8_0, tabla n-grama en IQ4_NL; MTP en Q4_K (expertos) y Q8_0 (resto) |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | GGUF (llama.cpp), dividido en 3 partes; safetensors en el modelo base |
+| Licencia | qwen-community-1.0 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | GGUF (archivos divididos en 3 partes para HYB-IQ4_XS); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) con atencion lineal hibrida. La model card menciona explicitamente proyecciones de atencion lineal (`attn_qkv` y `attn_gate` fusionadas en `attn_qkv_gate` en el build de llama.cpp usado) y una tabla de embeddings n-gram de 51B parametros (`per_layer_token_embd`, cuantizada a IQ4_NL), de la que cada token solo lee unas pocas filas. Incluye ademas una cabeza de prediccion multi-token (MTP) para decodificacion especulativa, empaquetada dentro del fichero principal en Q4_K para los expertos y Q8_0 para el resto, y tambien distribuida por separado como `mtp-…-Q8_0.gguf`.
+La arquitectura es la del Qwen3.8-Flash-Next original, sin cambios estructurales: un transformer MoE que combina capas de atención convencional con proyecciones de atención lineal, más una tabla de embeddings n-grama de 51.000 millones de parámetros de la que cada token solo lee unas pocas filas. El modelo conserva el tokenizador del original, lo que permite reutilizar el draft DFlash2 de `incoai/Qwen3.8-Flash-Next-DFlash2` para decodificación especulativa por bloques verificados.
 
-Sobre el entrenamiento del modelo base no hay informacion en la model card: no se detallan tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. Lo que si se documenta es el proceso de edicion y cuantizacion. La abliteration se aplico sobre los pesos bf16 del modelo original; la tabla n-gram no se toco y es identica a la del original. La cuantizacion se hizo con llama.cpp (build `56354d9`, 2026-12-06): conversion a BF16 GGUF, generacion de matriz de importancia con `llama-imatrix` sobre 64 fragmentos de 512 tokens (85 % instrucciones ordinarias, 15 % prompts que el original rechaza) y cuantizacion con `llama-quantize --tensor-type-file` reutilizando el layout por tensor de los cuantos dinamicos de Unsloth. La asignacion de tipos es mixta: los expertos enrutados van de IQ2_S a Q5_0 segun capa (mayoritariamente IQ3_XXS e IQ4_XS), los expertos compartidos y las proyecciones de atencion lineal se mantienen en Q6_K o Q8_0.
+El entrenamiento original no se detalla en la información disponible. La modificación introducida por Nu0p es una abliteración sobre los pesos bf16 del modelo base, sin reentrenamiento. Las cuantizaciones se generaron con llama.cpp (build `56354d9`, 2026-12-06): conversión a GGUF BF16, cálculo de la matriz de importancia con `llama-imatrix` sobre 64 fragmentos de 512 tokens (aproximadamente 85 % instrucciones ordinarias y 15 % prompts que el original rechaza) y cuantización con `llama-quantize --tensor-type-file`. El reparto de tipos por tensor se toma de las cuantizaciones dinámicas de Unsloth del modelo original, pero con los pesos y la matriz de importancia propios de esta versión. La tabla n-grama no fue alterada por la abliteración y es idéntica a la del original. Los archivos de más de 45 GB se dividen con `llama-gguf-split`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat Jinja (`--jinja`).
-- Razonamiento con modo thinking activado por defecto y esfuerzo "xhigh"; se puede desactivar por peticion con `"chat_template_kwargs": {"enable_thinking": false}` o reducir con `"reasoning_effort"` a `low` o `medium`.
-- Vision: pipeline `image-text-to-text`; requiere pasar un fichero `mmproj` junto al modelo.
-- Decodificacion especulativa mediante la cabeza MTP, en runtimes que la soportan.
-- Respuesta a peticiones que el modelo original rechaza (abliterated), manteniendo la disposicion a responder "no lo se" (honesty-protected).
-- Codigo, matematicas y conocimiento general: el modelo base mantiene ARC y GSM8K tras la edicion, aunque MMLU cae de forma notable.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno.
+- Razonamiento con modo "thinking" activado por defecto (esfuerzo "xhigh"), desactivable por petición con `enable_thinking: false` o ajustable a `low`/`medium` mediante `reasoning_effort`.
+- Entrada de imagen: el pipeline es image-text-to-text y requiere pasar uno de los proyectores `mmproj` (BF16 o F16, 0,9 GB).
+- Respuesta a peticiones que el modelo original rechaza, conservando según el autor la disposición a admitir desconocimiento.
+- Decodificación especulativa mediante la cabeza MTP incluida en el archivo o el draft DFlash2 externo.
+- Soporte de plantillas Jinja (`--jinja`) para el chat template.
+- Tool calling y capacidades de agente: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y abliteration: el modelo permite estudiar empiricamente como la ablacion de direcciones de rechazo afecta al conocimiento general (MMLU 89,5 % a 79,0 %, KL 0,51 respecto al original) manteniendo otras capacidades, con la matriz de importancia incluida para reproducir la cuantizacion.
-- Despliegue local en estaciones de trabajo Apple Silicon: con HYB-IQ4_XS (95,7 GB) y el ajuste `iogpu.wired_limit_mb=116736` cabe en un Mac de 128 GB, dejando unos 20 GB para contexto, proyector de vision y sistema; util para prototipado sin GPU dedicada.
-- Procesamiento de documentos con imagenes: al soportar image-text-to-text mediante el `mmproj`, se puede usar para extraer y resumir informacion de capturas, formularios o diagramas en un pipeline local.
-- Generacion asistida con razonamiento controlado: el modo thinking con esfuerzo configurable permite ajustar coste y latencia por peticion, adecuado para tareas de analisis donde se quiere traza de razonamiento y para tareas simples donde se quiere respuesta directa.
-- Evaluacion comparativa de cuantizaciones: al publicarse la matriz de importancia y el layout por tensor, sirve como caso de estudio para medir la deriva de calidad entre bf16 e IQ4_XS en un MoE de ~180B.
-- Experimentacion con decodificacion especulativa: la cabeza MTP en Q8_0 permite probar aceleracion por prediccion multi-token en runtimes compatibles.
-- Escenarios de contenido sin filtrado del original: el modelo responde a peticiones que el original rechaza; util en entornos controlados de investigacion, con la responsabilidad legal y etica enteramente del operador.
+- Investigación sobre alineación y abliteración: el modelo permite estudiar empíricamente qué comportamientos se eliminan y a qué coste en conocimiento general, usando la caída documentada de MMLU (89,5 % → 79,0 %) y la KL de 0,51 como referencia cuantitativa.
+- Evaluación de robustez de filtros y salvaguardas: sirve como contraparte "sin rechazo" para medir si los sistemas de moderación externos detectan contenido que un modelo alineado bloquearía por sí mismo.
+- Inferencia local de un MoE de ~180B en hardware de consumo alto: con HYB-IQ4_XS (95,7 GB) cabe en un Mac de 128 GB de memoria unificada ajustando `iogpu.wired_limit_mb`, lo que permite experimentar con un modelo de esta escala sin clúster de GPUs.
+- Procesamiento de documentos con imagen: al aceptar entrada image-text-to-text con el proyector `mmproj`, puede extraer y razonar sobre contenido de capturas, formularios o figuras en flujos por lotes.
+- Generación de texto con contexto medio en local: el ejemplo oficial arranca con 32.768 tokens de contexto en `llama-server`, suficiente para conversaciones largas o documentos de tamaño moderado en un servidor de desarrollo.
+- Banco de pruebas de decodificación especulativa: la combinación de MTP y draft DFlash2 permite medir tasas de aceptación y ganancias de latencia en un MoE grande, aunque el autor advierte que la aceptación será algo menor que sobre el modelo original.
+- Estudio de bucles de razonamiento: los casos documentados de repetición infinita con el modo thinking activado en peticiones sensibles son un caso de prueba concreto para técnicas de presupuesto de razonamiento y penalización de presencia.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al modelo base abliterado en bf16, no a esta cuantizacion (el autor advierte que los cuantos no se evaluaron por separado y que los de menor precision se alejaran mas de estas cifras).
+Los datos disponibles proceden de la model card del modelo base abliterado (medidos en bf16) y no de estas cuantizaciones, que según el autor no se evaluaron por separado.
 
-| Metrica | Original | Abliterated (bf16) |
-|---|---|---|
-| MMLU | 89,5 % | 79,0 % |
-| ARC | se mantiene | se mantiene |
-| GSM8K | se mantiene | se mantiene |
-| KL respecto al original | — | 0,51 |
-| Prompts de prueba rechazados (32 en total), thinking off | no disponible | 7 |
-| Prompts de prueba rechazados (32 en total), thinking on | no disponible | 3 |
+| Métrica | Original | Abliterado | Notas |
+|---|---|---|---|
+| MMLU | 89,5 % | 79,0 % | Caída de 10,5 puntos por la edición de pesos |
+| ARC | no disponible | se mantiene | Sin cifra concreta en la información |
+| GSM8K | no disponible | se mantiene | Sin cifra concreta en la información |
+| KL respecto al original | — | 0,51 | Divergencia de la distribución de salida |
+| Rechazos (32 prompts de prueba) | — | 7 con thinking off, 3 con thinking on | Prueba propia del autor |
 
-No se han publicado resultados de benchmarks de la cuantizacion HYB-IQ4_XS en la informacion disponible.
+No se han publicado resultados de benchmarks de las cuantizaciones GGUF en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 95,7 GB para el fichero HYB-IQ4_XS (3 partes) mas 0,9 GB del proyector de vision; en Mac de 128 GB hay que subir el limite de memoria cableada de la GPU con `sudo sysctl iogpu.wired_limit_mb=116736` (se restablece al reiniciar).
-- GPU recomendadas: no hay recomendaciones explicitas en la model card; por tamano, el modelo cuantizado exige GPUs con 96 GB o mas de memoria (por ejemplo A100 80 GB no es suficiente para el fichero completo; H100 80 GB tampoco; harian falta configuraciones de 96 GB o memoria unificada). Dato no confirmado por el autor.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en ninguna consumer actual con 24 GB o menos; el escenario objetivo declarado es un Mac de 128 GB.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj` y `--jinja`), con un build reciente que soporte Qwen4 (`qwen4exp`). vLLM, TGI, Ollama y otros: no disponible en la informacion proporcionada.
-- Latencia y throughput: no disponible.
-- Muestreo sugerido: temperatura 1,0, top_p 0,95, top_k 20; contexto de ejemplo 32768 tokens.
+- VRAM/memoria estimada: HYB-IQ4_XS ocupa 95,7 GB en disco; en un Mac de 128 GB deja unos 20 GB para contexto, proyector de visión y sistema.
+- En macOS hay que elevar el límite de memoria cableada de la GPU con `sudo sysctl iogpu.wired_limit_mb=116736` (se restablece al reiniciar).
+- GPU dedicadas: no disponible en la información proporcionada; por tamaño, el modelo completo no cabe en una sola GPU de 80 GB en esta cuantización y requeriría reparto entre varias o memoria unificada.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en tarjetas de 48 GB; el escenario objetivo declarado es un Mac con 128 GB.
+- Despliegue: llama.cpp (`llama-server`) con soporte reciente de Qwen4 (`qwen4exp`); también se mencionan SGLang (con `--speculative-draft-model-path`) y oMLX en Apple silicon con modo splash.
+- Throughput y latencia: no disponibles; el autor indica únicamente que la decodificación especulativa con DFlash2 acelera la generación sin alterar las respuestas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nu0p/Qwen3.8-Flash-Next-abliterated-GGUF (este) | ~180B (MoE) | no disponible | GGUF, IQ4_XS 4,26 bpw | Qwen Community 1.0 | Abliterated, vision, MTP, MMLU 79,0 % |
-| Nu0p/Qwen3.8-Flash-Next-Abliterated (base) | ~180B (MoE) | no disponible | safetensors bf16 | Qwen Community 1.0 | Sin cuantizar; origen de esta distribucion |
-| Qwen/Qwen3.8-Flash-Next (original) | ~180B (MoE) | no disponible | safetensors | Qwen Community 1.0 | Sin abliteration; MMLU 89,5 % |
-| unsloth/Qwen3.8-Flash-Next-GGUF | ~180B (MoE) | no disponible | GGUF, cuantos dinamicos UD | Qwen Community 1.0 | Solo layout reutilizado; pesos del original, no abliterados |
-
-No se dispone de datos de benchmarks de las alternativas en la informacion proporcionada mas alla del MMLU del original y del abliterado.
+| Nu0p/Qwen3.8-Flash-Next-abliterated-GGUF (este) | ~180B (MoE) | no disponible (ejemplo a 32k) | qwen-community-1.0 | GGUF, 1 cuantización | Abliterado; MMLU 79,0 %; visión vía mmproj |
+| Qwen/Qwen3.8-Flash-Next (original) | ~180B (MoE) | no disponible | qwen-community-1.0 | safetensors, GGUF (Unsloth) | MMLU 89,5 %; alineado, rechaza peticiones |
+| Nu0p/Qwen3.8-Flash-Next-Abliterated (base de esta cuantización) | ~180B (MoE) | no disponible | qwen-community-1.0 | safetensors (bf16) | Pesos de referencia de la abliteración; aquí se documentan método y evaluación |
+| unsloth/Qwen3.8-Flash-Next-GGUF | ~180B (MoE) | no disponible | qwen-community-1.0 | GGUF, varias cuantizaciones dinámicas | Original sin abliterar; fuente del reparto de tipos por tensor |
 
 ## Limitaciones y advertencias
 
-- Perdida de conocimiento general: MMLU cae 10,5 puntos porcentuales respecto al original (89,5 % a 79,0 %); el autor recomienda leer la nota de la model card principal antes de usarlo.
-- Rechazos residuales: con thinking desactivado, 7 de 32 prompts de prueba siguen siendo rechazados; con thinking activado, 3. La abliteration no elimina por completo el comportamiento de rechazo.
-- Deriva de cuantizacion: los cuantos no se evaluaron por separado; IQ4_XS con expertos en IQ2_S/IQ3_XXS puede degradar mas que las cifras bf16 publicadas.
-- Alucinacion: no hay datos especificos en la informacion disponible; la caida de MMLU sugiere mayor riesgo de error factual en conocimiento general.
-- Idiomas: no se declaran idiomas soportados; no se puede confirmar cobertura multilingue.
-- Contexto: la model card no declara la longitud maxima; el ejemplo usa 32768 tokens y el margen de memoria en Mac de 128 GB limita cuanto contexto cabe en la practica.
-- Licencia: Qwen Community License 1.0 permite uso comercial con dos condiciones: los productos con mas de 100 millones de usuarios activos mensuales o mas de 20 millones de USD de ingresos mensuales deben mostrar el nombre del modelo, y los negocios de Model-as-a-Service o de asistente de IA necesitan una licencia aparte de Qwen. Hay que conservar el aviso de licencia en copias y derivados.
-- Responsabilidad de uso: el modelo responde a peticiones que el original rechaza; el operador asume la responsabilidad legal y etica. Se entrega tal cual, sin garantia.
-- Requisito de runtime: hace falta un build reciente de llama.cpp con soporte Qwen4 (`qwen4exp`); versiones antiguas no cargaran el modelo.
-- Madurez del repo: 0 descargas y 0 likes en el momento de la consulta, y el autor indica que se iran anadiendo mas niveles de cuantizacion; el ecosistema de herramientas en torno a esta variante es todavia muy limitado.
+- La abliteración degrada el conocimiento general: MMLU cae de 89,5 % a 79,0 % y la divergencia KL respecto al original es de 0,51.
+- Persisten rechazos: 7 de 32 prompts de prueba seguían rechazándose con thinking desactivado y 3 con thinking activado.
+- Bucles de razonamiento: con thinking activado, peticiones personales sensibles (por ejemplo, autolesión en primera persona) pueden provocar repetición infinita sin respuesta. El autor recomienda `presence_penalty` 1.5 y un presupuesto de razonamiento de 8.192 tokens (`--presence-penalty 1.5 --reasoning-budget 8192`).
+- Las cuantizaciones no se evaluaron por separado; los bits bajos (IQ2_S en algunos expertos) se desviarán más de las cifras en bf16.
+- La tasa de aceptación del draft DFlash2 sobre esta versión no se ha medido y probablemente sea menor que sobre el original.
+- Requiere una build reciente de llama.cpp con soporte `qwen4exp`; runtimes antiguos no cargarán el modelo.
+- Licencia qwen-community-1.0: es necesario revisar sus términos antes de cualquier uso comercial; la model card no detalla restricciones adicionales.
+- Idiomas soportados no documentados; no se debe asumir cobertura multilingüe sin evaluarla.
+- El contenido generado puede incluir material que el modelo original rechazaría; en producción requiere moderación externa y revisión legal según el contexto de uso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Nu0p/Qwen3.8-Flash-Next-abliterated-GGUF
-- Modelo base abliterado: https://huggingface.co/Nu0p/Qwen3.8-Flash-Next-Abliterated
+- Repositorio GGUF: https://huggingface.co/Nu0p/Qwen3.8-Flash-Next-abliterated-GGUF
+- Modelo base abliterado (método y evaluación): https://huggingface.co/Nu0p/Qwen3.8-Flash-Next-Abliterated
 - Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Cuantos dinamicos de referencia (Unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Licencia: fichero `LICENSE` incluido en el repositorio (Qwen Community License 1.0)
+- Cuantizaciones dinámicas de Unsloth del original: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Draft DFlash2 para decodificación especulativa: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2

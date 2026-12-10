@@ -2,52 +2,52 @@
 
 ## Resumen
 
-MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A-text es un modelo de lenguaje de aproximadamente 9.000 millones de parametros (8.953.803.264 exactos segun los pesos en safetensors) publicado por el usuario minhnguyent546 en Hugging Face. Se trata de un fine-tuning del modelo minhnguyent546/MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A, que a su vez parte de la familia Qwen, segun indica la arquitectura declarada en los metadatos (qwen3_5_text). El sufijo "Distill" sugiere un proceso de destilacion desde un modelo mayor, y "sft" indica un ajuste supervisado adicional.
+MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A-text es un modelo de lenguaje de aproximadamente 8.950 millones de parámetros (8,95 B) derivado de la familia Qwen, publicado por el usuario minhnguyent546 en Hugging Face. Se trata de un ajuste fino supervisado (SFT) sobre el checkpoint CoTu-DataMate-MiMo-V2.6-Distill-Qwen-9B-v1, que a su vez parece ser un destilado de MiMo-V2.6 sobre una base Qwen de 9 B. El sufijo "text" indica que la variante publicada es la de procesamiento de texto, sin torre multimodal.
 
-El modelo se distribuye bajo licencia MIT, lo que permite uso comercial sin restricciones significativas, aunque el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. El repositorio ocupa 17,9 GB y contiene unicamente pesos en formato safetensors. No se han publicado descripciones, tarjetas detalladas, datos de entrenamiento, idiomas soportados ni resultados de benchmarks en la informacion disponible.
+El modelo se distribuye bajo licencia MIT en formato safetensors, con un repositorio de 17,9 GB, y está marcado como acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo. La arquitectura declarada en los tags es `qwen3_5_text`, lo que sugiere una variante de la arquitectura Qwen 3.5 adaptada a texto.
 
-La relevancia de esta ficha es limitada por la escasez de documentacion publica: se trata de un modelo derivado de Qwen con posible destilacion y SFT, de tamano medio (9B), adecuado para despliegue en una sola GPU de gama alta o en configuraciones cuantizadas. Cualquier evaluacion de produccion deberia acompanarse de una validacion empirica propia, dado que no hay datos oficiales de rendimiento.
+Su relevancia es acotada: se trata de un checkpoint de investigación con muy poca tracción (14 descargas, 0 likes) y sin model card pública sustancial en la información disponible. Resulta útil como punto de partida para experimentación con destilación y SFT sobre bases Qwen, pero no como modelo de producción sin una evaluación propia adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_text (transformer decoder-only, segun metadatos) |
-| Parametros totales | 8.953.803.264 (~8,95 B) |
+| Arquitectura | Transformer decoder-only, familia Qwen 3.5 (tag `qwen3_5_text`) |
+| Parametros totales | 8.953.803.264 (8,95 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen safetensors; no hay GGUF oficial) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors, cuantificable a GGUF/AWQ por herramientas externas) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Modelo base | minhnguyent546/MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Modelo base | minhnguyent546/CoTu-DataMate-MiMo-V2.6-Distill-Qwen-9B-v1 |
 | Tamano del repositorio | 17,9 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en los metadatos es qwen3_5_text, lo que indica una familia de transformers decoder-only derivada de Qwen. El nombre del modelo incluye "Distill", lo que apunta a un proceso de destilacion desde un modelo profesor de mayor tamano hacia un estudiante de ~9B, seguido de un ajuste supervisado (SFT) identificado por el sufijo "sft-A". No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.).
+La arquitectura es un transformer decoder-only de la familia Qwen 3.5, según el tag `qwen3_5_text`. Con 8,95 B de parámetros en safetensors, el checkpoint se corresponde con un modelo denso de escala 9 B, no con una variante MoE. El nombre del modelo indica una cadena de entrenamiento en dos etapas: primero una destilación desde MiMo-V2.6 hacia una base Qwen de 9 B (checkpoint CoTu-DataMate-MiMo-V2.6-Distill-Qwen-9B-v1), y después un ajuste fino supervisado adicional (sufijo `sft-A`) sobre un conjunto de datos no especificado en la información disponible.
 
-El modelo base intermedio (MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A) sugiere una cadena de entrenamiento en al menos dos etapas: destilacion desde un modelo Qwen mayor y posterior SFT. El sufijo "ciaz26" no tiene significado documentado publicamente. No hay informacion sobre la politica de datos ni sobre el proceso de alineacion.
+No se han publicado en la información proporcionada detalles sobre el número de tokens de entrenamiento, la composición del dataset de SFT, el uso de RLHF/DPO, ni innovaciones técnicas específicas (atención lineal, decodificación especulativa, modos de razonamiento, etc.). Tampoco se documenta la longitud de contexto nativa ni la tokenizer empleada más allá de la referencia a la familia Qwen.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, propia de un transformer decoder-only de ~9B parametros.
-- Razonamiento y generacion de codigo: esperable por su origen Qwen, aunque no verificado en la informacion disponible.
-- Matematicas: no confirmado por benchmarks ni documentacion.
-- Tool calling / function calling: no disponible.
+- Generación de texto en formato conversacional y de completado, heredada de la base Qwen 3.5.
+- Razonamiento y matemáticas: capacidad esperable por la base Qwen, aunque no verificada con benchmarks en la información disponible.
+- Generación de código: presumible por la familia Qwen, sin datos de evaluación publicados.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declaran idiomas en la tarjeta.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles; el sufijo "text" sugiere que es un modelo exclusivamente de texto.
+- Capacidades multilingües: no disponibles; no se declaran idiomas en la model card.
+- Capacidades especiales (modo thinking, visión, audio): la variante publicada es de texto (`-text`), por lo que no se espera visión ni audio.
 
 ## Casos de uso
 
-- Generacion de texto asistida en entornos con requisitos de licencia permisiva: al distribuirse bajo MIT, puede integrarse en productos comerciales sin obligaciones de atribucion mas alla de las habituales, siempre que se acepte el acceso gated en Hugging Face.
-- Prototipado de asistentes conversacionales: un modelo de ~9B es manejable en una GPU unica y permite iterar rapidamente en fases de desarrollo, aunque la ausencia de benchmarks obliga a validar la calidad en el dominio concreto.
-- Fine-tuning posterior sobre dominios especificos: al ser un modelo ya ajustado (SFT) y con licencia MIT, sirve como punto de partida para tareas verticales (legal, sanitario, atencion al cliente) mediante nuevos ajustes supervisados.
-- Investigacion en destilacion y alineacion: su cadena de entrenamiento (destilacion + SFT) lo hace util como caso de estudio para comparar tecnicas de compresion de modelos Qwen.
-- Despliegue en infraestructura propia con cuantizacion: aunque no hay GGUF oficial, es posible convertir los safetensors a formatos cuantizados con herramientas como llama.cpp o AutoAWQ, reduciendo los requisitos de VRAM para inferencia en GPU de consumo.
-- Evaluacion comparativa interna: como modelo de ~9B derivado de Qwen, puede incluirse en baterias de evaluacion propias frente a Qwen2.5-7B/14B u otros modelos de tamano similar para decidir su adopcion.
+- Experimentación con destilación: el modelo sirve como punto de comparación entre la base destilada (CoTu-DataMate-MiMo-V2.6-Distill-Qwen-9B-v1) y el checkpoint tras SFT, para medir el efecto del ajuste supervisado en tareas concretas.
+- Generación de texto asistida en prototipos: al ser un modelo de 9 B en safetensors, puede desplegarse en entornos de investigación para generar respuestas conversacionales y evaluar calidad frente a la base Qwen original.
+- Ajuste fino posterior (continued pretraining / SFT): al estar bajo licencia MIT y en safetensors, es apto para ser reentrenado con LoRA o QLoRA en dominios específicos sin restricciones de licencia comercial.
+- Evaluación comparativa de checkpoints: útil en pipelines internos de evaluación (MMLU, GSM8K, HumanEval u otros) para decidir si el SFT aporta mejoras reales antes de adoptar el modelo en producción.
+- Generación de código en entornos controlados: si la evaluación propia confirma capacidad de programación, puede integrarse en asistentes de código internos con revisión humana obligatoria.
+- Base para investigación académica sobre destilación de modelos: el nombre del checkpoint y su cadena de derivación lo hacen adecuado para estudiar cómo se transfieren capacidades desde MiMo-V2.6 a una base Qwen de 9 B.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, se recomienda una GPU con 24 GB o mas.
-- Cuantizacion a 8 bits: ~9-10 GB de pesos, viable en GPUs de 12-16 GB.
-- Cuantizacion a 4 bits: ~5-6 GB de pesos, viable en GPUs de consumo de 8 GB en adelante, con perdida de calidad no evaluada.
-- GPUs recomendadas: A100 40/80 GB, H100, L40S para FP16; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizacion 8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090 en FP16 y en GPUs de 8-12 GB con cuantizacion.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (previa conversion a GGUF), Ollama (previa conversion), transformers con accelerate. No hay artefactos oficiales para estos formatos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, 20-24 GB como mínimo.
+- VRAM estimada en cuantización de 8 bits: en torno a 9-10 GB para pesos, más overhead.
+- VRAM estimada en cuantización de 4 bits (GPTQ/AWQ/GGUF Q4): en torno a 5-6 GB para pesos, más overhead.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para FP16 sin cuantizar; RTX 4090 (24 GB) para FP16 con contexto moderado o cuantización 8 bits; RTX 3090/4080 para cuantización 4-8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización 8 o 4 bits; en FP16 requiere al menos 24 GB y contexto corto.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (tras conversión a GGUF), Ollama (tras conversión), Transformers con `accelerate`. No se documentan configuraciones oficiales.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A-text | ~8,95 B | no disponible | MIT | Gated en HF | Objeto de esta ficha |
-| Qwen2.5-7B | ~7,6 B | 32.768 tokens (128K en variantes) | Apache 2.0 (segun version) | Abierto en HF | Referencia de la familia Qwen; benchmarks publicos |
-| Qwen2.5-14B | ~14,7 B | 32.768 tokens (128K en variantes) | Apache 2.0 (segun version) | Abierto en HF | Mayor capacidad, mas requisitos de VRAM |
-| Llama 3.1 8B | ~8,0 B | 128.000 tokens | Llama 3.1 Community License | Abierto en HF | Alternativa de tamano similar con contexto largo |
+| MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A-text | 8,95 B | no disponible | MIT | gated en HF | Checkpoint de investigación, 14 descargas |
+| Qwen 3.5 base (9 B, referencia de familia) | ~9 B | no disponible | según variante Qwen | pública | Base original sobre la que se construye la cadena |
+| CoTu-DataMate-MiMo-V2.6-Distill-Qwen-9B-v1 | ~9 B | no disponible | MIT (según tag del repo) | pública (modelo base) | Checkpoint previo al SFT; comparación directa |
+| Modelos densos de ~8-9 B de otras familias (p. ej. Llama 3.1 8B, Gemma 2 9B) | 8-9 B | 8K-128K según modelo | licencias propias | públicas | Alternativas de misma escala, con benchmarks públicos y ecosistema maduro |
 
-La comparacion con Qwen2.5 y Llama 3.1 es orientativa: no hay datos de rendimiento del modelo MiMo que permitan una comparacion cuantitativa. Los datos de contexto y licencia de los modelos alternativos corresponden a sus especificaciones publicas habituales.
+La comparación cuantitativa con benchmarks no está disponible. La ventaja principal de este checkpoint frente a alternativas es la licencia MIT y su condición de derivado de una cadena de destilación documentada por nombre; la desventaja es la ausencia de model card, benchmarks y tracción comunitaria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay tarjeta de modelo detallada, ni datos de entrenamiento, ni evaluaciones; el uso en produccion requiere validacion empirica propia.
-- Riesgo de alucinacion: inherente a los modelos de ~9B sin datos de alineacion publicados; no se puede estimar su tasa.
-- Sesgos conocidos: no documentados; al derivar de Qwen, es probable que herede sesgos de los datos de preentrenamiento originales, pero no hay analisis disponible.
-- Idiomas: no se declaran idiomas soportados; no se debe asumir un rendimiento multilingue sin pruebas.
-- Contexto: se desconoce la longitud de contexto efectiva; no se debe asumir 32K o 128K sin verificacion.
-- Licencia MIT: permite uso comercial, pero el acceso gated implica aceptar condiciones adicionales en Hugging Face que pueden incluir restricciones de uso aceptable.
-- Formato unico safetensors: no hay GGUF, AWQ ni GPTQ oficiales; la cuantizacion requiere conversion manual y validacion de calidad.
-- Modelo derivado: al ser un fine-tuning de otro fine-tuning, los riesgos de degradacion acumulada (olvido catastrofico, perdida de capacidades del modelo original) no estan evaluados.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
+- Ausencia de model card sustancial: no se documentan datos de entrenamiento, idiomas, contexto ni evaluación, lo que impide garantizar comportamiento en producción.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de esta escala; sin evaluación publicada no puede acotarse.
+- Sesgos conocidos: no documentados; al derivar de Qwen y de un dataset de destilación no especificado, los sesgos de las fuentes originales pueden propagarse.
+- Limitaciones de contexto e idioma: no disponibles; no se declaran idiomas soportados, por lo que el rendimiento multilingüe es incierto.
+- Licencia MIT: permite uso comercial, pero el usuario debe verificar que la cadena de modelos base (Qwen, MiMo) no imponga restricciones adicionales compatibles con MIT.
+- Tracción mínima (14 descargas, 0 likes): no hay evidencia comunitaria de calidad ni de estabilidad; se recomienda evaluación propia antes de cualquier uso en producción.
+- Variante solo texto: no debe esperarse capacidad multimodal aunque el nombre del modelo base mencione MiMo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minhnguyent546/MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A-text
-- Modelo base: https://huggingface.co/minhnguyent546/MiMo-V2.6-Distill-Qwen-9B-ciaz26-sft-A
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo base: https://huggingface.co/minhnguyent546/CoTu-DataMate-MiMo-V2.6-Distill-Qwen-9B-v1
+- Perfil del autor: https://huggingface.co/minhnguyent546
+- Papers, blogs, repos y demos adicionales: no disponibles en la información proporcionada.

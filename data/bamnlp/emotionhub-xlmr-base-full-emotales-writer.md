@@ -2,95 +2,93 @@
 
 ## Resumen
 
-EmoTales (writer) es un clasificador de emociones multilabel en ingles construido por el grupo BamNLP de la Universidad de Bamberg (emotionanalysis.de). Se trata de un ajuste fino (fine-tuning) del encoder multilingue FacebookAI/xlm-roberta-base sobre el corpus EmoTales de cuentos populares anotados emocionalmente (Francisco, Hervás, Peinado y Gervás, 2012). El modelo resuelve una tarea de clasificacion de emociones a nivel de documento o fragmento: para cada texto devuelve una probabilidad independiente por cada una de las nueve etiquetas del corpus, de modo que un mismo texto puede activar varias emociones simultaneamente.
+EmoTales (writer) es un clasificador de emociones multi-etiqueta obtenido por ajuste fino de FacebookAI/xlm-roberta-base. Lo desarrolla BamNLP, el grupo de procesamiento de lenguaje natural de la Universidad de Bamberg, en el marco del portal emotionanalysis.de. El modelo resuelve la deteccion de emociones en textos narrativos en ingles: asigna una probabilidad independiente a cada una de las nueve etiquetas del corpus EmoTales (anger, disgust, fear, joy, sadness, surprise, none, affection y bravery) y predice aquellas que superan un umbral ajustado por etiqueta.
 
-La relevancia de esta ficha es doble. Por un lado, ejemplifica el patron de publicacion de la familia EmotionHub de BamNLP: un unico backbone XLM-R base reentrenado sobre distintos corpus emocionales, con umbrales de decision calibrados por etiqueta y almacenados en un fichero `card.json`. Por otro, es un modelo pequeno (278 millones de parametros, repo de 0,6 GB en float16) que puede ejecutarse en CPU o en GPUs de consumo, lo que lo hace adecuado para prototipado y para pipelines de analisis emocional a escala moderada.
+La relevancia del modelo es acotada y muy especifica: no es un modelo generativo ni un asistente, sino una cabeza de clasificacion de 278 millones de parametros (el encoder XLM-R base completo mas una capa lineal de clasificacion) pensada para investigacion en analisis emocional de relatos populares. Su interes practico esta en que forma parte de una familia homogenea de clasificadores EmotionHub entrenados sobre el mismo formato unificado, lo que permite comparar corpus y dominios con la misma arquitectura y el mismo esquema de inferencia.
 
-Conviene subrayar que el rendimiento reportado es modesto: macro-F1 de 0,300 en validacion. Esto refleja la dificultad intrinseca del corpus EmoTales (narrativa literaria con anotacion emocional subjetiva y etiquetas poco frecuentes como affection o bravery) mas que un fallo de implementacion. El modelo esta pensado como componente de investigacion, no como sistema de produccion de alta precision.
+El modelo se distribuye en float16, con licencia CC BY 4.0, y solo declara soporte para ingles. Su macro-F1 de validacion es 0.300, un valor bajo que refleja la dificultad del corpus y la granularidad de nueve etiquetas, y que debe tenerse en cuenta antes de plantear cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificacion multilabel |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificacion multi-etiqueta |
 | Parametros totales | 278.050.569 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (maximo posicional de XLM-R base); en el ejemplo de uso se trunca a 256 |
-| Tipos de cuantizacion | pesos publicados en float16; admite cuantizacion a int8/fp16 via transformers y a GGUF mediante conversion externa (no oficial) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (maximo de XLM-R base); el ejemplo de uso trunca a 256 |
+| Tipos de cuantizacion | pesos publicados en float16; no se documentan otras variantes |
 | Idiomas soportados | en (ingles) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un XLM-RoBERTa base (12 capas, 768 dimensiones ocultas, 12 cabezas de atencion, vocabulario SentencePiece de 250.002 tokens) al que se le anade una cabeza lineal de clasificacion con nueve salidas, una por etiqueta: anger, disgust, fear, joy, sadness, surprise, none, affection y bravery. La funcion de perdida es de tipo entropia cruzada binaria por etiqueta (equivalente a una sigmoide independiente por salida), lo que permite la asignacion multilabel. La inferencia aplica sigmoide sobre los logits y compara cada probabilidad con un umbral especifico por etiqueta (anger 0,40; disgust 0,50; fear 0,30; joy 0,35; sadness 0,30; surprise 0,15; none 0,30; affection 0,30; bravery 0,45), almacenado en `card.json`; si ninguna etiqueta supera su umbral, se devuelve la mas probable.
+La arquitectura es un encoder XLM-RoBERTa base (12 capas, 768 dimensiones ocultas, atencion multi-cabeza) sobre el que se anade una capa lineal de clasificacion con una salida por etiqueta. La funcion de activacion en inferencia es sigmoide, no softmax: cada emocion recibe una probabilidad independiente, lo que convierte el problema en clasificacion multi-etiqueta en lugar de clasificacion exclusiva. El modelo se ha ajustado a partir de FacebookAI/xlm-roberta-base con semilla 13 sobre el corpus EmoTales (writer) de Francisco, Hervas, Peinado y Gervas (2012), un corpus de cuentos populares con anotaciones emocionales, en el formato unificado del portal emotionanalysis.de.
 
-El entrenamiento se realizo exclusivamente sobre el corpus EmoTales (cuentos populares con anotaciones emocionales), con semilla 13. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (no aplicables en un clasificador de este tipo). Tampoco se detalla el procedimiento de calibracion de umbrales ni el esquema de validacion mas alla del valor de macro-F1 reportado.
+Las etiquetas combinan el conjunto compartido de emociones de emotionanalysis.de con las etiquetas propias del corpus que no tienen equivalente en ese conjunto. Los umbrales de decision estan ajustados por etiqueta y se publican en el fichero card.json del repositorio: anger 0.40, disgust 0.50, fear 0.30, joy 0.35, sadness 0.30, surprise 0.15, none 0.30, affection 0.30 y bravery 0.45. La model card no documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; en un clasificador de este tipo lo habitual es un ajuste supervisado con entropia cruzada binaria por etiqueta, pero ese detalle no se explicita.
 
 ## Capacidades
 
-- Clasificacion multilabel de emociones en textos en ingles: devuelve una probabilidad independiente por cada una de las nueve etiquetas.
-- Deteccion de emociones multiples simultaneas en un mismo texto (por ejemplo, joy y surprise a la vez).
-- Etiqueta "none" para textos sin carga emocional clara, con umbral propio.
-- Etiquetas especificas del corpus EmoTales (affection, bravery) ademas de las emociones basicas compartidas por la familia EmotionHub.
-- Umbrales de decision calibrados por etiqueta, consultables y modificables via `card.json`.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de modo thinking, vision ni audio.
-- Capacidad multilingue limitada: aunque el backbone XLM-R es multilingue, el ajuste fino y la evaluacion se restringen al ingles.
+- Clasificacion multi-etiqueta de emociones en texto en ingles, con nueve categorias: anger, disgust, fear, joy, sadness, surprise, none, affection y bravery.
+- Salida de una probabilidad independiente por etiqueta mediante sigmoide sobre los logits, lo que permite detectar emociones simultaneas en un mismo fragmento.
+- Umbrales de decision ajustados por etiqueta, publicados en card.json y recuperables en tiempo de inferencia.
+- Regla de respaldo: si ninguna etiqueta alcanza su umbral, se devuelve la mas probable.
+- Procesamiento por lotes con padding y truncamiento mediante el tokenizer de XLM-R.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso: es exclusivamente un clasificador.
+- Capacidad multilingue limitada: aunque el modelo base XLM-R es multilingue, el ajuste fino y la evaluacion se han realizado solo en ingles.
 
 ## Casos de uso
 
-- Analisis de literatura y narrativa: el modelo se entreno sobre cuentos populares, por lo que es directamente aplicable a la anotacion emocional de corpus literarios, deteccion de arcos emocionales en relatos y estudios filologicos computacionales.
-- Moderacion de contenido en foros y comentarios en ingles: la salida multilabel permite marcar mensajes con carga de anger o disgust para revision humana, usando los umbrales calibrados para ajustar la tasa de falsos positivos.
-- Investigacion en psicologia y ciencias sociales: clasificacion de respuestas abiertas o diarios en estudios con corpus en ingles, aprovechando la posibilidad de recuperar probabilidades continuas en lugar de etiquetas discretas.
-- Etiquetado asistido de datasets: preanotacion de grandes volumenes de texto en ingles para su posterior revision manual, reduciendo el coste de anotacion en proyectos de NLP emocional.
-- Analisis de resenas de producto o servicio: deteccion de emociones combinadas (por ejemplo, sadness y anger en una queja) para enrutar tickets o priorizar casos en sistemas de atencion al cliente.
-- Componente en pipelines de analisis de sentimiento mas alla de la polaridad: al separar fear, surprise o affection de la simple positividad/negatividad, complementa clasificadores binarios en dashboards de monitorizacion de marca.
-- Experimentacion academica y benchmarking: linea base ligera (0,6 GB, ejecutable en CPU) para comparar con modelos emocionales mas grandes o con enfoques basados en LLM en tareas de clasificacion emocional.
+- Analisis de corpus narrativos: clasificar pasajes de cuentos populares o ficcion para estudiar la distribucion de emociones a lo largo de una narracion, aprovechando que el modelo esta entrenado especificamente sobre EmoTales (writer).
+- Investigacion en psicologia y humanidades digitales: etiquetar automaticamente textos narrativos con emociones multiples para estudios comparativos entre corpus, ya que la familia EmotionHub comparte formato y esquema de etiquetas.
+- Etiquetado asistido de datos: preanotar fragmentos con probabilidades por emocion y umbrales ajustados, para que anotadores humanos revisen y corrijan, reduciendo el coste de construir nuevos corpus emocionales.
+- Deteccion de emociones simultaneas en resenas o testimonios: al ser multi-etiqueta, permite registrar combinaciones como sadness y affection en un mismo texto, algo que un clasificador softmax no captura.
+- Moderacion o analisis de contenido narrativo: identificar presencia de fear, anger o disgust en relatos enviados por usuarios como senal de triaje, siempre con revision humana dado el bajo macro-F1.
+- Linea base en experimentos de NLP: servir como referencia reproducible (semilla 13, pesos publicados) frente a modelos mas grandes o ajustados a otros corpus dentro del mismo benchmark EmotionHub.
+- Extraccion de caracteristicas: usar las probabilidades por emocion como vector de rasgos de entrada para un clasificador posterior de genero narrativo, autor o epoca.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor | Conjunto |
 |---|---|---|
-| Macro-F1 | 0,300 | Validacion EmoTales (writer), semilla 13 |
+| Macro-F1 de validacion | 0.300 | EmoTales (writer), semilla 13 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos emocionales.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos. El unico dato de rendimiento documentado es el macro-F1 de validacion indicado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float16: aproximadamente 0,6 GB de pesos, mas activaciones; en la practica cabe en cualquier GPU con 2 GB o mas.
-- En CPU: viable para lotes pequenos; un texto de 256 tokens se procesa en decenas de milisegundos en CPU moderna.
-- GPU recomendadas: cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) o profesional (A100, H100) sin necesidad de memoria alta; el modelo no aprovecha GPU de gama alta por su tamano.
-- Cabe holgadamente en GPUs de consumo, incluidas integradas con suficiente memoria compartida.
-- Opciones de despliegue: transformers (AutoModelForSequenceClassification), text-embeddings-inference (tag endpoints_compatible), y servidores de inferencia genericos; la conversion a GGUF para llama.cpp u Ollama es posible pero no esta publicada oficialmente.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0.6 GB en float16 para los pesos (278 M de parametros), mas el overhead de activaciones segun el tamano de lote y la longitud de secuencia; en la practica cabe holgadamente en 2-4 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; funciona bien en T4, RTX 3060, RTX 4090, A100 y H100, aunque el modelo es demasiado pequeno para aprovechar GPUs de gama alta.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas, e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: transformers con PyTorch, Text Embeddings Inference (el repo incluye el tag text-embeddings-inference y endpoints_compatible), y servidores de inferencia compatibles con la API de transformers. No se documentan pesos GGUF ni soporte especifico de llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-xlmr-base-full-emotales-writer | 278 M | 512 | Clasificacion emocional multilabel (9 etiquetas, en) | CC BY 4.0 | Hugging Face |
-| j-hartmann/emotion-english-distilroberta-base | ~82 M | 512 | Clasificacion emocional multiclase (7 etiquetas, en) | MIT (segun model card publica) | Hugging Face |
-| bhadresh-savani/bert-base-uncased-emotion | ~110 M | 512 | Clasificacion emocional multiclase (6 etiquetas, en) | Apache 2.0 (segun model card publica) | Hugging Face |
+| bamnlp/emotionhub-xlmr-base-full-emotales-writer | 278 M | 512 tokens | Clasificacion multi-etiqueta de 9 emociones (EmoTales writer) | CC BY 4.0 | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278 M | 512 tokens | Modelo base multilingue, sin cabeza de clasificacion | MIT | Hugging Face |
+| Otros clasificadores EmotionHub de BamNLP | no disponible | no disponible | Clasificacion emocional sobre otros corpus del portal | no disponible | Hugging Face |
 
-La comparacion numerica de rendimiento entre estos modelos no esta disponible en la informacion proporcionada; los datos de licencia y tamano de los alternativos proceden de sus fichas publicas y deben verificarse antes de uso comercial.
+La comparacion con alternativas de la misma categoria (clasificadores de emocion multi-etiqueta) no esta disponible en la informacion proporcionada; no se han facilitado resultados de benchmarks de terceros ni especificaciones de modelos competidores.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo en validacion (macro-F1 0,300): no es adecuado como unico sistema de decision en produccion sin revision humana.
-- Entrenado sobre un unico corpus de cuentos populares; puede generalizar mal a dominios como redes sociales, texto tecnico o conversaciones.
-- Solo idioma ingles pese al backbone multilingue de XLM-R; el uso en otros idiomas no esta validado.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos y negativos en la clasificacion, especialmente en etiquetas raras (affection, bravery).
-- Sesgos potenciales derivados del corpus EmoTales (narrativa folklorica occidental, epoca y convenciones literarias concretas) que pueden trasladarse a las predicciones.
-- Los umbrales por etiqueta estan calibrados sobre el conjunto de validacion de EmoTales; en otros dominios conviene recalibrarlos.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; es obligatorio citar los trabajos de los corpus de entrenamiento indicados por el autor.
-- El modelo fue publicado en 2026 y cuenta con solo 2 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni validacion independiente.
-- No debe interpretarse la salida como diagnostico psicologico ni como sustituto de evaluacion clinica.
+- Rendimiento bajo: un macro-F1 de validacion de 0.300 indica que la clasificacion es poco fiable, especialmente en etiquetas minoritarias; no es adecuado como unico criterio en decisiones automatizadas.
+- Dominio restringido: entrenado sobre cuentos populares (EmoTales writer); su comportamiento en otros generos (redes sociales, texto clinico, prensa) es incierto y no esta evaluado.
+- Solo ingles: aunque el modelo base es multilingue, el ajuste fino y la evaluacion se limitan al ingles; el uso en castellano no esta validado.
+- Riesgo de alucinacion en sentido estricto no aplica (no genera texto), pero si hay riesgo de falsos positivos y negativos por el desajuste de umbrales y la ambiguedad de las etiquetas.
+- Sesgos: no se documentan analisis de sesgo; al derivar de un corpus literario concreto, puede reflejar los sesgos culturales y de genero de esos relatos.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribucion, pero la model card exige citar los papers de los corpus de entrenamiento; conviene revisar tambien las condiciones del corpus EmoTales original.
+- Longitud de contexto: el ejemplo de uso trunca a 256 tokens y el maximo del encoder es 512; textos mas largos requieren fragmentacion.
+- Fecha de creacion futura en los metadatos del repositorio (2026), lo que puede indicar un artefacto de publicacion; conviene verificar la version de los pesos antes de usarlos.
+- Sin senal de adopcion: 16 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-full-emotales-writer
+- Portal emotionanalysis.de: https://www.emotionanalysis.de/
+- Dataset EmoTales (writer) en formato unificado: https://www.emotionanalysis.de/datasets/#emotales@writer
+- Paper del corpus EmoTales: Francisco, Hervas, Peinado, Gervas (2012), Language Resources and Evaluation 46(3), https://doi.org/10.1007/s10579-011-9140-5
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Plataforma del grupo: https://www.emotionanalysis.de/
-- Paper del corpus EmoTales: Francisco, V., Hervás, R., Peinado, F., Gervás, P. (2012). EmoTales: Creating a Corpus of Folk Tales with Emotional Annotations. Language Resources and Evaluation 46(3).

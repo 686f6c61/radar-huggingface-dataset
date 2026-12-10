@@ -2,89 +2,111 @@
 
 ## Resumen
 
-`boostedplayer/qwen3.5-4b-insurance-router` es un modelo publicado en Hugging Face por el usuario `boostedplayer` el 7 de diciembre de 2026. Por el identificador se deduce que se trata de un ajuste fino (fine-tuning) sobre una base de la familia Qwen 3.5 de 4 mil millones de parametros, orientado a tareas de enrutamiento en el dominio de seguros (insurance router). El nombre sugiere un uso como clasificador o enrutador que decide a que flujo, departamento o modelo secundario derivar una consulta de seguros.
+Qwen3.5-4B Hybrid Insurance Intent & Tool Router es un ajuste fino mediante LoRA del modelo base unsloth/Qwen3.5-4B, desarrollado por el usuario boostedplayer. Resuelve un problema muy concreto: la clasificación estructurada de intenciones en el dominio de seguros y el enrutado hacia herramientas de entrada en cinco flujos de negocio (claim, general, purchase, renewal y support), además de la gestión de abstención (ask_user, defer, reply). No es un modelo de propósito general, sino un componente especializado pensado para orquestadores de agentes conversacionales.
 
-La model card publicada es la plantilla generica autogenerada por Hugging Face y no contiene informacion sustantiva: todos los campos de descripcion, entrenamiento, evaluacion y uso previsto aparecen como "[More Information Needed]". El repositorio ocupa 0,1 GB, lo que es coherente con pesos en safetensors de un modelo de 4B cuantizado o con un adaptador, aunque no se especifica cual de las dos opciones.
+El modelo parte de una arquitectura transformer densa de aproximadamente 4.326 millones de parámetros (4,3B), heredada del Qwen3.5-4B. Sobre ella se aplica un adaptador PEFT con rango 16 y alpha 32, entrenado con QLoRA en 4 bits sobre el dataset boostedplayer/orchestrator_routing_3k. Se distribuye tanto el adaptador LoRA original (safetensors) como una cuantización Q4_K_M en formato GGUF, lo que permite su despliegue en entornos con recursos limitados.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: se trata de un modelo sin descargas ni likes en el momento de la consulta, sin licencia declarada, sin idiomas declarados y sin resultados de evaluacion. Cualquier uso en produccion requeriria una auditoria previa del autor, de los datos de entrenamiento y de los terminos legales aplicables.
+Su relevancia actual radica en que demuestra un patrón habitual en producción: tomar un modelo pequeño y abierto, ajustarlo con datos sintéticos o curados de un dominio vertical y obtener mejoras medibles en métricas de enrutado (hasta +18,89 puntos en coincidencia de argumentos y +20,51 en F1 de no-herramienta) manteniendo una latencia p95 inferior a 4 segundos. Es un ejemplo de especialización estrecha frente al uso de modelos generalistas de mayor tamaño.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el identificador, presumiblemente transformer decoder-only de la familia Qwen 3.5) |
-| Parametros totales | 4B (segun el identificador del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (segun los tags del repositorio) |
+| Arquitectura | Transformer denso (Qwen3.5-4B), ajuste fino LoRA (PEFT) |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (el entrenamiento usó secuencia de 2048 tokens) |
+| Tipos de cuantizacion | Q4_K_M (GGUF incluido); adaptador LoRA en safetensors |
+| Idiomas soportados | Inglés (en) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adapter_model.safetensors), GGUF |
+| Modelo base | unsloth/Qwen3.5-4B |
+| Dataset de entrenamiento | boostedplayer/orchestrator_routing_3k |
+| Método de ajuste | QLoRA 4 bits, r=16, lora_alpha=32, todas las proyecciones lineales |
+| Precisión de cómputo | torch.float16 |
+| Longitud de secuencia | 2048 (enable_thinking=False) |
+| Épocas | 1, cosine decay, lr=0,0002, batch efectivo 8 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura en la model card. El tag `unsloth` sugiere que el ajuste fino se realizo con la libreria Unsloth, habitual para fine-tuning eficiente con LoRA o QLoRA sobre modelos de la familia Llama, Qwen o Mistral. El tag `transformers` confirma compatibilidad con la libreria de Hugging Face. El tag `arxiv:1910.09700` corresponde a la referencia generica de la calculadora de impacto medioambiental (Lacoste et al., 2019) que aparece en la plantilla por defecto, no a un paper del modelo.
+El modelo hereda la arquitectura del Qwen3.5-4B, un transformer denso de aproximadamente 4,3B parámetros. Sobre esta base se entrena un adaptador LoRA con rango 16 y alpha 32 aplicado a todas las proyecciones lineales, utilizando QLoRA con cuantización de 4 bits del modelo base. El entrenamiento emplea enmascarado de pérdida solo sobre la respuesta (response-only loss masking), de modo que el modelo aprende únicamente a generar la salida estructurada y no a reproducir el prompt.
 
-No se especifican datos de entrenamiento, numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o simplemente SFT supervisado. Tampoco se detalla si el resultado es un adaptador LoRA o un merge completo de pesos. El tamano del repositorio (0,1 GB) es inferior a lo esperable para un modelo denso de 4B en bf16 (que rondaria los 8 GB), lo que apunta a un adaptador LoRA o a pesos fuertemente cuantizados, pero es una inferencia, no un dato confirmado.
+Los datos provienen del dataset boostedplayer/orchestrator_routing_3k, orientado a tareas de enrutado en el dominio de seguros. El entrenamiento se realizó en una sola época con decaimiento coseno y una tasa de aprendizaje de 2e-4, con un tamaño de lote efectivo de 8 y una longitud de secuencia de 2048 tokens. Un detalle técnico relevante es que Unsloth convierte el modelo a fp32 en GPUs sin soporte bf16, lo que condiciona el hardware de entrenamiento. No se documenta el uso de RLHF ni DPO; se trata de un ajuste supervisado (SFT) puro.
 
 ## Capacidades
 
-- Generacion de texto: presumiblemente heredada de la base Qwen 3.5, aunque no verificada.
-- Razonamiento y clasificacion: el nombre "insurance-router" sugiere capacidad de clasificar o enrutar consultas del dominio asegurador.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Clasificación de intención estructurada en el dominio de seguros, con salida en JSON validable contra un esquema.
+- Enrutado hacia cinco flujos de negocio: claim, general, purchase, renewal y support.
+- Selección de herramienta de entrada (tool calling / function calling) dentro de cada flujo.
+- Generación de argumentos estructurados para cada herramienta, con coincidencia exacta en campos estructurados y por solapamiento de tokens en campos de texto libre.
+- Gestión de abstención: ask_user (solicitar parámetros faltantes), defer (derivar) y reply (responder sin herramienta).
+- Cumplimiento de guardrails y esquema de validación de la salida.
+- Capacidad multilingüe limitada: el modelo está entrenado y etiquetado solo en inglés.
+- Modo de razonamiento desactivado durante el entrenamiento (enable_thinking=False), por lo que no se espera un modo thinking funcional en esta especialización.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en un contact center de seguros: el modelo podria clasificar un mensaje entrante como "siniestro", "contratacion", "facturacion" o "baja" y derivarlo al equipo correspondiente. Es el uso mas coherente con el identificador, aunque no hay evidencia publicada de su rendimiento.
-- Triaje de correos y formularios web: integrado en un pipeline previo a un CRM, permitiria etiquetar automaticamente tickets de asegurados por ramo (auto, hogar, vida, salud).
-- Pre-clasificacion antes de un modelo mayor: como router barato de 4B, podria decidir si una consulta requiere un LLM grande o puede resolverse con respuestas plantilla, reduciendo coste por inferencia.
-- Deteccion de intencion en chatbots de ventas: para identificar si el usuario busca comparar polizas, solicitar presupuesto o resolver una duda sobre coberturas.
-- Clasificacion de documentacion: para etiquetar polizas, partes de siniestro o reclamaciones por tipologia antes de su indexacion en un sistema de busqueda.
-- Filtrado previo en sistemas de gestion de reclamaciones: para separar reclamaciones que requieren peritaje humano de las que pueden procesarse automaticamente.
-
-En todos los casos, la falta de evaluacion publicada obliga a validar el modelo con un conjunto de test propio antes de cualquier despliegue.
+- Orquestador de atención al cliente en seguros: el modelo recibe el mensaje del usuario y devuelve un JSON con flujo, herramienta y argumentos, permitiendo enrutar la conversación al backend adecuado (gestión de siniestros, renovaciones, compras o soporte) con una precisión de flujo del 96,67% en el conjunto de test.
+- Clasificación de intenciones en pipelines de contact center: integrado como primer paso de un sistema multiagente, reduce la ambigüedad antes de invocar herramientas costosas y mejora la coincidencia de argumentos en un 18,89% frente al modelo base sin ajustar.
+- Detección de parámetros faltantes y abstención: gracias a su F1 de abstención de 79,17% en la acción ask_user, puede solicitar al usuario los datos que faltan antes de ejecutar una acción, evitando llamadas a herramientas con argumentos incompletos.
+- Enrutado en asistentes de venta de pólizas: distingue entre consultas de compra (purchase) y consultas generales (general), derivando al flujo comercial o informativo según corresponda.
+- Automatización de soporte postventa: clasifica solicitudes de soporte (support) y decide si requiere herramienta o una respuesta directa (reply), reduciendo la carga de agentes humanos en consultas simples.
+- Despliegue en entornos con recursos limitados: la cuantización Q4_K_M en GGUF permite ejecutar el modelo en CPU o GPUs de consumo, adecuado para prototipos y despliegues edge en oficinas o sucursales.
+- Evaluación y monitorización de guardrails: al incluir métricas de validez de esquema y guardrails (99,33% en el modelo ajustado), sirve como componente verificable en pipelines que exigen salidas conformes a un contrato JSON.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación en conjunto de test retenido (n = 150), comparando el modelo base sin ajustar (zero-shot) con el ajuste fino:
+
+| Métrica | Zero-shot (Qwen3.5-4B) | Fine-tuned (Option C SFT) | Delta |
+|---|---|---|---|
+| Validez JSON | 100,00% | 100,00% | +0,00% |
+| Validez de esquema y guardrails | 94,00% | 99,33% | +5,33% |
+| Precisión de flujo | 88,00% | 96,67% | +8,67% |
+| Precisión de acción | 74,67% | 88,67% | +14,00% |
+| Precisión de herramienta | 81,11% | 87,78% | +6,67% |
+| Coincidencia de argumentos | 66,67% | 85,56% | +18,89% |
+| Coincidencia estricta de argumentos | 44,44% | 62,22% | +17,78% |
+| F1 de abstención (ask_user) | 59,26% | 79,17% | +19,91% |
+| F1 de no-herramienta | 66,67% | 87,18% | +20,51% |
+| Latencia p95 (ms) | 4064,64 | 3599,35 | -465,29 |
+
+Notas de las métricas: la F1 de abstención solo puntúa ask_user (trampas de parámetros faltantes); la F1 de no-herramienta puntúa cualquiera de ask_user, defer o reply; la coincidencia de argumentos compara campos estructurados de forma exacta y campos de texto libre por solapamiento de tokens; la coincidencia estricta exige diccionarios de argumentos idénticos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada. Para un modelo denso de 4B, las estimaciones orientativas serian de aproximadamente 8-9 GB en bf16/fp16, 4-5 GB en cuantizacion de 8 bits y 2,5-3 GB en cuantizacion de 4 bits. Estas cifras son extrapolaciones a partir del tamano declarado en el identificador, no datos del autor.
-- GPU recomendadas: no disponible. Por tamano, una RTX 4090 (24 GB) o una RTX 3090 (24 GB) serian suficientes para inferencia en bf16 si el modelo es denso de 4B; una A100 o H100 solo seria necesaria para servir con alto throughput.
-- Cabe en GPU de consumo: probablemente si, en una GPU con 8 GB o mas en cuantizacion, pero no verificado.
-- Opciones de despliegue: transformers (confirmado por el tag), presumiblemente vLLM, llama.cpp u Ollama si se generan pesos GGUF, aunque no se ofrece ninguna conversion en el repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el adaptador LoRA en fp16 sobre el modelo base de 4,3B requiere aproximadamente 9-10 GB en fp16; la versión GGUF Q4_K_M reduce el requisito a unos 2,5-3 GB de memoria.
+- GPU recomendadas: para fp16, una RTX 3090, RTX 4090, A10G, L4 o superiores; para la versión Q4_K_M, es viable en GPUs de consumo con 4-8 GB de VRAM (RTX 3060, RTX 4060, GTX 1660 con suficiente memoria).
+- Cabe en GPU de consumo: sí, especialmente con la cuantización Q4_K_M incluida en el repositorio.
+- Opciones de despliegue: llama.cpp u Ollama para el GGUF; vLLM o TGI para el adaptador PEFT en fp16; también es posible cargar el adaptador con la librería PEFT sobre el modelo base.
+- Latencia y throughput estimados: la model card reporta una latencia p95 de 3599,35 ms para el modelo ajustado en su entorno de evaluación; no se documentan cifras de throughput (tokens/s) ni el hardware exacto empleado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| boostedplayer/qwen3.5-4b-insurance-router | 4B (segun identificador) | no disponible | no disponible | Hugging Face, 0 descargas |
-| Qwen 2.5 3B Instruct | 3B | 32k (version base) | Apache 2.0 (tipicamente) | Amplia, con benchmarks publicados |
-| Llama 3.2 3B Instruct | 3B | 128k | Llama 3.2 Community License | Amplia, con benchmarks publicados |
-| Phi-3.5-mini | 3,8B | 128k | MIT | Amplia, con benchmarks publicados |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| boostedplayer/qwen3.5-4b-insurance-router | 4,3B | No disponible (entrenado a 2048) | Router de dominio seguros (LoRA) | No disponible | Hugging Face (96 descargas) |
+| unsloth/Qwen3.5-4B (base) | 4,3B | No disponible | Modelo generalista | No disponible | Hugging Face |
+| Modelos generalistas de 3-8B (p. ej., familias Llama, Mistral, Qwen) | 3-8B | Variable | Propósito general | Variable | Hugging Face |
 
-La comparacion es estructural: el modelo de `boostedplayer` es un fine-tuning de nicho sin evaluacion publica, mientras que las alternativas son bases generalistas con documentacion extensa. Para una tarea de enrutamiento en seguros, un modelo base ajustado con datos propios podria ser una alternativa mas controlable y auditable.
+La comparación directa con alternativas de la misma categoría no está disponible en la información proporcionada; el modelo base sin ajustar es el único punto de referencia documentado, y los resultados de la tabla de benchmarks muestran la mejora del ajuste frente a él.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es la plantilla por defecto, sin informacion sobre datos, entrenamiento ni evaluacion.
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o asumir el riesgo legal.
-- Idiomas no declarados: no se garantiza soporte de castellano ni de otros idiomas.
-- Sin descargas ni likes: no hay evidencia de uso real ni de validacion por la comunidad.
-- Riesgo de alucinacion: inherente a cualquier LLM; en un dominio regulado como seguros, las respuestas deben validarse contra fuentes oficiales.
-- Posible sobreajuste al dominio: un fine-tuning de nicho puede degradar capacidades generales de la base.
-- Sin informacion sobre sesgos: no se puede evaluar el comportamiento en subpoblaciones o ramos poco representados.
-- Fecha de creacion futura (2026-12-07): conviene verificar la autenticidad y el contexto del repositorio antes de confiar en el.
-- El tag `arxiv:1910.09700` es parte de la plantilla y no una referencia tecnica del modelo.
+- Dominio muy restringido: el modelo está especializado en enrutado de seguros y puede degradarse fuera de ese ámbito.
+- Idioma: solo entrenado y etiquetado en inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Licencia no disponible: no se puede confirmar si permite uso comercial; es imprescindible verificarla antes de un despliegue en producción.
+- Riesgo de alucinación en los argumentos: aunque la coincidencia estricta de argumentos alcanza el 62,22%, un 37,78% de los casos no reproduce exactamente el diccionario esperado, por lo que se recomienda validación posterior contra el esquema.
+- Contexto limitado: el entrenamiento usó 2048 tokens y no se documenta la ventana nativa del modelo base; conversaciones largas pueden requerir truncado o resumen previo.
+- Dataset de entrenamiento pequeño y específico (orchestrator_routing_3k): posible sobreajuste a los patrones y distribución del dataset; no se documentan evaluaciones fuera de dominio.
+- Modo thinking desactivado durante el entrenamiento: no se espera razonamiento extendido ni cadenas de pensamiento en esta especialización.
+- Sin datos de sesgos: no se han publicado análisis de sesgo ni de robustez frente a entradas adversarias.
+- Métricas reportadas por el autor: los benchmarks proceden de la model card y no han sido verificados de forma independiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/boostedplayer/qwen3.5-4b-insurance-router
-- Perfil del autor: https://huggingface.co/boostedplayer
-- Referencia de la calculadora de impacto (tag de plantilla): https://arxiv.org/abs/1910.09700
-- Libreria Unsloth (tag del repositorio): https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/boostedplayer/qwen3.5-4b-insurance-router
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
+- Dataset de entrenamiento: https://huggingface.co/datasets/boostedplayer/orchestrator_routing_3k
+- Métricas de evaluación: qwen35_4b_eval_metrics.json (incluido en el repositorio del modelo)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

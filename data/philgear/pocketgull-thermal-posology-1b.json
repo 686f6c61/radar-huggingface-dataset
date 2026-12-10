@@ -52,32 +52,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Přihlášení do aplikace YouTube na chytré televizi nebo herní konzoli",
-      "url": "https://support.google.com/youtube/answer/3015415?hl=cs",
-      "snippet": "Přečtěte si, jak se odhlásit nebo odebrat účet v aplikaci YouTube na chytré televizi nebo herní konzoli. Pokud jste členem služby …"
+      "task": "Temperature-Dependent Pharmacokinetics & Fever Kinetics",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "Protocol Accuracy",
+      "value": 0.965
     },
     {
-      "title": "Results for \"yt capra\" - Pinkbike BuySell Search",
-      "url": "https://www.pinkbike.com/buysell/list/?region=3&q=yt%20capra",
-      "snippet": "Explore North America's largest marketplace for used mountain bikes and parts."
+      "task": "Temperature-Dependent Pharmacokinetics & Fever Kinetics",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "HIPAA Safe Harbor Redaction",
+      "value": 0.981
     },
     {
-      "title": "First Look: YT Industries TUES CF - Pinkbike",
-      "url": "https://www.pinkbike.com/news/first-look-YT-TUES-CF-Pro-2015.html",
-      "snippet": "Feb 19, 2015 · Gravity riders have been anticipating this moment, and YT did not disappoint - Pro spec and a carbon chassis at a …"
-    },
-    {
-      "title": "Channel or account terminations - YouTube Help - Google Help",
-      "url": "https://support.google.com/youtube/answer/2802168?hl=en",
-      "snippet": "Check status of a termination appeal Open YouTube Studio. View confirmation of your appeal submission, and check your appeal’s …"
-    },
-    {
-      "title": "YouTube 鍵盤快速鍵",
-      "url": "https://support.google.com/youtube/answer/7631406?hl=zh-Hant",
-      "snippet": "如果你使用的是 新版電腦網頁，必須先按一下影片播放器，才能使用鍵盤快速鍵。如要回復到舊版電腦網頁，請依序按一下個人資料 …"
+      "task": "Temperature-Dependent Pharmacokinetics & Fever Kinetics",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "ISMP Safety Audit Rate",
+      "value": 0.97
     }
-  ]
+  ],
+  "sources": []
 }

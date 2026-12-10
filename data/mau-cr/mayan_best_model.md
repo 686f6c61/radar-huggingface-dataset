@@ -2,120 +2,110 @@
 
 ## Resumen
 
-mau-cr/mayan_best_model es un ajuste fino de facebook/mms-1b-all orientado al reconocimiento automático del habla (ASR) en lengua maya yucateca (Maayat'aan, código ISO `yua`). Lo desarrolla Enrique Mauricio Carrillo Romero (usuario mau-cr) en el marco de una tesis de la Facultad de Ingeniería de la Universidad Autónoma de Yucatán, con el objetivo de dotar de herramientas de transcripción a una lengua con alrededor de 800.000 hablantes y recursos digitales muy escasos.
+El modelo `mau-cr/mayan_best_model` es un ajuste fino de `facebook/mms-1b-all` para reconocimiento automático del habla (ASR) en maya yucateco (Maayat'aan, código ISO `yua`), una lengua indígena de México en situación de riesgo. Lo desarrolla Enrique Mauricio Carrillo Romero (usuario `mau-cr`) en el marco de un trabajo de tesis, y su relevancia radica en que aborda un escenario de recursos muy limitados: apenas unas 4 horas de audio y 34.154 palabras de transcripción.
 
-El modelo es un transformer convolucional de tipo Wav2Vec2 con cabeza CTC y alrededor de 964,7 millones de parámetros, heredado de la familia MMS (Massively Multilingual Speech) de Meta. Frente a aproximaciones multilingües genéricas, la aportación principal es el ajuste sobre un corpus propio de aproximadamente 4 horas de audio en maya yucateco, complementado con un modelo de lenguaje de 3-gramas que reduce el WER del 40% al 17% sobre el conjunto de test declarado.
+Técnicamente es un modelo de la familia wav2vec2 (MMS, Massively Multilingual Speech de Meta), con 964.697.254 parámetros, adaptado mediante ajuste fino incremental sobre el corpus propio `mau-cr/mayan-voice`. El resultado más destacable es que, combinado con un modelo de lenguaje de 3-gramas incluido en el repositorio, el WER baja del 40 % (sin LM) al 17 % (con LM) sobre un conjunto de test de 222 minutos.
 
-Su relevancia actual es doble: por un lado, demuestra que con volúmenes de datos del orden de horas es posible obtener transcripciones utilizables en una lengua de bajos recursos; por otro, publica de forma abierta el corpus, el código de entrenamiento, un demo en Hugging Face Spaces y exportaciones ONNX, lo que facilita su reutilización por parte de comunidades lingüísticas y desarrolladores.
+El modelo está pensado para segmentos de audio cortos (2-15 segundos) y se distribuye en formatos safetensors y ONNX dentro de un repositorio de 30,9 GB. Es una pieza útil para digitalización, preservación y aplicaciones de accesibilidad en maya yucateco, aunque con limitaciones claras de cobertura de hablantes y de licencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (transformer convolucional con cabeza CTC), derivada de facebook/mms-1b-all |
-| Parámetros totales | 964.697.254 (~965 M) |
-| Parámetros activos | No aplica (no es una arquitectura MoE) |
-| Longitud de contexto | No aplica en el sentido textual; entrada de audio con segmentos recomendados de 2 a 15 segundos |
-| Tipos de cuantización | No disponible (se distribuyen pesos safetensors y exportaciones ONNX; no se documentan variantes int8/int4) |
-| Idiomas soportados | Maya yucateco (`yua`) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors y ONNX |
-| Pipeline | automatic-speech-recognition |
+| Arquitectura | wav2vec2 (familia MMS de Meta), ajuste fino de `facebook/mms-1b-all` |
+| Parametros totales | 964.697.254 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; se recomiendan segmentos de 2-15 s) |
+| Tipos de cuantizacion | no disponible (repo con safetensors y ONNX; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | yua (maya yucateco) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors, ONNX |
+| Libreria | transformers |
+| Tamano del repositorio | 30,9 GB |
 | Modelo base | facebook/mms-1b-all |
-| Dataset de ajuste | mau-cr/mayan-voice |
-| Tamaño del repositorio | 30,9 GB (incluye pesos, exportaciones ONNX y modelo de lenguaje de 3-gramas) |
-| Descargas / likes | 6 descargas, 0 likes |
-| Fecha de creación / última actualización | 2026-05-21 / 2026-09-11 |
+| Dataset de entrenamiento | mau-cr/mayan-voice |
+| DOI | 10.57967/hf/12312 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de facebook/mms-1b-all: un codificador Wav2Vec2 de aproximadamente mil millones de parámetros que procesa la forma de onda en bruto y produce una secuencia de representaciones acústicas, sobre las que se aplica una cabeza de clasificación con pérdida CTC (Connectionist Temporal Classification) para obtener la transcripción. MMS utiliza adaptadores por idioma que permiten reutilizar el grueso del codificador; en este ajuste fino el modelo se especializa en `yua`. La entrada se plantea a nivel de enunciado, con segmentos de 2 a 15 segundos, que es el régimen para el que se recortó el corpus.
+El modelo parte de `facebook/mms-1b-all`, un checkpoint de la familia wav2vec2 de Meta entrenado de forma masiva y multilingüe para ASR. El ajuste fino conserva esa arquitectura de codificador convolucional más transformer sobre representaciones de audio, y adapta los pesos al maya yucateco. No se documentan innovaciones arquitectónicas propias: la contribución es el corpus y el procedimiento de ajuste.
 
-El ajuste se realizó de forma incremental sobre el corpus mau-cr/mayan-voice, que reúne unas 4 horas de audio: 1 hora de grabaciones propias y vídeos de YouTube (con mayor diversidad de hablantes) y 3 horas de las Narraciones Mayas de Campeche del INALI, material narrativo continuo. El corpus contiene 34.154 palabras en total y 5.802 formas únicas. El entrenamiento se ejecutó en pasos de 20 minutos de audio, desde 20 hasta 222 minutos, sobre Google Colab con una A100 SXM4 de 80 GB o una RTX PRO 6000 Blackwell. No se documenta en la información disponible el uso de RLHF o DPO, algo por otra parte poco habitual en modelos CTC de reconocimiento de voz. La innovación práctica más destacable es el uso combinado de la decodificación CTC con un modelo de lenguaje de 3-gramas incluido en el repositorio, que aporta hasta 30 puntos porcentuales de mejora en WER.
+El entrenamiento se realizó de forma incremental, partiendo de 20 minutos de audio y añadiendo bloques de 20 minutos hasta alcanzar 222 minutos. El corpus `mau-cr/mayan-voice` combina unas 4 horas de audio en dos subcorpus: grabaciones propias y vídeos de YouTube (1 hora, con mayor diversidad de hablantes) y las Narraciones Mayas de Campeche del INALI (3 horas de material narrativo continuo). En total son 34.154 palabras, 5.802 únicas, con segmentos de 2 a 15 segundos. El cómputo se hizo en Google Colab con una A100 SXM4 (80 GB) o una RTX PRO 6000 Blackwell. No se especifica el uso de RLHF, DPO ni otras técnicas de alineación, algo esperable en un modelo ASR.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en maya yucateco a partir de audio en formato de onda, con salida de texto plano transcrito.
-- Funcionamiento a nivel de enunciado: el modelo está optimizado para segmentos de 2 a 15 segundos; no está diseñado para audio largo sin segmentar.
-- Decodificación con modelo de lenguaje: admite reestimación de hipótesis con el modelo de 3-gramas incluido, lo que reduce sustancialmente el WER.
-- Exportación ONNX, lo que permite inferencia fuera del ecosistema PyTorch (ONNX Runtime) y despliegues ligeros.
-- Integración directa con la librería transformers mediante `pipeline("automatic-speech-recognition")`.
-- Compatibilidad con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
-- No dispone de tool calling, function calling, razonamiento multi-paso, generación de texto libre, visión ni audio generativo: es exclusivamente un sistema ASR.
-- Multilingüismo: no verificado en este ajuste. El modelo base cubre más de un millar de lenguas mediante adaptadores, pero el fine-tune está especializado en `yua` y no se documenta el comportamiento en otras lenguas.
+- Reconocimiento automático del habla en maya yucateco (transcripción de audio a texto).
+- Funciona mejor con audio segmentado a nivel de enunciado (2-15 segundos).
+- Integración con el modelo de lenguaje de 3-gramas incluido en el repositorio, que reduce el WER hasta 30 puntos porcentuales.
+- Uso directo mediante `pipeline("automatic-speech-recognition")` de transformers.
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- Disponibilidad de pesos en ONNX, lo que facilita despliegue en entornos no-PyTorch.
+- No soporta tool calling, agentes, visión, audio generation ni razonamiento multi-paso: es un modelo puramente ASR.
+- Capacidad multilingüe: únicamente `yua` (no se documenta transferencia a otras lenguas mayenses).
 
 ## Casos de uso
 
-- Documentación y archivo de patrimonio oral: transcripción sistemática de grabaciones de narradores, cuentos tradicionales y testimonios en maya yucateco para crear archivos de audio alineados con texto, aprovechando el ajuste sobre las Narraciones Mayas de Campeche del INALI.
-- Subtitulado automático de vídeo en maya: generación de subtítulos para contenido de YouTube u otros repositorios audiovisuales, segmentando el audio en fragmentos de 2 a 15 segundos y aplicando el modelo de 3-gramas para reducir errores.
-- Herramientas educativas bilingües: apoyo a programas de educación intercultural bilingüe en Yucatán, transcribiendo dictados o lecturas del alumnado para su corrección por parte del docente.
-- Investigación lingüística de campo: transcripción asistida de entrevistas y elicitaciones para acelerar el trabajo de anotación fonética y morfológica, con revisión humana posterior dado el WER declarado.
-- Servicios públicos en zonas maya-hablantes: prototipos de ventanilla o kiosco de información que transcriban la consulta del usuario en maya antes de derivarla a un sistema de gestión, usando el modelo como primer eslabón de un pipeline ASR más traducción o búsqueda.
-- Accesibilidad y dictado personal: aplicaciones móviles o de escritorio que permitan dictar notas en maya yucateco, con despliegue ONNX en local para evitar enviar audio a servidores externos.
-- Búsqueda y recuperación sobre acervos sonoros: indexación de colecciones de audio etiquetadas únicamente por metadatos, generando transcripciones que permitan búsqueda por texto completo dentro de archivos etnográficos.
-- Creación de corpus adicionales: uso del modelo para pre-anotar nuevo audio y acelerar el ciclo de anotación humana, ampliando el corpus más allá de las 4 horas actuales.
+- Transcripción de archivos de audio etnográfico: el modelo permite convertir grabaciones de campo en maya yucateco a texto para su catalogación y análisis lingüístico, con segmentos de 2-15 segundos y el LM de 3-gramas para reducir errores.
+- Preservación y digitalización de patrimonio oral: las Narraciones Mayas de Campeche del INALI y materiales similares pueden transcribirse de forma automática para alimentar archivos digitales accesibles.
+- Subtitulado y accesibilidad: generación de subtítulos en maya para vídeos y contenidos audiovisuales, usando el pipeline de transformers sobre pistas de audio segmentadas.
+- Herramientas educativas para revitalización lingüística: aplicaciones de aprendizaje de maya que transcriben la pronunciación del alumno y la comparan con la forma escrita, aprovechando el ajuste fino sobre habla real.
+- Investigación en lingüística de bajos recursos: punto de partida para experimentos de adaptación, comparación de LM y evaluación de ASR en lenguas indígenas, con un corpus y un código públicos.
+- Prototipado de asistentes de voz en maya: integración en demos o servicios de atención en comunidades maya-hablantes, siempre con revisión humana dada la tasa de error.
+- Análisis de corpus orales a escala: transcripción masiva de entrevistas para estudios sociolingüísticos, con el LM de 3-gramas como post-proceso para mejorar la legibilidad.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (marcados como no verificados):
+Resultados declarados por el autor en la model card (no verificados de forma independiente), sobre el split `test` de `mau-cr/mayan-voice` (222 minutos):
 
-| Conjunto de evaluación | Métrica | Valor |
-|---|---|---|
-| mau-cr/mayan-voice (split test) | WER sin modelo de lenguaje | 40% |
-| mau-cr/mayan-voice (split test) | WER con modelo de lenguaje de 3-gramas | 17% |
+| Configuracion | WER |
+|---|---|
+| Sin LM | 40 % |
+| Con LM de 3-gramas | 17 % |
 
-Evolución del WER según los minutos de entrenamiento acumulados (datos del autor):
+Evolución del WER según minutos de entrenamiento (datos del autor):
 
-| Minutos de entrenamiento | WER sin LM | WER con LM 3-gramas |
-|---|---|---|
-| 20 | ~53% | ~24% |
-| 120 | ~45% | ~20% |
-| 222 | ~40% | ~17% |
+| Minutos de entrenamiento | WER (sin LM) | WER (con LM 3-gramas) |
+|:---:|:---:|:---:|
+| 20 | ~53 % | ~24 % |
+| 120 | ~45 % | ~20 % |
+| 222 | ~40 % | ~17 % |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos sobre este mismo corpus (por ejemplo MMS-1b-all sin ajustar o Whisper), ni métricas de latencia o throughput.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible, algo lógico al tratarse de un modelo ASR.
 
 ## Requisitos de hardware
 
-- Pesos en fp32 (safetensors): aproximadamente 3,9 GB solo de parámetros.
-- Pesos en fp16/bf16: aproximadamente 1,9 GB, más el sobrecoste de activaciones y framework (del orden de 1 a 2 GB adicionales).
-- Cuantización int8: en torno a 1 GB estimado; no se distribuyen variantes cuantizadas oficiales, sería necesario generarlas.
-- GPU recomendadas para inferencia: cualquier GPU con 4 GB o más de VRAM es suficiente, por ejemplo RTX 3050, RTX 3060, RTX 4060, RTX 4090, A100 o H100. En fp16 cabe holgadamente incluso en GPUs de gama de entrada actuales.
-- Ejecución en CPU: viable para uso no interactivo, con latencia mayor; el repositorio incluye exportaciones ONNX que permiten usar ONNX Runtime sin GPU.
-- Entrenamiento o ajuste fino completo: el autor empleó una A100 SXM4 de 80 GB o una RTX PRO 6000 Blackwell. Un ajuste fino completo de 965 M de parámetros requiere VRAM de ese orden; con estrategias de congelación de capas o adaptadores se podría reducir, aunque no hay datos publicados al respecto.
-- Opciones de despliegue: pipeline de transformers, ONNX Runtime y endpoints de Hugging Face. vLLM, TGI, llama.cpp y Ollama no soportan de forma nativa arquitecturas Wav2Vec2, por lo que no son opciones válidas para este modelo.
-- Latencia y throughput: no disponible. Como referencia de diseño, el modelo espera segmentos de 2 a 15 segundos.
-- Almacenamiento: el repositorio completo ocupa 30,9 GB, aunque para inferencia solo es necesario descargar los pesos y, opcionalmente, el modelo de lenguaje de 3-gramas.
+- VRAM estimada para inferencia: con 964,7 M de parámetros, en FP32 serían unos 3,9 GB de pesos; en FP16 unos 1,9 GB. A ello hay que sumar memoria para activaciones y el LM de 3-gramas.
+- GPU recomendadas: A100 SXM4 (80 GB) o RTX PRO 6000 Blackwell fueron las usadas para entrenamiento; para inferencia basta con una GPU consumer moderna.
+- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090), siempre que se use FP16 o cuantización.
+- Opciones de despliegue: `transformers` (pipeline de ASR), ONNX Runtime (hay pesos ONNX en el repo), y endpoints de Hugging Face. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI (no son adecuados para wav2vec2).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | WER en maya yucateco | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | WER maya yucateco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mau-cr/mayan_best_model | ~965 M | yua | No disponible | 40% sin LM / 17% con LM 3-gramas (declarado por el autor, no verificado) | Hugging Face, ONNX, transformers |
-| facebook/mms-1b-all (modelo base) | ~1.000 M | Más de 1.100 lenguas mediante adaptadores, incluido `yua` | No disponible en la información proporcionada | No disponible | Hugging Face |
-| openai/whisper-large-v3 | ~1.550 M | 99 idiomas (maya yucateco no incluido de forma explícita) | MIT | No disponible | Hugging Face, múltiples runtimes |
+| mau-cr/mayan_best_model | 964,7 M | segmentos 2-15 s | 40 % sin LM / 17 % con LM | no disponible | Hugging Face, ONNX |
+| facebook/mms-1b-all | ~1 B | multilingüe, segmentos cortos | no disponible (modelo base, sin ajuste a yua) | CC-BY-NC 4.0 (la del modelo base, a confirmar) | Hugging Face |
+| Whisper large-v3 | 1,55 B | 30 s por ventana | no disponible (no cubre yua de forma específica) | MIT (pesos) | Hugging Face, OpenAI |
 
-No se dispone de resultados de benchmarks homogéneos que permitan comparar el rendimiento de estos tres modelos sobre el corpus mau-cr/mayan-voice. La comparación relevante, y no publicada, sería frente al modelo base MMS-1b-all sin ajustar, para aislar la ganancia atribuible al fine-tune y al modelo de 3-gramas.
+La comparación con Whisper es orientativa: no se han publicado resultados de Whisper sobre `mau-cr/mayan-voice` en la información disponible. El principal diferencial de este modelo es el ajuste específico a `yua` y el LM de 3-gramas incluido.
 
 ## Limitaciones y advertencias
 
-- Sesgo de género en el corpus: el 66,9% de las voces son masculinas frente al 33,1% femeninas, lo que puede degradar el WER en voces femeninas.
-- Concentración de hablantes: el material narrativo proviene de pocos hablantes del corpus del INALI, lo que reduce la variabilidad dialectal y de registro, con probable peor desempeño en habla conversacional espontánea.
-- Tamaño de datos limitado: alrededor de 4 horas de audio y 34.154 palabras; cualquier dominio alejado del narrativo o de los vídeos de YouTube puede degradar notablemente los resultados.
-- WER elevado sin modelo de lenguaje: el 40% sin LM hace inviable el uso directo en producción sin revisión humana o sin decodificación con el modelo de 3-gramas, que baja al 17% pero sigue requiriendo validación.
-- Los resultados están declarados por el autor y marcados como no verificados (`verified: false`); no han sido replicados de forma independiente.
-- Riesgo de alucinación: en ASR con CTC no se genera texto libre, pero sí pueden aparecer sustituciones e inserciones plausibles, especialmente con nombres propios, préstamos del español y términos poco frecuentes.
-- Licencia no disponible: no se puede confirmar la licencia del ajuste ni las condiciones de uso comercial. Al derivar de facebook/mms-1b-all, conviene revisar la licencia del modelo base antes de cualquier despliegue comercial.
-- Idioma único: el modelo está especializado en `yua`; no debe asumirse un comportamiento correcto en otras lenguas mayenses como quiché, cakchiquel o chol.
-- Discrepancia de identificadores: la model card incluye ejemplos de código que referencian el identificador `mau-cr/mms-maya-yucateco`, mientras que el repositorio publicado figura como `mau-cr/mayan_best_model`. Conviene verificar cuál es el identificador operativo antes de integrarlo en un pipeline.
-- Adopción muy baja: 6 descargas y 0 likes en el momento de la consulta, lo que implica escasa validación por parte de la comunidad.
-- Sin soporte en los runtimes de inferencia más habituales para LLM (vLLM, TGI, llama.cpp, Ollama), lo que limita las opciones de escalado.
+- Desbalance de género en el corpus: 66,9 % de voces masculinas frente a 33,1 % femeninas, lo que puede degradar el rendimiento en voces femeninas.
+- El material narrativo está concentrado en pocos hablantes, lo que reduce la variabilidad y puede provocar sobreajuste a esos registros.
+- Registros conversacionales y habla espontánea están poco representados; el modelo está optimizado para narración y lectura.
+- Riesgo de alucinación y de transcripciones incorrectas: con un WER del 17 % en el mejor caso, requiere revisión humana en producción.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene verificar la licencia del modelo base (`facebook/mms-1b-all`) antes de desplegar.
+- Solo cubre `yua`; no se documenta soporte para otras lenguas mayenses ni para code-switching con español.
+- El repositorio ocupa 30,9 GB, lo que complica su descarga y despliegue en entornos con almacenamiento limitado.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false`).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mau-cr/mayan_best_model
 - Modelo base: https://huggingface.co/facebook/mms-1b-all
-- Dataset de entrenamiento: https://huggingface.co/datasets/mau-cr/mayan-voice
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/mau-cr/asr-maya-yucateco
-- Código de la tesis: https://github.com/Mauriciocr207/thesis-mayan-ai
-
-Nota: la búsqueda web realizada no ha devuelto enlaces relevantes sobre este modelo; los resultados obtenidos corresponden a páginas sin relación con el reconocimiento de voz o con la lengua maya yucateca.
+- Dataset: https://huggingface.co/datasets/mau-cr/mayan-voice
+- Demo en Spaces: https://huggingface.co/spaces/mau-cr/asr-maya-yucateco
+- Código (tesis): https://github.com/Mauriciocr207/thesis-mayan-ai
+- DOI: https://doi.org/10.57967/hf/12312

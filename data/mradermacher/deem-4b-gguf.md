@@ -2,93 +2,89 @@
 
 ## Resumen
 
-Deem-4B es un modelo de lenguaje de aproximadamente 4.200 millones de parámetros, desarrollado originalmente por mertkayacs y publicado bajo licencia Apache 2.0. La versión aquí descrita es una cuantización estática en formato GGUF realizada por mradermacher, pensada para ejecución local y en dispositivos con recursos limitados. El modelo está etiquetado como un *decision-model* orientado a clasificación de texto, calibración de confianza, predicción conformal y enrutamiento (*routing*) o triaje de consultas.
+Deem-4B es un modelo de decisión y clasificación de texto desarrollado por eschatia labs, distribuido en formato GGUF por mradermacher. Con 4.205.751.296 parámetros, está diseñado específicamente para tareas de enrutamiento, triaje y decisión con calibración explícita y predicción conforme, lo que lo orienta a escenarios donde la incertidumbre de la predicción importa tanto como la etiqueta asignada. Su pipeline declarado es text-classification, aunque los tags incluyen también "conversational", "reasoning" y "typesafe".
 
-Su propuesta de valor se centra en la incertidumbre y la toma de decisiones estructuradas más que en la generación creativa de texto. Incorpora etiquetas que apuntan a razonamiento, salidas con tipado seguro (*typesafe*) y un modo de evaluación denominado "jev". Está construido sobre una base arquitectónica vinculada a Qwen 3.5, según las etiquetas de la model card, aunque no se detalla la arquitectura exacta en la información disponible.
+El modelo se presenta como un "small language model" optimizado para ejecución local y en dispositivo (on-device), lo que lo sitúa en la categoría de modelos ligeros que pueden desplegarse sin infraestructura GPU dedicada. Los tags apuntan a una arquitectura derivada de Qwen 3.5 y a un enfoque en decisiones tipadas (typesafe) y razonamiento estructurado, con soporte declarado para inglés, turco y alemán.
 
-La relevancia actual del modelo radica en su tamaño compacto (4B), su licencia permisiva y la disponibilidad de cuantizaciones ligeras (desde 2,0 GB en Q2_K), lo que permite desplegarlo en hardware de consumo y en escenarios de inferencia local donde la latencia y el coste importan. Declara soporte para inglés, turco y alemán.
+Su relevancia actual radica en la combinación de tres elementos poco habituales en modelos de este tamaño: calibración de confianza, predicción conforme (que proporciona garantías estadísticas sobre la cobertura de las predicciones) y un enfoque de decisión tipada orientado a integrarse en pipelines de agentes y sistemas de enrutamiento. La licencia Apache 2.0 facilita su adopción comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como Qwen 3.5 en la model card; detalles no especificados) |
-| Parametros totales | 4.205.751.296 (aprox. 4,2 B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | en, tr, de |
+| Arquitectura | Derivada de Qwen 3.5 (transformer); detalles completos no disponibles |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; ademas mmproj en Q8_0 y f16 |
+| Idiomas soportados | Ingles (en), turco (tr), aleman (de) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de cuantizaciones); modelo base en transformers/safetensors |
+| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base eschatialabs/Deem-4B se distribuye en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la etiqueta "qwen3.5" y la clasificación como modelo de decisión. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El dataset asociado en la model card es `mertkayacs/jevalt-data`.
+La informacion disponible indica que Deem-4B es un transformer derivado de la familia Qwen 3.5, con 4.205 millones de parametros. El modelo base es eschatialabs/Deem-4B, y esta ficha corresponde a la version cuantizada en GGUF producida por mradermacher mediante conversion desde el formato Hugging Face (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1).
 
-Las etiquetas del modelo sugieren un enfoque en calibración, predicción conformal y salidas con incertidumbre cuantificada, orientadas a tareas de clasificación y enrutamiento. También se incluye un suplemento multimodal (*mmproj*) en las cuantizaciones, lo que indica soporte de entrada visual, aunque no se documentan los detalles del codificador de visión ni del entrenamiento multimodal.
-
-No se han publicado en la información disponible detalles sobre innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos híbridos.
+El dataset de entrenamiento declarado es mertkayacs/jevalt-data, y los tags del modelo (decision-model, calibration, conformal-prediction, uncertainty, routing, triage) sugieren un ajuste orientado a tareas de decision y clasificacion con senales de confianza calibrada. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla si se emplearon innovaciones como decodificacion especulativa o atencion lineal. La presencia de archivos mmproj (multi-modal supplement) en el repo sugiere capacidades multimodales, aunque no se especifica que modalidades cubre.
 
 ## Capacidades
 
-- Clasificación de texto y toma de decisiones estructuradas, con énfasis en calibración de confianza y predicción conformal.
-- Razonamiento y enrutamiento (*routing*) o triaje de consultas hacia distintos flujos o modelos.
-- Salidas con tipado seguro (*typesafe*) según las etiquetas del modelo.
-- Soporte multimodal mediante el suplemento `mmproj` incluido en las cuantizaciones GGUF.
-- Capacidades multilingües en inglés, turco y alemán.
-- Ejecución local y en dispositivo (*on-device*) gracias a su tamaño compacto.
-- No se documenta explícitamente soporte de *tool calling* ni de agentes multi-paso en la información disponible.
+- Clasificacion de texto y toma de decisiones con calibracion de confianza y prediccion conforme.
+- Enrutamiento (routing) y triaje (triage) de entradas hacia distintas rutas o categorias.
+- Razonamiento estructurado con salidas tipadas (typesafe).
+- Generacion conversacional (tag "conversational").
+- Capacidades multimodales segun la presencia de archivos mmproj (modalidades concretas no disponibles).
+- Soporte multilingue limitado a ingles, turco y aleman.
+- Ejecucion local y en dispositivo (on-device, local-llm).
+- No se ha confirmado soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo puede clasificar y enrutar consultas entrantes hacia el equipo o flujo adecuado, aprovechando sus capacidades de decisión y calibración de incertidumbre para marcar casos ambiguos.
-- Enrutamiento entre modelos en un pipeline: dado su enfoque en *routing*, puede decidir qué modelo o herramienta debe atender cada petición, reduciendo coste al derivar solo los casos complejos a modelos mayores.
-- Moderación y clasificación de contenido: útil para etiquetar textos en inglés, turco y alemán con umbrales de confianza calibrados, lo que permite ajustar la tasa de falsos positivos en producción.
-- Filtrado previo en sistemas RAG: puede evaluar la relevancia o la incertidumbre de una consulta antes de invocar un recuperador o un modelo generativo, ahorrando cómputo.
-- Inferencia local en portátiles y dispositivos: con cuantizaciones de 2,0 a 2,8 GB (Q2_K a Q4_K_M), es viable en GPUs de consumo y en CPU mediante llama.cpp u Ollama para tareas de clasificación en tiempo real.
-- Procesamiento de documentos con componente visual: el suplemento `mmproj` permite abordar tareas que combinan texto e imagen, como la clasificación de capturas o formularios, aunque los detalles de rendimiento no están documentados.
-- Análisis de sentimiento y etiquetado a escala en entornos multilingües (en/tr/de) con coste de despliegue bajo.
+- Triaje de tickets de soporte: el modelo clasifica incidencias entrantes en categorias con una medida de confianza calibrada, permitiendo derivar automaticamente los casos de alta certeza y escalar a humanos los de baja confianza gracias a la prediccion conforme.
+- Enrutamiento de consultas en sistemas RAG: dado un conjunto de herramientas o fuentes de datos, el modelo decide a cual dirigir cada consulta, con umbrales de confianza que evitan enrutamientos erroneos.
+- Moderacion de contenido con garantias estadisticas: la calibracion y la prediccion conforme permiten fijar cotas de cobertura sobre las decisiones de moderacion, util en entornos donde se exige trazabilidad.
+- Clasificacion de documentos en flujos de trabajo locales: al ejecutarse on-device con cuantizaciones de 2-4 GB, puede desplegarse en portatiles o estaciones sin GPU dedicada para etiquetar documentos en ingles, turco o aleman.
+- Filtrado previo en pipelines de agentes: como modelo ligero de decision, puede actuar como primera etapa que descarta o deriva consultas antes de invocar un modelo mayor, reduciendo coste y latencia.
+- Extraccion de decisiones tipadas en formularios y validaciones: el enfoque typesafe permite generar salidas estructuradas que alimentan sistemas de validacion automatica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización: Q2_K ~2,0 GB; Q3_K_S ~2,2 GB; Q4_K_M ~2,8 GB; Q5_K_M ~3,2 GB; Q6_K ~3,6 GB; Q8_0 ~4,6 GB; f16 ~8,5 GB. Añadir ~0,5-0,8 GB si se usa el suplemento multimodal `mmproj`.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor comodidad; A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6-8 GB o más, e incluso en configuraciones de 4 GB con cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base puede servirse con transformers, vLLM o TGI en formato safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,0 GB (Q2_K), 2,7-2,8 GB (Q4_K_S/Q4_K_M), 3,6 GB (Q6_K), 4,6 GB (Q8_0) y 8,5 GB (f16), segun los tamanos de archivo publicados.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM para cuantizaciones Q4; 6-8 GB para Q6_K y Q8_0.
+- GPU recomendadas: RTX 3060/4060 y superiores para cuantizaciones Q4-Q8; A100/H100 no son necesarias dado el tamano.
+- Despliegue: llama.cpp y Ollama son las opciones naturales para GGUF; tambien compatible con endpoints compatibles segun los tags. Para el modelo base en safetensors, transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Deem-4B (esta ficha) | ~4,2 B | no disponible | Apache 2.0 | GGUF, safetensors | Enfoque en decisión, calibración y routing |
-| Qwen2.5-3B / Qwen3-4B | ~3-4 B | no disponible en esta ficha | Apache 2.0 (según variante) | GGUF, safetensors | Generales, ampliamente soportados |
-| Phi-3.5-mini | ~3,8 B | 128k (según variante) | MIT | GGUF, safetensors | Generalista con contexto largo |
-| Llama-3.2-3B | ~3,2 B | 128k | Llama 3.2 Community License | GGUF, safetensors | Generalista, licencia con restricciones |
+| Deem-4B | 4,2 B | No disponible | Decision, calibracion, conformal prediction | Apache 2.0 | GGUF (mradermacher) y base en HF |
+| Qwen 2.5 3B/7B | 3-7 B | 32K-128K | Proposito general | Apache 2.0 | Amplia, multiples formatos |
+| Llama 3.2 3B | 3,2 B | 128K | Proposito general | Llama 3.2 Community | Amplia, multiples formatos |
 
-La comparación cuantitativa de rendimiento no está disponible al no haberse publicado benchmarks de Deem-4B. Los modelos alternativos se incluyen por rango de tamaño y categoría de despliegue local.
+La comparativa se limita a familias de tamano similar; no se dispone de datos de rendimiento de Deem-4B que permitan una comparacion cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos; al entrenarse con un dataset específico (`jevalt-data`) y en tres idiomas, su cobertura fuera de en/tr/de es limitada.
-- Riesgo de alucinación no cuantificado; al ser un modelo orientado a clasificación y decisión, conviene validar sus salidas con umbrales de confianza calibrados.
-- La longitud de contexto no está especificada, lo que impide garantizar el manejo de documentos largos.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, deben respetarse las condiciones del modelo base y de los datos de entrenamiento originales.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K) degradan la calidad; para producción se recomienda Q4_K_M o superior.
-- El soporte multimodal depende del archivo `mmproj` y no se detalla su calidad ni sus límites.
-- No se confirma soporte de *tool calling* ni de razonamiento multi-paso, por lo que no debe asumirse en pipelines de agentes sin validación previa.
+- Solo se declaran tres idiomas (ingles, turco y aleman); el rendimiento en otros idiomas, incluido el espanol, no esta garantizado.
+- No hay informacion publica sobre sesgos, datos de entrenamiento detallados ni evaluaciones de robustez.
+- El riesgo de alucinacion no esta documentado; en tareas de clasificacion el riesgo se traslada a etiquetas erroneas con confianza alta.
+- La longitud de contexto no esta disponible, lo que impide planificar su uso en documentos largos.
+- Las cuantizaciones Q2_K y Q3_K_M pueden degradar la calidad; el autor recomienda Q4_K_S/Q4_K_M como equilibrio rapido y Q6_K/Q8_0 para maxima calidad.
+- Aunque la licencia es Apache 2.0, conviene verificar los terminos del modelo base eschatialabs/Deem-4B antes de uso comercial.
+- No se ha confirmado soporte de tool calling ni de agentes multi-paso, pese a los tags de reasoning y routing.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Deem-4B-GGUF
-- Modelo base: https://huggingface.co/mertkayacs/Deem-4B
-- Dataset: https://huggingface.co/datasets/mertkayacs/jevalt-data
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Deem-4B-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Modelo base: https://huggingface.co/eschatialabs/Deem-4B
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Deem-4B-GGUF
+- Dataset declarado: https://huggingface.co/datasets/mertkayacs/jevalt-data
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

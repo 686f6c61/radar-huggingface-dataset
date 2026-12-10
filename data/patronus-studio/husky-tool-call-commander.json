@@ -5,7 +5,7 @@
   "author": "patronus-studio",
   "url": "https://huggingface.co/patronus-studio/husky-tool-call-commander",
   "created_at": "2026-11-30T11:44:02.000Z",
-  "updated_at": "2026-11-30T11:54:56.000Z",
+  "updated_at": "2026-12-09T18:06:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -81,7 +81,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 50,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -162,11 +162,5 @@
       "value": 0.104
     }
   ],
-  "sources": [
-    {
-      "title": "Patronus Charm | Harry Potter Wiki | Fandom",
-      "url": "https://harrypotter.fandom.com/wiki/Patronus_Charm",
-      "snippet": "Patronus is the nominative singular case meaning \"protector\", \"guardian\", or simply \"patron\" in Latin, specifically reflecting the entire …"
-    }
-  ]
+  "sources": []
 }

@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "France Musique – Écouter la radio en direct et podcasts",
-      "url": "https://www.radiofrance.fr/francemusique",
-      "snippet": "Tout l'univers de la musique Classique, Jazz, Contemporaine et plus. Écoutez tous les programmes de France Musique en direct, …"
-    },
-    {
-      "title": "Musique baroque à écouter en ligne - Radio France",
-      "url": "https://www.radiofrance.fr/francemusique/radio-baroque",
-      "snippet": "Écoutez en ligne la radio La Baroque de France Musique, un voyage entre le XVIIe et le milieu du XVIIIe siècle. Sélection musicale …"
-    },
-    {
-      "title": "Grille des programmes radio – France Musique",
-      "url": "https://www.radiofrance.fr/francemusique/grille-programmes",
-      "snippet": "4 days ago · Consultez les programmes du jour et de la semaine de France Musique. Retrouvez les noms des œuvres diffusées à la …"
-    },
-    {
-      "title": "Banzzaï : écouter le podcast et replay | France Musique",
-      "url": "https://www.radiofrance.fr/francemusique/podcasts/banzzai",
-      "snippet": "Toutes les semaines, le saxophoniste et homme de radio Jérôme Badini diffuse sur France Musique des concerts de jazz, comme …"
-    },
-    {
-      "title": "Podcasts et émissions en replay – France Musique",
-      "url": "https://www.radiofrance.fr/francemusique/podcasts",
-      "snippet": "Tous les podcasts et émissions en replay de France Musique. Retrouvez vos programmes favoris et de nombreuses archives à …"
-    }
-  ]
+  "sources": []
 }

@@ -2,101 +2,106 @@
 
 ## Resumen
 
-π₀.₅ (Pi05) es un modelo Vision-Language-Action (VLA) desarrollado por Physical Intelligence, concebido para generalizar a entornos y situaciones nuevos que no aparecieron durante el entrenamiento. El repositorio filesmuggler/pi05_cube_cup no contiene el modelo base, sino un fine-tune de una sola tarea derivado de lerobot/pi05_base y entrenado con la libreria LeRobot. La implementacion de LeRobot esta adaptada del repositorio OpenPI de Physical Intelligence.
+pi05_cube_cup es un modelo de vision-lenguaje-accion (VLA) obtenido por ajuste fino de lerobot/pi05_base, la implementacion en LeRobot del modelo pi0.5 de Physical Intelligence. Lo publica el usuario filesmuggler y esta especializado en una unica tarea robotica: coger un cubo y colocarlo dentro de una taza. No es un modelo de proposito general, sino una politica de imitacion entrenada sobre 251 episodios teleoperados con un robot so_follower y dos camaras (top y wrist).
 
-La policy consume observaciones multimodales -dos imagenes de camara (`top` y `wrist`) a 480x640 y un vector de estado de 6 dimensiones- y devuelve un vector de accion de 6 dimensiones, es decir, control continuo de un brazo robotico tipo `so_follower`. Se ha entrenado exclusivamente sobre el dataset filesmuggler/experiment-cube-cup-100-l_diagonal-full, con 99 episodios y 29.432 fotogramas a 30 FPS para la tarea "Grab the cube and put it in the cup".
+El modelo parte de una arquitectura VLA de aproximadamente 4.140 millones de parametros y consume observaciones multimodales (estado articular de 6 dimensiones e imagenes RGB de 480x640) para producir acciones de 6 dimensiones a 30 FPS. Su relevancia es practica: demuestra el flujo completo de LeRobot para ajustar pi0.5 a una tarea concreta y desplegarla con `lerobot-rollout` en hardware asequible tipo SO-100/SO-101.
 
-El modelo es relevante como ejemplo reproducible del flujo de trabajo completo de LeRobot (grabacion, entrenamiento y despliegue) y como punto de partida para experimentos de imitacion con π₀.₅. Su alcance es muy acotado: es una policy especializada, no un modelo de proposito general. El repositorio acumula 0 descargas y 0 likes en el momento de la consulta, y no incluye resultados de evaluacion.
+La ficha se basa exclusivamente en la model card y los metadatos publicados. El autor no ha publicado resultados de evaluacion en robot real, por lo que el rendimiento efectivo de la politica no esta verificado de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA); detalles internos no disponibles |
-| Parametros totales | 4.143.404.816 (≈4,14 mil millones), segun safetensors |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-Language-Action (pi0.5), implementacion LeRobot |
+| Parametros totales | 4.143.404.816 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
-| Idiomas soportados | no disponible (la tarea se pasa como cadena de texto, p. ej. en ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo robotico; las instrucciones de tarea se expresan en ingles en los ejemplos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria lerobot) |
 | Modelo base | lerobot/pi05_base |
-| Libreria | lerobot (version de entrenamiento 0.6.2) |
 | Tipo de robot | so_follower |
-| Camaras | top, wrist |
-| Tamano del repositorio | 9,4 GB |
+| Camaras | top, wrist (3x480x640 cada una) |
+| Entrada de estado | observation.state (6,) |
+| Salida de accion | action (6,) |
+| Frecuencia de control | 30 FPS (segun dataset) |
+| Tamano del repositorio | 18,7 GB |
+| Dataset de entrenamiento | filesmuggler/experiment-cube-cup-diagonal-merged-250 |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como una policy Vision-Language-Action (VLA) de tipo π₀.₅, la evolucion de π₀ orientada a generalizacion en mundo abierto. La implementacion disponible en LeRobot procede del repositorio OpenPI. No se detallan en la informacion proporcionada la composicion exacta del backbone, el mecanismo de atencion ni la cabeza de acciones, por lo que esos aspectos quedan como "no disponible".
+El modelo hereda la arquitectura pi0.5 de Physical Intelligence, un VLA que combina un backbone de vision-lenguaje con un cabezal de acciones, adaptado en la implementacion open source de LeRobot (derivada de OpenPI). La politica recibe dos flujos de imagen (camara superior y de muneca) junto con el estado articular del robot y emite directamente un vector de accion de 6 dimensiones, sin planificacion simbolica intermedia. La model card no detalla la composicion exacta del backbone, el numero de tokens de contexto ni si emplea mecanismos de atencion lineal o decodificacion especulativa.
 
-El entrenamiento es un fine-tune de imitacion supervisada sobre lerobot/pi05_base. La configuracion registrada es la siguiente: 20.000 pasos, tamano de lote 16, optimizador AdamW, tasa de aprendizaje 2,5e-05, semilla 1000 y LeRobot 0.6.2. El dataset de entrenamiento contiene 99 episodios, 29.432 fotogramas capturados a 30 FPS, con la unica tarea "Grab the cube and put it in the cup". Las entradas son `observation.state` (forma 6), `observation.images.top` (3x480x640) y `observation.images.wrist` (3x480x640); la salida es `action` (forma 6). No se documentan fases de RLHF, DPO ni decodificacion especulativa.
+El ajuste fino se realizo sobre el dataset experiment-cube-cup-diagonal-merged-250: 251 episodios, 72.107 frames a 30 FPS, con dos variantes de instruccion ("Grab the cube and put it in the cup" y "Grab the cube and place it in the cup"). La configuracion de entrenamiento fue de 20.000 pasos, batch size 16, optimizador AdamW, learning rate 2,5e-05 y semilla 1000, con LeRobot 0.6.2. No se documenta si hubo RLHF, DPO ni aumentos de datos adicionales; se trata de aprendizaje por imitacion supervisado sobre demostraciones.
 
 ## Capacidades
 
-- Control robótico de manipulacion: genera acciones continuas de 6 grados de libertad para un brazo `so_follower`.
-- Condicionamiento por lenguaje: acepta una instruccion de tarea como texto (en el ejemplo, "Grab the cube and put it in the cup").
-- Fusion multimodal: integra estado propioceptivo de 6 dimensiones con dos flujos visuales (camara cenital y camara de muneca) a 480x640.
-- Imitacion de una tarea concreta: recoger un cubo y depositarlo en un vaso, tal como se define en el dataset de entrenamiento.
-- Ejecucion en bucle cerrado a la frecuencia de control del robot (los datos se registraron a 30 FPS).
-- No se documentan capacidades de generacion de texto general, razonamiento simbolico, codigo, matematicas, tool calling, function calling ni orquestacion de agentes multi-paso.
-- No se documentan capacidades de vision mas alla de las dos camaras de entrada, ni de audio.
-- Capacidades multilingues: no disponible.
+- Control robotico de imitacion para una tarea especifica de pick-and-place (cubo a taza) con un robot so_follower.
+- Fusion multimodal de dos vistas de camara y estado proprioceptivo de 6 dimensiones.
+- Generacion de acciones continuas de 6 dimensiones a 30 FPS para control en bucle cerrado.
+- Condicionamiento por instruccion en lenguaje natural (las dos variantes de tarea del dataset).
+- Generalizacion a nuevas posiciones y situaciones heredada del preentrenamiento pi0.5, aunque no verificada en esta politica.
+- Despliegue mediante CLI de LeRobot (`lerobot-rollout`) y reentrenamiento con `lerobot-train`.
+- No soporta tool calling, function calling, agentes multi-paso, vision general, audio ni modos de razonamiento tipo thinking; es una politica robotica, no un LLM conversacional.
 
 ## Casos de uso
 
-- Automatizacion de pick-and-place "cubo en vaso": la policy recoge un cubo y lo introduce en un recipiente usando las vistas cenital y de muneca; es adecuada porque fue entrenada exactamente para esa tarea y ese tipo de brazo.
-- Banco de pruebas de fine-tuning de π₀.₅: sirve para comparar hiperparametros (pasos, tasa de aprendizaje, tamano de lote) frente a lerobot/pi05_base en una tarea acotada y medible.
-- Validacion del pipeline de LeRobot de extremo a extremo: permite verificar grabacion de dataset, entrenamiento y despliegue con `lerobot-rollout` sobre hardware `so_follower`.
-- Base para nuevos fine-tunes de manipulacion: se puede reutilizar como punto de partida para tareas de agarre y colocacion con configuraciones de camaras similares.
-- Recogida de datos asistida por policy: ejecutar la policy para generar trayectorias iniciales que luego se corrigen por teleoperacion, acelerando la creacion de nuevos datasets.
-- Docencia e investigacion en aprendizaje por imitacion: caso reproducible y de bajo coste computacional para explicar el ciclo observacion-accion en VLA frente a un transformer de proposito general.
-- Demostraciones de robotica en laboratorio: ejecucion de una tarea visible y verificable para presentar resultados de VLA en ferias o sesiones tecnicas.
+- Automatizacion de pick-and-place en laboratorio: ejecutar la tarea cubo-taza en un SO-100/SO-101 para validar pipelines de imitacion antes de escalar a tareas mas complejas.
+- Banco de pruebas de LeRobot: usar la politica como referencia funcional para verificar instalacion, calibracion de camaras y flujo `lerobot-rollout` en un entorno controlado.
+- Punto de partida para ajuste fino: reentrenar desde `lerobot/pi05_base` con un dataset propio y comparar contra esta politica como baseline de una tarea similar.
+- Investigacion en generalizacion VLA: evaluar como se comporta pi0.5 ajustado con solo 251 episodios ante cambios de posicion del cubo, iluminacion o distractores.
+- Docencia y demos de robotica: ilustrar el ciclo completo de teleoperacion, grabacion de dataset, entrenamiento y despliegue con hardware de bajo coste.
+- Generacion de datos sinteticos de evaluacion: ejecutar rollouts repetidos para medir tasas de exito y alimentar estudios de robustez, dado que el autor no publico evaluacion.
+- Integracion en celdas de manipulacion simples: como modulo de control para una unica tarea acotada donde no se requiera razonamiento abierto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica explicitamente que no se han proporcionado resultados de evaluacion para esta policy ("No evaluation results have been provided for this policy yet"), por lo que no existe tabla de tasa de exito en robot real.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una seccion de evaluacion vacia con la nota "No evaluation results have been provided for this policy yet", por lo que no existen tasas de exito en robot real ni comparaciones numericas con otras politicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de 4.143.404.816 parametros, sin contar activaciones): ≈16,6 GB en fp32, ≈8,3 GB en bf16/fp16, ≈4,2 GB en int8 y ≈2,1 GB en int4. Son estimaciones teoricas de pesos; el consumo real es mayor por las activaciones de los dos flujos de imagen a 480x640 y el estado de la policy.
-- GPU recomendadas: A100, H100 o similares para entrenamiento y despliegues de alta frecuencia; L40S, RTX 6000 Ada o RTX 4090 para inferencia en bf16.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y RTX 3090 (24 GB) con holgura en bf16; en tarjetas de 12-16 GB (RTX 4080, RTX 3060 12 GB) previsiblemente con cuantizacion o reduccion de lote, aunque no se documenta soporte de cuantizacion en el repositorio.
-- Opciones de despliegue: LeRobot mediante `lerobot-rollout` con la configuracion `--policy.path=filesmuggler/pi05_cube_cup`, sobre PyTorch y CUDA (`--policy.device=cuda`). No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama, ya que se trata de una policy con cabeza de acciones y no de un modelo de lenguaje servido por API.
-- Latencia y throughput: no disponible. La referencia de frecuencia es 30 FPS en la captura del dataset, pero no se especifica la tasa de inferencia alcanzada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 4.140 millones de parametros, en precision completa (fp32) los pesos ocupan aproximadamente 16,6 GB; en bf16, unos 8,3 GB. Estas cifras son calculadas a partir del recuento de parametros, no publicadas por el autor.
+- GPU recomendadas: no especificadas. Por tamano, una GPU con 16-24 GB (RTX 4090, A100 40 GB, L40S) es un punto de partida razonable para inferencia en bf16; no confirmado por el autor.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en bf16; en tarjetas de 8-12 GB requeriria cuantizacion, para la que no hay formatos documentados.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--policy.path=filesmuggler/pi05_cube_cup`), entrenamiento con `lerobot-train` en CUDA. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para una politica VLA de este tipo.
+- Latencia y throughput: no disponibles. El control opera a 30 FPS segun el dataset, pero no se publica latencia de inferencia por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| filesmuggler/pi05_cube_cup (este) | 4,14 mil millones | no disponible | apache-2.0 | Hugging Face, 0 descargas | Fine-tune de una sola tarea (cubo en vaso) |
-| lerobot/pi05_base | no disponible (arquitectura equivalente en teoria) | no disponible | no disponible en la informacion | Hugging Face | Modelo base de π₀.₅ en LeRobot; generalista, sin tarea concreta |
-| π₀ (Physical Intelligence) | no disponible | no disponible | no disponible | OpenPI | Predecesor de π₀.₅; referencia de la familia VLA |
-| Otras policies VLA de LeRobot | no disponible | no disponible | no disponible | Hugging Face | Alternativas de la misma categoria (p. ej. modelos tipo SmolVLA), datos no disponibles en la informacion proporcionada |
+| filesmuggler/pi05_cube_cup | 4.143.404.816 | no disponible | Pick-and-place cubo-taza (so_follower) | Apache 2.0 | Hugging Face, 6 descargas |
+| lerobot/pi05_base | no disponible en esta ficha | no disponible | VLA general base para ajuste fino | no disponible en esta ficha | Hugging Face (modelo base) |
+| Otras politicas LeRobot (p. ej. ACT, Diffusion Policy) | no disponible | no disponible | Manipulacion por imitacion | variable | Hugging Face / LeRobot |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada; la comparacion se limita a categoria, licencia y disponibilidad.
+La comparacion cuantitativa con alternativas no es posible: no hay benchmarks publicados para esta politica ni datos de rendimiento de los modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: la policy esta entrenada para una unica tarea y un unico montaje (robot `so_follower`, dos camaras concretas `top` y `wrist`). Fuera de ese contexto, el comportamiento no esta garantizado.
-- Sin evaluacion publicada: no hay tasa de exito medida en robot real, por lo que no se puede afirmar su fiabilidad en produccion.
-- Dependencia del dataset: solo 99 episodios y 29.432 fotogramas, recogidos en un entorno concreto ("l_diagonal"); previsiblemente sensible a cambios de posicion, iluminacion, fondo o distractores.
-- Riesgo de sobreajuste y de fallo silencioso: al ser un fine-tune pequeno sobre una tarea fija, puede ejecutar acciones incorrectas sin senal de error explicita.
-- Restricciones de licencia: el modelo se publica bajo apache-2.0, que permite uso comercial; conviene verificar la licencia del modelo base lerobot/pi05_base y de los datos de entrenamiento antes de un despliegue comercial.
-- Requisitos de coincidencia de entradas: los nombres de camara deben coincidir con las claves de observacion usadas en el entrenamiento (`top`, `wrist`) para que las observaciones encajen con las esperadas.
-- Idiomas: no disponible; la instruccion de tarea se proporciona como texto y en el ejemplo aparece en ingles.
-- Trazabilidad: el modelo no incluye documentacion sobre sesgos, composicion demografica del dataset ni auditorias de seguridad.
-- Estado del repositorio: 0 descargas y 0 likes en la fecha de consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Especializacion extrema: la politica solo se ha entrenado para la tarea cubo-taza con un robot so_follower y dos camaras concretas; fuera de ese montaje su comportamiento no esta garantizado.
+- Sin evaluacion publicada: no hay tasas de exito ni pruebas de robustez, por lo que no debe asumirse un rendimiento en produccion.
+- Dataset pequeno: 251 episodios y 72.107 frames son insuficientes para cubrir variaciones amplias de iluminacion, posiciones de objetos o distractores.
+- Riesgo de sobreajuste al entorno de grabacion: cambios en la camara, la mesa o el robot pueden degradar la politica.
+- Dependencia de nombres de camaras: los nombres de las camaras deben coincidir con las claves de observacion (`top`, `wrist`) o la inferencia fallara.
+- Idiomas: no hay informacion sobre soporte multilingue; las instrucciones de tarea del dataset estan en ingles.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar tambien las condiciones de los modelos y datasets base.
+- Sin datos de cuantizacion ni de consumo de memoria publicados: el despliegue en hardware limitado requiere pruebas propias.
+- No apto para tareas de lenguaje general, codigo, matematicas o conversacion: no es un LLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/filesmuggler/pi05_cube_cup
 - Modelo base: https://huggingface.co/lerobot/pi05_base
-- Dataset de entrenamiento: https://huggingface.co/datasets/filesmuggler/experiment-cube-cup-100-l_diagonal-full
-- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=filesmuggler/experiment-cube-cup-100-l_diagonal-full
-- Blog de π₀.₅ (Physical Intelligence): https://www.physicalintelligence.company/blog/pi05
+- Dataset de entrenamiento: https://huggingface.co/datasets/filesmuggler/experiment-cube-cup-diagonal-merged-250
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=filesmuggler/experiment-cube-cup-diagonal-merged-250
+- Blog de pi0.5 (Physical Intelligence): https://www.physicalintelligence.company/blog/pi05
 - Repositorio OpenPI: https://github.com/Physical-Intelligence/openpi
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Guia de π₀.₅ en LeRobot: https://huggingface.co/docs/lerobot/main/en/pi05
+- LeRobot en GitHub: https://github.com/huggingface/lerobot
+- Guia de pi05 en LeRobot: https://huggingface.co/docs/lerobot/main/en/pi05
 - Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guia de inferencia/rollout: https://huggingface.co/docs/lerobot/main/en/inference
+- Instalacion de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
+- Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
+- Grabacion de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentacion de inferencia: https://huggingface.co/docs/lerobot/main/en/inference

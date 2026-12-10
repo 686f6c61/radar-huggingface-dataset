@@ -2,92 +2,92 @@
 
 ## Resumen
 
-`ads2009/english-ai-text-detector-albert-indomai` es un modelo de clasificacion de texto publicado en Hugging Face por el usuario ads2009, cuyo proposito declarado en el identificador es detectar texto generado por inteligencia artificial en ingles. Se distribuye como un clasificador de la libreria `transformers` con pesos en formato `safetensors` y un total de 11.685.122 parametros (aproximadamente 11,7 millones), una cifra coherente con la variante base de ALBERT.
+`ads2009/english-ai-text-detector-albert-indomai` es un modelo de clasificación de texto basado en la arquitectura ALBERT, publicado en Hugging Face por el usuario ads2009. Por el nombre del repositorio, su propósito declarado es la detección de texto generado por inteligencia artificial en inglés, una tarea de clasificación binaria (texto humano frente a texto sintético) que se apoya en un encoder preentrenado y afinado para dicha tarea. El modelo cuenta con 11.685.122 parámetros totales según los pesos en safetensors, lo que lo sitúa en la gama de los encoders ligeros.
 
-La relevancia del modelo radica en su tamano reducido: con cerca de 12 millones de parametros puede ejecutarse en CPU o en cualquier GPU de consumo, lo que lo hace apto para filtrado masivo de contenido en pipelines de ingestion de datos. Sin embargo, la model card publicada es la plantilla autogenerada por el Hub y no contiene informacion sustantiva: no se documentan datos de entrenamiento, hiperparametros, metricas de evaluacion, licencia ni idiomas.
+La relevancia de este tipo de modelos radica en la creciente necesidad de filtrar contenido sintético en plataformas educativas, medios de comunicación y pipelines de curación de datos. Sin embargo, la model card publicada es la plantilla automática de Hugging Face y no contiene información sustancial: no se documentan datos de entrenamiento, hiperparámetros, métricas de evaluación ni limitaciones. Además, el repositorio presenta un volumen muy bajo de adopción (15 descargas y 0 likes) y fue creado en octubre de 2026, lo que obliga a tratar sus capacidades como no verificadas.
 
-El modelo no registra descargas ni likes en el momento de la consulta, y su repositorio figura con un tamano de 0,0 GB. Se trata, por tanto, de una publicacion sin validacion externa conocida: cualquier uso en produccion deberia ir precedido de una evaluacion propia sobre datos representativos del dominio objetivo.
+El sufijo "indomai" en el identificador sugiere un posible origen indonesio del autor o del proceso de entrenamiento, lo que resulta llamativo en un modelo descrito como detector de texto en inglés. Esta ambigüedad, junto con la ausencia de licencia declarada y de idiomas soportados, refuerza la necesidad de una validación independiente antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ALBERT (transformer encoder con parametros compartidos entre capas); el tag del repositorio referencia arXiv:1910.09700 |
-| Parametros totales | 11.685.122 (dato real del archivo safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card; la arquitectura ALBERT de referencia usa 512 tokens de posicion maxima |
-| Tipos de cuantizacion | no disponible (no se publican variantes GGUF, GPTQ, AWQ ni ONNX cuantizadas) |
-| Idiomas soportados | no disponible en la model card; el identificador del repositorio indica ingles |
+| Arquitectura | ALBERT (transformer encoder, según tag `albert` y referencia arXiv:1910.09700) |
+| Parametros totales | 11.685.122 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ALBERT base admite típicamente 512 tokens, no confirmado en este checkpoint) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32/fp16) |
+| Idiomas soportados | no disponible (el nombre sugiere inglés) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (compatible con `transformers`) |
+| Formato de pesos | safetensors |
+| Tipo de tarea | clasificación de texto (pipeline `text-classification`) |
+| Etiquetas de salida | no disponible |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El tag `albert` y la referencia `arxiv:1910.09700` apuntan a la arquitectura ALBERT (Lan et al., 2019), un encoder transformer con dos innovaciones principales: el uso de embeddings de vocabulario factorizados (separando el embedding de tokens del de la capa oculta) y el compartir parametros entre todas las capas del encoder. Estas decisiones reducen drasticamente el numero de parametros frente a BERT-base (110 millones) manteniendo una profundidad de 12 capas. El recuento real de 11,7 millones de parametros es consistente con la configuracion base de ALBERT.
+La arquitectura corresponde a ALBERT (A Lite BERT), presentada en el paper arXiv:1910.09700. ALBERT es un transformer encoder que introduce dos innovaciones principales frente a BERT: factorización de la matriz de embeddings (separando el tamaño del vocabulario del tamaño de las capas ocultas) y compartición de parámetros entre capas. Esto permite obtener un modelo con muchos menos parámetros que BERT-base manteniendo una profundidad comparable. El tamaño de 11,68 millones de parámetros es coherente con una variante ALBERT compacta o con un recorte del modelo base para la tarea de clasificación.
 
-Para la tarea de clasificacion, el modelo se usa con una cabeza de clasificacion sobre el token `[CLS]`, lo que lo convierte en un clasificador binario candidato (texto humano frente a texto generado por IA). No obstante, no hay informacion disponible sobre el procedimiento de ajuste fino: se desconoce el dataset de entrenamiento, el numero de ejemplos, si el ajuste fue sobre pares humano/IA de un generador concreto, si se aplico alguna tecnica de calibracion, ni si se realizo validacion cruzada. El sufijo `indomai` del identificador sugiere un ajuste sobre una base o dataset previo no documentado, pero esto no puede confirmarse con la informacion disponible.
+No se dispone de información sobre el proceso de entrenamiento: ni el número de tokens, ni la composición del dataset, ni si se aplicó ajuste fino supervisado, RLHF o destilación. Tampoco se documentan hiperparámetros, régimen de precisión ni infraestructura de cómputo. La model card es la plantilla automática generada por Hugging Face y todos los campos relevantes aparecen como "[More Information Needed]". No es posible, por tanto, verificar la procedencia de los datos ni el método de etiquetado empleado para la detección de texto IA.
 
 ## Capacidades
 
-- Clasificacion de texto por secuencia (pipeline `text-classification`), presumiblemente como discriminador binario humano/IA en ingles.
-- Inferencia muy ligera: 11,7 millones de parametros permiten ejecucion en CPU con latencias bajas por lote.
-- Compatibilidad con el ecosistema `transformers` y con `endpoints_compatible`, segun los tags del repositorio, lo que facilita su despliegue como endpoint alojado o como servicio propio.
-- Generacion de texto: no. Es un modelo encoder de clasificacion, no un modelo causal de lenguaje.
-- Razonamiento, codigo, matematicas y agentes: no disponible / fuera de alcance.
-- Tool calling o function calling: no disponible / fuera de alcance.
-- Vision o audio: no disponible / fuera de alcance.
-- Capacidades multilingues: sin declarar; el identificador apunta a un uso exclusivo en ingles.
+- Clasificación de texto: el pipeline declarado es `text-classification`, orientado a distinguir texto generado por IA de texto humano en inglés, según el nombre del modelo.
+- Salida binaria o multiclase: no se especifican las etiquetas exactas ni el número de clases; presumiblemente dos (humano/IA), pero no está confirmado.
+- Procesamiento de secuencias cortas y medias: al derivar de ALBERT, es previsible que maneje entradas de hasta 512 tokens, aunque este límite no está documentado en el repositorio.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Capacidades multilingües: no disponibles; el nombre indica inglés, pero no hay confirmación oficial.
+- No es un modelo generativo: no produce texto, solo puntuaciones de clasificación.
 
 ## Casos de uso
 
-- Filtrado de corpus de entrenamiento: puntuar grandes volumenes de texto web para descartar contenido sintetico antes de usarlo en el entrenamiento de modelos propios. Su tamano permite procesar millones de documentos en CPU sin coste de GPU significativo.
-- Verificacion de integridad academica: integrarlo en una plataforma de entrega de trabajos para marcar ensayos potencialmente generados por IA, siempre como senal de triage y nunca como decision automatica.
-- Moderacion de contenido en foros y secciones de comentarios: clasificar en tiempo real aportaciones sospechosas de ser generadas masivamente por bots, con un umbral de confianza configurable.
-- Triage editorial en medios digitales: preclasificar articulos o pitches recibidos para que un editor humano revise primero los casos con mayor probabilidad de ser sinteticos.
-- Curacion de datasets de evaluacion: separar ejemplos humanos de ejemplos generados al construir conjuntos de test para otras tareas de NLP.
-- Microservicio de deteccion en pipelines de datos: exponerlo tras una API (FastAPI, TorchServe o un endpoint de Hugging Face) y encadenarlo con etapas posteriores de deduplicacion o analisis de calidad.
-- Investigacion sobre deteccion de texto generado: usarlo como linea base ligera frente a detectores basados en RoBERTa o DeBERTa, dado su bajo coste computacional.
+- Moderación de contenido en foros y plataformas: el modelo puede puntuar publicaciones y marcar aquellas con alta probabilidad de ser generadas por IA, apoyando a moderadores humanos en la revisión. Su tamaño reducido permite desplegarlo en CPU a bajo coste.
+- Filtrado de datasets para entrenamiento: al construir corpus para entrenar modelos generativos, se puede usar como clasificador auxiliar para eliminar muestras sintéticas y preservar la proporción de texto humano.
+- Verificación de autoría en entornos educativos: integrado en plataformas de entrega de trabajos, puede generar una señal adicional (nunca concluyente) sobre la posible asistencia de IA en redacciones en inglés.
+- Enriquecimiento de pipelines de análisis de medios: clasificar artículos o comentarios según su origen sintético para estudios de propagación de contenido generado.
+- Prefiltrado en sistemas antiabuso: como primera etapa de bajo coste antes de modelos más grandes y caros, reduciendo el volumen que llega al clasificador principal.
+- Investigación sobre detección de texto IA: servir como baseline ligero para comparar con detectores comerciales o de mayor tamaño en experimentos académicos.
+- Etiquetado asistido en anotación de corpus: sugerir etiquetas preliminares que los anotadores humanos revisan, acelerando la construcción de datasets de detección.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion, metricas de exactitud, F1 ni matrices de confusion, y no se especifica sobre que generadores (GPT-2, GPT-3.5, GPT-4, Llama, etc.) se habria entrenado o evaluado el clasificador.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación, y no se dispone de datos sobre precisión, recall, F1 ni AUC en conjuntos como HC3, TuringBench o similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cualquiera de las precisiones habituales. En fp32 los pesos ocupan aproximadamente 47 MB; en fp16, unos 23 MB. El consumo real lo dominan las activaciones y el tamano de lote, no los pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria es suficiente. No se requiere A100, H100 ni RTX 4090; una GTX 1650, una T4 o incluso una iGPU moderna pueden servirlo.
-- GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo de los ultimos diez anos.
-- CPU: es viable como modo principal de despliegue, con `transformers` en PyTorch o con `onnxruntime` si se exporta a ONNX.
-- Opciones de despliegue: `transformers` (pipeline de `text-classification`), ONNX Runtime, TorchServe, FastAPI con batching propio y endpoints gestionados de Hugging Face. Para llama.cpp u Ollama no hay pesos GGUF publicados.
-- Latencia y throughput: no disponible. No se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (11,7 M de parámetros ocupan aproximadamente 47 MB en fp32 y unos 23 MB en fp16); el repositorio completo pesa 0,1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también funciona en CPU. Una NVIDIA T4, RTX 3060 o superior ofrece holgura absoluta.
+- Cabe en cualquier GPU consumer, incluida una GTX 1650 o incluso en Raspberry Pi para inferencia en CPU.
+- Opciones de despliegue: `transformers` con pipeline de `text-classification`, TorchServe, FastAPI con `transformers`, ONNX Runtime para optimización en CPU, o exportación a GGUF si se convierte manualmente (no hay GGUF publicado).
+- Latencia y throughput estimados: no disponibles oficialmente; por el tamaño, se espera latencia de milisegundos por muestra en GPU y decenas de milisegundos en CPU, aunque no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas proceden de sus model cards publicas y deben verificarse antes de usarse como referencia.
-
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ads2009/english-ai-text-detector-albert-indomai | 11,7 M | no disponible en la card (512 en la arquitectura ALBERT de referencia) | Deteccion de texto IA en ingles | no disponible | Hugging Face, 0 descargas |
-| openai-community/roberta-base-openai-detector | ~125 M | 512 | Deteccion de texto generado por GPT-2 | no disponible en la informacion consultada | Hugging Face |
-| Hello-SimpleAI/chatgpt-detector-roberta | ~125 M | 512 | Deteccion de texto generado por ChatGPT | no disponible en la informacion consultada | Hugging Face |
+| ads2009/english-ai-text-detector-albert-indomai | 11,7 M | no disponible | Detección texto IA (inglés) | no disponible | Hugging Face, 15 descargas |
+| roberta-base-openai-detector | ~125 M | 512 | Detección texto IA | MIT (según repo original) | Hugging Face, ampliamente usado |
+| Hello-SimpleAI/chatgpt-detector-roberta | ~125 M | 512 | Detección texto IA | no disponible en algunos mirrors | Hugging Face |
+| openai-community/roberta-base | ~125 M | 512 | Encoder base para fine-tuning | MIT | Hugging Face |
 
-La diferencia fundamental es de escala: el modelo ALBERT es aproximadamente diez veces mas pequeno que las alternativas basadas en RoBERTa-base, lo que reduce coste de inferencia pero tambien la capacidad de representacion. Las alternativas cuentan ademas con evaluaciones publicadas y comunidades de usuarios que permiten calibrar su fiabilidad, algo de lo que carece este modelo.
+La comparación es aproximada: no hay métricas publicadas del modelo de ads2009 que permitan establecer una comparación cuantitativa con los detectores de referencia. El modelo destaca únicamente por su tamaño reducido, no por rendimiento verificado.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay informacion sobre datos de entrenamiento, sesgos, metricas ni procedencia de los datos, lo que impide evaluar su validez.
-- Riesgo elevado de sobreajuste al generador de entrenamiento: los detectores de texto IA suelen degradarse rapidamente frente a generadores que no aparecen en el corpus de entrenamiento.
-- Sesgos desconocidos: no se ha documentado ningun analisis de sesgo por idioma, registro, variedad dialectal, tema o autor. Un detector entrenado mayoritariamente con textos en ingles estandar puede penalizar de forma desproporcionada a hablantes no nativos.
-- Alucinacion no aplicable en sentido generativo, pero si en sentido de falsos positivos: la salida es una probabilidad de clase que puede ser erronea y que un usuario final puede interpretar como veredicto definitivo.
-- Confundibilidad con texto humano: los textos muy formularios, tecnicos o traducidos suelen puntuar como sinteticos, un problema documentado en esta familia de clasificadores.
-- Cobertura idiomatica limitada: el nombre indica ingles; no hay evidencia de soporte multilingue.
-- Licencia no disponible: no se puede asumir permiso para uso comercial, redistribucion o modificacion. Es un bloqueo objetivo para integraciones en producto.
-- Ausencia de validacion externa: 0 descargas y 0 likes implican que no hay retroalimentacion de la comunidad ni casos de uso contrastados.
-- Tamano del repositorio de 0,0 GB segun el Hub: conviene verificar que los pesos se descargan completos antes de integrarlos.
-- Fecha de publicacion registrada en 2026-10-16, posterior a la fecha de la mayoria de referencias disponibles; conviene comprobar si el autor ha actualizado el repositorio con posterioridad.
+- Model card vacía: no se documentan datos de entrenamiento, evaluación ni limitaciones, lo que impide evaluar su fiabilidad.
+- Sin licencia declarada: no se puede asumir uso comercial permitido; es necesario contactar al autor antes de cualquier despliegue en producción.
+- Adopción mínima: 15 descargas y 0 likes sugieren ausencia de validación por parte de la comunidad.
+- Riesgo elevado de sesgo y alucinación en la clasificación: sin información sobre el dataset de entrenamiento, no se puede descartar que el modelo esté sobreajustado a un dominio o generador concreto (por ejemplo, salidas de un único LLM).
+- Posible desalineación de idioma: el nombre indica inglés pero el sufijo "indomai" sugiere origen indonesio; verificar el comportamiento real en textos en inglés antes de usarlo.
+- No apto como prueba concluyente de autoría: los detectores de texto IA presentan tasas de falsos positivos y negativos significativas, especialmente con texto editado o parafraseado.
+- Fecha de creación futura (octubre de 2026): conviene verificar la integridad del repositorio y la identidad del autor.
+- Sin soporte documentado de cuantización ni de formatos alternativos (GGUF, ONNX): el despliegue eficiente requeriría conversión manual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ads2009/english-ai-text-detector-albert-indomai
-- Paper de la arquitectura ALBERT (referenciado en los tags del repositorio): https://arxiv.org/abs/1910.09700
-- Documentacion de la libreria y del pipeline de clasificacion: https://huggingface.co/docs/transformers/main/en/tasks/sequence_classification
+- Paper de ALBERT (referenciado en los tags): https://arxiv.org/abs/1910.09700
+- Documentación de transformers sobre clasificación de texto: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Calculadora de impacto de ML citada en la model card: https://mlco2.github.io/impact
+- Paper de Lacoste et al. (2019) sobre emisiones: https://arxiv.org/abs/1910.09700

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-EmotionHub XLM-R Base (experiencer) es un clasificador de emociones multietiqueta desarrollado por BamNLP, el grupo de investigación en procesamiento del lenguaje natural de la Universidad de Bamberg. Se construye mediante fine-tuning del modelo base FacebookAI/xlm-roberta-base sobre el corpus de canales emocionales en fan fiction de Kim y Klinger (2019), con el objetivo de asignar una probabilidad independiente a cada una de las ocho emociones del conjunto compartido de emotionanalysis.de: anger, disgust, fear, joy, sadness, surprise, trust y anticipation.
+EmotionHub XLM-R Base (experiencer) es un clasificador de emociones multietiqueta desarrollado por BamNLP, el grupo de investigación en procesamiento de lenguaje natural de la Universidad de Bamberg. Se trata de un ajuste fino del modelo base FacebookAI/xlm-roberta-base (278 millones de parámetros) para la detección de ocho emociones en textos en inglés: anger, disgust, fear, joy, sadness, surprise, trust y anticipation. El modelo forma parte de la plataforma emotionanalysis.de, un esfuerzo por unificar recursos y formatos de anotación emocional entre distintos corpus.
 
-El modelo resuelve una tarea de clasificación multietiqueta en inglés: dada una frase, devuelve una probabilidad por emoción mediante una sigmoide sobre los logits, aplicando umbrales ajustados por etiqueta para decidir qué emociones se predicen. Su relevancia es acotada: se trata de un checkpoint de investigación con solo 3 descargas y un macro-F1 de validación de 0,234, lo que lo sitúa como un artefacto experimental dentro del ecosistema EmotionHub más que como un modelo listo para producción.
+La variante "experiencer" se entrena sobre el corpus Emotion Channels in Fan Fiction de Kim y Klinger (2019), que anota las emociones desde la perspectiva del personaje que las experimenta. El modelo emplea una cabeza de clasificación con activación sigmoide, lo que permite predecir varias emociones simultáneamente para un mismo fragmento de texto, con umbrales de decisión ajustados por clase.
 
-Técnicamente es un transformer encoder de 278 millones de parámetros con pesos en float16, ventana de entrada de 256 tokens en el ejemplo de uso y licencia CC BY 4.0. Su interés principal es la reproducibilidad de la investigación sobre comunicación emocional en narrativa y la disponibilidad de umbrales calibrados por emoción en el fichero card.json del repositorio.
+Su relevancia radica en la estandarización: el modelo integra etiquetas compartidas del ecosistema emotionanalysis.de con etiquetas propias del corpus, y publica los umbrales calibrados en un fichero card.json junto a los pesos. No obstante, el rendimiento reportado es modesto (macro-F1 de validación de 0,234), lo que lo sitúa como una herramienta de investigación más que como un clasificador listo para producción.
 
 ## Especificaciones tecnicas
 
@@ -14,78 +14,85 @@ Técnicamente es un transformer encoder de 278 millones de parámetros con pesos
 |---|---|
 | Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificación multietiqueta |
 | Parametros totales | 278.049.800 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a 256 tokens |
-| Tipos de cuantizacion | pesos publicados en float16; no se documentan otras cuantizaciones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de XLM-R base); el ejemplo de uso trunca a 256 |
+| Tipos de cuantizacion | no disponible (pesos publicados en float16) |
 | Idiomas soportados | en (inglés) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
+| Tarea | Clasificación de texto multietiqueta (text-classification) |
+| Etiquetas | anger, disgust, fear, joy, sadness, surprise, trust, anticipation |
+| Umbrales ajustados | anger 0,20; disgust 0,30; fear 0,15; joy 0,30; sadness 0,20; surprise 0,20; trust 0,15; anticipation 0,25 |
+| Tamano del repositorio | 0,6 GB |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de FacebookAI/xlm-roberta-base, un encoder transformer de tipo RoBERTa multilingüe, y le añade una cabeza de clasificación de secuencias con ocho salidas, una por emoción. La función de activación de salida es una sigmoide independiente por etiqueta, lo que permite predicción multietiqueta (varias emociones simultáneas en un mismo texto). El repositorio incluye un fichero card.json con las etiquetas y los umbrales ajustados por emoción: anger 0,20; disgust 0,30; fear 0,15; joy 0,30; sadness 0,20; surprise 0,20; trust 0,15; anticipation 0,25.
+El modelo sigue la arquitectura XLM-RoBERTa base: un transformer encoder con 12 capas, 768 dimensiones ocultas y 12 cabezas de atención, preentrenado de forma multilingüe sobre datos de 100 idiomas. Sobre este backbone se añade una cabeza de clasificación lineal con ocho salidas, entrenada con pérdida de entropía cruzada binaria independiente por etiqueta, lo que da lugar a un esquema multietiqueta. La inferencia aplica una sigmoide sobre los logits para obtener una probabilidad por emoción.
 
-El entrenamiento se realizó sobre el corpus "Emotion channels in fan fiction (experiencer)" de Kim y Klinger (2019), con semilla 13. Las etiquetas corresponden a las del conjunto compartido de emotionanalysis.de más las etiquetas propias del corpus sin contrapartida en el conjunto compartido, nombradas tal como aparecen en el corpus. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset, ni si hubo etapas de RLHF o DPO; al tratarse de un clasificador encoder, estas técnicas no resultan de aplicación habitual. Los pesos se publican en float16.
+El ajuste fino se realizó sobre el corpus Emotion Channels in Fan Fiction (Kim y Klinger, 2019), con semilla 13, en el formato unificado de emotionanalysis.de. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no procede en un clasificador de este tipo). Tampoco se documentan innovaciones arquitectónicas más allá del ajuste de umbrales por clase, que constituye el principal mecanismo de calibración del modelo.
 
 ## Capacidades
 
-- Clasificación multietiqueta de emociones en inglés: devuelve una probabilidad por cada una de las ocho etiquetas (anger, disgust, fear, joy, sadness, surprise, trust, anticipation).
-- Predicción con umbrales calibrados por emoción, con regla de respaldo que selecciona la emoción más probable si ninguna supera su umbral.
-- Procesamiento de lotes de textos con padding y truncamiento mediante el tokenizador de XLM-RoBERTa.
-- Integración con la librería transformers y con Text Embeddings Inference (tag endpoints_compatible).
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio.
-- Capacidad multilingüe limitada: aunque el modelo base es multilingüe, el fine-tuning y la evaluación declarada son solo en inglés.
+- Clasificación multietiqueta de emociones: asigna una probabilidad independiente a cada una de las ocho emociones y predice todas aquellas que superan su umbral ajustado.
+- Fallback determinista: si ninguna emoción supera su umbral, el modelo devuelve la emoción más probable, garantizando siempre al menos una predicción.
+- Procesamiento de texto en inglés con truncamiento configurable (el ejemplo oficial usa max_length=256).
+- Integración con la librería transformers mediante AutoModelForSequenceClassification y AutoTokenizer.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio: es un clasificador discriminativo, no un modelo generativo.
+- Capacidad multilingüe limitada: aunque el backbone XLM-R es multilingüe, el ajuste fino y la evaluación se restringen al inglés.
 
 ## Casos de uso
 
-- Análisis de narrativa y fan fiction: el modelo se entrenó específicamente sobre canales emocionales en fan fiction, por lo que es adecuado para estudiar la expresión emocional de personajes y tramas en corpus de este género.
-- Investigación en psicología computacional: permite obtener etiquetas emocionales multietiqueta sobre textos en inglés para estudios de validación de teorías de comunicación emocional, siempre con revisión humana dado el bajo macro-F1.
-- Etiquetado asistido de corpus: puede usarse como primer paso de anotación automática que un anotador humano revise, aprovechando los umbrales por emoción para controlar la sensibilidad.
-- Detección de emociones simultáneas: útil en escenarios donde un texto expresa varias emociones a la vez (por ejemplo, sorpresa y alegría), gracias a la salida sigmoide independiente por etiqueta.
-- Filtrado y moderación exploratoria: como señal auxiliar de contenido emocional en plataformas de relatos o comunidades de escritura, combinada con otras señales y sin decisiones automáticas.
-- Reproducibilidad de experimentos: sirve como checkpoint de referencia para comparar variantes del ecosistema EmotionHub (por ejemplo, frente a versiones con subconjuntos de etiquetas o con otros corpus).
-- Prototipado rápido de clasificadores emocionales: al ser un modelo de 278 millones de parámetros y 0,6 GB de repositorio, se puede desplegar en entornos modestos para pruebas de concepto.
+- Análisis de relatos de fan fiction: el modelo está entrenado específicamente sobre este dominio, por lo que puede etiquetar pasajes narrativos según la emoción experimentada por los personajes, útil para estudios literarios computacionales.
+- Investigación en psicología y narratología: permite cuantificar la distribución emocional de corpus narrativos a gran escala, apoyando análisis comparativos entre autores, géneros o épocas.
+- Moderación de contenido sensible en comunidades de escritura: detección de pasajes con carga emocional negativa (fear, sadness, anger) para priorizar revisión humana.
+- Etiquetado asistido de datasets emocionales: generación de anotaciones preliminares que luego se validan manualmente, reduciendo el coste de anotación en proyectos de investigación.
+- Análisis de opiniones y reseñas creativas: clasificación de comentarios de lectores sobre obras de ficción según las emociones que expresan.
+- Sistemas de recomendación literaria: incorporación de perfiles emocionales de textos para sugerir obras con la carga afectiva deseada por el usuario.
+- Extracción de señales emocionales en pipelines de análisis de texto: como componente previo a modelos generativos que necesiten contexto afectivo estructurado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
+| Metrica | Valor |
 |---|---|
-| Macro-F1 de validación (corpus de fan fiction, experiencer) | 0,234 |
+| Macro-F1 (validación) | 0,234 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de rendimiento declarado es el macro-F1 de validación de 0,234, que debe interpretarse con cautela por su valor bajo.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un clasificador de emociones y no de un modelo generativo. El único dato de rendimiento reportado es el macro-F1 de validación de 0,234, que refleja un rendimiento modesto y sugiere dificultad para separar clases en un esquema multietiqueta con umbrales ajustados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 para los pesos; en la práctica, entre 1 y 2 GB con overhead de activaciones y tokenizador para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; cabe en tarjetas de consumo como GTX 1650, RTX 3060, RTX 4090, así como en A100 y H100 sin aprovechar su capacidad.
-- Ejecución en CPU: viable para volúmenes moderados, dado el tamaño del modelo.
-- Opciones de despliegue: transformers (PyTorch), Text Embeddings Inference (tag endpoints_compatible), y exportación a ONNX o cuantización adicional no documentada por el autor.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 (tamaño del repositorio); en float32, alrededor de 1,1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060 o superior ofrece holgura.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1660, RTX 2060, RTX 3060, RTX 4090, etc.), e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference, endpoints compatibles de Hugging Face; también es viable exportarlo a ONNX para inferencia optimizada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera inferencia en milisegundos por lote pequeño en GPU moderna, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-xlmr-base-full-emotion-channels-experiencer | 278 M | no disponible (ejemplo a 256 tokens) | Clasificación multietiqueta de 8 emociones en inglés | CC BY 4.0 | Hugging Face, 3 descargas |
-| FacebookAI/xlm-roberta-base (modelo base) | 278 M | 512 tokens | Modelo encoder general, sin cabeza de emociones | MIT | Hugging Face, ampliamente usado |
-| Modelos de análisis de sentimiento/emoción basados en RoBERTa o DeBERTa | variable | 512 tokens | Clasificación de emociones o sentimiento | variable según checkpoint | Hugging Face |
+| bamnlp/emotionhub-xlmr-base-full-emotion-channels-experiencer | 278 M | 512 | Clasificación multietiqueta de emociones (8 clases) | CC BY 4.0 | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278 M | 512 | Modelo base multilingüe (no ajustado) | MIT | Hugging Face |
+| bamnlp/emotionhub-xlmr-base-full-emotion-channels-* (otras variantes) | 278 M | 512 | Clasificación de emociones con otros esquemas de etiquetas | CC BY 4.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada, por lo que la comparación se limita a parámetros, contexto y licencia.
+La comparativa directa con otros clasificadores de emociones específicos no está disponible en la información proporcionada. El modelo base XLM-RoBERTa sirve como referencia arquitectónica, pero no como alternativa funcional, al no estar ajustado para esta tarea.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo: el macro-F1 de validación de 0,234 indica una capacidad predictiva limitada; no es adecuado para decisiones automatizadas sin revisión humana.
-- Dominio restringido: entrenado sobre fan fiction, por lo que su comportamiento fuera de ese género narrativo puede degradarse de forma notable.
-- Idioma: solo se declara inglés; aunque el modelo base es multilingüe, no hay evidencia de buen rendimiento en otros idiomas.
-- Riesgo de sesgos: al derivar de un corpus narrativo concreto, puede reflejar los sesgos de género, culturales y de estilo de ese corpus.
-- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede asignar emociones inexistentes o falsos positivos por la salida multietiqueta y los umbrales ajustados.
-- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución; además, el autor pide citar los papers de los corpus de entrenamiento (Kim y Klinger, 2019).
-- Advertencia de producción: la combinación de bajo F1, dominio estrecho y escasa adopción (3 descargas) desaconseja su uso en producción sin una validación específica sobre el dominio objetivo.
-- Umbrales fijados en card.json: modificarlos cambia el comportamiento del modelo; deben respetarse o recalibrarse con datos propios.
+- Rendimiento limitado: el macro-F1 de validación de 0,234 indica una capacidad de discriminación baja; no es adecuado para decisiones automatizadas de alto riesgo sin revisión humana.
+- Dominio restringido: entrenado sobre fan fiction, por lo que su generalización a otros géneros o registros (noticias, redes sociales, texto técnico) es incierta y probablemente inferior.
+- Solo inglés: aunque el backbone es multilingüe, el ajuste fino y la evaluación se limitan al inglés; el uso en castellano no está validado.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y negativos en la clasificación, especialmente con umbrales bajos como fear (0,15) o trust (0,15).
+- Sesgos potenciales: el corpus de fan fiction puede sobrerrepresentar ciertos géneros, estilos y demografías de autores, introduciendo sesgos en las predicciones.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero obliga a citar los papers de los corpus de entrenamiento (Kim y Klinger, 2019) y a mantener la atribución.
+- Dependencia de umbrales: el comportamiento del modelo cambia según los umbrales de card.json; modificarlos sin recalibración puede alterar drásticamente las predicciones.
+- Fecha de creación futura (2026) en los metadatos: conviene verificar la vigencia y el mantenimiento del repositorio antes de integrarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-full-emotion-channels-experiencer
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Plataforma EmotionHub / emotionanalysis.de: https://www.emotionanalysis.de/
-- Paper del corpus de entrenamiento: Kim, Klinger (2019), "An Analysis of Emotion Communication Channels in Fan-Fiction: Towards Emotional Storytelling", Storytelling Workshop.
+- Plataforma emotionanalysis.de: https://www.emotionanalysis.de/
+- Dataset Emotion Channels (experiencer): https://www.emotionanalysis.de/datasets/#emotion-channels@experiencer
+- Paper de Kim y Klinger (2019): https://aclanthology.org/W19-3406/

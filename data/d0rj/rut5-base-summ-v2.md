@@ -2,104 +2,115 @@
 
 ## Resumen
 
-rut5-base-summ-v2 es un modelo de resumen abstractivo (summarization) desarrollado por el usuario d0rj, obtenido mediante fine-tuning del modelo base ai-forever/ruT5-base. Está especializado en la generación de resúmenes de documentos y diálogos, con especial énfasis en ruso (aunque también declara soporte para inglés). Con 222,9 millones de parámetros, es un modelo compacto que puede ejecutarse en hardware modesto.
+rut5-base-summ-v2 es un modelo de resumen abstractivo (text2text) desarrollado por el usuario d0rj, especializado en resumir diálogos y documentos en ruso, con soporte secundario de inglés. Se trata de un fine-tuning del modelo ai-forever/ruT5-base, un transformer encoder-decoder de tipo T5 adaptado al ruso, con 222,9 millones de parámetros totales. El modelo resuelve la tarea de condensar conversaciones multi-turno y textos largos en una o dos frases que capturan la información esencial.
 
-El modelo se distribuye a través de Hugging Face con la librería transformers y el pipeline de summarization, y emplea una arquitectura encoder-decoder de tipo T5 (text-to-text). Su relevancia radica en que ofrece una alternativa ligera y de código abierto para tareas de resumen en ruso, un idioma con menos recursos que el inglés, cubriendo tanto texto periodístico como diálogos y reseñas.
+El modelo es relevante porque aborda un nicho poco cubierto: el resumen de diálogos en ruso con calidad suficiente para producción. La mayoría de modelos de resumen disponibles se centran en inglés o en documentos periodísticos, mientras que este fine-tuning incorpora datasets específicos de diálogo ruso (samsum-ru, rudialogsum_v2), así como corpus de noticias, reseñas y artículos científicos. Su tamaño compacto (0,9 GB en safetensors) lo hace desplegable en hardware modesto, lo que facilita su integración en pipelines de procesamiento de lenguaje natural sin depender de infraestructura de GPU de gama alta.
 
-El modelo fue entrenado sobre una amplia mezcla de datasets multilingües y en ruso, incluyendo XSum, CNN/DailyMail, Gazeta, XL-Sum, SAMSum, DialogSum y MLSUM, entre otros. No se dispone de información sobre la licencia en la información proporcionada.
+La versión v2 amplía el entrenamiento respecto a iteraciones anteriores, incorporando un conjunto más amplio de datasets bilingües (inglés y ruso) y publicando métricas ROUGE en diez conjuntos de evaluación rusos y uno inglés. El modelo se distribuye con licencia no especificada, lo que introduce incertidumbre sobre su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (T5) |
-| Parametros totales | 222.903.552 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Parámetros totales | 222.903.552 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en safetensors; compatible con cuantización estándar de transformers) |
 | Idiomas soportados | en, ru |
-| Licencia | no disponible |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura T5 (Text-to-Text Transfer Transformer), un transformer encoder-decoder en el que todas las tareas se formulan como generación de texto condicionada a una entrada. Parte del checkpoint ai-forever/ruT5-base, una adaptación al ruso del T5 original, y se ha afinado específicamente para resumen. El tamaño de 222,9 millones de parámetros corresponde a la variante "base" de la familia T5.
+El modelo sigue la arquitectura T5 estándar: un transformer encoder-decoder con mecanismo de atención completo, adaptado al ruso por ai-forever en su variante ruT5-base. El fine-tuning se realizó sobre este checkpoint base para la tarea de resumen, utilizando una combinación amplia de datasets que incluye corpus en inglés (xsum, cnn_dailymail, billsum, samsum, dialogsum, qmsum-cleaned, scitldr, wiki_lingua, dolly-15k) y en ruso (gazeta, xlsum, mlsum, curation-corpus-ru, samsum-ru, rudialogsum_v2, reviews_russian, matreshka, dolly-15k-ru). Esta mezcla bilingüe busca transferir capacidades de resumen desde el inglés hacia el ruso, aprovechando que el modelo base ya fue preentrenado en ruso.
 
-El entrenamiento se realizó sobre una mezcla heterogénea de datasets, según declara la model card: corpus de noticias y artículos (XSum, CNN/DailyMail, Gazeta, XL-Sum, MLSUM, Curation Corpus), diálogos (SAMSum, DialogSum, RuDialogSum, QMSum), documentos científicos (SciTLDR), reseñas (reviews_russian), así como datos de instrucciones (databricks-dolly-15k y su versión en ruso). No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta de la mezcla ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del fine-tuning estándar.
+No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición proporcional del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo se presenta como un fine-tuning supervisado clásico de seq2seq para summarization, sin innovaciones arquitectónicas destacables más allá del uso de la arquitectura T5 estándar. La inclusión de datasets de diálogo (samsum, dialogsum, rudialogsum_v2) sugiere un énfasis deliberado en el resumen de conversaciones, que se refleja en los benchmarks con mejores resultados en SAMSum RU y RuDialogSum.
 
 ## Capacidades
 
-- Generación de resúmenes abstractivos de documentos y artículos de noticias.
-- Resumen de diálogos y conversaciones multi-turno (diálogo-summarization).
-- Generación de texto text-to-text genérica en el marco del paradigma T5.
-- Soporte multilingüe limitado a inglés y ruso.
-- Capacidad de procesar entradas de diversa naturaleza: noticias, reseñas, actas de reuniones, artículos científicos y correos.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta modo de razonamiento (thinking mode), visión ni audio.
+- Generación de resúmenes abstractivos de textos y diálogos en ruso e inglés.
+- Resumen de conversaciones multi-turno (diálogos de chat, reuniones, atención al cliente).
+- Resumen de documentos periodísticos, artículos científicos y reseñas.
+- Capacidad de generar resúmenes de una o dos frases (formato conciso).
+- Soporte bilingüe: entrenado y evaluado tanto en ruso como en inglés.
+- No se ha documentado soporte de tool calling ni function calling.
+- No se ha documentado capacidad de agentes ni razonamiento multi-paso.
+- No dispone de modo thinking ni capacidades de visión o audio.
+- No se ha documentado capacidad multilingüe más allá de en y ru.
 
 ## Casos de uso
 
-- Resumen de actas de reuniones: el modelo puede condensar transcripciones o actas (entrenado con RuDialogSum y QMSum) en un resumen breve, adecuado para generar minutas automáticas en herramientas de colaboración.
-- Resumen de hilos de conversación en atención al cliente: gracias a su entrenamiento con SAMSum y DialogSum, puede resumir conversaciones multi-turno y producir una línea de resumen para el agente o el CRM.
-- Síntesis de noticias para boletines: con datasets como Gazeta, XL-Sum y MLSUM, puede generar titulares o sumarios de artículos periodísticos en ruso para agregadores de noticias.
-- Resumen de reseñas de productos: entrenado con reviews_russian, puede condensar opiniones de usuarios en un resumen representativo para fichas de producto o paneles de análisis de sentimiento.
-- Procesamiento de documentación científica: el uso de SciTLDR permite generar resúmenes de abstracts o artículos técnicos para repositorios y motores de búsqueda académica.
-- Preprocesado en pipelines de datos: al ser un modelo pequeño (222,9 M de parámetros), puede integrarse en pipelines de ingesta para resumir grandes volúmenes de texto antes de indexarlos o almacenarlos.
-- Resumen bilingüe en/ru: para organizaciones que operan en ambos idiomas, permite un único modelo para tareas de síntesis en inglés y ruso, simplificando el despliegue.
+- Resumen de conversaciones de atención al cliente: el modelo puede condensar hilos de chat multi-turno en una frase que capture la solicitud del cliente y la resolución, adecuado por su entrenamiento específico en samsum-ru y rudialogsum_v2, donde obtiene ROUGE-1 de 33,49 y 34,12 respectivamente.
+- Resumen de actas de reuniones: integrado en un pipeline de transcripción (por ejemplo, con Whisper) para generar un resumen conciso de los puntos tratados, aprovechando su capacidad de procesar diálogos multi-turno en ruso.
+- Moderación y triaje de correos electrónicos: resumir hilos de correo largos en una o dos frases para priorizar respuestas, usando el modelo como paso previo a un sistema de clasificación.
+- Resumen de noticias para boletines: condensar artículos periodísticos rusos en titulares o entradillas, con un ROUGE-1 de 24,84 en Gazeta y 21,76 en XL-Sum (RU).
+- Procesamiento de reseñas de productos: generar resúmenes de opiniones de usuarios para dashboards de análisis de sentimiento, aunque el rendimiento en reviews_russian es bajo (ROUGE-1 de 9,78), por lo que se recomienda validación humana.
+- Resumen de documentación técnica o científica: condensar artículos de SciTLDR o textos largos en inglés para índices de búsqueda, con la cautela de que el modelo está optimizado para ruso.
+- Preprocesamiento para sistemas de recuperación aumentada (RAG): resumir documentos largos antes de indexarlos, reduciendo el ruido y el tamaño del contexto enviado al modelo generativo principal.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (métricas ROUGE, no verificadas):
+Resultados declarados por el autor en la model card (no verificados):
 
-| Dataset (idioma) | ROUGE-1 | ROUGE-2 | ROUGE-L |
-|---|---|---|---|
-| WikiLingua (RU) | 15,97 | 4,83 | 14,39 |
-| Gazeta (RU) | 24,84 | 9,10 | 18,43 |
-| Mixed Summarization (RU) | 18,73 | 7,42 | 15,00 |
-| XL-Sum (RU) | 21,76 | 7,80 | 18,10 |
-| Curation Corpus RU (RU) | 26,46 | 11,51 | 20,34 |
-| SAMSum RU (RU) | 33,49 | 13,09 | 28,97 |
-| RuDialogSum (RU) | 34,12 | 13,34 | 29,46 |
-| MLSUM (RU) | 8,95 | 1,70 | 8,34 |
-| HumArticles (RU) | 27,16 | 22,47 | 26,40 |
-| Reviews Russian (RU) | 9,78 | 2,02 | 8,46 |
-| XSum (EN) | 25,98 | 6,65 | no disponible en la información |
+| Dataset | Idioma | ROUGE-1 | ROUGE-2 | ROUGE-L |
+|---|---|---|---|---|
+| WikiLingua | RU | 15,97 | 4,83 | 14,39 |
+| Gazeta | RU | 24,84 | 9,10 | 18,43 |
+| Mixed Summarization | RU | 18,73 | 7,42 | 15,00 |
+| XL-Sum | RU | 21,76 | 7,80 | 18,10 |
+| Curation Corpus RU | RU | 26,46 | 11,51 | 20,34 |
+| SAMSum RU | RU | 33,49 | 13,09 | 28,97 |
+| RuDialogSum | RU | 34,12 | 13,34 | 29,46 |
+| MLSUM | RU | 8,95 | 1,70 | 8,34 |
+| HumArticles | RU | 27,16 | 22,47 | 26,40 |
+| Reviews Russian | RU | 9,78 | 2,02 | 8,46 |
+| XSum | EN | 25,98 | 6,65 | no disponible en la información |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible, dado que el modelo está orientado exclusivamente a resumen.
+Los mejores resultados se concentran en tareas de diálogo (SAMSum RU y RuDialogSum), lo que confirma la especialización del modelo en conversaciones. Los resultados en MLSUM y Reviews Russian son notablemente bajos, lo que sugiere dificultades con textos periodísticos largos y reseñas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,9 GB solo para pesos; en la práctica, entre 1 y 2 GB contando activaciones y overhead.
-- En fp16/bf16: aproximadamente 0,45 GB para pesos, con un consumo total de inferencia por debajo de 1,5 GB en la mayoría de configuraciones.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para cargas moderadas.
-- GPU recomendadas para alto throughput: A100, H100 o L4 para servir múltiples peticiones concurrentes; para uso individual basta una GPU de gama media.
-- Opciones de despliegue: transformers (pipeline de summarization), Text Generation Inference (el modelo declara endpoints_compatible), y potencialmente llama.cpp/Ollama si se generan pesos GGUF (no confirmado en la información disponible).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera una latencia baja en GPU y aceptable en CPU.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,9 GB (222,9 M de parámetros × 4 bytes).
+- VRAM estimada en fp16: aproximadamente 0,45 GB.
+- VRAM estimada en int8: aproximadamente 0,22 GB.
+- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1050 Ti, RTX 2060, RTX 3060, RTX 4090, así como en CPU.
+- GPU recomendadas para producción: cualquier GPU con al menos 2 GB de VRAM es suficiente; para alto throughput, una T4 o A10 es más que suficiente.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (el modelo declara compatibilidad con endpoints), vLLM (soporte T5 limitado, verificar), llama.cpp (conversión a GGUF posible pero no oficial), Ollama (requiere GGUF).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera una latencia de decenas de milisegundos por resumen en GPU moderna, pero no hay datos oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento destacado |
 |---|---|---|---|---|---|
-| d0rj/rut5-base-summ-v2 | 222,9 M | no disponible | en, ru | no disponible | Fine-tuning de ruT5-base para resumen |
-| ai-forever/ruT5-base | ~222 M | no disponible | ru | no disponible | Modelo base; no especializado en resumen |
-| google/mt5-base | ~580 M | no disponible | multilingüe | Apache 2.0 | Base multilingüe, requiere fine-tuning para resumen |
-| IlyaGusev/rut5_base_sum_gazeta | ~222 M | no disponible | ru | no disponible | Resumen especializado en noticias en ruso |
+| rut5-base-summ-v2 | 222,9 M | No disponible | en, ru | No disponible | ROUGE-1 34,12 en RuDialogSum |
+| ai-forever/ruT5-base | ~222 M | No disponible | ru | No disponible | Modelo base, sin fine-tuning de resumen |
+| google/mt5-small | ~300 M | No disponible | multilingüe | Apache 2.0 | Resumen multilingüe genérico, menor especialización en ruso |
+| cointegrated/rut5-base-absum | ~222 M | No disponible | ru | No disponible | Resumen abstractivo en ruso, alternativa directa |
 
-La comparativa se limita a modelos de la misma familia o propósito; no se dispone de datos de rendimiento comparativos verificados en la información proporcionada.
+La comparativa se limita a modelos de la misma familia o tamaño, ya que no se dispone de datos de benchmarks de los competidores en la información proporcionada. La principal ventaja de rut5-base-summ-v2 es su especialización en diálogo ruso y su tamaño reducido; su principal desventaja es la ausencia de licencia explícita y la falta de verificación independiente de los resultados.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada en la información disponible, lo que impide confirmar si se permite el uso comercial; conviene contactar con el autor antes de usarlo en producción.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (verified: false).
-- El modelo está orientado principalmente al ruso; su rendimiento en inglés, aunque declarado, es secundario y no está respaldado por métricas completas en la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos: puede introducir información no presente en el texto fuente, especialmente con entradas largas o ambiguas.
-- No se documenta la longitud máxima de contexto, lo que limita la planificación de cargas con documentos extensos.
-- No soporta tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para tareas de agente.
-- El tamaño del repo (0,9 GB) sugiere que puede contener checkpoints adicionales; verificar los archivos antes de desplegar.
-- Al ser un modelo pequeño, su capacidad de generalización en dominios muy especializados puede ser limitada en comparación con modelos de mayor tamaño.
+- Licencia no disponible: no se puede confirmar el uso comercial permitido; se recomienda contactar con el autor antes de desplegarlo en producción.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false en todos los casos).
+- Rendimiento bajo en MLSUM (ROUGE-1 8,95) y Reviews Russian (ROUGE-1 9,78), lo que indica dificultades con textos periodísticos largos y reseñas.
+- Longitud de contexto no documentada; T5 base suele tener un límite de 512 tokens, lo que puede truncar documentos largos.
+- Riesgo de alucinación inherente a los modelos abstractivos: puede generar información no presente en el texto original.
+- Sesgos potenciales derivados de los datasets de entrenamiento (noticias rusas, reseñas, diálogos), no documentados por el autor.
+- Soporte limitado a inglés y ruso; no se ha evaluado en otros idiomas.
+- No dispone de mecanismos de tool calling ni agentes, por lo que no es adecuado para tareas de razonamiento multi-paso.
+- El modelo tiene solo 19 descargas y 0 likes en Hugging Face, lo que indica una adopción muy limitada y poca validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/d0rj/rut5-base-summ-v2
 - Modelo base: https://huggingface.co/ai-forever/ruT5-base
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Dataset SAMSum RU: https://huggingface.co/datasets/d0rj/samsum-ru
+- Dataset Curation Corpus RU: https://huggingface.co/datasets/d0rj/curation-corpus-ru
+- Dataset RuDialogSum v2: https://huggingface.co/datasets/rcp-meetings/rudialogsum_v2
+- Dataset Gazeta: https://huggingface.co/datasets/IlyaGusev/gazeta
+- Dataset XL-Sum: https://huggingface.co/datasets/csebuetnlp/xlsum
+- Dataset MLSUM: https://huggingface.co/datasets/reciTAL/mlsum
+- Dataset WikiLingua: https://huggingface.co/datasets/GEM/wiki_lingua
+- Dataset XSum: https://huggingface.co/datasets/EdinburghNLP/xsum

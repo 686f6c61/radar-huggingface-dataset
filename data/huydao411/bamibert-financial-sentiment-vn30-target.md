@@ -2,79 +2,91 @@
 
 ## Resumen
 
-BamiBERT-financial-sentiment-vn30-target es un modelo de clasificación de texto especializado en análisis de sentimiento financiero para el índice vietnamita VN30. Es un fine-tuning del modelo BamiBERT, desarrollado por Qualcomm AI Research como un BERT-base para vietnamita, y adaptado aquí por huydao411 para la tarea de clasificación de sentimiento en textos del ámbito financiero. El modelo tiene 102,95 millones de parámetros y una arquitectura basada en RoBERTa, con una longitud de contexto de hasta 2048 tokens según el modelo base.
+BamiBERT Financial Sentiment VN30 Target es un modelo de clasificacion de texto derivado de la familia RoBERTa, publicado por el usuario huydao411 en Hugging Face. Por su nombre y su pipeline (`text-classification`), esta orientado al analisis de sentimiento en el dominio financiero, con un foco declarado en el indice bursatil vietnamita VN30. El modelo cuenta con 102.954.243 parametros, un tamano coherente con la arquitectura BERT-base (12 capas, 768 dimensiones ocultas), y se distribuye en formato safetensors con un repositorio de aproximadamente 0,8 GB.
 
-La relevancia de este modelo radica en que cubre un nicho específico: el análisis de sentimiento para el mercado de valores vietnamita, un dominio con escasez de modelos lingüísticos especializados. Aunque la ficha de Hugging Face no proporciona detalles sobre el proceso de entrenamiento ni los datos utilizados, la arquitectura base BamiBERT fue entrenada desde cero sobre 129 GB de texto general en vietnamita, lo que le da una base sólida para tareas downstream. Este modelo se presenta como una opción para desarrolladores e investigadores que trabajen en el sector financiero vietnamita y necesiten una herramienta de clasificación de sentimiento ligera y fácil de integrar.
+La relevancia de este modelo es acotada: se trata de un ajuste fino de nicho, con 12 descargas y ningun "like" en el momento de la consulta, y sin model card sustantiva. El autor ha dejado la plantilla autogenerada de Hugging Face sin completar, de modo que no hay informacion publica sobre el dataset de entrenamiento, el proceso de ajuste, las etiquetas de salida ni los resultados de evaluacion. Cualquier uso en produccion requeriria una validacion propia exhaustiva.
 
-## Especificaciones técnicas
+A pesar de la escasez de documentacion, el modelo resulta tecnicamente interesante como ejemplo de adaptacion de un encoder BERT multilingue (probablemente PhoBERT o un BERT vietnamita, dado el prefijo "bami") a una tarea de clasificacion binaria o multiclase sobre noticias y textos financieros. Su tamano compacto lo hace desplegable en hardware modesto, lo que reduce la barrera de entrada para experimentacion.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BERT/RoBERTa (base BamiBERT) |
-| Parámetros totales | 102 953 475 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | hasta 2048 tokens (según modelo base) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | vietnamita (según modelo base) |
+| Arquitectura | RoBERTa (encoder transformer, tag `roberta` en Hugging Face) |
+| Parametros totales | 102.954.243 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (los modelos RoBERTa-base suelen soportar 512 tokens, pero no se confirma en la informacion proporcionada) |
+| Tipos de cuantizacion | no disponible (formato nativo safetensors; cuantizaciones INT8/GGUF no publicadas por el autor) |
+| Idiomas soportados | no disponible (por el nombre y el dominio, presumiblemente vietnamita e ingles, sin confirmacion) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en BamiBERT, un modelo de lenguaje preentrenado tipo BERT para vietnamita. BamiBERT se entrenó desde cero sobre un corpus de 129 GB de texto general vietnamita durante 20 épocas, con una ventana de contexto ampliada a 2048 tokens. El modelo base opera directamente sobre texto bruto sin necesidad de tokenización previa específica del idioma, lo que simplifica su uso. La arquitectura subyacente es la de un transformer encoder de tipo RoBERTa, con capas de atención bidireccional, aunque no se especifican el número de capas ni el tamaño de los embeddings en la información disponible.
+La etiqueta `roberta` en Hugging Face indica que el modelo sigue la arquitectura RoBERTa, un encoder transformer con atencion bidireccional y normalizacion por capas previa, entrenado originalmente con objetivos de modelado de lenguaje enmascarado. Con 102,95 millones de parametros, el checkpoint encaja en la configuracion clasica de RoBERTa-base (12 capas, 768 de dimension oculta, 12 cabezas de atencion), aunque no se dispone de la configuracion exacta ni del vocabulario utilizado. El sufijo "bami" sugiere una adaptacion a vietnamita, posiblemente construida sobre un modelo base preentrenado en ese idioma.
 
-El fine-tuning para el análisis de sentimiento financiero del VN30 se realizó sobre esta base, añadiendo una capa de clasificación para la tarea de clasificación de texto. No se ha publicado información sobre los datos de entrenamiento utilizados para el fine-tuning (volumen, composición, método de etiquetado), ni sobre el procedimiento de entrenamiento (hiperparámetros, régimen de precisión, etc.). El modelo se publica en el repositorio Hugging Face con la librería transformers y es compatible con text-embeddings-inference.
+No hay informacion publica sobre el corpus de entrenamiento, el numero de tokens utilizados, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO (poco habituales en clasificadores encoder). Tampoco se documenta el numero de etiquetas de salida ni su semantica, mas alla de la referencia a "financial sentiment" y "VN30 target" en el identificador. La model card es la plantilla generica de Hugging Face sin rellenar, por lo que todos los campos de detalles de entrenamiento aparecen como "[More Information Needed]".
 
 ## Capacidades
 
-- Clasificación de sentimiento en textos financieros, específicamente en el contexto del índice VN30 vietnamita.
-- Probablemente clasifica en categorías positivas, negativas y neutrales (aunque no se especifica el número de clases).
-- Puede procesar textos de hasta 2048 tokens gracias a la ventana de contexto del modelo base.
-- Soporta inferencia mediante la librería transformers y es compatible con endpoints de Hugging Face.
-- Al ser un modelo de encoder pequeño, es adecuado para tareas de clasificación de texto con una latencia baja.
+- Clasificacion de texto (pipeline `text-classification`): el modelo devuelve etiquetas y puntuaciones de confianza para un texto de entrada, presumiblemente relacionadas con sentimiento financiero.
+- Analisis de sentimiento en dominio financiero: por el identificador del modelo, se espera que distinga polaridades (positivo, negativo, neutral) en textos economicos o noticias de mercado.
+- Enfoque en el indice VN30: el sufijo "VN30 target" sugiere que el ajuste se ha realizado con el objetivo de predecir el comportamiento o el sentimiento asociado a las 30 mayores companias cotizadas de la bolsa de Ho Chi Minh.
+- Extraccion de embeddings: al ser un encoder transformer, puede utilizarse para generar representaciones de texto (tag `text-embeddings-inference`), utiles en busqueda semantica o clustering.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse en la infraestructura de inferencia de Hugging Face.
+- No se documentan capacidades de generacion de texto, razonamiento multi-paso, tool calling, vision ni audio, lo cual es coherente con un encoder de clasificacion.
 
 ## Casos de uso
 
-- Análisis de noticias financieras vietnamitas: el modelo puede clasificar artículos de prensa sobre empresas del índice VN30 para detectar el sentimiento predominante, ayudando a inversores a tomar decisiones informadas.
-- Monitoreo de redes sociales en el ámbito financiero: permite procesar tweets o publicaciones en vietnamita que mencionan acciones del VN30, ofreciendo una señal de sentimiento en tiempo real.
-- Análisis de informes de analistas: los informes de investigación sobre empresas del VN30 pueden ser clasificados automáticamente para identificar recomendaciones positivas o negativas.
-- Gestión de carteras automatizada: integrado en sistemas de trading, el modelo puede alimentar señales de sentimiento a algoritmos de inversión cuantitativa.
-- Evaluación de comunicados de prensa corporativos: clasificar los comunicados de empresas del VN30 para evaluar su impacto en el mercado.
-- Investigación académica en finanzas computacionales: proporciona un punto de partida para estudios sobre el efecto del sentimiento en los precios de acciones vietnamitas.
+- Analisis de sentimiento de noticias financieras vietnamitas: el modelo puede puntuar titulares y articulos sobre empresas del VN30 para construir un indicador diario de tono de mercado, aprovechando su ajuste especifico al dominio.
+- Monitorizacion de redes sociales y foros de inversion: clasificar mensajes de foros bursatiles vietnamitas (por ejemplo, F319 o Vietstock) para detectar cambios de sentimiento antes de que se reflejen en el precio.
+- Senal auxiliar en estrategias cuantitativas: incorporar la puntuacion de sentimiento como feature en modelos de prediccion de retornos o de volatilidad para activos del VN30, con validacion walk-forward previa.
+- Filtrado y enrutamiento de documentos: clasificar grandes volumenes de informes de analistas y comunicados regulatorios para dirigirlos al equipo adecuado dentro de una gestora o broker.
+- Investigacion academica sobre mercados emergentes: utilizar el checkpoint como baseline para estudios de finanzas conductuales en el mercado vietnamita, comparando su rendimiento con modelos multilingues genericos.
+- Preprocesamiento en pipelines de RAG financiero: emplear los embeddings del encoder para indexar y recuperar documentos financieros relevantes antes de pasarlos a un modelo generativo.
+- Deteccion de riesgo reputacional: monitorizar menciones de empresas del VN30 y alertar cuando el sentimiento negativo supere un umbral configurable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 102,95 millones de parámetros en fp32, el modelo ocupa aproximadamente 412 MB de memoria. En fp16, alrededor de 206 MB. La VRAM necesaria dependerá del tamaño del lote y de la longitud de los textos, pero para inferencia de un solo texto es inferior a 1 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente, por ejemplo, una NVIDIA GTX 1650 o superior. También puede ejecutarse en CPU con una latencia aceptable para procesamiento por lotes pequeños.
-- Despliegue: es compatible con vLLM, TGI y llama.cpp (aunque el formato original es safetensors, se puede convertir a GGUF si es necesario). También puede desplegarse en Hugging Face Inference Endpoints.
-- Latencia y throughput: al ser un modelo pequeño, la inferencia es rápida; en una GPU moderna se pueden procesar cientos de peticiones por segundo, aunque los valores exactos no están disponibles.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,4 GB solo para pesos (102,95 M de parametros x 4 bytes), mas activaciones y overhead, en torno a 1-2 GB en total.
+- VRAM estimada en FP16/BF16: aproximadamente 0,2 GB para pesos, con un total practico inferior a 1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una NVIDIA T4, RTX 3060, RTX 4090 o incluso CPU con AVX2 puede servir para lotes pequenos. Para alto throughput, A10G o L4 son opciones economicas.
+- Cabe holgadamente en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas, e incluso en CPU para inferencia por lotes.
+- Opciones de despliegue: `transformers` con PyTorch, Text Embeddings Inference (TEI) de Hugging Face, endpoints de inferencia gestionados, ONNX Runtime para CPU, y potencialmente llama.cpp si se generan cuantizaciones GGUF (no publicadas por el autor).
+- Latencia y throughput estimados: no disponibles; para un encoder de este tamano en una GPU moderna se espera un throughput del orden de miles de secuencias cortas por segundo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Idioma |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| huydao411/bamibert-financial-sentiment-vn30-target | 102,95 M | 2048 | Sentimiento financiero VN30 | no disponible | vietnamita |
-| ProsusAI/finBERT | 110 M | 512 | Sentimiento financiero general | MIT | inglés |
-| TheSon2202/bamibert-moe-sentiment | no disponible | no disponible | Sentimiento general vietnamita | no disponible | vietnamita |
+| huydao411/bamibert-financial-sentiment-vn30-target | 102,95 M | no disponible | Clasificacion de sentimiento financiero (VN30) | no disponible | Hugging Face, 12 descargas |
+| ProsusAI/finbert | ~110 M | 512 tokens | Sentimiento financiero en ingles | AFL-3.0 | Hugging Face, ampliamente usado |
+| yiyanghkust/finbert-tone | ~110 M | 512 tokens | Tono financiero (positivo/negativo/neutral) | no disponible | Hugging Face |
+| nlptown/bert-base-multilingual-uncased-sentiment | ~178 M | 512 tokens | Sentimiento general multilingue | MIT | Hugging Face |
 
-La comparación es parcial porque no hay datos de rendimiento. FinBERT está diseñado para inglés y no cubre el dominio vietnamita. El modelo de TheSon2202 también es un fine-tuning de BamiBERT pero para sentimiento general, no específico de finanzas. La principal diferencia es el enfoque en el dominio VN30, que puede ofrecer una mejor precisión en textos financieros vietnamitas si el fine-tuning se realizó con datos adecuados.
+La comparacion con FinBERT es la mas directa por tamano y tarea, aunque FinBERT esta entrenado sobre corpus en ingles (noticias de Reuters y filings 10-K) y no cubre el mercado vietnamita. El modelo de nlptown es multilingue pero generico, sin ajuste al dominio financiero. No se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No hay información pública sobre los datos de entrenamiento del fine-tuning, lo que impide evaluar posibles sesgos o la calidad de la clasificación.
-- El modelo está especializado en el dominio financiero vietnamita; su uso en otros dominios o idiomas producirá resultados poco fiables.
-- No se especifica el número de clases de sentimiento (binario o ternario), lo que puede afectar a la interpretación de las salidas.
-- La licencia no está disponible, por lo que el uso comercial puede estar restringido o requerir contacto con el autor.
-- Al ser un modelo basado en BERT, puede presentar alucinaciones o errores de clasificación en textos ambiguos o con jerga financiera no estándar.
-- No se han publicado evaluaciones de sesgo, lo que es relevante en el ámbito financiero donde el sentimiento puede estar influenciado por factores culturales o de mercado.
+- Ausencia total de documentacion: la model card es la plantilla autogenerada sin completar, por lo que se desconocen el dataset, el proceso de entrenamiento, las etiquetas de salida y las metricas.
+- Licencia no especificada: no se puede asumir permiso para uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
+- Riesgo de sobreajuste al periodo de entrenamiento: si el ajuste se realizo sobre datos historicos del VN30, el modelo puede degradarse ante cambios de regimen de mercado o vocabulario emergente.
+- Sesgo de dominio y geografia: el modelo probablemente solo es fiable sobre texto en vietnamita y sobre empresas del VN30; su comportamiento fuera de ese ambito es desconocido.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificaciones erroneas con alta confianza, especialmente en textos ironicos, ambiguos o con jerga de foros.
+- Idiomas no confirmados: no hay garantia de que el tokenizador maneje correctamente texto en ingles o en otros idiomas, lo que limita su uso en carteras internacionales.
+- Longitud de contexto no documentada: textos largos pueden truncarse sin aviso, perdiendo informacion relevante.
+- Popularidad muy baja (12 descargas, 0 likes): no hay evidencia de uso en produccion ni validacion independiente por parte de la comunidad.
+- Fecha de creacion futura en los metadatos (2026): conviene verificar la integridad del repositorio y la procedencia de los pesos antes de utilizarlos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/huydao411/bamibert-financial-sentiment-vn30-target
-- Paper de BamiBERT: https://arxiv.org/abs/2606.02259
-- Modelo base BamiBERT: https://huggingface.co/Qualcomm-AI-Research/BamiBERT
-- FinBERT (referencia comparativa): https://github.com/ProsusAI/finBERT
+- Paper de RoBERTa (referencia de arquitectura): https://arxiv.org/abs/1907.11692
+- Paper de BERT (referencia de arquitectura base): https://arxiv.org/abs/1810.04805
+- Paper citado en los tags del modelo (Machine Learning Impact calculator, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700
+- Documentacion de Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Documentacion de Transformers: https://huggingface.co/docs/transformers

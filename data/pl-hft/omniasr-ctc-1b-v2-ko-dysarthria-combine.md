@@ -2,75 +2,102 @@
 
 ## Resumen
 
-OmniASR-CTC-1B-v2-ko-dysarthria-combine es un modelo de reconocimiento automático del habla (ASR) publicado por el usuario PL-HFT en Hugging Face. Por el identificador se deduce que se trata de un modelo basado en la arquitectura OmniASR con cabecera CTC (Connectionist Temporal Classification), de aproximadamente 1000 millones de parámetros, en su versión v2, especializado en coreano (ko) y afinado para habla con disartria mediante una combinación de datos (combine).
+OmniASR-CTC-1B-v2-ko-dysarthria-combine es un checkpoint de reconocimiento automático del habla (ASR) en coreano, especializado en habla disártrica (구음장애), desarrollado por PL-HFT. Se obtiene al fusionar el adaptador LoRA `PL-HFT/omniASR-CTC-1B-v2-ko-dysarthria-LoRA` sobre el modelo base de Meta `omniASR_CTC_1B_v2`, un sistema `wav2vec2_asr` nativo de fairseq2 con cabeza CTC y 975.675.056 parámetros. El resultado es un modelo standalone en `float32` que no requiere descargar los pesos base ni envolver un adaptador PEFT en tiempo de inferencia.
 
-El modelo aborda un problema concreto y de alto valor clínico y de accesibilidad: el reconocimiento de voz en personas con trastornos del habla, donde los sistemas ASR convencionales rinden muy por debajo de lo esperado en habla estándar. La especialización en disartria coreana lo sitúa en un nicho poco cubierto por los modelos ASR generalistas.
+El problema que resuelve es un compromiso de dominio habitual en el ajuste fino: al especializar el modelo solo en habla disártrica, el rendimiento sobre habla típica empeora (CER del 11,75 % al 13,31 % en ajuste fino completo; al 12,35 % con LoRA solo de disartria). El autor aplica un ajuste fino LoRA conjunto de una época sobre un corpus combinado de disartria y habla típica, logrando reducir el CER simultáneamente en ambos dominios: del 11,78 % al 2,11 % en disartria y del 11,75 % al 5,70 % en habla típica.
 
-La información publicada es extremadamente escasa: la model card únicamente declara la licencia Apache 2.0, sin especificaciones de arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. Esta ficha refleja esa ausencia de datos de forma explícita y no completa los huecos con suposiciones.
+Es relevante para investigadores y desarrolladores que construyen sistemas de accesibilidad o transcripción en coreano, donde el habla con alteraciones motoras requiere un tratamiento específico sin sacrificar el rendimiento sobre habla estándar. La licencia es Apache 2.0 y el contrato de audio exige 16 kHz mono con segmentos de hasta 29,5 segundos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OmniASR con cabecera CTC (inferida del nombre del modelo; no confirmada en la model card) |
-| Parametros totales | Aproximadamente 1B (inferido del sufijo "1b" del identificador; no confirmado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Coreano (inferido del sufijo "ko"; no declarado en la model card) |
+| Arquitectura | `wav2vec2_asr` nativo de fairseq2 con cabeza CTC (decodificador CTC) |
+| Parametros totales | 975.675.056 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | segmentos de audio de hasta 29,5 s (no se especifica ventana en tokens) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en `float32`) |
+| Idiomas soportados | coreano (`ko`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `model.safetensors` (float32, 807 tensores, 3.902.793.128 bytes) + tokenizador `omniASR_tokenizer_written_v2.model` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El identificador sugiere un modelo de la familia OmniASR con decodificacion CTC, orientado a transcripcion de voz, y un ajuste especifico sobre datos de habla disartrica coreana combinados de varias fuentes. Cualquier detalle adicional sobre la arquitectura, el preprocesado de audio o la estrategia de aumento de datos no esta disponible en la informacion proporcionada.
+El modelo es un encoder `wav2vec2_asr` de 1B parámetros con decodificador CTC, implementado en fairseq2. La fusión LoRA se aplicó con `r=64` y `lora_alpha=128` sobre 288 proyecciones del encoder (`q_proj`, `k_proj`, `v_proj`, `output_proj`, `inner_proj`); la cabeza CTC y los 519 tensores restantes quedaron sin cambios. El checkpoint final se genera fusionando el adaptador en `float32` sobre los pesos base `omniASR_CTC_1B_v2` de Meta.
+
+El entrenamiento del adaptador se realizó con ajuste fino LoRA conjunto de una época sobre el corpus `combine`, que une dos conjuntos públicos coreanos de AI-Hub (Open AI Dataset Project, financiado por MSIT y apoyado por NIA): el conjunto de habla disártrica (AI-Hub n.º 013, "구음장애 음성인식 데이터", 161.911 segmentos / 283,86 horas, 40,66 % por segmentos y 44,20 % por duración) y el conjunto de habla típica (AI-Hub n.º 109). El preprocesado se hizo con `Speech-dataset-pipeline`; el audio crudo y las transcripciones no se redistribuyen. No se documenta en la información disponible el uso de RLHF, DPO ni innovaciones de decodificación más allá del CTC estándar.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en coreano, presumiblemente orientado a transcripcion de audio a texto.
-- Especializacion en habla disartrica, es decir, voz con alteraciones motoras del habla.
-- Decodificacion CTC, adecuada para alineamiento temporal y transcripcion sin necesidad de un modelo de lenguaje externo.
-- Capacidades de generacion de texto, razonamiento, codigo, vision o tool calling: no disponibles; se trata de un modelo ASR, no de un modelo de lenguaje generativo.
-- Soporte multilingue: no disponible; el identificador apunta a uso exclusivo en coreano.
-- Modo thinking, vision o audio adicional: no disponible.
+- Reconocimiento automático del habla en coreano con decodificación CTC.
+- Transcripción robusta de habla disártrica, con CER del 2,11 % en el test de disartria de AI-Hub 013.
+- Transcripción de habla típica coreana, con CER del 5,70 % en el test de AI-Hub 109.
+- Procesamiento por lotes de segmentos de audio (`batch_size` configurable en la API `pipeline.transcribe`).
+- Ejecución en CPU o CUDA mediante fairseq2 (el `requirements.txt` incluido apunta a runtime CPU; para CUDA hay que instalar wheels compatibles de PyTorch y fairseq2).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio más allá de ASR; no se documentan capacidades multilingües distintas del coreano.
 
 ## Casos de uso
 
-- Transcripcion asistida para personas con disartria: el modelo convierte voz con alteraciones motoras en texto, lo que facilita la comunicacion aumentativa y alternativa en entornos clinicos y domesticos.
-- Subtitulado en tiempo real de conversaciones con hablantes con trastornos del habla: util en videollamadas o sistemas de teleasistencia donde el ASR convencional falla.
-- Investigacion clinica en logopedia: permite transcribir corpus de habla patologica coreana para analisis fonetico y seguimiento de la evolucion del paciente.
-- Accesibilidad en interfaces de voz: integracion en asistentes y aplicaciones de dictado para usuarios coreanos con dificultades motoras del habla.
-- Documentacion clinica automatizada: transcripcion de sesiones terapeuticas o consultas para generar registros estructurados.
-- Evaluacion comparativa de ASR en habla atipica: uso como linea base especializada frente a modelos generalistas en estudios de robustez.
-- Sistemas de comunicacion aumentativa en dispositivos de asistencia: despliegue local en hardware modesto si el tamano de 1B se confirma y se dispone de cuantizacion adecuada.
+- Subtitulado y transcripción de habla disártrica en entornos clínicos o de rehabilitación: el modelo está ajustado específicamente sobre el corpus AI-Hub 013 y mantiene un CER del 2,11 % en ese dominio, lo que lo hace adecuado para diarios de voz de pacientes con alteraciones motoras del habla.
+- Accesibilidad en asistentes de voz para personas con disartria: al combinar buen rendimiento en habla disártrica y típica, un mismo despliegue puede atender a usuarios con y sin alteraciones sin cambiar de modelo.
+- Transcripción de clases y conferencias en coreano: el modelo mantiene un CER del 5,70 % en habla típica (AI-Hub 109), suficiente para generar actas o subtítulos de material docente grabado en segmentos de hasta 29,5 s.
+- Pipelines de generación de datos etiquetados: transcripción por lotes de archivos de audio de 16 kHz mono para construir corpus de entrenamiento o evaluación en coreano.
+- Investigación en ASR clínico: punto de partida o línea base reproducible (checkpoint fusionado, licencia Apache 2.0) para comparar estrategias de ajuste fino conjunto frente a ajuste solo de dominio.
+- Integración en aplicaciones de dictado médico en coreano: la ventana de 29,5 s por segmento encaja con dictados cortos y la licencia permisiva permite su incorporación en productos comerciales.
+- Evaluación comparativa de robustez de dominio: el modelo sirve para medir la degradación entre habla típica y disártrica (CER 5,70 % frente a 2,11 %) en un mismo sistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
+
+| Conjunto de test | Métrica | Valor | N |
+|---|---|---|---|
+| Combined Test (AI-Hub 013 + 109) | CER (%) | 4,3 | 38.599 |
+| Combined Test (AI-Hub 013 + 109) | WER (%) | 15,69 | 38.599 |
+| Dysarthria Test (AI-Hub 013) | CER (%) | 2,11 | 15.495 |
+| Dysarthria Test (AI-Hub 013) | WER (%) | 7,24 | 15.495 |
+| Typical Test (AI-Hub 109) | CER (%) | 5,70 | 23.104 |
+| Typical Test (AI-Hub 109) | WER (%) | 20,96 | 23.104 |
+| External Korean Lecture Test (AI-Hub 71627) | CER (%) | 16,49 | 10.000 |
+| External Korean Lecture Test (AI-Hub 71627) | WER (%) | 42,53 | 10.000 |
+
+La model card documenta además la evolución del CER frente al modelo base: en disartria, del 11,78 % al 2,11 %; en habla típica, del 11,75 % al 5,70 %. El ajuste fino solo de disartria empeoraba el habla típica (13,31 % en ajuste completo, 12,35 % con LoRA solo de disartria).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; si se confirma el tamano de 1B, en precision FP16 rondaria los 2 GB de pesos, y en cuantizacion de 8 bits alrededor de 1 GB, sin contar el overhead del runtime.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano estimado, una GPU consumer con 8 GB o mas seria suficiente en FP16.
-- Compatibilidad con GPU consumer: probable si el modelo es de 1B, pero no confirmado.
-- Opciones de despliegue: no disponibles; al ser un modelo ASR con cabecera CTC, requeriria un runtime compatible con la arquitectura OmniASR (no se documenta soporte en vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint en `float32` ocupa 3,9 GB, por lo que se necesitan al menos unos 4-6 GB de VRAM para cargarlo, más memoria para activaciones y lotes; no se publican cifras oficiales de pico de memoria.
+- GPU recomendadas: no disponibles en la información proporcionada; cualquier GPU con suficiente VRAM para el checkpoint en float32 debería servir, pero el autor no especifica modelos concretos.
+- ¿Cabe en GPU de consumo? Con 3,9 GB de pesos en float32, es probable que quepa en GPUs de consumo con 8 GB o más, aunque no se confirma en la model card.
+- Opciones de despliegue: runtime nativo de fairseq2 mediante el script `load_omniasr.py` incluido; soporta CPU y CUDA. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de ASR especializados en disartria coreana con los que establecer una comparacion fiable de parametros, contexto, rendimiento o licencia.
+No se dispone de datos de otros modelos comparables en la información proporcionada. Como referencia interna, el propio autor compara el modelo fusionado con su versión solo LoRA de disartria y con el modelo base:
+
+| Modelo | CER disartria | CER habla típica | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| omniASR-CTC-1B-v2-ko-dysarthria-combine (este) | 2,11 % | 5,70 % | Apache 2.0 | Hugging Face |
+| omniASR-CTC-1B-v2-ko-dysarthria-LoRA (solo disartria) | no disponible | 12,35 % | no disponible | Hugging Face |
+| omniASR_CTC_1B_v2 (base de Meta) | 11,78 % | 11,75 % | no disponible | Meta (dl.fbaipublicfiles.com) |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card sustantiva, lo que impide verificar arquitectura, datos de entrenamiento y calidad del ajuste.
-- Especializacion estrecha: el modelo esta orientado a coreano y a habla disartrica; su rendimiento en habla estandar o en otros idiomas es desconocido.
-- Riesgo de sobreajuste a la distribucion de datos "combine": sin informacion sobre la composicion del dataset, no puede evaluarse la generalizacion.
-- Sesgos desconocidos: no se documentan sesgos demograficos, dialectales ni de genero.
-- Riesgo de alucinacion en transcripcion: como todo modelo ASR, puede producir texto plausible pero incorrecto, especialmente en audio ruidoso o con habla muy alterada.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero al no haber documentacion sobre el origen de los datos de entrenamiento no puede descartarse riesgo de licencias de terceros en el corpus.
-- Sin senales de adopcion: cero descargas y cero likes en el momento de la consulta, lo que sugiere que el modelo no ha sido validado por la comunidad.
-- Fecha de creacion futura (2026-12-07) en los metadatos, lo que resulta anomalo y aconseja precaucion sobre la procedencia del repositorio.
+- Solo soporta coreano; no se documentan otros idiomas.
+- El contrato de audio es estricto: 16 kHz mono y segmentos de hasta 29,5 s; audios más largos deben segmentarse.
+- El rendimiento cae notablemente fuera del dominio de entrenamiento: CER del 16,49 % y WER del 42,53 % en el test externo de clases (AI-Hub 71627), frente al 2,11 % en disartria.
+- Los resultados de benchmarks son declarados por el autor y están marcados como no verificados (`verified: false`); no hay validación independiente.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos de sesgos demográficos, de género o de acento en la información disponible.
+- El audio crudo y las transcripciones de los corpus de entrenamiento no se redistribuyen; el modelo se distribuye solo como pesos.
+- Aunque la licencia es Apache 2.0, el uso comercial debe revisar las condiciones de los datos de AI-Hub subyacentes si se pretende reproducir el entrenamiento.
+- La documentación de despliegue está limitada a fairseq2; no hay soporte documentado para runtimes de inferencia habituales como vLLM u Ollama.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PL-HFT/omniasr-ctc-1b-v2-ko-dysarthria-combine
+- Modelo en Hugging Face: https://huggingface.co/PL-HFT/omniasr-ctc-1b-v2-ko-dysarthria-combine
+- Adaptador LoRA: https://huggingface.co/PL-HFT/omniASR-CTC-1B-v2-ko-dysarthria-LoRA
+- Checkpoint fusionado (referencia del autor): https://huggingface.co/PL-HFT/omniASR-CTC-1B-v2-ko-dysarthria
+- Colección de ASR de disartria coreana: https://huggingface.co/collections/PL-HFT/korean-dysarthria-speech-recognition-asr-6b1a088111a2ac5d849700d7
+- Pesos base de Meta OmniASR CTC 1B v2: https://dl.fbaipublicfiles.com/mms/omniASR-CTC-1B-v2.pt
+- AI-Hub, conjunto de disartria (n.º 013): https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=608
+- AI-Hub, portal del proyecto: https://www.aihub.or.kr

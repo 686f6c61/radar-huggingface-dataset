@@ -2,96 +2,99 @@
 
 ## Resumen
 
-EmotionHub xlmr-base ssec-not-specified es un clasificador de emociones multietiqueta desarrollado por BamNLP (Universidad de Bamberg) y publicado bajo el paraguas del proyecto emotionanalysis.de. Se trata de un ajuste fino del modelo base FacebookAI/xlm-roberta-base, un transformer encoder de tipo XLM-RoBERTa con 278 millones de parametros, orientado a la tarea de text-classification con etiquetas emocionales multiples.
+EmotionHub XLM-R Base SSEC es un clasificador de emociones multi-etiqueta desarrollado por BamNLP (Universidad de Bamberg) y publicado en Hugging Face dentro del proyecto EmotionHub. Se construye mediante fine-tuning del modelo base FacebookAI/xlm-roberta-base sobre el corpus SSEC (Stance and Sentiment Emotion Corpus), anotado con emociones finas siguiendo la tradicion de Schuff et al. (2017). El modelo resuelve una tarea concreta: asignar una o varias etiquetas emocionales (anger, disgust, fear, joy, sadness, surprise, trust, none) a un texto en ingles, devolviendo una probabilidad independiente por emocion mediante una sigmoid sobre los logits.
 
-El modelo resuelve el problema de detectar simultaneamente varias emociones en un mismo texto: en lugar de asignar una unica clase, aplica una sigmoide sobre los logits y devuelve una probabilidad independiente por cada emocion (anger, disgust, fear, joy, sadness, surprise, trust y none). Cada etiqueta tiene un umbral calibrado especifico, lo que permite controlar la sensibilidad del clasificador por emocion.
+Arquitectonicamente es un transformer encoder de tipo XLM-RoBERTa con 278 millones de parametros, cabecera de clasificacion multi-etiqueta y pesos almacenados en float16. La ventana de contexto efectiva en el uso recomendado es de 256 tokens, con truncacion. El modelo esta pensado para inferencia ligera en pipelines de analisis de sentimiento y emociones, y su relevancia actual radica en que forma parte de una familia estandarizada de clasificadores EmotionHub con umbrales calibrados por etiqueta, lo que facilita la reproducibilidad y la comparacion entre corpus.
 
-Es relevante ahora por su enfoque practico de umbrales ajustados y su integracion sencilla en pipelines de transformers, ademas de estar disponible para text-embeddings-inference y endpoints compatibles. Su alcance es limitado: solo ingles, licencia CC BY 4.0 y un rendimiento moderado (macro-F1 de validacion de 0,542), lo que lo situa como una herramienta de analisis emocional mas que como un sistema de alta precision.
+Es un modelo pequeno, especializado y de licencia permisiva (CC BY 4.0), pero con un rendimiento moderado (macro-F1 de validacion de 0,542) y soporte unicamente para ingles. No es un modelo generativo ni un LLM: no razona, no genera texto y no soporta tool calling. Su valor esta en la clasificacion rapida y barata de emociones en textos cortos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabecera de clasificacion multi-etiqueta |
 | Parametros totales | 278.049.800 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (maximo de XLM-RoBERTa; la model card usa truncation a 256) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float16) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | 512 tokens maximos del encoder; uso recomendado con max_length=256 |
+| Tipos de cuantizacion | pesos en float16; compatible con cuantizacion estandar de transformers (int8, etc.) |
+| Idiomas soportados | en (ingles) |
 | Licencia | CC BY 4.0 |
 | Formato de pesos | safetensors |
-| Tarea | Clasificacion de texto multietiqueta (emociones) |
 | Etiquetas | anger, disgust, fear, joy, sadness, surprise, trust, none |
-| Umbrales ajustados | anger 0.55, disgust 0.40, fear 0.70, joy 0.75, sadness 0.50, surprise 0.90, trust 0.90, none 0.10 |
-| Tamano del repo | 0.6 GB |
+| Umbrales calibrados | anger 0,55; disgust 0,40; fear 0,70; joy 0,75; sadness 0,50; surprise 0,90; trust 0,90; none 0,10 |
+| Macro-F1 de validacion | 0,542 |
+| Tamano del repositorio | 0,6 GB |
 | Libreria | transformers |
-| Modelo base | FacebookAI/xlm-roberta-base |
+| Pipeline | text-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM-RoBERTa base, un transformer encoder multilingue preentrenado con masked language modeling sobre corpus multilingues. Sobre esa base se anade una cabeza de clasificacion de secuencias con ocho salidas, una por emocion, y se ajusta con una funcion de perdida multietiqueta (sigmoide por logit, no softmax), de modo que las emociones no compiten entre si y pueden activarse varias a la vez.
+El modelo parte de FacebookAI/xlm-roberta-base, un encoder transformer multilingue preentrenado con enmascaramiento de tokens sobre 100 idiomas. Sobre esa base se anade una cabecera de clasificacion con una salida por emocion y se realiza fine-tuning supervisado sobre el corpus SSEC en su variante "not-specified", con semilla 13. La funcion de perdida es de tipo sigmoid (binary cross-entropy por etiqueta), lo que permite multi-etiqueta: un texto puede activar varias emociones simultaneamente. Los umbrales por etiqueta estan calibrados y se publican en el fichero card.json del repositorio.
 
-El ajuste fino se realizo sobre el corpus SSEC (not-specified), descrito en Schuff, Barnes, Mohme, Pado y Klinger (2017), "Annotation, Modelling and Analysis of Fine-Grained Emotions on a Stance and Sentiment Detection Corpus" (WASSA). La model card indica que el entrenamiento se ejecuto con semilla 13 y que los pesos se publican en float16. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si hubo etapas de RLHF o DPO; al tratarse de un clasificador supervisado, lo habitual seria entrenamiento supervisado directo. Los umbrales por etiqueta estan calibrados y se almacenan en el fichero card.json del repositorio.
+El corpus de entrenamiento es SSEC (Schuff, Barnes, Mohme, Pado y Klinger, 2017), un conjunto anotado con emociones finas sobre un corpus de deteccion de stance y sentimiento, disponible en formato unificado en emotionanalysis.de. No se documentan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si hubo etapas de RLHF o DPO (no aplicables en un clasificador). Tampoco se describe ninguna innovacion tecnica adicional mas alla del esquema estandar de fine-tuning con umbrales ajustados.
 
 ## Capacidades
 
-- Clasificacion de emociones multietiqueta en ingles: devuelve una probabilidad independiente por cada una de las ocho etiquetas (anger, disgust, fear, joy, sadness, surprise, trust, none).
-- Prediccion con umbrales ajustados por emocion, almacenados en card.json, que permiten modular la sensibilidad de cada clase.
-- Fallback a la emocion mas probable cuando ninguna supera su umbral, garantizando al menos una prediccion.
-- Procesamiento por lotes con padding y truncation mediante el tokenizer de XLM-RoBERTa.
-- Integracion con text-embeddings-inference y endpoints compatibles, segun los tags del repositorio.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes: es exclusivamente un clasificador.
-- Capacidad multilingue limitada al ingles pese a la base XLM-RoBERTa multilingue; el ajuste se realizo solo en ingles.
+- Clasificacion multi-etiqueta de emociones en texto en ingles: devuelve una probabilidad independiente por cada una de las ocho etiquetas.
+- Deteccion de emociones finas (anger, disgust, fear, joy, sadness, surprise, trust) mas una clase "none" para textos sin emocion clara.
+- Aplicacion de umbrales calibrados por etiqueta para decidir que emociones se predicen; si ninguna supera su umbral, se devuelve la mas probable.
+- Procesamiento por lotes (batch) con padding y truncacion a 256 tokens.
+- Integracion con el ecosistema transformers y con text-embeddings-inference / endpoints compatibles.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes.
+- Capacidad multilingue limitada: aunque el modelo base es multilingue, el fine-tuning y la evaluacion se restringen al ingles.
 
 ## Casos de uso
 
-- Monitorizacion de reputacion en redes sociales: clasificar comentarios y publicaciones en ingles para detectar emociones como anger o disgust y priorizar alertas de crisis, aprovechando la salida multietiqueta para captar matices simultaneos.
-- Analisis de opiniones de clientes: procesar resenas en ingles y agregar la distribucion de emociones (joy, trust, sadness) por producto o segmento para informes de experiencia de cliente.
-- Moderacion de comunidades: identificar mensajes con alta probabilidad de fear o anger como senal complementaria en colas de revision humana, usando los umbrales ajustados para reducir falsos positivos.
-- Investigacion en psicologia y linguistica computacional: etiquetar corpus en ingles con emociones finas siguiendo el esquema SSEC y comparar con anotaciones humanas, dado que el modelo cita explicitamente el corpus de entrenamiento.
-- Analisis de conversaciones de soporte: clasificar transcripciones de tickets en ingles para enrutar casos con emociones negativas hacia agentes especializados, integrando el modelo en un pipeline de transformers.
-- Enriquecimiento de datasets para entrenamiento: generar etiquetas emocionales preliminares sobre grandes volumenes de texto en ingles para su posterior revision, gracias al bajo coste computacional de un encoder de 278 millones de parametros.
-- Senal auxiliar en sistemas de recomendacion o personalizacion: incorporar la emocion detectada en resenas o comentarios como feature adicional en modelos de ranking.
+- Analisis de sentimiento y emociones en redes sociales: clasificar tweets o comentarios cortos en ingles para medir la distribucion de emociones (ira, alegria, miedo) y detectar picos de polaridad emocional en tiempo real.
+- Monitorizacion de reputacion de marca: procesar resenas y menciones en ingles y agregar las emociones dominantes por producto o campana, usando las probabilidades por etiqueta como senal continua.
+- Moderacion de comunidades: priorizar mensajes con alta probabilidad de anger o disgust para revision humana, reduciendo el volumen de contenido que llega a moderadores.
+- Investigacion en linguistica computacional: servir como linea base reproducible para experimentos de deteccion de emociones finas sobre SSEC, gracias a los umbrales publicados y a la semilla fija.
+- Analisis de encuestas abiertas: clasificar respuestas de texto libre en ingles por emocion para complementar metricas cuantitativas de satisfaccion.
+- Enrutamiento en atencion al cliente: etiquetar tickets entrantes en ingles por emocion y derivar los casos con fear o anger a agentes especializados o a colas prioritarias.
+- Etiquetado previo en pipelines de datos: preanotar grandes volumenes de texto en ingles antes de una revision humana, aprovechando el bajo coste computacional del modelo (278 M de parametros).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Macro-F1 de validacion | 0,542 |
+| Metrica | Valor | Notas |
+|---|---|---|
+| Macro-F1 (validacion) | 0,542 | Unico dato publicado en la model card |
+| MMLU, HumanEval, GSM8K | no disponible | No aplicables a un clasificador |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos similares. El unico dato de rendimiento reportado es el macro-F1 de validacion de 0,542 sobre el conjunto de validacion del corpus SSEC.
+No se han publicado resultados de benchmarks adicionales ni comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 para los pesos; en torno a 1,1 GB en float32. Con el tokenizer y buffers de activacion, un lote pequeno cabe holgadamente en 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior ejecuta el modelo sin problemas. Para lotes grandes o alto throughput, una A100 o H100 aportan margen pero no son necesarias.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM; tambien puede ejecutarse en CPU para volumenes moderados.
-- Opciones de despliegue: transformers (AutoModelForSequenceClassification), text-embeddings-inference, endpoints compatibles, y en general servidores de inferencia para modelos de transformers. No se documentan pesos GGUF ni soporte nativo de llama.cpp u Ollama en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo (encoder de 278 millones de parametros) se espera una latencia de milisegundos por lote en GPU, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 (pesos) mas overhead de activaciones; en la practica cabe en cualquier GPU con 2 GB o mas.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU para lotes pequenos; A100/H100 solo tienen sentido para alto throughput en batch.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM, y en CPU con latencia aceptable para textos cortos.
+- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference, endpoints compatibles de Hugging Face; tambien es posible exportar a ONNX o cuantizar a int8 para CPU.
+- Latencia y throughput: no se publican cifras; por el tamano del modelo se espera un throughput alto en batch sobre GPU y latencia de decenas de milisegundos por texto en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos alternativos comparables (por ejemplo, otros clasificadores de emociones basados en RoBERTa o DeBERTa), por lo que no es posible establecer una comparativa cuantitativa rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Rendimiento reportado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EmotionHub xlmr-base ssec-not-specified | 278 M | 512 tokens | CC BY 4.0 | en | Macro-F1 0,542 (validacion) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| EmotionHub XLM-R Base SSEC (este modelo) | 278 M | 512 (uso 256) | Clasificacion multi-etiqueta de emociones | CC BY 4.0 | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278 M | 512 | Modelo base (no clasificador) | MIT | Hugging Face |
+| roberta-base (fine-tune de emociones, generico) | 125 M | 512 | Clasificacion de emociones | MIT (base) | Hugging Face |
+
+No se dispone en la informacion proporcionada de resultados comparativos de rendimiento frente a estos u otros clasificadores de emociones; la comparacion se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Rendimiento moderado: un macro-F1 de validacion de 0,542 indica precision limitada, especialmente en emociones minoritarias o ambiguas; no es adecuado como unico criterio en decisiones sensibles.
-- Solo ingles: aunque la base XLM-RoBERTa es multilingue, el ajuste se realizo exclusivamente en ingles, por lo que el rendimiento en otros idiomas no esta garantizado.
-- Sesgos: al entrenarse sobre un corpus especifico (SSEC), puede heredar sesgos de dominio, genero, registro o tematica del dataset original; no se documentan analisis de sesgo en la informacion disponible.
-- Riesgo de alucinacion: al ser un clasificador, no genera texto, pero puede producir etiquetas erroneas con alta confianza en textos fuera de dominio o ironicos.
-- Umbrales especificos: los umbrales ajustados (por ejemplo, surprise y trust a 0,90) estan calibrados para el corpus de validacion y pueden no transferirse bien a otros dominios; conviene recalibrarlos.
+- Rendimiento moderado: macro-F1 de validacion de 0,542, lo que implica una tasa de error considerable en etiquetas minoritarias.
+- Solo ingles: aunque el modelo base es multilingue, el fine-tuning y la evaluacion se restringen al ingles; el uso en otros idiomas no esta validado.
+- Riesgo de falsos negativos y positivos por los umbrales calibrados: etiquetas con umbral alto (surprise y trust en 0,90) se predicen con poca frecuencia.
+- Posible sesgo heredado del corpus SSEC y del modelo base XLM-R, incluyendo sesgos de dominio y de anotacion; no se documentan analisis de sesgo en la model card.
+- No es un modelo generativo: no debe usarse para generar texto, razonar ni responder preguntas; su unica salida son probabilidades por emocion.
 - Restricciones de licencia: CC BY 4.0 permite uso comercial con atribucion; ademas, la model card pide citar los papers de los corpus de entrenamiento.
-- Contexto limitado: el maximo de XLM-RoBERTa es de 512 tokens y la model card usa truncation a 256, por lo que textos largos pierden informacion.
-- Madurez: el repositorio tiene muy pocas descargas y likes, y la fecha de creacion es reciente; no hay evidencia de uso en produccion ni de validacion externa.
+- Caveat de produccion: conviene validar los umbrales sobre el dominio objetivo, ya que estan calibrados sobre el conjunto de validacion de SSEC y pueden no transferir a otros textos.
+- El nombre "not-specified" en el identificador indica una variante del corpus SSEC sin especificar; conviene revisar la documentacion del dataset antes de comparar resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-ssec-not-specified
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Proyecto emotionanalysis.de: https://www.emotionanalysis.de/
-- Paper del corpus SSEC: Schuff, Barnes, Mohme, Pado, Klinger (2017), "Annotation, Modelling and Analysis of Fine-Grained Emotions on a Stance and Sentiment Detection Corpus", WASSA (referencia citada en la model card; no se proporciona URL directa en la informacion disponible).
+- Paper del corpus SSEC: https://aclanthology.org/W17-5203/
+- Datasets de emotionanalysis.de: https://www.emotionanalysis.de/datasets/#ssec@not-specified
+- Portal del proyecto: https://www.emotionanalysis.de/

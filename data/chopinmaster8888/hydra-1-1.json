@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ChopinMaster8888/Hydra-1.1",
+  "slug": "chopinmaster8888-hydra-1-1",
+  "author": "ChopinMaster8888",
+  "url": "https://huggingface.co/ChopinMaster8888/Hydra-1.1",
+  "created_at": "2026-12-10T06:52:26.000Z",
+  "updated_at": "2026-12-10T06:57:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 361824960,
+  "parameters_human": "361.8M",
+  "storage_bytes": 1447332440,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

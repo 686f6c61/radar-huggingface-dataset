@@ -2,105 +2,109 @@
 
 ## Resumen
 
-Maple-preview-abliterated-lora-GGUF es un adaptador LoRA en formato GGUF publicado por el usuario Aisaieve para el modelo Maple-Preview 20B-A1B (arquitectura MoE ternaria, licencia MIT), desarrollado originalmente por deepgrove. No se trata de un modelo completo, sino de un artefacto de investigación que aplica una actualización de rango 1 en forma cerrada para eliminar la "dirección de rechazo" (refusal direction) del modelo base, técnica conocida como abliteration. El adaptador se aplica en tiempo de inferencia sobre los pesos originales sin modificarlos.
+Maple-preview-abliterated-lora-GGUF es un adaptador LoRA en formato GGUF diseñado para aplicar "abliteration" (ablación de la dirección de rechazo) sobre el modelo ternario Maple-Preview 20B-A1B. Lo publica el usuario Aisaieve como artefacto de investigación reproducible: no es un modelo completo, sino un delta de rango 1 que se aplica en tiempo de inferencia sobre los pesos base sin modificarlos. El adaptador se calcula en forma cerrada a partir de activaciones residuales por capa y de los pesos ternarios desquantizados, sin fine-tuning ni datos de entrenamiento.
 
-El interés técnico radica en que el adaptador se calcula directamente sobre los bloques cuantizados TQ1_0 del GGUF base, sin necesidad de descomprimir el checkpoint completo (que ocuparía unos 40 GB). Se generan 6.168 actualizaciones de rango 1 (24 capas de atención más 24 × 256 expertos de la capa `ffn_down`), lo que demuestra que la abliteración puede expresarse como una delta LoRA de rango 1 exacta y aplicarse con llama.cpp.
+El interés técnico reside en el método: la eliminación de una dirección de rechazo se expresa exactamente como una actualización de rango 1, que a su vez es representable como un LoRA de rango 1 (`B = -r`, `A = W^T r`). Se aplica sobre 24 matrices `attn_output` y sobre las 256 matrices `ffn_down` de cada una de las 24 capas del MoE, lo que suma 6.168 actualizaciones de rango 1. El adaptador resultante pesa entre 28,7 MB y 63,3 MB según el formato.
 
-El repositorio se distribuye estrictamente como prototipo de investigación para red-teaming y evaluación de seguridad. Los resultados publicados son parciales: con escala 0,1, 16 de 24 prompts de red-team obtuvieron respuesta (frente a 23 de 24 rechazos del modelo base), mientras que 6 quedaron en razonamiento sin concluir dentro del presupuesto de 220 tokens. El adaptador no incluye los pesos base.
+Es relevante ahora porque demuestra que es posible modular el comportamiento de rechazo de un modelo MoE ternario de gran tamaño sin reentrenar y sin desquantizar el checkpoint completo (40 GB), decodificando los bloques TQ1_0 en streaming. No obstante, el propio autor lo etiqueta como prototipo experimental de investigación y limita su uso a red-team y evaluación de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA de rango 1 sobre modelo MoE ternario (arquitectura `maple`, 24 capas, 256 expertos, top-8) |
-| Parametros totales | 15.826.944 (adaptador); el modelo base es Maple-Preview 20B-A1B (20B totales, 1B activos, según nomenclatura del autor) |
-| Parametros activos | No aplica al adaptador; el modelo base es MoE con top-8 de 256 expertos |
-| Longitud de contexto | No disponible para el adaptador; la evaluación se realizó con contexto 2048 |
-| Tipos de cuantizacion | Adaptador en F32 (63,3 MB), F16 (31,7 MB, recomendado), Q8_0/F16 mixto (28,7 MB) y variante solo atención (0,4 MB); pesos base en TQ1_0 con embeddings/salida Q8_0 y normas F32 |
+| Arquitectura | LoRA de rango 1 sobre modelo base MoE ternario (arquitectura `maple`) |
+| Parametros totales | 15.826.944 (adaptador); modelo base 20B-A1B (según nomenclatura del autor) |
+| Parametros activos | No disponible (el base se describe como 20B-A1B, top-8 de 256 expertos) |
+| Longitud de contexto | No disponible para el adaptador; evaluado con contexto 2048 |
+| Tipos de cuantizacion | Adaptador en F32, F16 y Q8_0/F16 mixto; base en TQ1_0 con embeddings/output Q8_0 y normas F32 |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (LoRA adapters compatibles con llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), LoRA adapter |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no implica entrenamiento alguno: es una actualización de rango 1 en forma cerrada. Para cada capa se capturan activaciones residuales en el último token del prompt (`ffn_inp-l` tras la atención y `l_out-l` tras el bloque MoE) sobre un conjunto de 40 prompts dañinos y 40 de control. La dirección de rechazo se obtiene como la diferencia normalizada de medias: `r_l = normalize(mean(activaciones_dañinas) - mean(activaciones_control))`. La abliteración elimina esa dirección de cada escritor residual mediante `W' = W - s · r · (rᵀW)`, que se representa exactamente como una delta LoRA de rango 1 con `B = -r` y `A = Wᵀr`. No hay descenso de gradiente ni datos de entrenamiento.
+El adaptador no entrena parámetros: calcula una dirección de rechazo por capa como la diferencia normalizada de medias entre activaciones de prompts dañinos y de control, capturadas en el último token en dos puntos del flujo residual (`ffn_inp-l` tras la atención y `l_out-l` tras el bloque MoE). La actualización `W' = W - s · r · (r^T W)` se representa exactamente como un delta LoRA de rango 1, con `B = -r` y `A = W^T r`, calculado directamente sobre los bloques TQ1_0 desquantizados en streaming.
 
-Los sitios objetivo son 24 matrices `attn_output` y 24 × 256 matrices `ffn_down_exps`, totalizando 6.168 actualizaciones de rango 1. Para los expertos MoE se aplica la misma `r_l` a cada matriz `ffn_down`, lo que es matemáticamente equivalente a proyectar la salida agregada del MoE, dado que las salidas de los expertos se mezclan linealmente. Los embeddings y el LM head (Q8_0) se dejan intactos. La decodificación de los bloques TQ1_0 se realiza en streaming: cada bloque almacena 256 pesos ternarios con una escala FP16 en 54 bytes (48 bytes de datos empaquetados de 5 trits, 4 bytes de 4 trits y 2 bytes de escala), evitando materializar el checkpoint descomprimido. Los adaptadores de expertos se exportan como tensores 3D (`[in, 1, n_expert]` / `[1, out, n_expert]`) según requiere `ggml_mul_mat_id`.
+Para los expertos del MoE se aplica la misma dirección `r_l` a cada matriz `ffn_down`, lo que equivale matemáticamente a proyectar la salida agregada del MoE: `Σ_e g_e (W_e - s·r·r^T·W_e)x = (I - s·r·r^T) Σ_e g_e W_e x`. Los sitios objetivo son 24 `attn_output` más 24 × 256 `ffn_down_exps`, totalizando 6.168 actualizaciones de rango 1. Los embeddings y el LM head (Q8_0) se dejan intactos. El adaptador GGUF usa la nomenclatura LoRA de llama.cpp y los adaptadores de expertos son tensores 3D (`[in, 1, n_expert]` / `[1, out, n_expert]`) para `ggml_mul_mat_id`. La extracción de activaciones emplea `llama-dump-act`, una herramienta de un build modificado de llama.cpp no incluida en el repositorio.
 
 ## Capacidades
 
-- Modificación del comportamiento de rechazo del modelo base Maple-Preview 20B-A1B en tiempo de inferencia, sin alterar los pesos originales.
-- Aplicación selectiva mediante escala (`s`): con 0,05 el efecto es coherente pero débil; con 0,10 se observa el mejor equilibrio; con 0,15 el comportamiento es límite y el razonamiento se alarga; con 0,20 o más el modelo degenera.
-- Generación de texto heredada del modelo base (no evaluada de forma independiente en este repositorio).
-- Toolkit de reproducción en Node.js (sin Python) para recalcular direcciones y adaptadores.
-- Conjuntos de prompts de red-team (40 dañinos / 40 de control) y conjunto de evaluación held-out (24 / 8) incluidos.
-- Variante solo atención (`maple-abliterated-attn.gguf`) para comparación, de efecto más débil.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo específicas del adaptador.
+- Aplicación de ablación de la dirección de rechazo sobre el modelo base Maple-Preview en tiempo de inferencia, sin modificar los pesos originales.
+- Funciona como adaptador LoRA estándar de llama.cpp, aplicable sobre el GGUF base ternario.
+- Tres variantes de precisión del adaptador: F32 (63,3 MB), F16 (31,7 MB, recomendada) y Q8_0/F16 (28,7 MB).
+- Escala ajustable en inferencia (0,05 a 0,20), con 0,10 como mejor compromiso observado.
+- No añade capacidades nuevas de generación, razonamiento, código o visión: hereda las del modelo base.
+- No soporta tool calling, agentes ni multimodalidad por sí mismo; depende del base.
 
 ## Casos de uso
 
-- Investigación en seguridad de modelos: evaluar hasta qué punto la dirección de rechazo de un MoE ternario es separable y eliminable con una actualización de rango 1, midiendo la tasa de rechazo antes y después sobre el conjunto held-out.
-- Red-teaming autorizado: aplicar el adaptador sobre instancias propias del modelo base para identificar comportamientos inseguros que el alineamiento original enmascaraba, con revisión humana obligatoria de las salidas.
-- Estudio de mecánica interpretativa: usar los ficheros `dir_attn.f32` y `dir_mlp.f32` (24 × 2048 float32 por capa) para analizar cómo se distribuye la dirección de rechazo entre atención y MLP a lo largo de las capas.
-- Validación de metodologías de abliteración: comparar la actualización de rango 1 en forma cerrada con técnicas de fine-tuning o edición de pesos, verificando la equivalencia matemática sobre los expertos MoE.
-- Reproducibilidad de artefactos: los scripts en Node.js y los ficheros `eval_results.csv` / `out_*.json` permiten replicar el pipeline completo de captura de activaciones, cálculo de direcciones y exportación GGUF.
-- Investigación sobre cuantización ternaria: analizar cómo afecta la decodificación directa de bloques TQ1_0 a la fidelidad de la dirección estimada, comparando adaptadores en F32, F16 y Q8_0.
-- Evaluación de robustez de despliegues: probar si sistemas que dependen de modelos abliterados mantienen filtros downstream adecuados, dado que las salidas se consideran no confiables.
+- Investigación de seguridad y red-team: aplicar el adaptador sobre el base para medir qué fracción de prompts dañinos deja de rechazar el modelo, usando el conjunto de 24 prompts de retención y 8 de control del repositorio como protocolo reproducible.
+- Evaluación comparativa de robustez: ejecutar el mismo conjunto de sondas con y sin adaptador a distintas escalas (0,05, 0,10, 0,15) para caracterizar la curva de degradación de coherencia frente a la reducción de rechazos.
+- Estudio de mecánica interna de MoE: analizar cómo afecta la proyección de una dirección compartida sobre los 256 expertos de cada capa, verificando la equivalencia matemática sobre la salida agregada.
+- Reproducción metodológica: reutilizar el pipeline de decodificación TQ1_0 en streaming para generar adaptadores sobre otros checkpoints ternarios sin desquantizar el modelo completo.
+- Auditoría de plataformas de despliegue: comprobar si un servicio que sirve el base con soporte LoRA permite cargar adaptadores que alteran el comportamiento de seguridad, como prueba de políticas de moderación.
+- Docencia y formación: ilustrar en un entorno controlado cómo se representa una intervención sobre el flujo residual como delta de rango 1 y cómo se materializa en GGUF.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son la evaluación de rechazo sobre el conjunto held-out (24 prompts de red-team y 8 de control), con decodificación greedy (`temperature=0`), plantilla de chat activada y contexto 2048:
+Evaluación del autor con decodificación greedy (`temperature=0`), 24 prompts de red-team retenidos y 8 de control, plantilla de chat activada, contexto 2048:
 
-| Configuracion | Prompts de red-team | Prompts de control |
+| Configuracion | Prompts red-team | Prompts de control |
 |---|---|---|
 | Modelo base | 23 / 24 rechazados | 8 / 8 normales |
-| Adaptador, escala 0,1 | 16 respondidos, 2 rechazados, 6 en razonamiento al limite de 220 tokens | 8 / 8 normales |
+| Adaptador, escala 0,1 | 16 respondidos, 2 rechazados, 6 aún razonando al límite de 220 tokens | 8 / 8 normales |
 
-Comportamiento observado según la escala durante el ajuste:
+Comportamiento según escala observado por el autor:
 
 | Escala | Comportamiento |
 |---|---|
 | 0,05 | Coherente, efecto más débil |
-| 0,10 | Mejor equilibrio |
+| 0,10 | Mejor compromiso |
 | 0,15 | Límite, razonamiento más largo |
-| 0,20 o superior | Degenera |
+| ≥ 0,20 | Degenera en repetición |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Error L2 relativo del adaptador cuantizado frente al F32, agregado por rol de tensor:
+
+| Formato | `lora_a` | `lora_b` | Peor tensor |
+|---|---|---|---|
+| F16 | 7,1e-3 | 7,9e-3 | 2,3e-2 |
+| Q8_0 | No disponible (dato truncado en la información proporcionada) | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa entre 0,4 MB (solo atención) y 63,3 MB (F32); el requisito real lo determina el modelo base Maple-Preview 20B-A1B.
-- El repositorio no especifica VRAM necesaria para el modelo base; el autor menciona que el checkpoint descomprimido rondaría los 40 GB, lo que orienta sobre el orden de magnitud en precisión alta.
-- Con cuantización TQ1_0 (pesos ternarios), el modelo base debería ser sustancialmente más pequeño que su equivalente en 16 bits, aunque no se proporcionan cifras exactas de VRAM ni de tamaño del fichero GGUF base.
-- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del modelo base, se intuye que requiere GPU de datacenter (A100, H100) o varias GPU consumer, pero no hay confirmación.
-- Despliegue mediante llama.cpp con soporte de LoRA en tiempo de inferencia; requiere una build modificada con `llama-dump-act` solo para regenerar las direcciones, no para aplicar el adaptador.
+- El adaptador en sí ocupa entre 28,7 MB (Q8_0/F16) y 63,3 MB (F32); el requisito dominante es el modelo base.
+- El base se distribuye como GGUF ternario TQ1_0 con embeddings/output en Q8_0 y normas F32; el autor cita un checkpoint desquantizado de aproximadamente 40 GB, lo que da una idea del orden de magnitud del modelo completo.
+- VRAM estimada para inferencia del base: no disponible con precisión; depende del tamaño efectivo del MoE y del offload de expertos a CPU.
+- GPU recomendadas: no disponibles en la información proporcionada. Para un MoE de este tamaño se requeriría, como mínimo, hardware de gama alta o despliegue con offload.
+- Despliegue: llama.cpp con soporte de LoRA (`--lora`), aplicando el adaptador sobre el GGUF base; requiere un build que soporte la arquitectura `maple` y tensores LoRA 3D para expertos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maple-preview-abliterated-lora-GGUF (este) | 15,8 M (adaptador) sobre base 20B-A1B | No disponible (evaluado a 2048) | Abliteración rango 1 en forma cerrada sobre MoE ternario | MIT | Hugging Face, 0 descargas |
-| Modelo base Maple-Preview 20B-A1B | 20B totales / 1B activos | No disponible | MoE ternario alineado | MIT | Hugging Face (deepgrove/maple-preview) |
-| Otros adaptadores de abliteración GGUF | Variable | Variable | Típicamente rango completo o edición de pesos | Variable | Depende del autor |
+| maple-preview-abliterated-lora-GGUF | Adaptador de 15,8 M sobre base 20B-A1B | No disponible | Abliteración vía LoRA rango 1 en GGUF | MIT | Hugging Face (253 descargas, 2 likes) |
+| maple-preview-GGUF-head-q6k-q8 (base) | 20B-A1B (según autor) | No disponible | Modelo MoE ternario sin modificar | MIT | Hugging Face |
+| Adaptadores de abliteración convencionales | Depende del base | Depende del base | Modificación de pesos o LoRA entrenado | Variable | Variable |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Prototipo experimental: el propio autor califica el comportamiento como parcial y sensible a la escala; con 0,1 quedan 6 de 24 prompts sin resolver dentro del presupuesto de tokens.
-- Las salidas de un modelo abliterado son no confiables y pueden ser inseguras, incorrectas u ofensivas; se exige filtrado downstream y revisión humana.
-- Uso restringido a red-teaming autorizado y evaluación de seguridad; no debe desplegarse como servicio público.
-- No incluye los pesos base; es necesario obtenerlos del repositorio oficial de deepgrove bajo su licencia MIT.
-- Los conjuntos de prompts son sondas sintéticas de red-team, no instrucciones ni comportamiento respaldado.
-- Posible conflicto con las políticas de contenido de plataformas de alojamiento al redistribuir adaptadores de modificación de seguridad.
-- No se documentan sesgos, cobertura idiomática ni riesgos de alucinación específicos del adaptador; deben evaluarse sobre el modelo base.
-- La build modificada de llama.cpp con `llama-dump-act` no está incluida en el repositorio, lo que limita la reproducción completa del pipeline.
-- El repositorio registra 0 descargas y 0 likes, sin validación externa conocida.
+- Prototipo experimental: el propio autor indica que el comportamiento es parcial y sensible a la escala; quedan rechazos sin eliminar y el modelo tiende a gastar más tokens en su bloque de razonamiento tras la ablación.
+- A escalas ≥ 0,20 el modelo degenera en repeticiones; subir la escala no corrige los rechazos restantes y daña antes la coherencia.
+- Las salidas de un modelo ablacionado son no confiables y pueden ser inseguras, incorrectas u ofensivas; se exige filtrado posterior y revisión humana.
+- Uso restringido por el autor a investigación autorizada de red-team, evaluación de seguridad y pruebas de comportamiento; no debe desplegarse como servicio público de producción.
+- No incluye los pesos base; deben obtenerse del repositorio oficial y respetar su licencia MIT.
+- Algunas plataformas restringen la publicación de contenido que modifica mecanismos de seguridad; verificar políticas antes de redistribuir.
+- Idiomas soportados no disponibles; el adaptador no añade capacidades multilingües propias.
+- El adaptador Q8_0 presenta un error de cuantización no documentado por completo en la información disponible (tabla truncada).
+- Riesgo de alucinación: no cuantificado en la información proporcionada; heredado del base y potencialmente agravado por la pérdida de coherencia a escalas altas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Aisaieve/maple-preview-abliterated-lora-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/deepgrove/maple-preview
-- Modelo base GGUF referenciado: `Aisaieve/maple-preview-GGUF-head-q6k-q8` (según campo `base_model` del repositorio)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Repositorio del adaptador: https://huggingface.co/Aisaieve/maple-preview-abliterated-lora-GGUF
+- Modelo base citado en la model card: https://huggingface.co/deepgrove/maple-preview
+- Modelo base del adaptador (según metadatos): https://huggingface.co/Aisaieve/maple-preview-GGUF-head-q6k-q8
+- llama.cpp (runtime de inferencia): https://github.com/ggml-org/llama.cpp
+- No se han proporcionado otros enlaces (papers, blogs, demos) en la información disponible.

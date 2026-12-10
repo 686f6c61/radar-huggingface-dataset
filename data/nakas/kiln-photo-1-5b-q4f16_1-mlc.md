@@ -1,107 +1,91 @@
 # nakas/kiln-photo-1.5b-q4f16_1-MLC
 
-# Kiln Photo 1.5B (q4f16_1, MLC/WebLLM)
-
 ## Resumen
 
-Kiln Photo 1.5B es un ajuste fino mediante LoRA de Qwen2.5-1.5B-Instruct publicado por el usuario nakas. No es un asistente de proposito general: es el modelo que gobierna el panel de inteligencia artificial de Kiln Photo, un editor de fotografia gratuito que se ejecuta integramente en el navegador mediante WebLLM. El modelo no genera imagenes ni las procesa directamente; lo que hace es manipular el documento abierto llamando a las herramientas del editor y devolviendo despues una unica frase que describe el cambio aplicado.
+Kiln Photo 1.5B es un ajuste fino LoRA de Qwen2.5-1.5B-Instruct desarrollado por el usuario nakas para actuar como motor del panel de inteligencia artificial de Kiln Photo, un editor de fotografia gratuito que funciona integramente en el navegador. El modelo no es un asistente general: su unica funcion es interpretar ordenes en lenguaje natural y traducirlas en llamadas a las herramientas del editor (`get_document`, `find_commands`, `run_commands`, `undo`) mediante un protocolo de texto con JSON delimitado, para despues responder con una sola frase describiendo el cambio aplicado.
 
-El artefacto publicado esta compilado y cuantizado en formato MLC `q4f16_1`, con el mismo layout que `mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, de modo que funciona con la libreria precompilada de WebLLM. El repositorio ocupa 0,7 GB y se distribuye bajo licencia Apache 2.0. Al tratarse de un modelo de 1.500 millones de parametros cuantizado a 4 bits, su interes practico esta en el despliegue local sin servidor y en el patron de entrenamiento: 1.494 conversaciones de edicion generadas ejecutando planes sobre el editor real y filtradas por una comprobacion automatica.
+La relevancia de esta publicacion es practica: demuestra que un modelo de 1.500 millones de parametros, cuantizado a 4 bits y ejecutado en WebGPU a traves de WebLLM, puede sustituir a un modelo mayor en una tarea vertical concreta cuando se dispone de datos de entrenamiento generados a partir del propio entorno de ejecucion. El autor reporta un 82 % de exito en una evaluacion retenida de 84 formulaciones no vistas, frente al 4 % del modelo base sin ajustar con el prompt completo del editor.
 
-En la evaluacion interna sobre 84 formulaciones no vistas, los pesos ajustados alcanzan un 82 % de exito medido sobre el documento resultante, frente al 4 % del modelo base sin ajustar con el prompt completo del editor. Es, por tanto, un caso claro de especializacion estrecha con ganancia enorme frente al punto de partida y utilidad practicamente nula fuera de ese dominio.
+El artefacto publicado es unicamente la version compilada en formato MLC `q4f16_1`, con el mismo layout que `mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC`, lo que permite reutilizar la libreria de modelo precompilada de WebLLM `Qwen2-1.5B-Instruct-q4f16_1_cs1k-webgpu.wasm`. No se publican pesos en safetensors ni el adaptador LoRA por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con ajuste fino LoRA; artefacto compilado para MLC/WebLLM |
-| Parametros totales | 1.500 millones (1,5B), heredados de Qwen2.5-1.5B-Instruct |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-1.5B-Instruct declara 32.768 tokens |
-| Tipos de cuantizacion | `q4f16_1` (pesos int4 con cuantizacion por grupos, activaciones float16) |
-| Idiomas soportados | no disponible (la model card no los documenta; el modelo base Qwen2.5 es multilingue) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct), compilada con MLC LLM |
+| Parametros totales | 1.500 millones (aproximado, segun el modelo base Qwen2.5-1.5B-Instruct) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la libreria WebLLM referenciada usa ventana de 1k, `cs1k`) |
+| Tipos de cuantizacion | q4f16_1 (pesos a 4 bits, activaciones en float16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | artefacto MLC compilado para WebGPU (libreria `.wasm` mas shards de parametros); no se publican safetensors ni GGUF |
-| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
-| Metodo de adaptacion | LoRA (el autor publica el artefacto compilado, no el adaptador en safetensors) |
-| Protocolo de herramientas | JSON delimitado por bloques de codigo (fenced JSON) sobre texto |
-| Tamano del repositorio | 0,7 GB |
-| Descargas / likes | 0 / 0 en la fecha de consulta |
-| Creado / actualizado | 2026-10-10 / 2026-10-10 (segun metadatos de Hugging Face) |
+| Formato de pesos | MLC compilado (artefacto para WebLLM/WebGPU); no se incluyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion causal, sobre el que se aplica un ajuste fino LoRA. No se documentan en la model card ni el rango del adaptador, ni los hiperparametros, ni el numero de tokens de entrenamiento. El resultado se compila y cuantiza en MLC con el esquema `q4f16_1`, cuyo layout coincide con el del modelo base cuantizado oficial, lo que permite reutilizar la libreria precompilada de WebLLM `Qwen2-1.5B-Instruct-q4f16_1_cs1k-webgpu.wasm` sin recompilar.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso con atencion por grupos de consultas (GQA) y RoPE, y se ajusta mediante LoRA sobre esa base. El autor no detalla hiperparametros del ajuste (rango, alpha, epochs) ni la composicion exacta de tokens; lo que si especifica es el proceso de construccion del dataset: 1.494 conversaciones de edicion generadas reejecutando planes guionizados contra el editor real y conservando unicamente aquellas cuyo documento resultante superaba una comprobacion automatica. La cobertura incluye 46 tareas escritas a mano mas todos los filtros y ajustes del registro de comandos del editor.
 
-Los datos de entrenamiento son 1.494 conversaciones de edicion generadas de forma semi-automatica: se reprodujeron planes escritos a mano sobre el editor real y se conservaron unicamente aquellas conversaciones cuyo resultado paso una comprobacion automatica. El conjunto cubre 46 tareas escritas a mano y todos los filtros y ajustes del registro de comandos del editor. No se menciona RLHF ni DPO. La innovacion destacable no esta en la arquitectura, sino en el protocolo de interaccion: el modelo opera el documento a traves de cuatro herramientas (`get_document`, `find_commands`, `run_commands`, `undo`) y cierra la conversacion con una unica frase descriptiva del cambio.
+La innovacion tecnica no esta en la arquitectura sino en el pipeline de datos y en el protocolo de interaccion: el modelo emite llamadas a herramientas como JSON delimitado en texto plano, un formato que WebLLM puede parsear sin necesidad de un servidor intermedio. El artefacto se compila con MLC LLM al formato `q4f16_1`, lo que permite ejecutarlo en el navegador mediante WebGPU con la libreria precompilada de WebLLM para Qwen2.5-1.5B.
 
 ## Capacidades
 
-- Generacion de llamadas a herramientas en formato JSON delimitado, con las cuatro funciones del panel de Kiln Photo.
-- Edicion de un documento de imagen a traves de comandos: aplicacion de filtros y ajustes registrados en el editor.
-- Consulta del estado del documento antes de actuar (`get_document`) y busqueda de comandos disponibles (`find_commands`).
-- Reversion de cambios (`undo`) como parte del flujo de agente.
-- Razonamiento de varios pasos dentro de una misma sesion de edicion, encadenando consulta, busqueda y ejecucion.
-- Generacion de una respuesta final de una frase que resume la accion realizada.
-- Tool calling basado en texto (no en APIs nativas de function calling del runtime).
-- Capacidades multilingues: no disponibles como dato; la model card no documenta idiomas.
-- Vision, audio y modo de razonamiento explicito: no disponibles.
+- Generacion de llamadas a herramientas del editor de fotos mediante un protocolo de JSON delimitado en texto.
+- Interpretacion de ordenes de edicion en lenguaje natural y traduccion a secuencias de comandos del registro del editor.
+- Consulta del estado del documento (`get_document`) y busqueda de comandos disponibles (`find_commands`).
+- Ejecucion y deshacer de comandos (`run_commands`, `undo`).
+- Respuesta final de una sola frase resumiendo el cambio aplicado.
+- Ejecucion integra en el navegador mediante WebLLM y WebGPU, sin backend.
+- No dispone de capacidades generales de asistente, vision, audio ni razonamiento multidisciplinar mas alla de las heredadas del modelo base, que el ajuste no preserva de forma fiable.
 
 ## Casos de uso
 
-- Panel de edicion asistida en el navegador: es el caso para el que fue entrenado; el modelo recibe la peticion del usuario, consulta el documento, localiza los comandos adecuados y los ejecuta, todo dentro de la pestana del navegador con WebGPU.
-- Edicion con privacidad por diseno: al ejecutarse en el cliente mediante WebLLM, la imagen y las instrucciones no salen del dispositivo, lo que encaja en flujos con requisitos de confidencialidad o sin conectividad estable.
-- Edicion sin coste de inferencia en servidor: el artefacto de 0,7 GB elimina la necesidad de GPU en backend para una funcion de asistente conversacional sobre el editor.
-- Aplicaciones web offline-first: una PWA de retoque fotografico puede ofrecer el asistente sin conexion tras la primera descarga de los pesos.
-- Integracion en editores de imagen basados en navegador que repliquen el mismo protocolo de herramientas; requiere adaptar el registro de comandos y, previsiblemente, reentrenar el adaptador.
-- Automatizacion de tareas de retoque repetitivas dictadas en lenguaje natural, como aplicar una secuencia de ajustes a un lote de documentos abiertos en la misma sesion del editor.
-- Banco de pruebas metodologico: sirve como plantilla para evaluar ajustes finos LoRA en dominios estrechos con verificacion automatica del resultado, dado que el autor documenta el volumen de datos y el protocolo de evaluacion.
-- Despliegue en equipos modestos: al caber en el presupuesto de memoria de GPUs integradas y moviles compatibles con WebGPU, permite demos y prototipos de agentes de herramientas sin infraestructura dedicada.
+- Edicion fotografica asistida en el navegador: el modelo recibe la orden del usuario, consulta el documento activo y emite la secuencia de comandos adecuada; su ventana reducida y su tamano de 1,5B permiten ejecutarlo en el propio dispositivo sin enviar imagenes a un servidor.
+- Procesamiento por lotes de ajustes repetitivos: al estar especializado en el registro de comandos del editor, puede aplicar cadenas de filtros y ajustes identicas sobre multiples documentos dentro de la misma sesion de navegador.
+- Despliegue sin infraestructura: al compilarse a MLC `q4f16_1` y ejecutarse con WebLLM, se integra en aplicaciones web estaticas sin GPU en servidor ni costes de inferencia por peticion.
+- Demostraciones y prototipos de agentes con herramientas: sirve como ejemplo reproducible de ajuste fino de un modelo pequeno sobre un conjunto de herramientas cerrado y verificable.
+- Asistencia guiada en interfaces de edicion: el modelo puede actuar como capa de traduccion entre la intencion del usuario y la API interna del editor, reduciendo la necesidad de menus complejos.
+- Evaluacion de pipelines de datos sinteticos: el par (dataset generado por reejecucion, comprobacion automatica) es reutilizable como plantilla para especializar modelos en otros dominios con herramientas acotadas.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Kiln Photo 1.5B | Qwen2.5-1.5B-Instruct sin ajustar (con el prompt completo del editor) |
+| Evaluacion | Kiln Photo 1.5B (q4f16_1) | Qwen2.5-1.5B-Instruct sin ajustar |
 |---|---|---|
-| Tareas de edicion retenidas: 84 formulaciones no vistas, puntuadas sobre el documento resultante | 82 % | 4 % |
+| Evaluacion retenida del autor: 84 formulaciones no vistas, puntuadas sobre el documento resultante | 82 % | 4 % |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica documentada es la evaluacion interna de la model card, realizada sobre 84 formulaciones no vistas y medida por el estado final del documento, no por similitud de texto.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica metrica reportada es la evaluacion propia del autor, que mide exito funcional sobre el documento editado y no calidad linguistica general.
 
 ## Requisitos de hardware
 
-- El repositorio de pesos ocupa 0,7 GB; la VRAM necesaria para pesos, cache KV y buffers de WebGPU se estima en torno a 1-2 GB, aunque no hay cifras oficiales publicadas (estimacion a partir del tamano del artefacto, no confirmada por el autor).
-- Cabe en GPU de consumo: cualquier GPU con soporte de WebGPU y al menos 2 GB de memoria disponible, incluidas graficas integradas modernas, Apple Silicon y GPUs de movil compatibles con WebGPU.
-- El autor indica que se ejecuta con la libreria precompilada de WebLLM `Qwen2-1.5B-Instruct-q4f16_1_cs1k-webgpu.wasm`, por lo que el contexto efectivo en ese despliegue puede venir limitado por dicha libreria; ese dato no se especifica en la model card.
-- Opciones de despliegue: WebLLM (MLC-LLM sobre WebGPU) en navegador, o el runtime de MLC-LLM. El artefacto publicado no es directamente utilizable en vLLM, llama.cpp, Ollama ni TGI, ya que su formato es MLC compilado y no GGUF ni safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo ocupa 0,9 GB en formato MLC `q4f16_1`; la inferencia requiere del orden de 1 a 1,5 GB de memoria de GPU, incluyendo buffers de ejecucion.
+- GPU recomendadas: cualquier GPU con soporte WebGPU estable; en la practica, tarjetas integradas recientes, Apple Silicon y GPUs de escritorio con Chrome o Edge actualizados.
+- Cabe en GPU de consumo: si, en la mayoria de GPUs de consumo con WebGPU; el cuello de botella es el soporte del navegador, no la VRAM.
+- Opciones de despliegue: WebLLM sobre WebGPU con la libreria precompilada `Qwen2-1.5B-Instruct-q4f16_1_cs1k-webgpu.wasm`; MLC LLM para entornos nativos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Evaluacion en el protocolo de Kiln Photo |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Kiln Photo 1.5B (q4f16_1) | 1,5B | no disponible (base: 32.768 tokens) | Apache 2.0 | MLC compilado (WebGPU) | 82 % en 84 formulaciones retenidas |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Apache 2.0 | safetensors, GGUF, MLC | 4 % en el mismo protocolo, con el prompt completo del editor |
-| Llama-3.2-1B-Instruct | 1,23B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | no evaluado |
-| SmolLM2-1.7B-Instruct | 1,7B | 8.192 tokens | Apache 2.0 | safetensors, GGUF | no evaluado |
+| Kiln Photo 1.5B (q4f16_1) | 1,5B | no disponible (libreria WebLLM de 1k) | Edicion de fotos en Kiln Photo | Apache 2.0 | MLC |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (modelo base) | Asistente general | Apache 2.0 | safetensors, GGUF, MLC |
+| mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC | 1,5B | no disponible | Asistente general en navegador | Apache 2.0 | MLC |
 
-Los datos de las tres alternativas provienen de sus fichas publicas y no se han verificado en el contexto de esta ficha; la comparacion relevante es la primera fila frente a la segunda, porque ambas comparten pesos de partida y protocolo de evaluacion. No existe una comparativa publicada frente a otros asistentes de edicion fotografica, ya que Kiln Photo define un protocolo de herramientas propio.
+La comparativa directa con otros ajustes verticales de 1,5B para edicion de imagen no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito unico: el propio autor advierte que esta especializado en las herramientas y el prompt de sistema de Kiln Photo y que no es un asistente general. Fuera de ese contexto su utilidad es marginal.
-- Riesgo alto de alucinacion funcional: puede generar bloques JSON con comandos inexistentes o mal formados; el editor y su comprobacion automatica son la red de seguridad, no el modelo.
-- Evaluacion muy reducida: 84 formulaciones retenidas y un conjunto de entrenamiento de 1.494 conversaciones. El 82 % implica aproximadamente uno de cada cinco casos fallidos, sin desglose por tipo de tarea.
-- Sensibilidad al prompt: al depender de un prompt de sistema concreto y de un protocolo de texto en lugar de function calling nativo, cualquier cambio en el prompt, en el registro de comandos o en el formato puede degradar el rendimiento de forma abrupta.
-- Idiomas: no documentados. Aunque el modelo base es multilingue, no hay evidencia de que los datos de ajuste cubran castellano ni otros idiomas distintos del usado en el entrenamiento.
-- Contexto: la ventana efectiva en el despliegue WebLLM no esta documentada y puede ser inferior a la del modelo base segun la libreria precompilada utilizada.
-- Validacion social nula: cero descargas y cero likes en el momento de la consulta, sin informes de terceros ni pruebas independientes.
-- Licencia Apache 2.0 en el artefacto, lo que permite uso comercial, pero conviene revisar por separado las condiciones del editor Kiln Photo y de la libreria de WebLLM si se integra en un producto.
-- Los metadatos indican fecha de creacion y actualizacion en octubre de 2026, dato que conviene verificar antes de citar el modelo como reciente.
+- Modelo especializado: el autor indica explicitamente que no es un asistente general; su rendimiento fuera del prompt de sistema y las herramientas de Kiln Photo no esta caracterizado.
+- Riesgo de alucinacion en la generacion de JSON: si el modelo emite comandos inexistentes o mal formados, la edicion puede fallar o aplicarse parcialmente; el editor deberia validar cada llamada antes de ejecutarla.
+- Contexto limitado: la libreria WebLLM referenciada usa una ventana de 1k tokens, insuficiente para conversaciones largas o documentos con historial extenso.
+- Idiomas no declarados: la model card no especifica cobertura linguistica; el ajuste se entreno presumiblemente en el idioma de las 46 tareas escritas a mano, no documentado.
+- Evaluacion de alcance reducido: el 82 % procede de 84 formulaciones retenidas generadas por el propio autor, sin validacion externa ni conjunto de prueba independiente.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene sus propios terminos que conviene revisar.
+- Solo se publican pesos compilados en MLC; no hay adaptador LoRA ni safetensors, lo que dificulta reutilizar el ajuste fuera de WebLLM/MLC.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nakas/kiln-photo-1.5b-q4f16_1-MLC
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Editor Kiln Photo: https://editkiln.com/photo-editor/
-- WebLLM (repositorio): https://github.com/mlc-ai/web-llm
-- Libreria base cuantizada de referencia: https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC
-- Busqueda web realizada: los resultados obtenidos no guardan relacion con el modelo (corresponden a Nakastream, Philippos Nakas, el conservatorio Nakas y Kestutis Nakas) y no aportan informacion tecnica adicional.
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Kiln Photo: https://editkiln.com/photo-editor/
+- WebLLM: https://github.com/mlc-ai/web-llm
+- Libreria MLC de referencia: https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC

@@ -2,93 +2,84 @@
 
 ## Resumen
 
-Sol Lassi 600K Base es un modelo de lenguaje causal experimental desarrollado por Sol Intelligence (usuario `solintellegence` en Hugging Face). Se trata de un modelo denso decoder-only de tan solo 600.000 parametros, entrenado desde cero con el objetivo declarado de servir como banco de pruebas para experimentos de optimizacion y para la investigacion sobre modelos de lenguaje extremadamente pequenos. El checkpoint se publica como modelo base, no como asistente ajustado por instrucciones, y el propio autor aclara que no reclama ninguna puntuacion en indices de inteligencia ni en clasificaciones publicas.
+Sol Lassi 600K es un modelo de lenguaje causal decoder-only de escala minima (600.000 parametros) publicado por solintellegence. No es un modelo pensado para uso productivo, sino un banco de pruebas para un optimizador propio denominado M-SimOW, entrenado desde cero con MLX sobre Apple Silicon. El checkpoint acumula 1.000 millones de exposiciones a tokens sobre un flujo equilibrado de FinePhrase, con un contexto de entrenamiento de solo 128 tokens.
 
-La relevancia del modelo no reside en su capacidad, sino en su caracter reproducible y didactico: es un transformer completo (6 bloques, anchura oculta 96, atencion de 3 cabezas, MLP con SiLU con compuerta) con tokenizador BPE a nivel de byte de 2.048 entradas, pesos atados y contexto de entrenamiento de 128 tokens. Se entreno con 1.000 millones de exposiciones a tokens sobre una corriente equilibrada de FinePhrase, usando el optimizador M-SimOW, un esquema de learning rate fijo escalonado y solo 500 millones de tokens distintos en el manifiesto de entrenamiento.
+La arquitectura es un transformer convencional de 6 bloques independientes, anchura oculta 96, atencion con 3 cabezas de dimension 32 y FFN con activacion gated SiLU de anchura 104. El tokenizador es un BPE a nivel de byte con 2.048 entradas y los embeddings de token estan atados a la cabeza de salida. Los pesos se distribuyen en formato MLX NPZ, lo que limita el consumo a entornos Apple Silicon.
 
-Su formato de pesos es MLX NPZ y esta pensado para ejecutarse en Apple Silicon mediante la libreria MLX. Con 0 descargas y 0 likes en el momento de redactar esta ficha, es un artefacto de investigacion sin adopcion practica conocida, cuya utilidad se limita al estudio de dinamicas de entrenamiento, tokenizadores diminutos y pipelines de MLX en hardware de consumo.
+Su relevancia es metodologica, no comparativa: documenta un experimento de entrenamiento reproducible (semilla 7, batch 32, secuencias de 128 tokens, dos fases de learning rate) y sirve para estudiar el comportamiento de M-SimOW en regimen de bajo parametro. El autor declara explicitamente que no hay resultados de Open SLM, ArithMark ni Intelligence Index para este checkpoint, y que las perdidas registradas provienen de minibatches de entrenamiento, no de evaluacion en held-out.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only causal |
+| Arquitectura | Transformer decoder-only causal, 6 bloques independientes |
 | Parametros totales | 600.000 |
-| Parametros activos | No aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | 128 tokens (contexto de entrenamiento; no se documenta contexto de inferencia distinto) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos MLX NPZ sin variantes cuantizadas documentadas) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 tokens (entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos en MLX NPZ sin variantes publicadas) |
+| Idiomas soportados | en |
 | Licencia | CC BY 4.0 |
 | Formato de pesos | MLX NPZ (`model.npz`) |
-| Bloques transformer | 6 bloques independientes |
-| Anchura oculta | 96 |
-| Atencion | 3 cabezas de 32 dimensiones cada una |
-| MLP | SiLU con compuerta (gated SiLU), anchura 104 |
-| Vocabulario | 2.048 tokens, BPE a nivel de byte |
-| Embeddings | Entrada y salida atados |
-| Tokens de entrenamiento | 1.000.000.000 exposiciones (manifiesto de 500M tokens distintos) |
-| Libreria | MLX |
+
+Parametros adicionales de arquitectura: anchura oculta 96, atencion con 3 cabezas de dimension 32, FFN gated SiLU con anchura 104, tokenizador BPE byte-level de 2.048 entradas, embeddings atados a la cabeza de salida.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de tipo decoder-only con 6 bloques independientes, anchura oculta de 96 y atencion multi-cabeza de 3 cabezas de 32 dimensiones (96 dimensiones en total, coincidiendo con la anchura oculta). El bloque MLP emplea activacion SiLU con compuerta y anchura 104. Los embeddings de entrada y salida estan atados, lo que reduce el recuento de parametros: el vocabulario de 2.048 entradas contribuye con una unica matriz de 2.048 x 96. El tokenizador es un BPE a nivel de byte con vocabulario de 2.048 entradas, congelado y publicado junto al checkpoint.
+El modelo sigue el esquema clasico de transformer decoder-only con atencion causal, organizado en 6 bloques independientes de anchura 96. La FFN usa activacion gated SiLU con anchura 104, ligeramente superior a la oculta, y la atencion se reparte en 3 cabezas de 32 dimensiones. Los embeddings de entrada estan atados a la proyeccion de salida, practica habitual para reducir parametros en modelos de escala reducida. No hay innovaciones de atencion (no es linear attention, no es MoE, no es hibrido SSM).
 
-El entrenamiento partio de cero y se realizo sobre una corriente equilibrada de FinePhrase compuesta por sus configuraciones `faq`, `math`, `table` y `tutorial`, usando secuencias de 128 tokens, tamano de lote 32 y semilla 7. El optimizador fue M-SimOW con beta de momento 0.8 y decaimiento de peso desacoplado de 0.1, con un esquema de learning rate fijo por tramos: 0.006 durante los primeros 500 millones de tokens y 0.003 durante los siguientes 500 millones. El manifiesto guardado corresponde a `FinePhrase-balanced-500m-2k-v2`, que contiene 500 millones de tokens de corriente de entrenamiento, por lo que el modelo recibio 1.000 millones de exposiciones a tokens (es decir, aproximadamente dos epocas sobre el manifiesto). No se documenta ninguna fase de RLHF, DPO u otro ajuste por preferencias, ni tecnicas de decodificacion especulativa o atencion lineal. El autor tampoco describe innovaciones arquitectonicas propias mas alla del uso del optimizador M-SimOW, cuyo detalle no se amplia en la informacion disponible.
+El entrenamiento se ejecuto con MLX sobre Apple Silicon, con secuencias de 128 tokens, batch de 32 y semilla 7, acumulando 1.000 millones de exposiciones a tokens. Los datos provienen de las configuraciones `faq`, `math`, `table` y `tutorial` de FinePhrase, concretamente del flujo `FinePhrase-balanced-500m-2k-v2` (500 millones de tokens de stream, reutilizados hasta alcanzar los 1.000 millones de exposiciones). El optimizador M-SimOW uso momentum beta 0,8 y weight decay desacoplado de 0,1, con learning rate de 0,006 durante las primeras 500 millones de exposiciones y 0,003 en las 500 millones restantes. No se documenta RLHF, DPO ni ninguna fase de alineacion posterior.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica en ingles, condicionada por un prompt, con el helper `generate` incluido en `modeling_sol_lassi.py`.
-- Continuacion de texto a nivel de caracter y de palabra dentro de contextos muy cortos (hasta 128 tokens).
-- Modelado de lenguaje puro: el checkpoint es un modelo base, por lo que no sigue instrucciones, no mantiene formato de conversacion y no responde a preguntas de forma fiable.
-- Reproduccion de patrones estilisticos simples aprendidos de las configuraciones `faq`, `math`, `table` y `tutorial` de FinePhrase (por ejemplo, esqueletos de tablas o formulaciones de preguntas frecuentes), sin garantia de coherencia.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el modelo solo declara ingles y su vocabulario de 2.048 tokens es demasiado reducido para cubrir con holgura otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio, decodificacion especulativa): no disponibles.
-- Uso experimental del propio codigo: sirve como implementacion de referencia minima de un transformer completo en MLX (fichero `keystone_mlx/` y cargador independiente).
+- Generacion de texto autoregresiva basica en ingles, limitada a continuaciones cortas por su contexto de 128 tokens.
+- Modelo base sin instruction tuning: no sigue instrucciones ni mantiene formato conversacional.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- Multilingue limitado: el autor solo declara ingles y el vocabulario BPE de 2.048 entradas no cubre idiomas diversos.
+- Sin vision, audio, thinking mode ni ninguna modalidad adicional.
+- Utilidad real como sujeto de experimentos de optimizacion, no como generador de contenido fiable.
 
 ## Casos de uso
 
-- Investigacion sobre optimizadores: el checkpoint esta pensado explicitamente para experimentos con M-SimOW y otros optimizadores. Un equipo puede entrenar variantes cambiando momento, decaimiento de peso o el esquema de learning rate escalonado (0.006 y luego 0.003) y comparar curvas de perdida por minibatch sobre el mismo manifiesto y la misma semilla (7).
-- Pruebas de regresion de pipelines MLX: al pesar muy pocos megas, el modelo permite validar de principio a fin un flujo de `snapshot_download`, carga de pesos NPZ, tokenizacion BPE y generacion en integracion continua sin consumir GPU ni depender de credenciales de servicios externos.
-- Docencia y divulgacion: es util para explicar de forma tangible conceptos como embeddings atados, atencion multi-cabeza con 3 cabezas de 32 dimensiones o el efecto del vocabulario en el recuento total de parametros, ejecutando ejemplos en un portatil Apple Silicon.
-- Investigacion sobre tokenizadores: su vocabulario byte-level BPE congelado de 2.048 entradas es un banco de pruebas barato para estudiar como distintos entrenamientos del tokenizador afectan a la cobertura de caracteres y a la longitud efectiva de las secuencias de 128 tokens.
-- Generacion de texto sintetico de baja fidelidad para pruebas de software: los desarrolladores pueden usarlo como relleno determinista en tests de interfaz o en validaciones de esquemas de datos, asumiendo que la salida puede ser incoherente o repetitiva.
-- Benchmarking de hardware y de runtime: sirve como carga minima para medir latencia de arranque, sobrecarga de carga de modelo y coste por token en MLX sobre distintos chips de Apple, aislando el efecto del hardware del de la capacidad del modelo.
-- Estudio de seguridad y alineacion en modelos diminutos: permite observar de forma controlada fenomenos como repeticion degenerativa, deriva de contexto o generacion de contenido inseguro en un modelo sin ajuste por instrucciones, sin los costes de un modelo grande.
+- Investigacion de optimizadores: reproducir el run de M-SimOW con la semilla, batch y learning rates documentados para comparar curvas de perdida frente a AdamW u otros optimizadores en regimen de bajo parametro.
+- Validacion de pipelines MLX: usar el modelo como smoke test de carga, tokenizacion y generacion en entornos Apple Silicon antes de desplegar modelos mayores con la misma libreria.
+- Docencia de arquitecturas transformer: sus 600.000 parametros y 6 bloques permiten inspeccionar pesos, formas y flujo de activaciones en un portatil sin GPU dedicada.
+- Pruebas de tokenizadores BPE byte-level: el vocabulario de 2.048 entradas sirve para estudiar el impacto del tamano de vocabulario en modelos pequenos sobre dominios concretos (FAQ, matematicas, tablas, tutoriales).
+- Experimentos de curricula de datos: el uso de cuatro configuraciones de FinePhrase permite analizar como afecta la mezcla de dominios a un modelo con contexto de 128 tokens.
+- Benchmarking de infraestructura de entrenamiento: medir throughput y consumo energetico de MLX en Apple Silicon con un modelo que entrena en minutos, como referencia antes de escalar.
+- Generacion de texto controlada en entornos de prueba: producir continuaciones cortas para validar sistemas de deteccion de repeticion o de filtrado de salidas degeneradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que esta version no incluye evaluaciones Open-SLM, ArithMark ni Intelligence Index, y advierte que los registros de perdida de entrenamiento son mediciones por minibatch que no deben presentarse como rendimiento en un conjunto reservado (held-out).
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no existen resultados de Open SLM, ArithMark ni Intelligence Index para este checkpoint, y que las perdidas registradas corresponden a minibatches de entrenamiento y no miden rendimiento en held-out.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 600.000 parametros, por lo que los pesos ocupan aproximadamente 2,4 MB en fp32 o 1,2 MB en fp16/bf16 (calculo derivado del recuento de parametros; el dtype publicado no se especifica). El coste dominante es la memoria del runtime, no los pesos.
-- GPU recomendadas: no se documentan. El modelo esta disenado para Apple Silicon mediante MLX; no se mencionan CUDA, A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: si, pero no en el sentido habitual; cabe de sobra en cualquier equipo con memoria unificada de Apple. No se documenta soporte para GPUs de consumo NVIDIA.
-- Opciones de despliegue: carga directa con MLX a traves de `modeling_sol_lassi.py` (funciones `load_model` y `generate`). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: inferior a 10 MB para los pesos en precision nativa (600.000 parametros en MLX NPZ); el consumo real lo domina el runtime de MLX y el tokenizador.
+- GPU recomendadas: no aplica en el sentido habitual; el modelo esta diseñado para Apple Silicon (serie M) mediante MLX.
+- Cabe en cualquier consumer GPU y en CPU, pero la ruta de ejecucion documentada (`modeling_sol_lassi.py` y `keystone_mlx/`) depende de MLX, por lo que en hardware no Apple requiere adaptacion.
+- Opciones de despliegue: carga mediante `snapshot_download` de huggingface_hub y el loader propio del repositorio; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Por escala, la generacion de 48 tokens deberia completarse en decimas de segundo en Apple Silicon, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La busqueda web realizada no devolvio informacion sobre modelos comparables, y la model card no incluye ninguna comparacion con alternativas. El unico dato objetivo aportado por el autor es que no se reclama ninguna puntuacion de leaderboard para este checkpoint, por lo que no es posible situarlo frente a otros modelos de la misma categoria con cifras verificables.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de 600.000 parametros con licencia CC BY 4.0 y runtime MLX que permitan una comparacion rigurosa de parametros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Capacidad muy limitada por tamano: con 600.000 parametros y un vocabulario de 2.048 tokens, la salida puede ser incoherente, repetitiva, factualmente incorrecta o insegura, tal y como advierte el propio autor.
-- No es un asistente: es un modelo base sin ajuste por instrucciones, por lo que no cabe esperar cumplimiento de instrucciones, formato estructurado ni soporte de conversacion multi-turno.
-- Contexto muy corto: 128 tokens, suficiente para continuaciones de una o dos frases como maximo.
-- Idioma: solo ingles declarado; el comportamiento en castellano u otros idiomas no esta documentado ni es esperable con un vocabulario tan reducido.
-- Riesgo de alucinacion: alto en terminos relativos, ya que el modelo no dispone de conocimiento factual fiable; cualquier afirmacion que genere debe tratarse como texto sin verificar.
-- Sesgos conocidos: no se documentan analisis de sesgos. Al entrenarse sobre una mezcla equilibrada de subconjuntos de FinePhrase sin filtrado descrito, puede reproducir sesgos presentes en esa fuente.
-- Restricciones de licencia: los pesos se publican bajo CC BY 4.0, que permite uso comercial con atribucion. Sin embargo, los terminos del conjunto de datos subyacente (FinePhrase) siguen correspondiendo a sus proveedores originales, y el autor no aclara si dichos terminos imponen restricciones adicionales al uso derivado.
-- Sin adopcion ni soporte: 0 descargas y 0 likes en el momento de la ficha, sin resultados de benchmarks publicados y sin mantenimiento declarado. No es apto para uso en produccion ni en entornos de alto riesgo.
-- Dependencia de plataforma: el cargador esta ligado a MLX y a Apple Silicon; trasladarlo a otros runtimes exigiria trabajo adicional no documentado.
-- Fechas de publicacion inusuales: el repositorio figura creado y actualizado el 23 de septiembre de 2026, dato que conviene verificar antes de citarlo.
+- Modelo base sin instruction tuning: no responde a instrucciones y no debe usarse en aplicaciones conversacionales.
+- Calidad de generacion muy limitada: el autor advierte de repeticiones, perdida de coherencia y afirmaciones incorrectas.
+- Contexto de solo 128 tokens, insuficiente para practicamente cualquier tarea de documento o dialogo multi-turno.
+- Entrenamiento unicamente en ingles; el vocabulario de 2.048 entradas penaliza cualquier otro idioma.
+- Sesgos desconocidos: no se documenta analisis de sesgos ni composicion detallada del dataset mas alla de las cuatro configuraciones de FinePhrase.
+- Riesgo alto de alucinacion por escala y por ausencia de alineacion.
+- Licencia CC BY 4.0 permite uso comercial con atribucion, pero FinePhrase y sus datasets de origen mantienen sus propios terminos, que deben respetarse.
+- Dependencia de MLX y de `keystone_mlx/`: la portabilidad a otros runtimes no esta garantizada ni documentada.
+- Sin evaluacion en held-out: no hay evidencia publicada de generalizacion, por lo que cualquier uso fuera de investigacion carece de base empirica.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/solintellegence/sol-lassi
-- Perfil del autor en Hugging Face: https://huggingface.co/solintellegence
-- Ficheros incluidos en el repositorio: `model.npz`, `modeling_sol_lassi.py`, `keystone_mlx/`, `tokenizer.json`, `tokenizer_config.json`, `config.json`, `training_state.json`, `sol-lassi-banner.png`
-- Paper, blog, repositorio de codigo o demo adicionales: no disponibles. Los resultados de la busqueda web no contienen informacion relacionada con el modelo (devuelven articulos juridicos franceses sobre contratacion de trabajadores extranjeros, sin ninguna conexion con Sol Lassi).
+- Hugging Face: https://huggingface.co/solintellegence/sol-lassi
+- Repositorio del modelo (pesos, loader y tokenizador): https://huggingface.co/solintellegence/sol-lassi/tree/main
+- Licencia CC BY 4.0: https://huggingface.co/solintellegence/sol-lassi/blob/main/LICENSE
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

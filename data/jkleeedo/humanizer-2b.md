@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Humanizer-2B es un modelo de lenguaje de 1.880 millones de parámetros desarrollado por el usuario jkleeedo, especializado en una única tarea: reescribir textos que suenan a máquina para que se lean como escritos por una persona, manteniendo el idioma y los hechos. Es un ajuste fino completo (full fine-tune) del modelo base Qwen/Qwen3.5-2B-Base, de arquitectura transformer y solo texto, publicado bajo licencia Apache 2.0.
+Humanizer-2B es un modelo de lenguaje de 1.880 millones de parámetros (1,88B) desarrollado por el usuario jkleeedo, especializado en una única tarea: reescribir textos que suenan a máquina para que suenen a escritura humana, manteniendo el idioma original y todos los hechos. Se trata de un ajuste fino completo (full fine-tune) del modelo base Qwen/Qwen3.5-2B-Base, es de solo texto y se distribuye en formato safetensors.
 
-Su relevancia radica en el enfoque: el autor no solo publica los pesos, sino también un sistema de guarda (`runtime/guard.py`) que decide, mediante un juez basado únicamente en la biblioteca estándar de Python, si un texto debe reescribirse o devolverse intacto. Según la model card, sin la guarda el modelo daña textos que no deberían tocarse (corta el remate de un chiste, convierte "tú" en "alguien", añade un punto a un botón); con la guarda, el peor efecto posible sobre un texto es ninguno.
+El modelo resuelve un problema concreto y acotado: detectar y eliminar los "tics" estilísticos típicos de los textos generados por IA (frases eco, construcciones del tipo "no es X, es Y", cierres retóricos, revelaciones con dos puntos, preguntas retóricas, calcos del inglés) y devolver una versión más limpia y natural. La versión publicada es el checkpoint 9, que corrige los daños de la primera release sobre textos que no debían tocarse (chistes, etiquetas de botones, textos en segunda persona).
 
-El modelo cubre 11 idiomas (inglés, portugués, español, francés, alemán, polaco, ruso, turco, japonés, coreano y chino) y está pensado para integrarse en pipelines de localización de software, edición de contenido y limpieza de textos generados por otros modelos. El repositorio ocupa 3,8 GB y se distribuye en formato safetensors para la librería transformers.
+Es relevante ahora porque incluye un componente de guarda (`runtime/guard.py`) que actúa como juez previo: si un texto tiene voz propia o no presenta hábitos detectables, se devuelve intacto sin invocar al modelo. Esto convierte al sistema completo en una herramienta de bajo riesgo para limpiar textos corporativos, con una licencia Apache 2.0 permisiva y soporte para once idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-2B-Base, solo texto) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-2B-Base, tag qwen3_5_text) |
 | Parametros totales | 1.881.825.088 (1,88B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors sin cuantizar) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones oficiales) |
 | Idiomas soportados | en, pt, es, fr, de, pl, ru, tr, ja, ko, zh (etiquetas de entrenamiento: en, pt-BR, es, fr, de, pl, ru, tr, ja, ko, zh-Hans, zh-Hant) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un full fine-tune de Qwen/Qwen3.5-2B-Base, un transformer de 1,88B parámetros solo texto. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, más allá de que se entrenó con etiquetas de idioma y con un formato fijo de entrada: una línea de sistema instructiva, la etiqueta de idioma entre corchetes y el texto a reescribir. La decodificación recomendada es greedy con el modo de razonamiento desactivado.
+El modelo es un transformer decoder-only de 1,88B parámetros obtenido mediante un ajuste fino completo sobre Qwen/Qwen3.5-2B-Base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card indica que la entrada tiene un formato fijo: una línea de sistema que instruye a reescribir como lo haría un escritor humano cuidadoso, conservando idioma, hechos, marcadores de posición, enlaces con formato `[[link|text]]` y etiquetas `<tag>`, seguida de la etiqueta de idioma y el texto. La decodificación es greedy y con el modo de razonamiento desactivado.
 
-La innovación técnica principal no está en los pesos sino en el sistema de guarda que los acompaña. El juez (`runtime/score.py`) detecta "hábitos" de escritura automática en cada idioma con su propia gramática: frases cortas que repiten la anterior, construcciones del tipo "no es X, es Y" o "no solo X sino Y" en las palabras propias de cada lengua (不是……而是, nicht nur … sondern, не просто … а, não apenas … mas), cierres retóricos, finales de proverbio, revelaciones tras dos puntos, preguntas retóricas, cláusulas finales de análisis vago, acumulación de dos o más palabras de relleno y calcos literales del inglés (あなたは … することができます, 당신은). El guion solo cuenta como hábito donde no es gramática: basta uno en inglés o portugués, pero en ruso y polaco hacen falta cuatro porque allí el guion equivale al verbo "ser". Sobre 800 párrafos de Wikipedia por idioma, el juez produce falsos positivos en el 1-4 % de los casos.
+La innovación principal no está en la arquitectura sino en el sistema de guarda que acompaña al modelo (`runtime/guard.py`), construido sobre un juez (`runtime/score.py`) que solo usa la biblioteca estándar. El juez detecta patrones estilísticos en la gramática propia de cada idioma: frases cortas que hacen eco de la anterior, construcciones "no es X, es Y" o "no solo X sino Y", cierres retóricos, finales de refrán, revelaciones con dos puntos, preguntas retóricas, cláusulas finales de análisis vago, acumulación de dos o más palabras de relleno y calcos literales del inglés. El guion largo solo cuenta donde no es gramatical: uno basta en inglés o portugués, mientras que en ruso y polaco hacen falta cuatro. Sobre 800 párrafos de Wikipedia por idioma, el juez genera falsos positivos en el 1-4 % de los casos. Si el juez no detecta hábitos o el texto tiene voz propia, el modelo no se invoca y el texto se devuelve tal cual; si se reescribe, la salida solo se conserva si supera todas las compuertas (marcadores, números, nombres, escritura, longitud, forma de la línea, ausencia de contenido inventado) y reduce el número de hábitos.
 
 ## Capacidades
 
-- Reescritura de texto para eliminar marcas de escritura automática, manteniendo idioma y hechos.
-- Preservación de marcadores: respeta placeholders `{...}`, enlaces con formato `[[texto|enlace]]` y etiquetas `<tag>` exactamente como aparecen.
-- Restricción de longitud: nunca genera una salida más larga que el original.
-- Multilingüe en 11 idiomas con etiquetas específicas de variante (pt-BR, zh-Hans, zh-Hant).
-- Detección de voz propia: a través de la guarda, deja intactos textos dirigidos al lector ("tú"), conversaciones, chistes, etiquetas de interfaz y preguntas.
-- Verificación por puertas (gates): la reescritura solo se acepta si conserva placeholders, números, nombres, sistema de escritura, longitud y forma de la línea, y si reduce el número de hábitos detectados.
-- Integración con vLLM mediante un servidor compatible con la API de OpenAI (`runtime/serve.sh`, puerto 8000).
-- No se documentan capacidades de tool calling, agentes, visión ni audio.
+- Reescritura de texto para eliminar tics estilísticos de IA manteniendo idioma y hechos.
+- Preservación estricta de marcadores de posición, enlaces `[[link|text]]`, etiquetas `<tag>`, números y nombres propios.
+- Detección y devolución intacta de textos con voz propia (segunda persona, chat, chistes, etiquetas, preguntas).
+- Soporte multilingüe en once idiomas: inglés, portugués (con variantes pt-BR), español, francés, alemán, polaco, ruso, turco, japonés, coreano y chino (simplificado y tradicional).
+- Modo de razonamiento desactivable (thinking off) y decodificación greedy para salidas deterministas.
+- Integración con vLLM mediante API compatible con OpenAI (`runtime/serve.sh`).
+- Capacidad de acortar textos hinchados sin superar la longitud del original.
+- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Limpieza de textos generados por modelos grandes: en un pipeline de publicación, el texto pasa primero por el juez; si detecta hábitos, Humanizer-2B lo reescribe y la guarda valida el resultado antes de publicar. El benchmark muestra que la puntuación en textos "hinchados" sube de 41 a 73 con la guarda.
-- Localización de software: las cadenas cortas de interfaz (332 en el benchmark) se procesan con la guarda, que devuelve intactas las etiquetas y botones con voz propia y solo reescribe las que suenan a máquina; la puntuación en este apartado sube de 41 a 52.
-- Edición de documentación técnica: el modelo elimina cierres retóricos y frases de análisis vago de párrafos de manuales o guías, conservando números, nombres y placeholders, lo que permite integrarlo en un pipeline de CI que valide la conservación de datos.
-- Moderación de estilo en foros y comunidades: se puede aplicar a los mensajes generados por asistentes automáticos antes de mostrarlos, dejando pasar sin cambios los mensajes humanos con voz propia (la guarda los detecta y no llama al modelo).
-- Preparación de contenido para SEO o marketing: reescribe párrafos con acumulación de palabras de relleno ("en el vertiginoso panorama digital de hoy...") para que se lean de forma directa, sin alargar el texto.
-- Traducción asistida con control de estilo: tras una traducción automática, el modelo corrige calcos literales del inglés (por ejemplo, "puedes hacer..." en japonés o coreano) que el juez identifica como hábito.
-- Procesamiento por lotes de alto rendimiento: con vLLM y prompt lookup activado, el modelo alcanza 986 tokens por segundo en una sola petición y 5.000 tokens por segundo con 128 peticiones simultáneas en una RTX PRO 6000 Blackwell, y aproximadamente dos de cada tres textos ni siquiera llegan al modelo gracias a la guarda.
+- Limpieza de textos corporativos generados por IA: el modelo reescribe párrafos hinchados de informes o notas de prensa eliminando construcciones como "no es X, es Y" o cierres retóricos, manteniendo cifras y nombres intactos gracias a las compuertas del guarda.
+- Localización de software: procesa cadenas cortas de interfaz (etiquetas, botones, mensajes) conservando marcadores y etiquetas; el guarda devuelve intactas las cadenas con voz propia, lo que reduce el riesgo de romper la UI.
+- Publicación de blogs y boletines: convierte borradores con estilo artificial en prosa más natural en el mismo idioma, con control de longitud para no inflar el texto.
+- Moderación de estilo en plataformas de contenido: se puede desplegar con vLLM como servicio OpenAI-compatible para normalizar automáticamente descripciones y metadatos generados por otros modelos.
+- Preprocesado en pipelines de datos: limpiar grandes volúmenes de texto sintético antes de usarlo en entrenamiento o evaluación, aprovechando el throughput de 5.700 tokens por segundo con 128 peticiones concurrentes.
+- Atención al cliente y documentación: reescribir respuestas automáticas para que suenen humanas en once idiomas, con el guarda evitando tocar mensajes conversacionales que ya tienen voz propia.
+- Traducción asistida con control de calidad estilístico: detectar calcos del inglés en las versiones localizadas (japonés, coreano) y devolver formulaciones naturales sin alterar el contenido factual.
 
 ## Benchmarks y rendimiento
 
-El autor publica un benchmark propio de 2.033 textos de prueba en 12 idiomas: 480 párrafos humanos con uno a tres hábitos plantados por un modelo mayor, 480 con cinco a siete hábitos (hinchados), 240 textos escritos por un modelo desde cero, 332 cadenas cortas de localización de software, 480 textos con voz propia (líneas en segunda persona, chat, chistes, etiquetas, preguntas) y 21 líneas portuguesas de un informe de errores contra el modelo sin guarda. La puntuación otorga 100 a un texto con voz propia devuelto intacto; en caso contrario, 0 si falla una puerta, y si no, 60 % por hábitos eliminados, 25 % por significado conservado y 15 % por frases limpias respetadas.
+El autor publica un benchmark propio de 2.033 textos en 12 idiomas: 480 párrafos humanos con uno a tres hábitos plantados por un modelo mayor, 480 con cinco a siete (hinchados), 240 textos escritos por un modelo desde cero, 332 cadenas cortas de localización de software, 480 textos con voz propia y 21 líneas portuguesas de un informe de errores contra la primera release. La puntuación combina 60 % de hábitos eliminados, 25 % de significado conservado y 15 % de frases limpias respetadas; un texto con voz propia o sin hábitos detectables solo puntúa 100 si vuelve intacto.
 
-| Sistema | Puntuación | Pasa todas las puertas | Voz propia | Informe de errores | Escrito por modelo | Plantados | Hinchados | Localización |
+| Sistema | Puntuacion | Supera todas las compuertas | Voz propia | Informe de errores | Escrito por modelo | Plantados | Hinchados | Localizacion |
 |---|---|---|---|---|---|---|---|---|
-| Texto sin tocar | 69,7 | 100 % | 98 | 100 | 98 | 73 | 41 | 41 |
-| Humanizer-2B sin guarda | 56,8 | 68 % | 62 | 29 | 74 | 47 | 61 | 48 |
-| Humanizer-2B + guarda | 83,9 | 100 % | 99 | 100 | 100 | 93 | 73 | 52 |
+| Texto sin tocar | 73,1 | 100 % | 98 | 100 | 98 | 76 | 42 | 58 |
+| Primera release, sola | 57,1 | 66 % | 61 | 29 | 74 | 44 | 60 | 55 |
+| Este checkpoint, solo | 66,6 | 77 % | 98 | 100 | 77 | 41 | 59 | 58 |
+| Primera release + guarda | 86,7 | 100 % | 99 | 100 | 100 | 94 | 73 | 67 |
+| Este checkpoint + guarda | 85,4 | 100 % | 98 | 100 | 100 | 94 | 73 | 60 |
 
-El propio autor advierte de que dejar todos los textos intactos ya puntúa 69,7 porque la mitad del conjunto de prueba no debería modificarse; la ganancia real de la versión con guarda está en los textos plantados (de 73 a 93), los hinchados (de 41 a 73) y las cadenas de localización (de 41 a 52). Además, indica que modelos posteriores entrenados para dejar intactos los textos con voz propia puntúan más sin guarda (65,0, con las 21 líneas del informe de errores intactas) pero menos con ella (82,5), por lo que mantiene estos pesos por ahora.
-
-Rendimiento medido en una NVIDIA RTX PRO 6000 Blackwell (96 GB) con vLLM 0.34 y prompt lookup activado:
-
-| Configuración | Tokens por segundo |
-|---|---|
-| Una petición a la vez, Qwen3.5-2B original, decodificación simple | 284 |
-| Una petición a la vez, Humanizer-2B | 986 |
-| 128 peticiones simultáneas | 5.000 |
-
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Por idioma y con guarda: chino 91, coreano 89, japonés 88, alemán y turco 86, polaco y portugués 84, español, francés y ruso 82, inglés 79. En velocidad, sobre una NVIDIA RTX PRO 6000 Blackwell (96 GB) con vLLM 0.34 y prompt lookup activado: 284 tokens/s con una petición a la vez en Qwen3.5-2B estándar, 999 tokens/s con Humanizer-2B en las mismas condiciones y 5.700 tokens/s con 128 peticiones concurrentes. Con el guarda, aproximadamente la mitad de los textos de prueba nunca llegan al modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en safetensors ocupan aproximadamente 3,8 GB en fp16; en cuantización de 8 bits bajaría a unos 2 GB y en 4 bits a alrededor de 1,2 GB (estimación a partir del número de parámetros, no publicada por el autor).
-- GPU recomendadas: el autor valida el despliegue en NVIDIA RTX PRO 6000 Blackwell (96 GB) con vLLM 0.34; por tamaño, cabe en cualquier GPU consumer con 8 GB o más (RTX 3060, 4060, 4070, 4090), así como en A100, H100 y L40S.
-- Cabe en GPU consumer: sí, con margen amplio en fp16 en tarjetas de 8 GB o más.
-- Opciones de despliegue: vLLM mediante `runtime/serve.sh` (servidor compatible con la API de OpenAI en el puerto 8000); al ser un modelo transformers con safetensors, también es desplegable con TGI, llama.cpp u Ollama previa conversión a GGUF, aunque el autor solo documenta vLLM.
-- Latencia y throughput: 986 tokens por segundo en una petición individual y 5.000 tokens por segundo con 128 peticiones concurrentes en la configuración indicada; con la guarda, aproximadamente dos de cada tres textos no llegan al modelo, lo que reduce el coste efectivo.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 1,88B parámetros en safetensors (7,5 GB de repositorio) se requiere GPU para FP16/BF16 y es viable en consumer GPU con cuantización, aunque el autor no documenta cuantizaciones.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB) es la configuración de referencia del autor con vLLM 0.34; cabe en GPUs consumer de gama alta (RTX 4090, 24 GB) en FP16.
+- Despliegue: vLLM mediante `runtime/serve.sh` con API compatible con OpenAI en el puerto 8000; scripts `runtime/guard.py` y `runtime/humanize.py` para uso directo; librería transformers.
+- Latencia y throughput: 999 tokens/s con una petición a la vez y 5.700 tokens/s con 128 peticiones concurrentes en la configuración de referencia; con guarda, cerca de la mitad de los textos se resuelven sin invocar al modelo.
+- No se documentan opciones para llama.cpp, Ollama o TGI.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de modelos directamente comparables en la información proporcionada. El propio autor menciona en la model card la existencia de "modelos posteriores entrenados para dejar intactos los textos con voz propia" que puntúan 65,0 sin guarda y 82,5 con guarda en su benchmark, frente a los 56,8 y 83,9 de Humanizer-2B, pero no identifica sus nombres ni sus especificaciones.
-
-| Modelo | Parámetros | Contexto | Puntuación con guarda | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Humanizer-2B | 1,88B | No disponible | 83,9 | Apache 2.0 | Hugging Face |
-| Qwen3.5-2B-Base (modelo base) | 1,88B | No disponible | No evaluado en la tarea | Apache 2.0 (según modelo base) | Hugging Face |
-| Modelos posteriores citados por el autor | No disponible | No disponible | 82,5 | No disponible | No disponible |
+| Humanizer-2B (jkleeedo) | 1,88B | no disponible | Reescritura estilística + guarda juez | apache-2.0 | Hugging Face, 147 descargas |
+| Qwen3.5-2B-Base (modelo base) | 2B aprox. | no disponible | Generación de texto general | no disponible | Hugging Face |
+| Primera release de Humanizer-2B | 1,88B | no disponible | Reescritura estilística sin guarda | apache-2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos con otros modelos de reescritura o humanización, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sin la guarda, el modelo daña textos que no deberían tocarse: corta remates de chistes, convierte "tú" en "alguien" y añade puntuación a etiquetas de botón. El autor lo advierte explícitamente: úsese siempre a través de la guarda.
-- El juez de la guarda produce falsos positivos en el 1-4 % de párrafos de Wikipedia, lo que puede provocar reescrituras innecesarias en textos humanos correctos.
-- El juez no detecta todos los hábitos plantados y puntúa como fallo la reescritura de un texto en el que no oye nada, lo que explica la baja puntuación sin guarda en la columna de textos plantados.
-- No se documentan sesgos conocidos, riesgos de alucinación específicos ni límites de contexto en la información disponible; al ser un modelo de reescritura con decodificación greedy y restricción de longitud, el riesgo principal es la pérdida de matices o de significado, mitigada parcialmente por la puerta de conservación de significado (25 % del peso en la puntuación).
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B-Base puede tener condiciones adicionales que conviene verificar antes de desplegar en producción.
-- El rendimiento medido corresponde a una única configuración de hardware (RTX PRO 6000 Blackwell con vLLM 0.34); no se publican latencias en otras GPU ni en CPU.
-- El modelo solo procesa texto; no admite visión, audio ni tool calling según la información disponible.
+- El propio autor advierte que el modelo solo, sin guarda, puede dañar textos que no deberían tocarse; la primera release cortaba chistes, convertía "tú" en "alguien" y respondía preguntas de personajes. La guarda es la forma más segura de ejecutarlo.
+- El juez de la guarda genera falsos positivos en el 1-4 % de párrafos de Wikipedia por idioma, lo que puede provocar reescrituras innecesarias.
+- El modelo solo alcanza 66,6 puntos sin guarda y 85,4 con guarda, por debajo de la primera release con guarda (86,7); es más conservador en cadenas cortas de localización (60 frente a 67).
+- Rendimiento desigual por idioma: inglés es el más flojo con guarda (79) frente a chino (91), coreano (89) y japonés (88).
+- No se documentan sesgos conocidos, riesgo de alucinación específico ni limitaciones de contexto; el modelo está diseñado para conservar hechos y las compuertas bloquean contenido inventado, pero no hay evaluación independiente.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía ni soporte del autor.
+- El modelo es de solo texto y no soporta tool calling, agentes ni modalidades adicionales.
+- No se documentan cuantizaciones oficiales ni soporte para llama.cpp, Ollama o TGI, lo que limita el despliegue fuera de vLLM y transformers.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jkleeedo/Humanizer-2B
+- Hugging Face: https://huggingface.co/jkleeedo/Humanizer-2B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Repositorio de código y benchmark: no disponible como enlace directo; la model card referencia `benchmark/`, `runtime/` y `runtime/serve.sh` dentro del repositorio del modelo.

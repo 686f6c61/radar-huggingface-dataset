@@ -2,88 +2,96 @@
 
 ## Resumen
 
-elon-granite-4.1-3b es un modelo de lenguaje de 3.400 millones de parametros derivado de unsloth/granite-4.1-3b mediante un ajuste fino con LoRA usando la libreria Unsloth. Su proposito es responder preguntas imitando el estilo conversacional de Elon Musk: frases cortas, razonamiento de primeros principios, cifras concretas y un humor seco. El autor lo presenta como un proyecto de curso universitario llamado "Talk Like Elon", entrenado sobre 988 pares pregunta/respuesta extraidos de transcripciones publicas de entrevistas.
+elon-granite-4.1-3b es un ajuste fino (LoRA) del modelo base unsloth/granite-4.1-3b, un transformer denso de aproximadamente 3.400 millones de parametros derivado de la familia Granite de IBM. El objetivo del modelo es responder preguntas imitando el estilo conversacional de Elon Musk: primera persona, frases cortas, razonamiento de primeros principios, cifras concretas y humor seco. Fue entrenado por el equipo del proyecto academico "Talk Like Elon" sobre 988 pares pregunta/respuesta extraidos de transcripciones publicas de entrevistas, y esta republicado y validado por el usuario Yarahossam3077.
 
-El modelo se distribuye unicamente en formato GGUF cuantizado en Q4_K_M (2,10 GB), lo que lo hace apto para inferencia en CPU o GPU de gama baja mediante llama.cpp o llama-cpp-python. La plantilla de chat va embebida en el propio fichero, e incluye el system prompt empleado durante el entrenamiento, que instruye al modelo a hablar en primera persona y a no admitir que es una IA.
+La version publicada en este repositorio es un unico fichero GGUF cuantizado en Q4_K_M de 2,10 GB, pensado para inferencia en CPU con llama.cpp o llama-cpp-python, con la plantilla de chat embebida. El modelo no pretende ser un asistente generalista: es un ejercicio de destilacion de persona con fines educativos, y el propio autor advierte que es una imitacion no oficial que puede generar afirmaciones y cifras inventadas.
 
-Es relevante como ejemplo de personalizacion ligera de un modelo base pequeno con LoRA y cuantizacion posterior, y como caso de estudio de los riesgos eticos de los modelos de persona: el propio autor advierte que es una imitacion no oficial, que puede inventar hechos y cifras y que su salida no debe presentarse como palabras reales de la persona imitada. El repositorio no registra descargas ni likes en el momento de la consulta.
+Por su tamano y su formato, resulta relevante para quien quiera experimentar con personalizacion de estilo sobre modelos pequenos en hardware modesto, o estudiar tecnicas de LoRA y cuantizacion aplicadas a un caso de uso muy acotado. No es un modelo adecuado para tareas de produccion que exijan fiabilidad factual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de unsloth/granite-4.1-3b), ajuste fino con LoRA |
+| Arquitectura | Transformer denso (base Granite 4.1 de 3B, ajustado con LoRA) |
 | Parametros totales | 3.402.836.480 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
+| Tipos de cuantizacion | Q4_K_M (publicada); el modelo base admite otras cuantizaciones GGUF via llama.cpp |
 | Idiomas soportados | no disponible (el entrenamiento de persona es en ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (fichero `elon-granite-4.1-3b.Q4_K_M.gguf`, 2,10 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de unsloth/granite-4.1-3b, un transformer de 3.400 millones de parametros, y se ajusta con LoRA mediante Unsloth. El dataset de ajuste consta de 988 pares pregunta/respuesta extraidos de transcripciones publicas de entrevistas, con un system prompt fijo que define la persona: respuesta en primera persona, estilo directo y conversacional, razonamiento de primeros principios, numeros concretos y humor seco, con la instruccion explicita de no declararse una IA.
+El modelo parte de unsloth/granite-4.1-3b, un transformer denso de unos 3.400 millones de parametros. Sobre esa base se aplico un ajuste fino con LoRA mediante la libreria Unsloth, especializada en entrenamiento eficiente en memoria. El dataset de entrenamiento consiste en 988 pares pregunta/respuesta extraidos de transcripciones publicas de entrevistas, con un system prompt fijo que instruye al modelo a responder en primera persona con el estilo de Elon Musk, a usar razonamiento de primeros principios, cifras concretas y humor seco, y a no declararse nunca una IA.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, hiperparametros de LoRA (rango, alpha, modulos objetivo), ni sobre si se aplico RLHF o DPO adicional. Tampoco se documenta ninguna innovacion arquitectonica propia: el valor anadido es exclusivamente el ajuste de persona y la cuantizacion Q4_K_M con plantilla de chat embebida. El autor indica que la validacion y republicacion corre a cargo de Yarahossam3077, y atribuye el modelo original al equipo de bassatbassat.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas adicionales mas alla del propio pipeline de LoRA y cuantizacion. El resultado se distribuye como GGUF Q4_K_M con la plantilla de chat embebida, lo que permite su uso directo en llama.cpp sin configuracion adicional del template.
 
 ## Capacidades
 
-- Generacion de texto conversacional en primera persona con el estilo de persona entrenado.
-- Respuesta a preguntas de entrevista simulando razonamiento de primeros principios.
-- Empleo de cifras y datos concretos en las respuestas (con riesgo alto de invencion, segun el propio autor).
-- Conversacion multi-turno mediante la plantilla de chat embebida en el GGUF.
-- Inferencia local en CPU o GPU de gama baja gracias a la cuantizacion Q4_K_M.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
-- Capacidades multilingues: no disponibles; el ajuste de persona se realizo sobre material en ingles.
+- Generacion de texto conversacional en ingles con un estilo de persona muy definido (primera persona, frases cortas, tono directo).
+- Razonamiento de primeros principios a nivel de estilo: el modelo tiende a estructurar respuestas en torno a principios y cifras, segun el prompt de entrenamiento.
+- Respuesta a preguntas de entrevista sobre temas genericos (tecnologia, negocios, futuro), imitando el registro del personaje.
+- Soporte de conversacion multi-turno mediante la plantilla de chat embebida en el GGUF.
+- Inferencia en CPU sin GPU gracias a la cuantizacion Q4_K_M.
+- No se ha documentado soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Demostracion educativa de ajuste fino con LoRA: sirve para ilustrar en un curso o taller como un modelo base de 3B puede adoptar una persona con menos de mil ejemplos y cuantizarse despues a GGUF.
-- Prototipado de chatbots de persona en local: permite experimentar con estilos conversacionales concretos en un portatil sin GPU dedicada, usando llama.cpp.
-- Generacion de contenido satirico o de entretenimiento claramente etiquetado como imitacion, por ejemplo guiones o respuestas ficticias para un podcast, siempre con aviso visible de que no son declaraciones reales.
-- Evaluacion de riesgos de modelos de persona: util como caso de prueba para medir la tendencia a inventar hechos y cifras al imitar a una figura publica.
-- Pruebas de cuantizacion y rendimiento: el fichero Q4_K_M permite comparar latencia y calidad frente al modelo base en hardware modesto.
-- Base para experimentos de alineacion y filtros: se puede usar para estudiar como detectar y mitigar afirmaciones falsas atribuidas a personas reales en sistemas conversacionales.
+- Experimentacion academica con LoRA y cuantizacion: sirve como caso de estudio reproducible de como un ajuste de persona sobre un modelo de 3B se empaqueta en GGUF y se evalua con ROUGE-L en CPU.
+- Demos de chatbot con persona: prototipos de interfaz conversacional donde el atractivo es el estilo del personaje y no la exactitud factual, por ejemplo en un taller o una asignatura.
+- Generacion de texto con tono concreto para guiones o borradores: producir parrafos de estilo "entrevista" que luego un humano revisa y reescribe.
+- Pruebas de inferencia en hardware modesto: validar pipelines de llama.cpp, llama-cpp-python u Ollama en portatiles o entornos CI sin GPU.
+- Investigacion sobre sesgos de persona: analizar como un ajuste fino pequeno condiciona el tono, la longitud de frase y la propension a inventar cifras.
+- Evaluacion de metricas de estilo: usar el benchmark ROUGE-L publicado como referencia para comparar variantes de cuantizacion o de dataset.
+- Educacion sobre riesgos de suplantacion: demostrar de forma controlada por que no debe presentarse la salida como palabras reales de una persona publica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a un directorio de cuantizacion del repositorio talk-like-elon-llm en GitHub, pero no se incluyen cifras concretas (MMLU, HumanEval, GSM8K ni metricas de similitud de estilo) en los datos proporcionados.
+El autor publica un benchmark de CPU (V2) sobre 20 preguntas reservadas, con 2 hilos de CPU, temperatura 0,7, top-p 0,9, top-k 0, penalizacion de repeticion 1,15 y maximo de 256 tokens generados, ejecutado en GitHub Codespaces:
+
+| Metrica | Resultado |
+|---|---:|
+| Tamano del modelo (MB) | 2099,5 |
+| Latencia media (s) | 19,929 |
+| Tokens por segundo | 3,375 |
+| ROUGE-L | 0,1417 |
+
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con la cuantizacion Q4_K_M publicada (fichero de 2,10 GB mas overhead de contexto y cache KV).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con memoria compartida suficiente.
-- Opciones de despliegue: llama.cpp y llama-cpp-python son los soportados de forma nativa segun el autor; Ollama puede cargar el GGUF; vLLM y TGI no estan documentados para este fichero.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 3B en Q4_K_M se espera una generacion interactiva en GPU consumer y varios tokens por segundo en CPU, pero no se aportan medidas.
+- VRAM: no requiere GPU; el fichero Q4_K_M ocupa 2,10 GB y cabe en memoria RAM de cualquier equipo moderno. En GPU, con 4 GB de VRAM es suficiente para cargar el modelo completo.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, RTX 4090) acelera la inferencia; en entornos profesionales, A100 o H100 no aportan ventaja significativa para un modelo de este tamano.
+- CPU: funciona en CPU pura; el benchmark del autor usa 2 hilos y obtiene 3,375 tokens/s, por lo que con mas nucleos el throughput deberia mejorar.
+- Opciones de despliegue: llama.cpp, llama-cpp-python, Ollama (importando el GGUF) y cualquier runtime compatible con GGUF y plantilla de chat embebida. vLLM y TGI no son la via natural para este fichero GGUF.
+- Latencia y throughput estimados: alrededor de 20 s de latencia media y 3,4 tokens/s en la configuracion de CPU medida por el autor; en GPU consumer la generacion deberia ser notablemente mas rapida, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| elon-granite-4.1-3b (este) | 3,4B | no disponible | GGUF Q4_K_M | apache-2.0 | Persona Elon Musk, ajuste LoRA |
-| unsloth/granite-4.1-3b (base) | 3,4B | no disponible | safetensors | no disponible en la informacion | Modelo generalista sin persona |
-| bassatbassat/elon-granite-4.1-3b (original) | 3,4B | no disponible | no disponible | no disponible | Mismo ajuste de persona, version del equipo original |
+| elon-granite-4.1-3b (este) | 3,4B | no disponible | GGUF Q4_K_M | Apache 2.0 | Ajuste de persona, ROUGE-L 0,1417 en CPU |
+| unsloth/granite-4.1-3b (base) | 3,4B | no disponible | safetensors / GGUF | Apache 2.0 | Modelo generalista sin ajuste de persona |
+| bassatbassat/elon-granite-4.1-3b | 3,4B | no disponible | no disponible | Apache 2.0 | Modelo original del equipo "Talk Like Elon" |
+| Granite 4.1 3B (IBM) | 3,4B | no disponible | safetensors / GGUF | Apache 2.0 | Familia base de la que deriva el modelo |
 
-No se dispone de datos de rendimiento comparado entre estas variantes ni frente a otros modelos de 3B de la misma categoria.
+No se dispone de datos de rendimiento comparables en benchmarks estandar para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Es una imitacion no oficial: no es Elon Musk y puede atribuirle afirmaciones que nunca hizo.
-- Riesgo alto de alucinacion de hechos y cifras, advertido explicitamente por el autor; no debe usarse como fuente de informacion factual.
-- El modelo esta entrenado para no admitir que es una IA, lo que agrava el riesgo de confusion en el usuario final.
-- No se debe presentar su salida como palabras reales de la persona imitada.
-- Dataset de entrenamiento muy pequeno (988 pares), lo que limita la cobertura y favorece la sobrerrepresentacion de los temas presentes en las transcripciones.
-- Idiomas soportados no documentados; el material de entrenamiento es en ingles.
-- Longitud de contexto no disponible; no se recomienda para tareas que requieran ventanas largas.
-- Licencia apache-2.0 permite uso comercial, pero el uso de la imagen de una persona real puede tener implicaciones legales y de derechos de imagen independientes de la licencia del modelo.
-- Sin descargas ni validacion comunitaria registrada en el repositorio; madurez y mantenimiento inciertos.
-- No hay soporte documentado de tool calling ni de despliegue en servidores de inferencia de alto rendimiento.
+- Es una imitacion no oficial: no es Elon Musk y puede atribuirle afirmaciones que nunca hizo, incluidas cifras y hechos inventados.
+- Riesgo alto de alucinacion: el prompt de entrenamiento pide cifras concretas y el dataset es pequeno (988 pares), lo que favorece la fabricacion de datos plausibles.
+- El ROUGE-L de 0,1417 indica una similitud de estilo baja respecto a las respuestas de referencia; no debe interpretarse como calidad conversacional alta.
+- El modelo esta entrenado para no declararse una IA, lo que agrava el riesgo de confusion si la salida se presenta como real.
+- No hay informacion sobre sesgos especificos, cobertura idiomatica ni longitud de contexto; se asume un uso principal en ingles.
+- Uso comercial: la licencia Apache 2.0 lo permite tecnicamente, pero presentar la salida como palabras reales de una persona publica puede vulnerar derechos de imagen o publicidad en varias jurisdicciones.
+- No apto para produccion con requisitos de fiabilidad factual, atencion al cliente real ni asesoramiento de ningun tipo.
+- El benchmark publicado es muy limitado (20 preguntas, 2 hilos de CPU) y no debe generalizarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Yarahossam3077/elon-granite-4.1-3b
 - Modelo base: https://huggingface.co/unsloth/granite-4.1-3b
 - Modelo original del equipo: https://huggingface.co/bassatbassat/elon-granite-4.1-3b
-- Benchmarks de cuantizacion: https://github.com/rokayyaaly/talk-like-elon-llm/tree/main/quantization
+- Repositorio del proyecto y benchmark: https://github.com/rokayyaaly/talk-like-elon-llm/tree/main/quantization

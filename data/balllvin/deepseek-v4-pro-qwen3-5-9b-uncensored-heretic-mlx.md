@@ -2,50 +2,54 @@
 
 ## Resumen
 
-DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-MLX es una cuantizacion en 4 bits del modelo xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic, publicada por el usuario balllvin en Hugging Face. El nombre del modelo base combina referencias a DeepSeek-V4-Pro y a Qwen3.5, lo que sugiere una fusion (merge) o derivado de ambos linajes, aunque no se dispone de documentacion oficial que confirme la composicion exacta. El tag de arquitectura declarado en el repositorio es `qwen3_5`, lo que apunta a una base de la familia Qwen.
+`balllvin/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-MLX` es una cuantizacion en 4 bits en formato MLX de un modelo de lenguaje de aproximadamente 9.400 millones de parametros, derivado a su vez de `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic`. El nombre combina referencias a DeepSeek y Qwen, y el tag de arquitectura `qwen3_5` sugiere una base de la familia Qwen 3.5, aunque no se dispone de documentacion tecnica oficial que confirme la arquitectura exacta. El autor del repositorio es el usuario `balllvin`, que publica la conversion optimizada para el framework MLX de Apple.
 
-El modelo cuenta con 9.409.813.744 parametros totales (aproximadamente 9,4 mil millones) y se distribuye en formato MLX con pesos safetensors cuantizados a 4 bits, con un tamano de repositorio de 6,0 GB. Esta pensado para inferencia en hardware Apple Silicon mediante el framework MLX, lo que lo hace relevante para desarrolladores que trabajan en Mac con chip M-series y necesitan ejecutar localmente un modelo de ~9B sin depender de GPU dedicadas.
+El modelo esta orientado a generacion de texto y conversacion, y el sufijo "uncensored-heretic" indica que ha sido sometido a un proceso de "abliteration" o "decensura" para reducir los rechazos y las restricciones de contenido alineado del modelo original. Se distribuye bajo licencia Apache 2.0, con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face, y esta pensado para ejecutarse en hardware Apple Silicon mediante MLX.
 
-El sufijo "UNCENSORED-heretic" indica que el modelo base ha sido sometido a un proceso de ablacion de rechazos (tipicamente mediante la tecnica conocida como "abliteration" o fine-tuning de "heretic") para eliminar las negativas de seguridad aprendidas en el alineamiento original. El acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face. No se han publicado resultados de benchmarks ni informacion sobre datos de entrenamiento en la informacion disponible.
+La relevancia de esta ficha es limitada por la escasez de informacion verificable: el repositorio tiene 14 descargas y 0 likes, no incluye model card con especificaciones detalladas, y no se han publicado resultados de benchmarks. Los datos tecnicos que se ofrecen a continuacion proceden de los metadatos del repositorio y de las convenciones habituales de la familia Qwen, y se marcan como "no disponible" cuando no pueden confirmarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tag `qwen3_5`, base de la familia Qwen) |
-| Parametros totales | 9.409.813.744 (~9,4B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit (formato MLX) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (tag `qwen3_5`; detalles no disponibles) |
+| Parametros totales | 9.409.813.744 (aproximadamente 9,4 mil millones) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (formato MLX); no se documentan otras variantes en este repo |
+| Idiomas soportados | no disponible (el tag de idioma indica `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, 4-bit) |
+| Formato de pesos | safetensors (cuantizado MLX), libreria `mlx` |
+| Tamano del repositorio | 6,0 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Modelo base | `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic` |
+| Fecha de creacion | 15 de noviembre de 2026 |
+| Ultima actualizacion | 27 de noviembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es un transformer de la familia Qwen (tag `qwen3_5`), con aproximadamente 9,4 mil millones de parametros. El modelo es una cuantizacion 4-bit del checkpoint xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic, que a su vez parece ser un derivado o merge de modelos DeepSeek y Qwen segun la nomenclatura. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o fine-tuning supervisado.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base. El tag `qwen3_5` apunta a una arquitectura de la familia Qwen 3.5, que en sus variantes conocidas emplea transformers decoder-only con atencion por grupos (GQA) y posibles innovaciones en atencion, pero no hay confirmacion oficial en la informacion proporcionada. El dato de 9.409.813.744 parametros totales procede de los safetensors del repositorio y es consistente con un modelo denso de aproximadamente 9B, no con una arquitectura de mezcla de expertos.
 
-El elemento diferenciador del modelo base es el proceso "heretic"/"uncensored", que tipicamente consiste en una ablacion de direcciones de rechazo en el espacio de activaciones o en los pesos, orientada a eliminar las respuestas de negativa ante ciertas peticiones. No se documenta la metodologia concreta empleada. La cuantizacion a 4 bits en formato MLX es responsabilidad del autor del repositorio (balllvin) y no del modelo base.
+Respecto al entrenamiento, no se documenta el numero de tokens, la composicion del dataset ni si hubo fases de RLHF o DPO. El sufijo "heretic" indica que el modelo base paso por un proceso de "abliteration", una tecnica que modifica o elimina las direcciones de activacion asociadas al comportamiento de rechazo, con el objetivo de reducir la censura del modelo. Esta conversion concreta aplica cuantizacion de 4 bits en formato MLX para su ejecucion en Apple Silicon, lo que reduce el peso del modelo a aproximadamente 6 GB en disco.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general, segun el pipeline declarado (`text-generation`, `conversational`).
-- Razonamiento y generacion de codigo: capacidades esperables por herencia de la base Qwen, aunque no verificadas con benchmarks en este repositorio.
-- Comportamiento "sin censura" en el modelo base: se espera una menor tasa de rechazos ante peticiones que el alineamiento original bloquearia.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno, segun el pipeline `text-generation` y el tag `conversational`.
+- Comportamiento "uncensored": el proceso de abliteration reduce los rechazos ante peticiones que el modelo original declinaria.
+- Soporte de tool calling y function calling: no disponible (no se documenta).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
+- Capacidades multilingues: no disponible; el unico tag de idioma es `en`.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Ejecucion optimizada en Apple Silicon mediante MLX.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX 4-bit permite ejecutar un modelo de ~9,4B en equipos con memoria unificada de 16 GB o superior, sin GPU dedicada, usando el framework MLX de Apple.
-- Prototipado rapido en portatiles: util para desarrolladores que quieren iterar sobre prompts y flujos conversacionales en local antes de desplegar en infraestructura mayor.
-- Investigacion sobre alineamiento y rechazos: el caracter "uncensored" del modelo base lo hace util para estudiar como varian las tasas de negativa tras la ablacion, comparando con el modelo original.
-- Generacion de texto creativo sin restricciones tematicas: escritura de ficcion, guiones o contenido donde el modelo base alineado tenderia a rechazar ciertos temas.
-- Evaluacion de tecnicas de cuantizacion: comparar la calidad de la salida 4-bit MLX frente al checkpoint original en tareas de generacion y razonamiento.
-- Experimentacion con merges de modelos: dado el origen hibrido (DeepSeek/Qwen) del checkpoint base, sirve como caso de estudio de como se comportan las fusiones de modelos en tareas abiertas.
-- Uso educativo y de demostracion: ejecucion de un LLM de ~9B en hardware de consumo para clases, talleres o demos sin infraestructura cloud.
+- Prototipado local en Mac: el modelo, al estar cuantizado en 4 bits y en formato MLX, permite ejecutar un LLM de 9B en un Mac con Apple Silicon sin GPU dedicada, ideal para experimentacion rapida y desarrollo offline.
+- Generacion creativa sin filtros: el proceso de abliteration lo hace adecuado para escritura de ficcion, guiones o contenido narrativo donde el modelo original aplicaria restricciones de contenido, siempre con supervision humana.
+- Investigacion sobre alineacion y seguridad: util para estudiar el efecto de la abliteration comparando respuestas con el modelo base y midiendo cambios en tasas de rechazo y calidad.
+- Asistentes conversacionales de proposito general: puede gestionar dialogos multi-turno en aplicaciones de escritorio o herramientas CLI en macOS gracias a su integracion con MLX.
+- Evaluacion de pipelines de cuantizacion: sirve como caso de estudio para medir la perdida de calidad de una cuantizacion 4-bit MLX frente a los pesos originales en tareas de generacion.
+- Generacion de texto en entornos con requisitos de privacidad: al ejecutarse localmente en hardware Apple, los datos no salen del dispositivo, lo que encaja en flujos con datos sensibles que no pueden enviarse a la nube.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 6,0 GB en formato MLX 4-bit; se recomienda al menos 8 GB de memoria unificada libre para la carga del modelo, y 16 GB para trabajar con contexto amplio con holgura.
-- Hardware objetivo: Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante el framework MLX.
-- GPU dedicadas (NVIDIA A100, H100, RTX 4090): el formato MLX no esta pensado para CUDA; para esas GPU habria que reconvertir los pesos a otro formato (por ejemplo GGUF o safetensors estandar), lo cual no se documenta en este repositorio.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente; en GPU NVIDIA de consumo requeriria conversion de formato.
-- Opciones de despliegue: MLX (`mlx-lm`) es el runtime nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este repositorio concreto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/espacio estimado: el repositorio ocupa 6,0 GB en disco; en memoria unificada de Apple Silicon se requiere un margen adicional para el contexto y el runtime, tipicamente en torno a 7-9 GB.
+- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4 y superiores); no esta pensado para GPU NVIDIA por el formato MLX.
+- Cabe en consumer GPU: no aplica directamente; esta disenado para memoria unificada de Mac. En Mac, es viable en equipos con 16 GB o mas de memoria unificada.
+- Opciones de despliegue: `mlx-lm` (libreria MLX), con soporte de generacion y servidor local; no es compatible con vLLM, TGI ni llama.cpp en este formato.
+- Latencia y throughput: no disponibles; dependen del chip Apple concreto y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| balllvin/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-MLX | ~9,4B | No disponible | MLX 4-bit | Apache 2.0 | Cuantizacion MLX del checkpoint base, acceso gated |
-| xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic | ~9,4B (presumible) | No disponible | safetensors (presumible) | No disponible | Modelo base sin cuantizar |
-| Qwen3 8B (familia Qwen) | ~8B | No disponible | safetensors, GGUF | Apache 2.0 (segun familia) | Alternativa alineada de tamano similar |
-| Llama 3.1 8B | ~8B | 128K (segun ficha oficial) | safetensors, GGUF | Llama 3.1 Community License | Alternativa ampliamente desplegada |
+| balllvin/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-MLX | 9,4B | no disponible | MLX 4-bit | Apache 2.0 | Gated, 14 descargas |
+| xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic (base) | 9,4B | no disponible | safetensors | no disponible | no disponible |
+| Qwen3.5 9B (familia de referencia) | ~9B | no disponible | safetensors/GGUF | Apache 2.0 (habitual en Qwen) | Amplia |
 
-La comparativa con Qwen3 8B y Llama 3.1 8B se ofrece como referencia de categoria por tamano; no se dispone de datos de rendimiento del modelo evaluado para establecer una comparacion cuantitativa.
+La comparativa se limita a estos datos porque no se dispone de informacion verificable sobre rendimiento ni contexto de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Modelo "uncensored": la ablacion de rechazos del checkpoint base implica que el modelo puede generar contenido que los modelos alineados rechazarian; requiere supervision y filtros adicionales en cualquier despliegue publico.
-- Riesgo de alucinacion: no hay evaluaciones publicadas que cuantifiquen la fiabilidad factual; se debe tratar la salida con las precauciones habituales de un LLM de ~9B.
-- Cuantizacion 4-bit: la perdida de precision puede degradar tareas sensibles como matematicas, codigo o razonamiento de varios pasos; no se documenta una evaluacion comparativa frente al checkpoint original.
-- Idiomas: no se especifican los idiomas soportados; el comportamiento multilingue no esta verificado.
-- Contexto: se desconoce la longitud de ventana efectiva del modelo base y si la cuantizacion la preserva.
-- Origen del modelo base: la nomenclatura DeepSeek/Qwen no esta documentada oficialmente en la informacion disponible; conviene verificar la procedencia y los terminos del checkpoint base antes de uso comercial.
-- Licencia: aunque el repositorio declara Apache 2.0, el modelo base podria tener condiciones adicionales (especialmente al tratarse de un derivado "uncensored"); revisar la ficha del modelo base antes de redistribuir.
-- Sin benchmarks ni documentacion de entrenamiento: no es posible evaluar su calidad frente a alternativas sin pruebas propias.
+- El proceso "uncensored/heretic" reduce los rechazos de seguridad, lo que incrementa el riesgo de generar contenido danino, sesgado o inapropiado; requiere filtros y supervision en produccion.
+- Riesgo de alucinacion inherente a los LLM de este tamano; no se documenta ningun mecanismo de mitigacion.
+- No hay informacion sobre sesgos conocidos, composicion del dataset ni evaluaciones de seguridad.
+- La longitud de contexto no esta documentada, lo que impide planificar aplicaciones con ventanas largas.
+- El unico idioma declarado es `en`; el rendimiento en castellano no esta verificado.
+- La licencia Apache 2.0 permite uso comercial, pero el acceso es restringido y requiere aceptar condiciones en Hugging Face; conviene revisar los terminos del modelo base.
+- La cuantizacion 4-bit puede degradar la calidad frente a los pesos originales, especialmente en razonamiento y codigo.
+- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a ecosistemas CUDA sin reconversion.
+- El repositorio tiene muy pocas descargas y ninguna validacion de la comunidad; su fiabilidad en produccion no esta contrastada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/balllvin/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-MLX
 - Modelo base: https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic
-- Framework MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-lm
+- Libreria MLX: https://github.com/ml-explore/mlx
+- MLX-LM: https://github.com/ml-explore/mlx-examples/tree/main/llms

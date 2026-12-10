@@ -5,7 +5,7 @@
   "author": "donedynamics",
   "url": "https://huggingface.co/donedynamics/Qwen4-35B-A3B-DD-Uncensored-MLX-bf16",
   "created_at": "2026-12-05T17:12:45.000Z",
-  "updated_at": "2026-12-08T19:28:15.000Z",
+  "updated_at": "2026-12-10T05:51:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 450,
+  "downloads_30d": 699,
   "trending_score": 0,
   "parameters": 56376690595,
   "parameters_human": "56.38B",

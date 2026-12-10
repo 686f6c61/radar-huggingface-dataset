@@ -2,93 +2,96 @@
 
 ## Resumen
 
-El modelo `emotionhub-deberta-v3-base-dims-contarga-reader` es un clasificador de texto multi-etiqueta especializado en el análisis de emociones y dimensiones de valoración (appraisal) cognitiva, desarrollado por el grupo bamnlp y publicado en Hugging Face. Se construye sobre el modelo base `microsoft/deberta-v3-base`, un transformer encoder de 184 millones de parámetros, y se ajusta específicamente para predecir simultáneamente ocho categorías emocionales y quince dimensiones de appraisal del esquema contarga-15.
+El modelo `bamnlp/emotionhub-deberta-v3-base-dims-contarga-reader` es un clasificador de texto especializado en el análisis de emociones y valoraciones cognitivas (appraisals), desarrollado por el grupo bamnlp y publicado en Hugging Face. Se construye mediante fine-tuning de `microsoft/deberta-v3-base`, un transformer encoder de 184,4 millones de parámetros, sobre el corpus ContArgA (reader) descrito por Greschner, Weber y Klinger (2026) en LREC. El modelo forma parte del ecosistema emotionanalysis.de, que agrupa varios clasificadores de emociones con el mismo formato de salida.
 
-El modelo resuelve un problema concreto dentro del análisis de emociones: no se limita a clasificar emociones básicas, sino que descompone la respuesta emocional en dimensiones cognitivas como la súbita aparición del estímulo, la familiaridad, la valencia (agradabilidad/desagradabilidad), la importancia consecuencial, la capacidad de gestión de consecuencias, la urgencia de respuesta o el esfuerzo cognitivo. Esto permite un análisis emocional de granularidad fina orientado a investigación.
+El modelo resuelve dos tareas simultáneas sobre un mismo texto de entrada: la clasificación multi-etiqueta de ocho categorías emocionales (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust) y la predicción de quince dimensiones de appraisal del esquema contarga-15, que incluyen aspectos como suddenness, familiaridad, consecuencias positivas o negativas, urgencia de respuesta y esfuerzo cognitivo. Todas las salidas se normalizan al rango 0..1, lo que facilita su integración en pipelines que necesiten señales continuas y no solo etiquetas discretas.
 
-Es relevante por su enfoque metodológico: emplea pequeñas capas de salida (heads) sobre el estado oculto del primer token, entrenadas sobre un único corpus (ContArgA), y publica los umbrales de decisión en un fichero `card.json`. Su licencia CC BY 4.0 permite uso comercial con atribución, aunque su entrenamiento sobre un corpus único y su validación limitada (Pearson r de 0,242) lo sitúan como una herramienta de investigación más que como un componente de producción robusto.
+Su relevancia actual reside en que cubre una laguna poco atendida en la literatura: la mayoría de clasificadores de emoción se limitan a categorías discretas, mientras que este modelo añade una capa de valoración cognitiva que resulta útil para investigación en psicología computacional, análisis de narrativas y modelado de opinión. Está entrenado únicamente con inglés y su licencia CC BY 4.0 permite uso comercial con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-base) |
+| Arquitectura | Transformer encoder (DeBERTa-v2, fine-tuning de microsoft/deberta-v3-base) |
 | Parametros totales | 184.428.296 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenamiento con max_length 256 en el ejemplo de uso) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantización estándar de transformers) |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a 256 tokens |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantizacion posible via herramientas externas) |
+| Idiomas soportados | en (ingles) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors, heads.pt (capas de salida en PyTorch), card.json (configuración y umbrales) |
+| Formato de pesos | safetensors (modelo principal) y heads.pt (cabezas auxiliares en PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `microsoft/deberta-v3-base`, un transformer encoder con atención desacoplada y embeddings relativos, de 184 millones de parámetros. Sobre el estado oculto del primer token de la última capa se aplican capas de salida independientes (una por tarea), cada una compuesta por dropout, una capa lineal del tamaño del estado oculto (768), activación tanh, otro dropout y una capa lineal final del número de dimensiones de la tarea. Las predicciones se obtienen aplicando sigmoide sobre los logits.
+El modelo es un fine-tuning de `microsoft/deberta-v3-base`, un transformer encoder con atención desenredada (disentangled attention) y embeddings relativos de posición. Sobre el estado oculto del primer token (posición [CLS]) se aplican dos tipos de cabezas: una cabeza de clasificación multi-etiqueta para las ocho categorías emocionales, que se activa con sigmoid y se umbraliza según los valores de `card.json`, y varias cabezas auxiliares (una por tarea de appraisal) implementadas como un pequeño MLP con dropout, capa lineal, tanh, dropout y capa lineal final. Las dimensiones de appraisal se mapean originalmente de una escala 1–5 a 0..1.
 
-El ajuste se realizó sobre el corpus ContArgA (Greschner, Weber y Klinger, 2026, LREC), con semilla 13, y está entrenado sobre un único corpus. Las categorías emocionales (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust) se deciden aplicando umbrales publicados en `card.json` sobre la salida sigmoide. Las quince dimensiones de appraisal del esquema contarga-15 se mapean desde su escala original de 1 a 5 al rango 0..1. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El entrenamiento se realizó sobre el corpus ContArgA (reader) con semilla 13 y una única fuente de datos, lo que limita la diversidad del dominio. No se documentan en la model card el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO; al tratarse de un clasificador, el entrenamiento es supervisado con etiquetas del corpus. La innovación principal es la combinación de categorías emocionales discretas con dimensiones de appraisal continuas en un mismo modelo y formato de salida unificado.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de ocho categorías emocionales: anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust.
-- Predicción de quince dimensiones de appraisal cognitivo: suddenness, suppression, familiarity, pleasantness, unpleasantness, consequencial_importance, positive_consequentiality, negative_consequentiality, consequence_manageability, internal_check, external_check, response_urgency, cognitive_effort, argument_internal_check, argument_external_check.
-- Salidas continuas en el rango 0..1 para todas las dimensiones, con umbrales de decisión configurables para las categorías emocionales.
-- Procesamiento de texto en inglés.
-- Integración con el ecosistema transformers y con text-embeddings-inference y endpoints compatibles.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Clasificación multi-etiqueta de ocho emociones: anger, disgust, fear, joy, sadness, surprise, shame_guilt y trust, con umbrales configurables en `card.json`.
+- Predicción de quince dimensiones de appraisal (contarga-15): suddenness, suppression, familiarity, pleasantness, unpleasantness, consequencial_importance, positive_consequentiality, negative_consequentiality, consequence_manageability, internal_check, external_check, response_urgency, cognitive_effort, argument_internal_check y argument_external_check.
+- Salidas continuas en el rango 0..1, adecuadas para downstream tasks que requieran señales graduadas.
+- Análisis de textos cortos en inglés (el ejemplo de uso trunca a 256 tokens).
+- No soporta tool calling ni function calling.
+- No está diseñado para razonamiento multi-paso ni para uso como agente.
+- Capacidad multilingüe limitada al inglés.
 - No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Investigación en psicología afectiva: el modelo permite anotar corpus de texto con dimensiones de appraisal cognitivo (urgencia de respuesta, esfuerzo cognitivo, familiaridad) para estudiar cómo se articulan los procesos evaluativos en el discurso, algo que un clasificador de emociones básicas no captura.
-- Análisis de narrativas y sueños: tal como muestra el ejemplo de la model card, puede procesar relatos breves (por ejemplo, sueños) para extraer tanto la emoción dominante como la valoración de súbita aparición o agradabilidad del estímulo.
-- Moderación de contenido sensible: la detección de shame_guilt, fear o disgust junto con dimensiones como response_urgency puede ayudar a priorizar revisiones humanas en foros o comunidades, aunque con cautela por su validación limitada.
-- Análisis de opiniones y reseñas: la combinación de pleasantness y positive_consequentiality permite enriquecer el análisis de sentimiento tradicional con matices sobre la percepción de consecuencias de un producto o servicio.
-- Estudio de argumentación: las dimensiones argument_internal_check y argument_external_check están diseñadas para evaluar la coherencia interna y externa de argumentos, útil en investigación sobre discurso persuasivo.
-- Etiquetado asistido de datasets: el modelo puede pre-anotar corpus emocionales en inglés para su posterior revisión humana, reduciendo el coste de anotación manual en proyectos de investigación.
-- Extracción de features para modelos downstream: las salidas continuas 0..1 pueden alimentar clasificadores o modelos de regresión en pipelines de análisis de comportamiento.
+- Análisis de narrativas y sueños: el modelo se usa en el ejemplo oficial para analizar un texto sobre un sueño y extraer tanto la emoción dominante como las dimensiones de appraisal asociadas, útil en investigación psicológica y estudios de contenido onírico.
+- Investigación en psicología computacional: permite medir appraisal cognitivo (urgencia, control, familiaridad) sobre corpus de texto en inglés, sustituyendo anotaciones manuales costosas por predicciones automáticas con umbrales ajustables.
+- Análisis de opinión y argumentación: las dimensiones `argument_internal_check` y `argument_external_check` permiten estudiar la estructura argumentativa de textos, útil en análisis de discurso político o científico.
+- Moderación de contenido sensible: la detección de emociones como fear, anger o shame_guilt junto con la urgencia de respuesta puede ayudar a priorizar revisiones humanas en plataformas.
+- Enriquecimiento de datasets: generar etiquetas auxiliares de emoción y appraisal sobre grandes corpus en inglés para alimentar modelos posteriores o estudios estadísticos.
+- Investigación en interacción humano-computador: evaluar la carga cognitiva (`cognitive_effort`) y la familiaridad percibida en respuestas de sistemas conversacionales.
+- Análisis de reseñas y feedback: combinar emociones discretas con dimensiones de consecuencialidad para segmentar opiniones de usuarios según su impacto percibido.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una única métrica de validación: para el esquema contarga-15, una puntuación de 0,242 (Pearson r para dimensiones valoradas, macro-F1 para las de sí/no). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La model card reporta un único resultado de validación agregado: Pearson r para dimensiones valoradas y macro-F1 para las binarias, con un valor de 0,242 para el esquema contarga-15. No se publican resultados desglosados por dimensión ni comparaciones con otros modelos.
 
-| Metrica | Valor |
+| Benchmark | Resultado |
 |---|---|
-| Validacion contarga-15 (Pearson r / macro-F1) | 0,242 |
-| Benchmarks estandar (MMLU, etc.) | no disponible |
+| contarga-15 (Pearson r / macro-F1 agregado) | 0,242 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, GLUE, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7-0,8 GB en fp32 (184 M de parámetros), y alrededor de 0,4 GB en fp16 o int8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en GPU de consumo como GTX 1650, RTX 3050, RTX 4090, así como en A100 o H100 sin aprovechar su capacidad.
-- Cabe en GPU de consumo y también puede ejecutarse en CPU con latencia aceptable para lotes pequeños.
-- Opciones de despliegue: transformers (biblioteca nativa), text-embeddings-inference, endpoints compatibles; no se documenta soporte para vLLM, llama.cpp u Ollama (formatos no generativos).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; al tratarse de un encoder de 184 M de parámetros, se espera un throughput alto en GPU moderna, pero no se aportan cifras.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,8 GB para los pesos (184 M de parámetros) más overhead de activaciones; en la práctica cabe en GPUs consumer con 4 GB o más.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o profesional (A100, H100) para lotes grandes; el modelo es pequeño y no requiere hardware especializado.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM; también puede ejecutarse en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: transformers (oficial), text-embeddings-inference (según tags), endpoints compatibles; no se documenta soporte nativo para vLLM, llama.cpp u Ollama, aunque al ser un encoder estándar puede exportarse a ONNX o cuantizarse con herramientas externas.
+- Latencia y throughput: no disponibles en la información proporcionada; al tratarse de un encoder de 184 M de parámetros, se espera un throughput alto en GPU y latencia de milisegundos por muestra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-dims-contarga-reader | 184 M | no disponible | Emociones + appraisal (multi-etiqueta) | CC BY 4.0 | Hugging Face |
-| microsoft/deberta-v3-base | 184 M | 512 tokens | Modelo base (no ajustado a emociones) | MIT | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base-dims-contarga-reader | 184 M | no disponible | Emoción + appraisal (multi-etiqueta) | CC BY 4.0 | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base (otros modelos de la familia) | ~184 M | no disponible | Clasificación de emociones | CC BY 4.0 | Hugging Face (familia emotionhub) |
+| microsoft/deberta-v3-base | 184 M | 512 tokens (modelo base) | Modelo base de propósito general | MIT | Hugging Face |
 | j-hartmann/emotion-english-distilroberta-base | ~82 M | 512 tokens | Clasificación de emociones (7 clases) | MIT | Hugging Face |
-| SamLowe/roberta-base-go_emotions | ~125 M | 512 tokens | Clasificación multi-etiqueta de 28 emociones | MIT | Hugging Face |
 
-La diferencia principal frente a los clasificadores de emociones convencionales es la incorporación de dimensiones de appraisal cognitivo, ausentes en los modelos comparados. A cambio, su validación es notablemente inferior (0,242) y su entrenamiento se limita a un único corpus, mientras que alternativas como go_emotions se entrenan sobre datasets más amplios y reportan métricas superiores.
+La comparativa se limita a modelos de la misma familia y a clasificadores de emoción en inglés; no se dispone de datos de rendimiento comparables para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Validación limitada: la puntuación de 0,242 en contarga-15 es baja y sugiere un rendimiento modesto, especialmente en las dimensiones de appraisal.
-- Entrenado sobre un único corpus (ContArgA), lo que reduce la generalización a dominios distintos del de entrenamiento.
-- Solo soporta inglés; no se ha validado su comportamiento en otros idiomas.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de predicciones erróneas o mal calibradas en textos fuera de distribución.
-- Sesgos conocidos: no se documentan análisis de sesgos demográficos o culturales; al derivar de deberta-v3-base, puede heredar sesgos de su corpus de preentrenamiento.
-- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución, pero exige citar los papers del corpus de entrenamiento (Greschner, Weber y Klinger, 2026).
-- La integración requiere cargar manualmente `heads.pt` y `card.json`, además del modelo transformers; no es un pipeline de un solo paso.
-- No debe usarse como único criterio en decisiones sensibles (salud mental, moderación crítica) sin revisión humana.
+- Entrenado con un único corpus (ContArgA reader), lo que reduce la generalización a otros dominios y estilos de texto.
+- El rendimiento reportado es bajo (0,242 agregado), por lo que las predicciones deben tratarse como señales débiles y no como etiquetas fiables en producción.
+- Solo admite inglés; textos en otros idiomas producirán predicciones sin garantía.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos/negativos en la clasificación, especialmente en textos ambiguos o muy cortos.
+- La licencia CC BY 4.0 permite uso comercial con atribución, pero exige citar los papers del corpus de entrenamiento (Greschner, Weber y Klinger, 2026).
+- No se documentan sesgos específicos; al entrenarse con un corpus académico, puede heredar sesgos de dominio y de anotación.
+- El uso de `heads.pt` requiere cargar pesos adicionales fuera del flujo estándar de transformers, lo que añade complejidad de integración.
+- La longitud de contexto efectiva no está documentada; el ejemplo oficial trunca a 256 tokens, por lo que textos largos pueden perder información relevante.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-dims-contarga-reader
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Paper del corpus de entrenamiento: Greschner, Weber y Klinger (2026), "Trust Me, I Can Convince You: The Contextualized Argument Appraisal Framework and the ContArgA Corpus", LREC (no se dispone de URL directa en la información proporcionada).
-- Sitio del proyecto: emotionanalysis.de (mencionado en la model card).
+- Paper del corpus: https://aclanthology.org/2026.lrec-main.659/
+- Datos del corpus (formato unificado): https://www.emotionanalysis.de/datasets/#contarga@reader
+- Sitio del proyecto: https://www.emotionanalysis.de/

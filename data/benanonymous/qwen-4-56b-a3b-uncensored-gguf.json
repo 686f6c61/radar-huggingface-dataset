@@ -42,7 +42,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 737,
+  "downloads_30d": 841,
   "trending_score": 0,
   "parameters": 35896231808,
   "parameters_human": "35.90B",
@@ -59,8 +59,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "benANONYMOUS/Qwen-4-35B-A3B-Uncensored-GGUF",
+  "renamed_at": "2026-12-10T07:42:19.390Z",
   "benchmarks": [],
   "sources": []
 }

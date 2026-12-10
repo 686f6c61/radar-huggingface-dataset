@@ -5,7 +5,7 @@
   "author": "ekron26",
   "url": "https://huggingface.co/ekron26/mentalhealthai-qwen25-15b-lora",
   "created_at": "2026-12-02T09:55:43.000Z",
-  "updated_at": "2026-12-08T15:01:47.000Z",
+  "updated_at": "2026-12-09T12:42:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -5,13 +5,17 @@
   "author": "Shaunta",
   "url": "https://huggingface.co/Shaunta/Nona-1.4-Lite",
   "created_at": "2026-09-12T23:50:31.000Z",
-  "updated_at": "2026-09-12T23:50:31.000Z",
+  "updated_at": "2026-12-09T02:22:06.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "ml,",
+    "ai,",
+    "agent,",
+    "dataset:nonadata",
     "license:mit",
     "region:us"
   ],

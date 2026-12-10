@@ -2,85 +2,90 @@
 
 ## Resumen
 
-El modelo `kerasformers/qwen3.5-2b` es una conversión pura a Keras 3 del modelo original `Qwen/Qwen3.5-2B`, realizada por el autor de la librería KerasFormers. Esta conversión permite ejecutar el modelo dentro del ecosistema Keras 3, con soporte para TensorFlow, JAX y PyTorch como backends, sin depender de la implementación original de PyTorch. El repositorio contiene los pesos convertidos en formato bf16 y el tokenizador correspondiente.
+`kerasformers/qwen3.5-2b` es una conversión a Keras 3 del modelo `Qwen/Qwen3.5-2B` de Alibaba, publicada por el usuario kerasformers dentro del proyecto ZeroModels. No se trata de un modelo entrenado desde cero, sino de una reimplementación de los pesos originales en una única base de código Keras que se ejecuta sin modificaciones sobre TensorFlow, PyTorch o JAX. El objetivo es ofrecer una vía de inferencia portable y agnóstica de framework para un VLM de 2.000 millones de parámetros.
 
-Su relevancia radica en que facilita la integración de un modelo de la familia Qwen en proyectos que ya utilizan Keras como framework principal, evitando la necesidad de mantener dos stacks diferentes. Al tratarse de una conversión de pesos, no introduce cambios en la arquitectura ni en el entrenamiento, por lo que las capacidades del modelo original se mantienen en principio intactas, aunque no se han publicado validaciones exhaustivas de equivalencia.
+El modelo subyacente es nativo multimodal: combina una torre de visión heredada de Qwen3-VL con un decodificador de texto denso que mezcla capas Gated-DeltaNet (atención lineal) y capas de atención completa con compuertas. Los pesos se almacenan en bfloat16 y el repositorio ocupa 4,4 GB. La licencia es Apache 2.0.
 
-La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, lo que lo hace atractivo para entornos de producción. Sin embargo, la información disponible es escasa: no se documentan detalles técnicos más allá de la conversión, por lo que esta ficha se basa principalmente en los datos del repositorio y en inferencias razonables sobre modelos de tamaño similar.
+Su relevancia es acotada pero concreta: para equipos que trabajan en el ecosistema Keras o que necesitan alternar entre backends sin reescribir código, esta conversión evita depender de `transformers` y permite cargar el modelo completo (visión + texto) o solo el decodificador de lenguaje mediante dos clases distintas. El número de descargas (14) y de likes (0) indica una adopción muy temprana y escasa validación comunitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (conversión de Qwen/Qwen3.5-2B, presumiblemente transformer) |
-| Parametros totales | no disponible (el nombre sugiere 2B, sin confirmar) |
-| Parametros activos | no aplicable (no se indica que sea MoE) |
+| Arquitectura | VLM: torre de visión Qwen3-VL + decodificador de texto híbrido Gated-DeltaNet / atención completa con compuertas |
+| Parametros totales | 2.000 millones (2B, según el nombre del modelo base) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (único formato documentado) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | inglés (declarado en la model card); el resto, no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos Keras (no se especifica extensión; incluye tokenizer.json) |
+| Formato de pesos | pesos Keras 3 en bfloat16, cargados vía `zeromodels` (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo original Qwen3.5-2B ni sobre su proceso de entrenamiento. El repositorio se limita a indicar que se trata de una conversión de pesos desde el checkpoint oficial de Qwen, realizada con la librería KerasFormers. No se mencionan datos sobre el número de tokens de entrenamiento, composición del dataset ni técnicas de alineación como RLHF o DPO.
+La arquitectura del modelo base combina dos componentes. Por un lado, una torre de visión tomada de Qwen3-VL que proyecta las imágenes a tokens compatibles con el decodificador. Por otro, un decodificador de lenguaje denso que alterna capas Gated-DeltaNet, un mecanismo de atención lineal con estado recurrente, y capas de atención completa con compuertas. Esta hibridación busca reducir el coste computacional en secuencias largas manteniendo la capacidad de atención global donde aporta valor. El modelo es denso, no MoE, por lo que todos los parámetros se activan en cada token.
 
-Dado que es una conversión directa, se espera que la arquitectura sea idéntica a la del modelo base, pero no se aportan detalles adicionales en la documentación disponible. Tampoco se documentan innovaciones técnicas propias de la conversión, más allá del uso de Keras 3 con soporte multi-backend.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO; la model card de esta conversión remite a la del modelo original sin detallarlo. La contribución técnica de este repositorio no es el entrenamiento, sino la conversión: una implementación única en Keras 3 que expone dos clases, `Qwen3_5ConditionalGenerate` (VLM completo, imagen y texto) y `Qwen3_5TextGenerate` (solo el decodificador, descartando la torre de visión, equivalente a `Qwen3_5ForCausalLM` en transformers).
 
 ## Capacidades
 
-- Generación de texto: al ser una conversión de Qwen3.5-2B, se espera que herede las capacidades de generación de lenguaje del modelo original, aunque no se han verificado de forma independiente.
-- Razonamiento y codigo: no hay datos específicos en la documentación; se asume que mantiene las capacidades del modelo base, pero sin confirmación.
-- Soporte de tool calling: no documentado.
-- Soporte de agentes y multi-step reasoning: no documentado.
-- Capacidades multilingues: no documentadas.
-- Integración con Keras: la principal capacidad añadida es la ejecución nativa en Keras 3 con backends TensorFlow, JAX y PyTorch, mediante la API de `kerasformers`.
+- Generación de texto autoregresiva en inglés.
+- Comprensión de imágenes y respuesta en lenguaje natural (image-text-to-text): descripción, respuesta a preguntas sobre la imagen.
+- Conversación multimodal con estructura de roles (`user`, contenido mixto imagen + texto).
+- Carga selectiva como modelo de lenguaje puro mediante `Qwen3_5TextGenerate`, sin coste de memoria de la torre de visión.
+- Ejecución intercambiable en tres backends (TensorFlow, PyTorch, JAX) cambiando la variable `KERAS_BACKEND`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales (thinking mode, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado rápido en Keras: desarrolladores que trabajan habitualmente con Keras pueden integrar este modelo en sus pipelines existentes sin cambiar de framework, usando la API `Qwen3_5Generate.from_weights()`.
-- Investigación en entornos multi-backend: al soportar TensorFlow, JAX y PyTorch, permite experimentar con el mismo modelo en diferentes backends para comparar rendimiento o compatibilidad.
-- Despliegue en infraestructura TF/JAX: equipos que ya tienen servicios de inferencia basados en TensorFlow Serving o JAX pueden servir este modelo sin introducir dependencias de PyTorch.
-- Educación y experimentación: útil para estudiar el comportamiento de un modelo de 2B dentro del ecosistema Keras, o para probar técnicas de fine-tuning con Keras 3.
-- Migración de modelos: sirve como referencia para convertir otros modelos de Qwen a Keras, ya que el repositorio muestra el patrón de conversión.
-- Uso en entornos con restricciones de licencia: al ser Apache 2.0, puede incorporarse en productos comerciales sin obligaciones de copyleft.
+- Descripción automática de imágenes en pipelines de catalogación: el modelo recibe una imagen y un prompt de texto y devuelve una descripción en una frase, adecuado para etiquetar lotes de imágenes en un CMS o archivo digital.
+- Respuesta a preguntas visuales en herramientas internas: integración en un asistente que recibe capturas de pantalla o documentos escaneados y responde preguntas concretas sobre su contenido.
+- Prototipado rápido en Keras: equipos que ya trabajan con Keras 3 pueden validar un flujo multimodal sin introducir `transformers` en su stack, cambiando de backend según el hardware disponible.
+- Evaluación comparativa entre backends: al ejecutar el mismo código en JAX, PyTorch y TensorFlow, sirve para medir latencia y consumo de memoria de cada backend sobre el mismo modelo y los mismos pesos.
+- Generación de texto ligera en entornos con recursos limitados: con 2B parámetros en bfloat16, el decodificador solo (`Qwen3_5TextGenerate`) es viable en una GPU de consumo para tareas de completado y resumen en inglés.
+- Base para ajuste fino experimental: al ser una conversión Keras con licencia Apache 2.0, puede servir como punto de partida para experimentos de fine-tuning en el ecosistema Keras, aunque no se documenta soporte de entrenamiento en esta ficha.
+- Filtrado y moderación de contenido visual: clasificación y descripción de imágenes entrantes antes de publicarlas, usando la salida textual del modelo como señal para reglas posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar para esta conversión concreta. Se recomienda consultar los benchmarks del modelo original Qwen/Qwen3.5-2B para una referencia aproximada, aunque la conversión podría introducir pequeñas diferencias numéricas debido a la representación de pesos en bf16.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de aproximadamente 2B de parámetros en bf16, se estiman entre 4 y 6 GB de VRAM para inferencia en precisión completa, dependiendo de la longitud de secuencia y del backend utilizado. Esta cifra es orientativa y no está confirmada por el autor.
-- GPU recomendadas: tarjetas con al menos 8 GB de VRAM (RTX 3060, RTX 4060, A10, etc.) para trabajar con comodidad. Para producción, se recomiendan GPUs de datacenter como A100 o H100 si se requiere alto throughput.
-- Compatibilidad con GPU de consumo: sí, un modelo de 2B en bf16 cabe en GPUs de consumo modernas con 8 GB o más, aunque con ventanas de contexto limitadas.
-- Opciones de despliegue: al ser una conversión Keras, se puede servir mediante TensorFlow Serving, JAX Serving o mediante la propia API de KerasFormers. No se menciona compatibilidad con vLLM, llama.cpp u Ollama, ya que estos suelen requerir formatos específicos (GGUF, safetensors).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con pesos en bfloat16 y 2B parámetros, el modelo completo requiere del orden de 4-5 GB solo para pesos, más memoria para activaciones y caché KV; el repositorio ocupa 4,4 GB. Para el decodificador solo, la cifra baja al eliminar la torre de visión, aunque no se especifica cuánto.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, una GPU con 8 GB o más de VRAM debería alojar el modelo completo en bfloat16, y 16 GB o más deja margen para lotes mayores.
+- GPU de consumo: previsiblemente sí en tarjetas con 8 GB o más (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 en adelante), aunque no hay confirmación del autor.
+- Opciones de despliegue: la vía documentada es la librería `zeromodels` sobre Keras 3 con backend TensorFlow, PyTorch o JAX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y al no publicarse pesos en GGUF ni safetensors, esas rutas no están disponibles directamente.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento para realizar una comparativa cuantitativa fiable. Como referencia cualitativa, se puede comparar con otros modelos de tamaño similar en el ecosistema Keras o con el modelo original:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato de pesos |
 |---|---|---|---|---|---|
-| kerasformers/qwen3.5-2b | ~2B (sin confirmar) | no disponible | Apache 2.0 | Keras (bf16) | Hugging Face |
-| Qwen/Qwen3.5-2B | ~2B (original) | no disponible | Apache 2.0 | safetensors/PyTorch | Hugging Face |
-| Qwen/Qwen2.5-1.5B | 1.5B | 32K (según documentación oficial) | Apache 2.0 | safetensors/PyTorch | Hugging Face |
+| kerasformers/qwen3.5-2b | 2B | no disponible | imagen + texto | Apache 2.0 | Keras 3 (bfloat16) |
+| Qwen/Qwen3.5-2B (original) | 2B | no disponible | imagen + texto | Apache 2.0 | safetensors (formato transformers) |
+| Qwen2.5-VL-3B (referencia de la familia) | 3B | no disponible en esta ficha | imagen + texto | Apache 2.0 | safetensors |
 
-La principal diferencia con el modelo original es el formato de pesos y la librería de ejecución; las capacidades funcionales deberían ser equivalentes, pero no se ha verificado.
+La diferencia principal frente al modelo original no está en capacidades ni en rendimiento, sino en el runtime: esta conversión prioriza portabilidad entre backends Keras a costa de perder compatibilidad con el ecosistema `transformers`, vLLM y las herramientas de cuantización estándar. Frente a alternativas de tamaño similar de la familia Qwen, la comparación cuantitativa no puede establecerse sin benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- No se han publicado validaciones de que la conversión reproduzca exactamente el comportamiento del modelo original; pueden existir pequeñas diferencias numéricas debidas a la conversión de pesos o al redondeo en bf16.
-- La documentación es mínima: no se especifican detalles de arquitectura, contexto, idiomas ni benchmarks, lo que dificulta evaluar su idoneidad para casos de uso concretos.
-- Al ser una conversión de terceros, no hay garantía de mantenimiento ni de soporte por parte del equipo de Qwen.
-- El tamaño del repositorio (3.8 GB) sugiere que los pesos están en bf16, lo que duplica el consumo de memoria frente a cuantizaciones de 8 bits o 4 bits. No se ofrecen versiones cuantizadas.
-- Para producción, se recomienda verificar la equivalencia de salidas con el modelo original antes de desplegarlo.
-- No se documentan sesgos conocidos ni riesgos de alucinación; estos serían los mismos que los del modelo base, pero no se han analizado específicamente.
+- No es un modelo entrenado por el autor del repositorio: cualquier sesgo, alucinación o limitación proviene del `Qwen/Qwen3.5-2B` original y debe consultarse en su model card.
+- Solo se declara inglés como idioma soportado; el rendimiento en castellano no está documentado y previsiblemente será inferior.
+- Riesgo de alucinación inherente a un modelo de 2B parámetros, especialmente en tareas de razonamiento o en descripciones de imágenes con detalles finos.
+- Adopción prácticamente nula (14 descargas, 0 likes) y última actualización en septiembre de 2026: no hay validación comunitaria de la fidelidad de la conversión respecto a los pesos originales.
+- Almacenamiento en bfloat16 sin cuantizaciones publicadas: no hay pesos GGUF ni versiones de 4 u 8 bits, lo que limita el despliegue en hardware modesto.
+- Dependencia de la librería `zeromodels` y de Keras 3: no funciona con el stack estándar de `transformers`, vLLM, llama.cpp u Ollama, lo que reduce las opciones de integración en producción.
+- La longitud de contexto no está especificada en la información disponible, un dato crítico para planificar cargas de trabajo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base y de la torre de visión Qwen3-VL en sus repositorios originales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: [kerasformers/qwen3.5-2b](https://huggingface.co/kerasformers/qwen3.5-2b)
-- Colección Hugging Face de Qwen3.5 de kerasformers: [colección](https://huggingface.co/collections/kerasformers/qwen35-6a7e5421737d73e63669ebb9)
-- Repositorio GitHub de KerasFormers: [IMvision12/KerasFormers](https://github.com/IMvision12/KerasFormers)
-- Modelo original: [Qwen/Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B)
+- Repositorio en Hugging Face: https://huggingface.co/kerasformers/qwen3.5-2b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio GitHub de ZeroModels: https://github.com/IMvision12/ZeroModels
+- Documentación de Qwen3.5 en ZeroModels: https://imvision12.github.io/ZeroModels/qwen3_5/
+- Colección de modelos Qwen3.5 en Hugging Face: https://huggingface.co/collections/zeromodels/qwen35-6a8eae1cbe71158a012768e2

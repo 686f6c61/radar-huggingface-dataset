@@ -5,7 +5,7 @@
   "author": "laion",
   "url": "https://huggingface.co/laion/timestamped-audio-captioning",
   "created_at": "2026-12-02T14:42:51.000Z",
-  "updated_at": "2026-12-05T04:03:31.000Z",
+  "updated_at": "2026-12-09T22:46:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-text-to-text",
@@ -56,26 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LAION · Open AI research for everyone",
-      "url": "https://laion.ai/",
-      "snippet": "Aug 4, 2025 · LAION is a non-profit organization making machine-learning datasets, tools, and models openly available for research …Read more"
-    },
-    {
-      "title": "LAION - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/LAION",
-      "snippet": "LAION (acronym for Large-scale Artificial Intelligence Open Network) is a German non-profit organization which makes open …Read more"
-    },
-    {
-      "title": "LAION — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/LAION",
-      "snippet": "Jeux de données d'images LAION a mis à disposition de tous plusieurs grands jeux de données de type « paires image-légende », …Read more"
-    },
-    {
-      "title": "Projects · LAION",
-      "url": "https://laion.ai/projects/",
-      "snippet": "Aug 26, 2026 · Datasets, models, tools, papers, and historical releases from LAION and its research community."
-    }
-  ]
+  "sources": []
 }

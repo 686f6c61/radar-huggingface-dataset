@@ -2,71 +2,77 @@
 
 ## Resumen
 
-`ricmatsui/remote-gesture` es un clasificador de imágenes convolucional desarrollado por el autor `ricmatsui` para reconocer gestos táctiles de un solo trazo sobre la pantalla de un teléfono y mapearlos a diez acciones típicas de un mando a distancia de televisión. El modelo resuelve el problema de la interacción remota mediante gestos trazados en el propio dispositivo, sin necesidad de hardware adicional. Su relevancia radica en que está diseñado para ejecutarse íntegramente en el navegador a través de TensorFlow.js, de modo que la inferencia se realiza en el teléfono del usuario y no se envían datos a ningún servidor. Arquitectónicamente, es una CNN secuencial compacta de dos capas convolucionales y dos capas densas, que recibe una imagen en escala de grises de 32×32 píxeles. La publicación incluye el modelo en formato Keras (`model.keras`) y su conversión a TensorFlow.js (`tfjs/model.json` y el shard de pesos), además de un archivo `gestures.json` que define el orden de las etiquetas y la acción asociada a cada clase.
+Remote Gesture es un clasificador convolucional de imagenes pequeno desarrollado por el usuario ricmatsui. Su funcion es convertir un gesto tactil de un solo trazo, dibujado sobre la pantalla de un telefono, en una de doce acciones de mando de television. El modelo se ejecuta integramente en el navegador mediante TensorFlow.js, de modo que la inferencia ocurre en el propio dispositivo del usuario y no requiere servidor.
 
-## Especificaciones técnicas
+Se trata de un modelo muy compacto: recibe una imagen en escala de grises de 32x32 pixeles y la procesa con dos capas convolucionales seguidas de dos capas densas. La particularidad del diseno es que la rampa de grises a lo largo del trazo codifica la direccion del gesto, por lo que el orden del trazo forma parte de la entrada y no solo su forma.
 
-| Parámetro | Valor |
+Es relevante como ejemplo de modelo de vision embebido en el navegador para interaccion por gestos, con licencia MIT y un pipeline de imagen a clasificacion de 12 clases. No es un modelo de lenguaje ni un modelo generativo: no procesa texto ni mantiene conversaciones.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN secuencial (Conv2D + MaxPool2D + Dense) |
-| Parámetros totales | ≈ 544.522 (estimado a partir de la arquitectura publicada) |
-| Parámetros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no aplicable (modelo de visión) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplicable (clasificador de imágenes) |
+| Arquitectura | CNN (2 capas Conv2D + MaxPool2D, Flatten, Dense 128, Dropout 0.4, Dense 12 softmax) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 32x32x1) |
+| Tipos de cuantizacion | no disponible (conversion a TensorFlow.js; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | Keras (`model.keras`) y TensorFlow.js (`tfjs/model.json`, `tfjs/group1-shard1of1.bin`) |
+| Formato de pesos | Keras (`model.keras`) y TensorFlow.js (`model.json` + `group1-shard1of1.bin`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CNN secuencial simple que comienza con una entrada de 32×32×1 (una imagen monocanal normalizada a [0,1]). Le siguen dos bloques de convolución: una capa Conv2D con 32 filtros de 3×3 y activación ReLU, seguida de MaxPool2D(2), y después otra Conv2D con 64 filtros de 3×3 y ReLU, también seguida de MaxPool2D(2). El tensor resultante se aplana (4096 valores) y pasa por una capa Dense de 128 neuronas con ReLU y Dropout(0.4), finalizando en una Dense de 10 salidas con softmax. La entrada no es un dibujo binario: el gradiente de grises a lo largo del trazo codifica la dirección del movimiento, de modo que el orden del trazo forma parte de la información, no solo la forma resultante. Este detalle es clave para distinguir gestos como un círculo trazado en sentido horario de uno antihorario.
+La red es una CNN secuencial: `Input(32, 32, 1)`, `Conv2D(32, 3, relu, padding=same)` con `MaxPool2D(2)`, `Conv2D(64, 3, relu, padding=same)` con `MaxPool2D(2)`, aplanado, `Dense(128, relu)`, `Dropout(0.4)` y `Dense(12, softmax)`. La entrada es una imagen monocanal de 32x32 normalizada a `[0, 1]`, generada por rasterizacion del trazo; la rampa de grises codifica la direccion del trazo, de modo que el orden de dibujo es informacion de entrada.
 
-El entrenamiento se realizó con el optimizador Adam legacy (`clipnorm=1.0`), una tasa de aprendizaje con `CosineDecayRestarts` (valor inicial `1e-4`, `first_decay_steps=50`, `t_mul=2.0`, `m_mul=0.9`, `alpha=1e-7`) y pérdida `sparse categorical cross-entropy`. Se usó un tamaño de lote de 32 y hasta 500 épocas, con `EarlyStopping` monitorizando `val_loss`, paciencia de 30 y `restore_best_weights=True`. El dataset se dividió en `train` y `test`; el aumento de datos se aplicó únicamente al conjunto de entrenamiento, de modo que la validación se realizó sobre datos reales sin aumentación. Cada clase de entrenamiento se sobremuestreó a 10.000 ejemplos mediante `RandomZoom((-0.1, 0.3))`, `RandomRotation(0.02)` y `RandomTranslation(0.1, 0.1)`, además de volteos y rotaciones condicionados por las banderas `allowMirrorHorizontal`, `allowMirrorVertical`, `allowRotation` y `allowSlanted` definidas en `gestures.json`.
+El entrenamiento usa el optimizador Adam con `clipnorm=1.0`, tasa de aprendizaje `CosineDecayRestarts(1e-4, first_decay_steps=50, t_mul=2.0, m_mul=0.9, alpha=1e-7)`, perdida de entropia cruzada categorica dispersa, tamano de lote 32 y hasta 500 epocas con `EarlyStopping` sobre `val_loss` (paciencia 30, `min_delta=1e-4`, restauracion de los mejores pesos). Se entrena con el split `train` del dataset `ricmatsui/remote-gesture` y se valida con el split `test` sin aumento de datos. Cada clase se sobremuestrea hasta 10.000 ejemplos con `RandomZoom((-0.1, 0.3))`, `RandomRotation(0.02)` y `RandomTranslation(0.1, 0.1)`, ademas de volteos y rotaciones por clase controlados por los flags `allowMirrorHorizontal`, `allowMirrorVertical`, `allowRotation` y `allowSlanted` de `gestures.json`.
 
 ## Capacidades
 
-- Clasificación de gestos táctiles de un solo trazo en diez categorías fijas: flechas direccionales, círculo y contra-círculo para encendido/apagado, formas de letras para accesos directos a aplicaciones, y formas de caret/vee para inicio y volver.
-- Inferencia 100% local en el navegador mediante TensorFlow.js; no requiere conexión a servidores ni API externas.
-- Sensibilidad deliberada al orden del trazo gracias a la codificación de dirección en el gradiente de grises de la imagen de entrada.
-- Compatibilidad con el flujo de trabajo Keras para reentrenamiento o exportación a otros entornos.
-- Umbral de confianza integrado en la aplicación de referencia: las predicciones con confianza inferior a 0,6 se descartan y se tratan como "desconocido".
-- No soporta generación de texto, razonamiento complejo, tool calling ni capacidades multimodales: es un clasificador de visión especializado.
+- Clasificacion de imagenes de gesto tactil en 12 clases de accion de mando de television.
+- Reconocimiento sensible a la direccion del trazo, no solo a su forma.
+- Inferencia en el navegador del telefono mediante TensorFlow.js, sin servidor.
+- Entrada monocanal de 32x32 pixeles normalizada a `[0, 1]`.
+- Salida de probabilidades softmax sobre 12 clases fijas.
+- No dispone de clase de rechazo propia; el umbral de confianza 0.6 se aplica en la aplicacion.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni vision general.
 
 ## Casos de uso
 
-- Control remoto de televisión mediante gestos en el móvil: el usuario dibuja un trazo sobre la pantalla del teléfono para cambiar de canal, subir el volumen o apagar el televisor. El modelo clasifica el gesto en una de las diez acciones y la app envía el comando correspondiente al televisor por infrarrojos o red local.
-- Accesibilidad para personas con movilidad reducida: al no requerir pulsar botones físicos, permite manejar un mando de TV con un único trazo simple, lo que puede ayudar a usuarios con dificultades para manejar mandos pequeños.
-- Prototipos de interacción gestual para domótica: el clasificador puede integrarse en aplicaciones que controlen luces, persianas o altavoces, usando gestos circulares y direccionales como comandos.
-- Demos educativas y tutoriales sobre despliegue de modelos con TensorFlow.js: el modelo sirve como ejemplo práctico de cómo convertir un modelo Keras a formato web y ejecutarlo en el cliente.
-- Aplicaciones de entretenimiento y juegos casuales: gestos como el círculo o las flechas pueden usarse para activar acciones en juegos sencillos de móvil sin interfaz compleja.
-- Entrenamiento de modelos personalizados de reconocimiento de gestos: el repositorio proporciona una base de arquitectura y un dataset etiquetado que pueden adaptarse a nuevos conjuntos de acciones reentrenando el clasificador y actualizando `gestures.json`.
+- Control de television por gestos en el movil: la aplicacion captura el trazo del dedo, lo rasteriza a 32x32 y ejecuta el modelo en el navegador para mapear el gesto a una accion del mando (subir volumen, cambiar canal, etc.).
+- Mando universal en entornos sin conectividad: al ejecutarse en TensorFlow.js sobre el dispositivo, la clasificacion no depende de la red ni de un backend, lo que resulta adecuado para escenarios de baja latencia y privacidad.
+- Prototipado de interfaces gestuales: sirve como base para experimentar con interaccion por trazos en aplicaciones web, sustituyendo botones por gestos dibujados.
+- Accesibilidad en dispositivos de TV: permite acciones rapidas mediante trazos simples para usuarios que prefieren gestos a navegacion por menus.
+- Demostracion educativa de despliegue de Keras en navegador: el par `model.keras` y la conversion `tfjs/` ilustra el flujo completo de entrenamiento y exportacion a TensorFlow.js.
+- Integracion en aplicaciones de kiosco o pantalla compartida: el modelo puede incrustarse en una web que reciba trazos y traduzca a comandos de la interfaz, con el umbral de rechazo de 0.6 para descartar entradas dudosas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que la métrica empleada para el entrenamiento y la validación es `accuracy`, pero no se facilitan cifras concretas de precisión sobre el conjunto de prueba. Por tanto, no es posible comparar este modelo con otros clasificadores de gestos a partir de datos cuantitativos públicos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara la metrica `accuracy` en las etiquetas, pero no proporciona su valor.
 
 ## Requisitos de hardware
 
-- El modelo está diseñado para ejecutarse en el navegador del teléfono que dibuja el gesto; no requiere GPU dedicada ni VRAM en el servidor.
-- Para inferencia en dispositivo móvil, basta un smartphone con un navegador moderno compatible con TensorFlow.js (WebGL o WebAssembly).
-- Para reentrenamiento o inferencia en Python, la CNN es muy ligera (≈0,5 millones de parámetros) y las necesidades de memoria son muy bajas; cualquier GPU moderna resulta sobrada.
-- Opciones de despliegue: TensorFlow.js en el navegador, Keras (`model.keras`) para experimentación en Python, o TensorFlow Serving si se quisiera exponer como API (aunque el diseño original evita el servidor).
-- No se dispone de mediciones públicas de latencia o throughput.
+- VRAM estimada: no disponible; por el tamano del repositorio (0.0 GB) y la arquitectura, la huella es minima y cabe en cualquier dispositivo con navegador.
+- GPU recomendadas: no aplica; la inferencia se ejecuta en el navegador del telefono mediante TensorFlow.js, sin requisitos de GPU dedicada.
+- Cabe en GPU de consumo: si, aunque el despliegue previsto es en el propio dispositivo movil, no en GPU de escritorio.
+- Opciones de despliegue: TensorFlow.js en navegador (ruta prevista por el autor); el modelo Keras puede cargarse con TensorFlow/Keras en servidor si se desea.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información pública sobre modelos comparables en la misma categoría (clasificadores de gestos de un solo trazo para mando de TV). Por tanto, la comparativa no está disponible.
+No disponible. No se han proporcionado modelos comparables de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El dataset de entrenamiento procede de un único autor, un único dispositivo y una única geometría de pantalla, por lo que el modelo puede no generalizar a otros usuarios, tamaños de pantalla o resoluciones.
-- El modelo es sensible a la dirección del trazo por diseño; un gesto bien formado pero trazado en sentido inverso puede clasificarse de forma incorrecta.
-- Las diez clases son fijas; incorporar una nueva acción requiere reentrenar el modelo y republicar tanto el dataset como el modelo.
-- La model card indica que la aplicación de referencia rechaza cualquier predicción con confianza inferior a 0,6 y la trata como "desconocido". El modelo no dispone de una clase de rechazo propia, por lo que ese umbral es responsabilidad de quien lo integre en su sistema.
-- No hay benchmarks públicos ni evaluaciones externas, lo que limita la confianza en su rendimiento fuera del entorno de desarrollo.
+- Entrenado con la escritura de un unico autor, un unico dispositivo y una unica geometria de pantalla, por lo que la generalizacion a otros usuarios o telefonos es limitada.
+- Sensible a la direccion del trazo por diseno; gestos con forma similar pero orden distinto se clasifican de forma diferente.
+- Doce clases fijas: anadir una clase requiere reentrenar y republicar tanto el dataset como el modelo.
+- El modelo no tiene clase de rechazo propia; la aplicacion debe aplicar el umbral de confianza 0.6 y tratar las predicciones inferiores como "desconocido".
+- Riesgo de clasificacion erronea ante trazos ambiguos o fuera de la distribucion de entrenamiento.
+- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y revisar las condiciones del dataset asociado.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ricmatsui/remote-gesture
-- Dataset en Hugging Face (según resultados de búsqueda web): https://huggingface.co/datasets/ricmatsui/remote-gestures
-- Enlace al dataset citado en la model card: https://huggingface.co/datasets/ricmatsui/remote-gesture
+- Dataset: https://huggingface.co/datasets/ricmatsui/remote-gesture

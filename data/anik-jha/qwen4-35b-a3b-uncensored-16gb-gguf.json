@@ -5,7 +5,7 @@
   "author": "anik-jha",
   "url": "https://huggingface.co/anik-jha/Qwen4-35B-A3B-Uncensored-16GB-GGUF",
   "created_at": "2026-12-06T11:02:14.000Z",
-  "updated_at": "2026-12-07T06:09:54.000Z",
+  "updated_at": "2026-12-09T22:31:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

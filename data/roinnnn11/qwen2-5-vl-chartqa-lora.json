@@ -5,7 +5,7 @@
   "author": "Roinnnn11",
   "url": "https://huggingface.co/Roinnnn11/qwen2.5-vl-chartqa-lora",
   "created_at": "2026-12-07T08:10:11.000Z",
-  "updated_at": "2026-12-07T08:10:22.000Z",
+  "updated_at": "2026-12-09T16:15:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 17,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -48,31 +48,5 @@
   "renamed_to": "damianborek/vega-1",
   "renamed_at": "2026-11-11T04:56:12.106Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LinkedIn : s’identifier ou s’inscrire",
-      "url": "https://fr.linkedin.com/",
-      "snippet": "1 milliard de membres | Gérez votre image professionnelle. Constituez votre réseau professionnel et communiquez avec celui-ci. …"
-    },
-    {
-      "title": "Plus de 3 000 offres d’emploi Directeur Des Ressources ... - LinkedIn",
-      "url": "https://fr.linkedin.com/jobs/directeur-des-ressources-humaines-emplois",
-      "snippet": "3 000 meilleures offres d’emploi Directeur Des Ressources Humaines du jour ou plus (France). Utilisez votre réseau professionnel …"
-    },
-    {
-      "title": "Guillaume Moubeche - Founder @ lemlist (0 to $150m valuation",
-      "url": "https://fr.linkedin.com/in/guillaume-moubeche-a026541b2",
-      "snippet": "Founder @ lemlist (0 to $150m valuation in 4 years) | Investor | Host of @ BILLIONS · My name is Guillaume Moubeche but …"
-    },
-    {
-      "title": "Nicolas Marque - Paris, Île-de-France, France - LinkedIn",
-      "url": "https://fr.linkedin.com/in/nicolas-marque-21a518",
-      "snippet": "Lieu : Paris. 500 relations ou plus sur LinkedIn. Consultez le profil de Nicolas Marque sur LinkedIn, une communauté professionnelle …"
-    },
-    {
-      "title": "Paul Hudson - Former Chief Executive Officer at Sanofi | LinkedIn",
-      "url": "https://fr.linkedin.com/in/paulhudsonprofile",
-      "snippet": "Former Chief Executive Officer at Sanofi · I was drawn to healthcare early in my career. While a lot has changed since I started as a …"
-    }
-  ]
+  "sources": []
 }

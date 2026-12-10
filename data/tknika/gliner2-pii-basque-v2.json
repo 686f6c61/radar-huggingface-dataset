@@ -60,6 +60,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "PII Detection",
+      "dataset": "pii-synthetic-basque-v2 (held-out-template test)",
+      "metric": "Micro F1 (exact span)",
+      "value": 0.905
+    },
+    {
+      "task": "PII Detection",
+      "dataset": "pii-synthetic-basque-v2 (held-out-template test)",
+      "metric": "Micro Precision",
+      "value": 0.881
+    },
+    {
+      "task": "PII Detection",
+      "dataset": "pii-synthetic-basque-v2 (held-out-template test)",
+      "metric": "Micro Recall",
+      "value": 0.931
+    },
+    {
+      "task": "Basque Named Entity Recognition",
+      "dataset": "BasqueGLUE NERC in-domain (nerc_id)",
+      "metric": "Micro F1 (exact span)",
+      "value": 0.752
+    },
+    {
+      "task": "Basque Named Entity Recognition",
+      "dataset": "BasqueGLUE NERC in-domain (nerc_id)",
+      "metric": "Person name F1",
+      "value": 0.861
+    },
+    {
+      "task": "Basque Named Entity Recognition",
+      "dataset": "BasqueGLUE NERC out-of-domain (nerc_od)",
+      "metric": "Micro F1 (exact span)",
+      "value": 0.717
+    },
+    {
+      "task": "Basque Named Entity Recognition",
+      "dataset": "BasqueGLUE NERC out-of-domain (nerc_od)",
+      "metric": "Person name F1",
+      "value": 0.756
+    }
+  ],
   "sources": []
 }

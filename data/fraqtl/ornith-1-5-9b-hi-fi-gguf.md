@@ -2,124 +2,128 @@
 
 ## Resumen
 
-Ornith-1.5-9B-Hi-Fi-GGUF es una cuantizacion GGUF del modelo de lenguaje Ornith-1.5-9B desarrollado por ornith-ai, publicada por el usuario fraQtl. El modelo base cuenta con 8.953.803.264 parametros (aproximadamente 9B) y esta disenado para generacion de texto conversacional y, de forma destacada, para tool calling o function calling. Esta publicacion concreta no es un modelo nuevo, sino un trabajo de cuantizacion optimizada que busca preservar e incluso mejorar la precision del original en formatos de bajo peso.
+Ornith-1.5-9B-Hi-Fi-GGUF es una cuantizacion GGUF del modelo base ornith-ai/Ornith-1.5-9B, publicada por el usuario fraQtl. No se trata de un modelo nuevo, sino de una recompilacion de pesos orientada a preservar la fidelidad respecto al modelo original en bf16, con dos variantes: una Q4_K_M para llama.cpp, Ollama y LM Studio, y una Q4_0 especifica para el backend Hexagon NPU de llama.cpp en Snapdragon. El modelo base tiene 8.953.803.264 parametros (aproximadamente 9B) y licencia MIT.
 
-La relevancia de esta ficha reside en su enfoque metodologico: el autor aplica redondeo GPTQ ponderado por Hessiano (Frantar et al., 2022) en lugar del redondeo al vecino mas cercano, utilizando una matriz de importancia derivada de conversaciones de chat y uso de herramientas renderizadas con la plantilla de chat propia de Ornith. Se publican dos variantes: un Q4_K_M para llama.cpp, Ollama y LM Studio, y un Q4_0 especifico para la NPU Hexagon de Snapdragon, pensado para inferencia en dispositivo movil.
+La relevancia de esta publicacion reside en su metodologia de cuantizacion y en la evaluacion comparativa que aporta. El autor aplica redondeo GPTQ ponderado por Hessiano en lugar de round-to-nearest, con una matriz de importancia derivada de conversaciones de chat y uso de herramientas renderizadas con la plantilla de chat propia de Ornith. Ademas, elimina el bloque MTP (next-n) del fichero original, que llama.cpp no utiliza para la prediccion del siguiente token.
 
-El autor reporta que su Q4_K_M supera al Q4_K_M oficial de ornith-ai en el benchmark BFCL v4 live (1.639 frente a 1.564) y que su Q4_0 para NPU supera al Q4_0 de bartowski (1.628 frente a 1.531), con mejoras significativas en MMLU-Pro y sin perdida en GSM8K, IFEval ni EvalPlus. La licencia es MIT.
+El autor reporta que su Q4_K_M alcanza 1.639 puntos en BFCL v4 live frente a 1.564 del Q4_K_M oficial de ornith-ai y 1.637 del modelo original en bf16, con una reduccion del 38 % en respuestas correctas del original que el fichero rompe. La variante NPU Q4_0 obtiene 1.628 frente a 1.531 de bartowski Q4_0. No se dispone de informacion sobre la arquitectura interna del modelo base ni sobre sus datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, inferido por el formato GGUF y el pipeline conversacional; no confirmado en la informacion) |
-| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
+| Arquitectura | no disponible (modelo base Ornith-1.5-9B; la model card no detalla la arquitectura) |
+| Parametros totales | 8.953.803.264 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GPTQ-weighted) y Q4_0 (Hexagon NPU) |
+| Tipos de cuantizacion | Q4_K_M (uso general) y Q4_0 (Snapdragon Hexagon NPU) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base Ornith-1.5-9B en la documentacion proporcionada: no se especifica si es un transformer denso, MoE o hibrido, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO. Lo que si se conoce es que el modelo base tiene 8.953.803.264 parametros y que el autor lo describe como un modelo de texto (la model card indica explicitamente "Text model only"), orientado a conversacion y tool calling.
+La model card de esta cuantizacion no describe la arquitectura del modelo base Ornith-1.5-9B: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni se detallan el numero de capas, dimensiones ocultas o mecanismo de atencion. Tampoco se aportan datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo fases de RLHF, DPO o ajuste por preferencias. Lo unico verificable es el recuento de parametros en safetensors (8.953.803.264) y la existencia de un bloque MTP (next-n) en el fichero GGUF oficial del modelo base, que esta recompilacion elimina por no usarse en la prediccion del siguiente token en llama.cpp.
 
-La innovacion tecnica de esta publicacion esta en el proceso de cuantizacion. El autor sustituye el redondeo al vecino mas cercano por redondeo GPTQ ponderado por Hessiano, calibrado con una mezcla de conversaciones de chat y de uso de herramientas renderizadas con la plantilla de chat propia de Ornith. Para el archivo Q4_K_M se mantiene el mapa de tipos por tensor del Q4_K_M oficial de ornith-ai (0 discrepancias de tipo sobre 250 tensores fijados), eliminando el bloque de prediccion del siguiente token que no usa llama.cpp. Para el archivo NPU Q4_0 se emplean unicamente tipos soportados por Hexagon, elevando algunos tensores a Q8_0 dentro del presupuesto de bytes de bartowski. Se probo una correccion de escala hacia el original que fue detenida por su guarda preestablecida (el texto general se movia mas de lo permitido), por lo que no se aplica.
+La innovacion tecnica documentada se situa en el proceso de cuantizacion, no en el modelo. El autor sustituye el redondeo round-to-nearest por redondeo GPTQ ponderado por Hessiano (Frantar et al., 2022), calibrando con una mezcla de conversaciones de chat y de uso de herramientas renderizadas con la plantilla de chat de Ornith. Para la variante NPU Q4_0 se restringe el mapa de tipos a los soportados por Hexagon, elevando un numero reducido de tensores a Q8_0 dentro del presupuesto de bytes de bartowski. Se probo una correccion de escalas hacia el original que fue descartada por su guarda preestablecida al mover demasiado el texto general. El Q4_K_M conserva el mapa de tipos por tensor de ornith-ai (0 desajustes sobre 250 tensores fijados).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline conversacional declarado en los tags).
-- Tool calling / function calling: capacidad central del modelo, evaluada con BFCL v4 live en llamadas simples, multiples, paralelas y paralelas-multiples.
-- Deteccion de irrelevancia: el modelo sabe cuando no debe invocar una herramienta (puntuacion de "knows when not to call" de 609 en el Q4_K_M de fraQtl).
-- Razonamiento y conocimiento general, medido con MMLU-Pro.
-- Razonamiento matematico, medido con GSM8K.
-- Seguimiento de instrucciones, medido con IFEval strict.
-- Generacion de codigo, medido con EvalPlus.
-- Modo "thinking" desactivable: las evaluaciones se realizaron con thinking off (se menciona en la model card, sin detallar el formato de las etiquetas think).
-- Compatibilidad con endpoints (tag endpoints_compatible).
+- Generacion de texto conversacional: el modelo base se distribuye con etiqueta conversational y la cuantizacion se ha calibrado con conversaciones multi-turno.
+- Tool calling y function calling: capacidad central verificada en BFCL v4 live, con subconjuntos de llamadas simples, multiples, paralelas y paralelas multiples, ademas de irrelevancia (saber cuando no llamar) y relevancia.
+- Razonamiento y conocimiento general: evaluado mediante MMLU-Pro (12.032 preguntas) con resultados superiores al Q4_K_M oficial y a bartowski Q4_0.
+- Matematicas: evaluado con GSM8K (1.319 problemas), sin perdida significativa respecto al original.
+- Seguimiento de instrucciones: evaluado con IFEval en modo estricto (541 prompts).
+- Generacion de codigo: evaluado con EvalPlus (563 problemas), sin perdida significativa.
+- Modo thinking: la model card indica que las evaluaciones se realizaron con thinking off, lo que implica que el modelo base dispone de un modo de razonamiento activable mediante etiquetas think.
+- Despliegue en dispositivo: variante Q4_0 compatible con el backend Hexagon de llama.cpp en Snapdragon 8 Elite Gen 6 (SM8975).
 - Capacidades multilingues: no disponible.
-- Vision o audio: no disponible (modelo de texto unicamente).
 
 ## Casos de uso
 
-- Agentes de tool calling en produccion: el modelo esta optimizado para decidir cuando invocar funciones y cuando no, con una puntuacion BFCL v4 live de 1.639 en Q4_K_M. Se usaria como capa de enrutamiento de herramientas en asistentes que consultan APIs, bases de datos o servicios externos.
-- Asistentes conversacionales en movil: la variante NPU Q4_0 esta disenada para la NPU Hexagon de Snapdragon 8 Elite Gen 6, con 14,33 tok/s de decodificacion y 993 tok/s de prefill medidos en dispositivo. Adecuado para chatbots on-device sin conexion.
-- Despliegue local en estaciones de trabajo: el Q4_K_M de 5,6 GB cabe en GPUs de consumo y se integra en llama.cpp, Ollama y LM Studio, lo que permite prototipar agentes sin infraestructura cloud.
-- Automatizacion de soporte tecnico: combinando tool calling con contexto conversacional, el modelo puede consultar sistemas de tickets, estado de pedidos o bases de conocimiento y decidir cuando escalar a un humano (gracias a su capacidad de rechazo de llamadas irrelevantes).
-- Evaluacion y benchmarking de cuantizaciones: el repositorio incluye resultados reproducibles de BFCL v4 live, MMLU-Pro, GSM8K, IFEval y EvalPlus, util para investigadores que comparan metodos de cuantizacion (GPTQ frente a round-to-nearest).
-- Pipelines de CI/CD para generacion de codigo asistida: con EvalPlus como referencia (392 aciertos en 563 problemas) y soporte de function calling, puede integrarse en herramientas de revision o generacion de parches.
-- Prototipado de agentes multi-paso en entornos con recursos limitados: al ser un modelo de 9B cuantizado a 4 bits, permite iterar sobre disenos de agentes en hardware modesto antes de escalar a modelos mayores.
+- Agentes con tool calling en produccion: el modelo puede integrarse en pipelines de agentes que invocan APIs externas, ya que su rendimiento en BFCL v4 live (1.639 puntos en Q4_K_M) iguala al del modelo original en bf16 y supera al Q4_K_M oficial, con especial mejora en la deteccion de cuando no debe llamarse a una herramienta (609 aciertos de irrelevancia frente a 545 del oficial).
+- Asistentes conversacionales multi-turno: la calibracion con conversaciones de chat renderizadas con la plantilla propia de Ornith favorece la coherencia en dialogos encadenados; el formato GGUF permite desplegarlo en Ollama o LM Studio sin infraestructura adicional.
+- Inferencia en movil con NPU: la variante Q4_0 esta pensada para el backend Hexagon de llama.cpp en Snapdragon 8 Elite Gen 6, con 14,33 tok/s de decodificacion y 993 tok/s de prefill, lo que habilita asistentes locales sin conexion en telefonos de gama alta.
+- Clasificacion y extraccion de conocimiento: con 5.714 puntos en MMLU-Pro, el Q4_K_M es adecuado para tareas de respuesta a preguntas sobre dominios academicos y profesionales donde se requiere precision factual sobre conocimiento general.
+- Resolucion de problemas matematicos: los 1.221 puntos en GSM8K sobre 1.319 problemas lo hacen util para tutoria automatica o verificacion de calculos en flujos educativos.
+- Generacion de codigo asistida: los 392 puntos en EvalPlus sobre 563 problemas permiten su uso en autocompletado y generacion de funciones dentro de editores o pipelines de CI/CD, con la ventaja de un fichero de 5,6 GB desplegable en hardware modesto.
+- Ejecucion de instrucciones estructuradas: los 373 puntos en IFEval estricto sobre 541 prompts lo habilitan para tareas de transformacion de texto con formato fijo, como extraccion de campos o reescritura con restricciones.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card (thinking off, greedy, misma ejecucion para todos los archivos). BFCL v4 live con 2.251 prompts:
+Resultados reportados por el autor. BFCL v4 live con 2.251 prompts, greedy, thinking off, todos los ficheros verificados por sha256 y evaluados en la misma ejecucion.
 
-| Archivo | Bytes | Total | Llamadas a herramientas | Sabe cuando no llamar | Respuestas rotas vs original |
+| Benchmark | fraQtl Q4_K_M | ornith-ai Q4_K_M | fraQtl NPU Q4_0 | bartowski Q4_0 | Original bf16 |
 |---|---|---|---|---|---|
-| Original bf16 (ornith-ai/Ornith-1.5-9B) | no disponible | 1.637 | 1.016 | 607 | no aplica |
-| ornith-ai Q4_K_M | 5.780.090.816 | 1.564 | 1.005 | 545 | 162 |
-| fraQtl Q4_K_M (este repo) | 5.629.109.184 | 1.639 | 1.016 | 609 | 101 |
-| bartowski Q4_0 | 5.482.832.768 | 1.531 | 1.000 | 517 | 209 |
-| fraQtl NPU Q4_0 (este repo) | 5.482.832.640 | 1.628 | 1.001 | 613 | 125 |
+| BFCL v4 live (total) | 1.639 | 1.564 | 1.628 | 1.531 | 1.637 |
+| BFCL llamadas a herramienta | 1.016 | 1.005 | 1.001 | 1.000 | 1.016 |
+| BFCL sabe cuando no llamar | 609 | 545 | 613 | 517 | 607 |
+| Respuestas del original rotas | 101 | 162 | 125 | 209 | — |
+| MMLU-Pro (12.032) | 5.714 | 5.594 | 5.611 | 5.446 | no disponible |
+| GSM8K (1.319) | 1.221 | 1.205 | 1.218 | 1.192 | no disponible |
+| IFEval estricto (541) | 373 | 353 | 369 | 368 | no disponible |
+| EvalPlus (563) | 392 | 387 | 370 | 366 | no disponible |
 
-Precision en benchmarks de conocimiento y razonamiento:
+Diferencias pareadas con cota inferior unilateral del 95 %: fraQtl Q4_K_M frente a ornith-ai Q4_K_M, total +75 [+47,6], llamadas +11 [−7,7], rechazos +64 [+44,2]. fraQtl NPU Q4_0 frente a bartowski Q4_0, total +97 [+67,9], llamadas +1 [−19,5], rechazos +96 [+75,7]. En MMLU-Pro, la mejora del Q4_K_M es de +1,0 punto (Holm p = 0,012) y la del NPU de +1,37 puntos (Holm p = 0,0006). GSM8K, IFEval y EvalPlus no muestran diferencias significativas.
 
-| Benchmark | fraQtl Q4_K_M | ornith-ai Q4_K_M | fraQtl NPU Q4_0 | bartowski Q4_0 |
-|---|---|---|---|---|
-| MMLU-Pro (12.032) | 5.714 | 5.594 | 5.611 | 5.446 |
-| GSM8K (1.319) | 1.221 | 1.205 | 1.218 | 1.192 |
-| IFEval strict (541) | 373 | 353 | 369 | 368 |
-| EvalPlus (563) | 392 | 387 | 370 | 366 |
+Divergencia KL respecto al original bf16 sobre 144 ventanas de texto congeladas (task = instrucciones y tool calling; general = conocimiento y razonamiento), bootstrap pareado con intervalos del 95 %:
 
-Diferencias pareadas reportadas: fraQtl Q4_K_M frente a ornith-ai Q4_K_M, total +75 (cota inferior unilateral del 95 %: +47,6), llamadas +11 (−7,7), rechazos +64 (+44,2). fraQtl NPU Q4_0 frente a bartowski Q4_0, total +97 (+67,9), llamadas +1 (−19,5), rechazos +96 (+75,7). MMLU-Pro: +1,0 punto para Q4_K_M (Holm p = 0,012) y +1,37 puntos para NPU (Holm p = 0,0006). GSM8K, IFEval y EvalPlus sin diferencia significativa.
+| Fichero | KL task | KL general | Ventanas con menor KL (task / general) |
+|---|---|---|---|
+| NPU Q4_0 frente a bartowski Q4_0 | 0,13540 vs 0,20197 (−33,0 %) | 0,03895 vs 0,05146 (−24,3 %) | 78/80 · 59/64 |
+| Q4_K_M frente a ornith-ai Q4_K_M | 0,08175 vs 0,09580 (−14,7 %) | 0,02223 vs 0,02187 (+1,7 %, no significativo) | 56/80 · 32/64 |
 
-Rendimiento en dispositivo (Snapdragon 8 Elite Gen 6, SM8975, backend Hexagon de llama.cpp):
+Rendimiento en dispositivo (Snapdragon 8 Elite Gen 6, SM8975, backend Hexagon de llama.cpp, mismo telefono y ajustes, orden propio-rival-rival-propio, rival cargado primero, sha256 verificado en el dispositivo):
 
-| Archivo | Decodificacion (tok/s) | Prefill (tok/s) | Operaciones rechazadas por la NPU |
+| Fichero | Decodificacion (tok/s) | Prefill (tok/s) | Operaciones rechazadas por la NPU |
 |---|---|---|---|
 | bartowski Q4_0 | 14,29 | 1.000 | 0 |
 | fraQtl NPU Q4_0 | 14,33 | 993 | 0 |
 
-Las diferencias de velocidad estan dentro del ruido entre ejecuciones.
+Las diferencias en dispositivo quedan dentro del ruido entre ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,6 GB para el Q4_K_M y aproximadamente 5,5 GB para el Q4_0 NPU (tamano de archivo; la VRAM real depende del contexto y del backend).
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabe en GPUs de consumo con 8 GB o mas de VRAM; para despliegues de mayor concurrencia se recomiendan A100, H100 o equivalentes, aunque no hay mediciones publicadas en esta ficha.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090, entre otras), aunque no se aportan mediciones de throughput en estas GPU.
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio para el Q4_K_M; llama.cpp con backend Hexagon para el Q4_0 en Snapdragon. El tag endpoints_compatible sugiere compatibilidad con APIs de tipo OpenAI, aunque no se detalla.
-- Latencia y throughput: en Snapdragon 8 Elite Gen 6, 14,33 tok/s de decodificacion y 993 tok/s de prefill para el Q4_0 NPU. No hay datos de throughput en GPU en la informacion disponible.
+- VRAM estimada para inferencia: el fichero Q4_K_M ocupa 5.629.109.184 bytes (aproximadamente 5,24 GiB); el Q4_0 NPU ocupa 5.482.832.640 bytes (aproximadamente 5,11 GiB). A estos valores hay que sumar la memoria para el contexto KV, no cuantificada en la model card.
+- GPU de escritorio recomendadas: no especificadas por el autor. Por tamano de pesos, cualquier GPU con 8 GB o mas de VRAM puede alojar el Q4_K_M en llama.cpp; no hay datos de rendimiento en A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, con 8 GB de VRAM o superior. No se aportan mediciones de velocidad en estas GPU.
+- Despliegue: llama.cpp, Ollama y LM Studio para el Q4_K_M; llama.cpp con backend Hexagon para el Q4_0 NPU en Snapdragon 8 Elite Gen 6 (SM8975). No se mencionan vLLM ni TGI.
+- Latencia y throughput: en Snapdragon 8 Elite Gen 6, 14,33 tok/s de decodificacion y 993 tok/s de prefill para el Q4_0 NPU. No hay datos para el Q4_K_M en otras plataformas.
+- Memoria en dispositivo: el autor indica que la diferencia de velocidad y memoria frente a bartowski Q4_0 queda dentro del ruido entre ejecuciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BFCL v4 live (total) | MMLU-Pro | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| fraQtl Ornith-1.5-9B Q4_K_M (este repo) | 8,95B | no disponible | 1.639 | 5.714 | MIT | GGUF Q4_K_M |
-| ornith-ai Ornith-1.5-9B Q4_K_M | 8,95B | no disponible | 1.564 | 5.594 | MIT | GGUF Q4_K_M |
-| bartowski Ornith-1.5-9B Q4_0 | 8,95B | no disponible | 1.531 | 5.446 | MIT | GGUF Q4_0 |
-| ornith-ai Ornith-1.5-9B bf16 (original) | 8,95B | no disponible | 1.637 | no disponible | MIT | safetensors |
+Comparativa entre las distintas cuantizaciones del mismo modelo base, que es la informacion disponible:
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se han proporcionado datos de modelos de otros desarrolladores con caracteristicas equiparables. No se dispone de informacion sobre alternativas de otros fabricantes en la documentacion facilitada.
+| Modelo | Parametros | Contexto | BFCL v4 live | MMLU-Pro | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| fraQtl Q4_K_M (este repo) | 8,95B | no disponible | 1.639 | 5.714 | MIT | GGUF Q4_K_M |
+| ornith-ai Q4_K_M | 8,95B | no disponible | 1.564 | 5.594 | MIT | GGUF Q4_K_M |
+| fraQtl NPU Q4_0 (este repo) | 8,95B | no disponible | 1.628 | 5.611 | MIT | GGUF Q4_0 |
+| bartowski Q4_0 | 8,95B | no disponible | 1.531 | 5.446 | MIT | GGUF Q4_0 |
+| Ornith-1.5-9B bf16 (original) | 8,95B | no disponible | 1.637 | no disponible | MIT | safetensors |
+
+No se dispone de informacion sobre modelos de otros fabricantes con los que comparar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo de texto unicamente: no soporta vision, audio ni entradas multimodales.
-- Idiomas soportados no declarados: no hay informacion sobre cobertura multilingue ni sobre calidad en castellano.
-- Longitud de contexto no disponible: no se puede garantizar el rendimiento en conversaciones o documentos largos.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; como todo modelo generativo, puede producir respuestas incorrectas, especialmente fuera de los benchmarks evaluados.
-- Sesgos: no documentados por el autor.
-- Ambito de evaluacion limitado: los benchmarks se ejecutaron con thinking off, una sola ejecucion por archivo y una sola build de cada cuantizacion. La velocidad en dispositivo solo se midio para el archivo NPU.
-- El Q4_0 NPU esta disenado especificamente para la NPU Hexagon de Snapdragon 8 Elite Gen 6 (SM8975); en otro hardware puede no aprovechar la aceleracion o no ser compatible.
-- La correccion de escala hacia el original no se aplico por la guarda preestablecida del autor; esto puede implicar diferencias de calibracion frente al modelo bf16 en texto general.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base ornith-ai/Ornith-1.5-9B, que segun la informacion disponible tambien es MIT.
-- Las mejoras reportadas (por ejemplo, +75 en BFCL v4 live) proceden del propio autor de la cuantizacion; no se han verificado de forma independiente en la informacion disponible.
+- Sesgos conocidos: no documentados en la model card. Al ser una cuantizacion, hereda los sesgos del modelo base, que no se describen.
+- Riesgo de alucinacion: no cuantificado. La model card advierte que la KL mide cercania al modelo original, no correccion de las respuestas.
+- Perdida por cuantizacion: el Q4_K_M rompe 101 respuestas que el original bf16 acierta, y el NPU Q4_0 rompe 125. Aunque son menos que en las alternativas (162 y 209), la perdida existe.
+- El Q4_K_M no mejora de forma significativa la KL general respecto al Q4_K_M oficial (+1,7 %, intervalo −5,6 a +8,7); su ventaja se concentra en la KL de tareas de instrucciones y tool calling.
+- En BFCL, la mejora en llamadas a herramienta no es significativa (cota inferior negativa: −7,7 en Q4_K_M y −19,5 en NPU); la ganancia procede de saber cuando no llamar. En la mitad de prompts con id par (1.126), la cota de llamadas del Q4_K_M no alcanza el margen del −2 % por 0,3.
+- La correccion de escalas hacia el original se descarto por su guarda preestablecida, por lo que no se aplica.
+- Longitud de contexto e idiomas soportados no disponibles: no se puede garantizar el comportamiento en contextos largos ni en castellano.
+- Licencia MIT: permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el comportamiento del modelo base.
+- El fichero Q4_0 NPU solo es utilizable con el backend Hexagon de llama.cpp en hardware Snapdragon compatible; fuera de ese entorno debe usarse el Q4_K_M.
+- El modelo base incorpora un bloque MTP que esta recompilacion elimina; herramientas que dependan de ese bloque no funcionaran con estos ficheros.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/fraQtl/Ornith-1.5-9B-Hi-Fi-GGUF
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Cuantizacion Q4_K_M oficial de ornith-ai: https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF
-- Cuantizacion Q4_0 de bartowski: no disponible (no se proporciona URL en la informacion)
-- Paper de GPTQ (Frantar et al., 2022): no disponible (no se proporciona URL en la informacion)
-- llama.cpp (formato GGUF y backend Hexagon): no disponible (no se proporciona URL en la informacion)
+- GGUF oficial del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF
+- Imagen de portada: https://huggingface.co/fraQtl/Ornith-1.5-9B-Hi-Fi-GGUF/resolve/main/Ornith-1.5-9B-Hi-Fi-GGUF.png
+- Paper de GPTQ (Frantar et al., 2022): no disponible como enlace en la informacion proporcionada
+- Repositorio de llama.cpp y backend Hexagon: no disponible como enlace en la informacion proporcionada
+- BFCL v4 live: no disponible como enlace en la informacion proporcionada

@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen (Alibaba), distribuido bajo licencia Apache-2.0. La designacion "35B-A3B" indica aproximadamente 35 mil millones de parametros totales con unos 3 mil millones activos por token, lo que lo situa en la categoria de modelos eficientes en inferencia pese a su tamano bruto. El repositorio aqui documentado no es el modelo original, sino una recuantizacion no oficial en formato GGUF publicada por el usuario f0ld-dev.
+Este repositorio contiene una recuantización no oficial del modelo Qwen4-35B-A3B, publicada por el usuario f0ld-dev bajo licencia Apache-2.0. Se trata de una modificación del cuantizado UD-Q4_K_XL de Unsloth en la que 90 tensores densos (las proyecciones `attn_qkv_gate`, `ssm_out` y `ssm_beta_alpha`) se recuantizan de q8_0 a q6_K con el objetivo de acelerar la generación de tokens en GPUs limitadas por ancho de banda de memoria, como iGPUs y APUs. El resto de tensores, incluidos todos los expertos, los embeddings, la capa de salida y la capa MTP, son copias idénticas byte a byte del archivo original de Unsloth.
 
-La modificacion parte de la cuantizacion `UD-Q4_K_XL` de Unsloth y recuantiza 90 tensores densos (proyecciones `attn_qkv_gate`, `ssm_out`, `ssm_beta_alpha`) de q8_0 a q6_K, con el objetivo de acelerar la generacion de tokens en GPUs limitadas por ancho de banda de memoria, como iGPUs y APUs. El resto de tensores, incluidos todos los expertos, embeddings, capa de salida y la capa MTP, son copias identicas byte a byte del fichero de Unsloth.
+El modelo base, Qwen4-35B-A3B, es un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen, con 35 mil millones de parámetros nominales y 3 mil millones activos por token. Según los datos reales de safetensors del repositorio, el total de parámetros asciende a 56.376.690.560, lo que sugiere que el recuento nominal de 35B no refleja el total real de pesos almacenados. La arquitectura combina capas de atención con capas GDN (probablemente un mecanismo de estado recurrente o SSM) y utiliza 256 expertos de los que se activan 8 por token.
 
-La relevancia de esta ficha radica en que documenta una practica de optimizacion concreta y medible: en una Radeon 890M la generacion de tokens pasa de 18,49 a 19,90 tok/s (+7,6%) con un coste de calidad medido en KLD de +0,0012 en codigo y +0,0009 en prosa respecto al original. Es, por tanto, un artefacto orientado a despliegue local en hardware de gama integrada, no un modelo nuevo.
+La relevancia de esta ficha radica en que ilustra una técnica de optimización práctica: el autor demuestra que las proyecciones densas, aunque representan solo el 7% del tamaño del archivo, suponen aproximadamente el 60% de los bytes leídos por token generado (1,86 de 3,10 GB). Recuantizar selectivamente esas proyecciones reduce el tamaño del archivo de 36,2 GB a 36,0 GB y mejora la velocidad de generación en un 7,6% en una Radeon 890M, con un coste de calidad medido en KLD muy contenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con capas GDN (gated delta net) y atencion, segun los nombres de tensores de la model card; detalles completos no disponibles |
-| Parametros totales | 56.376.690.560 (dato del repositorio base en safetensors); la nomenclatura comercial indica 35B-A3B |
-| Parametros activos | Aproximadamente 3B (8 de 256 expertos por token, segun la model card) |
-| Longitud de contexto | No disponible (la medicion de retrieval usa un prompt de 61k tokens, pero no se declara el maximo) |
-| Tipos de cuantizacion | GGUF Q4_K_M como tipo base del fichero, con tensores densos seleccionados en q6_K y el resto segun el esquema UD-Q4_K_XL de Unsloth |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero unico de 36,0 GB) |
+| Arquitectura | Transformer MoE con capas GDN (atención + estado recurrente/SSM), 30 capas GDN y 10 capas de atención, más capa MTP |
+| Parametros totales | 56.376.690.560 (según safetensors del repo); nominal 35B, 3B activos |
+| Parametros activos | 3B (8 de 256 expertos por token) |
+| Longitud de contexto | no disponible (se ha probado con prompts de 61k tokens) |
+| Tipos de cuantizacion | GGUF Q4_K_XL con proyecciones densas en q6_K y resto en q8_0/q4_K; incluye mmproj-F16 para visión |
+| Idiomas soportados | no disponible (la model card no los detalla; el modelo base Qwen suele ser multilingüe) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), con proyector de visión mmproj-F16.gguf |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla el entrenamiento del modelo base. La model card de esta recuantizacion describe una arquitectura MoE con 256 expertos de los que se activan 8 por token, e incluye capas denominadas GDN (30 capas con tensores `attn_qkv_gate`), 10 capas de atencion con proyecciones q/k/v/o, tensores de hiperconexion (`hc_*`), expertos compartidos y una capa MTP (multi-token prediction) que permite decodificacion especulativa. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida de mezcla de expertos con 256 expertos y activación de 8 por token. La model card del repositorio de recuantización menciona 30 capas GDN (que parecen corresponder a un mecanismo de atención con estado recurrente o SSM, dado el nombre de tensores `ssm_out` y `ssm_beta_alpha`) y 10 capas de atención convencional. Incluye además una capa MTP (multi-token prediction) que puede usarse para decodificación especulativa. Los tensores `attn_qkv_gate` sugieren una proyección combinada de query, key, value y compuerta en las capas GDN.
 
-La innovacion tecnica documentada en este repositorio es puramente de cuantizacion: el autor observa que en `UD-Q4_K_XL` las proyecciones densas representan cerca del 7% del fichero pero aproximadamente el 60% de los bytes leidos por token generado (1,86 de 3,10 GB), de modo que en GPUs limitadas por ancho de banda son el cuello de botella real. Recuantizando solo los dos grupos de tensores densos mas rentables en calidad por byte se obtiene el 58% del ahorro posible con menos de un tercio del coste de calidad de recuantizar todo. Los tensores de hiperconexion se mantienen en q8_0 por ser los mas sensibles por byte. La recuantizacion se hizo con `llama-quantize --allow-requantize` y un fichero de tipos por tensor, sin importance matrix para los 90 tensores modificados.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El trabajo de este repositorio es exclusivamente de cuantización: no se ha reentrenado ni ajustado el modelo, solo se han recuantizado 90 tensores densos de q8_0 a q6_K mediante `llama-quantize --allow-requantize` y un archivo de tipos por tensor, sin matriz de importancia para esos tensores. La innovación técnica destacable es el análisis de sensibilidad por grupo de tensores: el autor mide el cambio de KLD para cada grupo y selecciona los dos más baratos en coste de calidad (`attn_qkv_gate` y `ssm_out`/`ssm_beta_alpha`), que aportan el 58% del ahorro posible de bytes con menos de un tercio del coste de calidad de recuantizar todo. Los tensores de hyper-conexiones (`hc_*`) se mantienen en q8_0 por ser los más sensibles por byte.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento multi-paso con modo thinking, segun la referencia a "thinking off" en las pruebas de retrieval.
-- Generacion de codigo: las mediciones de KLD y de retrieval se hicieron sobre codigo Rust, lo que sugiere uso previsto en ese dominio.
-- Recuperacion de informacion en contextos largos: 6 de 6 hechos recuperados correctamente en un prompt de 61k tokens.
-- Decodificacion especulativa mediante la capa MTP incluida en el modelo.
-- Compatibilidad con endpoints (`endpoints_compatible`) y con llama.cpp.
-- Capacidades multilingues: no disponibles.
-- Vision, audio y tool calling: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional y de propósito general, con pipeline `text-generation`.
+- Razonamiento multi-paso y modo de pensamiento (thinking), ya que la model card menciona pruebas con "thinking off" y etiquetas think en el modelo base.
+- Generación de código: el autor evalúa el modelo con aproximadamente 600k caracteres de código fuente Rust y mide KLD específicamente sobre código.
+- Procesamiento de imágenes: el repositorio incluye `mmproj-F16.gguf`, el proyector de visión de Unsloth sin modificar, por lo que la entrada de imágenes funciona igual que en el original.
+- Recuperación de información en contextos largos: se ha verificado la recuperación de 6 hechos en un prompt de 61k tokens con resultado 6/6.
+- Decodificación especulativa mediante la capa MTP (multi-token prediction), con hasta 2 tokens borrador.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada, aunque el modelo base Qwen suele incluirlo.
+- Capacidades multilingües: no disponible en detalle; el modelo base Qwen es habitualmente multilingüe, pero no se confirma en esta ficha.
 
 ## Casos de uso
 
-- Despliegue local en portatiles con APU o iGPU: el modelo esta optimizado para GPUs limitadas por ancho de banda como la Radeon 890M, donde alcanza unos 20 tok/s, suficiente para asistentes interactivos sin GPU dedicada.
-- Asistencia de programacion en local: con un fichero de codigo de 61k tokens en contexto y recuperacion verificada de 6 de 6 hechos, es adecuado para tareas de comprension y edicion sobre repositorios medianos sin enviar codigo a la nube.
-- Generacion de codigo con decodificacion especulativa: la capa MTP permite activar `--spec-type draft-mtp` en llama-server y elevar el rendimiento a 26,6-27,3 tok/s, util para autocompletado en editores.
-- Prototipado e investigacion con presupuesto de hardware ajustado: al caber en 36 GB de fichero y requerir un solo archivo, simplifica el despliegue en estaciones de trabajo con memoria unificada.
-- Procesamiento de documentacion tecnica: el KLD medido sobre prosa tecnica en ingles (+0,0009) indica que la recuantizacion apenas degrada la generacion de texto descriptivo, apto para resumenes y extraccion.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para estudiar el compromiso entre velocidad y calidad al recuantizar tensores densos en modelos MoE, con metodologia KLD reproducible.
+- Inferencia en iGPUs y APUs: el recuantizado está diseñado específicamente para GPUs limitadas por ancho de banda de memoria, como la Radeon 890M (RDNA3.5) con LPDDR5X a ~120 GB/s. En este escenario se obtiene un 7,6% más de velocidad de generación (19,90 frente a 18,49 tok/s en tg128), lo que lo hace adecuado para portátiles y mini-PCs sin GPU dedicada.
+- Asistentes conversacionales locales: el modelo puede gestionar conversaciones multi-turno con contexto largo, como demuestra la prueba de recuperación de 6 hechos en 61k tokens, adecuado para chatbots de escritorio que necesitan recordar información de documentos extensos.
+- Generación de código en local: con un rendimiento medido sobre código Rust y un KLD de 0,0134 frente a Q8_0, es viable para autocompletado y generación de código en entornos de desarrollo sin conexión, integrable en llama.cpp o llama-server.
+- Análisis de documentos con imágenes: gracias al proyector de visión mmproj-F16 incluido, puede procesar capturas, diagramas o documentos escaneados junto con texto, útil para extracción de información de PDFs y herramientas de accesibilidad.
+- Decodificación especulativa en producción: la capa MTP permite usar `llama-server --spec-type draft-mtp --spec-draft-n-max 2`, alcanzando 26,6-27,3 tok/s en la Radeon 890M, lo que mejora la latencia en aplicaciones interactivas.
+- Prototipado e investigación de cuantización: el repositorio documenta meticulosamente el método (KLD por grupo de tensores, comandos de llama-quantize, hashes SHA256), por lo que sirve como referencia reproducible para estudiar el compromiso entre tamaño, velocidad y calidad en cuantizaciones GGUF.
+- Despliegue en entornos con restricciones de memoria: con 36,0 GB en un solo archivo (frente a 36,2 GB en dos partes del original), simplifica la gestión de archivos y reduce ligeramente los requisitos de almacenamiento.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los de la model card, medidos en una Radeon 890M con Vulkan y llama.cpp b13005. No hay resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Los datos disponibles son mediciones del autor sobre una Radeon 890M (Ryzen AI 9 HX 370, LPDDR5X ~120 GB/s, Vulkan RADV, llama.cpp b13005). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Metrica | UD-Q4_K_XL original | Este fichero |
+| Metrica | UD-Q4_K_XL original | Este archivo |
 |---|---|---|
-| Generacion de tokens, tg128 (Radeon 890M) | 18,49 tok/s | 19,90 tok/s (+7,6%) |
-| Con MTP, 2 tokens draft, prompt de codigo | 25,8-26,0 tok/s | 26,6-27,3 tok/s |
-| KLD frente a Q8_0, codigo | 0,0122 | 0,0134 |
-| KLD frente a Q8_0, prosa | 0,0142 | 0,0151 |
-| Mismo token top-1 que Q8_0, codigo | 97,64% | 97,57% |
-| Mismo token top-1 que Q8_0, prosa | 96,17% | 96,19% |
-| Retrieval, 6 hechos en prompt de 61k tokens | 6/6 | 6/6, respuesta identica |
-| Tamano de fichero | 36,2 GB (2 partes) | 36,0 GB (1 fichero) |
+| Generación de tokens, tg128 (tok/s) | 18,49 | 19,90 (+7,6%) |
+| Con MTP, 2 tokens borrador (tok/s) | 25,8-26,0 | 26,6-27,3 |
+| KLD vs Q8_0, código | 0,0122 | 0,0134 |
+| KLD vs Q8_0, prosa | 0,0142 | 0,0151 |
+| Mismo token top vs Q8_0, código | 97,64% | 97,57% |
+| Mismo token top vs Q8_0, prosa | 96,17% | 96,19% |
+| Recuperación, 6 hechos en 61k tokens | 6/6 | 6/6, respuesta idéntica |
+| Tamaño de archivo | 36,2 GB (2 partes) | 36,0 GB (1 archivo) |
 
-Como referencia de escala, el autor indica que cambiar solo el micro-batch (`-ub 1024` frente a `2048`) en el modelo original produce un KLD de aproximadamente 0,0068 sobre los mismos textos, lo que contextualiza el orden de magnitud de las diferencias.
+Como referencia de escala, el autor indica que cambiar solo el micro-batch del modelo original (`-ub 1024` frente a `2048`) produce un KLD de ~0,0068 en los mismos textos, lo que sitúa el coste de calidad de este recuantizado en un orden de magnitud comparable.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero ocupa 36,0 GB; con overhead de contexto y cache KV se recomienda al menos 40-48 GB de memoria total (VRAM o memoria unificada).
-- GPU recomendadas: el autor valida Radeon 890M (RDNA3.5) con memoria LPDDR5X de unos 120 GB/s teoricos. Para GPU dedicada se requiere una unidad con 48 GB o mas, como A6000, L40S o A100 80GB; no hay mediciones publicadas en estas.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 sin offloading parcial a RAM del sistema, lo que reducira drasticamente el rendimiento.
-- Opciones de despliegue: llama.cpp (version b13005 o superior para las mediciones), llama-server con `--spec-type draft-mtp` para decodificacion especulativa, y backend Vulkan con RADV/Mesa 26.2.8. Compatible con endpoints.
-- Latencia y throughput: 19,90 tok/s en Radeon 890M sin MTP y 26,6-27,3 tok/s con MTP y 2 tokens draft. En hardware no limitado por ancho de banda la mejora sera menor, segun advierte el autor.
+- VRAM estimada: el archivo GGUF ocupa 36,0 GB, por lo que se necesita al menos esa cantidad de memoria (VRAM o memoria unificada) para cargar el modelo completo en GPU. Con offload parcial a CPU se puede reducir el requisito, a costa de velocidad.
+- GPU recomendadas: el autor mide en una Radeon 890M (iGPU RDNA3.5, gfx1150) con memoria unificada LPDDR5X. Para GPUs dedicadas se requieren al menos 40-48 GB de VRAM (A100 40GB/80GB, H100, RTX A6000) para carga completa; en GPUs de consumo como RTX 4090 (24 GB) no cabe completo y requeriría offload.
+- Cabe en consumer GPU: no de forma completa en GPUs de consumo actuales de 24 GB o menos; sí en iGPUs/APUs con memoria unificada de 64 GB o más, que es el objetivo del autor.
+- Opciones de despliegue: llama.cpp (llama-bench, llama-server, llama-perplexity), y por compatibilidad GGUF también Ollama y otros frontends basados en llama.cpp. El repositorio está etiquetado como `endpoints_compatible`.
+- Latencia y throughput: 19,90 tok/s en generación (tg128) y 26,6-27,3 tok/s con MTP en la Radeon 890M. El autor advierte que en GPUs no limitadas por ancho de banda de memoria la mejora de velocidad es menor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este fichero (f0ld-dev, qkvssm-Q6K) | 35B-A3B (56,4B en safetensors) | No disponible | 19,90 tok/s en Radeon 890M; KLD 0,0134 codigo | Apache-2.0 | GGUF, 36,0 GB, 1 fichero |
-| unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_XL | 35B-A3B | No disponible | 18,49 tok/s en Radeon 890M; KLD 0,0122 codigo | Apache-2.0 | GGUF, 36,2 GB, 2 partes |
-| Qwen/Qwen4-35B-A3B (original) | 35B-A3B | No disponible | No disponible | Apache-2.0 | Safetensors |
+| Este repositorio (Qwen4-35B-A3B UD-Q4_K_XL qkvssm) | 56,4B totales, 3B activos | no disponible | Apache-2.0 | GGUF | Recuantización selectiva para iGPUs; 19,90 tok/s en Radeon 890M |
+| unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_XL) | 35B nominales, 3B activos | no disponible | Apache-2.0 | GGUF | Original de Unsloth, optimizado para calidad por tamaño; 18,49 tok/s en la misma GPU |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales, 3B activos | no disponible | Apache-2.0 | safetensors | Modelo original del equipo Qwen, referencia de calidad (BF16) |
 
-No se dispone de datos de benchmarks estandar para comparar con modelos de otras familias de tamano similar en la informacion proporcionada.
+No se dispone de datos de benchmarks estándar para comparar el rendimiento de razonamiento o código con modelos de otras familias; la comparación disponible se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Recuantizacion no oficial: no es una publicacion de Qwen ni de Unsloth; el autor lo declara explicitamente.
-- Perdida de calidad medible: el KLD sube de 0,0122 a 0,0134 en codigo y de 0,0142 a 0,0151 en prosa respecto al UD-Q4_K_XL original. Es una degradacion pequena pero real.
-- Mediciones limitadas: un solo GPU (Radeon 890M), dos textos (codigo Rust y documentacion tecnica en ingles) y Q8_0 como referencia en lugar de BF16, lo que infravalora ligeramente todos los valores de KLD.
-- La mejora de velocidad depende del hardware: en GPUs no limitadas por ancho de banda el incremento sera menor que el 7,6% reportado.
-- Sin importance matrix en los 90 tensores recuantizados, a diferencia de los esquemas UD de Unsloth.
-- Idiomas soportados no declarados; el modelo base podria tener cobertura multilingue, pero no esta documentada aqui.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; aplican las limitaciones habituales de un modelo de 3B parametros activos.
-- Sesgos: no documentados.
-- Licencia Apache-2.0 permite uso comercial, pero al ser un artefacto derivado conviene verificar las condiciones del modelo base y de la cuantizacion de Unsloth.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria.
+- Es una recuantización no oficial: no está publicada por el equipo Qwen ni por Unsloth, y el autor lo indica explícitamente.
+- Pérdida de calidad medible: el KLD frente a Q8_0 aumenta de 0,0122 a 0,0134 en código y de 0,0142 a 0,0151 en prosa; el porcentaje de mismo token top baja ligeramente en código (97,64% a 97,57%), aunque sube mínimamente en prosa.
+- Las mediciones se realizaron en una sola GPU (Radeon 890M) y con dos textos (código Rust y documentación técnica en inglés); no son extrapolables a otros dominios ni a otros idiomas.
+- La referencia de calidad es Q8_0, no BF16, por lo que todos los valores de KLD son ligeramente bajos; la comparación entre archivos no se ve afectada según el autor.
+- La mejora de velocidad es menor en GPUs no limitadas por ancho de banda de memoria; el beneficio está pensado para iGPUs y APUs.
+- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones específicas de factualidad en la información disponible.
+- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo en la model card.
+- Idiomas soportados: no disponible; la model card no detalla la cobertura lingüística, y las pruebas se hicieron con textos en inglés y código.
+- Licencia Apache-2.0 permite uso comercial, pero al ser una modificación no oficial conviene verificar la procedencia y los hashes SHA256 incluidos en el repositorio antes de usarla en producción.
+- El requisito de memoria (36 GB) limita su despliegue a equipos con memoria unificada amplia o GPUs de datacenter.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/f0ld-dev/Qwen4-35B-A3B-UD-Q4_K_XL-qkvssm-Q6K-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion de origen: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Cuantización original de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- llama.cpp (repositorio del motor de inferencia): https://github.com/ggml-org/llama.cpp

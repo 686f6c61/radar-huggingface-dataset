@@ -5,16 +5,17 @@
   "author": "Siubaak",
   "url": "https://huggingface.co/Siubaak/snorm-mini",
   "created_at": "2026-12-09T14:25:40.000Z",
-  "updated_at": "2026-12-09T14:27:52.000Z",
+  "updated_at": "2026-12-09T14:49:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "mlx",
   "languages": [
     "en",
     "zh"
   ],
   "tags": [
+    "mlx",
     "safetensors",
     "qwen3_5",
     "snorm",
@@ -41,6 +42,7 @@
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-0.8B",
   "formats": [
+    "mlx",
     "safetensors"
   ],
   "is_conversational": true,

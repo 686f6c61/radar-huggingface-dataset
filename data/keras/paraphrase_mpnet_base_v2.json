@@ -34,5 +34,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Keras: The multi-backend deep learning library",
+      "url": "https://keras.io/",
+      "snippet": "Keras is a deep learning library with pluggable backends. Write models once and run them on JAX, PyTorch, TensorFlow, and …Read more"
+    },
+    {
+      "title": "Keras 3: Multi-backend deep learning",
+      "url": "https://keras.io/keras_3/",
+      "snippet": "Keras 3 runs the same model code on any supported backend, including JAX, PyTorch, and TensorFlow. Learn what's new, how …Read more"
+    },
+    {
+      "title": "Keras — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Keras",
+      "snippet": "La bibliothèque Keras permet d'interagir avec les algorithmes de réseaux de neurones profonds et d' apprentissage automatique, …Read more"
+    },
+    {
+      "title": "Keras - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Keras",
+      "snippet": "Keras is an open-source library that provides a Python interface for artificial neural networks. Keras was first independent …Read more"
+    },
+    {
+      "title": "What is Keras? - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/deep-learning/what-is-keras/",
+      "snippet": "Jun 9, 2026 · Keras is a deep learning API that simplifies the process of building deep neural networks. Initially it was developed as …Read more"
+    }
+  ]
 }

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Suarify/kecil-tts-sean-v0.1",
+  "slug": "suarify-kecil-tts-sean-v0-1",
+  "author": "Suarify",
+  "url": "https://huggingface.co/Suarify/kecil-tts-sean-v0.1",
+  "created_at": "2026-12-10T11:10:47.000Z",
+  "updated_at": "2026-12-10T11:11:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "ms"
+  ],
+  "tags": [
+    "onnx",
+    "style_text_to_speech_2",
+    "text-to-speech",
+    "malaysian",
+    "malay",
+    "kecil-tts",
+    "transformers.js",
+    "ms",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8488014,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,99 +2,95 @@
 
 ## Resumen
 
-`Ishika307/talkmate-ai-llama3-model` es un ajuste fino (fine-tuning) publicado en Hugging Face por el usuario Ishika307, construido sobre `unsloth/Llama-3.2-1B-Instruct-unsloth-bnb-4bit`, es decir, la versión Instruct de 1.240 millones de parámetros de la familia Llama 3.2 de Meta, en su variante cuantizada a 4 bits distribuida por Unsloth. El nombre del repositorio sugiere un orientado a conversación ("talkmate-ai"), pero la model card no documenta el conjunto de datos, el objetivo de entrenamiento ni el proceso de ajuste más allá de indicar que se usó Unsloth.
+Talkmate-ai-llama3-model es un ajuste fino (fine-tuning) del modelo Llama-3.2-1B-Instruct de Meta, desarrollado por el usuario Ishika307 y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de generación de texto conversacional de pequeno tamano, con 1.235.814.400 parametros, derivado directamente de la version cuantizada en 4 bits de Unsloth (unsloth/Llama-3.2-1B-Instruct-unsloth-bnb-4bit). El entrenamiento se realizo con la libreria Unsloth y TRL de Hugging Face, segun indica el autor, con una aceleracion declarada de 2x respecto al entrenamiento convencional.
 
-Se trata, por tanto, de un modelo denso, decoder-only, de arquitectura transformer con atención GQA, pensado para generación de texto y despliegue ligero en entornos con recursos limitados. Su relevancia práctica es la de un checkpoint de 1B parámetros fácil de ejecutar en hardware de consumo, pero con un nivel de documentación muy bajo: no hay resultados de evaluación, no se describe el dataset y la licencia declarada (Apache 2.0) es incompatible con la del modelo base.
+El modelo hereda la arquitectura transformer decoder-only de la familia Llama 3.2, con un contexto nativo de 128.000 tokens en la version original de Llama-3.2-1B-Instruct, aunque la model card no confirma explicitamente que este ajuste preserve esa ventana completa. Su proposito declarado es el uso conversacional en ingles, si bien la documentacion publicada es extremadamente escasa: no se detallan los datos de entrenamiento, el numero de tokens utilizados, la composicion del dataset ni los hiperparametros del ajuste.
 
-El modelo se publicó el 23 de octubre de 2026, cuenta con 0 descargas y 0 likes en el momento de redactar esta ficha, y está etiquetado exclusivamente en inglés. Cualquier evaluación seria de su calidad requiere pruebas propias contra el modelo base.
+La relevancia de esta ficha es limitada pero ilustrativa: se trata de un modelo con solo 8 descargas y 1 like en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica sustancial. Resulta util como ejemplo de ajuste fino ligero con Unsloth sobre un modelo base pequeno, pero no debe considerarse un modelo listo para produccion sin una evaluacion adicional por parte del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2), atención GQA, denso |
-| Parametros totales | ~1.240 millones (heredados del modelo base Llama 3.2 1B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens en el modelo base; el fine-tuning no documenta cambios |
-| Tipos de cuantizacion | El modelo base se entrenó sobre una versión bnb-4bit; el repositorio se distribuye en safetensors y no se especifica el esquema de cuantización de los pesos publicados. No se incluyen GGUF |
-| Idiomas soportados | Inglés (`en`) según la model card |
-| Licencia | Apache 2.0 declarada por el autor; el modelo base es Llama 3.2 Community License (ver limitaciones) |
-| Formato de pesos | safetensors (librería `transformers`) |
-| Tamaño del repositorio | 0,1 GB según la API de Hugging Face |
-| Pipeline declarado | No disponible |
-| Fecha de publicación | 2026-10-23 |
+| Arquitectura | Transformer decoder-only (familia Llama 3.2) |
+| Parametros totales | 1.235.814.400 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (el modelo base Llama-3.2-1B-Instruct soporta 128.000 tokens) |
+| Tipos de cuantizacion | no disponible (el modelo base de partida es bnb-4bit; el repo contiene safetensors) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 2,5 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Modelo base | unsloth/Llama-3.2-1B-Instruct-unsloth-bnb-4bit |
+| Fecha de creacion | 2026-10-23 |
+| Ultima actualizacion | 2026-10-28 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Llama 3.2 1B Instruct: transformer decoder-only con normalización RMSNorm pre-norma, activación SwiGLU en las capas MLP, embeddings rotatorios (RoPE) y atención con consultas agrupadas (GQA). El vocabulario del modelo base es de 128.256 tokens, con un tamaño oculto de 2.048 y 16 capas. La ventana de contexto nominal del modelo base es de 128.000 tokens.
+La arquitectura corresponde a la de Llama 3.2 1B Instruct: un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El modelo parte de la version de Unsloth cuantizada en 4 bits (bnb-4bit), lo que implica que el ajuste fino se realizo sobre pesos ya cuantizados, una practica habitual en flujos de QLoRA para reducir requisitos de memoria. El autor declara el uso de Unsloth y de la libreria TRL de Hugging Face, con una aceleracion de entrenamiento de 2x respecto a un pipeline convencional.
 
-El proceso de ajuste no está documentado. La model card únicamente indica que el modelo fue entrenado con Unsloth ("trained 2x faster with Unsloth"), lo que implica QLoRA o LoRA sobre la versión 4-bit, pero no se especifican el número de tokens de entrenamiento, la composición del dataset, los hiperparámetros (rango de LoRA, learning rate, épocas), ni si hubo fases de alineación adicionales como DPO o RLHF. Tampoco se aclara si los adaptadores se fusionaron con los pesos base ni con qué precisión se guardaron, un punto relevante dado que el repositorio ocupa 0,1 GB, muy por debajo de los ~2,5 GB que exigiría un checkpoint de 1.240 millones de parámetros en bf16.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO o SFT adicionales, ni sobre hiperparametros como el rango de LoRA, la tasa de aprendizaje o el numero de epochs. La model card se limita a indicar el modelo base, la licencia y la mencion a Unsloth. Tampoco se documenta ninguna innovacion tecnica especifica mas alla del propio flujo de entrenamiento acelerado de Unsloth. Esta ausencia de trazabilidad es una limitacion importante para cualquier evaluacion rigurosa del modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada de Llama 3.2 1B Instruct.
-- Respuesta a instrucciones y formato de chat (la model card no publica la plantilla de chat utilizada; se asume la de Llama 3.2).
-- Razonamiento básico de un solo paso y tareas de sentido común propias de un modelo de 1B parámetros.
-- Generación de código sencillo y explicaciones técnicas breves, con fiabilidad limitada por el tamaño.
-- Capacidades matemáticas elementales, sin garantías en problemas multi-paso.
-- Soporte de tool calling y function calling: el modelo base Llama 3.2 1B Instruct lo contempla, pero este fine-tuning no lo documenta ni lo evalúa.
-- Capacidades de agente y razonamiento multi-paso: no documentadas; el tamaño del modelo limita la planificación larga.
-- Multilingüismo: no soportado de forma declarada; la model card restringe el modelo a inglés.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de texto conversacional en ingles, heredada del modelo base Llama-3.2-1B-Instruct.
+- Razonamiento basico y respuesta a instrucciones de complejidad baja, limitado por el tamano de 1.200 millones de parametros.
+- Generacion de codigo sencillo y explicaciones tecnicas breves, aunque sin garantias de calidad por falta de benchmarks.
+- Soporte de tool calling y function calling: no documentado en la model card; el modelo base Llama 3.2 1B Instruct lo soporta, pero no se confirma que el ajuste lo preserve.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingues: solo ingles declarado; el modelo base soporta varios idiomas, pero el ajuste no lo especifica.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales: al ocupar poco más de 2 GB en bf16, permite iterar en un portátil con GPU de 8 GB antes de escalar a un modelo mayor, usando el mismo pipeline de `transformers`.
-- Clasificación y extracción de información en inglés: con prompts few-shot se puede emplear para etiquetar tickets, extraer entidades o resumir correos cortos, con validación humana en producción.
-- Generación de respuestas de FAQ sobre documentación propia: la ventana de 128.000 tokens del modelo base permite inyectar manuales extensos, aunque la calidad de seguimiento en un modelo de 1B es limitada y requiere evaluación previa.
-- Base para fine-tuning específico de dominio: al ser un checkpoint ya ajustado y de pequeño tamaño, sirve como punto de partida barato para QLoRA sobre datos propios en una única GPU de consumo.
-- Preprocesado en pipelines de datos: generación de resúmenes, reformulación de consultas o normalización de texto antes de pasarlo a un modelo mayor, reduciendo coste por token.
-- Entornos con requisitos de latencia y privacidad: despliegue on-premise con `llama.cpp` u Ollama (tras convertir los pesos) para aplicaciones donde los datos no pueden salir de la infraestructura.
-- Evaluación comparativa interna: útil como línea base de 1B parámetros para medir si un modelo mayor aporta mejora real en una tarea concreta.
+- Prototipado rapido de chatbots conversacionales en ingles: el modelo, con 1.200 millones de parametros y pesos safetensors de 2,5 GB, puede desplegarse en una GPU consumer para validar flujos de conversacion antes de escalar a modelos mayores.
+- Experimentacion academica con ajuste fino: sirve como ejemplo reproducible de fine-tuning con Unsloth y TRL sobre un modelo base cuantizado en 4 bits, util para cursos y talleres.
+- Generacion de respuestas cortas en asistentes de dominio acotado: con instrucciones bien definidas, puede gestionar respuestas breves en ingles para tareas de soporte simple.
+- Pruebas de integracion con text-generation-inference: al estar etiquetado como compatible con TGI y transformers, permite validar pipelines de despliegue en entornos de desarrollo.
+- Generacion de texto auxiliar en aplicaciones de bajo coste: para tareas como resumenes breves, reescritura o clasificacion simple donde el coste computacional es critico.
+- Base para experimentos de destilacion o comparacion de tecnicas de cuantizacion: su tamano reducido facilita medir el impacto de distintas estrategias de cuantizacion sobre la calidad conversacional.
+- Evaluacion de sesgos y alucinaciones en modelos pequenos: util como caso de estudio en auditorias de modelos de baja capacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor no incluye ninguna tabla de evaluación (MMLU, HumanEval, GSM8K u otras), y la búsqueda web realizada no ha devuelto documentación técnica ni resultados de evaluación asociados a este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, ni comparaciones con el modelo base. Tampoco se documentan evaluaciones cualitativas del ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16/fp16: en torno a 2,5 GB de pesos más overhead de activaciones y caché KV; manejable con 6-8 GB de VRAM.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 1,3-1,5 GB.
-- VRAM estimada en cuantización de 4 bits (GGUF Q4_K_M): aproximadamente 0,8-1 GB, tras convertir los pesos, ya que el repositorio no incluye GGUF.
-- GPU recomendadas: cualquier GPU consumer moderna sirve (RTX 3060 12 GB, RTX 4060 Ti, RTX 4090); para despliegue en servidor, L4, L40S, A10G o A100 quedan sobredimensionadas y se aprovecharían mejor con batching alto.
-- Cabe en GPU de consumo: sí, incluso en tarjetas de 4-6 GB en cuantización de 4 bits.
-- Opciones de despliegue: `transformers` (soporte nativo del repositorio), TGI (etiqueta `text-generation-inference` presente), vLLM (requiere pesos en precisión completa o FP8), llama.cpp y Ollama previa conversión a GGUF.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB en cuantizacion de 4 bits (coherente con el tamano del repo de 2,5 GB); en FP16, alrededor de 2,5 GB solo para pesos, mas overhead de activaciones y cache KV.
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090) es suficiente; en entornos profesionales, A100 o H100 no son necesarias pero funcionarian sin problema.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 6 GB o mas de VRAM, e incluso en CPU con llama.cpp para inferencia lenta.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp, Ollama (previa conversion a GGUF).
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones. Por el tamano, se espera una latencia baja en GPU consumer, pero sin datos verificables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ishika307/talkmate-ai-llama3-model | ~1,24 B | 128.000 (heredado) | Inglés | Apache 2.0 declarada (base: Llama 3.2 Community License) | Hugging Face, safetensors |
-| meta-llama/Llama-3.2-1B-Instruct | ~1,24 B | 128.000 | Multilingüe (8 idiomas declarados) | Llama 3.2 Community License | Hugging Face, gated |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1,5 B | 32.768 | Multilingüe (incluye español) | Apache 2.0 | Hugging Face |
-| HuggingFaceTB/SmolLM2-1.7B-Instruct | ~1,7 B | 8.192 | Inglés mayoritario | Apache 2.0 | Hugging Face |
+| Ishika307/talkmate-ai-llama3-model | 1.235.814.400 | no disponible (base: 128k) | Apache 2.0 | Hugging Face | Ajuste fino con Unsloth; sin benchmarks |
+| meta-llama/Llama-3.2-1B-Instruct | 1.235.814.400 | 128.000 | Llama 3.2 Community License | Hugging Face | Modelo base oficial; con benchmarks publicados |
+| google/gemma-2-2b-it | 2.614.341.000 | 8.192 | Gemma Terms of Use | Hugging Face | Alternativa de tamano similar con evaluaciones publicadas |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.543.000.000 | 32.768 | Apache 2.0 | Hugging Face | Alternativa Apache 2.0 con benchmarks y soporte multilingue |
 
-La comparación relevante es contra el propio modelo base: este fine-tuning no documenta ninguna mejora medible sobre `Llama-3.2-1B-Instruct`, y pierde el multilingüismo declarado del original. Frente a Qwen2.5-1.5B-Instruct o SmolLM2-1.7B-Instruct, la diferencia principal es la licencia: ambos alternativos son Apache 2.0 de origen, sin la ambigüedad que introduce un derivado de Llama.
+La comparativa se limita a datos estructurales; no existen metricas de rendimiento publicadas para el modelo de Ishika307 que permitan una comparacion cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de licencia: la model card declara Apache 2.0, pero al derivar de Llama 3.2 los pesos quedan sujetos a la Llama 3.2 Community License, que impone restricciones adicionales (atribución "Built with Llama", nomenclatura del modelo, política de uso aceptable y umbral de 700 millones de usuarios mensuales). Un uso comercial serio debe verificarse legalmente y no fiarse de la etiqueta del repositorio.
-- Sin evaluación: no hay benchmarks, ni comparación con el modelo base, ni descripción del dataset. Es imposible determinar si el fine-tuning mejora o degrada las capacidades originales.
-- Riesgo de alucinación elevado: con 1.240 millones de parámetros, la tasa de afirmaciones incorrectas con apariencia de veracidad es alta, especialmente en dominios especializados y en razonamiento multi-paso.
-- Pérdida potencial de alineación y seguridad: un fine-tuning no documentado sobre un modelo Instruct puede degradar los filtros y el comportamiento seguro originales.
-- Sesgos: hereda los sesgos de los datos de preentrenamiento de Llama 3.2 (corte de conocimiento en diciembre de 2023), sin que el autor documente ninguna mitigación.
-- Idioma: solo inglés declarado. El rendimiento en castellano no está garantizado y previsiblemente será deficiente en comparación con modelos multilingües.
-- Anomalía en el repositorio: 0,1 GB de tamaño es incompatible con un checkpoint completo de 1.240 millones de parámetros en bf16 (~2,5 GB). Puede tratarse de adaptadores LoRA sin fusionar, de pesos severamente cuantizados o de una subida incompleta; conviene inspeccionar los ficheros antes de confiar en el modelo.
-- Contexto: aunque el modelo base soporta 128.000 tokens, no hay evidencia de que el fine-tuning preserve esa capacidad, y los modelos de 1B degradan notablemente en ventanas largas.
-- Sin GGUF publicado: requiere conversión manual para usarse con llama.cpp u Ollama.
-- Madurez: 0 descargas y 0 likes; sin mantenimiento ni issues conocidos. No recomendable como dependencia en producción sin validación exhaustiva.
+- Ausencia total de documentacion sobre datos de entrenamiento, hiperparametros y evaluacion: impide auditar el modelo y reproducir el ajuste.
+- Riesgo elevado de alucinacion: el modelo base de 1B ya presenta esta limitacion, y el ajuste no documenta mitigaciones.
+- Sesgos conocidos: no documentados; los sesgos del modelo base Llama 3.2 1B Instruct probablemente persisten o se amplifican segun el dataset de ajuste, que se desconoce.
+- Limitacion idiomatica: solo se declara ingles; el uso en castellano no esta soportado oficialmente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Llama 3.2 esta sujeto a la Llama 3.2 Community License, cuyos terminos podrian aplicar en cadena; conviene revisar la compatibilidad antes de un despliegue comercial.
+- Contexto: no se confirma que el ajuste preserve los 128.000 tokens del modelo base; no asumir esa ventana sin verificacion empirica.
+- Madurez: solo 8 descargas y 1 like, sin issues ni discusiones; no hay evidencia de uso en produccion.
+- El ajuste se realizo sobre pesos cuantizados en 4 bits, lo que puede introducir perdida de calidad adicional respecto a un ajuste en precision completa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ishika307/talkmate-ai-llama3-model
+- Modelo en Hugging Face: https://huggingface.co/Ishika307/talkmate-ai-llama3-model
 - Modelo base: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-unsloth-bnb-4bit
-- Modelo original de Meta: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
 - Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Licencia Llama 3.2 Community License: https://www.llama.com/llama3_2/license/
-- Nota: la búsqueda web realizada no devolvió ningún enlace técnico, paper, blog, demo o repositorio relacionado con este modelo; los resultados obtenidos eran contenido no relacionado y se han descartado. No se dispone de论文, blog de anuncio ni demo pública.
+- Libreria TRL de Hugging Face: https://github.com/huggingface/trl
+- Modelo oficial Llama-3.2-1B-Instruct: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct

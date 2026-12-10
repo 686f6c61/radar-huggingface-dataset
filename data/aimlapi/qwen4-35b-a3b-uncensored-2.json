@@ -5,7 +5,7 @@
   "author": "aimlapi",
   "url": "https://huggingface.co/aimlapi/Qwen4-35B-A3B-Uncensored",
   "created_at": "2026-12-07T17:10:56.000Z",
-  "updated_at": "2026-12-07T17:26:29.000Z",
+  "updated_at": "2026-12-09T15:32:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

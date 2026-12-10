@@ -2,84 +2,96 @@
 
 ## Resumen
 
-El modelo `rishanthrajendhran/ideadet-modernbert-1m-items` es un clasificador de texto basado en la arquitectura ModernBERT, desarrollado por Rishanth Rajendhran. Está diseñado para la detección de contenido generado por inteligencia artificial (AI detection), como sugiere el nombre "ideadet" (probablemente "idea detection" o "AI detection"). El modelo cuenta con aproximadamente 395,8 millones de parámetros y se distribuye bajo licencia Apache-2.0, aunque su acceso está restringido en Hugging Face y requiere aceptación de condiciones.
+IdeaLens-ModernBERT-L-PerItem es un clasificador de texto entrenado para detectar procedencia de ideas: determina si las ideas contenidas en un documento provienen de una persona o de una IA, con independencia de quien haya redactado la prosa. Lo desarrolla Rishanth Rajendhran y forma parte de la familia IdeaLens, publicada junto al articulo arXiv:2610.06778. El modelo se apoya en answerdotai/ModernBERT-large (395,8 millones de parametros) con una cabeza de clasificacion de secuencia, y se distribuye en formato safetensors para la libreria transformers.
 
-La relevancia de este modelo radica en su uso de ModernBERT, una versión modernizada de BERT que incorpora mejoras como embeddings posicionales rotatorios, atención alternada y capas GeGLU, lo que permite manejar secuencias de hasta 8192 tokens. Sin embargo, la información pública disponible es muy limitada: no se especifican idiomas soportados, datos de entrenamiento, ni resultados de benchmarks. El repositorio tiene 0 descargas y 0 likes, lo que sugiere que es un proyecto reciente o de investigación sin una adopción amplia documentada.
+El modelo resuelve un problema que los detectores de texto al uso no cubren: un documento puede estar escrito integramente por una IA y, aun asi, contener exclusivamente ideas originales de una persona. En lugar de puntuar el texto completo, este detector lee cada elemento del esquema (outline) del documento por separado y agrega las puntuaciones mediante la media de los log-odds. La salida es P(human), con un umbral global por defecto de 0,19062 fijado para una tasa de falsos positivos del 1 %.
+
+Es relevante ahora porque la deteccion de texto generado por IA afronta un problema de validez cuando la escritura asistida se generaliza: atribuir autoria a nivel de idea ofrece una senal mas robusta para entornos academicos y editoriales. El modelo se entrena sobre el corpus WildOutlines y se calibra sobre sus 80.000 documentos humanos del split de calibracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder, con atención alternada, GeGLU y embeddings rotatorios) |
+| Arquitectura | ModernBERT-large con cabeza de clasificacion de secuencia (transformer encoder) |
 | Parametros totales | 395.833.346 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 8192 tokens (heredada de ModernBERT) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, cuantización no documentada) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
-| Acceso | Restringido (gated) en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en ModernBERT, una arquitectura transformer encoder que moderniza el BERT original. Según la documentación oficial de Hugging Face, ModernBERT incorpora embeddings posicionales rotatorios (RoPE) para soportar secuencias de hasta 8192 tokens, una técnica de "unpadding" que evita el cómputo sobre tokens de relleno, capas GeGLU en lugar de las tradicionales FFN, y atención alternada (alternating attention) para mejorar la eficiencia. El modelo fue preentrenado sobre 2 billones de tokens, aunque no se especifica la composición exacta del dataset de preentrenamiento.
+El modelo parte de ModernBERT-large, un encoder transformer con atencion de longitud variable y soporte para secuencias largas, al que se anade una cabeza de clasificacion de secuencia. La innovacion funcional no esta en el backbone sino en la unidad de inferencia: el detector no procesa el documento completo, sino cada elemento del outline extraido por el pipeline de IdeaLens. Cada elemento recibe su propia probabilidad P(human) y el documento se puntua mediante la media de los log-odds de los elementos, lo que permite que un texto con prosa generada por IA pero con ideas propias de una persona se clasifique como humano.
 
-En cuanto al entrenamiento específico de `ideadet-modernbert-1m-items`, no se dispone de información pública sobre el proceso de fine-tuning, el número de tokens de entrenamiento, la composición del dataset propio ni si se utilizaron técnicas como RLHF o DPO. El nombre sugiere que se entrenó sobre un conjunto de datos de aproximadamente 1 millón de ítems, pero esto no está confirmado. Dado que el autor investiga sobre análisis y mejora de generaciones de LLMs, es plausible que el modelo se haya fine-tuning para tareas de detección de texto generado por IA, pero no hay detalles verificables.
+El entrenamiento utiliza el split de entrenamiento del dataset WildOutlines, con esquemas etiquetados por rol y extraidos con el mismo prompt, vocabulario de roles y ejemplos resueltos con los que se entreno el detector; la model card advierte que el paso de parafraseo solo se aplica a datos de entrenamiento y que los outlines deben puntuarse tal como se extraen. Los umbrales se ajustan sobre los 80.000 documentos humanos del split de calibracion, con cortes globales y por formato a tasas de falsos positivos del 0,1 %, 0,5 %, 1 %, 2 %, 5 %, 10 % y 20 %. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de texto: el pipeline declarado es `text-classification`, lo que indica que el modelo está diseñado para asignar una o varias etiquetas a un texto de entrada.
-- Detección de contenido generado por IA: según el nombre del modelo, su función principal es identificar si un texto ha sido generado por un modelo de lenguaje (probablemente en el contexto de "AI detection").
-- Procesamiento de contexto largo: gracias a la arquitectura ModernBERT, puede manejar secuencias de hasta 8192 tokens, lo que permite analizar documentos extensos de una sola pasada.
-- No se han documentado capacidades adicionales como tool calling, generación de código, razonamiento multi-paso o soporte multimodal. Al ser un encoder, no genera texto libre.
+- Clasificacion binaria de procedencia de ideas a nivel de documento y a nivel de elemento del outline.
+- Salida de probabilidad calibrada P(human) con umbrales ajustados por tasa de falsos positivos.
+- Puntuacion por formato: el pipeline asigna a cada documento uno de ocho formatos y aplica cortes especificos por formato ademas del global.
+- Extraccion de outlines con etiquetas de rol mediante el paquete idealens, con soporte para Gemini 3.7 Flash, Vertex, OpenAI, Anthropic, OpenRouter o un servidor local.
+- Agregacion de puntuaciones por elemento mediante media de log-odds.
+- Integracion con transformers y text-embeddings-inference; endpoints compatibles.
+- Capacidades multilingues: solo ingles.
+- No dispone de tool calling, razonamiento multi-paso ni modos de pensamiento: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas colaborativas: el modelo puede clasificar publicaciones o comentarios para detectar si fueron generados automáticamente por IA, ayudando a mantener la autenticidad del contenido en foros, wikis o redes sociales.
-- Verificación de originalidad académica: instituciones educativas podrían integrar este clasificador en sus sistemas para detectar ensayos o trabajos generados por herramientas de IA, complementando software antiplagio tradicional.
-- Filtrado de reseñas falsas en comercio electrónico: el modelo puede analizar reseñas de productos y señalar aquellas que probablemente fueron escritas por un modelo generativo, reduciendo el ruido en los sistemas de reputación.
-- Auditoría de contenidos en medios de comunicación: redacciones y agencias de noticias pueden usar el clasificador para verificar si artículos o comunicados de prensa han sido generados automáticamente, garantizando la transparencia editorial.
-- Control de calidad en generación de contenidos: empresas que utilizan LLMs para producir textos a escala pueden emplear el modelo como un filtro de validación para asegurar que el resultado final no sea excesivamente artificial o detectable.
-- Análisis forense digital: investigadores de seguridad informática pueden aplicar el modelo a corpus de texto (por ejemplo, correos electrónicos o mensajes en redes) para identificar la presencia de contenido sintético en campañas de desinformación.
+- Verificacion de originalidad en entornos academicos: puntuar trabajos o propuestas para determinar si las ideas son del autor aunque la redaccion haya sido asistida por IA, usando los umbrales por tasa de falsos positivos del repositorio.
+- Revision editorial de articulos: clasificar manuscritos por formato y aplicar el corte por formato correspondiente para separar prosa asistida de ideas ajenas.
+- Auditoria de documentacion tecnica: procesar lotes de documentos en JSONL con `idealens run` para detectar documentos cuyas ideas procedan de una IA.
+- Investigacion sobre procedencia: generar senales etiquetadas a nivel de idea para estudios sobre autoria y uso de IA en escritura larga.
+- Moderacion de contenido en plataformas: filtrar envios con umbral conservador (por ejemplo, 0,1 % de falsos positivos) para minimizar sanciones erroneas.
+- Calibracion en dominios propios: reajustar los cortes con `idealens calibrate` sobre documentos humanos del dominio del cliente cuando el texto se aleje del ingles web generico.
+- Puntuacion de outlines ya existentes: usar `idealens score outlines.jsonl` para evaluar esquemas producidos por otros sistemas sin repetir la extraccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos sobre rendimiento en tareas estándar como MMLU, HumanEval, GSM8K ni métricas específicas de detección de IA (por ejemplo, AUC, F1, precisión/recall). Tampoco se han comparado con otros detectores de texto generado por IA.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 395,8 millones de parámetros en precisión FP32, el modelo requiere aproximadamente 1,6 GB de memoria solo para los pesos. En FP16, la estimación baja a unos 0,8 GB. Con cuantización a 8 bits, se podría reducir aún más, pero no hay cuantizaciones oficiales publicadas.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo en FP16 (por ejemplo, NVIDIA GTX 1650, RTX 3050, o incluso CPUs con suficiente RAM). Una GPU como RTX 4090 o A100 ofrecería latencias muy bajas, pero no es necesaria para un modelo de este tamaño.
-- Si cabe en consumer GPU: sí, cabe en GPUs de gama media e incluso en configuraciones de CPU con 8 GB de RAM, aunque la inferencia será más lenta.
-- Opciones de despliegue: al ser un modelo de la familia BERT/ModernBERT, se puede servir con Hugging Face Transformers, vLLM (con soporte para encoders), o mediante ONNX Runtime. También es posible exportarlo a formato ONNX o TensorRT para optimización. No se ha confirmado soporte para llama.cpp u Ollama, ya que estos se centran en modelos generativos.
-- Latencia y throughput estimados: no hay datos oficiales. En una GPU moderna, la clasificación de un texto de 512 tokens debería tomar menos de 10 ms con batch de 1, y se pueden procesar cientos de peticiones por segundo con batching adecuado, siempre que se utilice un servidor optimizado como vLLM o TGI.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en precision completa (pesos de 395,8 M de parametros en safetensors, tamano del repo 1,6 GB); menos de 1 GB con cuantizacion a 8 bits, aunque no se documentan tipos de cuantizacion.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe en GPUs de consumo como GTX 1650, RTX 3050 o superiores.
+- CPU: la model card indica que una CPU es suficiente para trabajos pequenos.
+- Opciones de despliegue: transformers, text-embeddings-inference y endpoints compatibles; el paquete idealens envuelve el pipeline completo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa rigurosa con otros detectores de texto generado por IA. Sin embargo, se puede contextualizar frente a modelos de referencia en detección de IA:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IdeaLens-ModernBERT-L-PerItem | 395,8 M | no disponible | Deteccion de ideas de IA por elemento de outline | CC BY-NC-SA 4.0 | Hugging Face, PyPI (idealens) |
+| IdeaLens | no disponible | no disponible | Deteccion de ideas de IA a nivel de documento | no disponible | Hugging Face |
+| ProseLens | no disponible | no disponible | Deteccion de prosa generada por IA | no disponible | Hugging Face |
+| answerdotai/ModernBERT-large | no disponible | no disponible | Encoder base para clasificacion y retrieval | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| ideadet-modernbert-1m-items | 395,8 M | 8192 | Apache-2.0 | Basado en ModernBERT, fine-tuning no documentado |
-| RoBERTa-base (fine-tuning para AI detection) | 125 M | 512 | MIT | Arquitectura BERT clásica, contexto corto |
-| GPTZero (propietario) | no disponible | no disponible | Propietaria | Servicio comercial, sin pesos abiertos |
-| DetectGPT (basado en GPT-2) | 124 M | 1024 | MIT | Utiliza perplejidad de modelos generativos |
-
-La comparación es limitada porque no hay benchmarks públicos del modelo en cuestión. La ventaja principal frente a RoBERTa sería el contexto largo (8192 vs 512 tokens), pero el rendimiento real en detección de IA no se puede evaluar sin datos.
+La comparativa se limita a los modelos de la propia familia IdeaLens y al backbone base, ya que la informacion disponible no incluye datos de rendimiento frente a detectores de texto de terceros.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se ha publicado información sobre sesgos del modelo. Al ser un modelo de clasificación entrenado sobre datos no especificados, podría presentar sesgos dependiendo del corpus de entrenamiento, especialmente en la detección de textos de ciertos dominios o estilos.
-- Riesgo de alucinación: al ser un encoder de clasificación, no genera texto, por lo que el riesgo de alucinación es nulo. Sin embargo, puede producir falsos positivos o negativos en la clasificación.
-- Limitaciones de contexto o idioma: aunque la arquitectura soporta 8192 tokens, no se especifican los idiomas en los que fue entrenado o fine-tuneado. Es probable que el modelo funcione mejor en inglés si el dataset de entrenamiento fue principalmente en ese idioma, pero no hay confirmación.
-- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, modificación y redistribución, pero el acceso al modelo está restringido en Hugging Face (gated), lo que implica que hay que solicitar acceso y aceptar condiciones adicionales que no se detallan en la información pública.
-- Caveat para producción: al no haber benchmarks publicados ni documentación sobre el proceso de entrenamiento, no se recomienda su uso en producción sin una evaluación previa rigurosa sobre datos propios. La falta de métricas y de casos de uso validados es un riesgo importante.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial sin autorizacion; cualquier adaptacion debe compartirse bajo la misma licencia y con atribucion.
+- Los umbrales estan calibrados sobre ingles web y no se transfieren entre modelos: un corte ajustado para este detector no es valido para las puntuaciones de otro.
+- Para documentos alejados del ingles web generico es necesario recalibrar con documentos humanos del dominio propio mediante `idealens calibrate`.
+- El pipeline depende de un extractor de outlines basado en Gemini 3.7 Flash por defecto, lo que introduce dependencia de un servicio externo y de una clave de API, salvo que se configure otro proveedor.
+- La calidad de la deteccion depende de la extraccion del outline: errores en la clasificacion de formato o en la extraccion degradan la puntuacion.
+- Solo soporta ingles; no se documenta comportamiento en otros idiomas.
+- Riesgo de falsos positivos en generos no representados en WildOutlines; se recomienda usar tasas de falsos positivos bajas en contextos con consecuencias.
+- No se documentan sesgos especificos, numero de tokens de entrenamiento ni evaluacion independiente; el modelo tiene 14 descargas y ningun like en el momento de la consulta, por lo que la validacion externa es practicamente inexistente.
+- Es un clasificador: no genera texto ni admite tool calling, por lo que no debe emplearse fuera de su tarea de puntuacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rishanthrajendhran/ideadet-modernbert-1m-items
-- Repositorio de ModernBERT (AnswerDotAI): https://github.com/AnswerDotAI/ModernBERT
-- Documentación de ModernBERT en Hugging Face: https://huggingface.co/docs/transformers/model_doc/modernbert
-- Perfil del autor en Hugging Face: https://huggingface.co/rishanthrajendhran
-- Página personal del autor: https://rishanthrajendhran.github.io/
-- Perfil de GitHub del autor: https://github.com/RishanthRajendhran/
+- Detector principal IdeaLens: https://huggingface.co/rishanthrajendhran/IdeaLens
+- Contraparte de prosa ProseLens: https://huggingface.co/rishanthrajendhran/ProseLens
+- Dataset WildOutlines: https://huggingface.co/datasets/rishanthrajendhran/WildOutlines
+- Repositorio del paquete idealens: https://github.com/RishanthRajendhran/IdeaLens
+- Paquete en PyPI: https://pypi.org/project/idealens/
+- Articulo arXiv: https://arxiv.org/abs/2610.06778
+- Coleccion IdeaLens: https://huggingface.co/collections/rishanthrajendhran/idealens-6abee785ce6196fc0be9200f
+- Modelo base ModernBERT-large: https://huggingface.co/answerdotai/ModernBERT-large
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

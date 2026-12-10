@@ -2,111 +2,110 @@
 
 ## Resumen
 
-kniv-v8-tiny-en es un codificador transformer multitarea en ingles desarrollado por Dragonscale (dragonscale-ai), disenado para realizar analisis linguistico completo y extraccion de conocimiento en una sola pasada. Se construye sobre el encoder jhu-clsp/ettin-encoder-17m (17 millones de parametros) mediante destilacion desde dos modelos profesores de mayor tamano de la misma familia (kniv-v8-xlarge-d-en y kniv-v8-xlarge-u-en). Resuelve el problema de tener que encadenar multiples modelos especializados (NER, parsing, SRL, coreferencia, extraccion de relaciones) para construir memorias de agente o grafos de conocimiento.
+kniv-v8-tiny-en es un codificador transformer multi-tarea en inglés desarrollado por Dragonscale (dragonscale-ai) que combina un analisis linguistico completo con una capa de extraccion de conocimiento. Se construye sobre el codificador jhu-clsp/ettin-encoder-17m (17 millones de parametros) y se distribuye como estudiante destilado de dos modelos profesores de mayor tamano (kniv-v8-xlarge-u-en y kniv-v8-xlarge-d-en). Su proposito es convertir texto y conversaciones en hechos estructurados sin necesidad de definir un esquema de relaciones de antemano.
 
-La innovacion principal de la version v8 es la capa de conocimiento: permite nombrar tipos de entidad y relaciones en tiempo de inferencia sin reentrenamiento, y ademas ofrece extraccion de hechos sin esquema (sujeto, predicado, objeto). Incorpora un verificador de hechos que relee cada candidato en su contexto para decidir si el texto lo afirma y asignar polaridad, modalidad, titular y tiempo. Todo el paquete se distribuye en formato ONNX (fp16 e int8) junto con el tokenizador y el paquete Python `kniv_v8`, lo que permite ejecutarlo en CPU y en navegador.
+La version v8.1 incorpora dos novedades tecnicas: un verificador de hechos que relee cada candidato en su contexto para decidir si el texto lo afirma y fijar su polaridad y modalidad, y la extraccion de hechos sin esquema (sujeto, predicado, objeto) decodificados desde la capa linguistica. El modelo esta pensado para ejecutarse en CPU y navegador, con exportaciones ONNX en fp16 e int8.
 
-Es relevante ahora porque ofrece extraccion estructurada de informacion con una huella de 17M de parametros y licencia Apache-2.0, lo que lo hace viable para memoria conversacional de agentes, busqueda semantica y analitica documental en entornos con recursos limitados o sin GPU.
+Es relevante para desarrolladores que necesitan memoria estructurada para agentes, construccion de grafos de conocimiento o analisis documental con un coste computacional minimo, manteniendo una licencia permisiva Apache-2.0 y una ventana de 1.024 subtokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder multitarea (ModernBERT-style, base ettin-encoder-17m) con verificador de hechos |
-| Parametros totales | 17M (encoder base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 subwords por ventana |
-| Tipos de cuantizacion | fp16, int8 |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer encoder multi-tarea (base ModernBERT / ettin-encoder-17m) con verificador de hechos |
+| Parametros totales | 17 millones (modelo base ettin-encoder-17m) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 subtokens por ventana |
+| Tipos de cuantizacion | fp16, int8 (exportaciones ONNX cuantizadas) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (grafos), tokenizer y paquete Python `kniv_v8` |
-| Version | kniv v8.0 (`ettin-17m-s-v8f3t`, verificador `ettin-17m-s-v8f3t-ver3own`), 2026-11-28 |
-| Tamano del repositorio | 0,9 GB |
+| Formato de pesos | ONNX (grafos), tokenizer y paquete Python kniv_v8 |
+| Version | kniv v8.1 (ettin-17m-s-v8f3t, verificador ettin-17m-s-v8f3t-ver3own), 2026-12-06 |
+| Tamano del repositorio | 1,3 GB |
+| Libreria | onnxruntime |
 | Pipeline | token-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer multitarea derivado de ettin-encoder-17m. Sobre el encoder se anaden cabeceras para una capa linguistica (part-of-speech, morfologia, lemas, entidades nombradas, arboles de dependencia, roles semanticos, acto de dialogo y sentimiento por frase, coreferencia) y una capa de conocimiento (entidades de tipos definidos en inferencia, hechos para relaciones nombradas con polaridad, modalidad, titular y tiempo, y hechos sin esquema). La version v8 anade un verificador de hechos que relee cada candidato en su contexto y decide si el texto lo afirma.
+El modelo es un codificador transformer multi-tarea basado en ettin-encoder-17m, un encoder de tipo ModernBERT. Sobre la representacion del encoder se anaden cabeceras para multiples tareas linguisticas (etiquetado gramatical, morfologia, lematizacion, entidades nombradas, arboles de dependencias, roles semanticos, acto de dialogo y sentimiento por frase, y correferencia) y una capa de conocimiento que extrae entidades y hechos segun el esquema indicado en inferencia, o sin esquema. La version tiny es un estudiante destilado: su capa de conocimiento y su verificador aprendieron de los dos profesores v8 (kniv-v8-xlarge-u-en y kniv-v8-xlarge-d-en).
 
-El entrenamiento es por destilacion: el estudiante tiny aprende la capa de conocimiento y el verificador de dos profesores v8 (kniv-v8-xlarge-u-en basado en UltraBERT-380M y kniv-v8-xlarge-d-en basado en deberta-v3-large). La capa linguistica se mantiene de v7.1.2. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; la model card solo indica que la capa de conocimiento se reentreno y que se evaluo en textos cortos reservados, CoNLL04, FewRel zero-shot y conversaciones de negocio con plantillas.
+Respecto a v7.1, la capa linguistica del encoder se mantiene y se reentrena la capa de conocimiento. La model card reporta mejoras de 18 puntos de precision en textos cortos fuera de entrenamiento a igual recall, con 308 hechos falsos menos por cada 100 textos, y mejoras en relaciones nuevas (CoNLL04 de 0,203 a 0,456 con entidades gold; FewRel zero-shot de 0,773 a 0,849 en 5-way). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Analisis linguistico: part-of-speech, morfologia, lematizacion, entidades nombradas, dependencias sintacticas, roles semanticos, acto de dialogo y sentimiento por frase, y coreferencia.
-- Extraccion de entidades con tipos definidos por el usuario en tiempo de inferencia (sin fine-tuning).
-- Extraccion de relaciones con nombre y descripcion opcional definidos en inferencia.
-- Hechos con metadatos: polaridad, modalidad, titular y tiempo para cada hecho extraido.
-- Hechos sin esquema (sujeto, predicado, objeto) decodificados desde la capa linguistica, mapeados a la relacion conocida mas cercana.
-- Verificador de hechos: relee cada candidato en su contexto y decide si el texto lo afirma.
-- Modelado de conversaciones: cada hablante es una entidad, de modo que "I live in Berlin" produce `(user, lives in, Berlin)`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no es un modelo generativo; aporta extraccion estructurada para memoria de agente, pero no razona ni genera texto.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales: ejecucion en CPU y navegador gracias a ONNX fp16/int8.
+- Analisis linguistico completo: etiquetado gramatical (POS), morfologia, lematizacion, entidades nombradas, arboles de dependencias, roles semanticos, acto de dialogo y sentimiento por frase, y correferencia.
+- Extraccion de entidades y relaciones segun un esquema definido en tiempo de inferencia (nombre de tipo de entidad o de relacion, con descripcion opcional).
+- Extraccion de hechos sin esquema (sujeto, predicado, objeto) decodificados desde la capa linguistica, mapeados a la relacion conocida mas cercana.
+- Verificador de hechos: relee cada candidato en su contexto, decide si el texto lo afirma y fija polaridad, modalidad, titular y tiempo.
+- Tratamiento de conversaciones multi-turno: cada hablante es una entidad, de modo que "I live in Berlin" produce el hecho (user, lives in, Berlin).
+- Soporte de zero-shot para tipos de entidad y relaciones no vistas durante el entrenamiento.
+- Orientado a memoria de agentes y construccion de grafos de conocimiento.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Memoria conversacional de agentes: el modelo procesa cada turno con el hablante como entidad y extrae hechos como `(user, lives in, Berlin)`, que se almacenan en la memoria del agente sin necesidad de un esquema fijo.
-- Construccion de grafos de conocimiento: a partir de documentos en ingles se extraen entidades y relaciones nombradas en inferencia, y el verificador descarta los hechos que el texto no afirma, reduciendo el ruido en el grafo.
-- Busqueda y recuperacion semantica: los hechos estructurados y las entidades permiten indexar documentos por relaciones concretas en lugar de solo por similitud de embeddings.
-- Analitica documental: extraccion de roles semanticos, dependencias y sentimiento por frase para resumir contratos, informes o articulos en ingles con trazabilidad por frase.
-- Verificacion de afirmaciones (fact-checking): el verificador de hechos decide si un texto afirma un candidato y asigna polaridad y modalidad, util para validar resumenes o respuestas generadas por otros modelos.
-- Procesamiento en navegador o en el borde: al distribuirse en ONNX int8/fp16 con 17M de parametros, puede ejecutarse en el cliente para anonimizar o estructurar texto antes de enviarlo a un servidor.
-- Enriquecimiento de pipelines de NLP: sustituye el encadenamiento de modelos especializados (NER, SRL, coreferencia) por una sola pasada, reduciendo latencia y complejidad operativa.
+- Memoria conversacional para agentes: el modelo procesa los turnos de una conversacion y devuelve hechos verificados por hablante (por ejemplo, usuario, lugar de residencia, empleador), lo que permite mantener un estado estructurado del usuario entre sesiones sin esquema predefinido.
+- Construccion de grafos de conocimiento: a partir de documentos en ingles, extrae entidades y relaciones con polaridad y modalidad, adecuado para poblar un grafo con hechos verificados y descartar candidatos no afirmados por el texto.
+- Analisis documental y busqueda semantica: la capa linguistica (lemas, dependencias, roles) permite indexar documentos con estructura gramatical y enriquecer la busqueda con entidades y relaciones.
+- Verificacion de hechos en pipelines editoriales: el verificador relee cada candidato en su contexto y descarta los que el texto no afirma, util para revision automatica de resumenes o respuestas generadas.
+- Procesamiento en el navegador o en el borde: al ser un modelo de 17 millones de parametros exportado a ONNX int8, puede ejecutarse en CPU y en navegador para analisis de texto en cliente sin enviar datos a un servidor.
+- Analisis de conversaciones de atencion al cliente: clasificacion de actos de dialogo y sentimiento por frase combinada con extraccion de entidades (productos, organizaciones, ubicaciones) para enrutamiento y analitica.
+- Preprocesamiento para pipelines de NLP: generacion de anotaciones linguisticas (POS, dependencias, correferencia) que alimentan modelos posteriores o sistemas de reglas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card frente a kniv-v7-tiny-en (v7.1.2):
+Los datos disponibles en la model card son comparaciones con kniv-v7-tiny-en (v7.1.2) y no constituyen una tabla completa de benchmarks estandar. Se recogen a continuacion los valores reportados:
 
-| Benchmark | v7.1 tiny | v8 tiny |
+| Metrica | kniv-v8-tiny-en | kniv-v7-tiny-en (v7.1.2) |
 |---|---|---|
-| Precision en textos cortos reservados (al recall de v7.1) | referencia | +18 puntos, 308 hechos falsos menos por 100 textos |
-| CoNLL04 con entidades gold | 0,203 | 0,456 |
-| FewRel zero-shot (5-way) | 0,773 | 0,849 |
-| Conversaciones de negocio con plantillas (exactas sobre 400) | 22 | 147 |
+| Precision en textos cortos fuera de entrenamiento (a igual recall) | +18 puntos | referencia |
+| Hechos falsos por 100 textos | 308 menos | referencia |
+| CoNLL04 (con entidades gold) | 0,456 | 0,203 |
+| FewRel zero-shot (5-way) | 0,849 | 0,773 |
+| Conversaciones de negocio con plantilla resueltas exactamente (de 400) | 147 | 22 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones con modelos de la competencia.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp16 e inferior a 0,5 GB en int8 para el encoder de 17M de parametros; el repositorio completo ocupa 0,9 GB.
-- GPU recomendadas: no requiere GPU; cualquier GPU con soporte ONNX Runtime acelera la inferencia. Una RTX 4090 o A100 estan sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer e incluso en CPU y navegador.
-- Opciones de despliegue: ONNX Runtime (unica via documentada), con el paquete Python `kniv_v8` incluido en el repositorio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la model card solo indica que es el modelo v8 mas pequeno y rapido, pensado para CPU y navegador.
+- VRAM estimada: al tratarse de un modelo de 17 millones de parametros, la inferencia en fp16 ocupa del orden de decenas de megabytes y en int8 aun menos; no se especifica una cifra exacta en la informacion disponible.
+- GPU recomendadas: no requiere GPU; esta disenado para CPU y navegador. Cualquier GPU consumer (por ejemplo, RTX 4090) puede ejecutarlo con holgura.
+- Cabe en GPU consumer: si, en cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: onnxruntime (requerido por el paquete kniv_v8), con dependencias tokenizers, numpy y huggingface_hub. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card lo describe como el modelo v8 mas pequeno y rapido, orientado a CPU y navegador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| kniv-v8-tiny-en | 17M | 1.024 subwords | Apache-2.0 | ONNX fp16/int8 | Estudiante destilado, capa de conocimiento v8 con verificador |
-| kniv-v8-small-en | 32M (ettin-encoder-32m) | no disponible | Apache-2.0 | no disponible | Estudiante destilado de la misma familia |
-| kniv-v8-medium-en | 68M (ettin-encoder-68m) | no disponible | Apache-2.0 | no disponible | Estudiante destilado de la misma familia |
-| kniv-v8-large-en | ModernBERT-base | no disponible | Apache-2.0 | no disponible | Estudiante destilado de la misma familia |
-| kniv-v7-tiny-en | 17M | no disponible | Apache-2.0 | no disponible | Version anterior; peor en CoNLL04, FewRel y conversaciones |
+La model card incluye la familia kniv v8, que permite comparar variantes del mismo autor. No se dispone de datos de benchmarks frente a modelos de otros fabricantes.
 
-No se dispone de comparaciones con modelos de extraccion de informacion de otros autores en la informacion proporcionada.
+| Modelo | Encoder base | Rol | Parametros | Contexto | Licencia |
+|---|---|---|---|---|---|
+| kniv-v8-tiny-en | ettin-encoder-17m | estudiante destilado | 17 M | 1.024 subtokens | Apache-2.0 |
+| kniv-v8-small-en | ettin-encoder-32m | estudiante destilado | 32 M | no disponible | no disponible |
+| kniv-v8-medium-en | ettin-encoder-68m | estudiante destilado | 68 M | no disponible | no disponible |
+| kniv-v8-large-en | ModernBERT-base | estudiante destilado | no disponible | no disponible | no disponible |
+| kniv-v8-xlarge-d-en | deberta-v3-large | profesor | no disponible | no disponible | no disponible |
+| kniv-v8-xlarge-u-en | UltraBERT-380M | profesor | 380 M | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; el resto de idiomas queda fuera de alcance.
-- No es un modelo generativo: no produce texto, razonamiento multi-paso ni respuestas conversacionales por si mismo.
-- Riesgo de alucinacion en la extraccion: aunque el verificador reduce hechos falsos, la model card reconoce errores y recomienda revision humana cuando los errores importan.
-- Uso prohibido o desaconsejado en decisiones medicas, legales, financieras o de empleo sobre personas sin revision.
-- No debe usarse para perfilado de individuos sin consentimiento.
-- La ventana de 1.024 subwords por ventana limita documentos largos; no se documenta estrategia de ventaneo o agregacion entre ventanas.
-- No se documentan sesgos conocidos ni evaluaciones de equidad en la informacion disponible.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base ettin-encoder-17m debe verificarse por separado si se redistribuye.
-- El paquete `kniv_v7` no ejecuta modelos v8 y omitiria el verificador; es necesario migrar a `kniv_v8`.
+- Solo admite ingles; el resto de idiomas queda fuera de alcance.
+- Ventana de contexto limitada a 1.024 subtokens por ventana, lo que obliga a trocear documentos largos.
+- Riesgo de alucinacion en la extraccion de hechos: aunque el verificador reduce falsos positivos, la model card reconoce errores y recomienda revision humana en dominios sensibles.
+- Uso desaconsejado para tomar decisiones medicas, legales, financieras o laborales sobre personas sin revision.
+- Prohibido el perfilado de individuos sin su consentimiento segun las indicaciones del autor.
+- La capa linguistica (etiquetado, parsing, NER, roles semanticos, actos de dialogo y correferencia) es la misma que en v7.1.2, por lo que hereda sus limitaciones.
+- El paquete kniv_v7 no ejecuta modelos v8 y omitiria el verificador; es necesario usar kniv_v8.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base (ettin-encoder-17m) y de los profesores empleados en la destilacion.
+- No se documentan sesgos especificos en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dragonscale-ai/kniv-v8-tiny-en
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-17m
+- Version anterior: https://huggingface.co/dragonscale-ai/kniv-v7-tiny-en
 - Profesor kniv-v8-xlarge-u-en: https://huggingface.co/dragonscale-ai/kniv-v8-xlarge-u-en
 - Profesor kniv-v8-xlarge-d-en: https://huggingface.co/dragonscale-ai/kniv-v8-xlarge-d-en
-- Version anterior kniv-v7-tiny-en: https://huggingface.co/dragonscale-ai/kniv-v7-tiny-en
-- Hermano kniv-v8-small-en: https://huggingface.co/dragonscale-ai/kniv-v8-small-en
-- Hermano kniv-v8-medium-en: https://huggingface.co/dragonscale-ai/kniv-v8-medium-en
-- Hermano kniv-v8-large-en: https://huggingface.co/dragonscale-ai/kniv-v8-large-en
-- Organizacion en Hugging Face: https://huggingface.co/dragonscale-ai
+- Variante kniv-v8-small-en: https://huggingface.co/dragonscale-ai/kniv-v8-small-en
+- Variante kniv-v8-medium-en: https://huggingface.co/dragonscale-ai/kniv-v8-medium-en
+- Variante kniv-v8-large-en: https://huggingface.co/dragonscale-ai/kniv-v8-large-en

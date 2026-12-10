@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Pavithra-246/Pavithra-246_Manipuri",
+  "slug": "pavithra-246-pavithra-246_manipuri",
+  "author": "Pavithra-246",
+  "url": "https://huggingface.co/Pavithra-246/Pavithra-246_Manipuri",
+  "created_at": "2026-12-10T09:53:47.000Z",
+  "updated_at": "2026-12-10T11:02:40.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 336068290,
+  "parameters_human": "336.1M",
+  "storage_bytes": 5192963698,
+  "storage_human": "5.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

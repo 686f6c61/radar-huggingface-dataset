@@ -5,7 +5,7 @@
   "author": "aitf-ub-b2-2026",
   "url": "https://huggingface.co/aitf-ub-b2-2026/ub-sr-04-cctv-pose-yolo26s-int8",
   "created_at": "2026-12-09T13:36:38.000Z",
-  "updated_at": "2026-12-09T13:52:42.000Z",
+  "updated_at": "2026-12-09T15:48:39.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",
@@ -14,11 +14,11 @@
     "id"
   ],
   "tags": [
-    "openvino",
     "pose-estimation",
     "keypoint-detection",
     "cctv",
     "yolo26",
+    "openvino",
     "int8",
     "sekolah-rakyat",
     "aitf-ub",

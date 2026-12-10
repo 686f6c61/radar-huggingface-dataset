@@ -2,109 +2,120 @@
 
 ## Resumen
 
-MegaLoc es un modelo de extraccion de caracteristicas de imagen orientado a recuperacion visual (image retrieval) y reconocimiento visual de lugares (visual place recognition, VPR). Lo desarrollan Gabriele Berton y Carlo Masone y se presento en los talleres de CVPR 2025 (arXiv 2502.17237). El modelo parte de un DINOv2 ViT-B/14 afinado sobre una mezcla de conjuntos de datos de reconocimiento de lugares, landmarks y estructura-para-movimiento (SfM), y produce un descriptor global de 8448 dimensiones con norma L2 unitaria que permite comparar imagenes por similitud coseno.
+MegaLoc es un modelo de extraccion de caracteristicas de imagen (image retrieval) disenado especificamente para reconocimiento visual de lugares (visual place recognition), recuperacion de puntos de referencia (landmark retrieval) y seleccion de pares para structure-from-motion. Lo desarrollan Gabriele Berton y Carlo Masone, y se presento en los workshops de CVPR 2025. El modelo parte de un DINOv2 ViT-B/14 afinado sobre una mezcla de datasets de reconocimiento de lugares, landmarks y SfM.
 
-El repositorio `fastforks/megaloc` no contiene pesos: es una model card que documenta como el framework fastforks descarga los pesos originales del autor (`gberton/MegaLoc`), verifica su SHA-256 y expone dos backends de inferencia (`portable` y `kernels`). La licencia de los pesos es MIT y el uso comercial esta permitido, aunque parte de los datos de entrenamiento originales (MSLS, ScanNet) arrastran terminos no comerciales.
+Tecnicamente, MegaLoc toma una imagen RGB y produce un descriptor global de 8448 dimensiones con norma L2 unitaria. Para ello asigna las caracteristicas de parches (patch features) del ViT a 64 clusters mediante transporte optimo, siguiendo una agregacion estilo SALAD, y proyecta el resultado al descriptor final. El resultado es un vector compacto que permite comparar imagenes por similitud coseno para tareas de recuperacion.
 
-Es relevante porque ofrece un descriptor global compacto y de una sola pasada para tareas de recuperacion a gran escala, con mediciones de latencia y memoria en GPU consumer (RTX 5060 Ti 16 GB) y paridad numerica verificada frente al codigo original.
+La relevancia de esta ficha concreta radica en que el repositorio `fastforks/megaloc` no aloja pesos: es una model card que documenta como descargar los pesos originales del autor, verificarlos por SHA-256 e integrarlos en el framework fastforks, que ofrece backends `portable` y `kernels` con aceleracion en GPU. Es un modelo de tier experimental orientado a investigacion, con licencia MIT en los pesos pero con matices importantes en los datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv2 ViT-B/14 con agregacion tipo SALAD (64 clusters por transporte optimo) y proyeccion a descriptor global |
-| Parametros totales | no disponible (base DINOv2 ViT-B/14) |
+| Arquitectura | DINOv2 ViT-B/14 con agregacion de parches en 64 clusters (estilo SALAD) y proyeccion a descriptor global |
+| Parametros totales | no disponible (ViT-B/14, del orden de 86M en el backbone DINOv2; el dato exacto no se especifica) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen de cualquier H x W >= 32, rellenada a multiplo de 32) |
-| Tipos de cuantizacion | fp32, fp16 (probados); no se documentan otras |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | MIT (pesos y codigo) |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | fp32 y fp16 (soportados en los backends `portable` y `kernels`; no se documentan otras cuantizaciones) |
+| Idiomas soportados | no aplica (modelo de imagen) |
+| Licencia | MIT (pesos); el codigo original es MIT; los datos de entrenamiento incluyen MSLS y ScanNet con terminos no comerciales |
+| Formato de pesos | safetensors (`model.safetensors`) |
+| Dimension del descriptor | 8448 (norma L2 unitaria) |
+| Tamano de entrada | cualquier H x W >= 32, con padding a multiplo de 32 |
+| Pipeline | image-feature-extraction |
+| Backends | `portable`, `kernels` |
 
 ## Arquitectura y entrenamiento
 
-MegaLoc es un transformer de vision (ViT-B/14) inicializado desde DINOv2 preentrenado en LVD-142M y afinado posteriormente sobre GSV-Cities, Mapillary Street-Level Sequences (MSLS), MegaScenes, ScanNet y San Francisco eXtra Large (SF-XL). Las caracteristicas por parche se asignan a 64 clusters mediante transporte optimo, siguiendo el esquema de agregacion de SALAD, y el resultado se proyecta a un descriptor global de 8448 dimensiones normalizado a norma L2 unitaria.
+MegaLoc se construye sobre un backbone DINOv2 ViT-B/14 preentrenado en LVD-142M, el conjunto curado de imagenes web de DINOv2 que no se ha liberado publicamente. Sobre ese backbone se realiza un fine-tuning supervisado con una mezcla de datasets orientados a reconocimiento de lugares y geometria: GSV-Cities (imagenes de Google Street View de 62.000 lugares en 40 ciudades), Mapillary Street-Level Sequences (MSLS), MegaScenes (colecciones de fotos de escenas de Wikimedia Commons), ScanNet (escaneos RGB-D de interiores) y San Francisco eXtra Large (SF-XL).
 
-El modelo esta pensado para una unica pasada por imagen (sin matching local denso): la salida es un vector `[D]` que se compara por similitud coseno. El paquete fastforks anade utilidades de recuperacion en GPU (`fastforks.retrieval.top_k` y `pairs`) y ofrece dos backends, `portable` y `kernels`, con kernels especificos publicados en `fastforks/kernels`. Se verifico paridad numerica frente al codigo original: en CPU float32 la diferencia maxima es <= 8.8e-08; en GPU float16 la diferencia media es <= 2.1 % y el p99 <= 6.6 % respecto a la mediana del valor de referencia.
+La innovacion principal es el mecanismo de agregacion: las caracteristicas de parches del ViT se asignan a 64 clusters mediante transporte optimo, un esquema inspirado en SALAD, y el resultado se proyecta a un descriptor global de 8448 dimensiones con norma L2 unitaria. Este descriptor es el que se usa para recuperacion por similitud coseno. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Extraccion de un descriptor global de imagen (vector unitario de 8448 dimensiones) para recuperacion por similitud coseno.
-- Reconocimiento visual de lugares (VPR) a partir de una sola imagen de consulta.
-- Recuperacion de landmarks y edificios.
-- Seleccion de pares de imagenes para pipelines de structure-from-motion.
-- Busqueda de imagenes mas cercanas en GPU mediante `top_k` y `pairs`.
-- Procesamiento de imagenes de resolucion arbitraria (H x W >= 32, relleno a multiplo de 32); probado hasta 3000x4000 en fp16 con 0.9 GiB de pico en RTX 5060 Ti 16 GB.
-- Backends `portable` y `kernels`, con soporte de `torch.compile` y TensorRT fp16.
-- No soporta tool calling, agentes, generacion de texto ni capacidades multimodales mas alla de la imagen.
+- Extraccion de descriptores globales de imagen para recuperacion (image retrieval) por similitud coseno.
+- Reconocimiento visual de lugares (visual place recognition) con recuperacion top-k en GPU.
+- Recuperacion de puntos de referencia (landmark retrieval).
+- Seleccion de pares de imagenes para structure-from-motion.
+- Procesamiento de imagenes de resolucion variable (cualquier H x W >= 32, con padding a multiplo de 32); probado hasta 3000x4000 en fp16.
+- Busqueda de vecinos mas cercanos (`top_k`) y emparejamiento (`pairs`) integrados en el framework fastforks sobre GPU.
+- Soporte de dos backends: `portable` (PyTorch) y `kernels` (kernels optimizados).
+- Compatibilidad con `torch.compile` y TensorRT para aceleracion adicional.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, por ser un modelo puramente visual de retrieval.
 
 ## Casos de uso
 
-- Localizacion visual en robotica y vehiculos: dado un frame de camara, recuperar las imagenes de base de datos mas cercanas por descriptor y estimar la posicion mediante las coordenadas UTM asociadas; el protocolo de recall a 25 m es el estandar en VPR.
-- Reconstruccion 3D y SfM: usar `pairs` para proponer pares de imagenes candidatas con solapamiento antes del matching local, reduciendo el coste cuadratico de comparar todos los pares.
-- Organizacion y deduplicacion de fototecas: indexar descriptores de una coleccion y agrupar imagenes del mismo lugar o escena mediante similitud coseno.
-- Recuperacion en archivos de patrimonio y turismo: buscar imagenes de un monumento o landmark concreto en un catalogo a partir de una foto de consulta.
-- Navegacion aumentada y AR: identificar el entorno a partir de una captura y anclar contenido digital a lugares reconocidos.
-- Control de calidad en datasets geoespaciales: detectar imagenes duplicadas o mal etiquetadas comparando el descriptor con la base de referencia.
-- Preprocesado para pipelines de vision: generar descriptores globales que alimenten un re-ranker o un indice vectorial antes de un matching mas costoso.
+- Reconocimiento visual de lugares en robotica movil: el modelo genera un descriptor de 8448 dimensiones por imagen que permite localizar un robot comparando la imagen de camara contra una base de datos de lugares conocidos mediante similitud coseno, con recall@1 del 100% en el dataset St Lucia.
+- Recuperacion de imagenes en bases de datos a gran escala: los descriptores unitarios permiten indexar y buscar imagenes por contenido visual, usando `top_k` para obtener las k imagenes mas similares en GPU.
+- Reconstruccion 3D y structure-from-motion: el modelo selecciona pares de imagenes candidatas con solapamiento visual antes de ejecutar el matching geometrico, reduciendo el coste computacional del pipeline SfM.
+- Navegacion y localizacion en vehiculos autonomos: comparando la vista actual contra un mapa de imagenes de referencia (por ejemplo SF-XL o GSV-Cities) para estimar la posicion del vehiculo.
+- Organizacion y deduplicacion de fototecas: agrupar imagenes del mismo lugar o escena mediante similitud de descriptores, util en gestion de archivos multimedia.
+- Realidad aumentada y reconstruccion de interiores: con soporte para escenas de interior (ScanNet) y resoluciones altas (hasta 3000x4000), permite anclar contenido virtual a ubicaciones reconocidas.
+- Sistemas de inspeccion visual y monitorizacion: detectar si una imagen corresponde a una ubicacion registrada previamente, comparando descriptores con una base de referencia.
 
 ## Benchmarks y rendimiento
 
-Resultados de recuperacion publicados en la model card (protocolo VPR, recall@1 / @5 con umbral de 25 m, similitud coseno exacta top-k en GPU):
+Resultados de precision en el dataset publico St Lucia (protocolo estandar de visual place recognition, acierto a 25 m):
 
-| Dataset | Consultas / base de datos | original fp32 | portable | kernels |
-|---|---|---|---|---|
-| St Lucia (todas las consultas) | 1464 / 1549 | 100.00 / 100.00 | 100.00 / 100.00 | 100.00 / 100.00 |
-| St Lucia (cada 5.a consulta) | 293 / 1549 | 100.00 / 100.00 | 100.00 / 100.00 | 100.00 / 100.00 |
+| Variante | Dataset | original fp32 | original fp16 | portable | portable fp32 | kernels | portable + torch.compile | TensorRT |
+|---|---|---|---|---|---|---|---|---|
+| megaloc | St Lucia, 1464 queries vs 1549 imagenes, recall@1 / @5 % | 100.00 / 100.00 | - | 100.00 / 100.00 | - | 100.00 / 100.00 | - | - |
+| megaloc | St Lucia, cada 5a query (293), recall@1 / @5 % | 100.00 / 100.00 | 100.00 / 100.00 | 100.00 / 100.00 | 100.00 / 100.00 | 100.00 / 100.00 | 100.00 / 100.00 | 100.00 / 100.00 |
 
-Rendimiento de inferencia (entrada sintetica 480x640, RTX 5060 Ti 16 GB, sm_120):
+Rendimiento y memoria en retrieval sintetico a 480x640 (RTX 5060 Ti 16 GB):
 
-| Metrica | original | portable | kernels | torch.compile | TensorRT fp16 |
-|---|---|---|---|---|---|
-| Tiempo (ms) | 9.68 | 5.29 | 4.26 | 4.27 | 3.21 |
-| Memoria pico (MiB, alloc / reserved) | 1347 / 1368 | 483 / 508 | 485 / 508 | 518 / 530 | 937 / 964 |
+| Modelo | Tiempo original (ms) | Tiempo portable (ms) | Tiempo kernels (ms) | Aceleracion kernels vs original | Memoria pico original (MiB) | Memoria pico portable (MiB) |
+|---|---|---|---|---|---|---|
+| megaloc | 9.68 | 5.29 | 4.26 | 2.3x | 1347 / 1368 | 483 / 508 |
 
-Arranque y primera llamada: carga 2.49 s (original), 0.50 s (portable), 1.36 s (kernels); primera llamada 0.56 s / 0.37 s / 0.22 s respectivamente. La compilacion en frio tarda 13.2 s y la construccion de ONNX + engine TensorRT 51.1 s.
+Tiempos de arranque y primera llamada:
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) por tratarse de un modelo de vision; los datos anteriores son los unicos disponibles en la informacion proporcionada.
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+|---|---|---|---|---|---|---|
+| megaloc | 2.49 | 0.50 | 1.36 | 0.56 | 0.37 | 0.22 |
+
+Resultados con `torch.compile` y TensorRT (entrada 480x640):
+
+| Modelo | portable (ms) | compile (ms) | TensorRT fp16 (ms) | kernels (ms) | Compilacion cold (s) | Build ONNX + engine (s) |
+|---|---|---|---|---|---|---|
+| megaloc | 5.29 | 4.27 | 3.21 | 4.26 | 13.2 | 51.1 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 0.5 GiB de pico en fp16 a 480x640 (backend portable o kernels); 0.9 GiB de pico a 3000x4000 en fp16.
-- GPU probada: NVIDIA GeForce RTX 5060 Ti 16 GB (sm_120). No se documentan otras GPU en la informacion disponible.
-- Cabe en GPU consumer: si, con amplio margen en tarjetas de 8 GB o superiores a 480x640; el consumo real depende de la resolucion de entrada.
-- Opciones de despliegue: paquete `fastforks` (backends `portable` y `kernels`), exportacion a ONNX y TensorRT fp16; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision).
-- Latencia y throughput: 4.26 ms por imagen a 480x640 con `kernels` (2.3x mas rapido que el codigo original) y 3.21 ms con TensorRT fp16; el throughput agregado no se detalla en la informacion disponible.
+- VRAM estimada para inferencia: aproximadamente 483 MiB de memoria pico asignada en fp16 a 480x640 con el backend `portable`; 1347 MiB con el codigo original en fp32. Probado hasta 3000x4000 en fp16 con 0.9 GiB de pico en una RTX 5060 Ti 16 GB.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; los benchmarks se realizaron en una RTX 5060 Ti 16 GB (sm_120). Para lotes grandes o resoluciones altas conviene una GPU con al menos 8-16 GB de VRAM (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, con holgura; una RTX 5060 Ti de 16 GB procesa imagenes de hasta 3000x4000 en fp16 con menos de 1 GiB de memoria pico.
+- Opciones de despliegue: framework fastforks con backends `portable` y `kernels`; soporte de `torch.compile` y TensorRT (via ONNX). No se documenta soporte de vLLM, llama.cpp u Ollama, al no ser un modelo de lenguaje.
+- Latencia y throughput: 4.26 ms por imagen a 480x640 con el backend `kernels` y 3.21 ms con TensorRT fp16; carga del modelo en 0.50 s (portable) y primera llamada en 0.22 s (kernels).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo de descriptor | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Dimension del descriptor | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MegaLoc (fastforks) | base DINOv2 ViT-B/14 | global, 8448-d, L2 unitario | imagen arbitraria >= 32, multiplo de 32 | MIT (pesos) | HF `gberton/MegaLoc`, codigo en GitHub |
-| DINOv2 ViT-B/14 | ViT-B/14 | features por parche / CLS | imagen arbitraria | Apache 2.0 (segun el modelo original) | HF / GitHub |
-| SALAD (esquema de agregacion) | no disponible | global, basado en clusters | imagen | no disponible | codigo de investigacion |
-| Otros descriptores VPR (p. ej. NetVLAD) | no disponible | global | imagen | no disponible | no disponible |
+| MegaLoc (este) | ViT-B/14 (DINOv2) | 8448 | cualquier H x W >= 32 | MIT (pesos) | HF `gberton/MegaLoc`, via fastforks |
+| DINOv2 ViT-B/14 | ViT-B/14 | 768 (CLS) | cualquier resolucion | Apache 2.0 | HF `facebook/dinov2-base` |
+| SALAD (agregacion) | depende del backbone | variable | depende del backbone | MIT (codigo) | GitHub `serizba/salad` |
 
-No se dispone de una comparativa numerica de rendimiento frente a estos modelos en la informacion proporcionada.
+La comparativa con otros modelos de retrieval especificos (por ejemplo NetVLAD, MixVPR o EigenPlaces) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de vision: no genera texto, no soporta tool calling ni razonamiento multi-paso.
-- El descriptor global de una sola pasada puede fallar ante cambios extremos de iluminacion, estacion o punto de vista; no sustituye al matching local en condiciones adversas.
-- Los resultados de 100 % de recall se limitan al dataset St Lucia; no hay evidencia publicada en esta ficha sobre otros datasets.
-- Riesgo de falsos positivos en escenas visualmente repetitivas (fachadas similares, interiores genericos).
-- La licencia de los pesos es MIT, pero parte de los datos de entrenamiento (MSLS, ScanNet) tienen terminos no comerciales; conviene revisar el uso comercial en funcion del contexto legal aplicable.
-- El repositorio `fastforks/megaloc` no aloja pesos: depende de la disponibilidad del repositorio del autor y de la verificacion SHA-256.
-- La paridad en GPU float16 tiene un error medio de hasta 2.1 % y p99 de 6.6 % respecto a la referencia, relevante si se necesita precision estricta.
-- No se documentan sesgos demograficos ni geograficos especificos, pero la composicion del dataset (GSV-Cities, MSLS, SF-XL) puede infrarrepresentar regiones no cubiertas.
+- Modelo de tier experimental: pensado para investigacion; conviene validar su comportamiento antes de llevarlo a produccion.
+- Licencia de pesos MIT, pero los datos de entrenamiento incluyen MSLS y ScanNet con terminos no comerciales; el autor advierte que solo la licencia de los pesos cuenta para el flag comercial, aunque es un matiz a revisar antes de un uso comercial.
+- El repositorio `fastforks/megaloc` no aloja pesos: depende de la descarga desde el repositorio del autor y de la verificacion por SHA-256; si el autor retira o mueve los pesos, la integracion puede romperse.
+- Limitado a tareas de retrieval visual: no genera texto, no razona, no soporta tool calling ni agentes.
+- Rendimiento medido principalmente en St Lucia con recall del 100%; no se aportan resultados en otros datasets (GSV-Cities, MSLS, MegaScenes, ScanNet) en la informacion disponible, por lo que la generalizacion a otros dominios no esta cuantificada aqui.
+- Riesgo de falsos positivos en escenas visualmente repetitivas o con cambios estacionales/iluminacion, inherente a los descriptores globales.
+- No se documentan sesgos especificos, pero al entrenarse con imagenes de street view y fotos web puede heredar sesgos geograficos y de composicion del dataset.
+- Requiere GPU NVIDIA con CUDA para los backends optimizados; el backend `portable` funciona en PyTorch, pero las aceleraciones documentadas son para CUDA.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/megaloc
-- Pesos del autor: https://huggingface.co/gberton/MegaLoc
+- Repositorio Hugging Face de esta model card: https://huggingface.co/fastforks/megaloc
+- Pesos originales del autor: https://huggingface.co/gberton/MegaLoc
 - Codigo original: https://github.com/gmberton/MegaLoc (commit `5fe0dd697c4a`)
 - Framework fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Paper: arXiv 2502.17237 (Berton y Masone, CVPR 2025 workshops)
-- Licencia del codigo original: https://github.com/gmberton/MegaLoc/blob/5fe0dd697c4a70ba3e23607f6716ab3c606b16db/LICENSE
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Paper (arXiv 2502.17237): https://arxiv.org/abs/2502.17237
+- Documentacion de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Fichero `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/retrieval/models/megaloc/card.toml

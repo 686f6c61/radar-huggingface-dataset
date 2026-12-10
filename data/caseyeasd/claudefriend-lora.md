@@ -2,95 +2,87 @@
 
 ## Resumen
 
-`caseyeasd/claudefriend-lora` es un adaptador LoRA de rango 32 publicado en formato PEFT estándar sobre el modelo base `Qwen/Qwen3.5-9B-Base`. No es un modelo autónomo: requiere descargar el base de ~9B parámetros y aplicar el adaptador (0,4 GB en safetensors). Su propósito declarado es convertir al modelo en un interlocutor conversacional con persona humana, entrenado específicamente para ser el tipo de interlocutor que un modelo juez (Claude Sonnet 5.5) prefiere en conversación.
+claudefriend-lora es un adaptador LoRA de rango 32 publicado por el usuario caseyeasd sobre el modelo base Qwen/Qwen3.5-9B-Base. Su proposito declarado es convertir al modelo en un interlocutor conversacional que resulte agradable para otro modelo, concretamente Claude Sonnet 5.5, mediante un entrenamiento en dos fases: ajuste supervisado (SFT) para adoptar una persona de chat humana y, a continuacion, 70 pasos de GRPO por pares con Sonnet como juez. No es un modelo de proposito general, sino un experimento de alineacion orientado a la calidad del dialogo percibida por un evaluador automatico.
 
-El entrenamiento descrito en la model card tiene dos fases: un SFT para fijar la persona de chat humano y, después, 70 pasos de GRPO por pares con Sonnet como juez. Es, por tanto, un experimento de alineación y preferencias orientado a estilo conversacional, no a razonamiento, código o matemáticas. El repositorio hermano `caseyeasd/claudefriend` contiene el mismo modelo fusionado en pesos bf16 completos.
+El adaptador se distribuye en formato PEFT estandar y ocupa 0,4 GB, lo que lo hace ligero de almacenar y de cargar junto al modelo base de 9.000 millones de parametros. El repositorio hermano caseyeasd/claudefriend contiene los pesos fusionados en bf16, junto con el tokenizer y la documentacion ampliada sobre entrenamiento, formato de prompt y limitaciones.
 
-Es relevante ahora como ejemplo práctico de un pipeline GRPO con juez LLM sobre un adaptador pequeño, y como artefacto de investigación sobre personas conversacionales y sobre cómo se comportan los modelos cuando se les desactiva el modo de razonamiento (cada turno empieza con un bloque `<think>` vacío). No hay datos públicos de benchmarks, idiomas soportados ni volumen de uso.
+Su relevancia actual es metodologica: ilustra una tecnica de alineacion donde el criterio de recompensa lo aporta un modelo de frontera, y demuestra un flujo de trabajo reproducible con GRPO sobre un adaptador de bajo rango. Para produccion, en cambio, presenta particularidades operativas notables, como la necesidad de forzar el token de parada 248046 en cada peticion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer `Qwen/Qwen3.5-9B-Base`; r = 32, alpha = 32, aplicado a proyecciones de atención, MLP, atención lineal y `lm_head` |
-| Parametros totales | Adaptador: no disponible en número (0,4 GB en safetensors); modelo base: ~9B (según el identificador del base, no confirmado en la información disponible) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Arquitectura | Transformer decoder-only (Qwen3.5) con proyecciones de atencion lineal; adaptador LoRA sobre atencion, MLP, atencion lineal y lm_head |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3.5-9B-Base tiene 9.000 millones (segun denominacion) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El adaptador se distribuye en safetensors (bf16 en el base); no se publican cuantizaciones del adaptador. Cualquier cuantización requeriría fusionar con el base y convertir |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de la familia Qwen) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (adaptador) |
-| Formato de pesos | Safetensors en formato PEFT/LoRA; el repo fusionado ofrece bf16 completo |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el repo hermano ofrece pesos fusionados en bf16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 insertado sobre las proyecciones de atención, MLP, atención lineal y la cabeza de salida (`lm_head`) del base Qwen3.5-9B. El entrenamiento parte de un SFT orientado a fijar una persona de chat humano y continúa con 70 pasos de GRPO por pares (pairwise), donde el juez es Claude Sonnet 5.5. No se especifican en la información disponible el número de tokens de SFT, la composición del dataset, ni si hubo etapas adicionales de DPO o RLHF clásico más allá del GRPO citado.
+El adaptador se aplica sobre Qwen3.5-9B-Base, un transformer decoder-only de la familia Qwen3.5 que incorpora proyecciones de atencion lineal ademas de la atencion estandar. El LoRA tiene rango 32 y alpha 32, y se inserta en las proyecciones de atencion, en las capas MLP, en las proyecciones de atencion lineal y en la cabeza de lenguaje (lm_head). El repositorio del adaptador pesa 0,4 GB, coherente con un adaptador de bajo rango sobre un modelo de 9B.
 
-Una particularidad operativa importante es el formato de prompt: se usa la plantilla de chat de Qwen con el razonamiento desactivado, de modo que cada turno del modelo comienza con un bloque `<think>\n\n</think>\n\n` vacío. El modelo habla siempre en el rol `assistant`, y para que abra una conversación hay que enviar un turno `user` vacío. El tokenizer recomendado es el del repo fusionado `caseyeasd/claudefriend`, cuya plantilla de chat ya aplica ese formato por defecto. El ejemplo de carga de la model card usa `AutoModelForImageTextToText`, lo que sugiere que el base se distribuye con clases multimodales, aunque no se detallan capacidades de visión en el adaptador.
+El entrenamiento consta de dos etapas. Primero, un ajuste supervisado (SFT) para dotar al modelo de una persona conversacional humana. Despues, 70 pasos de GRPO por pares (pairwise) en los que Claude Sonnet 5.5 actua como juez de las respuestas. No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni los detalles del bucle de recompensa mas alla de esos 70 pasos. El formato de prompt es la plantilla de chat de Qwen con el modo de razonamiento desactivado: cada turno del modelo comienza con un bloque vacio de etiquetas think. El modelo habla en el rol assistant, y para que abra una conversacion se debe iniciar con un turno user vacio.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con una persona de chat humana definida por SFT.
-- Apertura de conversación de forma autónoma mediante un turno `user` vacío (comportamiento poco habitual y deliberado).
-- Estilo y registro optimizados por preferencia de un juez LLM (Sonnet), no por precisión factual.
-- Razonamiento en modo desactivado de forma forzada: todos los turnos llevan bloque `<think>` vacío, por lo que no emite cadenas de pensamiento.
-- Compatible con despliegue como adaptador PEFT y como módulo LoRA en vLLM (`--enable-lora --max-lora-rank 32`).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas; el diseño desactiva el modo thinking, lo que va en contra de estos usos.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio): no documentadas para el adaptador.
+- Generacion de texto conversacional multi-turno con una persona de chat definida por el entrenamiento.
+- Dialogo orientado a la interaccion social; el modelo esta ajustado para resultar un interlocutor agradable segun el criterio de Sonnet.
+- Apertura de conversacion: admite iniciar el dialogo con un turno user vacio.
+- Funcionamiento con el modo de razonamiento desactivado de Qwen (bloque think vacio al inicio de cada turno).
+- Integracion con vLLM mediante el soporte de LoRA (--enable-lora) y con PEFT/Transformers.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio, matematicas o codigo en la informacion disponible.
 
 ## Casos de uso
 
-- **Simulador de usuario en evaluación de chatbots**: al poder abrir conversación con un turno `user` vacío y mantener persona estable, sirve para generar diálogos de prueba realistas contra un sistema bajo test, reduciendo el sesgo de guiones escritos a mano.
-- **Generación de datos sintéticos de diálogo**: producción de corpus multi-turno con estilo humano para SFT de otros asistentes, revisando después calidad y toxicidad antes de reutilizar.
-- **Investigación en alineación y preferencias**: punto de partida reproducible para estudiar GRPO con juez LLM; el adaptador y el repo fusionado permiten replicar el pipeline y comparar contra el base sin entrenar desde cero.
-- **Prototipado de asistentes de acompañamiento o journaling**: con revisión humana y filtros de seguridad, para validar tono y fluidez antes de invertir en un modelo propio; su licencia Apache 2.0 facilita el piloto.
-- **Composición de adaptadores LoRA**: al ser un adaptador PEFT independiente, se puede combinar con otros adaptadores sobre el mismo base para experimentar con mezclas de persona y capacidades, siempre que los rangos y targets sean compatibles.
-- **Pruebas de regresión conversacional en CI**: integrado con vLLM en un job de integración continua para detectar cambios de estilo o deriva de persona entre versiones del sistema principal.
-- **Estudio de elicitación de persona y anthropomorphism**: analizar cómo un SFT breve más 70 pasos de GRPO desplazan el comportamiento del base hacia registros coloquiales o emocionales.
+- Experimentacion en alineacion con jueces automaticos: replicar el pipeline SFT + GRPO por pares usando un modelo de frontera como evaluador, sirviendo el adaptador con vLLM y comparando las preferencias del juez con evaluaciones humanas.
+- Investigacion sobre personalidad conversacional: estudiar como un LoRA de rango 32 sobre atencion, MLP y lm_head modifica el estilo de dialogo de un modelo base de 9B sin reentrenar los pesos completos.
+- Prototipado de asistentes de chat social: desplegar un bot de conversacion abierta para pruebas internas, aprovechando que el adaptador es ligero y se puede cargar junto al base en una sola instancia de vLLM.
+- Evaluacion de tecnicas de RLHF ligero: usar los 70 pasos de GRPO como referencia para medir el coste y el efecto de un ajuste por recompensa de corta duracion sobre un adaptador de bajo rango.
+- Base para experimentos de destilacion de preferencias: emplear las respuestas del adaptador como datos de partida para estudiar que rasgos de estilo captura un juez tipo Sonnet.
+- Docencia y demostraciones de PEFT: ilustrar el flujo completo de carga con PeftModel, gestion de tokens de parada personalizados y servicio con LoRA en vLLM en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay métricas de MMLU, HumanEval, GSM8K, MT-Bench ni evaluaciones de preferencia cuantificadas, ni comparaciones numéricas con el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en bf16: los pesos del base de ~9B ocupan aproximadamente 18 GB; el adaptador añade ~0,4 GB. Con caché KV para contextos de 8k hay que prever del orden de 22-26 GB de VRAM (estimación, no dato oficial).
-- GPU de datacenter: A100 40 GB, H100 80 GB o L40S 48 GB cubren bf16 con contexto amplio sin problemas.
-- Consumer GPU en bf16: RTX 4090 o RTX 3090 (24 GB) van justas pero viables con contextos moderados; por debajo de 24 GB conviene cuantizar.
-- Consumer GPU cuantizado: en 4 bits el conjunto ronda los 5-6 GB, por lo que cabe en RTX 4070/4060 Ti de 12-16 GB y en GPUs de 8 GB con contextos cortos (estimación).
-- Despliegue con adaptadores: vLLM soporta LoRA en caliente con `--enable-lora --max-lora-rank 32 --lora-modules claudefriend=caseyeasd/claudefriend-lora`, lo que permite servir el base y el adaptador en la misma instancia.
-- Despliegue con PEFT: carga directa con `PeftModel.from_pretrained` sobre el base en bf16; requiere GPU para uso práctico.
-- llama.cpp / Ollama: no se documenta soporte directo del adaptador; para GGUF habría que fusionar con el base y convertir, o convertir el adaptador a GGUF LoRA.
+- El adaptador ocupa 0,4 GB; el modelo base de 9B requiere aproximadamente 18 GB en bf16, unos 10 GB en cuantizacion de 8 bits y unos 5-6 GB en 4 bits, estimaciones habituales para ese tamano.
+- GPU recomendadas para el base en bf16: A100 40 GB, H100, L40S o dos RTX 4090 de 24 GB con paralelismo. Una sola RTX 4090 de 24 GB puede alojar el base en bf16 con margen ajustado.
+- En GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 y en tarjetas de 12-16 GB con cuantizacion de 4 u 8 bits, aunque la informacion disponible no detalla recetas de cuantizacion para este adaptador.
+- Despliegue recomendado: vLLM con --enable-lora --max-lora-rank 32 y --lora-modules claudefriend=caseyeasd/claudefriend-lora; alternativa con PEFT y Transformers usando AutoModelForImageTextToText y PeftModel.
+- Es obligatorio pasar el token de parada 248046 (o [248046, 248044] en generate) en cada peticion; de lo contrario el modelo continua generando y escribe el turno siguiente.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `caseyeasd/claudefriend-lora` | Adaptador LoRA sobre base ~9B | No disponible | PEFT safetensors (0,4 GB) | Apache 2.0 | Requiere el base; pensado para rol conversacional |
-| `caseyeasd/claudefriend` | ~9B (fusionado) | No disponible | bf16 completo | Apache 2.0 | Mismo modelo listo para servir sin aplicar adaptador; incluye tokenizer con plantilla propia |
-| `Qwen/Qwen3.5-9B-Base` | ~9B | No disponible | Safetensors | No disponible en la información | Base sin ajustar; no tiene la persona ni el formato de turno vacío |
+| claudefriend-lora | Adaptador sobre base de 9B | No disponible | LoRA conversacional con SFT + GRPO juzgado por Sonnet | Apache 2.0 | Hugging Face (16 descargas) |
+| Qwen3.5-9B-Base | 9B | No disponible | Modelo base de proposito general | Segun el base | Hugging Face |
+| Adaptadores LoRA conversacionales genericos | Variable | Variable | Ajuste de estilo o persona | Variable | Hugging Face |
 
-No se dispone de datos de benchmarks ni de otras comparaciones cuantitativas con adaptadores de persona comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, enfoque y licencia.
 
 ## Limitaciones y advertencias
 
-- El adaptador no funciona de forma aislada: sin el base `Qwen/Qwen3.5-9B-Base` no hay modelo. Además, el formato de prompt es estricto; usar otra plantilla degrada la persona.
-- No hay ninguna evaluación publicada: ni benchmarks, ni tests de seguridad, ni comparación con el base. El rendimiento es desconocido más allá de la descripción cualitativa del autor.
-- El objetivo de entrenamiento es agradar a un juez concreto (Sonnet), lo que puede producir deriva hacia estilos que gustan al juez y no hacia respuestas correctas; riesgo de sycophancy y de degradar precisión factual.
-- El modo de razonamiento está desactivado por diseño, lo que lo hace inadecuado para matemáticas, código complejo, agentes y tareas multi-paso.
-- Riesgo de alucinación heredado del base y agravado por un entrenamiento centrado en fluidez conversacional; no hay verificación factual en el pipeline descrito.
-- Sesgos: no documentados. Al ser un SFT de persona más GRPO con juez propietario, puede incorporar sesgos de estilo, género o registro del dataset no publicado.
-- Idiomas: no disponibles; no hay garantía de comportamiento fuera del inglés.
-- Volumen de uso nulo (0 descargas, 0 likes) y autor único: sin validación de la comunidad, sin issues ni mantenimiento conocido.
-- Licencia Apache 2.0 en el adaptador, pero conviene verificar la licencia y condiciones del modelo base antes de un uso comercial; la información disponible no las detalla.
-- Los resultados de búsqueda web asociados a esta consulta no contenían información relevante sobre el modelo, por lo que no se han podido contrastar datos externos.
+- El modelo esta optimizado para agradar a un juez concreto (Claude Sonnet 5.5); su calidad conversacional para usuarios humanos no esta validada en la informacion disponible.
+- Riesgo de alucinacion inherente a un modelo base de 9B sin datos de evaluacion publicados.
+- Requiere gestion manual del token de parada 248046; sin el, el modelo escribe turnos adicionales por si mismo, lo que rompe cualquier integracion en produccion.
+- El modo de razonamiento debe estar desactivado y cada turno debe comenzar con el bloque vacio de etiquetas think; desviarse del formato degrada el comportamiento.
+- No se documentan idiomas soportados, por lo que el rendimiento multilingue es desconocido.
+- No hay evidencia de soporte de tool calling ni de uso agentico; no debe asumirse.
+- El repositorio tiene 16 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B-Base tiene su propia licencia que debe verificarse por separado.
+- El adaptador depende del tokenizer del repositorio caseyeasd/claudefriend, cuya plantilla de chat define el formato esperado; usar otro tokenizer puede alterar el comportamiento.
 
 ## Enlaces
 
-- Adaptador LoRA en Hugging Face: https://huggingface.co/caseyeasd/claudefriend-lora
-- Modelo fusionado (bf16) y tokenizer: https://huggingface.co/caseyeasd/claudefriend
-- Write-up del autor, "Training Claude's Best Friend": https://casey.you/posts/claudefriend/
+- Adaptador LoRA: https://huggingface.co/caseyeasd/claudefriend-lora
+- Modelo fusionado y tokenizer: https://huggingface.co/caseyeasd/claudefriend
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B-Base
-- Paper, demo o repositorio adicionales: no disponibles en la información proporcionada
+- Articulo del autor: https://casey.you/posts/claudefriend/

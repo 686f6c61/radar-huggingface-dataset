@@ -2,101 +2,104 @@
 
 ## Resumen
 
-hindsight (etiquetado internamente como hindsight-v2) es un modelo discriminativo, no generativo, desarrollado por muvon para verificar sesiones de agentes de programación. A partir de la traza canonica de eventos de una sesion (turnos del usuario, mensajes del agente, llamadas a herramientas y sus resultados, y diffs de codigo), predice en cada frontera de turno de usuario si el siguiente turno sera una correccion y de que tipo: `not_done`, `unrequested`, `rule_violation` u `other`. La clave del diseno es que se entrena con etiquetas de "hindsight", es decir, con lo que el usuario hizo realmente a continuacion, y nunca con las afirmaciones del propio agente.
+hindsight-v4 es un verificador no generativo y calibrado para sesiones de agentes de código. Desarrollado por el usuario muvon y publicado bajo licencia Apache 2.0, no produce texto: recibe la traza canónica de eventos de una sesión (turnos de usuario, mensajes del agente, llamadas a herramientas con sus resultados y diffs) y predice, en cada frontera de turno de usuario, si el siguiente turno será una corrección y de qué tipo (not-done, unrequested, rule-violation, blind-action, drift, communication, damage, quality, ungrounded).
 
-Tecnicamente es un pipeline de dos niveles. El primer nivel es un encoder UniXCoder-base afinado de extremo a extremo sobre trazas de sesion; el segundo es una GRU de 2 capas que opera sobre los ultimos 24 vectores de evento, seguida de cabezas de clasificacion calibradas con escalado de Platt sobre una particion reservada. El resultado son cinco cabezas (una por clase) que devuelven probabilidades calibradas por evento.
+El modelo parte de microsoft/unixcoder-base, un encoder de código, y lo afina de extremo a extremo. Sobre esa representación añade un segundo nivel: una GRU que procesa los últimos 24 vectores de evento con una lectura por atención condicionada a la última petición del usuario, y cabezas de clasificación calibradas con Platt sobre una partición reservada. La innovación conceptual es que se entrena con etiquetas hindsight (lo que el usuario hizo realmente después), nunca con las afirmaciones del propio agente, lo que evita el sesgo de autoinforme.
 
-Su relevancia es practica: los agentes de codigo fallan de formas dificiles de detectar en tiempo real, y este modelo ofrece una senal de ranking o rechazo barata (0,5 GB de repo) para disparar intervenciones, reevaluaciones o escalado a un humano en pipelines de agentes, en lugar de depender de la autoevaluacion del propio modelo generativo.
+Es relevante porque ataca un problema poco cubierto: detectar de forma anticipada cuándo un agente de código va por mal camino, como señal de ranking o de rechazo dentro de un pipeline de agentes. El repositorio ocupa 1,6 GB e incluye pesos en safetensors para el encoder, un checkpoint PyTorch para el nivel 2 y una exportación ONNX pensada para ejecución en CPU mediante ONNX Runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (UniXCoder-base) afinado end-to-end + GRU de 2 capas (nivel 2) + cabezas de clasificacion con calibracion de Platt |
-| Parametros totales | No disponible en la model card; el encoder base microsoft/unixcoder-base ronda los 125 M de parametros (dato externo, no confirmado) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en tokens; ventana de 24 vectores de evento en el nivel 2 |
-| Tipos de cuantizacion | fp32 (recomendado por el autor); int8 y ONNX evaluados en CPU y descartados |
-| Idiomas soportados | No disponibles (orientado a trazas de codigo y mensajes de sesion) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (directorio `encoder/`, compatible con transformers) y `model.pt` (nucleo del nivel 2 y cabezas, claves con prefijo `ver.`) |
+| Arquitectura | Encoder UniXCoder-base afinado + GRU sobre ventana de 24 eventos con lectura por atención y cabezas de clasificación |
+| Parametros totales | no disponible (repo de 1,6 GB; el encoder base es uniXCoder-base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | ventana de 24 eventos en el nivel 2; longitud de tokens del encoder no disponible |
+| Tipos de cuantizacion | fp32 (recomendado), int8 y ONNX comparados en quant_bench.json; el autor indica mantener fp32 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (encoder), model.pt (nivel 2 y cabezas), ONNX (encoder.onnx, level2.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un encoder de codigo con una capa recurrente y un conjunto de clasificadores. UniXCoder-base se afina de extremo a extremo para producir representaciones de evento a partir de la traza canonica de sesion, que incluye turnos de usuario, mensajes del agente, invocaciones de herramientas con sus resultados y diffs. Encima, una GRU de 2 capas consume los ultimos 24 vectores de evento y resume la dinamica temporal de la sesion. Cada una de las cinco cabezas emite una probabilidad que pasa por escalado de Platt, ajustado sobre una particion reservada, de modo que las salidas son probabilidades calibradas y no solo puntuaciones relativas.
+El modelo es un verificador en dos niveles. El nivel 1 es microsoft/unixcoder-base afinado de extremo a extremo, que convierte cada evento (texto más un vector de características estructurales) en un vector normalizado. El nivel 2 es una GRU que consume los últimos 24 vectores de evento y produce una lectura por atención condicionada a la última petición del usuario; sobre esa lectura se aplican cabezas de clasificación calibradas con Platt sobre una partición reservada. Las entradas son únicamente textos de evento y características estructurales: no hay etiquetadores ni identificador de fuente (se usa el slot de fuente desconocida), de modo que el modelo puede operar sobre trazas de cualquier harness.
 
-El punto mas distintivo es la senal de entrenamiento: las etiquetas provienen de lo que el usuario hizo despues (correcciones reales), no de lo que el agente afirmo haber hecho. Esto evita heredar el sesgo de autojustificacion de los generadores y ancla el objetivo en comportamiento observable. No se especifica en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas adicionales de RLHF o DPO; el modelo tampoco es generativo, por lo que no aplica un ajuste de preferencias clasico. La particion de test esta separada por repositorio y por usuario, lo que reduce la fuga de informacion entre entrenamiento y evaluacion.
+El entrenamiento usa etiquetas hindsight, es decir, lo que el usuario hizo realmente en el turno siguiente, en lugar de las afirmaciones del agente. La partición de test está separada por repositorio y por usuario. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplica a un modelo no generativo). La exportación ONNX (encoder.onnx, level2.onnx, tokenizer.json, hindsight.json) es la que carga octolib::hindsight en Rust sobre ONNX Runtime en CPU, y funciona sin los etiquetadores de nivel 1 (sus slots se rellenan con ceros) alimentando el slot de fuente desconocida.
 
 ## Capacidades
 
-- Clasificacion binaria y multiclase de eventos de sesion: predice si el siguiente turno del usuario sera una correccion.
-- Cuatro subtipos de correccion: `not_done` (tarea no completada), `unrequested` (cambios no solicitados), `rule_violation` (violacion de reglas) y `other`.
-- Probabilidades calibradas mediante escalado de Platt, aptas para umbrales y ranking.
-- Procesamiento de trazas estructuradas: turnos de usuario, mensajes de agente, llamadas a herramientas con resultado y diffs de codigo.
-- Modelado de contexto temporal limitado a los ultimos 24 eventos, suficiente para capturar la dinamica reciente de la sesion.
-- NO genera texto, codigo ni razonamiento: es exclusivamente un verificador discriminativo.
-- No soporta tool calling, function calling ni ejecucion de agentes por si mismo; se integra como componente de evaluacion dentro de un pipeline.
-- Idiomas soportados no disponibles; el dominio de aplicacion es codigo y sesiones de agentes.
+- Predicción de corrección en cada frontera de turno de usuario, con una cabeza global any-correction y nueve cabezas de clase: not_done, unrequested, rule_violation, blind_action, drift, communication, damage, quality y ungrounded.
+- Verificación no generativa: no produce texto ni razonamiento libre, solo logits y probabilidades calibradas.
+- Procesamiento de trazas multimodales a nivel de evento: turnos de usuario, mensajes del agente, llamadas a herramientas con resultados y diffs.
+- Ventana temporal de 24 eventos con lectura condicionada a la última petición del usuario.
+- Independencia de harness: sin identificador de fuente, con slot de fuente desconocida, lo que permite usarlo sobre trazas de Claude Code, Codex u otros entornos.
+- Calibración Platt de las cabezas para usar las salidas como señal de ranking o de rechazo.
+- Ejecución en CPU vía ONNX Runtime, sin necesidad de GPU.
+- No dispone de tool calling, function calling, capacidades de agente, multilingües declaradas ni modo thinking.
 
 ## Casos de uso
 
-- Monitorizacion en vivo de sesiones de agentes: ejecutar el modelo en cada frontera de turno para obtener una probabilidad de correccion y activar avisos cuando supere un umbral, antes de que el usuario tenga que intervenir manualmente.
-- Senal de rechazo en pipelines de generacion: usar la cabeza `not_done` o `correction` como filtro para descartar o marcar respuestas del agente antes de mostrarlas, aceptando la cobertura limitada (0,04 con precision del 80 %) como filtro de alta precision.
-- Ranking de candidatos: dado que tiene AUROC moderado pero util en las cabezas `unrequested` (0,845 global) y `not_done` (0,778), sirve para ordenar varias trayectorias o respuestas alternativas de un agente y elegir la de menor riesgo.
-- Control de calidad de flotas de agentes: agregar las probabilidades de correccion por repositorio o por usuario para detectar sesiones problematicas, regresiones de prompt o degradaciones tras un cambio de modelo.
-- Escalado a humano: disparar la revision manual cuando la cabeza correspondiente indique alta probabilidad de `rule_violation` (AUROC 0,678 global, 0,865 en Codex local), evitando que un agente siga actuando fuera de las reglas definidas.
-- Evaluacion offline de agentes en CI: integrar el verificador en un pipeline de integracion continua que reproduce sesiones grabadas y calcula metricas de correccion, sustituyendo o complementando las evaluaciones basadas en juicios generados por el propio modelo.
-- Curacion de datos y aprendizaje activo: priorizar las sesiones con mayor probabilidad de correccion para anotacion o reentrenamiento, dado que la baja cobertura a alta precision lo hace mas adecuado como clasificador de ranking que como etiquetador masivo.
-- Investigacion sobre agentes: analizar tasas de correccion por tipo de tarea, herramienta o familia de modelo para estudiar patrones de fallo en agentes de codigo.
+- Señal de rechazo en pipelines de agentes de código: en cada turno del usuario, consultar la cabeza any-correction y descartar o marcar la trayectoria cuando la probabilidad supere un umbral, dado que la cobertura a 80 % de precisión es 0,04 y el uso previsto es como ranking.
+- Detección temprana de tareas no completadas: la cabeza not_done (AUROC 0,798 global, 0,817 en Claude Code local) permite avisar al orquestador antes de que el usuario tenga que repetir la petición.
+- Control de acciones no solicitadas: la cabeza unrequested (AUROC 0,794 global, 0,885 en Claude Code local) sirve para frenar agentes que modifican ficheros o ejecutan comandos fuera del alcance pedido.
+- Auditoría de violaciones de reglas del repositorio: la cabeza rule_violation (AUROC 0,735 global, 0,884 en Claude Code local) se integra en revisiones automáticas de sesiones para marcar turnos que incumplen convenciones del proyecto.
+- Monitorización de deriva y calidad en producción: las cabezas drift y quality permiten agregar métricas por sesión y detectar degradación del comportamiento del agente a lo largo del tiempo.
+- Evaluación comparativa de harnesses: al no depender de la fuente y funcionar sobre trazas canónicas, se puede aplicar el mismo verificador a sesiones de Claude Code, Codex y SWE-chat para comparar tasas de corrección por entorno.
+- Filtrado de datos para reentrenamiento: usar las predicciones como etiqueta débil para seleccionar sesiones problemáticas antes de incluirlas en un conjunto de mejora del agente.
+- Despliegue ligero en herramientas locales: la exportación ONNX en CPU permite incorporar el verificador dentro de un CLI en Rust sin infraestructura de GPU.
 
 ## Benchmarks y rendimiento
 
-AUROC en la particion de test, con probabilidades escaladas por Platt y separacion por repositorio y usuario:
+AUROC en la partición de test reservada, separada por repositorio y usuario, con escalado Platt:
 
 | Cabeza | Todas las fuentes | Claude Code local | Codex local | SWE-chat |
 |---|---|---|---|---|
-| correction | 0,727 | 0,743 | 0,709 | 0,719 |
-| not_done | 0,778 | 0,841 | 0,747 | 0,767 |
-| unrequested | 0,845 | 0,926 | 0,744 | 0,857 |
-| rule_violation | 0,678 | 0,772 | 0,865 | 0,661 |
-| other | 0,599 | 0,627 | 0,714 | 0,576 |
+| correction | 0,732 | 0,769 | 0,758 | 0,722 |
+| not_done | 0,798 | 0,817 | 0,667 | 0,793 |
+| unrequested | 0,794 | 0,885 | 0,653 | 0,811 |
+| rule_violation | 0,735 | 0,884 | 0,806 | 0,727 |
+| blind_action | 0,675 | 0,297 | 0,842 | 0,662 |
+| communication | 0,630 | 0,679 | 0,852 | 0,597 |
+| quality | 0,699 | 0,786 | 0,754 | 0,662 |
+| ungrounded | 0,652 | 0,566 | 0,773 | 0,657 |
 
-La cobertura con precision del 80 % en la cabeza global de correccion es de 0,04. El autor indica que la cabeza `other` no es utilizable. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es generativo y no aplica ese tipo de evaluacion.
+Cobertura a 80 % de precisión en la cabeza any-correction: 0,04. La cabeza other no es utilizable. En quant_bench.json se comparan fp32, int8 y ONNX en CPU, con recomendación del autor de mantener fp32.
 
 ## Requisitos de hardware
 
-- Al tratarse de un encoder de aproximadamente 125 M de parametros mas una GRU de 2 capas, el footprint es reducido: el repositorio completo ocupa 0,5 GB.
-- Segun el propio autor, la inferencia en CPU debe mantenerse en fp32; las variantes int8 y ONNX fueron evaluadas y descartadas en el fichero `quant_bench.json`.
-- Cabe en tarjetas consumer de gama baja y en CPU: no requiere A100, H100 ni RTX 4090, aunque pueden usarse para procesar lotes grandes de sesiones.
-- Despliegue: el encoder es compatible con transformers y pesos safetensors; el nucleo del nivel 2 y las cabezas se cargan desde `model.pt` (PyTorch). No se documentan integraciones con vLLM, TGI u Ollama, que ademas no aplican a un modelo no generativo.
-- Latencia y throughput estimados: no disponibles. El coste por evento es bajo por el tamano del modelo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible con precisión; el encoder base es de tamaño base y el nivel 2 es una GRU pequeña, por lo que la huella es reducida en fp32.
+- GPU recomendadas: no se especifican; el autor recomienda fp32 y la ruta de despliegue principal es CPU.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con varios GB de VRAM, aunque no se publican cifras exactas.
+- Opciones de despliegue: ONNX Runtime en CPU mediante octolib::hindsight (Rust), exportación ONNX (encoder.onnx, level2.onnx, tokenizer.json, hindsight.json), transformers para el encoder en safetensors y PyTorch para model.pt.
+- Latencia y throughput: no disponibles; quant_bench.json contiene la comparación fp32 frente a int8 y ONNX en CPU, pero los valores no se detallan en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible modelos publicados directamente comparables (verificadores no generativos de sesiones de agentes de codigo con cabezas de correccion calibradas). Alternativas de la misma categoria, como modelos de recompensa genericos o clasificadores de calidad de codigo, no aparecen en la busqueda proporcionada, por lo que no se puede ofrecer una tabla comparativa con datos verificables.
+No se han identificado en la información disponible modelos comparables de verificación de sesiones de agentes de código con etiquetas hindsight. Como referencia del componente base:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| muvon/hindsight | No disponible (encoder ~125 M, dato externo) | 24 eventos de ventana | AUROC 0,599-0,845 segun cabeza | Apache-2.0 | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| muvon/hindsight | Verificador de sesiones de agente (encoder + GRU) | no disponible | ventana de 24 eventos | Apache 2.0 | Hugging Face, ONNX |
+| microsoft/unixcoder-base | Encoder de código | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de verificación de agentes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo no generativo: no produce texto, codigo ni explicaciones; solo devuelve puntuaciones de clasificacion.
-- Cobertura muy baja a alta precision: 0,04 con precision del 80 % en la cabeza de correccion, por lo que solo es util como senal de ranking o rechazo, no como detector exhaustivo.
-- La cabeza `other` tiene un AUROC de 0,599 en el agregado y el propio autor la declara no utilizable.
-- Rendimiento desigual por fuente: `rule_violation` baja a 0,661 en SWE-chat y sube a 0,865 en Codex local, lo que sugiere sensibilidad al origen de los datos y posible perdida de generalizacion en dominios no representados.
-- Depende de un formato canonico de traza de eventos que incluya turnos, llamadas a herramientas con resultados y diffs; trazas incompletas o con otro esquema degradaran las predicciones.
-- Ventana temporal limitada a los ultimos 24 eventos, lo que puede perder senal de sesiones muy largas.
-- Idiomas soportados no declarados; se desconoce el comportamiento con sesiones y mensajes en castellano u otros idiomas distintos del ingles.
-- Licencia Apache-2.0: permite uso comercial y modificacion, con las obligaciones habituales de atribucion y conservacion del aviso de licencia.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta, y una fecha de creacion poco habitual (2026-09-20), por lo que conviene validar el modelo con datos propios antes de usarlo en produccion.
-- No hay informacion sobre sesgos, tasas de error por subgrupo ni evaluaciones de robustez frente a trazas adversariales.
-- Los resultados de la busqueda web no aportan informacion relevante sobre el modelo; todos los enlaces devueltos corresponden a Instagram y no guardan relacion con esta ficha.
+- La cobertura a 80 % de precisión en any-correction es solo 0,04: el modelo debe usarse como señal de ranking o rechazo, no como clasificador binario de alta precisión.
+- La cabeza other no es utilizable.
+- Rendimiento muy desigual por fuente: blind_action cae a AUROC 0,297 en Claude Code local, mientras que communication baja a 0,597 en SWE-chat y not_done a 0,667 en Codex local.
+- El modelo no genera texto ni explicaciones; solo devuelve logits y probabilidades calibradas.
+- No se declaran idiomas soportados, lo que impide garantizar comportamiento multilingüe.
+- Depende de la calidad y el formato de la traza canónica de eventos; trazas incompletas o con esquema distinto pueden degradar las predicciones.
+- En la exportación ONNX sin etiquetadores de nivel 1, los slots correspondientes se rellenan con ceros, lo que puede alterar la calibración respecto a la versión completa.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en las cabezas.
+- No se documentan sesgos conocidos en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base microsoft/unixcoder-base, cuya licencia no se detalla en la información proporcionada.
+- El autor recomienda fp32; int8 y ONNX se comparan pero no se aconsejan como configuración principal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/muvon/hindsight
 - Modelo base: https://huggingface.co/microsoft/unixcoder-base
-- Ficheros incluidos en el repositorio: `encoder/` (transformers, safetensors), `model.pt` (nucleo del nivel 2 y cabezas, prefijo `ver.`), `config.json`, `results.json`, `quant_bench.json`
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

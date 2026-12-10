@@ -2,114 +2,114 @@
 
 ## Resumen
 
-Tenet-26B-A3B-Inkling2-Unslop-v3 es un ajuste fino (fine-tune) del modelo `thinkingmachines/Inkling-2-Mini`, desarrollado por un laboratorio de investigacion independiente de una sola persona (mr-andrey-isachenko) bajo la marca Tenet. El modelo parte de una arquitectura Mixture-of-Experts (MoE) con 26.388.646.440 parametros totales y aproximadamente 3.000 millones de parametros activos por token (de ahi el sufijo A3B), y se distribuye como checkpoint FP8 (E4M3) listo para proveedores de inferencia.
+Tenet-26B-A3B-Inkling2-Unslop-v3 es un ajuste fino (fine-tune) del modelo thinkingmachines/Inkling-2-Mini desarrollado por un laboratorio de investigacion independiente de una sola persona, mr-andrey-isachenko, bajo la marca Tenet. Se distribuye como un checkpoint en FP8 (E4M3) listo para proveedores de inferencia, con pesos en safetensors y sin codigo personalizado ni trust_remote_code, de modo que se carga directamente en vLLM, OpenRouter, llama.cpp y MLX.
 
-El objetivo del modelo es doble: por un lado, aplicar lo que el autor denomina "surgical de-refusal" mediante el motor Lancet (una tecnica de cirugia de subespacios con preservacion de norma y doble proyeccion, distinta del abliteration ingenuo), y por otro, eliminar el "slop" (verbosidad, relleno y respuestas genericas) mediante un proceso de GRPO con compuertas ("gated unslop GRPO"). El resultado es un modelo orientado a uso agentico, tool-use y generacion de codigo, con modos de razonamiento conciso.
+El modelo parte de una arquitectura MoE (mixture of experts) con 26.388.646.440 parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun indica el sufijo A3B del nombre. El trabajo del autor se centra en lo que denomina "cirugia Lancet": una eliminacion quirurgica de rechazos (de-refusal) y de "slop" (texto generico de relleno) mediante proyecciones bi-proyectadas que preservan la norma del subespacio, seguida de un entrenamiento GRPO con compuertas (gated unslop GRPO). El resultado se presenta como un modelo orientado a uso agentico, tool use y codificacion.
 
-Es relevante ahora porque combina un tamano MoE eficiente en computo (26B totales, 3B activos) con un contexto de despliegue practico, exportacion directa a FP8 para vLLM y OpenRouter, y una escalera completa de cuantizaciones GGUF y MLX-4bit mantenidas por el propio autor. La licencia Apache 2.0 y la ausencia de `trust_remote_code` lo hacen directamente integrable en pipelines de produccion sin codigo personalizado.
+Es relevante ahora porque ofrece un punto de partida de 26B con activacion dispersa (~3B activos), exportado en FP8 para despliegue economico, con cuantizaciones oficiales GGUF y MLX-4bit en repositorios acompanantes, y con un conjunto de evaluaciones publicadas (IFEval, GSM8K, MATH-500, GPQA Diamond, MMLU-Pro) generadas con vLLM. La licencia es Apache-2.0, lo que facilita su adopcion comercial, aunque conviene tratar con cautela las afirmaciones del autor sobre la eliminacion de rechazos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, derivada de thinkingmachines/Inkling-2-Mini |
-| Parametros totales | 26.388.646.440 (~26,4B) |
-| Parametros activos | ~3B (sufijo A3B) |
-| Longitud de contexto | no disponible (el ejemplo de llama.cpp usa `-c 16384`) |
-| Tipos de cuantizacion | FP8 (E4M3) nativo; GGUF: IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; MLX-4bit (Strata-MLX mixta) |
-| Idiomas soportados | en, zh, ru (segun model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8), GGUF, MLX |
+| Arquitectura | Transformer MoE (mixture of experts), fine-tune de thinkingmachines/Inkling-2-Mini |
+| Parametros totales | 26.388.646.440 (26,4B) |
+| Parametros activos | ~3B (inferido del sufijo A3B; no confirmado en la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 (E4M3) nativo; GGUF oficial (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0); MLX-4bit (Strata-MLX mixto con capas CKA de 6 bits) |
+| Idiomas soportados | en, zh, ru (segun metadatos de la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (checkpoint FP8); GGUF y MLX en repositorios acompanantes |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de `thinkingmachines/Inkling-2-Mini`: 26,4B parametros totales con aproximadamente 3B activos por token, lo que reduce el coste de inferencia frente a un denso equivalente. Incluye una torre de vision (el pipeline es `image-text-to-text`), routers MoE y capas de atencion estandar; el autor menciona "frozen routers & vision tower" en la receta MLX, lo que confirma la presencia de ambos componentes.
+La arquitectura es un transformer con mezcla de expertos (MoE) heredado del modelo base Inkling-2-Mini, con 26,4B parametros totales y activacion dispersa de aproximadamente 3B parametros por token. El autor no detalla en la informacion disponible el numero de expertos, la estrategia de enrutamiento ni la longitud de contexto original del modelo base. El checkpoint se exporta en FP8 (E4M3) y no incluye codigo personalizado, auto_map ni trust_remote_code, lo que simplifica su integracion en motores estandar.
 
-El entrenamiento se articula en tres fases segun la model card: (1) cirugia Lancet, que realiza "bi-projected norm-preserving subspace surgery" sobre la direccion de rechazo, preservando la ortogonalidad del subespacio en lugar de aplicar abliteration uniforme; (2) finalizacion con GRPO con compuertas para el "unslop"; y (3) exportacion a FP8 E4M3. Los datasets citados son `Tenet-Contrast-TriAnchor`, `Tenet-Unslop-Arena-Bench` y `Tenet-Incident-SQL-RLVR`, lo que sugiere un enfasis en contraste de preferencias, evaluacion de estilo y razonamiento SQL/incidentes. No se especifica el numero de tokens de entrenamiento ni la composicion completa del dataset.
+El entrenamiento combina tres fases segun la model card: primero una "cirugia Lancet" de de-refusal y de-slop basada en proyecciones bi-proyectadas que preservan la norma del subespacio (no es una abliteration ingenua); despues un ajuste con GRPO con compuertas orientado a eliminar slop; y finalmente la exportacion a FP8. Los datasets citados son Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF/DPO adicionales. El autor advierte que los cuantizadores uniformes de terceros degradan la ortogonalidad del subespacio Lancet y recomienda usar sus GGUF protegidos con CKA.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Razonamiento con modo "terse-think" (etiquetas think para razonamiento conciso).
-- Capacidades de vision: pipeline image-text-to-text, con torre de vision congelada en las recetas de cuantizacion.
-- Tool calling y function calling, orientado a uso agentico.
-- Razonamiento multi-paso para agentes.
-- Generacion de codigo y razonamiento SQL (dataset Tenet-Incident-SQL-RLVR).
-- Matematicas a nivel GSM8K y MATH-500 (ver benchmarks).
-- Multilingue limitado a en, zh, ru.
-- Salida estructurada tipo JSON preservada tras el ajuste (mencion explicita del autor).
-- Compatible con vLLM, OpenRouter, llama.cpp, Ollama, LM Studio y MLX.
+- Razonamiento y matematicas: resultados publicados en GSM8K (89,9% de precision con extraccion flexible) y MATH-500 (32,6%).
+- Codificacion y SQL: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico en tareas de SQL e incidentes; las etiquetas incluyen coding.
+- Tool calling / function calling: etiquetado explicitamente como agentic y tool-use.
+- Razonamiento multi-paso y uso en agentes.
+- Capacidades multimodales de entrada imagen-texto: la pipeline tag es image-text-to-text y la model card menciona un vision tower congelado en la receta MLX, aunque no se detallan las capacidades de vision en la informacion disponible.
+- Multilinguee en ingles, chino y ruso.
+- Modo de razonamiento con etiquetas think: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: conversaciones multi-turno con instrucciones estrictas (IFEval ~62% prompt-level strict) y salida JSON preservada para integracion con backends de ticketing.
-- Agentes de codigo en produccion: soporte de tool calling y function calling permite integrarlo en pipelines de CI/CD para generar parches, revisar diffs o invocar herramientas de build.
-- Razonamiento SQL e investigacion de incidentes: el dataset Tenet-Incident-SQL-RLVR apunta a consultas SQL correctivas y analisis de post-mortems, util para asistentes de operaciones (SRE).
-- Despliegue en proveedores de inferencia: el checkpoint FP8 E4M3 sin `trust_remote_code` se carga directamente en vLLM y OpenRouter, adecuado para servir APIs de bajo coste con 3B activos.
-- Ejecucion local en Apple Silicon: los pesos MLX-4bit con routers congelados permiten correr el modelo en memoria unificada de Mac y en LM Studio para prototipado offline.
-- Asistente multimodal ligero: el pipeline image-text-to-text permite describir capturas, extraer texto de imagenes o responder preguntas sobre diagramas en entornos con presupuesto de VRAM ajustado.
-- Generacion de documentacion tecnica concisa: el ajuste "unslop" reduce verbosidad, util para resumenes y changelogs donde se penaliza el relleno.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno en ingles, chino o ruso; su tamano de 26B con ~3B activos permite servir varias sesiones concurrentes en una sola GPU con FP8.
+- Generacion de codigo en produccion: las etiquetas coding y tool-use, junto con el entrenamiento en SQL, lo hacen adecuado para asistentes de programacion integrados en pipelines de CI/CD que invocan herramientas externas.
+- Agentes de operaciones e incidentes: el dataset Tenet-Incident-SQL-RLVR apunta a un uso en diagnostico de incidentes y consultas SQL, por ejemplo en un agente que consulta bases de datos y propone remediaciones.
+- Despliegue en hardware de consumo: las cuantizaciones GGUF Q4_K_M y MLX-4bit permiten ejecutarlo en Mac con memoria unificada y en GPUs de 16-24 GB, util para prototipado local y entornos sin GPU de datacenter.
+- Proveedores de inferencia y OpenRouter: al ser un checkpoint FP8 sin codigo personalizado, se puede publicar como endpoint compatible con la API de OpenAI sin adaptaciones.
+- Evaluacion de seguridad y red teaming: su naturaleza de-refusal lo convierte en una referencia util para estudiar como se comportan modelos sin rechazos ante prompts sensibles, siempre en entornos controlados.
+- Procesamiento de documentos con imagen: la pipeline image-text-to-text permite experimentar con entrada multimodal, aunque las capacidades de vision no estan documentadas en detalle.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (Tenet OpenEvals sobre vLLM, no verificados de forma independiente):
+Resultados declarados por el autor (Tenet OpenEvals con vLLM), no verificados de forma independiente:
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0,6229 |
-| IFEval | Instruction-level Strict Accuracy | 0,6151 |
-| MATH-500 | Accuracy | 0,3260 |
-| GSM8K | Strict Match | 0,7976 |
-| GSM8K | Accuracy | 0,8992 |
-| GSM8K | Flexible Extract | 0,8992 |
-| GPQA Diamond | Accuracy (zero-shot) | 0,4192 |
-| MMLU-Pro | Accuracy | 0,6190 |
+| IFEval | Prompt-level Strict Accuracy | 62,29% |
+| IFEval | Instruction-level Strict Accuracy | 61,51% |
+| GSM8K | Strict Match | 79,76% |
+| GSM8K | Accuracy (math_acc) | 89,92% |
+| GSM8K | Flexible Extract | 89,92% |
+| MATH-500 | Accuracy | 32,60% |
+| GPQA Diamond | Accuracy (zero-shot) | 41,92% |
+| MMLU-Pro | Accuracy | 61,90% |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible. El autor indica que la evaluacion se realizo sobre 3.566 prompts con vLLM OpenEvals.
+No se han publicado en la informacion disponible resultados de HumanEval ni comparaciones directas con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP8: ~26-27 GB para pesos, mas overhead de KV cache; requiere GPU de 40 GB o superior para contexto largo.
-- VRAM estimada en Q4_K_M: ~15-16 GB, apto para RTX 4090 (24 GB) con contexto moderado.
-- VRAM estimada en IQ4_XS: ~13-14 GB, permite contexto mas amplio en GPUs de 24 GB.
-- VRAM estimada en Q8_0: ~28 GB, requiere A100 40GB, L40S o H100.
-- GPU recomendadas: A100 40/80GB, H100, L40S para FP8; RTX 4090/3090 para cuantizaciones Q4/Q5.
-- Consumer GPU: si, en RTX 4090, 3090 y 4080 con cuantizaciones Q4; en Apple Silicon via MLX-4bit con memoria unificada de 32 GB o mas.
-- Despliegue: vLLM (FP8 nativo), llama.cpp, Ollama, LM Studio, MLX, OpenRouter.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en FP8: aproximadamente 26-28 GB para pesos, mas overhead de KV cache; se recomienda una GPU de 40-48 GB para contexto largo.
+- VRAM estimada en GGUF Q4_K_M: en torno a 15-17 GB; Q5_K_M aproximadamente 18-20 GB; Q8_0 cerca de 27-29 GB.
+- MLX-4bit: pensado para memoria unificada de Apple Silicon, con un consumo estimado de 14-16 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para FP8; RTX 4090 (24 GB) para Q4_K_M y Q5_K_M.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q4/Q5, y en Mac con MLX-4bit.
+- Opciones de despliegue: vLLM (recomendado por el autor), llama.cpp, Ollama, LM Studio, MLX y proveedores tipo OpenRouter.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Tenet-26B-A3B-Inkling2-Unslop-v3 | 26,4B | ~3B | no disponible | Apache 2.0 | HF, GGUF, MLX, OpenRouter |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B | ~3B | no disponible | no disponible | HF |
-| Modelos MoE densos de ~30B (referencia generica) | ~30B | ~30B | variable | variable | variable |
+| Tenet-26B-A3B-Inkling2-Unslop-v3 | 26,4B | ~3B | no disponible | Apache-2.0 | Fine-tune de-refusal con GRPO, FP8 y GGUF oficiales |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible | Modelo base del fine-tune |
+| Tenet-Qwen3.6-16B-A3B-Compact-Terse-Unslop-v4-GGUF | 16B | ~3B | no disponible | no disponible | Variante mas pequena del mismo autor, GGUF de 9,7 GiB |
+| Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF | 14B | ~4B | no disponible | no disponible | Alternativa del mismo autor para GPUs de 6-16 GB |
 
-No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que no es posible una comparacion cuantitativa de rendimiento.
+No se dispone en la informacion proporcionada de comparaciones con modelos de otros autores de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false`).
-- El ajuste de "de-refusal" (Lancet) puede reducir los mecanismos de seguridad del modelo base; evaluar el comportamiento en dominios sensibles antes de produccion.
-- MATH-500 con 32,6% de acierto indica razonamiento matematico avanzado limitado; no apto para tareas de competicion o matematicas complejas.
-- Cobertura idiomatica restringida a en, zh, ru; el castellano no esta declarado oficialmente.
-- El autor advierte que cuantizadores uniformes de terceros degradan la ortogonalidad del subespacio Lancet y los routers MoE; usar solo los GGUF oficiales.
-- La longitud de contexto no esta documentada; el ejemplo de llama.cpp usa 16.384 tokens, lo que sugiere un limite practico inferior al de modelos de contexto largo.
-- Proyecto mantenido por una sola persona: riesgo de continuidad y soporte limitado.
-- Riesgo de alucinacion inherente a modelos de este tamano, especialmente en tareas de conocimiento factual (MMLU-Pro 61,9%).
+- La eliminacion de rechazos (de-refusal) puede hacer que el modelo responda a solicitudes que otros modelos rechazarian; requiere filtros de seguridad externos en produccion.
+- Riesgo de alucinacion no cuantificado; el rendimiento en MATH-500 (32,6%) es bajo en comparacion con GSM8K, lo que sugiere dificultades en matematicas de nivel avanzado.
+- El contexto maximo no esta documentado en la informacion disponible.
+- Soporte multilinguee limitado a ingles, chino y ruso; el castellano no figura entre los idiomas declarados.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- El autor advierte que los cuantizadores uniformes de terceros degradan el modelo; conviene usar los GGUF oficiales protegidos con CKA.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base Inkling-2-Mini podria tener condiciones adicionales no detalladas en la informacion disponible.
+- Proyecto de un solo investigador: menor garantia de mantenimiento y soporte a largo plazo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- GGUF oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-GGUF
-- MLX-4bit oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit
-- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Repositorio GGUF oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-GGUF
+- Pesos MLX-4bit: https://huggingface.co/mr-andrey-isachenko/Tenet-Inkling-2-Mini-26B-A3B-Abliterated-Unslop-v3-MLX-4bit
+- GitHub del proyecto: https://github.com/mrAndreyIsachenko/tenet-lab
+- Web del proyecto: https://tenet-lab.org
+- Foundry: https://foundry.tenet-lab.org
 - PyPI: https://pypi.org/project/tenet-lab/
-- Sitio web: https://tenet-lab.org
-- Tenet Foundry: https://foundry.tenet-lab.org
+- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
 - Space de auditoria FP8: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
 - Coleccion Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
-- DOI: https://doi.org/10.5281/zenodo.24705758
+- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
+- Perfil del laboratorio: https://huggingface.co/tenet-lab
+- DOI: https://doi.org/10.5281/zenodo.24845085

@@ -52,32 +52,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Haus kaufen: Häuser & Hauskauf bei ImmoScout24",
-      "url": "https://www.immobilienscout24.de/wohnen/haus-kaufen.html?msockid=0b54eee9e4d46d5c0d9ef931e5ff6cff",
-      "snippet": "Häuser kaufen bei ImmoScout24: Finden Sie Immobilienangebote für Häuser zum Kauf und profitieren Sie von einer großen …"
+      "task": "Chronopharmacology & Circadian Rhythm Dosing",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "Protocol Accuracy",
+      "value": 0.965
     },
     {
-      "title": "ImmoScout24 – Mit über 6,5 Mio. Immobilien.",
-      "url": "https://www.immobilienscout24.de/?msockid=0b54eee9e4d46d5c0d9ef931e5ff6cff",
-      "snippet": "Anbieten. Suchen. Finden. Die größte Auswahl an Wohnungen, Häusern und Gewerbeflächen findest du nur bei ImmoScout24. …"
+      "task": "Chronopharmacology & Circadian Rhythm Dosing",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "HIPAA Safe Harbor Redaction",
+      "value": 0.981
     },
     {
-      "title": "Welcome - ImmobilienScout24",
-      "url": "https://sso.immobilienscout24.de/sso/login?appName=hof&source=por&e=login&msockid=0b54eee9e4d46d5c0d9ef931e5ff6cff",
-      "snippet": "Melde dich in deinem Kundenkonto an, um ein Inserat zu erstellen. Du hast noch kein Konto? Dann erstelle dir hier einfach ein Neues."
-    },
-    {
-      "title": "ImmobilienScout24 - So suchst du sicher auf ImmoScout24",
-      "url": "https://sicherheit.immobilienscout24.de/",
-      "snippet": "Apr 30, 2026 · Ob neue Mieterin oder richtiger Makler: Wir wollen, dass ImmoScout24 sicher ist. Für alle Nutzer und Nutzerinnen. …"
-    },
-    {
-      "title": "ImmobilienScout24 - Self Service Portal",
-      "url": "https://selfservice.immobilienscout24.de/",
-      "snippet": "Seiteninformationen Kontakt & Hilfe Impressum AGB Verbraucherinformationen Datenschutz © 1999 - 2026 Immobilien Scout GmbH"
+      "task": "Chronopharmacology & Circadian Rhythm Dosing",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "ISMP Safety Audit Rate",
+      "value": 0.97
     }
-  ]
+  ],
+  "sources": []
 }

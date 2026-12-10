@@ -2,94 +2,99 @@
 
 ## Resumen
 
-`fastconformer-streaming-lao` es un modelo de reconocimiento automático del habla (ASR) para lao, desarrollado por el usuario LuoYiSULIXAY (SULIXAY VILAIPHONE) y publicado en Hugging Face. Se trata de un fine-tuning del modelo `nvidia/stt_en_fastconformer_hybrid_large_streaming_multi` de NVIDIA, adaptado a un idioma de bajos recursos como el lao mediante la librería NeMo. El modelo está pensado para transcripción en streaming, con una arquitectura híbrida RNN-T/CTC y cache-aware que permite procesar audio de forma incremental.
+fastconformer-streaming-lao es un modelo de reconocimiento automático del habla (ASR) especializado en el idioma lao, desarrollado por el usuario LuoYiSULIXAY y publicado en Hugging Face bajo licencia CC-BY-4.0. Se trata de un ajuste fino (fine-tuning) del modelo inglés nvidia/stt_en_fastconformer_hybrid_large_streaming_multi, adaptado a un idioma de bajos recursos como el lao mediante transferencia de aprendizaje desde un checkpoint multilingüe ya entrenado.
 
-El modelo resuelve el problema de la escasez de sistemas ASR de calidad para lao, un idioma con pocos recursos digitales y una tradición de escritura sin separación de palabras, lo que complica la tokenización y la evaluación. Al partir de un checkpoint inglés grande y aplicar fine-tuning, el autor busca aprovechar el conocimiento acústico previo para reducir la necesidad de datos etiquetados en lao.
+El modelo emplea la arquitectura FastConformer en configuración híbrida (RNN-T y CTC) con capacidad de streaming mediante mecanismos cache-aware, lo que permite transcripción en tiempo real con una ventana de look-ahead de 480 ms. Su relevancia radica en que cubre una laguna importante: el lao es un idioma con escasísimos recursos ASR públicos, y este modelo ofrece una alternativa funcional con métricas razonables en dominios controlados.
 
-Es relevante ahora porque los modelos ASR multilingües de código abierto rara vez cubren idiomas del sudeste asiático con calidad suficiente, y este tipo de adaptaciones de bajo coste (el repositorio ocupa solo 0,5 GB) permiten a desarrolladores e investigadores desplegar transcripción en tiempo real para lao sin depender de servicios propietarios. La licencia CC-BY-4.0 facilita su uso comercial con atribución.
+El repositorio ocupa 0,9 GB y el acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo. Con solo 16 descargas y 2 likes en el momento de la consulta, se trata de un modelo de nicho, orientado a investigadores y desarrolladores que trabajan con lenguas del sudeste asiático.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer híbrido (RNN-T + CTC), cache-aware, streaming |
-| Parámetros totales | no disponible (checkpoint base NVIDIA "large"; el repo ocupa 0,5 GB) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio en streaming; look-ahead de 480 ms declarado en benchmarks) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | FastConformer hibrida (encoder Conformer + decoder RNN-T y CTC), cache-aware para streaming |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de look-ahead de 480 ms en modo streaming) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | lao (lo) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (repo NeMo, librería `nemo`; tamaño 0,5 GB) |
+| Formato de pesos | NeMo (.nemo); no disponible la lista completa de artefactos |
+| Modelo base | nvidia/stt_en_fastconformer_hybrid_large_streaming_multi |
+| Libreria | NeMo |
+| Tamano del repositorio | 0,9 GB |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura FastConformer, una variante del Conformer que reduce el coste computacional mediante downsampling de la secuencia de entrada, combinada con un decodificador híbrido RNN-T y CTC. La variante "streaming multi" del checkpoint base de NVIDIA incorpora mecanismos cache-aware que permiten inferencia incremental con un look-ahead configurable; los benchmarks declarados corresponden a un look-ahead de 480 ms.
+El modelo parte de nvidia/stt_en_fastconformer_hybrid_large_streaming_multi, un FastConformer de NVIDIA entrenado originalmente en inglés y con soporte nativo de streaming. La arquitectura FastConformer es una variante del Conformer que reduce el coste computacional del encoder mediante downsampling de las secuencias de entrada, manteniendo la capacidad de modelar dependencias locales y globales. La configuración híbrida combina una cabeza RNN-T (transducer) y una cabeza CTC, lo que permite elegir entre decodificación de mayor precisión (RNN-T) o de menor latencia (CTC) según el caso de uso.
 
-El entrenamiento consiste en un fine-tuning supervisado sobre el checkpoint inglés `nvidia/stt_en_fastconformer_hybrid_large_streaming_multi`. No se dispone de información sobre el volumen de datos de entrenamiento en lao, la composición del corpus, el número de tokens de audio ni si se aplicaron técnicas de aumentación o regularización específicas. Tampoco se indica si hubo etapas de destilación, adaptación de vocabulario o ajuste del tokenizador para el lao, un idioma sin separadores de palabra explícitos.
+El ajuste fino se realizó sobre el modelo inglés para adaptarlo al lao, un idioma tonal de la familia tai-kadai escrito en alfabeto lao. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del corpus ni si se aplicaron técnicas de aumento de datos o regularización específicas. Tampoco hay datos sobre si se empleó decodificación especulativa u otras optimizaciones de inferencia. El mecanismo cache-aware del modelo base se conserva, permitiendo inferencia en streaming con una ventana de look-ahead de 480 ms.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en lao, con salida de transcripción en texto.
-- Modo streaming con decodificación incremental y look-ahead de 480 ms, adecuado para subtitulado en vivo.
-- Decodificación híbrida RNN-T y CTC, lo que permite elegir entre latencia y precisión según el caso.
-- Arquitectura cache-aware que mantiene estado entre fragmentos de audio para transcripciones continuas.
-- Soporte de inferencia por lotes o en tiempo real a través de la librería NeMo.
-- No se ha documentado soporte de tool calling, agentes, visión, audio multimodal ni modos de razonamiento extendido.
+- Reconocimiento automático del habla en lao, en modo offline y en streaming.
+- Decodificación dual: RNN-T (mayor precisión) y CTC (menor latencia).
+- Inferencia en streaming con look-ahead de 480 ms, apta para transcripción en tiempo real.
+- Manejo de audio de conversación telefónica y de reuniones, según los conjuntos de evaluación reportados.
+- Integración con el ecosistema NeMo de NVIDIA para entrenamiento, evaluación y despliegue.
+- No se ha documentado soporte de tool calling, agentes, visión, audio multilingüe ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Subtitulado en directo de reuniones y eventos en lao: el modo streaming con look-ahead de 480 ms permite generar subtítulos con latencia baja mientras se habla, sin esperar a que termine la intervención.
-- Transcripción de reuniones y actas: los benchmarks declarados sobre el conjunto "meeting2" (529 clips, CER 10,62 %) indican que el modelo está ajustado para audio conversacional de reuniones, útil para generar actas automáticas.
-- Atención al cliente en centros de contacto lao: transcripción de llamadas para análisis de calidad, búsqueda de palabras clave y cumplimiento normativo, aprovechando el decodificador CTC para transcripción por lotes.
-- Indexación y búsqueda de archivos de audio: conversión de grabaciones históricas en lao a texto buscable, con el modelo ejecutándose en modo offline sobre lotes.
-- Accesibilidad: generación de subtítulos para vídeo bajo demanda en lao, integrable en pipelines de procesamiento de medios mediante NeMo.
-- Investigación en ASR de bajos recursos: el modelo sirve como línea base y punto de partida para fine-tuning adicional en lao o en idiomas relacionados, dado su tamaño reducido (0,5 GB) y licencia permisiva.
-- Asistentes de voz locales: integración en aplicaciones de dictado o comandos de voz en lao, con despliegue en servidor mediante NeMo y sin dependencia de APIs propietarias.
+- Transcripción de reuniones en lao: el modelo se evaluó específicamente sobre un conjunto de reuniones (meeting2, 529 clips) con un CER del 10,06 %, lo que lo hace adecuado para actas y resúmenes de reuniones en entornos controlados.
+- Subtitulado en tiempo real de emisiones o vídeos en lao: gracias al modo streaming con 480 ms de look-ahead, puede generar subtítulos con latencia baja para retransmisiones o plataformas de vídeo.
+- Atención al cliente telefónica: el conjunto de evaluación IARPA Babel Lao dev (359 segmentos de conversación telefónica) refleja su aplicabilidad a la transcripción de llamadas, aunque con un CER del 29,87 % que exige revisión humana.
+- Investigación en ASR de bajos recursos: sirve como punto de partida para experimentos de adaptación de dominio, aumento de datos o comparación de arquitecturas en lenguas del sudeste asiático.
+- Digitalización de archivos orales: transcripción de entrevistas, testimonios y grabaciones históricas en lao para su indexación y búsqueda textual.
+- Sistemas de dictado y notas de voz: integración en aplicaciones móviles o de escritorio que conviertan audio en texto para usuarios laoparlantes.
+- Pipeline de análisis de medios: procesamiento por lotes de audio en lao para extraer transcripciones y alimentar motores de búsqueda o sistemas de análisis de contenido.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (CER sin espacios, decodificación RNN-T, look-ahead de 480 ms). No verificados de forma independiente.
 
-| Conjunto de evaluación | Métrica | Valor | Configuración |
-|---|---|---|---|
-| Lao ASR v1 (meeting2, 529 clips) | CER (sin espacios) | 10,62 % | RNN-T, look-ahead 480 ms |
-| Lao ASR v1 (test_blind, 247 clips) | CER (sin espacios) | 3,30 % | RNN-T, look-ahead 480 ms |
-
-No se han publicado en la información disponible resultados comparativos con otros modelos (MMLU, HumanEval o GSM8K no aplican a un modelo ASR), ni métricas WER, ni resultados para el decodificador CTC.
+| Conjunto de evaluacion | Clipos / segmentos | CER (%) |
+|---|---|---|
+| Lao ASR v1 (meeting2) | 529 clips | 10,06 |
+| Lao ASR v1 (test_blind) | 247 clips | 2,76 |
+| IARPA Babel Lao dev (telefono conversacional) | 359 segmentos | 29,87 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,5 GB, por lo que la inferencia en FP32 requiere aproximadamente 1-2 GB de VRAM, cifra estimada a partir del tamaño del checkpoint y no confirmada por el autor.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en tiempo real; A100, H100 o RTX 4090 para procesamiento por lotes de alto throughput.
-- GPU de consumo: cabe con holgura en RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: NeMo (librería nativa del modelo), con posibilidad de exportación a ONNX o TensorRT para optimización; no se ha documentado compatibilidad con vLLM, llama.cpp, Ollama o TGI, que no están orientados a ASR.
-- Latencia y throughput: no disponibles; el look-ahead de 480 ms acota la latencia algorítmica del modo streaming, pero no se han publicado cifras de RTF (real-time factor).
+- VRAM estimada: no disponible de forma oficial. Con un repositorio de 0,9 GB, la inferencia en FP32 requiere del orden de 2-4 GB de VRAM, aunque esta cifra es una estimacion orientativa y no un dato publicado.
+- GPU recomendadas: no disponible. Por el tamano del modelo, una GPU consumer moderna (RTX 3060 en adelante) deberia ser suficiente para inferencia en tiempo real.
+- Cabe en GPU consumer: probablemente si, aunque no hay confirmacion oficial.
+- Opciones de despliegue: NeMo (nativo), con exportacion a otros runtimes no documentada. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles. El modo streaming con look-ahead de 480 ms sugiere latencias compatibles con tiempo real, pero no se publican cifras de RTF ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Arquitectura | Streaming | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| fastconformer-streaming-lao | Lao | FastConformer híbrido RNN-T/CTC | Sí (480 ms look-ahead) | CC-BY-4.0 | Gated en Hugging Face |
-| nvidia/stt_en_fastconformer_hybrid_large_streaming_multi | Inglés | FastConformer híbrido RNN-T/CTC | Sí | no disponible en la información | Hugging Face (NVIDIA) |
-| LuoYiSULIXAY/whisper-lao-finetuned_laonlp | Lao | Whisper (transformer encoder-decoder) | No documentado | no disponible en la información | Hugging Face |
+| Modelo | Idioma | Arquitectura | Parametros | Contexto / streaming | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| fastconformer-streaming-lao | Lao | FastConformer hibrida (RNN-T + CTC) | no disponible | Streaming, look-ahead 480 ms | CC-BY-4.0 | Gated en Hugging Face |
+| nvidia/stt_en_fastconformer_hybrid_large_streaming_multi | Ingles | FastConformer hibrida | no disponible | Streaming, multi look-ahead | CC-BY-4.0 (segun model card de NVIDIA) | Publico |
+| Whisper large-v3 (OpenAI) | Multilingue (incluye lao) | Transformer encoder-decoder | 1.550 M | Offline, ventana de 30 s | MIT | Publico |
+| Modelos ASR especificos para lao | Lao | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
+La comparativa con Whisper es la mas relevante: Whisper large-v3 cubre el lao entre sus idiomas, pero no ofrece streaming nativo y su rendimiento en lenguas de bajos recursos es variable. El modelo aqui descrito sacrifica cobertura multilingüe por especializacion y streaming, con la ventaja de un CER bajo en dominios controlados (2,76 % en test_blind) y la desventaja de un CER alto en conversacion telefonica (29,87 %).
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado exclusivamente para lao; no se ha evaluado su comportamiento en otros idiomas y probablemente degrade en code-switching.
-- Los resultados de CER declarados por el autor no están verificados de forma independiente y proceden de conjuntos de evaluación propios ("meeting2", "test_blind"), lo que limita su comparabilidad.
-- El lao no separa palabras con espacios; la métrica CER "sin espacios" es sensible a errores de segmentación y puede no reflejar la calidad percibida.
-- Riesgo de alucinación y de transcripciones plausibles pero incorrectas en audio con ruido, acentos no representados o vocabulario técnico ausente del corpus de entrenamiento.
-- No se documentan sesgos demográficos, dialectales ni de género; al ser un idioma de bajos recursos, es probable que el rendimiento varíe según la variedad dialectal del lao.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero exige citar al autor y conservar el aviso de licencia; conviene revisar también las condiciones del modelo base de NVIDIA.
-- El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatización de pipelines.
-- No se dispone de información sobre cuantizaciones oficiales, por lo que el despliegue en entornos con poca memoria requiere validación propia.
+- El CER en conversacion telefonica (29,87 % en IARPA Babel Lao dev) es elevado y limita su uso en produccion sin revision humana en ese dominio.
+- El modelo solo soporta lao; no es multilingüe y no debe usarse con otros idiomas.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- No se documentan sesgos conocidos, pero al derivar de un modelo entrenado principalmente en ingles, puede heredar sesgos acusticos y lexicos de ese dominio.
+- Riesgo de alucinacion en audio ruidoso o con solapamiento de hablantes; no se han publicado analisis de robustez.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- No hay informacion sobre el corpus de entrenamiento, lo que dificulta evaluar la cobertura dialectal y la representatividad del lao hablado en distintas regiones.
+- El repositorio tiene muy poca traccion (16 descargas, 2 likes), por lo que el soporte de la comunidad es limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LuoYiSULIXAY/fastconformer-streaming-lao
-- Perfil del autor: https://huggingface.co/LuoYiSULIXAY
-- Modelos del autor: https://huggingface.co/LuoYiSULIXAY/models
 - Modelo base: https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi
-- Modelo Whisper lao del mismo autor: https://huggingface.co/LuoYiSULIXAY/whisper-lao-finetuned_laonlp
+- Documentacion de NeMo: https://docs.nvidia.com/nemo-framework/
+- Repositorio NeMo en GitHub: https://github.com/NVIDIA/NeMo
+- Paper de FastConformer: https://arxiv.org/abs/2305.05084
+- Paper de Conformer: https://arxiv.org/abs/2005.08100

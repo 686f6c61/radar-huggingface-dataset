@@ -2,91 +2,94 @@
 
 ## Resumen
 
-EmoTales (writer) es un clasificador de emociones multi-etiqueta desarrollado por BamNLP, el grupo de investigación en procesamiento del lenguaje natural de la Universidad de Bamberg, dentro del proyecto emotionanalysis.de. El modelo se obtiene mediante ajuste fino (fine-tuning) de `microsoft/deberta-v3-base` sobre el corpus EmoTales, un conjunto de cuentos populares anotados emocionalmente por Francisco, Hervás, Peinado y Gervás en 2012. Resuelve una tarea de clasificación de texto: asignar una o varias emociones a un fragmento de texto en inglés.
+EmoTales (writer) es un clasificador multi-etiqueta de emociones en ingles desarrollado por BamNLP, el grupo de investigacion en procesamiento del lenguaje natural de la Universidad de Bamberg. Se obtiene por ajuste fino (fine-tuning) del modelo encoder `microsoft/deberta-v3-base` sobre el corpus EmoTales, un conjunto de cuentos populares anotados emocionalmente y descrito por Francisco, Hervas, Peinado y Gervas en 2012. El modelo forma parte de la iniciativa emotionanalysis.de, que unifica distintos corpus emocionales bajo un formato comun para facilitar la comparacion y el entrenamiento cruzado.
 
-La particularidad del modelo es que trabaja con el conjunto completo de etiquetas del corpus EmoTales, no solo con el conjunto compartido de emociones del proyecto: además de las seis emociones básicas (anger, disgust, fear, joy, sadness, surprise) y la etiqueta none, predice dos etiquetas propias del corpus (affection y bravery). La clasificación es multi-etiqueta con umbrales ajustados por clase, de modo que una misma entrada puede recibir varias emociones simultáneamente.
+El problema que resuelve es la deteccion de emociones a nivel de documento o fragmento corto con etiquetas no mutuamente excluyentes: devuelve una probabilidad independiente por emocion (sigmoid sobre los logits) en lugar de una unica clase. Las etiquetas cubren tanto el conjunto compartido de emotionanalysis.de (anger, disgust, fear, joy, sadness, surprise, none) como etiquetas propias del corpus EmoTales que no tienen equivalente en el conjunto compartido (affection, bravery). Cada etiqueta lleva un umbral calibrado especifico, lo que permite ajustar la precision y el recall por emocion.
 
-Con 184,4 millones de parámetros y pesos en float16, es un modelo compacto orientado a inferencia económica. Su relevancia es acotada: se trata de un modelo de investigación con muy poca tracción (3 descargas, 0 likes en el momento de la consulta) y un rendimiento moderado (macro-F1 de 0,315 en validación), por lo que debe evaluarse como componente experimental más que como solución de producción lista para usar.
+Es relevante para quien necesite un detector de emociones ligero, desplegable en CPU o GPU de consumo, con pesos en float16 y un repositorio de solo 0,4 GB. El modelo tiene 184.429.065 parametros y una ventana de contexto efectiva de 256 tokens segun el ejemplo de uso de la model card. Su rendimiento es modesto (macro-F1 de 0,315 en validacion), por lo que resulta mas adecuado como componente de un pipeline o como linea base que como sistema de produccion de alta exigencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-base), clasificación de secuencias |
+| Arquitectura | Transformer encoder (DeBERTa-v3-base), clasificacion multi-etiqueta con cabeza sigmoid |
 | Parametros totales | 184.429.065 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de uso trunca a 256 tokens) |
-| Tipos de cuantizacion | Pesos publicados en float16; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | 256 tokens (segun el ejemplo de la model card; no se especifica el maximo nativo de DeBERTa-v3) |
+| Tipos de cuantizacion | Pesos publicados en float16; no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (repo de 0,4 GB), compatible con transformers |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder DeBERTa-v3-base con una cabeza de clasificación de secuencias configurada para etiquetado multi-etiqueta. La salida son logits por emoción sobre los que se aplica una sigmoid para obtener una probabilidad independiente por clase; no se usa softmax, de ahí que varias emociones puedan activarse a la vez. Las etiquetas son nueve: anger, disgust, fear, joy, sadness, surprise, none, affection y bravery.
+El modelo parte de `microsoft/deberta-v3-base`, un encoder transformer con atencion desacoplada y embeddings de posicion relativos, y anade una cabeza de clasificacion `AutoModelForSequenceClassification` con 9 salidas, una por etiqueta. La funcion de perdida es de tipo sigmoid (binary cross-entropy por etiqueta), lo que permite que varias emociones se activen simultaneamente en un mismo texto. Los pesos se almacenan en float16.
 
-El ajuste fino se realizó sobre el corpus EmoTales (cuentos populares con anotaciones emocionales), con semilla 13 según la model card. Los umbrales de decisión están ajustados por clase y se distribuyen en un fichero `card.json`: anger 0,50, disgust 0,50, fear 0,40, joy 0,80, sadness 0,50, surprise 0,80, none 0,10, affection 0,35 y bravery 0,20. La regla de inferencia predice toda emoción cuya probabilidad alcance su umbral y, si ninguna lo alcanza, devuelve la más probable. No se documentan en la información disponible detalles sobre volumen de tokens, composición del dataset ni uso de RLHF o DPO, algo esperable en un fine-tuning de clasificación.
+El entrenamiento se realizo exclusivamente sobre el split `writer` del corpus EmoTales, con semilla 13, segun indica la model card. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (poco probables en un encoder de clasificacion). La innovacion practica mas destacable es el uso de umbrales calibrados por etiqueta (anger 0,50; disgust 0,50; fear 0,40; joy 0,80; sadness 0,50; surprise 0,80; none 0,10; affection 0,35; bravery 0,20), almacenados en `card.json`, junto con una regla de respaldo que devuelve la emocion mas probable si ninguna supera su umbral.
 
 ## Capacidades
 
-- Clasificación de emociones multi-etiqueta en inglés: devuelve una probabilidad por cada una de las nueve etiquetas.
-- Detección simultánea de varias emociones en un mismo texto mediante umbrales por clase.
-- Etiquetas específicas del dominio de cuentos populares (affection, bravery) además de las emociones básicas.
-- Manejo de la clase none para textos sin carga emocional clara, con umbral bajo (0,10).
-- Inferencia por lotes (batching) con truncado configurable.
-- Compatible con Text Embeddings Inference y endpoints de Hugging Face.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento; es exclusivamente un clasificador.
+- Clasificacion multi-etiqueta de emociones en texto en ingles con 9 categorias: anger, disgust, fear, joy, sadness, surprise, none, affection y bravery.
+- Salida de probabilidades independientes por emocion mediante sigmoid sobre los logits, apta para umbralizacion ajustable.
+- Umbrales calibrados por etiqueta incluidos en `card.json`, con regla de respaldo a la clase mas probable.
+- Procesamiento de fragmentos cortos de texto (hasta 256 tokens en el ejemplo documentado).
+- Integracion con la libreria transformers y compatibilidad con text-embeddings-inference y endpoints.
+- No soporta tool calling, function calling, razonamiento multi-paso, vision, audio ni modo thinking.
+- Capacidad multilingue limitada al ingles; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Análisis de sentimiento emocional en narrativa y literatura: el modelo fue entrenado sobre cuentos populares, por lo que es adecuado para etiquetar pasajes de ficción con emociones como affection o bravery, que otros clasificadores genéricos no cubren.
-- Moderación y triaje de contenido en comunidades: detección de anger o fear en comentarios para priorizar revisión humana, aprovechando la salida multi-etiqueta para captar emociones mixtas.
-- Investigación en humanidades digitales: análisis a escala de corpus narrativos para estudiar la distribución emocional de personajes y tramas, con umbrales documentados y reproducibles.
-- Enriquecimiento de datasets de texto: etiquetado automático de grandes colecciones de relatos o reseñas en inglés como paso previo a entrenamiento de otros modelos.
-- Monitorización de opinión en inglés: clasificación de reseñas o feedback de usuarios en las seis emociones básicas para segmentar respuestas y detectar focos de frustración.
-- Filtrado previo en pipelines de NLP: como etapa barata (184 M de parámetros, pesos fp16) antes de modelos generativos más costosos, seleccionando textos con carga emocional alta.
-- Análisis de diálogos y guiones: etiquetado de intervenciones de personajes para estudiar arcos emocionales, dado el soporte de múltiples emociones por fragmento.
+- Analisis de sentimiento emocional en resenas y comentarios: el modelo devuelve probabilidades por emocion que permiten agregar metricas de tonalidad afectiva (por ejemplo, proporcion de resenas con `anger` o `joy` por encima de umbral) en paneles de analitica de producto.
+- Moderacion de contenido en foros y comunidades: la deteccion de `anger`, `disgust` o `fear` con umbrales calibrados permite marcar mensajes para revision humana antes de publicacion, con la ventaja de que varias emociones pueden coexistir en un mismo texto.
+- Etiquetado de corpus literarios y narrativos: al haberse entrenado sobre cuentos populares, es util para anotar automaticamente pasajes de ficcion con emociones y construir datasets derivados o estudios de arco emocional.
+- Investigacion en psicologia y humanidades digitales: la salida probabilistica multi-etiqueta facilita analisis estadisticos sobre la distribucion de emociones en colecciones de textos, sin forzar una unica clase por documento.
+- Enriquecimiento de bases de datos de atencion al cliente: clasificar tickets o transcripciones cortas en ingles para priorizar casos con `anger` o `fear` y derivarlos a agentes especializados.
+- Componente en pipelines de NLP mas amplios: al ser un encoder de 184 M de parametros y 0,4 GB, puede desplegarse junto a otros modelos (extraccion de entidades, resumen) en un mismo servicio sin dominar el presupuesto de memoria.
+- Linea base para experimentos de clasificacion emocional: sirve como referencia reproducible (semilla 13, macro-F1 0,315) al evaluar corpus o arquitecturas alternativas dentro del ecosistema emotionanalysis.de.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Macro-F1 (validación) | 0,315 |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Macro-F1 (validacion) | 0,315 | EmoTales (writer) |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con modelos similares por parte del autor.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos de clasificacion emocional.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,4-1 GB en float16 para los pesos; con overhead de activaciones y batches pequeños, menos de 2 GB en la mayoría de configuraciones.
-- GPU recomendadas: cualquier GPU moderna es suficiente; A100 o H100 no son necesarias. Una RTX 4090, RTX 3090 o incluso GPUs de gama media (RTX 3060, T4) cubren el modelo con holgura.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU con 4 GB o más de VRAM; también puede ejecutarse en CPU para volúmenes moderados.
-- Opciones de despliegue: transformers (referencia de la model card), Text Embeddings Inference (el repo está marcado como compatible), endpoints de Hugging Face; el soporte en llama.cpp u Ollama no está indicado y requeriría conversión a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, se espera un throughput alto en GPU para batches de textos cortos truncados a 256 tokens, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en float16 (pesos) mas overhead de activaciones; en la practica cabe en menos de 1 GB para lotes pequenos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050 en adelante); tambien funciona en CPU para volumenes moderados.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: transformers (referencia), text-embeddings-inference, endpoints compatibles; tambien es viable exportarlo a ONNX o cuantizarlo para CPU.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-full-emotales-writer | 184,4 M | No disponible (ejemplo a 256 tokens) | Emociones multi-etiqueta (9 clases, inglés) | CC BY 4.0 | Hugging Face |
-| microsoft/deberta-v3-base | ~184 M | 512 tokens (modelo base) | Modelo base, sin cabeza de clasificación | MIT | Hugging Face |
-| Modelos de emoción tipo GoEmotions (p. ej., RoBERTa-base ajustado) | ~125 M | 512 tokens | Emociones multi-etiqueta (27 clases, inglés) | Variable según autor | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base-full-emotales-writer | 184 M | 256 tokens (ejemplo) | Clasificacion multi-etiqueta de emociones (9 etiquetas, en) | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | 184 M | 512 tokens (nativo) | Modelo base encoder, sin cabeza de clasificacion | MIT | Hugging Face |
+| j-hartmann/emotion-english-distilroberta-base | ~82 M | 512 tokens | Clasificacion de emociones (7 clases, en) | MIT | Hugging Face |
 
-La comparación con alternativas de la misma categoría es limitada: no hay datos de benchmarks comparativos publicados en la información disponible. Frente al modelo base DeBERTa-v3, este añade la cabeza y los umbrales ajustados para emociones, pero hereda su ventana de contexto típica de 512 tokens, aunque el ejemplo de uso trunca a 256.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Macro-F1 de validación bajo (0,315): el rendimiento es modesto y puede no ser suficiente para aplicaciones sensibles a la precisión.
-- Entrenado exclusivamente sobre el corpus EmoTales (cuentos populares): probable degradación fuera de ese dominio (texto conversacional, técnico o periodístico).
-- Solo inglés: no soporta otros idiomas.
-- Riesgo de falsos positivos y negativos por los umbrales ajustados; la regla de "devolver al menos la más probable" puede forzar una emoción incluso en textos neutros.
-- Etiquetas poco convencionales (affection, bravery) definidas según el corpus, no según taxonomías estándar, lo que dificulta la comparación con otros sistemas.
-- Modelo de investigación con muy poca adopción (3 descargas, 0 likes): sin validación externa ni mantenimiento documentado.
-- Licencia CC BY 4.0: permite uso comercial con atribución; además, la model card pide citar los papers del corpus de entrenamiento.
-- No hay información sobre sesgos demográficos ni sobre el proceso de anotación del corpus original, por lo que los sesgos del etiquetado humano se heredan sin cuantificar.
+- Rendimiento modesto: macro-F1 de 0,315 en validacion, lo que indica dificultad para separar clases poco frecuentes o sutiles.
+- Entrenado unicamente sobre el split `writer` del corpus EmoTales (cuentos populares), por lo que puede generalizar mal a generos como redes sociales, prensa o conversacion tecnica.
+- Solo ingles; no se ha validado en castellano ni en otros idiomas.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos y negativos en la clasificacion, especialmente con umbrales mal ajustados.
+- La ventana de 256 tokens trunca textos largos; es necesario segmentar documentos extensos.
+- Licencia CC BY 4.0: permite uso comercial con atribucion; ademas, la model card pide citar los papers de los corpus de entrenamiento.
+- El modelo base DeBERTa-v3-base tiene su propia licencia (MIT); conviene verificar la compatibilidad al redistribuir.
+- El repositorio tiene pocas descargas (14) y ningun like, lo que sugiere escasa validacion externa; conviene evaluarlo en el dominio objetivo antes de produccion.
+- La fecha de creacion indicada (2026-11-24) es posterior a la de esta ficha; verificar la vigencia y posibles actualizaciones del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-full-emotales-writer
-- Proyecto emotionanalysis.de (Universidad de Bamberg): https://www.emotionanalysis.de/
+- Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-full-emotales-writer
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Paper del corpus EmoTales: Francisco, Hervás, Peinado, Gervás (2012). EmoTales: Creating a Corpus of Folk Tales with Emotional Annotations. Language Resources and Evaluation 46(3).
+- emotionanalysis.de: https://www.emotionanalysis.de/
+- Dataset EmoTales (writer): https://www.emotionanalysis.de/datasets/#emotales@writer
+- Paper EmoTales: https://doi.org/10.1007/s10579-011-9140-5
+- Universidad de Bamberg (BamNLP): no disponible en la informacion proporcionada

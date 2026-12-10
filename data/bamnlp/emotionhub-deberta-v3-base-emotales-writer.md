@@ -2,95 +2,99 @@
 
 ## Resumen
 
-EmoTales (writer) es un clasificador multi-etiqueta de emociones en ingles desarrollado por BamNLP, el grupo de investigacion en procesamiento del lenguaje natural de la Universidad de Bamberg, y distribuido a traves de emotionanalysis.de. El modelo parte de `microsoft/deberta-v3-base` y se ha ajustado fino sobre el corpus EmoTales, un conjunto de cuentos populares anotados emocionalmente por Francisco, Hervas, Peinado y Gervas (2012). Su funcion es asignar a un texto una o varias de siete categorias (anger, disgust, fear, joy, sadness, surprise y none) mediante una cabeza de clasificacion con activacion sigmoide, en lugar de una softmax excluyente.
+EmoTales (writer) es un clasificador de emociones multi-etiqueta en ingles, desarrollado por BamNLP (Universidad de Bamberg) y publicado dentro del ecosistema EmotionHub de emotionanalysis.de. El modelo parte de microsoft/deberta-v3-base y se ha ajustado fino sobre el corpus EmoTales (Francisco, Hervás, Peinado y Gervás, 2012), un conjunto de cuentos populares con anotaciones emocionales. Su funcion es asignar, a un texto corto, una o varias de siete categorias: anger, disgust, fear, joy, sadness, surprise y none.
 
-El interes tecnico del modelo reside en su esquema de decision por umbrales calibrados por clase (por ejemplo, anger 0.10 frente a joy 0.60), recuperables desde el fichero `card.json` del repositorio. Este diseno permite ajustar el compromiso entre precision y exhaustividad por emocion, algo relevante en dominios donde las clases estan fuertemente desbalanceadas. Con 184 millones de parametros y pesos en float16, es un modelo compacto y desplegable en hardware modesto.
+Tecnicamente es un transformer encoder DeBERTa-v3 con 184.427.527 parametros y pesos almacenados en float16. La tarea se formula como clasificacion multi-etiqueta: se aplica una sigmoide sobre los logits y cada emocion se activa si supera un umbral ajustado por clase (anger 0,10; disgust 0,50; fear 0,45; joy 0,60; sadness 0,50; surprise 0,35; none 0,20). Si ninguna etiqueta alcanza su umbral, se devuelve la mas probable.
 
-La relevancia practica es acotada pero clara: se trata de un clasificador de dominio especifico (narrativa y cuentos populares) con un macro-F1 de validacion de 0.401, orientado a tareas de analisis emocional en textos narrativos en ingles. No es un modelo generativo ni un asistente conversacional, sino un componente de anotacion dentro de pipelines de analisis de sentimiento y emociones.
+Es relevante por su caracter especializado y reproducible: expone umbrales calibrados en un fichero card.json, publica la metrica de validacion (macro-F1 0,401) y esta pensado para analisis emocional de narrativa en ingles. No es un modelo generativo ni un LLM: es un clasificador compacto que puede ejecutarse en CPU o en GPU de gama baja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-base) con cabeza de clasificacion multi-etiqueta |
+| Arquitectura | DeBERTa-v3 (transformer encoder), clasificacion multi-etiqueta |
 | Parametros totales | 184.427.527 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada; el ejemplo de uso trunca a 256 tokens |
-| Tipos de cuantizacion | Pesos publicados en float16; no se documentan otras cuantizaciones |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (maximo de DeBERTa-v3); el ejemplo de uso trunca a 256 |
+| Tipos de cuantizacion | pesos en float16; cuantizacion posterior no documentada (no disponible) |
 | Idiomas soportados | en (ingles) |
 | Licencia | CC BY 4.0 |
 | Formato de pesos | safetensors |
 | Etiquetas | anger, disgust, fear, joy, sadness, surprise, none |
-| Umbrales por clase | anger 0.10, disgust 0.50, fear 0.45, joy 0.60, sadness 0.50, surprise 0.35, none 0.20 |
-| Macro-F1 de validacion | 0.401 |
-| Tamano del repositorio | 0.4 GB |
-| Libreria | transformers |
+| Umbrales por clase | anger 0,10; disgust 0,50; fear 0,45; joy 0,60; sadness 0,50; surprise 0,35; none 0,20 |
+| Metrica de validacion | macro-F1 0,401 |
+| Modelo base | microsoft/deberta-v3-base |
+| Tamano del repo | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de `microsoft/deberta-v3-base`, un encoder transformer con atencion desacoplada y embeddings de posicion relativos, sobre el que se anade una cabeza de clasificacion lineal con siete salidas. La funcion de activacion aplicada a los logits es una sigmoide independiente por clase, lo que convierte el problema en clasificacion multi-etiqueta: un mismo texto puede activar varias emociones simultaneamente. La inferencia aplica los umbrales sintonizados por clase almacenados en `card.json`; si ninguna probabilidad alcanza su umbral, se devuelve la clase mas probable.
+El modelo es un ajuste fino de microsoft/deberta-v3-base, un transformer encoder con atencion desacoplada y embeddings de posicion relativos. La cabeza de clasificacion se entrena con activacion sigmoide por etiqueta, lo que permite prediccion multi-etiqueta (varias emociones simultaneas por texto). Los pesos se publican en float16 y la configuracion de etiquetas y umbrales se distribuye en card.json.
 
-El entrenamiento se realizo con semilla 13 sobre el corpus EmoTales (writer), descrito en Francisco et al. (2012), una coleccion de cuentos populares con anotaciones emocionales. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no procede en un clasificador de este tipo). Tampoco se documenta ninguna innovacion arquitectonica adicional mas alla del esquema de umbrales calibrados por clase, que constituye la aportacion practica principal del ajuste.
+El entrenamiento se realizo sobre el split writer del corpus EmoTales (semilla 13), un conjunto de cuentos populares con anotaciones emocionales. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no procede en un clasificador). Tampoco se documentan innovaciones tecnicas adicionales mas alla del ajuste de umbrales por clase, que es el principal mecanismo de calibracion del modelo.
 
 ## Capacidades
 
-- Clasificacion multi-etiqueta de emociones en textos en ingles con siete categorias: anger, disgust, fear, joy, sadness, surprise y none.
-- Asignacion de probabilidades independientes por emocion mediante sigmoide, permitiendo deteccion simultanea de emociones coexistentes.
-- Decision por umbrales calibrados por clase, ajustables segun el compromiso precision/exhaustividad deseado.
-- Fallback a la clase mas probable cuando ninguna supera su umbral, garantizando siempre una etiqueta de salida.
-- Procesamiento por lotes con truncado configurable (el ejemplo oficial usa `max_length=256`).
-- Compatibilidad con text-embeddings-inference y endpoints compatibles segun los tags del repositorio.
-- No soporta generacion de texto, tool calling, razonamiento multi-paso, vision ni audio: es exclusivamente un clasificador.
+- Clasificacion multi-etiqueta de emociones en textos en ingles, con una probabilidad independiente por cada una de las siete categorias.
+- Aplicacion de umbrales calibrados por clase para decidir que emociones se activan, con fallback a la etiqueta mas probable si ninguna supera su umbral.
+- Analisis emocional de narrativa y textos cortos (cuentos, relatos, fragmentos literarios).
+- Procesamiento por lotes (batching) con padding y truncamiento.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Analisis emocional de narrativa y literatura: el modelo esta entrenado sobre cuentos populares, por lo que es adecuado para anotar corpus narrativos y estudiar la evolucion emocional de personajes a lo largo de un relato.
-- Anotacion asistida de datasets: puede pre-etiquetar grandes volumenes de texto en ingles para su posterior revision humana, reduciendo el coste de construccion de corpus emocionales.
-- Moderacion de contenido con matiz emocional: la deteccion de anger o disgust con umbrales bajos (0.10 y 0.50) permite marcar mensajes potencialmente hostiles para revision, aunque su dominio de entrenamiento limita la fiabilidad fuera de narrativa.
-- Investigacion en psicologia y humanidades digitales: cuantificacion de la distribucion emocional en colecciones de textos, con la ventaja de que el esquema multi-etiqueta captura emociones mixtas.
-- Enriquecimiento de metadatos editoriales: clasificacion de relatos y ficciones por tono emocional para sistemas de recomendacion o catalogacion.
-- Componente en pipelines de analisis de sentimiento mas amplios: como senal auxiliar junto a clasificadores de polaridad, aprovechando su bajo coste computacional (184 M de parametros) para procesar lotes grandes en CPU o GPU modesta.
+- Analisis de sentimiento emocional en narrativa: dado un fragmento de cuento o relato, el modelo devuelve el conjunto de emociones presentes, util para estudios literarios o catalogacion de corpus.
+- Moderacion y triaje de contenido: deteccion de emociones negativas (anger, fear, disgust) en comentarios o mensajes para priorizar revision humana, aprovechando los umbrales bajos de anger (0,10).
+- Investigacion en psicologia y linguistica computacional: anotacion automatica de emociones en corpus en ingles con una metrica de referencia publicada (macro-F1 0,401) para comparar con anotacion manual.
+- Enriquecimiento de metadatos editoriales: etiquetado emocional de cuentos y textos infantiles para sistemas de recomendacion o busqueda por tono emocional.
+- Analisis de opinion en redes sociales: procesamiento por lotes de textos cortos en ingles para medir la distribucion de emociones a lo largo del tiempo.
+- Preprocesado en pipelines de NLP: como componente previo a tareas de resumen o generacion, aportando una senal emocional por documento.
+- Evaluacion docente o clinica supervisada: apoyo a la revision de textos con senal emocional, siempre con validacion humana dado el macro-F1 moderado.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Macro-F1 de validacion | 0.401 |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Macro-F1 (validacion) | 0,401 | EmoTales (writer), semilla 13 |
 
 No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, dado que se trata de un clasificador y no de un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0.4 GB en float16 para los pesos; con activaciones y lotes pequenos, menos de 1 GB en total.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en T4, L4, RTX 3060, RTX 4090, A100 o H100, aunque el modelo es tan pequeno que la GPU no es imprescindible.
-- Cabe holgadamente en GPU de consumo e incluso en CPU para inferencia por lotes con latencias aceptables.
-- Opciones de despliegue: transformers (referencia oficial), text-embeddings-inference y endpoints compatibles segun los tags; tambien es viable exportarlo a ONNX para inferencia optimizada.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en GPU y moderado en CPU.
+- VRAM estimada para inferencia: en torno a 0,4-0,8 GB con pesos en float16; aproximadamente 0,8-1,5 GB en float32.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en T4, RTX 3060, RTX 4090, A100 o H100, aunque el modelo es muy pequeno para estas ultimas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para cargas moderadas.
+- Opciones de despliegue: transformers (AutoModelForSequenceClassification), Text Embeddings Inference (tag text-embeddings-inference), endpoints compatibles; no se documenta soporte GGUF ni Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano, el procesamiento por lotes en GPU deberia alcanzar cientos de textos por segundo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-emotales-writer | 184 M | no disponible | Clasificacion multi-etiqueta de emociones (en) | CC BY 4.0 | Hugging Face |
-| bamnlp/emotionhub-deberta-v3-base (variantes del mismo hub) | ~184 M | no disponible | Clasificacion de emociones (en) | no disponible | Hugging Face |
-| microsoft/deberta-v3-base (modelo base) | ~184 M | 512 tokens (tipico en DeBERTa-v3) | Encoder generico, requiere ajuste | MIT | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base-emotales-writer | 184.427.527 | 512 tokens | Clasificacion multi-etiqueta de emociones (en) | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | 184.427.527 | 512 tokens | Modelo base encoder, sin cabeza de emociones | MIT | Hugging Face |
+| Alternativas especializadas en emociones en ingles | no disponible | no disponible | Clasificacion de emociones | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. La comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado sobre cuentos populares (EmoTales), por lo que su rendimiento puede degradarse en generos como texto tecnico, conversacional o redes sociales.
-- Macro-F1 de validacion de 0.401, moderado; no debe usarse como unico criterio en decisiones sensibles sin supervision humana.
-- Solo ingles: no soporta otros idiomas.
-- Riesgo de falsos positivos y negativos derivado de los umbrales calibrados; el umbral bajo de anger (0.10) puede disparar detecciones en textos no hostiles.
-- Riesgo de sesgo heredado del corpus de cuentos populares, que puede reflejar estereotipos culturales o de genero presentes en la narrativa tradicional.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; ademas, la model card solicita citar los papers de los corpus de entrenamiento.
-- No es un modelo generativo: no debe emplearse para tareas de generacion, razonamiento o dialogo.
-- La longitud maxima de contexto no esta documentada; el ejemplo oficial trunca a 256 tokens, por lo que textos mas largos pierden informacion.
+- Macro-F1 de validacion de 0,401: el rendimiento es moderado y puede no ser suficiente para produccion sin validacion adicional en el dominio objetivo.
+- Entrenado exclusivamente sobre EmoTales (writer), un corpus de cuentos populares; el dominio de aplicacion es estrecho y puede degradarse en otros generos o registros.
+- Solo soporta ingles; no hay capacidades multilingues.
+- Los umbrales estan calibrados para este corpus; en otros dominios puede requerir recalibracion.
+- Riesgo de falsos positivos y negativos derivado de la formulacion multi-etiqueta y de umbrales bajos como anger (0,10).
+- Licencia CC BY 4.0: permite uso comercial con atribucion; es necesario citar los papers de los corpus de entrenamiento segun indica la model card.
+- No es un modelo generativo: no debe usarse para generar texto, razonar ni invocar herramientas.
+- No se documentan sesgos especificos, pero al entrenarse sobre cuentos populares puede heredar sesgos culturales y de genero del corpus.
+- El modelo fue creado y actualizado en fechas de 2026 segun los metadatos; verificar la version antes de integrarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-emotales-writer
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Sitio del proyecto: https://www.emotionanalysis.de/
-- Paper del corpus EmoTales: Francisco, V., Hervas, R., Peinado, F., Gervas, P. (2012). EmoTales: Creating a Corpus of Folk Tales with Emotional Annotations. Language Resources and Evaluation 46(3).
+- Portal EmotionHub / emotionanalysis.de: https://www.emotionanalysis.de/
+- Dataset EmoTales (writer): https://www.emotionanalysis.de/datasets/#emotales@writer
+- Paper del corpus EmoTales: https://doi.org/10.1007/s10579-011-9140-5

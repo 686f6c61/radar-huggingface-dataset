@@ -2,100 +2,103 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF es una cuantización móvil del modelo base openbmb/MiniCPM5-15B-A2.5B, un transformer de tipo mezcla de expertos (MoE) con 15.002.556.640 parámetros totales y aproximadamente 2.500 millones de parámetros activos por token. La ficha corresponde a la variante publicada por el usuario RTorney bajo el identificador `RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF`, orientada a ejecución en dispositivos ARM64 con Android mediante el motor de inferencia Tarkh `v1.2.0` (`quanta_core`).
+MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF es una cuantización móvil del modelo base openbmb/MiniCPM5-15B-A2.5B, un transformer de tipo mezcla de expertos (MoE) con 15.002.556.640 parámetros totales y aproximadamente 2.500 millones de parámetros activos por token, según indica el nombre del modelo. El autor de esta distribución es RTorney (Ruben Torney), que publica una familia de cuantizaciones optimizadas para dispositivos Android de gama alta bajo la marca Tarkh, orientadas a ejecutarse íntegramente en un Samsung Galaxy S24 Ultra con 12 GB de RAM.
 
-El modelo resuelve el problema de desplegar un MoE de 15B en hardware móvil de gama alta sin poda de expertos: mantiene los 160 expertos íntegros (0 % pruning) y comprime los pesos a un formato GGUF híbrido Q4/Q2 con cuantización simétrica de expansión para las capas de expertos. El resultado declarado es un fichero de 5,10 GiB que se ejecuta en un Samsung Galaxy S24 Ultra de 12 GB de RAM a 27,5–29,5 tok/s en decodificación con contexto de 4K y 23,9 tok/s con 32K.
+El problema que resuelve esta ficha es el despliegue local de un modelo MoE de 15B en hardware móvil con memoria unificada limitada. Para ello, el autor aplica una estrategia de cuantización con cero poda de expertos (160 de 160 expertos conservados), bloques híbridos de mayor precisión en 8 capas críticas y atención dispersa MSA-2 con KV de tipo K8V4, además de un bloqueo de RAM no intercambiable mediante Vulkan KGSL. El resultado declarado es un consumo de 5,74 GiB de RAM activa y 15,69 tok/s a 16K de contexto en el dispositivo de referencia.
 
-La relevancia actual reside en que demuestra la viabilidad de inferencia MoE de gran tamaño en un teléfono con memoria unificada, sin swap y con `majflt = 0`, un escenario tradicionalmente reservado a GPUs de escritorio o servidores. La licencia es Apache 2.0, lo que facilita su uso comercial y su integración en aplicaciones distribuidas.
+Es relevante ahora porque demuestra que un MoE de 15B puede operar con calidad "viva" razonable en un teléfono de 12 GB sin swap, algo que hasta hace poco requería servidores o GPUs de escritorio. La licencia es Apache 2.0 y los pesos se distribuyen en formato GGUF, con un compañero opcional en safetensors para precarga de expertos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 160 expertos, top-K = 16 activos por token |
-| Parámetros totales | 15.002.556.640 |
-| Parámetros activos | ~2.500 millones (A2.5B) |
-| Longitud de contexto | 32.768 tokens (soportado por el runtime; probado hasta 32K) |
-| Tipos de cuantización | GGUF híbrido Q4Core + Q2SymExp (Q2_0_SYM en expertos), sin poda |
-| Idiomas soportados | no disponible (la model card no detalla el conjunto de idiomas) |
+| Arquitectura | Transformer MoE (mezcla de expertos), 160 expertos, sin poda (160/160) |
+| Parametros totales | 15.002.556.640 (15,0B) |
+| Parametros activos | ~2,5B (indicado en el nombre del modelo) |
+| Longitud de contexto | Hasta 32K verificado en el dispositivo de referencia (16K y 32K en benchmarks) |
+| Tipos de cuantizacion | GGUF con bloques híbridos (Hybrid8L y Hybrid4L), Q4Core, Q2SymExp, PerBlockPV, KV K8V4; safetensors para prefetch de 2 capas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero único de 5,10 GiB) |
+| Formato de pesos | GGUF (principal); safetensors (compañero de precarga) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 160 expertos y 16 activos por token (K=16/160), lo que explica su ratio de activación cercano al 10 % y su perfil de cómputo relativamente bajo frente a un denso de 15B. La variante publicada por RTorney no modifica la topología: mantiene los 160 expertos (0 % pruning) y aplica una cuantización híbrida en la que las capas denominadas "Core" se cuantizan a Q4 y los expertos a Q2 simétrico con expansión (`Q2SymExp`). El fichero incluye además un `lm_head` "Hot-32K" y un esquema de reserva de RAM (`--ram-reserve-mib 5400`) con caché LRU al 100 % y 4.320/4.480 slots.
+El modelo base es un transformer de mezcla de expertos con 160 expertos y aproximadamente 2,5B de parámetros activos sobre 15B totales. La model card de esta distribución no detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO; esa información correspondería al modelo base openbmb/MiniCPM5-15B-A2.5B y no se incluye aquí.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base pasó por RLHF o DPO; la model card de esta variante no los detalla. La innovación técnica destacable es el motor Tarkh `v1.2.0`, que implementa decodificación especulativa opcional (`--dspark`) y verificación `B=4`, aunque el autor recomienda desactivarla en móvil porque la verificación especulativa expande a ~55 expertos únicos (3,4× lecturas MoE) y reduce la velocidad de 29,5 a 14,9–17,5 tok/s. Por defecto se ejecuta `B=1` puro con T-MAC `Q2_0_SYM`.
+La innovación técnica de esta distribución es la capa de cuantización y ejecución. El autor conserva los 160 expertos sin poda y aplica bloques híbridos de mayor precisión en 8 capas críticas (Hybrid8L) o 4 capas (Hybrid4L), con PerBlockPV y un esquema Q2SymExp para los expertos menos sensibles. Sobre la inferencia, incorpora atención dispersa MSA-2 (y QSA en el material gráfico), KV de tipo K8V4, un bloqueo de RAM no intercambiable vía Vulkan KGSL (--vk-lock) y un prefetcher de expertos de 2 capas (Prefetch2L-ML8) distribuido como safetensors auxiliar de 32,5 MiB. El autor declara una reducción de KLD ciega del 31,0% (0,2332) frente a la versión v1.2.0 y una mejora de calidad en 5 prompts de 8,1 a 8,8 sobre 10.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de contexto largo (hasta 32K tokens en el runtime probado).
-- Razonamiento y matemáticas: en la evaluación de 5 prompts del autor obtiene 8,5/10 en matemáticas.
-- Generación y depuración de código: 9,5/10 en depuración de C++ según la misma evaluación.
-- Soporte multilingüe parcial: 8,0/10 en francés en la evaluación del autor; el conjunto completo de idiomas no está documentado.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags), lo que permite exponerlo como servidor HTTP local.
-- Ejecución en dispositivos ARM64/Android mediante el motor Tarkh, con modo servidor (`--server`) y CLI.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generación de texto conversacional multi-turno, con etiquetas think para razonamiento explícito según el ecosistema MiniCPM.
+- Razonamiento y matemáticas: el autor posiciona la variante Hybrid8L como la mejor en coding, math y calidad a 32K dentro de su lineup móvil.
+- Generación y depuración de código: la variante Hybrid4L reporta 9,5/10 en depuración de C++ en la evaluación de 5 prompts del autor.
+- Soporte de contexto largo verificado hasta 32K tokens en el dispositivo de referencia, con decodificación sostenida de 12,84 tok/s.
+- Integración con herramientas de desarrollo mediante servidor compatible con endpoints: el autor indica conexión con OpenCode, VS Code y Claude Code sobre USB-C o Bluetooth.
+- Ejecución local en Android ARM64 con doble ISA (i8mm y dotprod), sin permisos especiales y con importación por carpeta cero-copia.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en el propio teléfono: el modelo puede generar y depurar C++ con una calidad declarada de 9,5/10 en la evaluación del autor, lo que lo hace adecuado para revisiones rápidas y corrección de errores sin conexión a la nube.
-- Chat conversacional offline en Android: con 32K de contexto y 23,9 tok/s en decodificación a esa longitud, permite mantener conversaciones largas con historial completo en un Galaxy S24 Ultra sin swap.
-- Servidor HTTP local para integración en apps: el runtime expone `--server --host 127.0.0.1 --port 8080`, de modo que una aplicación Android puede consumir el modelo mediante API compatible con endpoints.
-- Asistencia matemática y resolución de problemas paso a paso: el 8,5/10 en matemáticas de la evaluación del autor lo sitúa como herramienta viable para cálculos y explicaciones en movilidad.
-- Traducción y asistencia en francés: el 8,0/10 en francés sugiere utilidad para tareas de traducción y redacción en ese idioma, aunque el soporte multilingüe completo no está documentado.
-- Prototipado e investigación en inferencia MoE móvil: al mantener los 160 expertos sin poda, sirve como banco de pruebas para estudiar el equilibrio entre cuantización Q2/Q4, latencia y calidad en hardware ARM.
-- Demostraciones y entornos sin conectividad: al caber en 5,10 GiB y ejecutarse con `majflt = 0`, es apto para escenarios de campo, aviación o zonas sin red donde no se puede depender de APIs externas.
+- Asistente de código en movilidad: el modelo se conecta como servidor local (quanta_core) a VS Code u OpenCode por USB-C o Bluetooth, permitiendo autocompletado y depuración sin enviar código a la nube, gracias a sus 32K de contexto y a la variante Hybrid8L optimizada para coding.
+- Depuración de C++ sobre el terreno: la variante Hybrid4L reporta 9,5/10 en depuración de C++, adecuada para revisar errores de compilación o trazas en un portátil o teléfono sin conexión.
+- Chat privado en dispositivo: conversaciones multi-turno con contexto largo (hasta 32K) ejecutadas íntegramente en un Galaxy S24 Ultra, sin salida de datos a servidores externos.
+- Servidor de inferencia portátil para Raspberry Pi 5 o escritorio: el autor documenta continuidad con Tarkh Desktop y Raspberry Pi 5, útil para demos o entornos de desarrollo sin GPU dedicada.
+- Razonamiento matemático asistido en campo: resolución de problemas paso a paso con etiquetas think, aprovechando el modo de razonamiento del modelo base para tareas de análisis.
+- Prototipado de agentes multi-paso: al exponer una API compatible con endpoints, se puede integrar en pipelines de agentes que encadenen llamadas a herramientas desde un cliente móvil.
+- Evaluación de cuantizaciones en hardware real: investigadores pueden comparar Hybrid8L frente a Hybrid4L en KLD y tok/s sobre el mismo dispositivo, usando los datos publicados como referencia.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los benchmarks en vivo publicados por el autor en un Galaxy S24 Ultra (12 GB RAM) con Tarkh `v1.2.0`:
+Datos declarados por el autor en un Samsung Galaxy S24 Ultra con 12 GB de RAM:
 
-| Métrica | Valor |
-|---|---|
-| Tamaño del fichero / RAM activa | 5,10 GiB |
-| Poda de expertos | 0 % (160/160) |
-| Decodificación 4K (B=1) | 27,5–29,5 tok/s |
-| Decodificación 16K | 25,5 tok/s |
-| Decodificación 32K | 23,9 tok/s |
-| Prefill pp128 / pp256 / pp512 | 24,3 / 26,1 / 24,0 tok/s |
-| HTTP en vivo (`--no-spec`) | 17,2–20,2 tok/s |
-| Calidad en 5 prompts | 8,1/10 (C++ Debug 9,5/10, Math 8,5/10, FR 8,0/10) |
+| Variante | RAM activa | Poda | KLD ciega | Decode corto (B=1) | Decode 16K / 32K | Calidad 5 prompts |
+|---|---|---:|---:|---:|---:|---:|
+| Hybrid8L-1KChat-v13PV | 5,74 GiB (5,88 GiB con --vk-lock) | 0% (160E) | 0,2332 (-31,0%) | 24,13 tok/s | 15,69 / 12,84 tok/s | 8,8 / 10 |
+| Hybrid4L-Q4Core-Q2SymExp-PV | 5,10 GiB | 0% (160E) | 0,3380 | 27,5–29,5 tok/s | 25,5 / 23,9 tok/s | 8,1 / 10 (C++ Debug 9,5/10) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son mediciones del autor sobre el dispositivo de referencia y no comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 5,10 GiB de pesos más reserva de runtime; el autor configura `--ram-reserve-mib 5400` y 4.320/4.480 slots en un dispositivo de 12 GB.
-- GPU recomendadas: no aplica para la variante móvil; el runtime objetivo es ARM64/Android. Para el modelo base en formato completo se requeriría hardware de mayor capacidad, no documentado aquí.
-- Cabe en GPU de consumo: la variante GGUF de 5,10 GiB podría cargarse en GPUs con 8 GB o más si el runtime lo soportara, aunque la model card solo valida ejecución en ARM64.
-- Opciones de despliegue: Tarkh `v1.2.0` (`quanta_core`) en modo app y CLI con `--server`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 27,5–29,5 tok/s en 4K, 25,5 tok/s en 16K, 23,9 tok/s en 32K; prefill de 24,0–26,1 tok/s; HTTP en vivo 17,2–20,2 tok/s, todo medido en Galaxy S24 Ultra con `majflt = 0` y sin swap.
+- VRAM/RAM estimada: 5,10 GiB (Hybrid4L) a 5,74 GiB (Hybrid8L) de RAM activa; 5,88 GiB con el bloqueo --vk-lock.
+- Dispositivo de referencia: Samsung Galaxy S24 Ultra con 12 GB de RAM, ejecución 100% bloqueada sin swap (0,0 MiB).
+- GPU recomendadas: no se especifican GPU de escritorio; el autor documenta Vulkan KGSL en Android y continuidad con Raspberry Pi 5 y Tarkh Desktop.
+- Cabe en GPU de consumo: no confirmado en la información; el foco es memoria unificada móvil ARM64 con doble ISA (i8mm y dotprod).
+- Opciones de despliegue: app Tarkh v1.3.1 para Android (APK de 19,7 MB), CLI quanta_core con modo servidor compatible con endpoints, y prefetcher opcional en safetensors.
+- Latencia y throughput: 24,13 tok/s en decode corto, 15,69 tok/s a 16K y 12,84 tok/s a 32K para Hybrid8L; 27,5–29,5 tok/s en corto y 25,5/23,9 tok/s a 16K/32K para Hybrid4L.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF (esta ficha) | 15,0B / ~2,5B | 32K | Apache 2.0 | GGUF en HF, runtime Tarkh |
-| openbmb/MiniCPM5-15B-A2.5B (base) | 15,0B / ~2,5B | no disponible | Apache 2.0 | Pesos originales en HF |
-| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B-Tarkh-Mobile (este) | 15,0B totales / ~2,5B activos | 32K verificado | 24,13 tok/s corto; 15,69/12,84 tok/s a 16K/32K | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B-Tarkh-Mobile (mismo autor) | 35B totales / ~3B activos | No disponible | No disponible | No disponible | GGUF en Hugging Face |
+| Inkling-2-Mini-Tarkh-Mobile (128K) | No disponible | 128K | No disponible | No disponible | GGUF en Hugging Face |
+| openbmb/MiniCPM5-15B-A2.5B (base) | 15,0B totales / ~2,5B activos | No disponible | No disponible | Apache 2.0 | Pesos originales |
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada, por lo que la comparación se limita a parámetros, contexto y licencia.
+La comparativa con modelos de otros autores no está disponible en la información proporcionada; las alternativas listadas son del mismo autor y familia Tarkh.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser una cuantización del modelo base, hereda los sesgos de este, que no se detallan.
-- Riesgo de alucinación: no cuantificado en la información disponible; la evaluación de calidad se limita a 5 prompts del autor, una muestra muy reducida.
-- La cuantización Q2 en expertos puede degradar la calidad frente al modelo base en tareas de razonamiento complejo; no se aportan comparativas con el original.
-- El soporte de idiomas no está documentado; solo se valida francés en la evaluación del autor.
-- La licencia Apache 2.0 permite uso comercial, pero el runtime Tarkh y sus dependencias tienen su propia licencia en el repositorio de GitHub, que debe verificarse por separado.
-- El rendimiento medido corresponde a un único dispositivo (Galaxy S24 Ultra, 12 GB); en móviles con menos RAM o menor ancho de banda el throughput puede caer drásticamente.
-- La decodificación especulativa (`--dspark`) reduce la velocidad en este modelo por la expansión de expertos; no debe activarse en producción móvil sin validación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación independiente por parte de la comunidad.
+- Las cifras de rendimiento y calidad (KLD, tok/s, 8,8/10) son mediciones del autor en un dispositivo concreto y no han sido replicadas de forma independiente.
+- La evaluación de calidad se basa en 5 prompts, una muestra muy reducida que no permite extrapolar a producción general.
+- Los benchmarks estándar (MMLU, HumanEval, GSM8K) no están publicados en esta distribución.
+- Los idiomas soportados no están documentados; el comportamiento multilingüe es incierto.
+- La cuantización agresiva (Q2SymExp en expertos, bloques híbridos) puede degradar tareas sensibles fuera de coding y matemáticas.
+- El despliegue está atado al runtime Tarkh (quanta_core) y a la app v1.3.1; la portabilidad a otros motores GGUF (llama.cpp, Ollama, vLLM) no está confirmada.
+- Riesgo de alucinación inherente a modelos de este tamaño y a la cuantización; no se documentan mitigaciones específicas.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base openbmb/MiniCPM5-15B-A2.5B antes de uso comercial.
+- El bloqueo --vk-lock requiere reserva manual de RAM (5.880 MiB en el ejemplo) y puede fallar en dispositivos con menos de 12 GB.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Repositorio del runtime Tarkh: https://github.com/RubenTorney/tarkh
+- GitHub del runtime Tarkh: https://github.com/RubenTorney/tarkh
+- Releases (APK v1.3.1): https://github.com/RubenTorney/tarkh/releases/latest
+- Guía de la app: https://github.com/RubenTorney/tarkh/blob/main/docs/APP-GUIDE.md
+- Servidor de cómputo USB-C y Bluetooth: https://github.com/RubenTorney/tarkh/blob/main/docs/USB-COMPUTE-SERVER.md
 - Perfil del autor: https://huggingface.co/RTorney
+- Web del autor: https://rubentorney.com
+- Modelo hermano Qwen4-35B-A3B-Tarkh-Mobile: https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-Mobile-GGUF
+- Modelo hermano Inkling-2-Mini-Tarkh-Mobile: https://huggingface.co/RTorney/Inkling-2-Mini-Tarkh-Mobile

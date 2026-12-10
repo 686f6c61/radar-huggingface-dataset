@@ -70,31 +70,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "RicardoEstep/RPBizkit-v8-12B · Hugging Face",
-      "url": "https://huggingface.co/RicardoEstep/RPBizkit-v8-12B",
-      "snippet": "RicardoEstep / RPBizkit-v8-12B Like 1 Text Generation Transformers Safetensors mistral mergekit Merge Not-For-All-Audiences text-generation-inference arxiv:2403.19522 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "RicardoEstep (Ricardo_estep) - Hugging Face",
-      "url": "https://huggingface.co/RicardoEstep/models",
-      "snippet": "updated a collection 3 months ago liked a model 4 months ago"
-    },
-    {
-      "title": "Run RPBizkit-v7-12B API (Easy Deployment & Flat-Rate Pricing)",
-      "url": "https://featherless.ai/models/RicardoEstep/RPBizkit-v7-12B",
-      "snippet": "RicardoEstep/RPBizkit-v7-12B is a 12.2 billion parameter experimental language model built upon the Mistral Nemo architecture. It leverages a sophisticated five-part \"Model Stock\" merging process, utilizing Mergekit to combine and filter various base models."
-    },
-    {
-      "title": "RicardoEstep/RPBizkit-12B - Fast, Reliable, and Scalable Inference on ...",
-      "url": "https://friendli.ai/models/RicardoEstep/RPBizkit-12B",
-      "snippet": "Run this model inference on single tenant GPU with unmatched speed and reliability at scale."
-    },
-    {
-      "title": "Run RPBizkitRemiX-v1-12B API (Easy Deployment & Flat-Rate Pricing)",
-      "url": "https://featherless.ai/models/RicardoEstep/RPBizkitRemiX-v1-12B",
-      "snippet": "RicardoEstep/RPBizkitRemiX-v1-12B is an experimental 12 billion parameter language model developed by RicardoEstep. It was created by merging multiple prior models from RicardoEstep&#x27;s collection, specifically using the \"Model Stock\" merge method and Mergekit, with RicardoEstep/RPBizkit-v6-12B serving as the base model."
-    }
-  ]
+  "sources": []
 }

@@ -2,77 +2,91 @@
 
 ## Resumen
 
-Qwen3.8-27B-BaseQuant-V1-Ninfer-V3 es un checkpoint publicado por el usuario funnygeeker en Hugging Face bajo licencia Apache 2.0. Por la nomenclatura del identificador, se trata de una variante cuantizada base de un supuesto modelo Qwen de 27B de parámetros, con el sufijo "Ninfer" y "V3" que sugiere una versión de inferencia optimizada o un formato de pesos específico para despliegue. El repositorio se creó el 2 de noviembre de 2026 y no cuenta con descargas ni "likes" en el momento de la consulta.
+Qwen3.8-27B-BaseQuant-V1-Ninfer-V3 es un artefacto de inferencia derivado de Qwen/Qwen3.8-27B, el modelo multimodal de 27.000 millones de parametros de la familia Qwen. El autor de la conversion, funnygeeker, ha trasladado el build cuantizado "Medium" publicado por basecompute (Qwen3.8-27B-BaseQuant-V1) al formato de contenedor propietario Ninfer v3 (`.ninfer`), sin recuantizar los pesos: se conserva la cuantizacion del repositorio de origen.
 
-La model card asociada está prácticamente vacía: únicamente declara la licencia Apache 2.0 y no incluye información sobre arquitectura, datos de entrenamiento, capacidades, idiomas ni benchmarks. No se dispone de pipeline declarado, ni de idiomas soportados, ni de documentación técnica adicional en el repositorio.
+El artefacto pesa 15,56 GiB (16.703.057.664 bytes) y esta pensado exclusivamente para el runtime Ninfer, no para Transformers, llama.cpp ni vLLM. Hereda del modelo base la plantilla de chat de Qwen3.8, los controles de razonamiento (etiquetas think), el codificador visual y la cabeza MTP (multi-token prediction). Es, por tanto, una distribucion de conveniencia para usuarios de Ninfer que quieren un build Q4-tier de Qwen3.8-27B con vision y modo de razonamiento.
 
-Dado que no existe información verificable sobre el modelo más allá del identificador y la licencia, esta ficha se limita a documentar lo que se puede confirmar y marca explícitamente como "no disponible" todo aquello que no aparece en la información proporcionada. Cualquier uso en producción requeriría validación empírica directa del checkpoint.
+Su relevancia es acotada: no es un modelo nuevo ni un checkpoint estandar, sino un empaquetado alternativo. Resulta util unicamente si el pipeline ya esta montado sobre Ninfer; en cualquier otro stack (vLLM, TGI, llama.cpp, Ollama) es inutilizable. La licencia Apache-2.0 se mantiene desde el modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27B (según el identificador del repositorio; no confirmado en la model card) |
+| Arquitectura | Transformer multimodal (hereda la de Qwen3.8-27B; detalles no disponibles) |
+| Parametros totales | 27.000 millones (segun el nombre del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el sufijo "BaseQuant" sugiere cuantización, pero no se especifica el esquema) |
+| Tipos de cuantizacion | Build "Medium" del upstream BaseQuant V1, equiparable en tamano a `UD-Q4_K_M`; pesos no recuantizados en esta conversion |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el sufijo "Ninfer" podría indicar un formato propietario o de inferencia, sin confirmar) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Contenedor Ninfer v3 (`.ninfer`); no es safetensors, ni GGUF, ni checkpoint Transformers |
 
 ## Arquitectura y entrenamiento
 
-No hay información disponible sobre la arquitectura del modelo. El identificador sugiere una base Qwen de 27B de parámetros, pero la model card no confirma familia, tipo de transformer, uso de MoE, ni detalles de atención. Tampoco se documenta el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La arquitectura subyacente corresponde a Qwen3.8-27B, un modelo multimodal de tipo image-text-to-text con codificador visual, plantilla de chat propia y cabeza MTP para prediccion multi-token. La model card del artefacto no detalla la composicion interna (atencion, capas, dimension oculta) ni el proceso de entrenamiento del modelo original: no se indica numero de tokens, mezcla del dataset ni si hubo RLHF o DPO. Tampoco se documenta ninguna innovacion de decodificacion mas alla de la mencion a la cabeza MTP.
 
-El sufijo "BaseQuant" apunta a que se trata de un checkpoint cuantizado derivado de un modelo base, y "Ninfer-V3" podría referirse a una tercera versión de un pipeline de inferencia o a un formato de pesos concreto. Ninguno de estos extremos está confirmado en la documentación disponible, por lo que deben tratarse como hipótesis a validar inspeccionando los archivos del repositorio.
+El proceso que si esta documentado es la cadena de cuantizacion. basecompute publico cinco builds (XS, Small, Medium, Large, XL) en GGUF y en formato baseRT, con evaluacion de divergencia KL frente a BF16 y frente a los cuantos dinamicos de unsloth. funnygeeker tomo el build Medium y lo reempaqueto en el contenedor Ninfer v3, preservando la plantilla de chat, los controles de razonamiento, el codificador visual y la cabeza MTP. No se realizo ninguna medicion nueva en este repositorio.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- No se confirma soporte de generación de texto, razonamiento, código, matemáticas o visión.
-- No se confirma soporte de tool calling o function calling.
-- No se confirma soporte de agentes o razonamiento multi-paso.
-- No se confirman capacidades multilingües.
-- No se confirman modos especiales (thinking mode, visión, audio).
+- Generacion de texto conversacional multi-turno, con plantilla de chat de Qwen3.8.
+- Razonamiento con modo thinking controlable (etiquetas think), heredado del modelo base.
+- Entrada de imagen y texto (pipeline image-text-to-text) mediante el codificador visual conservado.
+- Prediccion multi-token a traves de la cabeza MTP.
+- Capacidades multilingues: no documentadas en esta ficha; dependen del modelo base.
+- Tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado de forma explicita; el autor observa que el build Q5 tiende a omitir la autoverificacion, lo que sugiere que el modelo base si puede ejecutar rondas de comprobacion cuando se le induce.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluación comparativa de checkpoints cuantizados: el modelo podría emplearse para medir la degradación de calidad frente al modelo base original, siempre que se valide primero su funcionamiento real.
-- Pruebas de integración en pipelines de inferencia: dado el sufijo "Ninfer", podría servir para validar herramientas de despliegue específicas, previa inspección de los archivos del repositorio.
-- Experimentación académica con modelos de 27B cuantizados: útil para estudiar el equilibrio entre tamaño, cuantización y calidad en entornos con recursos limitados, tras verificar la integridad del checkpoint.
-- Benchmarking interno de latencia y throughput: si el checkpoint carga correctamente, puede medirse su rendimiento en GPUs de gama alta frente a alternativas de tamaño similar.
-- Reproducción de resultados de terceros: al ser un repositorio público con licencia Apache 2.0, permite auditar y reproducir experimentos de la comunidad, siempre con validación previa.
-- Fine-tuning sobre la base cuantizada: solo si el formato de pesos lo permite; requiere inspección técnica previa del repositorio.
-
-En todos los casos, la ausencia de documentación obliga a validar el checkpoint antes de cualquier uso real.
+- Despliegue local sobre runtime Ninfer: el caso de uso natural del artefacto es servir Qwen3.8-27B en una maquina propia con el runtime Ninfer, aprovechando el contenedor de 15,56 GiB para encajar en GPUs de gama alta de consumo.
+- Asistente multimodal de escritorio: al conservar el codificador visual, permite consultas sobre imagenes (capturas, diagramas, documentos escaneados) combinadas con texto, sin salir de un entorno local.
+- Razonamiento asistido con modo thinking: tareas de analisis o resolucion de problemas donde interesa que el modelo emita su cadena de razonamiento antes de la respuesta final, activable mediante los controles heredados.
+- Prototipado de pipelines de vision-lenguaje: util para validar una aplicacion image-text-to-text antes de invertir en infraestructura con modelos mayores, dado el reducido peso del contenedor.
+- Evaluacion comparativa de cuantizaciones: el autor aporta observaciones sobre Q4, Q5 y Q6 dentro del ecosistema Ninfer, lo que permite usar este build como referencia Q4 en pruebas internas de calidad frente a otros niveles.
+- Sustitucion de un build GGUF en entornos ya migrados a Ninfer: si el equipo ya usa Ninfer, este artefacto evita mantener una segunda cadena de herramientas solo para Qwen3.8-27B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo es la divergencia KL reportada por el repositorio upstream: el build Medium de BaseQuant V1 presenta un KL entre un 15 % y un 24 % inferior al de `UD-Q4_K_M` de unsloth frente a BF16. Esta cifra pertenece al upstream y no ha sido revalidada en esta conversion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa para un modelo de 27B, en FP16 se requerirían aproximadamente 54 GB, en INT8 unos 27 GB y en INT4 unos 14 GB, pero estos cálculos son estimaciones genéricas y no están confirmados para este checkpoint.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependería del esquema de cuantización real, que no se documenta.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: en torno a 16-18 GB solo para pesos, mas overhead de contexto y del codificador visual; un presupuesto realista de 20-24 GB es prudente.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, H100 80 GB.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas; en 16 GB es probable que no quepa con contexto util.
+- Opciones de despliegue: exclusivamente el runtime Ninfer. No es compatible con vLLM, llama.cpp, Ollama, TGI ni transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información verificable sobre arquitectura, contexto o rendimiento de este checkpoint, ni se confirma qué modelos de la familia Qwen de 27B podrían ser comparables. Cualquier comparación requeriría primero validar el contenido del repositorio.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-BaseQuant-V1-Ninfer-V3 (este) | 27B | no disponible | Ninfer v3, 15,56 GiB | Apache-2.0 | Solo runtime Ninfer |
+| Qwen3.8-27B-UD-Q5_K_S-Ninfer-V3 | 27B | no disponible | Ninfer v3, 17,68 GiB | Apache-2.0 | Mejor detalle, tiende a omitir autoverificacion |
+| Qwen3.8-27B-UD-Q6_K-Ninfer-V3 | 27B | no disponible | Ninfer v3, 20,77 GiB | Apache-2.0 | Mas limpio en detalle, algo mas lento y con logicos inferiores al Q4 segun el autor |
+| neroued/Qwen3.8-27B-NInfer | 27B | no disponible | Ninfer, 19,04 GiB | Apache-2.0 | Proyecciones Q4/Q5 |
+
+Comparativa con modelos de otros formatos: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía salvo por la licencia; no hay garantía documentada sobre el contenido real del checkpoint.
-- No se confirma que el modelo funcione ni que los pesos sean íntegros o completos.
-- El identificador sugiere un modelo de 27B, pero no hay confirmación oficial de parámetros, arquitectura ni contexto.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas.
-- La licencia Apache 2.0 permite uso comercial, pero al no haber documentación sobre el modelo base subyacente, conviene verificar que la cadena de licencias sea compatible.
-- El repositorio no tiene descargas ni validación de la comunidad, lo que incrementa el riesgo de que sea un experimento personal sin soporte.
-- No apto para producción sin una auditoría técnica previa del contenido y del comportamiento del modelo.
+- Incompatible con el ecosistema estandar: no se puede cargar en transformers, vLLM, llama.cpp, Ollama ni TGI; requiere el runtime Ninfer.
+- No es un modelo nuevo: no aporta mejoras sobre Qwen3.8-27B ni sobre el build Medium de BaseQuant V1; solo cambia el contenedor.
+- Sin benchmarks propios: cualquier cifra de calidad debe tomarse del repositorio upstream y con cautela.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se documenta mitigacion especifica en esta ficha.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas: no se especifica la cobertura; no asumir un rendimiento uniforme fuera del ingles y el chino sin validacion previa.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B y del build upstream.
+- Advertencia practica del autor: para uso diario recomienda Q4-tier; Q5 mejora el detalle pero reduce la autoverificacion, y Q6 puede empeorar resultados logicos frente a Q4. Si el hardware lo permite, sugiere Qwen3.8 Flash Next por encima de Qwen3.8-27B.
+- Adopcion muy baja (14 descargas, 0 likes) y creado en noviembre de 2026: sin validacion comunitaria significativa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/funnygeeker/Qwen3.8-27B-BaseQuant-V1-Ninfer-V3
+- Repositorio Hugging Face: https://huggingface.co/funnygeeker/Qwen3.8-27B-BaseQuant-V1-Ninfer-V3
+- Modelo base cuantizado (upstream): https://huggingface.co/basecompute/Qwen3.8-27B-BaseQuant-V1
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Build alternativo Ninfer: https://huggingface.co/neroued/Qwen3.8-27B-NInfer
+- Build Q5 Ninfer del mismo autor: https://huggingface.co/funnygeeker/Qwen3.8-27B-UD-Q5_K_S-Ninfer-V3
+- Build Q6 Ninfer del mismo autor: https://huggingface.co/funnygeeker/Qwen3.8-27B-UD-Q6_K-Ninfer-V3

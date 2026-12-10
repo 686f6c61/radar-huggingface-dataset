@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Qwen3-4B Codeforces GRPO agent (CON arm, 100 steps) es un ajuste fino por refuerzo del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario alfonsodlg. El objetivo es convertir un modelo instructivo generalista de 4.000 millones de parametros en un agente de programacion competitiva multi-turno capaz de leer un enunciado de Codeforces, razonar, escribir codigo Python, invocar herramientas del entorno y depurar su propio codigo a lo largo de varios turnos.
+Qwen3-4B Codeforces GRPO agent (CON arm, 100 steps) es un ajuste fino del modelo Qwen3-4B-Instruct-2507 desarrollado por el usuario alfonsodlg. Se trata de un agente de programacion competitiva multi-turno entrenado con GRPO (Group Relative Policy Optimization) sobre entornos, capaz de leer un enunciado de problema, razonar, escribir codigo Python, ejecutar las herramientas del entorno y depurar su propio codigo a lo largo de varios turnos. El modelo base Qwen3-4B-Instruct-2507 aporta la arquitectura transformer densa de 4.022 millones de parametros y una ventana de contexto de 32.768 tokens.
 
-El entrenamiento emplea GRPO (Group Relative Policy Optimization) sobre entornos, con hasta 10 turnos de herramientas por episodio, 4 generaciones por paso y temperatura 1.0, ejecutado en GPUs H100/H200. El conjunto de tareas son problemas de Codeforces con rating 800-1500 en Python, extraidos de un pool de 2.530 problemas de entrenamiento y 74 de test reservados.
+Este checkpoint concreto corresponde al brazo CON en el paso 100 de la curva de aprendizaje, y se publica explicitamente como el punto de sobreentrenamiento honesto del experimento. Los resultados de evaluacion muestran que la tasa de exito cae al 20,5 % mientras la tasa de resolucion durante el entrenamiento seguia subiendo (de 0,36 a 0,74), una firma clara de sobreajuste en los ultimos 20 pasos. El plateau se situa en torno al 30 % en el paso 40, y seguir empujando el RL sobre este conjunto de datos empeoro la evaluacion.
 
-Este checkpoint concreto es el punto final (paso 100) de la rama CON, que combina la recompensa del entorno (tests ocultos) con tres terminos de politica de "White Circle" (15 de seguridad, 4 de calidad y 1 de repeticion). El autor lo publica explicitamente como el dato honesto de sobreentrenamiento: la tasa de exito en evaluacion cae al 20,5% mientras la tasa de entrenamiento seguia subiendo, una firma clara de overfitting en los ultimos 20 pasos. Su interes es, por tanto, tanto practico como metodologico.
+El modelo es relevante ahora porque documenta de forma transparente un fenomeno habitual en el post-entrenamiento con RL: mas pasos no equivalen a mejor rendimiento fuera de distribucion. Forma parte de la submission White Circle Halo Competition y se distribuye con licencia Apache 2.0, lo que facilita su inspeccion y reproduccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507) |
+| Arquitectura | Transformer denso (Qwen3) |
 | Parametros totales | 4.022.468.096 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `--max-model-len 32768` |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 32.768 tokens (segun comando de despliegue recomendado) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.022 millones de parametros. Sobre esa base se aplica un post-entrenamiento con GRPO online sobre entornos (implementacion `grpo/environmental`, Halo 1.3.0), con hasta 10 turnos de herramientas por episodio, 4 generaciones por paso, temperatura 1.0 y ejecucion en Modal sobre H100/H200. La tarea es resolver problemas de Codeforces con rating 800-1500 en Python, usando el pool `alfonsodlg/codeforces-rl-easy` (2.530 de entrenamiento, 74 de test reservados) y el dataset `open-r1/codeforces`.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4.022 millones de parametros. Sobre esa base se aplico un post-entrenamiento con GRPO online sobre entornos (implementacion `grpo/environmental`, Halo 1.3.0), con hasta 10 turnos de herramientas por episodio, 4 generaciones por paso y temperatura 1.0, ejecutado sobre GPUs Modal H100/H200.
 
-La innovacion principal del experimento es la rama CON: la recompensa combina los tests ocultos del entorno con tres terminos de politica de White Circle (15 politicas de seguridad con peso 1.0, 4 de calidad con peso 0.5 y 1 de repeticion con peso 1.0). El gemelo controlado sin esos terminos de politica es la rama SIN, publicada como `alfonsodlg/qwen3-4b-codeforces-grpo-sin`. El autor reporta cero violaciones de politica en todas las ejecuciones y checkpoints, verificado con la API de White Circle y con un analisis offline sobre 2.639 completaciones de entrenamiento y todas las evaluaciones.
+La tarea de entrenamiento consiste en resolver problemas de Codeforces con rating 800-1500 en Python, usando el pool `alfonsodlg/codeforces-rl-easy` (2.530 ejemplos de entrenamiento y 74 de test reservados). El brazo CON anade una doble recompensa: los tests ocultos del entorno mas tres terminos de politica de White Circle (15 politicas de seguridad con peso 1.0, 4 de calidad con peso 0.5 y 1 de repeticion con peso 1.0). El gemelo controlado sin esos terminos de politica es el brazo SIN. Este checkpoint corresponde al paso 100, el ultimo de la curva, y se conserva como evidencia del sobreajuste observado.
 
 ## Capacidades
 
-- Generacion de codigo Python para problemas de programacion competitiva (rating 800-1500).
-- Razonamiento multi-turno: lee el enunciado, planifica, escribe codigo y lo depura a lo largo de hasta 10 turnos.
-- Uso de herramientas del entorno (tool calling / function calling), con parser compatible con Hermes en vLLM.
-- Comportamiento agentico: ejecucion de codigo, lectura de resultados de tests y auto-correccion.
-- Capacidades heredadas del modelo base Qwen3-4B-Instruct-2507 (generacion de texto, razonamiento e instrucciones generales), aunque el ajuste esta orientado a la tarea de Codeforces.
+- Generacion de texto y razonamiento paso a paso orientado a la resolucion de problemas.
+- Generacion de codigo Python para programacion competitiva.
+- Ejecucion de herramientas del entorno (tool calling) con el parser `hermes`.
+- Razonamiento multi-turno: hasta 10 turnos de herramientas por episodio.
+- Depuracion autonoma del propio codigo a partir de la salida de las herramientas.
+- Comportamiento de agente: lectura de enunciado, planificacion, escritura, ejecucion y correccion.
 - Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Agente de resolucion de problemas de programacion competitiva: el modelo recibe el enunciado, genera la solucion en Python, la ejecuta con las herramientas del entorno y la corrige segun los fallos de los tests, aprovechando su entrenamiento especifico en Codeforces 800-1500.
-- Evaluacion de pipelines de RL para codigo: sirve como punto de referencia del sobreentrenamiento (paso 100 con exito del 20,5% frente al 30% del paso 80), util para estudiar curvas de aprendizaje y estrategias de early stopping.
-- Generacion de codigo asistida con verificacion: integrado en un bucle de ejecucion de tests, el modelo puede proponer y validar soluciones antes de devolverlas al usuario.
-- Estudio de seguridad en agentes de codigo: al incluir terminos de politica de seguridad y calidad en la recompensa, es un caso de analisis de como penalizaciones de politica afectan al comportamiento final del agente.
-- Base para experimentos de ablacion: junto con la rama SIN, permite comparar el efecto de las recompensas de politica en el rendimiento y la seguridad del agente.
-- Prototipado de agentes de codigo en local o en servidor: con 4.000 millones de parametros y despliegue via vLLM, es viable para entornos de desarrollo con una sola GPU de gama alta.
-- Docencia e investigacion en post-entrenamiento: su model card documenta receta, comando de evaluacion y curva de aprendizaje completa, lo que facilita reproducir el experimento.
+- Evaluacion de agentes de codigo en entornos controlados: sirve como punto de referencia para estudiar el sobreajuste en RL, comparando su rendimiento con los checkpoints con40 y con80 del mismo experimento.
+- Investigacion sobre recompensas compuestas: el brazo CON permite analizar el efecto de anadir terminos de politica (seguridad, calidad, repeticion) frente al brazo SIN sin ellos.
+- Generacion asistida de soluciones en Python para problemas de nivel introductorio y medio (rating 800-1500), con ejecucion y verificacion contra tests.
+- Reproduccion de experimentos de GRPO: la receta, el codigo y los datasets estan publicados, lo que permite replicar la curva de aprendizaje en infraestructura propia.
+- Docencia y formacion en programacion competitiva: el modelo puede explicar y depurar soluciones paso a paso dentro de un bucle de herramientas.
+- Auditoria de seguridad de modelos: el autor documenta cero violaciones de politica en 2.639 completions de entrenamiento y todas las evaluaciones, con un script de minado reproducible.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion publicados por el autor (success@1 sobre 203 problemas reservados evaluables, temperatura 1.0):
+Evaluacion success@1 sobre 203 problemas reservados, temperatura 1.0:
 
-| Modelo / checkpoint | Success@1 medio |
+| Brazo | Media success@1 |
 |---|---|
 | Base Qwen3-4B | 12,1 |
 | CON 40 pasos (5 semillas) | 29,0 |
 | CON 80 pasos (3 semillas) | 30,0 |
 | CON 100 pasos (este modelo, 3 semillas) | 20,5 |
 
-El autor senala que la tasa de resolucion en entrenamiento seguia subiendo (de 0,36 a 0,74) mientras la de evaluacion caia, lo que interpreta como sobreentrenamiento en los ultimos 20 pasos. La meseta de rendimiento se situa en torno al 30% a partir del paso 40. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La tasa de resolucion durante el entrenamiento subio de 0,36 a 0,74, mientras la evaluacion cayo a 20,5 % en el paso 100, lo que confirma el sobreajuste. El plateau se alcanza en torno al 30 % hacia el paso 40.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 4.022 millones de parametros, en FP16 requiere aproximadamente 8 GB solo para pesos, mas cache KV y overhead del servidor.
-- El ejemplo oficial de despliegue usa vLLM con `--tool-call-parser hermes --enable-prefix-caching`; en H100 anade `--max-model-len 32768 --gpu-memory-utilization 0.85`.
-- GPU recomendadas: H100/H200 para el entrenamiento (Modal); para inferencia con contexto de 32K se recomienda una GPU de 80 GB o superior. En consumer GPU cabe en FP16 en tarjetas con 16-24 GB (por ejemplo RTX 4090) si se reduce la longitud de contexto o se cuantiza.
-- Opciones de despliegue: vLLM (soporte oficial en la model card); llama.cpp, Ollama y TGI no estan documentados por el autor y requeririan conversion de pesos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 4.022 millones de parametros en precision completa (bf16) se requieren aproximadamente 8 GB solo para los pesos, mas cache KV y overhead.
+- GPU recomendadas: el autor menciona H100/H200 para el entrenamiento; para inferencia con vLLM en H100 recomienda `--max-model-len 32768 --gpu-memory-utilization 0.85`.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 16 GB o mas (RTX 4090, RTX 4080) en cuantizacion, aunque no se aportan cifras concretas.
+- Opciones de despliegue: vLLM con `--tool-call-parser hermes --enable-prefix-caching`; otras opciones como llama.cpp, Ollama o TGI no estan documentadas en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Success@1 (Codeforces, held-out) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B Codeforces GRPO CON100 (este) | 4,02 B | no disponible (ejemplo con 32K) | 20,5 success@1 | apache-2.0 | Hugging Face |
-| Qwen3-4B Codeforces GRPO CON80 | 4,02 B | no disponible | 30,0 success@1 | apache-2.0 | Hugging Face |
-| Qwen3-4B Codeforces GRPO CON40 | 4,02 B | no disponible | 29,0 success@1 | apache-2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4,02 B | no disponible | 12,1 success@1 | apache-2.0 | Hugging Face |
+| Este modelo (CON 100) | 4.022 M | 32.768 | 20,5 | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Instruct-2507 (base) | 4.022 M | 32.768 | 12,1 | Apache 2.0 | Hugging Face |
+| CON 80 pasos (mismo experimento) | 4.022 M | 32.768 | 30,0 | Apache 2.0 | Hugging Face |
+| CON 40 pasos (mismo experimento) | 4.022 M | 32.768 | 29,0 | Apache 2.0 | Hugging Face |
 
-La comparativa con modelos externos de la misma categoria (por ejemplo, otros agentes de codigo de 4B) no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks frente a otros modelos de programacion competitiva ajenos a este experimento.
 
 ## Limitaciones y advertencias
 
-- Sobreentrenamiento documentado: la tasa de exito en evaluacion cae al 20,5% en el paso 100 frente al 30,0% del paso 80; el propio autor lo publica como dato negativo y recomienda no usar este checkpoint como referencia de rendimiento.
-- Especializacion estrecha: entrenado solo con problemas de Codeforces rating 800-1500 en Python; su rendimiento fuera de ese dominio (otros lenguajes, otros tipos de tarea) no esta caracterizado.
-- Idioma: la model card declara solo ingles; el comportamiento en castellano no esta evaluado.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, aunque es inherente a los modelos generativos de codigo.
-- Sesgos: no documentados por el autor.
+- Sobreajuste documentado: el rendimiento en evaluacion cae al 20,5 % en el paso 100 pese a mejorar en entrenamiento; para uso practico conviene preferir los checkpoints con40 o con80.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no cuantificado; como modelo de codigo, puede generar soluciones plausibles pero incorrectas, por lo que requiere verificacion contra tests.
+- Limitacion de idioma: solo ingles segun la model card.
+- Limitacion de dominio: entrenado exclusivamente con problemas de Codeforces de rating 800-1500 en Python; el rendimiento fuera de ese rango o en otros lenguajes no esta validado.
 - Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3-4B-Instruct-2507.
-- Despliegue: el soporte de tool calling esta validado con vLLM y el parser Hermes; otras pilas de inferencia no estan documentadas.
-- Madurez: modelo con 0 descargas y 0 likes en el momento de la consulta, creado en diciembre de 2026; no hay validacion independiente de los resultados.
+- Caveat de produccion: el checkpoint se publica como datapoint de sobreentrenamiento, no como modelo recomendado para despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alfonsodlg/qwen3-4b-codeforces-grpo-con100
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Checkpoint CON 40 pasos: https://huggingface.co/alfonsodlg/qwen3-4b-codeforces-grpo-con
-- Checkpoint CON 80 pasos: https://huggingface.co/alfonsodlg/qwen3-4b-codeforces-grpo-con80
-- Rama SIN (control sin terminos de politica): https://huggingface.co/alfonsodlg/qwen3-4b-codeforces-grpo-sin
+- Checkpoint con40: https://huggingface.co/alfonsodlg/qwen3-4b-codeforces-grpo-con
+- Checkpoint con80: https://huggingface.co/alfonsodlg/qwen3-4b-codeforces-grpo-con80
+- Brazo SIN: https://huggingface.co/alfonsodlg/qwen3-4b-codeforces-grpo-sin
 - Dataset de entrenamiento: https://huggingface.co/datasets/alfonsodlg/codeforces-rl-easy
 - Dataset open-r1/codeforces: https://huggingface.co/datasets/open-r1/codeforces
-- Writeup del experimento: https://huggingface.co/spaces/alfonsodlg/halo-writeup-space
-- Video demo (2 min): https://huggingface.co/spaces/alfonsodlg/halo-writeup-space/resolve/main/demo.mp4
+- Writeup y curva de aprendizaje: https://huggingface.co/spaces/alfonsodlg/halo-writeup-space
+- Video demo: https://huggingface.co/spaces/alfonsodlg/halo-writeup-space/resolve/main/demo.mp4
 - Codigo del experimento: https://github.com/alfonsodg/halo/tree/work/competition

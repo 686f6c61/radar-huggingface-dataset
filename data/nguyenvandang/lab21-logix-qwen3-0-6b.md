@@ -2,87 +2,83 @@
 
 ## Resumen
 
-El modelo `lab21-logix-qwen3-0.6b`, publicado por el usuario nguyenvandang en Hugging Face, es un modelo de lenguaje de pequeño tamaño (0,6 mil millones de parámetros) derivado de la familia Qwen3, según indica su propio nombre. La model card asociada está prácticamente vacía: únicamente contiene la declaración de licencia Apache 2.0, sin descripción, sin datos de entrenamiento, sin benchmarks ni instrucciones de uso. Esto lo convierte en un artefacto de trazabilidad muy limitada, probablemente un fine-tuning experimental o un checkpoint intermedio de un laboratorio o curso (el prefijo "lab21" sugiere un contexto formativo).
+LAB 21 LogiX tool-call adapter es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3-0.6B, desarrollado por el usuario nguyenvandang en el contexto del laboratorio LAB 21 (VinUni-AI20k, Track3, Day21). Su propósito es dotar a un modelo pequeño de 0,6 mil millones de parámetros de la capacidad de emitir llamadas a herramientas (tool calling) siguiendo un contrato concreto, entrenado sobre trayectorias sintéticas de LogiX-VN en un entorno SQLite de logística. No es un modelo completo, sino un adaptador PEFT que requiere cargar el modelo base Qwen3-0.6B.
 
-Por el nombre se infiere que parte de Qwen3-0.6B, un transformer decoder-only denso de Alibaba con ventana de contexto nativa de 32.768 tokens (extensible a 131.072 mediante YaRN en la familia Qwen3). Sin embargo, no hay confirmación por parte del autor de que se hayan preservado esas capacidades ni de qué datos se usaron para el ajuste. Cualquier afirmación sobre su comportamiento real debe tratarse con cautela.
+El modelo resuelve un problema acotado: demostrar que un transformer pequeño puede aprender un contrato de tool calling específico mediante SFT con LoRA, con un coste de entrenamiento mínimo (Google Colab T4). El repositorio incluye tanto el adaptador PEFT en safetensors como versiones fusionadas en GGUF (Q8_0 y Q4_K_M) para su uso con llama.cpp.
 
-Su relevancia es marginal en el ecosistema actual: se trata de un modelo sin descargas ni interacciones, sin documentación técnica y sin evaluación publicada. Resulta útil únicamente como referencia si se conoce el linaje exacto (Qwen3-0.6B) y se acepta que el ajuste puede haber degradado o alterado sus capacidades originales. Para producción, no es una opción recomendable frente al modelo base oficial.
+Es relevante como ejemplo reproducible de ajuste fino eficiente y de despliegue de adaptadores en formatos cuantizados, más que como modelo de propósito general. La cobertura del benchmark sintético es limitada y el propio autor advierte que no representa producción logística real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B; no confirmado por el autor) |
-| Parametros totales | 0,6 mil millones (aproximado, segun el nombre del modelo) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (el modelo base Qwen3-0.6B soporta 32.768 tokens nativos, no confirmado en este checkpoint) |
-| Tipos de cuantizacion | no disponible (al ser safetensors, admite conversion a GGUF/AWQ/GPTQ, pero no se documenta) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (la model card no especifica; por convencion en Hugging Face se asume safetensors, no confirmado) |
+| Arquitectura | Transformer decoder-only (Qwen3-0.6B) con adaptador LoRA (PEFT) |
+| Parametros totales | 596.049.920 (modelo base); adaptador LoRA de tamaño no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-0.6B) |
+| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M incluidos en el repositorio; adaptador en safetensors |
+| Idiomas soportados | vietnamita (vi) segun la model card |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) y GGUF (fusionado) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura concreta de este checkpoint mas alla de lo que sugiere su nombre: un derivado de Qwen3-0.6B, que en su version original es un transformer decoder-only denso con atencion por grupos (GQA), RoPE y normalizacion RMSNorm. El autor no documenta si el ajuste fue un fine-tuning supervisado, un entrenamiento con DPO/RLHF, una destilacion o un simple renombrado de pesos.
+El adaptador se aplica sobre Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. El ajuste se realizó mediante LoRA (Low-Rank Adaptation) con la librería PEFT, entrenando únicamente los pesos de bajo rango sobre las trayectorias sintéticas de tool calling LogiX-VN. El entrenamiento se ejecutó en una GPU Google Colab T4, lo que sitúa el coste computacional en el rango de una única GPU consumer.
 
-Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset, el regimen de aprendizaje ni si se aplicaron tecnicas como decodificacion especulativa o atencion lineal. La model card no incluye ni siquiera una descripcion cualitativa del proceso. Cualquier innovacion tecnica atribuible al modelo base Qwen3 (por ejemplo, el modo de razonamiento con etiquetas think en versiones mayores) no puede darse por presente en este checkpoint sin verificacion empirica.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. El autor indica que el entrenamiento siguió un contrato de tool calling y que el benchmark sintético describe un entorno SQLite propio del laboratorio. El repositorio incluye además pesos fusionados en GGUF (Q8_0 y Q4_K_M) para su uso con llama.cpp, lo que permite desplegar el modelo sin cargar el adaptador por separado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad esperable por herencia del modelo base, no verificada en este checkpoint.
-- Razonamiento y matematicas basicas: plausible en un modelo de 0,6B, pero sin evaluacion publicada.
-- Generacion de codigo: limitada por el tamano; sin benchmarks que la respalden en este ajuste.
-- Tool calling / function calling: no disponible; el autor no lo menciona.
-- Soporte de agentes y razonamiento multi-paso: no disponible; improbable en un modelo de este tamano sin ajuste especifico.
-- Capacidades multilingues: no disponible; el modelo base Qwen3 cubre multiples idiomas, pero se desconoce el efecto del ajuste.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de llamadas a herramientas (tool calling) siguiendo un contrato específico definido en el laboratorio.
+- Conversación multi-turno (tag `conversational` en el repositorio).
+- Generación de texto general, heredada del modelo base Qwen3-0.6B.
+- Soporte de modo thinking del modelo base, desactivable mediante `enable_thinking=false` en la plantilla de chat GGUF.
+- Capacidades multilingües limitadas: la model card declara vietnamita como idioma.
+- No se documentan capacidades de visión, audio ni agentes autónomos multi-paso más allá del tool calling entrenado.
 
 ## Casos de uso
 
-- Prototipado rapido en local: al tratarse de un modelo de 0,6B, puede ejecutarse en CPU o en GPU de gama baja para experimentar con pipelines de generacion de texto antes de escalar a modelos mayores.
-- Educacion y docencia: util como ejemplo de fine-tuning sobre Qwen3 en un contexto de laboratorio (el prefijo "lab21" sugiere este uso), para ilustrar el ciclo completo de publicacion de un modelo en Hugging Face.
-- Pruebas de integracion de infraestructura: sirve para validar despliegues con vLLM, llama.cpp u Ollama sin consumir recursos significativos, aunque la ausencia de pesos en GGUF obliga a convertir primero.
-- Generacion de texto de baja latencia en dispositivos: si el checkpoint conserva las capacidades del base, podria emplearse en tareas de completado simple en entornos con restricciones de memoria (menos de 2 GB en FP16).
-- Filtrado y clasificacion de texto ligera: con un ajuste adicional, podria adaptarse a tareas de etiquetado, aunque no hay evidencia de que el checkpoint actual lo soporte.
-- Base para experimentos de destilacion o merging: su licencia Apache 2.0 permite reutilizarlo como punto de partida en investigacion, siempre que se valide su calidad real.
+- Prototipado de asistentes de logística: el adaptador puede emitir llamadas estructuradas a una base de datos SQLite de inventario o envíos, siguiendo el contrato LogiX-VN sobre el que fue entrenado, lo que permite validar pipelines de tool calling con un modelo de 0,6 B.
+- Evaluación de técnicas de SFT con LoRA: sirve como referencia reproducible para comparar el efecto de un adaptador de bajo rango frente al modelo base en tareas de function calling, con un coste de entrenamiento de una T4.
+- Despliegue en entornos con recursos limitados: las versiones GGUF Q4_K_M permiten ejecutar el modelo en CPU o en GPUs consumer de gama baja mediante llama.cpp, útil para demos y pruebas de integración.
+- Integración en pipelines de CI/CD para pruebas de contrato: el adaptador puede usarse como fixture que verifica que un esquema de herramientas se respeta en cada build, dado su reducido tamaño y su formato GGUF listo para llama-server.
+- Enseñanza y laboratorios: adecuado como material docente para ilustrar el ciclo completo de ajuste fino (dataset sintético, LoRA, fusión de pesos, cuantización y evaluación) en un curso de IA aplicada.
+- Generación de consultas SQL asistidas en un dominio acotado: el modelo puede traducir instrucciones en vietnamita a llamadas contra el esquema SQLite del laboratorio, siempre que el esquema coincida con el del entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un benchmark sintético propio del laboratorio, pero no incluye cifras numéricas ni comparaciones en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en FP16 (0,6B x 2 bytes) y unos 0,4-0,6 GB en cuantizacion de 4 bits, calculado a partir del tamano nominal; no verificado con los pesos reales.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien funciona en CPU con llama.cpp.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con mas de 2 GB de VRAM, e incluso en iGPU y Raspberry Pi con cuantizacion agresiva.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI son compatibles en teoria con la arquitectura Qwen3, pero al no publicarse pesos en GGUF habria que convertirlos previamente; no hay configuracion documentada por el autor.
-- Latencia y throughput estimados: no disponibles; en un modelo de este tamano se esperan decenas o cientos de tokens por segundo en GPU consumer, pero no hay mediciones publicadas para este checkpoint.
+- VRAM estimada para inferencia: el modelo base de 0,6 B en FP16 ocupa aproximadamente 1,2 GB; el adaptador LoRA añade una cantidad no especificada. La versión GGUF Q4_K_M reduce el peso a unos 0,4 GB y Q8_0 a unos 0,7 GB, cifras estimadas a partir del tamaño de parámetros.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para FP16; el entrenamiento se realizó en una T4 (16 GB), suficiente para el ajuste LoRA.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp con `llama-server --jinja`, Ollama (convirtiendo el GGUF), PEFT con Transformers para el adaptador, y vLLM o TGI para el modelo base fusionado (no verificado en la información disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Documentacion |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lab21-logix-qwen3-0.6b | ~0,6B | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Practicamente nula |
-| Qwen3-0.6B (oficial) | 0,6B | 32.768 tokens (extensible) | Apache 2.0 | Hugging Face, ampliamente usado | Model card completa y benchmarks |
-| Qwen2.5-0.5B (oficial) | 0,5B | 32.768 tokens | Apache 2.0 | Hugging Face, muy usado | Model card completa |
-| SmolLM2-360M (HuggingFace) | 0,36B | 8.192 tokens | Apache 2.0 | Hugging Face, muy usado | Model card completa y benchmarks |
+| LAB 21 LogiX (este) | 0,6 B (base) + LoRA | no disponible | Entrenado en contrato específico | apache-2.0 | Hugging Face, GGUF incluido |
+| Qwen3-0.6B (base) | 0,6 B | no disponible | Capacidad nativa limitada | apache-2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct | 0,5 B | 32 768 tokens (según documentación pública del modelo base) | Soporte nativo de function calling | apache-2.0 | Hugging Face |
 
-Frente a las alternativas oficiales, este checkpoint carece de documentacion, evaluacion y comunidad, por lo que en la practica no compite con ellas: si se busca un modelo de 0,5-0,6B para produccion o investigacion, el Qwen3-0.6B oficial o SmolLM2 son opciones mas seguras y verificables.
+La comparación con Qwen2.5-0.5B-Instruct se basa en datos públicos del modelo base y no en evaluaciones directas frente a este adaptador; no se dispone de cifras de rendimiento comparadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, ni descripcion del dataset, ni evaluacion, lo que impide conocer que se ha modificado respecto al modelo base.
-- Riesgo de degradacion por fine-tuning no documentado: el ajuste puede haber reducido capacidades del Qwen3-0.6B original (razonamiento, multilingue, codigo) sin que el autor lo advierta.
-- Sesgos desconocidos: al no documentarse los datos de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o ideologia.
-- Riesgo de alucinacion: inherente a los modelos de 0,6B, agravado por la falta de evaluacion; no debe usarse en tareas de alta precision sin verificacion humana.
-- Limitaciones de contexto e idioma: se desconocen la ventana efectiva y los idiomas cubiertos tras el ajuste.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; la responsabilidad recae en el usuario.
-- Reproducibilidad nula: sin codigo de entrenamiento ni hiperparametros, no es posible replicar el checkpoint.
-- Cero traccion: 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- El propio autor advierte que el benchmark sintético tiene cobertura limitada de logística de producción; el modelo no debe usarse como sistema real de gestión logística sin validación adicional.
+- Riesgo de alucinación en llamadas a herramientas fuera del contrato entrenado: el adaptador solo ha visto el esquema LogiX-VN y puede generar argumentos inválidos ante herramientas distintas.
+- Idiomas: la model card declara únicamente vietnamita; el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- Sesgos: no disponibles; no se documenta la composición del dataset sintético ni posibles sesgos inducidos.
+- Licencia apache-2.0 permite uso comercial, pero el modelo base Qwen3-0.6B tiene su propia licencia que debe verificarse por separado.
+- Es un adaptador, no un modelo autónomo: requiere cargar Qwen3-0.6B y aplicar el adaptador, o bien usar los GGUF fusionados incluidos.
+- El modo thinking del modelo base debe desactivarse (`enable_thinking=false`) para reproducir el benchmark del laboratorio, según la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nguyenvandang/lab21-logix-qwen3-0.6b
-- Modelo base de referencia (Qwen3-0.6B): https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio oficial de Qwen3: https://github.com/QwenLM/Qwen3
-- Blog tecnico de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- Repositorio Hugging Face: https://huggingface.co/nguyenvandang/lab21-logix-qwen3-0.6b
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio del laboratorio (procedimiento de evaluación y datos fuente): https://github.com/VinUni-AI20k/K5-L34-Track3-Day21-LoRA-SFT-Lab-Student

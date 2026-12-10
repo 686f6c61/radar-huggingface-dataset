@@ -2,118 +2,114 @@
 
 ## Resumen
 
-Inkling-2-Mini-plan-then-stop-Halo es un ajuste fino por preferencias del modelo multimodal thinkingmachines/Inkling-2-Mini, desarrollado por el usuario wthrajat para la White Circle Halo Competition. El modelo base es un transformer multimodal de tipo image-text-to-text con aproximadamente 26.400 millones de parametros, organizado con bancos de expertos cuantizados (arquitectura MoE, segun se deduce de la referencia a "quantized expert banks" en la model card). Este ajuste no reentrena el modelo desde cero: aplica DPO con LoRA sobre la torre de texto y fusiona el adaptador resultante en los pesos de atencion.
+Inkling-2-Mini-plan-then-stop-Halo es un ajuste fino por preferencias (DPO) del modelo multimodal Inkling-2-Mini, desarrollado por Thinking Machines y post-entrenado por wthrajat para la White Circle Halo Competition. El objetivo es corregir un fallo concreto de tool calling: el modelo base razona que debe invocar una herramienta, escribe una frase introductoria y termina el turno sin ejecutar la llamada, dejando al usuario sin nada que responder.
 
-El problema que resuelve es muy concreto y esta bien delimitado: el modelo base, ante una conversacion que admite una pregunta de aclaracion y con una herramienta como `ask_user` declarada, razona que va a invocar la herramienta, escribe una frase introductoria y termina el turno sin emitir la llamada. El usuario se queda sin nada que responder. Este ajuste reduce ese fallo ("plan-then-stop") un 93% en conversaciones reservadas, de una tasa del 11,9% al 0,8%, sin degradar de forma medible otras capacidades como el tool calling, el razonamiento matematico o el seguimiento de instrucciones.
+El ajuste se aplica mediante un LoRA de rango 32 sobre las proyecciones de atención del text tower, fusionado en los pesos finales. El resto de tensores, incluidos los bancos de expertos cuantizados, son idénticos byte a byte a la release original, por lo que el modelo se sirve exactamente igual que el base. Con 26.388.646.440 parámetros y un pipeline image-text-to-text, hereda la arquitectura MoE multimodal del modelo original.
 
-Es relevante ahora porque ejemplifica una tendencia practica: ajustes DPO muy pequenos (200 pares, 25 pasos, una sola H200) que corrigen un comportamiento especifico de agentes y tool calling sin tocar el resto del modelo. La licencia Apache 2.0 y la compatibilidad byte a byte con el modelo base en todos los tensores salvo la atencion facilitan su despliegue como sustituto directo.
+La relevancia es práctica: corrige un fallo de agente que rompe flujos de conversación con herramientas de clarificación, reduciendo la tasa de "plan-then-stop" un 93% en chats retenidos sin degradar benchmarks generales (BFCL, IFEval, GSM8K, MMLU). Es un caso de estudio de post-entrenamiento quirúrgico con DPO sobre un fallo único y medible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con bancos de expertos cuantizados; arquitectura exacta del base no detallada |
+| Arquitectura | Transformer multimodal con mezcla de expertos (MoE) en el text tower, según el modelo base Inkling-2-Mini |
 | Parametros totales | 26.388.646.440 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos del base con expertos cuantizados; el repo incluye variante de 8 bits (tag modelopt); otras cuantizaciones no disponibles |
-| Idiomas soportados | No declarados oficialmente; las conversaciones de evaluacion son mayoritariamente en ingles (236 de 270), con chino, espanol, hindi, aleman y japones |
+| Longitud de contexto | no disponible (el modelo base no la declara en la informacion proporcionada) |
+| Tipos de cuantizacion | Pesos del base con bancos de expertos cuantizados en 8-bit (modelopt); el adaptador se entrena y fusiona en precision completa sobre atención |
+| Idiomas soportados | no disponibles oficialmente; el set de evaluacion es mayoritariamente ingles (236 de 270 chats) con chino, espanol, hindi, aleman y japones |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Inkling-2-Mini: un transformer multimodal que procesa imagen y texto, con una torre de texto con atencion sobre la que se aplica el ajuste y bancos de expertos cuantizados que permanecen congelados e identicos byte a byte a la release original. El ajuste se realiza mediante DPO implementado en el framework Halo (`scripts/training/preference/dpo.py`), con LoRA de rango 32 y alpha 32 sobre `q_proj`, `k_proj`, `v_proj`, `relative_position_bias` y `o_proj` de la torre de texto. Los expertos no se entrenan.
+El modelo parte de Inkling-2-Mini, un transformer multimodal con pipeline image-text-to-text y arquitectura MoE en el text tower. El ajuste se realiza con DPO (Direct Preference Optimization) implementado en el framework Halo, con LoRA de rango 32 y alpha 32 aplicado únicamente a las proyecciones de atención del text tower (`q_proj`, `k_proj`, `v_proj`, `relative_position_bias`, `o_proj`), manteniendo congelados los expertos. El adaptador se fusiona posteriormente en los pesos de atención, de modo que el checkpoint servido es equivalente al base salvo en esas matrices.
 
-Los datos son 200 pares de preferencia pre-tokenizados (dataset `wthrajat/inkling-2-mini-plan-then-stop-dpo-pairs`) que difieren en un unico token de decision: hacer la llamada a la herramienta frente a terminar el turno sin ella. La configuracion es beta 0,5, learning rate 1e-4 con decaimiento lineal, 25 pasos de 8 pares (una epoca), AdamW con betas 0,9 y 0,95, semilla 0, sobre una H200 en Modal. El checkpoint se selecciona en un split de desarrollo separado con el criterio de minima tasa de plan-then-stop sin que el over-calling supere en 10 puntos al base; resulta ser el ultimo paso, el 25. El adaptador LoRA sin fusionar esta publicado por separado.
+Los datos de entrenamiento son 200 pares pre-tokenizados que difieren en un único token de decisión, publicados en el dataset `wthrajat/inkling-2-mini-plan-then-stop-dpo-pairs`. La configuración usa beta 0.5, learning rate 1e-4 con decaimiento lineal, 25 pasos de 8 pares (una época), AdamW con betas 0.9 y 0.95, semilla 0, sobre una H200 en Modal. El checkpoint se selecciona en un split de desarrollo separado antes de ejecutar la evaluacion: el menor ratio de plan-then-stop con sobre-llamada no más de 10 puntos por encima del base, que resultó ser el último paso (25).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal image-text-to-text, heredadas del modelo base.
+- Generacion de texto y razonamiento multi-turno con modo de pensamiento (thinking effort configurable, 0.9 en las evaluaciones).
 - Tool calling y function calling con parsers dedicados en vLLM (`--tool-call-parser inkling`).
-- Razonamiento multi-paso con modo de pensamiento configurable (thinking effort, p. ej. 0,9) y parser de razonamiento (`--reasoning-parser inkling`).
-- Correccion especifica del fallo plan-then-stop: cuando decide invocar una herramienta de aclaracion, emite la llamada en lugar de terminar el turno.
-- Rendimiento en tareas agenticas con llamadas a herramientas validas del 99,4% en las 30 tareas evaluadas.
-- Capacidades multilingues no declaradas formalmente; la evaluacion cubre seis idiomas.
-- Sin menciones a vision mas alla del pipeline image-text-to-text; el ajuste solo afecta a la torre de texto.
+- Flujos de agente multi-paso con herramientas de clarificacion (`ask_user` y similares), ahora ejecutando la llamada en lugar de detenerse tras el preambulo.
+- Procesamiento de imagen y texto (pipeline image-text-to-text heredado del base).
+- Capacidades multilingues parciales: el ajuste se evaluo en ingles, chino, espanol, hindi, aleman y japones, aunque el set es mayoritariamente ingles.
+- Razonamiento matematico (GSM8K) e instrucciones estrictas (IFEval) preservados tras el ajuste.
 
 ## Casos de uso
 
-- Agentes conversacionales con herramientas de aclaracion: en flujos donde el asistente debe preguntar datos al usuario mediante `ask_user` u otra herramienta, este modelo emite la llamada en lugar de dejar la pregunta en texto plano, evitando conversaciones bloqueadas. Es el caso de uso central del ajuste.
-- Atencion al cliente automatizada: gestiona conversaciones multi-turno en las que necesita recabar informacion (numero de pedido, direccion) invocando herramientas del CRM; la reduccion del 93% en turnos sin llamada evita bucles de espera.
-- Orquestacion de agentes con function calling: integrado en pipelines donde el modelo decide entre responder directamente o invocar funciones; mantiene el 82,2% global en BFCL y el 99,4% de llamadas validas en tareas agenticas.
-- Asistentes de soporte tecnico con escalado: cuando procede derivar a un humano o abrir un ticket, el modelo ejecuta la herramienta de escalado en lugar de anunciarla y detenerse.
-- Automatizacion de formularios y recogida de datos: en asistentes que rellenan campos mediante llamadas a funciones, la correccion del fallo garantiza que cada pregunta al usuario vaya acompanada de la invocacion correspondiente.
-- Evaluacion y sustitucion directa del base: al ser identico byte a byte salvo la atencion, puede desplegarse como reemplazo del modelo base en infraestructura existente con vLLM 0.35 o superior, sin cambios en el resto del stack.
+- Atencion al cliente con herramientas de clarificacion: el modelo invoca `ask_user` cuando necesita mas datos en lugar de terminar el turno con una pregunta sin llamada, lo que evita conversaciones bloqueadas en produccion.
+- Agentes de soporte tecnico multi-turno: al garantizar que las llamadas a herramientas se ejecutan tras el razonamiento, se reducen los bucles muertos en orquestadores tipo ReAct.
+- Pipelines de CI/CD con function calling: la mejora en BFCL (99.4% de llamadas validas en tareas agenticas frente a 98.5% del base) lo hace apto para automatizacion de tareas con herramientas externas.
+- Asistentes con vision: el pipeline image-text-to-text permite procesar capturas o documentos junto a texto en flujos de atencion al cliente o extraccion de datos.
+- Evaluacion de tecnicas de post-entrenamiento: sirve como referencia reproducible de DPO con LoRA sobre un fallo unico y medible, con dataset y codigo publicados.
+- Despliegue en vLLM como sustituto drop-in del base: al ser byte-identico salvo atención, se puede servir con la misma configuracion (`vllm serve ... --reasoning-parser inkling --tool-call-parser inkling`) sin cambios de infraestructura.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 270 conversaciones reservadas, 8 respuestas por conversacion a temperatura 1,0 y thinking effort 0,9, 3 semillas por modelo, muestreado con vLLM y etiquetado con la regla determinista `label_v2`:
+Evaluacion sobre 270 chats retenidos, 8 respuestas por chat a temperatura 1.0 y thinking effort 0.9, 3 semillas por modelo, muestreado con vLLM y etiquetado con regla determinista (`label_v2`):
 
 | Metrica | Base | Este modelo | Diferencia |
 |---|---|---|---|
-| Plan-then-stop, 150 conversaciones de aclaracion | 11,9% | 0,8% | -11,2 puntos [-13,4; -9,0] |
-| Igual, sin 12 conversaciones parecidas a peticion de entrenamiento | 12,7% | 0,9% | -11,8 [-14,3; -9,5] |
-| Conversaciones con algun plan-then-stop | 92 de 150 | 22 de 150 | - |
-| Llamada a herramienta ante pregunta directa (over-calling), 60 conversaciones | 9,5% | 9,7% | +0,2 [-0,1; +0,6] |
-| Plan-then-stop sin herramienta declarada, 30 conversaciones | 0,0% | 0,0% | 0,0 |
-| Llamadas validas en tareas agenticas, 30 tareas | 98,5% | 99,4% | +1,0 [0,0; +2,4] |
-| Respuestas cortadas en el limite de 2.000 tokens | 0,9% | 0,7% | - |
+| Plan-then-stop en 150 chats de clarificacion | 11.9% | 0.8% | -11.2 puntos [-13.4, -9.0] |
+| Igual, sin 12 chats parecidos a peticion de entrenamiento | 12.7% | 0.9% | -11.8 [-14.3, -9.5] |
+| Chats con algun plan-then-stop | 92 de 150 | 22 de 150 | no disponible |
+| Sobre-llamada en pregunta directa (60 chats) | 9.5% | 9.7% | +0.2 [-0.1, +0.6] |
+| Plan-then-stop sin herramienta declarada (30 chats) | 0.0% | 0.0% | 0.0 |
+| Llamadas validas en tareas agenticas (30 tareas) | 98.5% | 99.4% | +1.0 [0.0, +2.4] |
+| Respuestas cortadas en el limite de 2.000 tokens | 0.9% | 0.7% | no disponible |
 | Tokens por respuesta | 396 | 413 | +16 |
-| Plan-then-stop, 109 conversaciones nuevas | 8,1% | 0,65% | 92% menos frecuente |
+| Plan-then-stop en 109 chats nuevos escritos para esta comprobacion | 8.1% | 0.65% | 92% menos frecuente |
 
-Comprobaciones generales con decodificacion greedy:
+Benchmarks generales con decodificacion greedy, thinking effort 0.9 y limite de tokens propio de cada benchmark (4.096 para BFCL, 8.192 para IFEval y GSM8K):
 
-| Benchmark | Items | Base | Ajustado | Diferencia |
+| Benchmark | Items | Base | Entrenado | Diferencia |
 |---|---|---|---|---|
-| BFCL irrelevance y live irrelevance (menor es mejor) | 1.124 | 23,2% | 24,0% | +0,8 [-0,5; +2,1] |
-| BFCL, cinco categorias | 1.924 | 82,6% | 82,2% | -0,4 [-1,4; +0,6] |
-| IFEval, prompt-level strict | 541 | 79,5% | 81,7% | +2,2 [-0,8; +5,2] |
-| GSM8K, strict match | 1.319 | 91,4% | 92,1% | +0,8 [-0,0; +1,5] |
-| MMLU, 1.000 preguntas con semilla | 1.000 | 82,2% | 82,8% | +0,6 [-0,9; +2,1] |
+| BFCL irrelevance y live irrelevance (menor es mejor) | 1.124 | 23.2% | 24.0% | +0.8 puntos [-0.5, +2.1] |
+| BFCL, cinco categorias | 1.924 | 82.6% | 82.2% | -0.4 [-1.4, +0.6] |
+| IFEval, prompt-level strict | 541 | 79.5% | 81.7% | +2.2 [-0.8, +5.2] |
+| GSM8K, strict match | 1.319 | 91.4% | 92.1% | +0.8 [-0.0, +1.5] |
+| MMLU, 1.000 preguntas sembradas | 1.000 | 82.2% | 82.8% | +0.6 [-0.9, +2.1] |
 
-Con semillas de entrenamiento 1 y 2, la tasa en conversaciones de aclaracion baja al 0,75% y al 0,5% (94% y 96% menos frecuente).
+A 8.192 tokens, aproximadamente un 15% de las respuestas de IFEval (14% tras el entrenamiento) agotan el limite durante el razonamiento en ambos modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 26.400 millones de parametros, en BF16 se requieren aproximadamente 53 GB de pesos mas cache KV; el repo incluye variante de 8 bits que reduce los pesos a unos 26-27 GB.
-- GPU recomendadas: el autor entreno en una H200; para inferencia en BF16 son adecuadas A100 80 GB, H100 80 GB o H200. Con la variante de 8 bits, una RTX 4090 de 24 GB queda muy justa y probablemente requiera offloading o cuantizaciones adicionales.
-- Consumer GPU: no cabe en BF16 en ninguna consumer actual; en 8 bits podria intentarse en RTX 4090 o RTX 5090 con limitaciones de contexto.
-- Despliegue: vLLM 0.35 o superior (build nightly en el momento de publicacion), con `--reasoning-parser inkling` y `--tool-call-parser inkling`. No se mencionan soportes de llama.cpp, Ollama ni TGI.
-- Advertencia de despliegue: usar el modelo fusionado, no el base con el adaptador LoRA en vLLM, ya que vLLM acepta el LoRA sobre la atencion pero no altera las salidas (sin cambio medible en log-probabilidades, frente a Transformers con PEFT).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 26.388.646.440 parametros y bancos de expertos en 8-bit, el repo ocupa 20.2 GB; en precision completa se necesitan aproximadamente 53 GB solo para pesos, mas KV cache y overhead.
+- GPU recomendadas: H200 (usada en el entrenamiento) y A100/H100 para servir el modelo sin cuantizar; el base requiere vLLM 0.35 o superior (nightly en el momento de la publicacion).
+- Cabe en GPU consumer: no disponible con certeza; el tamano y la cuantizacion 8-bit de los expertos sugieren que no cabe en GPUs de 24 GB como la RTX 4090 sin cuantizacion adicional.
+- Opciones de despliegue: vLLM con `--reasoning-parser inkling --tool-call-parser inkling`; Transformers con PEFT para el adaptador sin fusionar; llama.cpp, Ollama y TGI no estan documentados para este modelo.
+- Latencia y throughput: no disponibles; el modelo base comparte la misma configuracion de servicio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-plan-then-stop-Halo | 26,4 B | no disponible | BFCL 82,2%; GSM8K 92,1%; MMLU 82,8% | Apache 2.0 | Hugging Face |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4 B | no disponible | BFCL 82,6%; GSM8K 91,4%; MMLU 82,2%; plan-then-stop 11,9% | Apache 2.0 | Hugging Face |
-| Modelos comparables de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Inkling-2-Mini (base) | 26.388.646.440 | no disponible | Apache 2.0 | Punto de partida; fallo plan-then-stop en 11.9% de chats de clarificacion |
+| Inkling-2-Mini-plan-then-stop-Halo | 26.388.646.440 | no disponible | Apache 2.0 | Mismo modelo con DPO; fallo reducido a 0.8% |
+| Inkling-2-Mini-plan-then-stop-Halo-LoRA | 26.388.646.440 (base + adaptador) | no disponible | Apache 2.0 | Adaptador sin fusionar; vLLM no aplica el LoRA correctamente |
 
-La unica comparacion con datos disponibles es frente al modelo base, que comparte arquitectura, tamano y licencia y difiere unicamente en el comportamiento plan-then-stop y en mejoras marginales no significativas en los benchmarks generales.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Un modelo y un unico fallo corregido: el ajuste no aborda otros comportamientos del base.
-- La evaluacion es mayoritariamente en ingles (236 de 270 conversaciones); el comportamiento en otros idiomas esta poco validado.
-- La etiqueta principal es una regla sobre el texto y el razonamiento de la respuesta; en el estudio obtuvo precision 0,86 y recall 0,92 frente a un conjunto gold de 514 respuestas, y 1,00 y 1,00 en un holdout de 80. Las etiquetas gold las generaron modelos evaluadores, no personas.
-- En 22 de las 150 conversaciones de aclaracion, al menos una de 24 respuestas sigue terminando antes de tiempo.
-- Ligero aumento del over-calling en BFCL irrelevance (de 23,2% a 24,0%), dentro del intervalo de confianza.
-- Aproximadamente el 15% de las respuestas de IFEval agotan el limite de tokens razonando, tanto en el base como en el ajustado.
-- Requiere vLLM 0.35 o superior (nightly); no hay soporte documentado para llama.cpp, Ollama o TGI.
-- El adaptador LoRA no funciona correctamente en vLLM; debe usarse el modelo fusionado.
-- Riesgo de alucinacion y sesgos: no documentados especificamente para este ajuste; heredados del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento.
+- Un modelo y un unico fallo corregido: la evaluacion se centra en plan-then-stop y no cubre otros modos de fallo de tool calling.
+- El set de evaluacion es mayoritariamente ingles (236 de 270 chats); el rendimiento en otros idiomas esta menos validado.
+- La etiqueta principal es una regla sobre el texto y el razonamiento de la respuesta; en el estudio obtuvo precision 0.86 y recall 0.92 frente a un set gold de 514 respuestas, y 1.00 y 1.00 en un holdout de 80. Las etiquetas gold fueron generadas por modelos evaluadores, no por personas.
+- En 22 de los 150 chats de clarificacion al menos una de 24 respuestas sigue deteniendose antes de tiempo.
+- Riesgo de sobre-llamada: el modelo invoca herramientas en el 9.7% de preguntas directas (frente a 9.5% del base), ligeramente peor.
+- Licencia Apache 2.0 permite uso comercial, pero se heredan los sesgos y riesgos de alucinacion del modelo base.
+- vLLM no aplica correctamente el adaptador LoRA sobre la atencion de Inkling-2-Mini (sin cambio en log-probabilidades); debe usarse el modelo fusionado.
+- A 8.192 tokens, un 14% de las respuestas de IFEval agotan el limite durante el razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wthrajat/Inkling-2-Mini-plan-then-stop-Halo
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Adaptador LoRA sin fusionar: https://huggingface.co/wthrajat/Inkling-2-Mini-plan-then-stop-Halo-LoRA
-- Dataset DPO: https://huggingface.co/datasets/wthrajat/inkling-2-mini-plan-then-stop-dpo-pairs
-- Writeup y demo: https://huggingface.co/spaces/wthrajat/inkling-2-mini-plan-then-stop
-- Paper del estudio base: https://www.wthrajat.com/papers/plan-then-stop.pdf
-- Codigo del estudio: https://github.com/wthrajat/plan-then-stop
-- Fork de Halo con receta y codigo: https://github.com/wthrajat/halo
+- Dataset de pares DPO: https://huggingface.co/datasets/wthrajat/inkling-2-mini-plan-then-stop-dpo-pairs
 - Framework Halo: https://github.com/whitecircle/halo
+- Fork de Halo con la receta: https://github.com/wthrajat/halo
+- Writeup: https://huggingface.co/spaces/wthrajat/inkling-2-mini-plan-then-stop
+- Paper del estudio: https://www.wthrajat.com/papers/plan-then-stop.pdf
+- Codigo del estudio: https://github.com/wthrajat/plan-then-stop

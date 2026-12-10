@@ -2,82 +2,84 @@
 
 ## Resumen
 
-Unlimited-Vector-MLX es la conversión al formato MLX (Apple Silicon) de Unlimited-Vector, un modelo de autor único (Lucasgitguy-co) especializado en vectorización de imágenes a SVG. No es un modelo de lenguaje generativo al uso: su pipeline declarado es image-to-text, entendido aquí como la conversión de una imagen rasterizada en una representación vectorial textual (código SVG). El repositorio contiene contenedores sin pérdida de los tensores entrenados, con nombres, formas y dtypes originales, y el SHA-256 de cada tensor verificado tras la escritura.
+Unlimited-Vector-MLX es la conversión al formato MLX (Apple Silicon) del modelo Unlimited-Vector, desarrollado por Lucasgitguy-co. No se trata de un modelo de lenguaje generativo al uso, sino de un modelo de visión con pipeline image-to-text especializado en vectorización de imágenes a SVG. El modelo recibe una imagen rasterizada y produce una representación vectorial, lo que lo sitúa en la categoría de herramientas de conversión raster-a-vector más que en la de asistentes conversacionales.
 
-La relevancia de esta ficha es acotada: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, la arquitectura es personalizada y no es compatible con los runners estándar (llama.cpp, Ollama, mlx-lm no pueden ejecutarlo directamente). El repositorio ocupa 6,7 GB y requiere cargar los pesos con el script `tensor_export.py` incluido y el código del proyecto original.
+La arquitectura es personalizada (etiqueta custom_code), lo que implica que no es compatible con los runners estándar como llama.cpp, Ollama o mlx-lm. El repositorio contiene únicamente los tensores entrenados en contenedores sin pérdida (nombres, formas y dtypes originales, con verificación SHA-256 de cada tensor en `parameters.json`). La carga requiere el script `tensor_export.py` incluido y el código del proyecto en GitHub.
 
-No se dispone de información pública sobre número de parámetros, longitud de contexto, idiomas soportados ni datos de entrenamiento en la información proporcionada. Cualquier evaluación de producción debería partir de la validación directa contra el repositorio original y su código.
+El repo ocupa 6,7 GB y contiene 2.735 tensores distribuidos en 8 ficheros. La licencia es MIT. No se dispone de información sobre número de parámetros, longitud de contexto ni idiomas soportados en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Personalizada (custom_code); no es un transformer estándar ejecutable por llama.cpp, Ollama ni mlx-lm |
+| Arquitectura | Personalizada (custom_code), no compatible con runners estándar |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repo MLX contiene tensores en sus dtypes originales (contenedor sin pérdida) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (modelo image-to-text, no conversacional) |
+| Tipos de cuantizacion | no disponible (contenedores sin pérdida de los tensores originales) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Contenedores MLX propios (arrays MLX y state dict de PyTorch vía `tensor_export.py`); existe variante GGUF en repo separado |
+| Formato de pesos | Contenedores propios MLX (8 ficheros, 2.735 tensores) cargables con `tensor_export.py`; también existe versión GGUF, ONNX y original |
+| Tamano del repo | 6,7 GB |
+| Pipeline | image-to-text |
+| Modelo base | Lucasgitguy-co/Unlimited-Vector |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que la arquitectura es personalizada y que los ficheros de este repositorio son contenedores sin pérdida de los tensores entrenados: se preservan nombres, formas y dtypes originales, y cada tensor incluye su SHA-256 en `parameters.json`, verificado tras la escritura. La carga se realiza con `load_weights('chart-head', 'MLX')` para arrays MLX o `torch_state('chart-head', 'MLX')` para obtener un state dict de PyTorch compatible con la red original. El identificador `chart-head` sugiere un componente orientado a gráficos o diagramas, aunque la documentación disponible no detalla la topología completa.
+La model card indica explícitamente que la arquitectura es personalizada y que los pesos son contenedores sin pérdida de los tensores entrenados, preservando nombres, formas y dtypes originales. Cada tensor lleva asociado un hash SHA-256 registrado en `parameters.json` y verificado tras la escritura. Esta verificación se comprobó el 2026-12-08: los 2.735 tensores de los 8 ficheros son idénticos valor a valor al checkpoint original en el commit `1867ee8`.
 
-No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La model card remite a `training/` del repositorio de GitHub para los detalles de entrenamiento y ajuste fino, y a `calibration/README.md` para la calibración aplicable a este repo, con la herramienta `lvw-calibrate`. La innovación técnica destacable es el empaquetado verificable por hash de los tensores y la exportación dual (MLX y PyTorch) para una arquitectura no estándar.
+No se detalla en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card remite a `training/` para la descripción del entrenamiento y el fine-tuning, y a `calibration/README.md` para la calibración aplicable a este repo, pero el contenido de esos documentos no está incluido en la información disponible. La herramienta de calibración es `lvw-calibrate`.
 
 ## Capacidades
 
-- Conversión de imagen a texto con salida SVG (vectorización), según el pipeline declarado image-to-text y las etiquetas `svg` y `vectorization`.
-- Generación de representaciones vectoriales a partir de gráficos o diagramas, a juzgar por el identificador de componente `chart-head` (no confirmado en la documentación).
-- Carga de pesos en dos ecosistemas: arrays nativos MLX para Apple Silicon y state dict de PyTorch para la red original.
-- Verificación de integridad de pesos mediante SHA-256 por tensor.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, visión general, audio ni capacidades multilingües.
-- No se documenta generación de texto libre, código ni matemáticas; el pipeline es específico de image-to-text.
+- Vectorización de imágenes a SVG: la tarea principal del modelo, según el pipeline image-to-text y las etiquetas svg y vectorization.
+- Conversión raster-a-vector con salida en formato SVG.
+- Carga de pesos en MLX para inferencia en Apple Silicon mediante `tensor_export.py`.
+- Exportación del state dict a PyTorch con `torch_state()` para usar la red original.
+- No se documentan capacidades de generación de texto libre, razonamiento, código, matemáticas, tool calling, agentes ni multimodalidad más allá de la entrada de imagen.
 
 ## Casos de uso
 
-- Vectorización de gráficos y diagramas técnicos: dado que el componente se identifica como `chart-head`, el uso natural es convertir capturas de gráficas en SVG editable; requiere cargar los pesos con `tensor_export.py` y el código del proyecto.
-- Digitalización de logotipos e iconos: transformar imágenes raster en SVG escalable para su uso en diseño y web, aprovechando la salida textual SVG del pipeline image-to-text.
-- Preparación de assets para impresión: generar vectores sin pérdida de resolución a partir de originales de baja calidad, con la ventaja de que los pesos se distribuyen sin cuantizar.
-- Integración en flujos de diseño en macOS: al ser un contenedor MLX, encaja en pipelines que ya usan el stack MLX sobre Apple Silicon, evitando conversiones adicionales.
-- Investigación y ajuste fino: el repositorio incluye instrucciones de entrenamiento y fine-tuning en `training/`, lo que permite adaptar el modelo a dominios específicos de vectorización.
-- Reproducibilidad y auditoría de modelos: el hash SHA-256 por tensor y el contenedor sin pérdida facilitan verificar que los pesos desplegados coinciden con los entrenados, útil en entornos con requisitos de trazabilidad.
-- Conversión a otros runtimes: la variante GGUF en repositorio separado permite desplegar en entornos no Apple, aunque la arquitectura personalizada exige el código del proyecto.
+- Vectorización de logotipos y marcas: el modelo convierte un PNG o JPG de un logotipo en SVG editable, lo que permite escalado sin pérdida y edición vectorial en herramientas de diseño.
+- Digitalización de planos y esquemas técnicos: a partir de capturas rasterizadas de diagramas se obtiene un SVG que puede abrirse en editores vectoriales y modificarse por capas.
+- Preparación de assets para web: conversión de iconos e ilustraciones a SVG para reducir peso y permitir escalado responsive, integrándolo en un pipeline previo al despliegue.
+- Recreación de gráficos y charts: la referencia a `chart-head` en el ejemplo de carga sugiere un uso orientado a gráficos; útil para extraer figuras de documentos e informes a formato vectorial.
+- Limpieza de material escaneado: vectorización de bocetos o ilustraciones escaneadas para su uso en impresión a gran formato.
+- Flujo local en macOS: al estar en formato MLX, permite ejecutar la vectorización en equipos Apple Silicon sin depender de servicios en la nube, útil en entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que, al ser los pesos idénticos al checkpoint original, los resultados de la tarjeta de Unlimited-Vector aplican sin cambios a esta copia MLX; sin embargo, esos resultados no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 6,7 GB en disco, lo que da una cota inferior del espacio necesario para los pesos, pero no se especifica el consumo en ejecución.
-- GPU recomendadas: no disponible; el formato MLX está orientado a Apple Silicon (memoria unificada), no a GPU NVIDIA.
-- Compatibilidad con GPU de consumo: no confirmada; no se documenta ejecución en RTX 4090 ni similares.
-- Opciones de despliegue: carga mediante `tensor_export.py` y el código del proyecto (GitHub `Gitguy268/unlimited-vector`); llama.cpp, Ollama y mlx-lm no pueden ejecutarlo directamente según la model card. Existe variante GGUF en `Lucasgitguy-co/Unlimited-Vector-GGUF`.
+- VRAM estimada: no disponible con precisión; el repo pesa 6,7 GB en formato MLX sin pérdida, por lo que la huella en memoria será del orden de esa cifra más overhead.
+- GPU recomendadas: no disponible. El formato MLX está orientado a Apple Silicon (memoria unificada), no a GPU NVIDIA.
+- Compatibilidad con GPU de consumo: previsiblemente ejecutable en Macs con Apple Silicon y memoria unificada suficiente para alojar el modelo; no se especifican modelos concretos.
+- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni mlx-lm. La carga debe hacerse con `tensor_export.py` y el código del proyecto. Existe una versión ONNX para navegador/WebGPU.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de vectorización de imágenes a SVG ni datos de rendimiento que permitan una comparación rigurosa. Las alternativas habituales del ecosistema (por ejemplo, convertidores de trazas vectoriales basados en reglas) no se documentan aquí y no se dispone de métricas del modelo para contrastarlas.
+No disponible. No se han identificado en la información proporcionada modelos comparables de vectorización raster-a-SVG con arquitectura personalizada y distribución MLX.
 
 ## Limitaciones y advertencias
 
-- Arquitectura personalizada: no es ejecutable con llama.cpp, Ollama ni mlx-lm; requiere el código del proyecto y el script `tensor_export.py`.
-- Modelo sin tracción pública: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por terceros.
-- Ausencia de datos técnicos clave: no se publican parámetros, contexto, idiomas ni composición del dataset, lo que impide estimar rendimiento y sesgos.
-- Riesgo de alucinación: no evaluado; en tareas de vectorización, el riesgo se traduce en SVG mal formados o geometrías incorrectas, no verificadas en la documentación.
-- Sesgos conocidos: no documentados.
-- Limitaciones de idioma: no se declaran idiomas soportados.
-- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las licencias de las dependencias del código del proyecto y de los datasets de entrenamiento, no detalladas aquí.
-- Fecha de creación futura en los metadatos (2026-12-06): conviene verificar la procedencia y el estado real del repositorio antes de usarlo en producción.
-- El contenedor MLX preserva dtypes originales; no se ofrecen variantes cuantizadas, lo que puede encarecer el despliegue en memoria.
+- La arquitectura es personalizada: no puede ejecutarse con los runners estándar (llama.cpp, Ollama, mlx-lm) y requiere el código del proyecto y `tensor_export.py`.
+- No es un modelo de lenguaje: no genera texto libre ni mantiene conversaciones; su salida es SVG.
+- No se documentan idiomas soportados ni sesgos conocidos.
+- Riesgo de alucinación no evaluable: no hay benchmarks publicados en la información disponible.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base y del código del proyecto en GitHub.
+- El repo tiene solo 18 descargas y 0 likes, lo que sugiere poca validación por parte de la comunidad; tratar como modelo experimental.
+- El tamaño del repo (6,7 GB) y la ausencia de cuantizaciones documentadas limitan su despliegue en entornos con poca memoria.
+- La fecha de creación indicada (2026-12-06) y la de verificación (2026-12-08) deben tomarse tal cual figuran en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-MLX
-- Modelo original: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector
-- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-MLX
+- Modelo base (original): https://huggingface.co/Lucasgitguy-co/Unlimited-Vector
+- Versión GGUF: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-GGUF
+- Versión ONNX (navegador, WebGPU): https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-ONNX
 - Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/unlimited-vector
+- Scripts de verificación (verify_container.py / verify_pair.py): https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
 - Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate

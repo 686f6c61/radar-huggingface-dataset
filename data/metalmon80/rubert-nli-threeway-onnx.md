@@ -2,100 +2,86 @@
 
 ## Resumen
 
-`metalmon80/rubert-nli-threeway-onnx` es un reempaquetado en formato ONNX del modelo `cointegrated/rubert-base-cased-nli-threeway`, un clasificador de inferencia de lenguaje natural (NLI) en ruso de tres clases construido sobre `BertForSequenceClassification`. El autor de la conversión es el usuario de Hugging Face metalmon80 y el repositorio no introduce pesos nuevos: el grafo se exporta desde el snapshot original y las etiquetas, el tokenizador y la configuración se copian sin modificaciones.
+rubert-nli-threeway-onnx es la exportación a ONNX del modelo cointegrated/rubert-base-cased-nli-threeway, un cross-encoder de inferencia de lenguaje natural (NLI) en ruso que clasifica pares de frases en tres categorías: implicación (entailment), contradicción y neutral. Lo publica el usuario metalmon80 en Hugging Face y está pensado para su uso con onnxruntime en lugar de PyTorch, lo que facilita el despliegue en entornos de producción sin dependencias del framework original.
 
-El modelo resuelve una tarea concreta: dado un texto de partida (premisa) y una afirmación (hipótesis), estima la probabilidad de que la hipótesis se siga de la premisa, con las etiquetas `entailment`, `contradiction` y `neutral` en ese orden de salida. Su uso previsto declarado es actuar como verificador de fundamentación de respuestas dentro del toolkit `glossa`, comprobando si una respuesta generada está respaldada por los fragmentos recuperados de una base documental.
+El modelo resuelve la tarea de determinar la relación lógica entre una premisa y una hipótesis, una capacidad fundamental para sistemas de verificación de hechos, detección de contradicciones y filtrado de respuestas generadas. Se distribuye en tres variantes de precisión (fp32, fp16 e int8) que mantienen la misma interfaz de entrada y salida, de modo que el consumidor puede intercambiar variantes sin modificar su código.
 
-Es relevante para quien necesite ejecutar NLI en ruso sin GPU y sin dependencias de PyTorch: el grafo ONNX admite ejes de batch y secuencia dinámicos y está pensado para inferencia en proceso sobre CPU. Se trata de un modelo entrenado exclusivamente en ruso y el propio autor advierte de que su comportamiento en inglés no es fiable.
+La relevancia actual radica en que ofrece una vía de despliegue ligera y optimizada para CPU o GPU de un modelo BERT base en ruso, con cuantización int8 que reduce el tamaño y acelera la inferencia en CPU manteniendo la paridad de clases respecto a fp32. El repositorio ocupa 1,5 GB e incluye los tres ficheros ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer) con cabeza de clasificación de secuencia, `BertForSequenceClassification`; exportado a grafo ONNX (opset 14) |
-| Parametros totales | no disponible en la informacion proporcionada (el modelo base declarado es `DeepPavlov/rubert-base-cased`, de tipo BERT-base) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens (`max_position_embeddings` = 512; el autor recomienda mantener `seq ≤ 512` y trocear premisas mas largas) |
-| Tipos de cuantizacion | no disponible; el grafo exportado usa pesos float32 sin cuantizar y no se declaran variantes int8 o similares |
-| Idiomas soportados | ruso (ru); el autor advierte de que el modelo no es fiable en ingles |
-| Licencia | no disponible; el repositorio de origen no declara licencia explicita y este export no reclama derechos adicionales |
-| Formato de pesos | ONNX (`.onnx`) para el grafo, mas `config.json`, `tokenizer.json` y `vocab.txt` copiados del snapshot original |
-| Tamano del repositorio | 0,7 GB |
-| Etiquetas de salida | indice 0: `entailment`, indice 1: `contradiction`, indice 2: `neutral` (orden softmax) |
-| Firma de entrada | `input_ids`, `attention_mask`, `token_type_ids` (int64, `[batch, seq]`) |
-| Firma de salida | `logits` (float32, `[batch, 3]`) |
-| Pipeline declarado | zero-shot-classification |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | BERT base (transformer encoder) exportado a ONNX |
+| Parametros totales | no disponible (modelo base rubert-base-cased, aproximadamente 178 M segun arquitectura BERT base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | fp32, fp16, int8 dinamica (capas lineales MatMul; embeddings en fp32) |
+| Idiomas soportados | ruso (ru) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (model.onnx, model.fp16.onnx, model.int8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer encoder de tipo BERT con una cabeza de clasificación de tres clases. El repositorio no entrena ni afina nada: parte del snapshot de `cointegrated/rubert-base-cased-nli-threeway`, que a su vez deriva de `DeepPavlov/rubert-base-cased`, y exporta el modelo con `torch.onnx.export` usando opset 14 y `do_constant_folding=True`, con ejes `batch` y `seq` dinámicos y un envoltorio que devuelve únicamente los `logits`. Según el autor, el grafo exportado es numéricamente fiel al modelo en PyTorch, con salidas softmax que coinciden en torno a 1e-3 en CPU.
+El modelo es un cross-encoder basado en BERT base con vocabulario case-sensitive para ruso (rubert-base-cased), exportado a formato ONNX. La arquitectura subyacente es un transformer encoder que recibe el par (premisa, hipótesis) concatenado y produce una clasificación de tres clases sobre el token [CLS]. Las entradas son input_ids, attention_mask y token_type_ids (int64), y la salida es un tensor logits de forma [b, 3] con el mapeo id2label {0: entailment, 1: contradiction, 2: neutral}.
 
-No se proporciona información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni otras innovaciones técnicas más allá de la propia conversión a ONNX. La innovación del repositorio es, por tanto, de empaquetado y despliegue: permitir inferencia NLI en proceso sobre CPU con el runtime de ONNX y sin cargar PyTorch, manteniendo la configuración y el tokenizador originales. El pipeline declarado (`zero-shot-classification`) es una consecuencia del uso de NLI como clasificador: puntuando `P(entailment)` frente a distintas etiquetas candidatas se puede etiquetar texto sin entrenamiento específico.
+La model card no detalla el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO). La innovación técnica de esta publicación es la exportación multiformato: la variante fp16 está pensada para GPU y reduce el tamaño aproximadamente a la mitad; la variante int8 aplica cuantización dinámica solo a las capas lineales (MatMul) y mantiene los embeddings en fp32 para preservar la paridad de clases. Las tres variantes conservan E/S en fp32 (ids int64, logits float32), de modo que los consumidores no necesitan cambios. La validación se realizó sobre 8 tripletas genéricas (premisa, frase implicada, frase contradictoria), preservando la clase predicha en todos los pares para todas las variantes, con una deriva máxima de probabilidad int8 frente a fp32 de 0,03.
 
 ## Capacidades
 
-- Inferencia de lenguaje natural en ruso con tres clases: implicación (`entailment`), contradicción (`contradiction`) y neutralidad (`neutral`).
-- Verificación de fundamentación de respuestas: comparar un fragmento recuperado (premisa) con una afirmación de una respuesta (hipótesis) y puntuar la probabilidad de implicación.
-- Clasificación zero-shot de textos rusos mediante el esquema de NLI como clasificador.
-- Detección de contradicciones entre pares de textos (documentos, resúmenes, políticas).
-- Inferencia en proceso sobre CPU mediante ONNX Runtime, con ejes de batch y secuencia dinámicos.
-- Soporte de lotes (`batch`) para procesar múltiples pares premisa-hipótesis en una sola pasada.
-- No incluye tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
-- No dispone de modo de razonamiento explícito, visión ni audio.
-- Capacidad multilingüe: no; el modelo está entrenado en ruso y su uso en inglés no es fiable según el propio autor.
+- Clasificación de inferencia de lenguaje natural en tres clases: implicación, contradicción y neutral.
+- Detección de contradicciones entre pares de frases en ruso.
+- Verificación de si una hipótesis se deduce de una premisa.
+- Puntuación de similitud semántica orientada a relación lógica (cross-encoder).
+- Inferencia optimizada con onnxruntime en CPU y GPU.
+- Intercambio de variantes de precisión (fp32, fp16, int8) sin cambios en el código del consumidor.
+- Descarga de variantes mediante la herramienta kbx nli download con flags --fp16 o --int8.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Verificación de respuestas en pipelines RAG en ruso: el modelo es el verificador declarado del toolkit `glossa`; se le pasa el fragmento recuperado como premisa y la afirmación generada por el LLM como hipótesis, y se filtra o corrige la respuesta cuando `P(entailment)` es baja.
-- Detección de alucinaciones en asistentes en ruso: comparar cada frase de la respuesta con las fuentes citadas y marcar como no soportadas aquellas con alta probabilidad de contradicción o neutralidad.
-- Clasificación zero-shot de textos rusos: usar las etiquetas como hipótesis (por ejemplo, "El texto trata sobre facturación") y asignar la clase con mayor `P(entailment)`, sin necesidad de datos etiquetados ni reentrenamiento.
-- Consistencia de resúmenes: comprobar si cada afirmación de un resumen se sigue del documento original, útil en flujos de generación automática de resúmenes en ruso.
-- Control de calidad documental y legal: detectar pares de cláusulas o versiones de un mismo documento que se contradicen entre sí.
-- Filtrado y moderación de contenido basado en políticas: verificar si un mensaje contradice una política escrita, usando la política como premisa y el mensaje como hipótesis.
-- Anotación asistida de corpus NLI en ruso: preetiquetar pares premisa-hipótesis para revisión humana posterior, aprovechando el procesamiento por lotes.
-- Despliegue en entornos sin GPU o con requisitos de confidencialidad: al ejecutarse sobre ONNX en CPU, puede integrarse en servicios on-premise donde los datos no deben salir de la infraestructura.
+- Verificación de hechos en ruso: dado un artículo o base de conocimiento como premisa y una afirmación generada o extraída como hipótesis, el modelo clasifica si la afirmación está implicada, contradicha o es neutral, permitiendo filtrar afirmaciones no respaldadas.
+- Detección de alucinaciones en sistemas RAG: comparar la respuesta generada por un LLM con los fragmentos recuperados y marcar como contradictorias aquellas respuestas que no se deducen del contexto.
+- Moderación y consistencia de contenido: comprobar si dos afirmaciones de un mismo documento o de fuentes distintas entran en contradicción, útil en pipelines de revisión editorial automatizada.
+- Deduplicación semántica con criterio lógico: en lugar de similitud coseno pura, usar la clase neutral frente a entailment para distinguir paráfrasis de implicaciones reales en corpus rusos.
+- Enrutado en atención al cliente: clasificar si la respuesta de un agente o bot contradice la política documentada de la empresa, con despliegue en CPU mediante la variante int8.
+- Evaluación de traducciones o resúmenes: comprobar si el texto generado implica el contenido del original y detectar contradicciones introducidas por el sistema generativo.
+- Filtrado en anotación de datos: preetiquetar pares de frases para proyectos de NLI en ruso y reducir el trabajo manual de revisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta la fidelidad numérica de la exportación (coincidencia de las salidas softmax en torno a 1e-3 frente al modelo PyTorch en CPU), que es una medida de equivalencia del grafo y no un resultado de evaluación de la tarea.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una validación cualitativa sobre 8 tripletas genéricas: la clase predicha se preservó en todos los pares para las tres variantes y la deriva máxima de probabilidad entre int8 y fp32 fue de 0,03.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0,7 GB, lo que da una idea del peso en disco del grafo ONNX junto con los ficheros de tokenización y configuración.
-- Inferencia prevista en CPU mediante ONNX Runtime; no requiere GPU.
-- Cabe en cualquier GPU de consumo (serie RTX, GTX o integradas compatibles con ONNX Runtime) por su tamano, aunque el caso de uso declarado es la ejecución en proceso sobre CPU.
-- La VRAM exacta necesaria no está indicada en la información disponible; depende del lote y de la longitud de secuencia, que son ejes dinámicos del grafo.
-- El límite práctico de memoria de activaciones viene dado por la longitud de secuencia, acotada en 512 tokens por `max_position_embeddings`.
-- Opciones de despliegue: ONNX Runtime es el runtime natural dado el formato. No se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo y formato.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el modelo base BERT base ronda los 178 M de parámetros; en fp32 ocupa aproximadamente 0,7 GB de pesos, en fp16 unos 0,35 GB y en int8 menos de 0,2 GB. La VRAM total dependerá del tamaño de lote y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16 con lotes pequeños; tarjetas como RTX 3060, RTX 4090, A100 o H100 son válidas, aunque el modelo es pequeño y no requiere hardware de gama alta.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna, e incluso en CPU para la variante int8.
+- Opciones de despliegue: onnxruntime (librería declarada), con soporte para CPU y GPU; la herramienta kbx nli download permite obtener las variantes. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Parametros | Contexto | Idioma | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| `metalmon80/rubert-nli-threeway-onnx` | ONNX (float32) | no disponible | 512 tokens | ruso | no disponible | Reempaquetado para inferencia en proceso en CPU; sin cambios en los pesos |
-| `cointegrated/rubert-base-cased-nli-threeway` | PyTorch (Hugging Face) | no disponible | no disponible (el export hereda 512) | ruso | no declarada | Modelo de origen; requiere PyTorch para su uso |
-| `DeepPavlov/rubert-base-cased` | PyTorch (Hugging Face) | no disponible | no disponible | ruso | no disponible | Modelo base sobre el que se construye el NLI; no incluye cabeza de inferencia de tres clases |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| rubert-nli-threeway-onnx (este) | no disponible (BERT base, ~178 M) | no disponible | ruso | Apache 2.0 | ONNX (fp32/fp16/int8) |
+| cointegrated/rubert-base-cased-nli-threeway | no disponible (BERT base, ~178 M) | no disponible | ruso | Apache 2.0 | PyTorch (safetensors/bin) |
+| RuBERT base cased (DeepPavlov) | ~178 M | 512 tokens (estándar BERT) | ruso | Apache 2.0 (según versión) | PyTorch |
 
-No se dispone de datos de rendimiento comparado ni de especificaciones detalladas de las alternativas en la información proporcionada.
+La comparativa se limita al modelo base del que deriva esta exportación y a la familia RuBERT; no se dispone de datos de benchmarks para comparar rendimiento entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado en ruso: el propio autor advierte de que discrimina bien implicación y contradicción en ruso pero no es fiable en inglés, y que una prueba en inglés no sirve como verificación de salud del modelo.
-- Longitud de contexto limitada a 512 tokens; las premisas más largas deben trocearse y evaluarse por separado, lo que puede fragmentar la evidencia.
-- Riesgo de alucinación no evaluado aquí: al ser un clasificador NLI, su salida es una probabilidad sobre tres clases y puede equivocarse en pares con matices, negaciones complejas o vocabulario fuera de dominio.
-- Sesgos conocidos: no disponibles; el repositorio no documenta análisis de sesgo.
-- Licencia no disponible: el repositorio de origen no declara licencia explícita y este export no reclama derechos adicionales, por lo que el uso comercial queda sujeto a los términos del repositorio original y debe verificarse antes de desplegarlo en producción.
-- Es un artefacto derivado: se recomienda contrastar cualquier resultado con el modelo de origen, dado que no hay evaluación publicada del export.
-- El orden de las etiquetas (`entailment`, `contradiction`, `neutral`) procede del `config.json` de origen y debe respetarse al interpretar los índices de la salida softmax; invertirlo alteraría por completo la verificación.
-- El repositorio no registra descargas ni likes y no incluye demos, lo que limita la validación comunitaria.
-- No admite tool calling ni razonamiento multi-paso, por lo que no sustituye a un LLM en tareas generativas o agénticas.
+- Solo soporta ruso; no está entrenado ni validado para otros idiomas.
+- Es un cross-encoder de clasificación de pares: no genera texto ni mantiene conversaciones multi-turno.
+- La validación reportada es muy reducida (8 tripletas), por lo que la robustez en dominios específicos no está demostrada.
+- La cuantización int8 puede introducir deriva de probabilidad (hasta 0,03 en la validación) y degradar casos límite no cubiertos por la muestra de prueba.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en pares ambiguos o con negaciones complejas.
+- La longitud máxima de contexto no se especifica en la model card; se asume la del BERT base subyacente, pero no está confirmada.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base original.
+- El repositorio tiene muy pocas descargas (16) y ningún like, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/metalmon80/rubert-nli-threeway-onnx
-- Modelo de origen: https://huggingface.co/cointegrated/rubert-base-cased-nli-threeway
-- Modelo base declarado: `DeepPavlov/rubert-base-cased` (referenciado en la model card)
-- La busqueda web realizada no ha devuelto enlaces relevantes sobre este modelo; los resultados obtenidos corresponden a herramientas de edicion de fotos y no guardan relacion con el contenido de esta ficha.
+- Hugging Face: https://huggingface.co/metalmon80/rubert-nli-threeway-onnx
+- Modelo base: https://huggingface.co/cointegrated/rubert-base-cased-nli-threeway

@@ -60,16 +60,16 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Pairwise preference",
-      "dataset": "dpo-swedish-interpreted (held-out val_eval)",
+      "task": "Linguistic acceptability (ScaLA-sv",
+      "dataset": "ScaLA-sv test",
       "metric": null,
-      "value": 0.9838998211091234
+      "value": 0.4660926486727124
     },
     {
-      "task": "Pairwise preference",
-      "dataset": "dpo-swedish-interpreted (held-out val_eval)",
-      "metric": "Expected calibration error (15 bins)",
-      "value": 0.006311145236834391
+      "task": "Pairwise preference (fluent Swedish pairs)",
+      "dataset": "Fluent-vs-fluent probe (299 pairs translated to Swedish)",
+      "metric": null,
+      "value": 0.7926421404682275
     }
   ],
   "sources": []

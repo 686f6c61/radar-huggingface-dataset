@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Omni-Embed Mini 0.9B es un modelo de embeddings multimodales desarrollado por MBZUAI (Universidad Mohammed bin Zayed de Inteligencia Artificial) que proyecta texto, imagenes, video, voz, audio general y paginas de documento en un unico espacio vectorial de 1024 dimensiones. La variante publicada bajo el identificador `MBZUAI/Omni-Embed-Mini-0.9B-onnx` es una exportacion a ONNX disenada explicitamente para ejecutarse en el navegador sobre WebGPU, lo que la convierte en una pieza poco habitual: no es solo un modelo de recuperacion multimodal, sino un modelo pensado para inferencia en cliente sin backend.
+Omni-Embed Mini 0.9B es un modelo de embeddings multimodales desarrollado por MBZUAI (Universidad Mohammed bin Zayed de Inteligencia Artificial) que proyecta texto, imagenes, video, voz, audio general y paginas de documentos en un unico espacio vectorial de 1024 dimensiones. Resuelve el problema de la recuperacion cross-modal con un solo codificador, evitando tener que mantener modelos separados por modalidad y espacios de embedding incompatibles entre si.
 
-El problema que resuelve es el de la busqueda y recuperacion cross-modal con una sola representacion: en lugar de mantener indices separados por modalidad, permite indexar y consultar con el mismo vector de 1024 dimensiones, lo que simplifica arquitecturas de RAG, busqueda semantica y deduplicacion sobre corpus heterogeneos. El nombre del modelo indica un tamano aproximado de 0.9B parametros, y el repositorio ocupa 1,9 GB.
+Esta ficha concreta corresponde a la exportacion ONNX del modelo, disenada explicitamente para ejecutarse en navegador sobre WebGPU mediante JavaScript y no a traves de la arquitectura estandar de transformers.js. Se distribuye en dos precisiones empaquetadas como bundles de seis grafos: `fp16/` (1,89 GB) y `q8/` (1,39 GB, aproximadamente la mitad de memoria en uso). El repositorio completo ocupa 2,8 GB.
 
-Es relevante ahora por dos motivos. Primero, la tendencia a llevar modelos de embeddings pequenos (sub-1B) a entornos de borde y navegador, donde no hay GPU de datacenter. Segundo, el articulo asociado, titulado "Omni-Embed-Mini: Binding Modalities Without Forgetting via Dense Distillation" y con publicacion prevista en 2026, apunta a destilacion densa como tecnica para unir modalidades sin degradar las capacidades previas del modelo. La licencia Apache 2.0 facilita su adopcion comercial, algo que no todos los modelos multimodales equivalentes ofrecen.
+El modelo es relevante por tres motivos: unifica seis modalidades en un espacio comun, ofrece una ruta de despliegue en cliente (sin servidor) mediante WebGPU, y publica un paper con la metodologia de destilacion densa empleada para evitar el olvido de modalidades durante el entrenamiento. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; empaquetado ONNX de seis grafos (backbone, tabla de embeddings, encoder de vision, encoders de audio Whisper y Dasheng, y proyectores) |
-| Parametros totales | 0,9B aproximados (segun la denominacion "Mini 0.9B" del modelo; no se publica desglose por componente) |
-| Parametros activos | No aplica (no se describe una arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio publica grafos ONNX sin especificar precisiones; el tamano de 1,9 GB es compatible con pesos en precision reducida) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal con backbone, torre de vision, codificadores de audio (Whisper y Dasheng) y proyectores por modalidad; exportada como bundle de seis grafos ONNX |
+| Parametros totales | 0,9B (segun denominacion del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp16 (1,89 GB) y q8 (1,39 GB) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (varios grafos: `backbone/model.onnx`, `backbone/embed_tokens.onnx`, `vision_encoder/model.onnx`, `whisper_encoder/`, `dasheng_encoder/`, `projectors/*.onnx`) y `manifest.json` con precondiciones |
+| Formato de pesos | ONNX (grafos separados: `backbone/model.onnx`, `backbone/embed_tokens.onnx`, `vision_encoder/model.onnx`, `whisper_encoder/`, `dasheng_encoder/`, `projectors/*.onnx`) |
+| Dimension del embedding | 1024 |
+| Modalidades | texto, imagen, video, voz, audio general y paginas de documento |
+| Tamano del repositorio | 2,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion publicada no describe la arquitectura interna mas alla del empaquetado de inferencia. Se sabe que el bundle consta de seis grafos ONNX orquestados desde JavaScript, no mediante una arquitectura declarativa de transformers.js. El reparto de responsabilidades es inusual: el splice de las modalidades, el pooling y dos de las tres entradas del tower de vision los calcula el codigo llamante, no el grafo. El backbone consume `inputs_embeds` (no tokens), de modo que la tokenizacion y la construccion de embeddings de entrada corren por cuenta del cliente. El encoder de vision procesa una imagen por llamada, y el audio se cubre con dos encoders distintos: Whisper y Dasheng.
+La arquitectura se organiza en torno a un backbone transformer que recibe `inputs_embeds` (no tokens crudos) y una tabla de embeddings separada (`embed_tokens.onnx`), lo que permite al cliente componer las entradas de cada modalidad antes de invocar el backbone. La vision se procesa con una torre dedicada que acepta una imagen por llamada y expone tres entradas, de las cuales dos las calcula el llamador en JavaScript. El audio se cubre con dos codificadores independientes: uno derivado de Whisper para voz y otro denominado Dasheng para audio general. Los proyectores por modalidad alinean cada representacion en el espacio comun de 1024 dimensiones.
 
-El unico dato tecnico de entrenamiento disponible es el titulo del articulo asociado, que menciona "destilacion densa" como mecanismo para enlazar modalidades sin olvido catastrofico. No se especifican numero de tokens de entrenamiento, composicion del dataset, ni si hubo fases de RLHF o DPO; en el caso de un modelo de embeddings, esas fases no serian el procedimiento habitual en cualquier caso. Cada componente fue verificado contra su referencia en PyTorch antes de la exportacion, y los resultados de esa verificacion se publican en `*/conversion_metadata.json` y `*/parity_report.json` dentro del repositorio.
+El entrenamiento, descrito en el paper "Binding Modalities Without Forgetting via Dense Distillation" (arXiv 2610.02148), emplea destilacion densa para incorporar modalidades nuevas sin degradar las ya aprendidas, un problema habitual en modelos multimodales incrementales. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset. Cada componente fue verificado contra su referencia en PyTorch antes de la exportacion, con resultados en `conversion_metadata.json` y `parity_report.json`.
 
-Un detalle relevante para produccion: el preprocesado forma parte del modelo. Una imagen fija se escala a 224 con interpolacion bilineal de PIL y despues a 256 con bicubica compatible con Pillow. Sustituir ese encadenado por un redimensionado de canvas del navegador desplaza el embedding final a un coseno de 0,734, es decir, un vector practicamente distinto. Los vectores generados por un cliente que no reproduzca esa cadena no deben mezclarse en el mismo indice.
+Un detalle tecnico critico es que el preprocesado forma parte del modelo: una imagen fija se escala a 224 con PIL bilinear y luego a 256 con bicubic compatible con Pillow. Sustituir ese paso por un redimensionado de canvas del navegador desplaza el embedding final a coseno 0,734, de modo que los vectores generados con otra cadena de preprocesado no deben mezclarse en un mismo indice.
 
 ## Capacidades
 
-- Generacion de embeddings multimodales en un espacio unico de 1024 dimensiones para texto, imagenes, video, voz, audio general y paginas de documento.
-- Recuperacion y busqueda cross-modal: consultar con texto y recuperar imagenes o audio, y viceversa.
-- Extraccion de caracteristicas para pipelines de `feature-extraction` (es el pipeline declarado en el repositorio).
-- Procesamiento de audio mediante dos encoders especializados (Whisper para voz y Dasheng para audio general).
-- Procesamiento de paginas de documento como modalidad propia, orientado a indexacion de documentacion escaneada o maquetada.
-- Ejecucion en navegador sobre WebGPU mediante JavaScript, sin necesidad de servidor de inferencia.
-- Soporte de tool calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no aplica; es un modelo de representacion, no generativo.
-- Capacidades multilingues: no disponible (no se declaran idiomas en la model card).
-- Capacidades especiales: modo thinking, vision generativa o sintesis de audio no disponibles; el modelo solo produce vectores.
+- Generacion de embeddings de texto en 1024 dimensiones para busqueda semantica y recuperacion.
+- Embeddings de imagen alineados con los de texto en el mismo espacio vectorial.
+- Embeddings de video (procesado por fotogramas o clips, segun el flujo del cliente).
+- Embeddings de voz mediante el codificador derivado de Whisper.
+- Embeddings de audio general mediante el codificador Dasheng.
+- Embeddings de paginas de documento, habilitando recuperacion sobre documentos escaneados.
+- Recuperacion cross-modal: consulta en texto contra indice de imagenes, audio o video, y viceversa.
+- Ejecucion en navegador sobre WebGPU con JavaScript, sin backend de inferencia.
+- Bundle q8 con degradacion medida: sobre un indice de 6.000 elementos devuelve el mismo mejor resultado en 12 de 14 consultas y coincide en 9,8 de los 10 primeros resultados.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento extendido; el modelo es exclusivamente de representacion (feature-extraction).
 
 ## Casos de uso
 
-- Busqueda semantica local en el navegador: indexar documentacion o articulos en el propio cliente con WebGPU y permitir consultas en lenguaje natural sin enviar datos a un servidor, gracias a que el modelo completo cabe en 1,9 GB.
-- Recuperacion multimodal en aplicaciones de gestion de assets: un unico indice de 1024 dimensiones para fotos, videos, clips de audio y PDFs, lo que evita mantener cuatro indices separados y simplifica el ranking combinado.
-- RAG sobre repositorios documentales heterogeneos: indexar paginas de documento, capturas e imagenes de diagramas junto con el texto extraido, de modo que una consulta recupere tanto el parrafo como la figura relevante.
-- Moderacion y deduplicacion de contenido: comparar embeddings de imagen, audio y texto para detectar duplicados o contenido repetido entre modalidades dentro de un mismo corpus.
-- Transcripcion y busqueda en archivos audiovisuales: el encoder Whisper permite indexar la componente de voz y el encoder Dasheng el audio general, habilitando busqueda por contenido sonoro en archivos de video o podcasts.
-- Prototipos de aplicaciones web sin backend de inferencia: la demo oficial y el formato ONNX permiten desplegar busqueda multimodal en una aplicacion estatica, util para demos, herramientas educativas o productos con requisitos estrictos de privacidad.
-- Clasificacion y clustering zero-shot sobre corpus mixtos: al disponer de una representacion comun, se pueden agrupar elementos de distinta modalidad con metodos clasicos como k-NN o k-means.
-- Sistemas de recomendacion basados en similitud cross-modal: recomendar video o audio a partir de una consulta textual, o al reves, usando similitud coseno en el mismo espacio.
+- Busqueda semantica en aplicaciones web sin backend: al ejecutarse en el navegador con WebGPU, el modelo permite indexar y consultar documentos del usuario en local, sin enviar contenido a un servidor, lo que simplifica el cumplimiento de privacidad.
+- Recuperacion de imagenes por descripcion textual: un catalogo de productos o un archivo fotografico se indexa con embeddings de imagen y se consulta con lenguaje natural en el mismo espacio de 1024 dimensiones.
+- Busqueda en archivos de audio y transcripciones: el codificador Whisper permite indexar reuniones o notas de voz y recuperarlas por consulta textual, util en herramientas de productividad.
+- Procesamiento de documentos escaneados: la modalidad de paginas de documento permite construir indices de recuperacion sobre PDFs y digitalizaciones sin pipeline OCR separado.
+- Moderacion y deduplicacion de contenido multimedia: comparar embeddings de video, audio e imagen permite detectar contenido duplicado o similar entre modalidades.
+- Recomendacion cross-modal: emparejar preferencias textuales de un usuario con elementos visuales o audiovisuales de un catalogo, aprovechando que todas las modalidades comparten espacio.
+- Asistentes en el cliente con memoria semantica: almacenar interacciones pasadas como vectores en el navegador y recuperar contexto relevante en cada turno, sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye informes de paridad (`parity_report.json`) que comparan cada grafo ONNX con su referencia en PyTorch, pero estos datos miden fidelidad de la conversion, no calidad de recuperacion, y no se detallan cifras en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento documentada es la comparacion entre precisiones sobre un indice de 6.000 elementos: el bundle q8 devuelve el mismo mejor resultado que fp16 en 12 de 14 consultas y coincide en 9,8 de los 10 primeros resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1,8 GB en precision de 16 bits y 3,6 GB en 32 bits para el conjunto de 0,9B parametros; el repositorio completo ocupa 1,9 GB, por lo que se puede cargar por componentes segun la modalidad que se vaya a usar.
-- GPU recomendadas: no se especifican. Para ejecucion en servidor, cualquier GPU con al menos 4 GB de VRAM es suficiente en teoria; para el caso de uso declarado (WebGPU en navegador), el modelo esta pensado para GPUs de consumo integradas o dedicadas.
-- Compatibilidad con GPU de consumo: si, es el escenario objetivo. El diseno por grafos permitiria cargar solo el encoder necesario (por ejemplo, vision o audio) en lugar del bundle completo.
-- Opciones de despliegue: ONNX Runtime (incluida la variante Web/WebGPU), y orquestacion desde JavaScript propio mediante el `manifest.json`. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo ni se publican pesos GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM o memoria estimada: el bundle fp16 ocupa 1,89 GB en disco; el q8 ocupa 1,39 GB y consume aproximadamente la mitad de memoria en uso, segun el autor.
+- Al ser una exportacion ONNX para WebGPU, el requisito principal es memoria de GPU compartida con el navegador; no se especifican requisitos minimos de VRAM.
+- GPUs de escritorio: cualquier GPU con soporte WebGPU (familia RTX de NVIDIA, Radeon RX de AMD, Arc de Intel) deberia poder cargar el bundle fp16; el q8 esta pensado para dispositivos que no retienen fp16.
+- GPUs de centro de datos (A100, H100): no se documenta un flujo de despliegue especifico, aunque los grafos ONNX son ejecutables con runtimes ONNX estandar.
+- Cabe en GPU de consumo: si, con el bundle q8 como opcion para equipos con memoria limitada.
+- Opciones de despliegue: navegador con WebGPU y JavaScript (flujo principal documentado); ONNX Runtime para otros entornos. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de embeddings.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Modalidades | Dimension del embedding | Licencia | Contexto |
-|---|---|---|---|---|---|
-| Omni-Embed-Mini 0.9B (ONNX) | 0,9B aprox. | Texto, imagen, video, voz, audio, documento | 1024 | Apache 2.0 | No disponible |
-| Jina CLIP v2 | 0,9B aprox. | Texto e imagen | 1024 | CC-BY-NC-4.0 | 512 tokens |
-| SigLIP (So400m) | 0,88B aprox. | Texto e imagen | 1152 | Apache 2.0 | 64 tokens |
-| ImageBind | No disponible | Imagen, texto, audio, video, profundidad y mas | No disponible | CC-BY-NC-4.0 (pesos) | No disponible |
-
-Nota: los valores de los modelos de comparacion son aproximados y pueden variar segun la variante concreta; no se dispone de comparaciones de rendimiento publicadas entre Omni-Embed-Mini y estas alternativas. La ventaja diferencial de Omni-Embed-Mini en esta tabla es la combinacion de cobertura de seis modalidades con licencia Apache 2.0 y ejecucion en navegador.
+No disponible. La informacion proporcionada no incluye modelos comparables de embeddings multimodales con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No hay resultados de benchmarks publicados, por lo que la calidad de recuperacion real frente a alternativas establecidas no puede evaluarse con los datos disponibles.
-- El modelo no genera texto: es exclusivamente un extractor de embeddings. Cualquier expectativa de uso como LLM o modelo de razonamiento es incorrecta.
-- El preprocesado de imagen es parte integrante del modelo. Un redimensionado distinto al encadenado PIL bilineal a 224 mas bicubica a 256 produce embeddings incompatibles (coseno 0,734 frente a la referencia), lo que invalida la mezcla en indices existentes.
-- El bundle no sigue la convencion estandar de transformers.js: el splice, el pooling y dos de las tres entradas del encoder de vision deben implementarse en el cliente. Esto eleva el coste de integracion y el riesgo de errores silenciosos que degraden la calidad del indice.
-- La ventana de contexto no esta documentada; no se recomienda asumir una longitud concreta para documentos largos sin verificarla.
-- Los idiomas soportados no se declaran, a diferencia de alternativas como Jina CLIP v2, que explicita su cobertura multilingue. Para produccion en idiomas distintos del ingles conviene validar antes.
-- Sesgos conocidos: no disponibles. Los modelos entrenados con datos web multimodales tienden a heredar sesgos de representacion, pero no se documenta ninguna evaluacion al respecto.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos en recuperacion por similitud coseno alta entre elementos no relacionados.
-- Licencia Apache 2.0: permite uso comercial y modificacion sin las restricciones no comerciales de alternativas como Jina CLIP v2 o los pesos de ImageBind. Se debe conservar el aviso de licencia y la atribucion.
-- El repositorio registra 0 descargas y 3 likes en el momento de la consulta, con fecha de creacion en septiembre de 2026. Es un artefacto reciente y poco validado por la comunidad.
-- El articulo asociado esta pendiente de publicacion ("camera-ready in preparation") y los campos de autor y venue figuran como TBD, de modo que no hay revision por pares disponible.
+- El preprocesado de imagen es parte del modelo: usar otra cadena de redimensionado (por ejemplo, canvas del navegador) altera los embeddings (coseno 0,734) e invalida la mezcla de vectores en un mismo indice.
+- El bundle q8 no es identico al fp16: en la medicion del autor falla el mejor resultado en 2 de 14 consultas y difiere en 0,2 de los 10 primeros resultados de media. No deben mezclarse vectores de ambas precisiones en un mismo indice.
+- El modelo no es una arquitectura estandar de transformers.js: requiere orquestacion manual en JavaScript del splice, el pooling y dos de las tres entradas de la torre de vision. Un cliente que ignore `manifest.json` producira resultados incorrectos.
+- La torre de vision procesa una imagen por llamada, lo que limita el throughput en indexacion masiva de video.
+- No se documentan los idiomas soportados; el rendimiento multilingue es desconocido y debe validarse antes de desplegar en produccion con idiomas distintos del ingles.
+- No se especifica la longitud de contexto del backbone, dato necesario para indexar documentos largos.
+- Riesgo de alucinacion: no aplica directamente, al ser un modelo de embeddings y no generativo, pero la recuperacion puede devolver resultados poco relevantes en dominios alejados de los datos de entrenamiento.
+- Sesgos: no documentados en la informacion disponible; cabe esperar sesgos heredados de los datos de entrenamiento, no publicados.
+- Licencia Apache 2.0: permite uso comercial y modificacion, con obligacion de conservar avisos de licencia y atribucion.
+- La fecha de publicacion del paper (2026) y el bajo numero de descargas (38) indican un modelo reciente con poca validacion externa; conviene realizar evaluacion propia antes de adoptarlo en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MBZUAI/Omni-Embed-Mini-0.9B-onnx
+- Hugging Face: https://huggingface.co/MBZUAI/Omni-Embed-Mini-0.9B-onnx
 - Pagina del proyecto: https://omniembed.cvmbzuai.com/
 - Demo en vivo: https://demo-omniembed.cvmbzuai.com/
-- Articulo asociado: "Omni-Embed-Mini: Binding Modalities Without Forgetting via Dense Distillation", 2026, referencia bibliografica incluida en la model card; autor y venue pendientes de confirmacion.
-- Resultados de busqueda web: no se ha encontrado informacion adicional relevante sobre este modelo; los resultados devueltos no guardan relacion con el.
+- Paper (arXiv 2610.02148): https://arxiv.org/abs/2610.02148
+- Paper en Hugging Face: https://huggingface.co/papers/2610.02148
+- Repositorio GitHub: https://github.com/k-m-irfan/Omni-Embed-Mini

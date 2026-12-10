@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "John Smedley Official Store | The Worlds Finest Knitwear | John Smedley",
-      "url": "https://www.johnsmedley.com/",
-      "snippet": "Shop by ColourDiscover our Autumn/Winter 2026 colour palette, inspired by the enduring character of historic British buildings."
-    },
-    {
-      "title": "flaukowski/kannaka-brain-v1-GGUF · Hugging Face",
-      "url": "https://huggingface.co/flaukowski/kannaka-brain-v1-GGUF",
-      "snippet": "Instructions to use flaukowski/kannaka-brain-v1-GGUF with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Luxury Men's Knitwear | John Smedley",
-      "url": "https://www.johnsmedley.com/uk/mens",
-      "snippet": "Discover our luxury menswear crafted in England from the world’s finest natural fibres. From Merino wool jumpers and… Read more . …"
-    },
-    {
-      "title": "flaukowski (Nick Flach) - Hugging Face",
-      "url": "https://huggingface.co/flaukowski",
-      "snippet": "None yet models4 Sort: Recently updated flaukowski/kannaka-brain-v2-GGUF Text Generation •15B•Updated 7 minutes ago flaukowski/kannaka-brain-v2-lora Text Generation •Updated 25 minutes ago"
-    },
-    {
-      "title": "John Smedley (brand) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/John_Smedley_(brand)",
-      "snippet": "John Smedley (brand) 1 language. 日本語. Edit links. Article."
-    }
-  ]
+  "sources": []
 }

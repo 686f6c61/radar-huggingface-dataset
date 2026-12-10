@@ -38,12 +38,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1392,
+  "downloads_30d": 1394,
   "trending_score": 0,
   "parameters": 873438784,
   "parameters_human": "873.4M",
-  "storage_bytes": 209820883837,
-  "storage_human": "209.8 GB",
+  "storage_bytes": 10862473840,
+  "storage_human": "10.9 GB",
   "context_length": null,
   "base_model": "xiaomi-research/Xiaomi-OCR-0",
   "formats": [

@@ -2,87 +2,92 @@
 
 ## Resumen
 
-IgFold es un modelo de código abierto para la predicción de estructuras tridimensionales de anticuerpos, desarrollado por el Gray Lab y publicado en el repositorio de OneScience-Group. A diferencia de los modelos generalistas de predicción de estructuras de proteínas, IgFold está especializado en anticuerpos, lo que le permite predecir la estructura tridimensional directamente a partir de la secuencia de aminoácidos, sin necesidad de alineamientos múltiples de secuencias (MSA) ni de información de plantillas, aunque también admite plantillas opcionales.
+IgFold es un modelo de prediccion de estructura tridimensional de anticuerpos desarrollado originalmente por el Gray Lab (Universidad Johns Hopkins) y redistribuido en este repositorio por OneScience-Group como parte de su catalogo de herramientas de biosciencia. El modelo toma secuencias de aminoacidos de cadenas pesadas y ligeras de anticuerpos y predice directamente la estructura 3D, sin necesidad de alineamiento multiple de secuencias ni de busqueda en bases de datos homologas, lo que lo hace notablemente rapido en comparacion con metodos basados en MSAs como AlphaFold.
 
-El modelo combina AntiBERTy, un modelo de lenguaje entrenado sobre un gran conjunto de secuencias naturales de anticuerpos, con una arquitectura basada en capas de graph Transformer y un módulo de estructura que utiliza atención de puntos invariante. Esta combinación permite obtener predicciones rápidas y precisas, con una ventaja de velocidad frente a AlphaFold según las fuentes disponibles. IgFold soporta anticuerpos emparejados de cadena pesada y ligera, anticuerpos de cadena simple y nanobodies, y proporciona además valores de RMSD predichos por residuo y representaciones intermedias de la secuencia.
+El modelo combina un codificador de lenguaje de proteinas especifico de anticuerpos (AntiBERTy) con capas de graph Transformer, integracion de caracteristicas de plantillas estructurales y un modulo de estructura basado en invariant point attention. Soporta anticuerpos de cadena pesada/ligera emparejadas, anticuerpos de cadena unica y nanobodies, y devuelve valores de RMSD predichos a nivel de residuo junto con representaciones intermedias en multiples niveles.
 
-El repositorio incluye un paquete de pesos de aproximadamente 0,1 GB y scripts de inferencia listos para ejecutar. Aunque no se especifica el número total de parámetros, el modelo es ligero y puede ejecutarse en CPU o en aceleradores compatibles con PyTorch, siendo recomendable el uso de GPU para obtener un rendimiento óptimo en la predicción de estructuras.
+Este repositorio es relevante para el ecosistema open source porque empaqueta los pesos oficiales de IgFold y AntiBERTy en formato instalable (wheels) junto con scripts de inferencia listos para ejecutar, facilitando su uso en entornos GPU y DCU (aceleradores domesticos) sin depender de infraestructura de busqueda de secuencias. El tamano del repositorio es de aproximadamente 0,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | AntiBERTy (modelo de lenguaje de anticuerpos) + graph Transformer + modulo de estructura con atencion de puntos invariante |
+| Arquitectura | AntiBERTy (codificador transformer de proteinas) + graph Transformer layers + invariant point attention structure module |
 | Parametros totales | no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de secuencias de aminoacidos, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | other |
-| Formato de pesos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (depende de la longitud de la secuencia de anticuerpo; no se especifica limite) |
+| Tipos de cuantizacion | no disponible (inferencia en PyTorch con pesos originales) |
+| Idiomas soportados | en (etiqueta de idioma del repositorio; el modelo opera sobre secuencias de aminoacidos, no texto natural) |
+| Licencia | other (licencia original de IgFold/AntiBERTy; consultar terminos del Gray Lab) |
+| Formato de pesos | wheels de Python con pesos preentrenados (`.whl`), assets oficiales de AntiBERTy e IgFold |
 
 ## Arquitectura y entrenamiento
 
-IgFold utiliza AntiBERTy, un modelo de lenguaje preentrenado sobre un conjunto masivo de secuencias naturales de anticuerpos (segun la herramienta COSMIC2, se emplearon 558 millones de secuencias), para extraer representaciones de la secuencia de aminoacidos. Estas representaciones se procesan a traves de capas de graph Transformer, que modelan las relaciones espaciales entre residuos, y se integran con caracteristicas de plantillas (templates) cuando se proporcionan. Finalmente, un modulo de estructura basado en atencion de puntos invariante genera las coordenadas tridimensionales de los atomos.
+IgFold emplea un diseno en dos etapas. En primer lugar, AntiBERTy, un modelo de lenguaje de proteinas entrenado sobre un corpus masivo de secuencias de anticuerpos naturales, extrae representaciones contextuales de la secuencia. Sobre estas representaciones, una pila de capas de graph Transformer refina las relaciones entre residuos, integrando opcionalmente caracteristicas de plantillas estructurales conocidas. Finalmente, un modulo de estructura basado en invariant point attention predice las coordenadas atomicas (N, CA, C, CB) de cada residuo.
 
-El modelo no utiliza RLHF ni DPO, ya que no es un modelo de lenguaje generativo. La innovacion principal reside en la especializacion en anticuerpos y en la capacidad de predecir estructuras con gran rapidez, sin necesidad de MSA, lo que reduce notablemente el coste computacional en comparacion con metodos generalistas. El entrenamiento se realizo sobre secuencias de anticuerpos naturales, lo que permite capturar las caracteristicas especificas de las regiones variables y constantes de estos dominios.
+Segun la model card, el modelo fue entrenado mediante aprendizaje profundo sobre un conjunto masivo de anticuerpos naturales, lo que le permite generalizar a secuencias sin homologos estructurales conocidos. La innovacion principal es la eliminacion de la dependencia de MSAs y busquedas en bases de datos, lo que reduce drasticamente el tiempo de prediccion. El modelo tambien expone representaciones intermedias de AntiBERTy, del graph Transformer y del modulo de estructura, utiles para tareas downstream. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en modelos de estructura).
 
 ## Capacidades
 
-- Prediccion de estructuras de anticuerpos emparejados a partir de secuencias de cadena pesada y ligera.
-- Prediccion de estructuras de anticuerpos de cadena simple (solo cadena pesada o solo ligera).
-- Prediccion de estructuras de nanobodies a partir de la secuencia de la cadena pesada.
-- Salida de valores de RMSD predichos por residuo para los atomos N, CA, C y CB, que se escriben en la columna B-factor del archivo PDB generado.
-- Extraccion de representaciones intermedias de AntiBERTy, del graph Transformer y del modulo de estructura, utiles para tareas de analisis o aprendizaje posterior.
-- Soporte de estructuras de plantillas (template) para mejorar la prediccion.
-- Refinamiento estructural mediante PyRosetta o OpenMM.
-- Conversion de las estructuras predichas a numeracion Chothia mediante la herramienta AbNumber.
+- Prediccion de estructura 3D de anticuerpos emparejados (cadenas pesada y ligera) a partir de secuencias de aminoacidos.
+- Prediccion de estructura de anticuerpos de cadena unica y nanobodies a partir de una sola secuencia.
+- Salida de valores de RMSD predichos por residuo para los atomos N, CA, C y CB, escritos en la columna B-factor del PDB de salida.
+- Extraccion de representaciones intermedias en tres niveles: AntiBERTy, graph Transformer y modulo de estructura.
+- Soporte de plantillas estructurales para guiar la prediccion.
+- Refinamiento estructural opcional mediante PyRosetta o OpenMM.
+- Conversion de estructuras predichas a numeracion Chothia (requiere AbNumber).
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de LLMs; es un modelo especializado de biologia estructural.
+- Capacidades multilingues no aplicables (opera sobre secuencias de proteinas).
 
 ## Casos de uso
 
-- Prediccion de estructuras de anticuerpos para analisis estructural: a partir de secuencias de cadena pesada y ligera en formato FASTA, IgFold genera un archivo PDB que puede utilizarse para estudiar la conformacion del anticuerpo y sus regiones de union a antigeno.
-- Desarrollo de nanobodies: el modelo permite predecir la estructura tridimensional de nanobodies a partir de su secuencia de cadena pesada, lo que facilita el diseno y la evaluacion de estas moleculas de interes terapeutico.
-- Analisis de errores de prediccion: los valores de RMSD predichos por residuo permiten identificar las regiones de la estructura con menor confianza, informacion valiosa para priorizar experimentos o refinar modelos.
-- Extraccion de representaciones de anticuerpos: los embeddings generados por AntiBERTy y el graph Transformer pueden usarse como caracteristicas de entrada en modelos de aprendizaje automatico para clasificacion, clustering o prediccion de propiedades funcionales.
-- Refinamiento de estructuras predichas: tras la prediccion inicial, se puede aplicar refinamiento con PyRosetta u OpenMM para mejorar la calidad geometrica y energetica de la estructura, especialmente en estudios de dinamica o docking.
-- Estudios de interaccion anticuerpo-antigeno: las estructuras predichas por IgFold pueden emplearse como punto de partida para simulaciones de docking o analisis de interfaces, permitiendo hipotesis sobre el reconocimiento molecular.
-- Integracion en pipelines de diseno de anticuerpos: el modelo puede incorporarse en flujos de trabajo de diseno racional para generar y filtrar candidatos antes de la validacion experimental.
+- Prediccion de estructura de anticuerpos terapeuticos: dado un par de secuencias de cadena pesada y ligera de un candidato terapeutico, generar su estructura PDB para analisis de paratopo y epítopo antes de sintesis experimental.
+- Diseno y analisis de nanobodies: predecir la estructura de nanobodies a partir de una unica secuencia de cadena pesada, util en el desarrollo de reactivos de diagnostico y terapias de bajo peso molecular.
+- Analisis de error de prediccion: usar los valores de RMSD por residuo (columna B-factor) para identificar regiones de la estructura con baja confianza, guiando experimentos de validacion como cristalografia o criomicroscopia.
+- Ingenieria de proteinas y humanizacion: extraer embeddings de AntiBERTy y del graph Transformer para entrenar clasificadores downstream de estabilidad, afinidad o inmunogenicidad.
+- Refinamiento estructural en pipelines de modelado: combinar la prediccion rapida de IgFold con refinamiento por PyRosetta u OpenMM para obtener modelos de mayor calidad energetica en estudios de docking molecular.
+- Cribado masivo de repertorios de anticuerpos: procesar grandes librerias de secuencias (por ejemplo, de campanas de secuenciacion de repertorios) para priorizar candidatos por plausibilidad estructural antes de costosos ensayos de laboratorio.
+- Docencia e investigacion en bioinformatica estructural: usar el paquete autocontenido (wheels offline) para reproducir resultados del paper en entornos sin acceso a bases de datos externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La herramienta COSMIC2 indica cualitativamente que IgFold predice estructuras mas precisas que AlphaFold y de forma mas rapida, pero no se aportan cifras concretas en los materiales revisados. Para obtener datos cuantitativos de rendimiento, se recomienda consultar el articulo original publicado en Nature Communications: "Fast, accurate antibody structure prediction from deep learning on massive set of natural antibodies" (2023).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper original (Nature Communications, 2023) para las metricas de precision, pero no se incluyen cifras en el repositorio.
 
 ## Requisitos de hardware
 
-- El modelo puede ejecutarse en CPU o en aceleradores compatibles con PyTorch.
-- Se recomienda el uso de GPU u otros aceleradores para la prediccion de estructuras, aunque no se especifica la VRAM minima requerida.
-- El refinamiento con PyRosetta se ejecuta principalmente en CPU, y el tiempo de ejecucion depende de la longitud de la secuencia y del rendimiento del procesador.
-- El tamano del repositorio es de aproximadamente 0,1 GB, lo que sugiere que los pesos son ligeros y pueden cargarse en GPUs de consumo, aunque no se dispone de datos confirmados.
-- Las opciones de despliegue incluyen los scripts de inferencia proporcionados en el repositorio, con soporte para entornos GPU y DCU. No se mencionan integraciones especificas con vLLM, llama.cpp, Ollama o TGI, ya que se trata de un modelo de prediccion estructural, no de un modelo de lenguaje.
+- El modelo puede ejecutarse en CPU o en cualquier dispositivo acelerador soportado por PyTorch.
+- Se recomienda GPU u otro acelerador compatible para la prediccion de estructura; la CPU es viable pero mas lenta.
+- El refinamiento con PyRosetta se ejecuta principalmente en CPU y su tiempo depende de la longitud de la secuencia y del rendimiento del procesador.
+- VRAM estimada: no disponible en la informacion proporcionada (el repositorio ocupa 0,1 GB, lo que sugiere requisitos modestos, pero no se confirma).
+- GPU recomendadas: no disponible; cualquier GPU compatible con PyTorch deberia funcionar.
+- Cabe en GPU de consumo: probablemente si, dado el tamano reducido del paquete, aunque no se confirma explicitamente.
+- Opciones de despliegue: scripts de inferencia incluidos (`scripts/inference.py`), instalacion via pip con extras `onescience[bio-gpu]` o `onescience[bio-dcu]`, wheels offline de IgFold 0.4.0 y AntiBERTy 0.1.3.
+- Latencia y throughput: no disponible; la model card destaca la rapidez frente a metodos basados en MSA pero sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Especialidad | Arquitectura | Parametros | Contexto | Licencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IgFold | Anticuerpos | AntiBERTy + graph Transformer + modulo de estructura | no disponible | no disponible | other |
-| OpenFold | Proteinas generales | Reproduccion de AlphaFold2 (Evoformer, modulo de estructura) | no disponible | no disponible | no disponible |
-| AlphaFold2 | Proteinas generales | Evoformer + modulo de estructura | no disponible | no disponible | no disponible |
+| IgFold | no disponible | longitud de secuencia | AntiBERTy + graph Transformer + IPA, sin MSA | other | Hugging Face (OneScience-Group) |
+| AlphaFold2 | no disponible | longitud de secuencia | Evoformer + MSA, proteinas generales | no disponible | Codigo abierto (DeepMind) |
+| RoseTTAFold | no disponible | longitud de secuencia | Red de tres pistas, proteinas generales | no disponible | Codigo abierto (Baker Lab) |
+| ABodyBuilder2 | no disponible | longitud de secuencia | Modelo especifico de anticuerpos | no disponible | Servicio web (OPIG) |
 
-IgFold se diferencia de OpenFold y AlphaFold2 por su especializacion en anticuerpos y por no requerir MSA, lo que reduce el coste computacional. Sin embargo, no se dispone de datos cuantitativos de parametros ni de benchmarks para realizar una comparacion numerica rigurosa. La herramienta COSMIC2 menciona que IgFold es mas rapido y preciso que AlphaFold en la prediccion de estructuras de anticuerpos, pero esta afirmacion no se acompaña de cifras en la informacion disponible.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta diseñado exclusivamente para anticuerpos y nanobodies; su aplicacion a proteinas generales no esta soportada.
-- La licencia "other" puede imponer restricciones para uso comercial; se debe revisar la licencia completa antes de utilizar el modelo en entornos de produccion.
-- La calidad de la prediccion depende de la exactitud de las secuencias de entrada; secuencias erroneas o incompletas pueden producir estructuras poco fiables.
-- Los valores de RMSD predichos son estimaciones y no deben interpretarse como errores reales medidos experimentalmente.
-- El refinamiento con PyRosetta requiere una instalacion adicional y puede ser computacionalmente costoso, especialmente para secuencias largas.
-- El repositorio no especifica el formato de los pesos ni ofrece cuantizaciones, lo que puede limitar la integracion con frameworks de despliegue estandar.
-- No se proporcionan benchmarks cuantitativos en la informacion disponible, por lo que la comparacion con otros modelos debe realizarse consultando la literatura cientifica.
+- Modelo especializado exclusivamente en anticuerpos y nanobodies; no es un modelo de lenguaje general ni acepta texto natural.
+- La licencia es "other"; es imprescindible revisar los terminos originales de IgFold y AntiBERTy del Gray Lab antes de cualquier uso comercial.
+- Los valores de RMSD predichos son estimaciones del propio modelo y no sustituyen la validacion experimental.
+- La calidad de la prediccion puede degradarse en regiones hipervariables (CDR) con alta variabilidad, aunque no se detalla en la informacion disponible.
+- El refinamiento con PyRosetta requiere una licencia academica separada de PyRosetta.
+- La conversion a numeracion Chothia depende de AbNumber, una dependencia externa opcional.
+- Riesgo de sesgo derivado del corpus de entrenamiento de AntiBERTy (repertorios de anticuerpos naturales), que puede infrarepresentar secuencias sinteticas o de diseno.
+- No se documentan limitaciones de contexto o idioma mas alla de la etiqueta "en" del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/IgFold
-- Articulo original: https://www.nature.com/articles/s41467-023-38063-x
-- Herramienta COSMIC2 que utiliza IgFold: https://cosmic-cryoem.org/tools/igfold/
-- Modelo OpenFold de OneScience-Group (relacionado): https://huggingface.co/OneScience-Group/OpenFold
+- Repositorio Hugging Face: https://huggingface.co/OneScience-Group/IgFold
+- Paper original: https://www.nature.com/articles/s41467-023-38063-x
+- Instrucciones de PyRosetta: https://www.pyrosetta.org/downloads

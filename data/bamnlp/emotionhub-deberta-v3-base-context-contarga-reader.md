@@ -2,92 +2,91 @@
 
 ## Resumen
 
-El modelo `emotionhub-deberta-v3-base-context-contarga-reader` es un clasificador de emociones multi-etiqueta desarrollado por BamNLP (Universidad de Bamberg) como parte del proyecto EmotionHub disponible en emotionanalysis.de. Se trata de un ajuste fino del modelo base `microsoft/deberta-v3-base`, un transformer encoder de 184 millones de parámetros, especializado en predecir las emociones y valoraciones de un receptor de argumentos en un marco textual fijo y controlado.
+El modelo `emotionhub-deberta-v3-base-context-contarga-reader` es un clasificador de emociones multietiqueta desarrollado por el grupo BamNLP de la Universidad de Bamberg, publicado en Hugging Face bajo el identificador `bamnlp`. Se trata de un ajuste fino (fine-tuning) del modelo base `microsoft/deberta-v3-base`, un transformer encoder de tipo DeBERTa-v3 con 184 millones de parámetros, especializado en predecir las emociones y valoraciones de un receptor de argumentos en un marco textual fijo.
 
-El modelo resuelve una tarea muy concreta: dado un texto que describe una situación argumentativa (quién presenta el argumento, sobre qué tema, cuál es la postura del receptor y su familiaridad con el tema), predice qué emociones experimenta ese receptor. Emplea una formulación multi-etiqueta con umbrales calibrados por emoción, de modo que un mismo texto puede activar varias emociones simultáneamente. Las etiquetas cubren ocho emociones: anger, disgust, fear, joy, sadness, surprise, shame_guilt y trust.
+El modelo forma parte de la familia EmotionHub y está entrenado específicamente sobre el corpus Context-ContArgA (reader), derivado del trabajo de Greschner, Weber y Klinger (2026) sobre el marco de valoración contextual de argumentos. A diferencia de un clasificador de emociones genérico, este modelo solo debe aplicarse a textos que sigan una plantilla concreta que describe un hablante, un tema, la postura del receptor y su familiaridad con el tema, seguido del argumento propiamente dicho.
 
-Su relevancia es acotada pero específica: forma parte de la infraestructura de investigación del corpus ContArgA (LREC 2026) y está diseñado exclusivamente para textos en el marco fijo definido por los autores. No es un modelo de propósito general; su utilidad reside en pipelines de análisis emocional contextualizado en estudios de argumentación y en la evaluación de la percepción emocional del receptor de un argumento.
+La relevancia de este modelo radica en su enfoque de nicho: permite modelar la respuesta emocional de un receptor ante un argumento en contextos de persuasión y análisis del discurso, con etiquetas que incluyen emociones básicas y complejas como `shame_guilt` o `trust`. Su licencia CC BY 4.0 y su reducido tamaño (0,4 GB) lo hacen accesible para investigación y prototipado, aunque su rendimiento medido (macro-F1 de 0,284 en validación) indica que se trata de un modelo experimental más que de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v2, base model: microsoft/deberta-v3-base) |
+| Arquitectura | Transformer encoder (DeBERTa-v3, tipo deberta-v2 en transformers) |
 | Parametros totales | 184.428.296 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con max_length=256 en el ejemplo de uso) |
+| Longitud de contexto | no disponible (entrenamiento con truncación a 256 tokens en el ejemplo de uso) |
 | Tipos de cuantizacion | no disponible (pesos en float16) |
 | Idiomas soportados | en (inglés) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (repo de 0.4 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de `microsoft/deberta-v3-base`, un transformer encoder con atención desacoplada (disentangled attention) y mecanismo de atención relativa, del que hereda sus 184 millones de parámetros. La cabeza de clasificación es multi-etiqueta: se aplica una sigmoide sobre los logits para obtener una probabilidad independiente por cada una de las ocho emociones, en lugar de una softmax sobre clases mutuamente excluyentes.
+El modelo se basa en `microsoft/deberta-v3-base`, un transformer encoder con atención desacoplada mejorada (disentangled attention) y embeddings relativos de posición, adaptado aquí como cabeza de clasificación de secuencias multietiqueta. La salida es un vector de logits de 8 dimensiones (una por emoción: `anger`, `disgust`, `fear`, `joy`, `sadness`, `surprise`, `shame_guilt`, `trust`), sobre el que se aplica una sigmoid para obtener probabilidades independientes por etiqueta.
 
-El entrenamiento se realizó sobre el corpus Context-ContArgA (reader), descrito en Greschner, Weber y Klinger (2026), "Trust Me, I Can Convince You: The Contextualized Argument Appraisal Framework and the ContArgA Corpus" (LREC). Se usó la semilla 13 y los pesos se publican en float16. Los umbrales de decisión por emoción están calibrados y almacenados en el fichero `card.json`: anger 0.25, disgust 0.25, fear 0.40, joy 0.30, sadness 0.45, surprise 0.15, shame_guilt 0.50, trust 0.45. No se especifican en la información disponible el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO (poco probable en un encoder de clasificación).
+El ajuste fino se realizó sobre el corpus Context-ContArgA (reader) con semilla 13, según indica la model card. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en un encoder de clasificación). La innovación principal no es arquitectónica sino metodológica: el uso de un marco textual fijo que condiciona la entrada y la definición de umbrales de decisión ajustados por etiqueta (por ejemplo, 0,15 para `surprise` y 0,50 para `shame_guilt`), lo que permite calibrar la sensibilidad del clasificador por clase.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de emociones (ocho clases) sobre textos en inglés.
-- Predicción de emociones y valoraciones del receptor de un argumento en un marco textual fijo.
-- Aplicación de umbrales calibrados por emoción para decidir qué etiquetas activar; si ninguna alcanza su umbral, se devuelve la más probable.
-- Procesamiento de lotes de textos con tokenización y truncado a una longitud máxima configurable (el ejemplo usa 256).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agéntico.
-- No soporta visión ni audio.
-- Capacidad multilingüe limitada al inglés.
+- Clasificación multietiqueta de emociones en textos en inglés: predice simultáneamente presencia de `anger`, `disgust`, `fear`, `joy`, `sadness`, `surprise`, `shame_guilt` y `trust`.
+- Modelado de la respuesta emocional de un receptor ante un argumento, condicionado por la postura y familiaridad del receptor con el tema.
+- Aplicación sobre textos en un marco fijo predefinido (hablante, tema, postura, familiaridad, argumento).
+- Salida de probabilidades calibradas por etiqueta con umbrales ajustados por clase.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un encoder de clasificación, no un modelo generativo).
+- Capacidad monolingüe: solo inglés.
+- No dispone de modo de razonamiento (thinking mode), visión ni audio.
 
 ## Casos de uso
 
-- Análisis emocional en estudios de argumentación: el modelo permite estimar la reacción emocional de un receptor ante un argumento descrito en el marco fijo, útil para investigar cómo la postura previa y la familiaridad con el tema modulan la respuesta afectiva.
-- Evaluación de corpus de percepción argumentativa: se puede aplicar sobre el corpus ContArgA u otros conjuntos anotados con el mismo esquema para obtener predicciones automáticas y compararlas con anotaciones humanas.
-- Investigación en psicología y comunicación: permite generar hipótesis sobre qué combinaciones de tema, postura y familiaridad producen emociones como trust o shame_guilt en el receptor.
-- Filtrado y enriquecimiento de datasets: dado un conjunto de descripciones argumentativas en el marco fijo, el modelo añade etiquetas emocionales multi-etiqueta que pueden usarse como variables en análisis posteriores.
-- Prototipado de sistemas de análisis de opinión contextualizada: sirve como componente de un pipeline que, tras estructurar un argumento en el marco requerido, obtiene un vector de probabilidades emocionales.
-- Docencia y experimentación con modelos de clasificación emocional: su licencia CC BY 4.0 y su tamaño moderado (0.4 GB) lo hacen adecuado para prácticas y replicaciones académicas.
-- Evaluación comparativa de modelos emocionales: puede usarse como baseline especializado en el dominio argumentativo frente a clasificadores emocionales genéricos.
+- Análisis de persuasión en investigación del discurso: el modelo permite estimar qué emociones experimenta un receptor ante un argumento concreto, útil para estudiar cómo la postura previa y la familiaridad con el tema modulan la respuesta emocional en corpus argumentativos.
+- Evaluación de mensajes en estudios de comunicación política: dado un argumento sobre un tema polémico, se puede predecir la respuesta emocional de distintos perfiles de receptor (por ejemplo, "un hombre mayor" que "está muy en desacuerdo" con el tema) para analizar el impacto emocional diferencial.
+- Generación de datos sintéticos etiquetados para entrenamiento: el modelo puede anotar automáticamente corpus en el marco ContArgA con etiquetas emocionales, sirviendo como etiquetador débil o de preanotación para revisión humana.
+- Investigación en psicología social computacional: permite cuantificar la presencia de emociones como `trust` o `shame_guilt` en respuestas a argumentos, facilitando análisis a escala de dinámicas de confianza y culpabilidad en el discurso.
+- Prototipado de sistemas de análisis de opinión argumentativa: en un pipeline de análisis de debates o foros, el modelo puede clasificar la carga emocional esperada de los argumentos según el perfil del receptor descrito.
+- Docencia y experimentación con modelos de clasificación emocional: su reducido tamaño (0,4 GB) y licencia permisiva lo hacen adecuado para prácticas de ajuste fino, evaluación de calibración y estudio de umbrales por etiqueta en cursos de PLN.
 
 ## Benchmarks y rendimiento
-
-El único dato de rendimiento publicado en la información disponible es la macro-F1 de validación: 0,284. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, y no procede inventarlos.
 
 | Metrica | Valor |
 |---|---|
 | Validation macro-F1 | 0.284 |
 
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de rendimiento proporcionado por el autor es el macro-F1 de validación de 0,284, que debe interpretarse con cautela dado el desbalance probable entre etiquetas y el carácter experimental del modelo.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un encoder de 184 millones de parámetros en float16, los pesos ocupan aproximadamente 0,37 GB; con activaciones y overhead de tokenización, la inferencia cabe holgadamente en menos de 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior permite inferencia por lotes sin problemas. Para lotes grandes, una A100 o H100 no aporta ventajas significativas dado el tamaño del modelo.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: transformers (como en el ejemplo de la model card), text-embeddings-inference (el tag `text-embeddings-inference` está presente), endpoints compatibles, y potencialmente ONNX u otras rutas de exportación no documentadas.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en float16 (pesos del repositorio), alrededor de 0,8 GB en float32, más memoria para activaciones y batch (típicamente menos de 2 GB en total para lotes pequeños).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; se puede ejecutar en RTX 3060, RTX 4060, T4, L4, A10, A100 o H100 sin problema.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: transformers (PyTorch), Text Embeddings Inference (el modelo está marcado como compatible con endpoints), y exportación a ONNX para inferencia optimizada. No se indica soporte nativo de vLLM, llama.cpp u Ollama (no aplica a un encoder de clasificación).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; al tratarse de un encoder de 184M de parámetros con entradas truncadas a 256 tokens, se espera una latencia de milisegundos por muestra en GPU moderna, aunque no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-context-contarga-reader | 184 M | no disponible | Clasificación emocional multi-etiqueta en marco argumentativo fijo | CC BY 4.0 | Hugging Face |
-| microsoft/deberta-v3-base | 184 M | 512 tokens (estándar del base) | Modelo base, sin cabeza emocional | MIT | Hugging Face |
-| Clasificadores emocionales genéricos (p. ej. roberta-base-go_emotions) | ~125 M | 512 tokens | Clasificación emocional general (28 etiquetas en GoEmotions) | MIT / otras | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base-context-contarga-reader | 184M | no disponible (truncado a 256 en ejemplo) | Clasificación emocional multietiqueta en marco ContArgA | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | 184M | 512 tokens | Modelo base de propósito general (encoder) | MIT | Hugging Face |
+| Modelos de clasificación emocional tipo GoEmotions (p. ej., RoBERTa-base ajustado) | ~125M | 512 tokens | Clasificación emocional multietiqueta genérica (28 etiquetas) | variable (MIT/Apache) | Hugging Face |
 
-La comparación directa con clasificadores emocionales genéricos no es del todo equivalente: este modelo está especializado en un marco textual muy restringido y en ocho emociones concretas, mientras que los clasificadores genéricos operan sobre texto libre. No se dispone de datos de rendimiento comparables en la información proporcionada.
+La comparación directa con otros clasificadores emocionales es limitada porque este modelo está entrenado sobre un corpus y un marco de entrada muy específicos (ContArgA), lo que restringe su aplicabilidad fuera de ese formato. Frente a `microsoft/deberta-v3-base`, la diferencia principal es la cabeza de clasificación y el ajuste fino; frente a clasificadores genéricos como los basados en GoEmotions, este modelo predice emociones del receptor de un argumento, no del autor del texto, y utiliza 8 etiquetas en lugar de 28.
 
 ## Limitaciones y advertencias
 
-- El modelo solo debe aplicarse a textos en el marco fijo exacto definido por los autores; usarlo con texto libre produce predicciones no fiables.
-- El rendimiento es modesto: macro-F1 de validación de 0,284, lo que indica una capacidad limitada para predecir correctamente las emociones en todas las clases.
-- Solo soporta inglés; no hay capacidades multilingües.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de predicciones erróneas o sobreconfiadas en textos fuera de distribución.
-- Los umbrales por emoción están calibrados para este corpus y este marco; recalibrarlos para otros dominios requeriría datos anotados adicionales.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero exige citar los trabajos de los corpus de entrenamiento (Greschner, Weber y Klinger, 2026).
-- No se documentan sesgos específicos en la información disponible, aunque al entrenarse sobre un corpus académico concreto puede heredar sesgos de ese dataset.
-- El número de descargas (2) y likes (0) sugiere un modelo muy reciente y con poca validación externa por parte de la comunidad.
+- Rendimiento moderado: el macro-F1 de validación de 0,284 es bajo para estándares de producción, lo que sugiere alta confusión entre clases y posible desbalance en el corpus de entrenamiento.
+- Restricción de formato: el modelo solo debe aplicarse a textos que sigan el marco fijo definido (hablante, tema, postura, familiaridad, argumento); usarlo con texto libre producirá predicciones poco fiables.
+- Idioma: únicamente inglés; no se ha validado su comportamiento en otros idiomas.
+- Sesgos: al entrenarse sobre un corpus específico de argumentación, puede reflejar sesgos de los anotadores y del dominio (temas, perfiles de hablante y receptor presentes en el corpus). No se documentan análisis de sesgo en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido generativo (es un clasificador), pero sí existe riesgo de predicciones espurias cuando la entrada se desvía del marco esperado.
+- Licencia: CC BY 4.0 permite uso comercial con atribución, pero el autor solicita citar los papers de los corpus de entrenamiento (Greschner, Weber y Klinger, 2026).
+- Caveat para producción: el modelo requiere cargar `card.json` para obtener las etiquetas y los umbrales ajustados; ignorar estos umbrales y usar un corte fijo de 0,5 alterará el comportamiento previsto.
+- Fecha de creación futura (2026) y muy pocas descargas (18) y likes (0): indica un modelo reciente y con escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-context-contarga-reader
+- Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-context-contarga-reader
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Proyecto EmotionHub: https://www.emotionanalysis.de/
-- Referencia del corpus: Greschner, Weber, Klinger (2026). "Trust Me, I Can Convince You: The Contextualized Argument Appraisal Framework and the ContArgA Corpus". LREC. (sin URL directa en la información disponible)
+- Paper de referencia (LREC 2026): https://aclanthology.org/2026.lrec-main.659/
+- Datos del corpus en formato unificado: https://www.emotionanalysis.de/datasets/#context-contarga@reader
+- Sitio del grupo de investigación: https://www.emotionanalysis.de/

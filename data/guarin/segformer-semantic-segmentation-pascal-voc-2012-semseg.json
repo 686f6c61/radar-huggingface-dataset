@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "train-org/segformer-semantic-segmentation-pascal-voc-2012-semseg",
+  "renamed_at": "2026-12-10T09:30:35.553Z",
   "benchmarks": [],
   "sources": []
 }

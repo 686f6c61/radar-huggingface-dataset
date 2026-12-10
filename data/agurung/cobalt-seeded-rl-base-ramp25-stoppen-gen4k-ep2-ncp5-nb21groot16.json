@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Request Rejected",
-      "url": "https://www.sso.qiwa.sa/ar/sign-in",
-      "snippet": "Sign in to Qiwa to access labor market services and manage your account."
-    },
-    {
-      "title": "agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-mgroot16 ...",
-      "url": "https://huggingface.co/agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-mgroot16",
-      "snippet": "Instructions to use agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-mgroot16 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Request Rejected - Qiwa",
-      "url": "https://www.qiwa.sa/ar",
-      "snippet": "The requested URL was rejected. Please consult with your administrator. Your support ID is: 4474437243531096809 [Go Back]"
-    },
-    {
-      "title": "cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-base",
-      "url": "https://huggingface.co/agurung/cobalt-seeded-rl-base-ramp25-stoppen-gen4k-ep2-ncp10-base",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Request Rejected",
-      "url": "https://sso.qiwa.sa/sign-in",
-      "snippet": "Sign in to Qiwa for seamless access to services on mobile and desktop devices."
-    }
-  ]
+  "sources": []
 }

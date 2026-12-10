@@ -2,100 +2,93 @@
 
 ## Resumen
 
-Web-Qwen3.5-9B-Uncensored-i1-GGUF es una cuantización en formato GGUF del modelo Web-Qwen3.5-9B-Uncensored, publicada por el usuario mradermacher. Se trata de un derivado comunitario (fine-tune o merge no oficial) construido sobre la familia Qwen3.5 de 9B parámetros, con el añadido de un proceso de "uncensoring" que busca reducir los rechazos y filtros de seguridad del modelo base. El repositorio contiene únicamente pesos cuantizados, no el modelo original en safetensors.
+Web-Qwen3.5-9B-Uncensored-i1-GGUF es una recopilación de cuantizaciones GGUF, generadas con imatrix, del modelo Web-Qwen3.5-9B-Uncensored desarrollado por master-is-six. El modelo base es un transformer denso de aproximadamente 8.950 millones de parámetros (8,95 B) derivado de la familia Qwen3.5 y especializado en desarrollo web (frontend, WebGL, three.js), con un proceso de abliteración y post-entrenamiento (SFT y RL) orientado a reducir los rechazos del modelo ("zero-refusal"). Esta ficha describe la versión cuantizada publicada por mradermacher, que es la que se distribuye en este repositorio.
 
-El modelo cuenta con 8.953.803.264 parámetros totales (aproximadamente 9B), lo que lo sitúa en la gama media de la familia Qwen3.5. El autor de la cuantización ha generado un conjunto amplio de variantes que abarca desde IQ1_S hasta Q6_K, incluyendo cuantizaciones con imatrix (etiquetadas como "i1"), lo que permite desplegarlo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta estaciones de trabajo.
+El repositorio contiene únicamente pesos en formato GGUF (no safetensors), con un conjunto amplio de niveles de cuantización que abarcan desde IQ1_S (~3,0 GB) hasta Q6_K (~7,5 GB), además del fichero imatrix empleado para generarlas. El tamaño total del repositorio es de 112 GB, lo que refleja la suma de todas las variantes. La licencia declarada es Apache 2.0 y los idiomas indicados en la model card son inglés y chino.
 
-La relevancia de esta ficha es doble: por un lado, documenta una cuantización de un modelo derivado no oficial, con las advertencias que ello implica (licencia no declarada, procedencia del fine-tune no verificada); por otro, sirve como referencia práctica para quienes necesitan ejecutar un modelo de ~9B en local con llama.cpp u Ollama y quieren conocer los compromisos de calidad frente a tamaño de las distintas cuantizaciones disponibles.
+La relevancia de esta publicación radica en que permite ejecutar un modelo de ~9 B especializado en web y con comportamiento "uncensored" en hardware de consumo mediante llama.cpp u otros runners compatibles con GGUF, a costa de una pérdida de calidad que depende del nivel de cuantización elegido. No se dispone de información sobre la longitud de contexto, los datos de entrenamiento ni resultados de benchmarks en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3.5; detalles no disponibles) |
-| Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_S, IQ1_M, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix, etiqueta "i1") |
+| Arquitectura | Transformer denso (derivado de Qwen3.5; detalles de capas y atención no disponibles) |
+| Parametros totales | 8.953.803.264 (~8,95 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (cuantizaciones i1 con imatrix) |
+| Idiomas soportados | Ingles y chino (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (incluye fichero imatrix de 0,1 GB para generar cuantizaciones propias) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna más allá de que el modelo base pertenece a la familia Qwen3.5, lo que implica un transformer decoder-only con atención causal estándar. El autor de la cuantización no documenta la arquitectura exacta, el número de capas, la dimensión oculta ni el mecanismo de atención concreto (si emplea atención lineal, GQA u otras variantes). Tampoco se especifica si el modelo base incorpora mezcla de expertos; dado el recuento de parámetros y la ausencia de mención a parámetros activos, lo más probable es que sea un transformer denso.
+El modelo base es un transformer denso de ~9 B de parámetros, presumiblemente con la arquitectura de la familia Qwen3.5, aunque la información proporcionada no detalla el número de capas, cabezas de atención, tipo de atención (estándar o lineal) ni la dimensión del estado oculto. La model card etiqueta el modelo como multimodal y como modelo de visión, y señala que los ficheros mmproj (proyector multimodal), si existen, se encuentran en el repositorio de cuantizaciones estáticas, no en este. No se especifican los tokens de entrenamiento, la composición del dataset ni el proceso exacto de alineación.
 
-Respecto al entrenamiento, la model card no aporta información sobre el número de tokens, la composición del dataset, ni si hubo fases de RLHF, DPO o similares. El nombre "Uncensored" sugiere que el fine-tune se orientó a eliminar o reducir los comportamientos de rechazo del modelo base, probablemente mediante ajuste supervisado sobre datasets sin filtrado o mediante técnicas de abliteration, pero no hay confirmación técnica en la información proporcionada. La cuantización se ha realizado con imatrix (importance matrix), lo que en la práctica mejora la fidelidad de las cuantizaciones de baja precisión respecto a las cuantizaciones estándar.
+Sí se documenta el pipeline de post-entrenamiento: el modelo ha pasado por SFT y RL, y ha sido sometido a abliteración (eliminación de la dirección de rechazo en el espacio de activaciones) para lograr un comportamiento "zero-refusal". La especialización declarada es en desarrollo web, frontend, WebGL y three.js. Las cuantizaciones de este repositorio se han generado con imatrix (matriz de importancia), lo que en la práctica de llama.cpp suele mejorar la calidad de los niveles bajos frente a cuantizaciones estáticas equivalentes, especialmente en IQ3_S y superiores.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está etiquetado como "conversational" y está pensado para diálogo multi-turno.
-- Razonamiento general: al derivar de Qwen3.5, se espera capacidad de razonamiento de nivel medio, aunque no hay benchmarks que lo confirmen.
-- Generación de código: presumiblemente heredada del modelo base, sin datos verificables.
-- Matemáticas: presumiblemente heredada del modelo base, sin datos verificables.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el modelo base Qwen suele tener buen soporte de inglés y chino, pero no se confirma para este derivado.
-- Modo "uncensored": el fine-tune busca reducir rechazos, lo que puede afectar al comportamiento en consultas sensibles.
-- Capacidades especiales (visión, audio, thinking mode): no disponible.
+- Generación de texto conversacional en inglés y chino.
+- Generación de código orientado a desarrollo web: HTML, CSS, JavaScript, frameworks frontend, WebGL y three.js.
+- Comportamiento "uncensored" / "zero-refusal": el modelo está entrenado para no rechazar peticiones que un modelo alineado estándar rechazaría.
+- Capacidad multimodal/visión declarada por el autor del modelo base, aunque los ficheros mmproj no están en este repositorio.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: gracias a las cuantizaciones Q4_K_M y Q5_K_M, el modelo cabe en GPUs con 8-12 GB de VRAM, lo que permite ejecutarlo en una RTX 3060/4060 o similar para prototipado y experimentación.
-- Experimentación con modelos sin filtros: investigadores que estudian el comportamiento de modelos "uncensored" frente a los alineados pueden usar este derivado para comparar tasas de rechazo y estilos de respuesta.
-- Generación de texto creativo sin restricciones temáticas: escritura de ficción, guiones o narrativa donde el modelo base podría rechazar ciertos temas; el fine-tune busca reducir esos rechazos.
-- Chatbot de uso personal en local: con llama.cpp u Ollama, se puede montar un asistente conversacional privado que no envía datos a la nube, usando la cuantización Q4_K_M como equilibrio entre calidad y tamaño.
-- Evaluación de cuantizaciones: dado el amplio conjunto de variantes (desde IQ1_S hasta Q6_K), el repo sirve para comparar la degradación de calidad de un mismo modelo a distintas precisiones en tareas de generación.
-- Fine-tuning posterior o destilación: las cuantizaciones de mayor precisión (Q6_K) pueden servir como referencia para evaluar la fidelidad de destilados o modelos más pequeños entrenados a partir de este.
-- Pruebas de robustez y seguridad: equipos de red teaming pueden usar el modelo para estudiar cómo responde un modelo sin alineación a prompts adversarios, siempre dentro de un marco ético y legal.
+- Asistente de desarrollo frontend en local: el modelo puede generar componentes HTML/CSS/JS y resolver dudas de maquetación, ejecutándose en una estación de trabajo con GPU de consumo gracias a las cuantizaciones Q4_K_M (~5,8 GB) o Q5_K_M (~6,6 GB).
+- Generación de escenas three.js y WebGL: dado su entrenamiento específico en estas tecnologías, es adecuado para producir esqueletos de escenas 3D, shaders y lógica de interacción en prototipos rápidos.
+- Entornos con requisitos de contenido permisivo: para investigación sobre alineación, red-teaming o generación de contenido creativo sin filtros, el comportamiento zero-refusal evita bloqueos, con las advertencias legales y éticas correspondientes.
+- Despliegue en hardware limitado: las variantes IQ2/IQ3 (3,3-4,6 GB) permiten ejecutar el modelo en GPUs de 6-8 GB o incluso en CPU con llama.cpp, útil para pruebas offline.
+- Prototipado de chatbots bilingües inglés-chino: el modelo cubre ambos idiomas, útil para demos de atención al cliente en esos mercados.
+- Generación de código en pipelines de revisión: puede integrarse como generador de parches o snippets en herramientas de CI, siempre con revisión humana, dado que no hay datos de benchmarks que garanticen su fiabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización):
-  - IQ1_S / IQ1_M: ~2-3 GB
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: ~3-4 GB
-  - Q2_K / Q2_K_S: ~3,5-4 GB
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: ~4-5,5 GB
-  - IQ4_NL / IQ4_XS / Q4_0 / Q4_1 / Q4_K_S / Q4_K_M: ~5,5-6,5 GB
-  - Q5_K_S / Q5_K_M: ~6,5-7,5 GB
-  - Q6_K: ~7,5-8,5 GB
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090; para Q6_K conviene 10-12 GB de VRAM libre. En el ámbito profesional, A100 o H100 no son necesarias para este tamaño, pero permiten mayor throughput.
-- ¿Cabe en GPU de consumo? Sí: desde una GTX 1660 6 GB (con cuantizaciones IQ2/IQ3) hasta una RTX 4090. Las cuantizaciones Q4_K_M y Q5_K_M son las más habituales para 8-12 GB de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, text-generation-webui, koboldcpp. vLLM y TGI no soportan GGUF de forma nativa en la mayoría de configuraciones, por lo que requerirían convertir a safetensors.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y de la cuantización. Como referencia orientativa, un modelo de 9B en Q4_K_M en una RTX 4090 suele generar decenas de tokens por segundo, pero no hay mediciones publicadas para este modelo concreto.
+- VRAM estimada para inferencia (según tamaño del fichero GGUF, más overhead de contexto):
+  - IQ1_S / IQ1_M: ~3,0-3,1 GB.
+  - IQ2_XXS a IQ2_M: ~3,3-3,8 GB.
+  - Q2_K_S a IQ3_M: ~3,9-4,6 GB.
+  - IQ4_XS a Q4_1: ~5,4-5,9 GB.
+  - Q5_K_S / Q5_K_M: ~6,4-6,6 GB.
+  - Q6_K: ~7,5 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para las cuantizaciones Q4-Q6; GPUs de 8 GB (RTX 3060 Ti, RTX 4060) para IQ3/IQ4 bajas. Para A100/H100 el modelo es pequeño y se puede servir con mucho margen, aunque no es su caso de uso óptimo.
+- Cabe en GPU de consumo: sí, en todas las cuantizaciones indicadas; las de 3-4 GB caben incluso en GPUs de 6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el repositorio está etiquetado como compatible con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Web-Qwen3.5-9B-Uncensored-i1-GGUF | ~9B | no disponible | no disponible | GGUF | Cuantización de un fine-tune no oficial |
-| Qwen3.5-9B (base oficial) | ~9B | no disponible | presumiblemente Apache 2.0 (no confirmado) | safetensors | Modelo original de Alibaba; alineado y con filtros |
-| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | safetensors, GGUF | Alternativa ampliamente soportada y con licencia clara |
-| Mistral 7B Instruct | 7,3B | 32K | Apache 2.0 | safetensors, GGUF | Modelo más pequeño, licencia permisiva |
+| Web-Qwen3.5-9B-Uncensored (i1-GGUF) | ~8,95 B | No disponible | Apache 2.0 | GGUF | Especializado en web, abliterado, cuantizaciones imatrix |
+| Qwen3.5-9B (base, sin abliterar) | ~9 B (estimado) | No disponible | No disponible en esta ficha | Safetensors/GGUF | Referencia de la familia; comportamiento alineado estándar |
+| Modelos GGUF de ~7-9 B de propósito general (p. ej., Llama 3.1 8B, Mistral 7B) | 7-8 B | 32 K-128 K (según modelo) | Licencias propias | GGUF | Mayor ecosistema y benchmarks públicos, pero sin especialización web ni abliteración |
 
-La comparación es aproximada: no hay datos de rendimiento del modelo objeto de esta ficha, y la licencia no declarada impide confirmar si su uso comercial es viable. Frente a Llama 3.1 8B o Mistral 7B, la ventaja de este derivado es su carácter "uncensored" y la disponibilidad de cuantizaciones imatrix; la desventaja es la falta de garantías legales y de soporte.
+Los datos de contexto y rendimiento de los modelos comparables no se han verificado en la información proporcionada; se indican solo como referencia de categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; esto es un riesgo legal relevante para producción.
-- Procedencia del fine-tune no verificada: el modelo base (Web-Qwen3.5-9B-Uncensored) es un derivado comunitario no oficial de Qwen3.5, por lo que su calidad y comportamiento no están respaldados por el desarrollador original.
-- Riesgo de alucinación: inherente a los modelos de ~9B; sin benchmarks no se puede cuantificar, pero se espera un comportamiento similar al de otros modelos de su tamaño.
-- Sesgos conocidos: no documentados; los procesos de "uncensoring" pueden amplificar sesgos o producir respuestas inapropiadas en temas sensibles.
-- Limitaciones de contexto e idioma: no disponibles; no se confirma la ventana de contexto ni los idiomas soportados.
-- Sin garantías de seguridad: al eliminar filtros, el modelo puede generar contenido ofensivo, ilegal o dañino; no es adecuado para aplicaciones orientadas al público sin moderación adicional.
-- Formato GGUF únicamente: no se incluyen pesos en safetensors en este repo, lo que limita su uso en frameworks que no soportan GGUF (vLLM, TGI) sin conversión previa.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
-- Fecha de creación futura (2026-12-07): dato anómalo que sugiere posible error en los metadatos del repositorio; conviene verificar la integridad del modelo antes de usarlo.
+- La abliteración y el entrenamiento "zero-refusal" eliminan filtros de seguridad: el modelo puede generar contenido dañino, ilegal o NSFW. El uso en producción exige moderación externa y revisión legal.
+- Riesgo elevado de alucinación en código y en afirmaciones factuales; no hay benchmarks que respalden su fiabilidad.
+- No se dispone de longitud de contexto documentada; asumir ventanas cortas o medias y verificar antes de usarlo con documentos largos.
+- Idiomas limitados a inglés y chino según la model card; el rendimiento en castellano no está garantizado.
+- El modelo base es una derivación no oficial de Qwen3.5 publicada por un tercero (master-is-six); la procedencia de los datos de entrenamiento y el cumplimiento de las licencias de los modelos originales no están documentados.
+- Las cuantizaciones IQ1/IQ2 degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o de baja calidad.
+- El repositorio pesa 112 GB por acumulación de variantes; descargar solo el fichero necesario.
+- Aunque la licencia declarada es Apache 2.0, conviene verificar las condiciones del modelo base antes de un uso comercial.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Web-Qwen3.5-9B-Uncensored-i1-GGUF
-- Modelo base del fine-tune: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
-- Perfil del autor de la cuantización: https://huggingface.co/mradermacher
-- Familia Qwen (referencia del modelo base): https://huggingface.co/Qwen
-- llama.cpp (runtime para GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama (runtime para GGUF): https://ollama.com
+- Modelo base: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
+- Cuantizaciones estáticas (incluye mmproj si existe): https://huggingface.co/mradermacher/Web-Qwen3.5-9B-Uncensored-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Web-Qwen3.5-9B-Uncensored-i1-GGUF
+- Guía de uso de GGUF (README de referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

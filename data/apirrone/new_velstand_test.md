@@ -2,89 +2,82 @@
 
 ## Resumen
 
-new_velstand_test es una politica de control (policy) de aprendizaje por refuerzo publicada en Hugging Face por el usuario apirrone, orientada al robot cuadrupedo open source microduck de Pollen Robotics. No se trata de un modelo de lenguaje ni de un modelo generativo multimodal: es un controlador neuronal exportado a ONNX que mapea una observacion de 61 dimensiones a 14 acciones, ejecutandose a 50 Hz. Su proposito es producir una marcha (gait) perpetua, es decir, un patron de locomocion que se mantiene activo indefinidamente hasta que el operador lo detiene o carga otra politica en el slot correspondiente.
+new_velstand_test es una política de control motriz para el robot cuadrúpedo microduck, desarrollado por Pollen Robotics. No es un modelo de lenguaje: se trata de un policy entrenado mediante aprendizaje por refuerzo que genera comandos de locomoción a 50 Hz a partir de observaciones del robot, empaquetado en formato ONNX y distribuido a través de la librería microduck para su carga directa en el robot.
 
-El artefacto se distribuye como un fichero `policy.onnx` con el normalizador de observaciones ya integrado, de modo que el consumidor solo debe alimentar observaciones en crudo. Se acompana de un `manifest.json` que sigue el esquema 2 del manifiesto de politicas de microduck descrito en el repositorio del daemon. La carga en el robot se realiza mediante el comando `robotctl policy load <slot> apirrone/new_velstand_test`.
+El modelo recibe un vector de observación de 61 dimensiones y emite 14 acciones de control, configurándose como una política perpetua que se ejecuta de forma continua hasta que se le indique lo contrario. Su relevancia es práctica y acotada: permite desplegar una marcha (gait) concreta en una ranura de política del daemon del robot mediante un único comando, sin necesidad de reentrenar ni de preprocesar observaciones, ya que el normalizador está integrado en el propio fichero ONNX.
 
-La relevancia de esta ficha es acotada: se trata de un repositorio de prueba (el propio nombre incluye `test`), con cero descargas y cero likes en el momento de la consulta, sin licencia declarada, sin idiomas declarados y sin model card detallada mas alla de los datos de entrenamiento. La informacion publica disponible es muy limitada, por lo que la mayor parte de las especificaciones tecnicas aparecen como "no disponible".
+La información publicada es muy escasa: el repositorio tiene un tamaño de 0,0 GB, no declara licencia ni idiomas, y la model card se limita a instrucciones de despliegue y a metadatos de entrenamiento (rama protective_fall del repositorio pollen-robotics/microduck_rl). No se dispone de datos sobre arquitectura de red, número de parámetros ni resultados de evaluación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (politica de aprendizaje por refuerzo exportada a ONNX; no se especifica la topologia de red) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje; ventana de observacion de 61 dimensiones por paso de control) |
-| Tipos de cuantizacion | No disponible (se distribuye un unico artefacto ONNX) |
-| Idiomas soportados | No disponible (no aplica a un controlador de robot) |
-| Licencia | No disponible |
-| Formato de pesos | ONNX (`policy.onnx`) y `manifest.json` con esquema 2 del manifiesto de politicas de microduck |
+| Arquitectura | no disponible (política de aprendizaje por refuerzo exportada a ONNX) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (exportación ONNX; el normalizador de observaciones está integrado en policy.onnx) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Licencia | no disponible |
+| Formato de pesos | ONNX (policy.onnx) y manifest.json con esquema 2 del manifiesto de políticas de microduck |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura interna de la red en la informacion proporcionada. Lo unico verificable es la interfaz de la politica: entrada de 61 dimensiones (observacion), salida de 14 dimensiones (acciones) y frecuencia de control de 50 Hz. El modelo se exporta a ONNX con la libreria `onnx` declarada y con el normalizador de observaciones embebido en el propio grafo, de forma que la normalizacion no forma parte del pipeline del consumidor. El `manifest.json` asociado sigue el esquema 2 definido en `docs/policy-manifest.md` del repositorio del daemon de microduck.
+La arquitectura interna de la red no está documentada en la información disponible. Por el pipeline declarado (robotics) y las etiquetas (reinforcement-learning, onnx), se trata de una política entrenada con RL y exportada a ONNX para inferencia en el robot. La interfaz está bien definida: observación de 61 dimensiones, 14 acciones y frecuencia de control de 50 Hz, con ejecución perpetua. El normalizador de observaciones está embebido en el modelo, de modo que la política consume observaciones en bruto.
 
-En cuanto al entrenamiento, la model card indica que el codigo procede del repositorio `pollen-robotics/microduck_rl`, rama `protective_fall`, commit `d3edc1fa1`. No se especifica el numero de pasos de entrenamiento, el simulador empleado, la composicion de recompensas, el algoritmo de RL ni si hubo fases de ajuste posteriores. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, destilacion u otras), lo cual es coherente con el caracter de prueba del repositorio.
+El entrenamiento se realizó en el repositorio pollen-robotics/microduck_rl, rama protective_fall, commit d3edc1fa1, y el export se generó desde un checkout con cambios sin confirmar, lo que introduce incertidumbre sobre la reproducibilidad exacta del artefacto. No se especifican número de pasos de entrenamiento, algoritmo de RL, función de recompensa ni composición del entorno de simulación.
 
 ## Capacidades
 
-- Generacion de locomocion continua: la politica implementa una marcha perpetua, descrita en la model card como "runs until told otherwise", es decir, se mantiene activa hasta recibir una orden de parada o de sustitucion.
-- Control a 50 Hz: el bucle de inferencia esta pensado para ejecutarse en tiempo real a esa frecuencia sobre el robot microduck.
-- Mapeo directo observacion-accion: consume 61 valores de observacion en crudo y emite 14 acciones, sin preprocesado externo de normalizacion.
-- Integracion con el daemon de microduck: se carga en un slot de politica mediante `robotctl policy load`.
-- Portabilidad de inferencia: al estar en formato ONNX, puede ejecutarse en cualquier runtime compatible con ONNX (ONNX Runtime, etc.).
-- No dispone de tool calling, function calling, capacidades de agente, multilingues, vision, audio ni modo de razonamiento extendido, ya que no es un modelo de lenguaje.
+- Locomoción cuadrúpeda continua: genera 14 acciones de control a 50 Hz a partir de 61 observaciones.
+- Ejecución perpetua: la política se mantiene activa hasta que se detiene explícitamente.
+- Despliegue directo en robot: carga en una ranura de política mediante robotctl policy load.
+- Preprocesamiento integrado: el normalizador de observaciones está incluido en policy.onnx, por lo que se alimentan observaciones sin tratar.
+- Compatibilidad con el manifiesto de políticas de microduck (esquema 2).
+- No dispone de generación de texto, tool calling, capacidades multimodales ni soporte multilingüe.
 
 ## Casos de uso
 
-- Locomocion de base en el cuadrupedo microduck: cargar la politica en un slot con `robotctl policy load` para que el robot mantenga una marcha continua durante sesiones de operacion, dado que la politica esta disenada para no detenerse por si sola.
-- Investigacion en aprendizaje por refuerzo aplicado a robotica: servir como punto de partida reproducible (rama y commit identificados) para comparar variantes de entrenamiento sobre el mismo robot y la misma interfaz de 61 observaciones y 14 acciones.
-- Pruebas de integracion del pipeline de despliegue: validar el flujo completo de carga de politicas, lectura del `manifest.json` conforme al esquema 2 y ejecucion del grafo ONNX en el daemon antes de desplegar politicas definitivas.
-- Evaluacion de politicas en simulacion: al ser ONNX autocontenido, puede insertarse en un bucle de simulacion que genere observaciones de 61 dimensiones y consuma las 14 acciones, lo que permite estudiar sim-to-real sin reentrenar.
-- Comparacion de marchas en el mismo hardware: cargar esta politica y alternarla con otras en el mismo slot para medir diferencias de comportamiento en el mismo robot y frecuencia de control.
-- Docencia y laboratorios de robotica: usar un artefacto pequeno y de carga sencilla para ilustrar como se exporta una politica de RL a ONNX y como se integra en un robot real.
-- Estudio de comportamiento ante caidas: la rama de entrenamiento se denomina `protective_fall`, por lo que el artefacto puede emplearse como referencia en experimentos sobre reacciones del robot en situaciones de perdida de estabilidad, siempre que se valide experimentalmente.
+- Despliegue de una marcha concreta en microduck: cargar la política en una ranura con robotctl y ejecutar el gait en el robot físico para pruebas de locomoción.
+- Evaluación comparativa de políticas: al ocupar una ranura independiente, permite alternar entre esta política y otras marchas para comparar comportamiento en el mismo hardware.
+- Pruebas de robustez ante caídas: la rama de entrenamiento (protective_fall) sugiere un enfoque en protección durante caídas; útil para validar comportamiento del robot en perturbaciones.
+- Investigación en RL aplicado a robótica: sirve como artefacto de referencia para estudiar el pipeline de entrenamiento y exportación de microduck_rl.
+- Integración en el daemon del robot: el formato manifest.json con esquema 2 facilita su gestión automatizada junto al resto de políticas.
+- Validación de la interfaz observación-acción: útil para comprobar el correcto funcionamiento del pipeline de 61 observaciones y 14 acciones a 50 Hz antes de desplegar políticas propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de recompensa media, tasa de exito, velocidad de marcha, consumo energetico ni comparaciones cuantitativas con otras politicas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El numero de parametros de la red no se especifica, por lo que no puede calcularse el consumo de memoria de forma rigurosa.
-- Naturaleza del artefacto: al ser un controlador con 61 entradas y 14 salidas y un unico fichero ONNX, es previsible que la inferencia sea ligera y pueda ejecutarse en CPU, pero este extremo no esta confirmado en la informacion proporcionada.
-- GPU recomendadas: no disponible. No se documenta ningun requisito de aceleracion por GPU.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el propio robot a traves del daemon de microduck (`robotctl policy load <slot> apirrone/new_velstand_test`) y cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: se conoce la frecuencia de control objetivo de 50 Hz (20 ms por ciclo), pero no se publican mediciones de latencia real ni de throughput.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 0,0 GB y la política se ejecuta en el propio robot, por lo que la inferencia es de baja exigencia.
+- GPU recomendadas: no disponible; el despliegue previsto es en el hardware del microduck, no en GPU de servidor.
+- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX permite ejecución en CPU, pero no se documentan requisitos.
+- Opciones de despliegue: daemon de microduck con robotctl (comando robotctl policy load <slot> apirrone/new_velstand_test); inferencia ONNX.
+- Latencia y throughput: no disponibles; la frecuencia de control objetivo es de 50 Hz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / interfaz | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| apirrone/new_velstand_test | No disponible | 61 observaciones, 14 acciones, 50 Hz | No disponible | No disponible | Hugging Face (0 descargas, 0 likes) |
-| Otras politicas de microduck | No disponible | No disponible | No disponible | No disponible | No se identifican en la informacion proporcionada |
-| Alternativas de RL para cuadrupedos | No disponible | No disponible | No disponible | No disponible | No se identifican en la informacion proporcionada |
+| Modelo | Tipo | Observaciones | Acciones | Frecuencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| apirrone/new_velstand_test | Política RL para microduck | 61 | 14 | 50 Hz | no disponible | Hugging Face |
+| Otras políticas de microduck | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de información sobre políticas comparables del mismo ecosistema ni de sus métricas, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: sin licencia explicita no puede asumirse permiso de uso comercial ni de redistribucion; es necesario contactar con el autor antes de cualquier uso en produccion.
-- Repositorio de prueba: el nombre `new_velstand_test` y el hecho de tener cero descargas y cero likes sugieren que se trata de un artefacto experimental no validado por terceros.
-- Trazabilidad parcial del entrenamiento: se indica repositorio, rama y commit, pero no hiperparametros, simulador, funcion de recompensa ni criterios de evaluacion, lo que dificulta reproducir o auditar el comportamiento.
-- Sin benchmarks: no hay evidencia publicada de estabilidad, robustez ni rendimiento de la marcha en el robot real.
-- Comportamiento perpetuo: la politica se describe como "perpetual" y no se detiene por si misma, lo que exige un mecanismo externo de parada o sustitucion para evitar que el robot siga ejecutando la marcha de forma indefinida.
-- Dependencia del hardware y del firmware: la politica asume la interfaz concreta de microduck (61 observaciones, 14 acciones, 50 Hz) y el esquema 2 de manifiesto; cambios en el daemon o en la plataforma pueden invalidarla.
-- Riesgo en operacion fisica: al controlar un robot real, cualquier fallo de la politica puede provocar movimientos no deseados, por lo que se recomienda validacion previa en simulacion y pruebas con el robot suspendido o en un entorno acotado.
-- Sesgos: no aplica en el sentido de sesgos sociales de un modelo de lenguaje; no se documentan sesgos de comportamiento del controlador.
-- Alucinacion: no aplica; el riesgo equivalente es la generalizacion deficiente a estados de observacion no vistos durante el entrenamiento.
+- Información muy escasa: sin licencia declarada, sin idiomas, sin arquitectura ni parámetros documentados.
+- Reproducibilidad comprometida: el export se realizó desde un checkout con cambios sin confirmar en la rama protective_fall.
+- Específica del hardware: diseñada exclusivamente para microduck; no es reutilizable en otros robots sin reentrenamiento.
+- Sin evaluación publicada: no hay benchmarks ni métricas de rendimiento que permitan valorar su calidad frente a alternativas.
+- Uso comercial incierto: la ausencia de licencia impide asumir permisos de uso, modificación o redistribución.
+- Sin capacidades de lenguaje ni multimodales: no debe emplearse fuera del ámbito de control motriz.
+- Riesgo de comportamiento no deseado en condiciones no cubiertas por el entrenamiento, especialmente en escenarios de caída no representados en la simulación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/apirrone/new_velstand_test
-- Repositorio del robot microduck (Pollen Robotics): https://github.com/pollen-robotics/microduck
-- Repositorio de entrenamiento citado en la model card: `pollen-robotics/microduck_rl` (rama `protective_fall`, commit `d3edc1fa1`); no se proporciona URL directa en la informacion disponible
-- Documentacion del manifiesto de politicas: `docs/policy-manifest.md` del repositorio del daemon de microduck; no se proporciona URL directa en la informacion disponible
-- Paper, blog o demo adicionales: no disponible
+- Repositorio microduck (Pollen Robotics): https://github.com/pollen-robotics/microduck
+- Repositorio de entrenamiento: pollen-robotics/microduck_rl (rama protective_fall, commit d3edc1fa1)

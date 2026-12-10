@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/LFM3-1.7B-erpnext-sql-v1-merged-GGUF",
+  "slug": "mradermacher-lfm3-1-7b-erpnext-sql-v1-merged-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/LFM3-1.7B-erpnext-sql-v1-merged-GGUF",
+  "created_at": "2026-12-10T10:55:18.000Z",
+  "updated_at": "2026-12-10T11:02:29.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "erpnext",
+    "text-to-sql",
+    "qlora",
+    "merged",
+    "en",
+    "base_model:antony-pk/LFM3-1.7B-erpnext-sql-v1-merged",
+    "base_model:quantized:antony-pk/LFM3-1.7B-erpnext-sql-v1-merged",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1728801600,
+  "parameters_human": "1.73B",
+  "storage_bytes": 15885898752,
+  "storage_human": "15.9 GB",
+  "context_length": 262144,
+  "base_model": "antony-pk/LFM3-1.7B-erpnext-sql-v1-merged",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

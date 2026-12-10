@@ -2,113 +2,108 @@
 
 ## Resumen
 
-Syqnal/act_kitting_connector es una política de imitación robótica entrenada con el método ACT (Action Chunking with Transformers) y publicada en Hugging Face mediante la librería LeRobot. No es un modelo de lenguaje: se trata de un controlador visuomotor que recibe dos flujos de imagen (cámara frontal y cámara de muñeca) más un vector de estado de 6 dimensiones, y produce un vector de acción de 6 dimensiones para un brazo robótico de tipo `so_follower`. El modelo resuelve una tarea concreta de manipulación: coger un conector de latón y colocarlo en una bandeja naranja.
+`Syqnal/act_kitting_connector` es una politica de imitacion (policy) para robotica basada en el metodo Action Chunking with Transformers (ACT), publicada por el usuario Syqnal en Hugging Face Hub. No es un modelo de lenguaje: es un modelo visomotor que consume el estado articular del robot y dos flujos de imagen (camara frontal y de muneca) y produce comandos de accion de 6 dimensiones. Se ha entrenado con la libreria LeRobot de Hugging Face sobre un dataset propio de 175 episodios y 45.020 fotogramas grabados a 15 FPS.
 
-El checkpoint tiene 51.668.614 parámetros y ocupa aproximadamente 0,2 GB en el repositorio, con pesos en formato safetensors y licencia Apache 2.0. Se entrenó sobre el dataset Syqnal/kitting_connector, compuesto por 50 episodios teleoperados (11.105 fotogramas a 15 FPS) y 25.000 pasos de entrenamiento con optimizador AdamW y tasa de aprendizaje 1e-5, usando LeRobot 0.6.2.
+La tarea concreta es la manipulacion de conectores de laton: recoger una pieza y depositarla en una bandeja naranja. El modelo tiene 51.668.614 parametros y se distribuye en formato safetensors dentro de un repositorio de 0,8 GB, bajo licencia Apache 2.0. Su relevancia es practica: sirve como ejemplo reproducible de un pipeline completo de imitation learning (grabacion con robot SO-100/SO-101, entrenamiento con `lerobot-train` y despliegue con `lerobot-rollout`) y como punto de partida para tareas de pick-and-place industrial ligero.
 
-Su relevancia es acotada pero clara: sirve como ejemplo reproducible de un pipeline completo de aprendizaje por imitación con hardware de bajo coste, y como punto de partida para fine-tuning en tareas de ensamblaje y kitting. No se han publicado resultados de evaluación en robot real ni métricas de éxito, por lo que debe tratarse como una política de investigación más que como un componente listo para producción.
+Conviene subrayar que no hay resultados de evaluacion publicados ni metricas de exito en robot real, y que el modelo esta especializado en un unico entorno fisico, tipo de robot (`so_follower`) y configuracion de camaras. No debe confundirse con un modelo generativo de proposito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers): transformer encoder-decoder con componente CVAE y backbone visual ResNet-18 (según el método citado, arXiv 2304.13705) |
-| Parámetros totales | 51.668.614 |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje); la entrada son dos imágenes de 3x480x640 y un vector de estado de 6 dimensiones |
-| Tipos de cuantización | No disponible (el repositorio solo publica pesos en safetensors, sin variantes cuantizadas) |
-| Idiomas soportados | No aplica (política robótica; la tarea se especifica con una cadena de texto en inglés, pero no hay modelo de lenguaje) |
+| Arquitectura | ACT (Action Chunking with Transformers), transformer con encoder visual y decodificador de acciones con chunking |
+| Parametros totales | 51.668.614 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual; ventana de observacion definida por la configuracion ACT) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision de entrenamiento; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural; la tarea se especifica como cadena de texto en la CLI, pero el modelo no es multilingue) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tipo de robot | `so_follower` |
-| Cámaras de entrada | `front`, `wrist` |
-| Entrada (`observation.state`) | STATE, forma `(6,)` |
-| Entrada (`observation.images.front`) | VISUAL, forma `(3, 480, 640)` |
-| Entrada (`observation.images.wrist`) | VISUAL, forma `(3, 480, 640)` |
-| Salida (`action`) | ACTION, forma `(6,)` |
-| Tamaño del repositorio | 0,2 GB |
-| Versión de LeRobot | 0.6.2 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (repositorio LeRobot, 0,8 GB) |
+| Entradas | `observation.state` (6,), `observation.images.front` (3, 480, 640), `observation.images.wrist` (3, 480, 640) |
+| Salidas | `action` (6,) |
+| Tipo de robot | `so_follower` (familia SO-100/SO-101 de LeRobot) |
+| Camaras | `front`, `wrist` |
+| Dataset de entrenamiento | Syqnal/kitting_connector: 175 episodios, 45.020 fotogramas, 15 FPS |
+| Pasos de entrenamiento | 70.000 |
+| Batch size | 4 |
+| Optimizador | AdamW |
+| Learning rate | 1e-05 |
+| Semilla | 1000 |
+| Version de LeRobot | 0.6.2 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el método ACT descrito en el paper citado (arXiv 2304.13705). Se trata de un transformer encoder-decoder con un componente de autoencoder variacional condicional (CVAE): el encoder procesa las observaciones (imágenes y estado propioceptivo) junto con la secuencia de acciones, mientras que el decoder genera un *chunk* de acciones futuras en lugar de un único paso. Esta predicción por bloques reduce el error de compuesto característico de las políticas paso a paso y permite control a mayor frecuencia. En inferencia se suele aplicar *temporal ensembling*, promediando las predicciones solapadas de varios chunks. El backbone visual habitual en ACT es un ResNet-18 preentrenado, aunque los detalles concretos de configuración de este checkpoint (dimensión oculta, número de capas, tamaño de chunk) no están publicados en la model card.
+ACT es un metodo de imitation learning propuesto en el paper arXiv:2304.13705 (Zhao et al., 2023) que predice fragmentos de accion (action chunks) en lugar de pasos individuales, lo que reduce el error de compounding y suaviza la ejecucion. La arquitectura combina un backbone visual tipo ResNet con un transformer encoder-decoder: las imagenes de las camaras frontal y de muneca se codifican junto con el estado articular de 6 dimensiones, y el decodificador genera una secuencia de acciones de 6 dimensiones. El modelo incluye el mecanismo de CVAE (conditional VAE) del ACT original para modelar la variabilidad de las demostraciones humanas.
 
-El entrenamiento se realizó sobre el dataset Syqnal/kitting_connector: 50 episodios teleoperados, 11.105 fotogramas a 15 FPS (aproximadamente 740 segundos de demostraciones) y una única tarea, "Pick the brass connector and place it into the orange tray". La configuración declarada es de 25.000 pasos, batch size 4, optimizador AdamW, tasa de aprendizaje 1e-5 y semilla 1000, con LeRobot 0.6.2. No se documenta el uso de RLHF, DPO ni ningún ajuste posterior por preferencias, algo que no aplica a este tipo de política. Tampoco se detalla la composición exacta, la variabilidad de posiciones de objetos ni las condiciones de iluminación del dataset.
+El entrenamiento se realizo con LeRobot 0.6.2 durante 70.000 pasos, con batch size 4, AdamW y learning rate 1e-05, sobre 175 episodios teleoperados (45.020 fotogramas a 15 FPS) del dataset `Syqnal/kitting_connector`. Las tareas anotadas son variantes de "Pick the brass connector and place it into the orange tray", "Pick the connector and place it into the orange tray" y "Sort brass connector to orange container". No se documenta composicion del dataset mas alla del numero de episodios, ni uso de RLHF/DPO (no aplica en este paradigma), ni tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Manipulación visuomotora de una única tarea: recoger un conector de latón y depositarlo en una bandeja naranja.
-- Fusión de dos cámaras (frontal y de muñeca) con un vector de estado de 6 dimensiones como entrada.
-- Salida de comandos de acción de 6 dimensiones (típicamente las articulaciones del brazo `so_follower`).
-- Predicción de *chunks* de acciones, que aporta suavidad y reduce el error acumulado frente a políticas paso a paso.
-- Ejecución en bucle cerrado sobre robot real mediante el comando `lerobot-rollout`.
-- Posibilidad de reentrenamiento o fine-tuning con `lerobot-train` sobre nuevos datasets en formato LeRobot.
-- No soporta *tool calling*, *function calling* ni uso como agente.
-- No dispone de capacidades multilingües, de razonamiento simbólico, de generación de texto, de código, de matemáticas, de visión general ni de audio.
-- No dispone de modo de razonamiento (*thinking mode*) ni de decodificación especulativa.
+- Manipulacion visomotora de pick-and-place: recoger un conector de laton y colocarlo en una bandeja naranja.
+- Fusion de dos vistas (frontal y de muneca) con el estado articular de 6 dimensiones para generar acciones de 6 dimensiones.
+- Prediccion de chunks de accion, lo que permite ejecucion mas estable que politicas paso a paso.
+- Ejecucion en tiempo real mediante `lerobot-rollout` sobre un robot `so_follower`.
+- Aprendizaje por imitacion a partir de demostraciones teleoperadas (no requiere definicion manual de recompensas).
+- No soporta tool calling, function calling, agentes multi-paso, razonamiento simbolico ni capacidades multilingues: es una politica robotica especializada.
+- No dispone de modo thinking, vision generativa, audio ni otras capacidades de modelos fundacionales.
 
 ## Casos de uso
 
-- Automatización de kitting en línea de montaje: la política puede insertarse en una celda con un brazo `so_follower` y dos cámaras para realizar el ciclo coger-conector / colocar-en-bandeja de forma repetitiva, siempre que las posiciones de las piezas permanezcan dentro de la distribución del dataset.
-- Demostrador de aprendizaje por imitación: sirve para reproducir de principio a fin el flujo de LeRobot (grabación con teleoperación, entrenamiento con ACT, despliegue con `lerobot-rollout`) en cursos, talleres o laboratorios con presupuesto reducido.
-- Base para fine-tuning en tareas de ensamblaje: al ser un checkpoint ACT de 51,7 M de parámetros, se puede reentrenar con `lerobot-train` sobre un dataset propio de otra pieza (por ejemplo, `Syqnal/act_kitting_nut`) partiendo de estos pesos.
-- Investigación en manipulación de precisión: útil para estudiar la sensibilidad de ACT a la posición inicial de objetos pequeños, a la iluminación o a la presencia de distractores en la escena, dado que la model card invita explícitamente a registrar estos factores.
-- Evaluación comparativa de políticas: puede usarse como línea base frente a otros métodos de imitación (por ejemplo, políticas de difusión) dentro del mismo robot y dataset, midiendo tasa de éxito por número de ensayos.
-- Generación de nuevos datos con asistencia: combinado con teleoperación, permite que el operador corrija las trayectorias fallidas en tiempo real y registre episodios adicionales que amplíen el dataset original de 50 episodios.
-- Prototipado de celdas robóticas de bajo coste: al requerir únicamente un brazo tipo SO y dos cámaras USB de 640x480, es viable montar una maqueta funcional en un espacio reducido antes de escalar a hardware industrial.
+- Clasificacion de conectores en linea de montaje: el modelo recoge piezas de laton y las deposita en una bandeja, adecuado para tareas repetitivas de sorting en celdas robotizadas con robot SO-100/SO-101.
+- Prototipado rapido de automatizacion: sirve como referencia para validar un pipeline completo LeRobot (grabacion, entrenamiento, despliegue) antes de invertir en una celda industrial.
+- Base para fine-tuning en tareas de pick-and-place: al estar bajo Apache 2.0 y en formato LeRobot, se puede reentrenar con `lerobot-train` sobre un dataset propio con la misma configuracion de camaras y robot.
+- Demostraciones educativas de imitation learning: util en cursos y talleres para mostrar el flujo ACT de principio a fin con hardware de bajo coste.
+- Investigacion en generalizacion visomotora: permite estudiar como varian las tasas de exito ante cambios de iluminacion, posicion de objetos o distractores, aunque el autor no reporta esas evaluaciones.
+- Benchmark interno de infraestructura de inferencia robotica: sirve para medir latencia de `lerobot-rollout` y throughput de inferencia en GPU consumer con un modelo de 51,7 M de parametros.
+- Integracion en lineas de kitting de pequenas series: el modelo esta entrenado especificamente para conectores de laton y bandeja naranja, por lo que encaja en estaciones de ensamblaje de baja cadencia con ese utillaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación para esta política y que no se ha registrado ninguna tabla de ensayos con tasa de éxito en robot real. Tampoco se dispone de métricas de error de acción (MSE, L1) ni de comparaciones frente a otras políticas sobre el mismo dataset.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una seccion de evaluacion vacia con la nota literal de que no se han proporcionado resultados de evaluacion para esta politica. No se dispone de tasas de exito en robot real, ni de comparaciones con otras politicas sobre el mismo dataset.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1-2 GB contando pesos y activaciones de las dos cámaras a 480x640 (estimación propia a partir de los 51,7 M de parámetros y del tamaño de repositorio de 0,2 GB; no confirmada por el autor).
-- Los pesos en fp32 ocupan aproximadamente 207 MB (51,7 M de parámetros x 4 bytes); en fp16, unos 103 MB.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA y al menos 4 GB de VRAM, como una RTX 3050, RTX 3060, RTX 4060 o superiores. Para entrenamiento, la configuración declarada usa `--policy.device=cuda` con batch size 4, por lo que una GPU de gama media es suficiente.
-- Cabe en GPU de consumo: sí, con holgura, en la mayoría de tarjetas modernas de gama media y alta (RTX 3060, 4060, 4070, 4090). También es plausible ejecutarlo en CPU, aunque la tasa de control podría no alcanzar los 15-30 Hz necesarios para un control fluido.
-- Opciones de despliegue: LeRobot mediante `lerobot-rollout` sobre PyTorch. No aplican vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje ni un modelo generativo de texto.
-- Latencia y throughput estimados: no disponibles. Como referencia, los datos de entrenamiento se grabaron a 15 FPS, por lo que el bucle de control debería sostener al menos esa frecuencia para reproducir el comportamiento aprendido.
-- Requisitos adicionales de plataforma: un brazo `so_follower` calibrado, dos cámaras (`front` y `wrist`) con los mismos nombres de clave de observación usados en el entrenamiento, y las dependencias de LeRobot 0.6.2 o compatibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 51,7 M de parametros en safetensors, el peso de los pesos es del orden de 0,2 GB en FP32 y menos en FP16/BF16, por lo que la VRAM dominante la determinan los buffers de imagen (2 x 3 x 480 x 640) y el runtime de PyTorch, no el modelo.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA moderna es suficiente; una RTX 3060/4060 o superior cubre la inferencia con holgura. No se documentan requisitos minimos oficiales.
+- Cabe en GPU consumer: si, previsiblemente en practicamente cualquier GPU consumer con CUDA; no se especifica en la model card.
+- Opciones de despliegue: `lerobot-rollout` (CLI oficial de LeRobot) sobre el robot `so_follower`; el entrenamiento se realiza con `lerobot-train` y `--policy.device=cuda`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de politica.
+- Latencia y throughput: no disponibles. El dataset se grabo a 15 FPS, lo que sugiere que la politica debe ejecutarse al menos a esa frecuencia para un control fluido, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Autor | Método | Parámetros | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Syqnal/act_kitting_connector | Syqnal | ACT | 51.668.614 | Insertar conector de latón en bandeja naranja | Apache 2.0 | Hugging Face, 0 descargas |
-| Syqnal/act_kitting_nut | Syqnal | ACT | No disponible | No disponible (aparentemente variante sobre tuerca) | No disponible | Hugging Face |
-| Syqnal/act_kitting_nut_v3 | Syqnal | ACT | No disponible | No disponible (tercera versión de la variante anterior) | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto / entradas | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Syqnal/act_kitting_connector | 51,7 M | estado (6,) + 2 imagenes 480x640 | Pick-and-place de conectores | Apache 2.0 | Hugging Face Hub |
+| ACT original (Zhao et al., 2023) | no disponible | estado + imagenes | Imitation learning general | codigo publico (ver paper) | Repositorio de investigacion |
+| Otras politicas LeRobot (p. ej. Diffusion Policy, VQ-BeT) | no disponible | estado + imagenes | Imitation learning general | generalmente Apache 2.0 | Hugging Face Hub / LeRobot |
+| Modelos fundacionales de robotica (p. ej. RT-2, OpenVLA) | orden de miles de millones | imagenes + instrucciones en lenguaje | Control generalista | variable | variable |
 
-No se dispone de especificaciones técnicas, resultados de evaluación ni tasas de éxito de los modelos comparables en la información proporcionada, por lo que la comparación se limita a autor, método y familia de tarea. Alternativas conceptuales como las políticas de difusión para manipulación robótica no se incluyen por falta de datos concretos en las fuentes consultadas.
+La comparacion cuantitativa con alternativas no esta disponible: no hay benchmarks publicados para esta politica ni resultados en el mismo dataset para las alternativas citadas. La diferencia principal frente a modelos fundacionales es el alcance: esta politica esta especializada en una tarea y un robot concretos, mientras que los modelos fundacionales buscan generalizacion a multiples tareas a costa de mucho mayor tamano.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: la política está entrenada para una única tarea y un único tipo de objeto; fuera de "coger el conector de latón y colocarlo en la bandeja naranja" no se puede esperar un comportamiento útil.
-- Sin resultados de evaluación publicados: no hay tasa de éxito medida, ni número de ensayos, ni pruebas con variaciones de posición, iluminación o distractores. No hay evidencia cuantitativa de robustez.
-- Dataset pequeño: 50 episodios y 11.105 fotogramas a 15 FPS implican una cobertura limitada de estados. Es probable que el modelo falle ante posiciones de objeto, oclusiones o condiciones de iluminación no vistas durante el entrenamiento.
-- Dependencia estricta del hardware: requiere un robot `so_follower` y dos cámaras cuyos nombres de clave coincidan exactamente con `observation.images.front` y `observation.images.wrist`. Cambiar de robot o de montaje de cámara invalida la política.
-- Sensibilidad al calibrado: errores de calibración del brazo o de las cámaras respecto a la configuración de entrenamiento degradan la correspondencia entre observación y acción.
-- Sin cuantizaciones ni variantes optimizadas: solo se publica safetensors; no hay versiones en ONNX, TensorRT u otros formatos que faciliten el despliegue en hardware embebido.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe el equivalente conductual, es decir, la política puede producir trayectorias plausibles pero incorrectas cuando el estado observado se aleja de la distribución de entrenamiento.
-- Sesgos: no evaluados. El dataset procede de teleoperación humana, por lo que puede haber sesgos de estilo de movimiento, velocidad o posiciones preferidas del operador que no están documentados.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte, y el modelo citado (ACT) y LeRobot tienen sus propias condiciones de atribución, recogidas en la sección de cita de la model card.
-- Ausencia de salvaguardas de seguridad física: al tratarse de un controlador de robot, debe desplegarse con paradas de emergencia, límites de par y supervisión humana, especialmente en las primeras ejecuciones.
-- Fechas del repositorio: la model card figura creada y actualizada el 25 de septiembre de 2026, con 0 descargas y 0 likes, lo que indica que no ha pasado por validación de la comunidad.
+- Ausencia total de evaluacion publicada: no hay tasas de exito en robot real, por lo que el rendimiento en produccion es desconocido.
+- Especializacion estrecha: entrenado para un robot `so_follower`, dos camaras concretas (`front`, `wrist`) y una tarea de conectores de laton en bandeja naranja; no generaliza a otros objetos, robots o configuraciones sin reentrenamiento.
+- Sensibilidad al entorno: cambios de iluminacion, posicion de objetos, fondo o utillaje pueden degradar el comportamiento; el autor no documenta pruebas de robustez.
+- Dependencia de la configuracion de camaras: los nombres e indices de camara deben coincidir con las claves de observacion del entrenamiento; un montaje distinto invalida la politica.
+- Riesgo de alucinacion en sentido amplio: como politica de imitacion, puede ejecutar acciones incorrectas o inseguras ante estados fuera de distribucion, sin mecanismo de verificacion.
+- Sesgos: el dataset refleja las trayectorias de un operador humano concreto; puede heredar sesgos de estilo, velocidad y posiciones preferidas.
+- Idioma: no procesa lenguaje natural; la cadena de tarea en la CLI es solo una etiqueta de condicionamiento, no una capacidad multilingue.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero no hay garantias del autor sobre seguridad fisica ni idoneidad industrial.
+- Caveat de produccion: antes de desplegar en una celda real, es imprescindible validar con trials repetidos, limites de par y paradas de emergencia; el modelo no incorpora capas de seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Syqnal/act_kitting_connector
 - Dataset de entrenamiento: https://huggingface.co/datasets/Syqnal/kitting_connector
+- Paper de ACT: https://huggingface.co/papers/2304.13705 (arXiv:2304.13705)
+- Repositorio LeRobot: https://github.com/huggingface/lerobot
+- Guia de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
+- Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
+- Instalacion de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
+- Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
+- Grabacion de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentacion de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference
 - Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Syqnal/kitting_connector
-- Paper de ACT (Action Chunking with Transformers): https://arxiv.org/abs/2304.13705 y https://huggingface.co/papers/2304.13705
-- Repositorio de LeRobot: https://github.com/huggingface/lerobot
-- Guía de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
-- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guía de instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
-- Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Guía de grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Referencia de comandos de LeRobot: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia y rollout: https://huggingface.co/docs/lerobot/main/en/inference
-- Modelo relacionado: https://huggingface.co/Syqnal/act_kitting_nut
-- Modelo relacionado: https://huggingface.co/Syqnal/act_kitting_nut_v3

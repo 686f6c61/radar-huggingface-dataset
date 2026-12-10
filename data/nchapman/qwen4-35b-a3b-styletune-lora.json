@@ -5,7 +5,7 @@
   "author": "nchapman",
   "url": "https://huggingface.co/nchapman/Qwen4-35B-A3B-StyleTune-LoRA",
   "created_at": "2026-12-09T02:34:35.000Z",
-  "updated_at": "2026-12-09T02:39:49.000Z",
+  "updated_at": "2026-12-09T16:42:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 271,
   "trending_score": 0,
   "parameters": 128188416,
   "parameters_human": "128.2M",

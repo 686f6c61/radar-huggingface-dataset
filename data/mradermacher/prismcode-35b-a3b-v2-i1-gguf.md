@@ -2,84 +2,92 @@
 
 ## Resumen
 
-PrismCode-35B-A3B-v2-i1-GGUF es una redistribución en formato GGUF del modelo PrismCode-35B-A3B-v2, publicado originalmente por el usuario flintglass en Hugging Face y cuantizado por mradermacher mediante la técnica de cuantización ponderada con matriz de importancia (imatrix). El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.505.251.456 parámetros totales y, según la nomenclatura "A3B", aproximadamente 3.000 millones de parámetros activos por token, lo que lo sitúa en la categoría de modelos eficientes en inferencia.
+PrismCode-35B-A3B-v2-i1-GGUF es la version cuantizada con imatrix del modelo PrismCode-35B-A3B-v2, desarrollado por el usuario flintglass y cuantizado por mradermacher. Se trata de un modelo de lenguaje especializado en generacion de codigo, construido sobre una arquitectura Qwen3 de tipo MoE (mixture of experts) con 35.505.251.456 parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun indica el sufijo A3B del nombre. El modelo base fue entrenado con tecnicas de RLVR (reinforcement learning with verifiable rewards) y GRPO, y evaluado con EvalPlus, lo que lo orienta a tareas de programacion verificable.
 
-El propósito de esta publicación es ofrecer versiones comprimidas del modelo original para su despliegue en hardware con recursos limitados, manteniendo un equilibrio entre calidad y tamaño. El repositorio contiene múltiples niveles de cuantización que van desde IQ1_S hasta Q6_K, lo que permite elegir el compromiso adecuado entre precisión y requisitos de memoria.
+Esta ficha cubre especificamente el repositorio de cuantizaciones GGUF generadas con imatrix (etiqueta i1), que incluye desde variantes IQ1_S de 8,5 GB hasta Q6_K de 29,5 GB. La relevancia practica de este repositorio es que permite ejecutar un modelo MoE de 35B en hardware de consumo mediante cuantizacion agresiva, manteniendo la posibilidad de desplegarlo con llama.cpp u Ollama. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
-La relevancia de esta ficha radica en que el modelo original está orientado a tareas de código (por el nombre "PrismCode") y conversación, aunque la información pública disponible sobre el modelo base es muy limitada. No se dispone de datos sobre licencia, idiomas soportados, composición del dataset de entrenamiento ni resultados de benchmarks, por lo que esta ficha se limita a documentar lo que puede verificarse a partir de los metadatos y la model card del repositorio.
+El modelo esta orientado al ingles y a tareas de codigo, con soporte de Python como lenguaje destacado segun las etiquetas del repositorio. La model card del cuantizador es escueta y remite al modelo base para detalles de entrenamiento y evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun nomenclatura "A3B" |
+| Arquitectura | Transformer MoE basado en Qwen3 |
 | Parametros totales | 35.505.251.456 |
-| Parametros activos | Aproximadamente 3.000 millones (inferido de "A3B") |
+| Parametros activos | aproximadamente 3B (inferido del sufijo A3B; no confirmado en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base original) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_K_S, i1-Q4_0, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con fichero imatrix separado para crear cuantizaciones propias) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer con mezcla de expertos (MoE), tal como indica la nomenclatura "35B-A3B": 35.500 millones de parámetros totales con aproximadamente 3.000 millones activos por token. Esta configuración permite que el coste computacional por token sea comparable al de un modelo denso de 3B, mientras que la capacidad total de parámetros se aproxima a la de un modelo de 35B. Sin embargo, no se dispone de información detallada sobre el número de expertos, la estrategia de enrutamiento, la longitud de contexto nativa ni la composición del dataset de entrenamiento.
+El modelo base es un transformer de tipo mixture of experts (MoE) derivado de la familia Qwen3, con 35.505 millones de parametros totales y aproximadamente 3.000 millones activos por token. El entrenamiento del modelo base combino tecnicas de RLVR (reinforcement learning with verifiable rewards) y GRPO (group relative policy optimization), segun las etiquetas del repositorio, lo que sugiere un ajuste orientado a mejorar la correccion de codigo mediante recompensas verificables. El dataset de entrenamiento declarado es flintglass/PrismCode-Hard-Corpus.
 
-La model card del repositorio no incluye datos sobre el proceso de entrenamiento (número de tokens, mezcla de datos, uso de RLHF/DPO o técnicas de alineación). El repositorio es una cuantización del modelo original de flintglass, y la única información técnica adicional son los metadatos de la cuantización: versión 2 del cuantizador, tensor de salida cuantizado, tipo de conversión "hf" y uso de matriz de importancia (imatrix) ponderada. No se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
+La cuantizacion de este repositorio emplea el metodo i1 de mradermacher, que utiliza un fichero imatrix (importance matrix) generado a partir de datos de calibracion para ponderar la cuantizacion de cada tensor. Segun el autor, las cuantizaciones IQ suelen ser preferibles a las no-IQ de tamano similar. El repositorio incluye tambien un fichero imatrix de 0,5 GB para que terceros puedan generar sus propias cuantizaciones. La model card menciona que es un modelo de vision y que los ficheros mmproj, si existen, estarian en el repositorio estatico; no se confirma en la informacion disponible que este repositorio incluya capacidades multimodales reales.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" en los metadatos indica que el modelo está ajustado para diálogo multi-turno.
-- Generación de código: el nombre "PrismCode" sugiere especialización en tareas de programación, aunque no se dispone de detalles sobre lenguajes soportados ni evaluación.
-- Razonamiento y matemáticas: no confirmado en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de codigo, con enfasis en Python segun las etiquetas del repositorio.
+- Razonamiento orientado a tareas de programacion verificable, derivado del entrenamiento con RLVR y GRPO.
+- Evaluacion y mejora de codigo mediante tecnicas asociadas a EvalPlus (segun etiquetas).
+- Conversacion multi-turno (etiqueta conversational).
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (thinking mode, vision, audio): la model card menciona que es un modelo de vision, pero no se detalla ni se confirma en este repositorio.
 
 ## Casos de uso
 
-- Asistencia en programación en local: el modelo puede desplegarse con llama.cpp u Ollama en formato GGUF para autocompletar código y responder preguntas técnicas sin conexión a servicios en la nube, gracias a la disponibilidad de cuantizaciones desde IQ1_S hasta Q6_K.
-- Prototipado de chatbots conversacionales: el tag "conversational" y la arquitectura MoE permiten gestionar diálogos multi-turno con un coste de inferencia reducido (3B activos) en comparación con modelos densos de 35B.
-- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en GPUs con 24 GB de VRAM (RTX 3090/4090), facilitando entornos de desarrollo sin infraestructura dedicada.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 24 variantes de cuantización, lo que permite a investigadores medir el impacto de la compresión en la calidad de generación de código y conversación.
-- Generación de código en pipelines de CI/CD: si el modelo base soporta instrucciones, podría integrarse en herramientas de revisión automática de código, aunque esta capacidad no está confirmada.
-- Investigación sobre modelos MoE eficientes: la relación 35B totales / 3B activos lo convierte en un sujeto de estudio para analizar el equilibrio entre capacidad y latencia en arquitecturas dispersas.
+- Asistente de programacion en local: el modelo puede desplegarse con llama.cpp u Ollama en una estacion de trabajo con GPU de consumo usando cuantizaciones i1-Q4_K_M (22,2 GB) o i1-Q4_K_S (20,5 GB), ofreciendo generacion de codigo Python sin depender de la nube.
+- Generacion de tests unitarios: su entrenamiento con recompensas verificables y EvalPlus lo hace adecuado para producir casos de prueba que puedan validarse automaticamente en pipelines de CI.
+- Revision de codigo automatizada: con la cuantizacion i1-Q5_K_M (25,7 GB) puede integrarse en un flujo de pull requests para detectar errores y proponer correcciones en ingles.
+- Prototipado rapido en entornos con VRAM limitada: la variante i1-IQ3_S (16,3 GB) permite ejecutar el modelo en GPUs de 24 GB junto con el contexto, manteniendo calidad razonable segun las notas del autor.
+- Educacion y tutoria de programacion: el modelo puede explicar fragmentos de codigo y resolver ejercicios en ingles, con despliegue local que evita enviar codigo del alumno a servicios externos.
+- Automatizacion de tareas de refactorizacion: mediante conversaciones multi-turno, se le puede pedir que transforme funciones o migre codigo entre versiones de librerias, revisando el resultado con el fichero imatrix y las cuantizaciones de mayor calidad (i1-Q6_K, 29,5 GB) cuando la precision sea critica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador no incluye tablas de MMLU, HumanEval, GSM8K ni EvalPlus, y solo menciona EvalPlus como etiqueta asociada al modelo base. No se deben asumir cifras no verificadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantización. Para Q4_K_M, se estima un tamaño de archivo en torno a 20-22 GB (proporcional a los 35.5B parámetros a ~4.5 bits por peso); para Q2_K, en torno a 12-14 GB; para Q6_K, en torno a 28-30 GB. Estas cifras son estimaciones basadas en el número de parámetros y el tipo de cuantización, no datos confirmados.
-- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4_K_M o inferiores; A100 40 GB o H100 para cuantizaciones Q5/Q6 y contexto largo.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB solo con cuantizaciones IQ2/IQ3.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python. El tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 8,5 GB (i1-IQ1_S) y 29,5 GB (i1-Q6_K); la variante recomendada i1-Q4_K_M ocupa 22,2 GB y la i1-Q4_K_S 20,5 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para las cuantizaciones mayores y contextos largos; RTX 4090 (24 GB) para i1-Q4_K_M o i1-Q4_K_S; RTX 3090 (24 GB) en las mismas condiciones; GPUs de 16 GB para i1-IQ3_S o i1-Q3_K_S.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 (16 GB) con cuantizaciones IQ3, y en GPUs de 12 GB solo con cuantizaciones IQ2, con perdida notable de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repositorio esta etiquetado como endpoints_compatible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al ser un MoE con aproximadamente 3B parametros activos, se espera un throughput superior al de un modelo denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| PrismCode-35B-A3B-v2 (este) | 35.5B | ~3B | no disponible | no disponible | GGUF |
-| Qwen3-30B-A3B | 30.5B | 3.3B | 32K (extensible) | Apache 2.0 | safetensors, GGUF |
-| Mixtral 8x7B | 46.7B | 12.9B | 32K | Apache 2.0 | safetensors, GGUF |
-| DeepSeek-Coder-V2-Lite | 15.7B | 2.4B | 128K | DeepSeek License | safetensors, GGUF |
+| PrismCode-35B-A3B-v2 (este, cuantizado) | 35,5B totales, ~3B activos | no disponible | Apache 2.0 | GGUF | Especializado en codigo, RLVR/GRPO |
+| Qwen3-30B-A3B | 30,5B totales, ~3B activos | no disponible | Apache 2.0 | safetensors, GGUF | Base de la familia; capacidades generales y de codigo |
+| Qwen2.5-Coder-32B | 32,5B densos | no disponible | Apache 2.0 | safetensors, GGUF | Denso, mas VRAM por token generado |
+| DeepSeek-Coder-V2-Lite | 15,7B totales, 2,4B activos | no disponible | DeepSeek License | safetensors, GGUF | MoE de codigo, licencia mas restrictiva |
 
-La comparativa se ofrece a título orientativo: no se dispone de datos de rendimiento del modelo PrismCode que permitan una comparación cuantitativa con las alternativas. Los modelos citados son referencias habituales en la categoría de MoE eficientes para código y conversación.
+Los datos de contexto y rendimiento de los modelos comparables no se han verificado en la informacion disponible; se indican como no disponibles para evitar cifras inventadas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Es imprescindible contactar con el autor del modelo base (flintglass) antes de un despliegue en producción.
-- Idiomas no documentados: no se puede garantizar un rendimiento adecuado en castellano u otros idiomas distintos del inglés.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay datos de evaluación que permitan cuantificarlo.
-- Contexto no documentado: se desconoce la longitud máxima de contexto, lo que limita la planificación de aplicaciones con documentos largos.
-- Cuantizaciones agresivas (IQ1_S, IQ2_XXS): pueden degradar significativamente la calidad de generación de código; se recomienda Q4_K_M o superior para tareas de programación.
-- Modelo base con escasa documentación: la ausencia de model card detallada en el repositorio original impide verificar capacidades de tool calling, agentes o alineación.
-- Fecha de creación futura (2026-12-07): los metadatos indican una fecha posterior a la actual, lo que puede reflejar un error de registro o una publicación programada; conviene verificar la integridad del repositorio.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse principalmente con datos de codigo en ingles, puede presentar sesgo hacia convenciones y librerias del ecosistema anglosajon.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; en codigo puede manifestarse como APIs inexistentes o firmas de funciones incorrectas, por lo que se recomienda validacion automatica.
+- Limitaciones de contexto o idioma: solo se declara ingles; el rendimiento en castellano no esta garantizado. La longitud de contexto no se especifica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base flintglass/PrismCode-35B-A3B-v2 y de los datos de entrenamiento (flintglass/PrismCode-Hard-Corpus).
+- Caveats para produccion: las cuantizaciones por debajo de Q4 pierden calidad de forma apreciable; el autor desaconseja IQ1 e IQ2 para uso serio. La model card menciona vision sin detallar los ficheros mmproj en este repositorio, por lo que no debe asumirse soporte multimodal hasta verificarlo en el repositorio estatico.
+- El repositorio tiene 0 likes y unas 4.295 descargas, lo que indica una adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/PrismCode-35B-A3B-v2-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/PrismCode-35B-A3B-v2-i1-GGUF
 - Modelo base: https://huggingface.co/flintglass/PrismCode-35B-A3B-v2
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/PrismCode-35B-A3B-v2-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#PrismCode-35B-A3B-v2-i1-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismCode-Hard-Corpus
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

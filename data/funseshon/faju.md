@@ -2,72 +2,82 @@
 
 ## Resumen
 
-`funseshon/faju` es un adaptador LoRA (Low-Rank Adaptation) para el modelo de generación de imágenes Krea 2, desarrollado por el usuario `funseshon` y publicado en Hugging Face bajo licencia Apache-2.0. El adaptador se entrena mediante la técnica DreamBooth sobre el modelo base `krea/Krea-2-Raw` y está diseñado para introducir un concepto visual específico invocado con el token `FAJU`. Aunque no se especifican los detalles del concepto, las imágenes de muestra sugieren que se trata de un personaje o entidad robótica/creatura que puede representarse en diversos estilos (cinematográfico, pintura al óleo, fotografía macro). El repositorio tiene un tamaño de 1,0 GB y se distribuye en formato compatible con la librería `diffusers`, permitiendo cargarlo sobre el modelo base o sobre la versión Turbo para una generación rápida con 8 pasos de inferencia.
+`funseshon/faju` es un adaptador LoRA de tipo DreamBooth para el modelo de difusion de imagenes Krea 2, desarrollado por el usuario funseshon y publicado bajo licencia Apache 2.0. No se trata de un modelo de lenguaje ni de un modelo fundacional autonomo: es un peso adicional de 1,7 GB que se carga sobre la base `krea/Krea-2-Raw` (y se infiere preferentemente sobre `krea/Krea-2-Turbo`) para ensenar un concepto visual concreto, invocado mediante el token `FAJU`.
 
-La relevancia de este modelo radica en su naturaleza de adaptador ligero: en lugar de requerir un modelo completo, se puede añadir a un pipeline existente de Krea 2 para personalizar la salida sin reentrenar el modelo base. Esto facilita la creación de imágenes con un estilo o personaje consistente en aplicaciones de ilustración, diseño conceptual o generación de contenido visual. Sin embargo, la información pública es escasa: no se documentan los hiperparámetros de entrenamiento, el número de pasos, el conjunto de datos utilizado ni métricas de rendimiento, por lo que la evaluación objetiva queda limitada.
+El problema que resuelve es el habitual en personalizacion de modelos texto-a-imagen: incorporar un sujeto o estilo propio (en este caso, el concepto "FAJU") sin reentrenar la red completa. El adaptador se distribuye en formato diffusers y se integra con la clase `Krea2Pipeline`, lo que permite cargarlo con una sola llamada a `load_lora_weights` y combinarlo con la inferencia rapida de la variante Turbo en 8 pasos.
+
+La relevancia es acotada: se trata de un artefacto de nicho con 14 descargas y sin likes en el momento de la consulta, orientado a quien ya trabaje con el ecosistema Krea 2 y quiera reproducir el concepto FAJU. La model card es muy escueta y no aporta informacion sobre dataset de entrenamiento, hiperparametros, resolucion o evaluacion cuantitativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Krea 2 (modelo base: `krea/Krea-2-Raw`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de texto a imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el prompt de activación es "FAJU", pero no se indica idioma del texto de entrada) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (se usa mediante `diffusers`, probablemente safetensors, pero no se especifica) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto-a-imagen Krea 2; no se especifica la arquitectura interna de la base |
+| Parametros totales | no disponible (el repo ocupa 1,7 GB; el numero de parametros del adaptador no se declara) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen); no se especifica la longitud maxima del prompt |
+| Tipos de cuantizacion | no disponible en la model card; al ser un LoRA en diffusers se puede combinar con la precision de la base (la base se carga en bfloat16 en el ejemplo oficial) |
+| Idiomas soportados | no disponible; los prompts de ejemplo estan en ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | pesos diffusers (libreria `diffusers`), compatibles con `load_lora_weights`; no se declara GGUF ni safetensors de forma explicita |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LoRA entrenado con DreamBooth, una técnica que ajusta un modelo de difusión preentrenado para incorporar un concepto nuevo mediante la actualización de matrices de bajo rango. El adaptador se entrena sobre `krea/Krea-2-Raw`, que es la versión "RAW" del modelo Krea 2, y las muestras mostradas en la model card se generan con la versión Turbo (8 pasos, guidance_scale 0.0). No se proporcionan detalles sobre el número de imágenes de entrenamiento, la resolución, el optimizador, el learning rate ni el número de pasos. Tampoco se indica si se aplicaron técnicas de regularización o si el dataset incluye variaciones del concepto. La ausencia de esta información impide evaluar la robustez del entrenamiento o su posible sobreajuste.
+El artefacto es un LoRA de bajo rango entrenado con DreamBooth sobre Krea 2 RAW, segun indica la model card. DreamBooth es una tecnica de ajuste fino con regularizacion que asocia un token raro (aqui `FAJU`) a un concepto visual, de modo que el token actua como disparador en la generacion. El adaptador se inyecta en las capas del modelo base y se infiere sobre Krea 2 Turbo, la variante destilada para pocos pasos.
+
+No se publican datos sobre el numero de imagenes de entrenamiento, la resolucion, el rango del LoRA, la tasa de aprendizaje, el numero de pasos ni si se aplicaron tecnicas adicionales de regularizacion o aumento de datos. Tampoco se documenta la composicion del dataset ni si el concepto FAJU corresponde a un sujeto real, un personaje ficticio o un estilo. La unica innovacion tecnica reseñable es la propia eleccion de la base: entrenar sobre RAW y desplegar sobre Turbo permite combinar calidad de entrenamiento con inferencia en 8 pasos y `guidance_scale=0.0`, tal como muestra el ejemplo de la model card.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) cuando se combina con el modelo base Krea 2.
-- Invocación del concepto mediante el token `FAJU` en el prompt.
-- Compatibilidad con la librería `diffusers` mediante `load_lora_weights`, lo que permite integrarse en pipelines existentes.
-- Flexibilidad estilística: las muestras sugieren que el concepto puede representarse en estilos diversos (cinematográfico, pintura, fotografía macro), dependiendo del prompt.
-- Soporte para generación rápida con la versión Turbo (8 pasos de inferencia).
-- No se documentan capacidades como tool calling, agentes, razonamiento multimodal o procesamiento de audio/vídeo.
+- Generacion de imagenes texto-a-imagen condicionada por el token `FAJU`, que activa el concepto aprendido.
+- Composicion de escenas complejas cuando se combina con el prompt: la model card demuestra escenas cinematograficas, pintura al oleo y macrofotografia con el mismo concepto.
+- Transferencia de estilo fotografico y pictorico mediante la formulacion del prompt (cinematografico, oleo vintage, macro).
+- Inferencia rapida en 8 pasos con Krea 2 Turbo y `guidance_scale=0.0`.
+- Integracion programatica en pipelines de Python mediante `diffusers` y `Krea2Pipeline`.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni generacion de texto: es exclusivamente un adaptador de generacion de imagenes.
+- Capacidades multilingues: no documentadas; los ejemplos estan en ingles y no se declara soporte de otros idiomas en el prompt.
 
 ## Casos de uso
 
-- Ilustración de personajes: un ilustrador puede cargar el LoRA sobre Krea 2 y generar imágenes de un personaje llamado "FAJU" en diferentes poses y escenarios, manteniendo consistencia visual gracias al token de activación.
-- Diseño de concept art para videojuegos: el adaptador permite explorar variaciones de un robot o criatura sin necesidad de entrenar un modelo completo, acelerando el proceso de iteración en fases iniciales de diseño.
-- Creación de mascotas o identidades de marca: empresas pueden utilizar el LoRA para generar imágenes de una mascota corporativa con un estilo coherente en campañas de marketing o redes sociales.
-- Generación de contenido para publicaciones en blogs o revistas: se pueden producir ilustraciones temáticas (por ejemplo, un "explorador FAJU" en una selva) de forma rápida y económica.
-- Prototipado de escenas para animación: el concepto puede integrarse en storyboards o pruebas de estilo, aunque la resolución y calidad dependen del modelo base.
-- Personalización de avatares o personajes para comunidades online: los usuarios pueden generar retratos o escenas con el concepto FAJU para uso en foros, juegos de rol o redes sociales, siempre que respeten la licencia del modelo base.
+- Ilustracion de marca o personaje: usar `FAJU` como disparador para mantener la coherencia visual de un personaje o mascota en una serie de ilustraciones, cargando el LoRA sobre Krea 2 Turbo y variando solo la descripcion de la escena.
+- Prototipado rapido de concept art: generar variantes de un concepto en 8 pasos para explorar direcciones visuales antes de encargar arte final, gracias al bajo coste de inferencia de la variante Turbo.
+- Creacion de assets para videojuegos o narrativa transmedia: producir bocetos de personajes, criaturas u objetos del universo FAJU en estilos distintos (cinematografico, pictorico, macro) segun la necesidad del proyecto.
+- Generacion de material para redes sociales o campanas: obtener imagenes tematicas coherentes con un concepto propio sin depender de un artista para cada pieza, con la licencia Apache 2.0 como margen de uso comercial.
+- Investigacion sobre personalizacion de modelos de difusion: emplear el adaptador como caso de estudio de DreamBooth sobre una base reciente (Krea 2), comparando la fidelidad del concepto entre RAW y Turbo.
+- Integracion en herramientas creativas internas: cargar el LoRA en un servicio basado en `diffusers` que exponga generacion de imagenes a un equipo de diseno, reutilizando el pipeline oficial de la model card.
+- Pruebas de reproducibilidad: verificar que los prompts de ejemplo de la model card producen resultados consistentes en el entorno propio, como paso previo a adoptar el adaptador en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos sobre métricas de calidad de imagen (FID, CLIP score, etc.) ni comparaciones con otros adaptadores o modelos base.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (FID, CLIP score, similitud de concepto) ni comparaciones cuantitativas con otros LoRA o con la base sin adaptador; solo presenta tres imagenes de muestra generadas en Turbo a 8 pasos.
 
 ## Requisitos de hardware
 
-- Al ser un LoRA, no requiere hardware adicional más allá del necesario para ejecutar el modelo base Krea 2 (o Krea 2 Turbo).
-- Se recomienda una GPU con soporte CUDA y suficiente VRAM para el modelo base. Dado que el tamaño del adaptador es de 1,0 GB, la VRAM adicional necesaria es modesta, pero la carga total depende del modelo base.
-- Para la versión Turbo, que usa 8 pasos, se puede ejecutar en GPUs de consumo medio (por ejemplo, RTX 3060 o superior), aunque no se proporcionan cifras exactas de VRAM ni de latencia.
-- Opciones de despliegue: el código de ejemplo usa `diffusers` con PyTorch y CUDA. No se mencionan otras herramientas como vLLM, llama.cpp u Ollama (no aplicables a modelos de imagen).
-- No se dispone de estimaciones de throughput o latencia.
+- VRAM estimada: no disponible de forma oficial. El adaptador pesa 1,7 GB en disco; la VRAM necesaria la determina la base Krea 2, que la model card carga en `bfloat16` sobre CUDA, no el LoRA.
+- GPU recomendadas: no especificadas por el autor. Por el uso de `torch_dtype=torch.bfloat16` y la carga en CUDA, se orienta a GPU con soporte de bfloat16 (familia Ampere o superior, como A100, H100 o RTX 30/40).
+- Cabe en GPU de consumo: no confirmado; depende del peso de Krea 2 Turbo, que no se detalla en la informacion disponible.
+- Opciones de despliegue: `diffusers` con `Krea2Pipeline` y `load_lora_weights`, tal como documenta la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de este tipo.
+- Latencia y throughput: no disponibles. La unica referencia es la configuracion de 8 pasos de inferencia con `guidance_scale=0.0` sobre Turbo, que reduce el coste frente a un muestreo completo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre adaptadores LoRA comparables para Krea 2 en la documentación proporcionada. No se pueden establecer comparaciones con otros modelos de personalización de texto a imagen (como DreamBooth-LoRA para Stable Diffusion) sin datos objetivos.
+No disponible. La informacion proporcionada no incluye otros LoRA o adaptadores comparables para Krea 2, ni datos de rendimiento que permitan una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La información técnica es muy limitada: no se documentan los detalles de entrenamiento, lo que dificulta reproducir o evaluar la calidad del adaptador.
-- Riesgo de sobreajuste: al ser un LoRA entrenado con DreamBooth, puede generar imágenes muy similares a las muestras de entrenamiento, limitando la diversidad creativa.
-- Dependencia del modelo base: la calidad y las capacidades finales dependen de Krea 2, cuyas licencias y restricciones de uso comercial no se detallan en esta ficha. Aunque el LoRA tiene licencia Apache-2.0, el modelo base puede tener condiciones adicionales.
-- Sesgos y alucinaciones: como cualquier modelo de difusión, puede generar artefactos visuales, distorsiones o interpretaciones inesperadas del concepto "FAJU", especialmente con prompts complejos.
-- No se especifican idiomas soportados para el prompt; aunque el ejemplo usa inglés, es posible que funcione con otros idiomas, pero no hay garantía.
-- El repositorio no incluye documentación sobre el concepto "FAJU" (qué es exactamente), lo que puede llevar a interpretaciones ambiguas.
+- Documentacion minima: la model card no detalla dataset, hiperparametros, rango del LoRA ni evaluacion, lo que dificulta reproducir el entrenamiento o predecir su comportamiento fuera de los prompts de ejemplo.
+- Dependencia de la base: el adaptador solo funciona con Krea 2 (entrenado sobre RAW, mostrado sobre Turbo); no es utilizable con otros modelos de difusion.
+- Riesgo de sobreajuste al concepto: al ser un DreamBooth con un token disparador, puede imponer el concepto FAJU incluso cuando el prompt no lo requiera, o degradar la diversidad de las composiciones.
+- Sesgos: no documentados. Al no publicarse la procedencia de las imagenes de entrenamiento, no es posible evaluar sesgos de representacion ni riesgo de memorizacion de material protegido.
+- Alucinacion visual: como todo modelo generativo, puede producir anatomias, textos o estructuras fisicamente incoherentes, especialmente en los 8 pasos de Turbo con `guidance_scale=0.0`.
+- Idioma: no se declara soporte multilingue; los prompts de ejemplo estan en ingles y el comportamiento con prompts en castellano no esta verificado.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no aclara la licencia o procedencia de las imagenes de entrenamiento, lo que traslada al usuario la responsabilidad sobre posibles reclamaciones de terceros.
+- Madurez: 14 descargas y 0 likes indican un artefacto sin validacion por la comunidad; conviene probarlo en un entorno controlado antes de integrarlo en produccion.
 
 ## Enlaces
 
-- [Hugging Face - funseshon/faju](https://huggingface.co/funseshon/faju)
-- [Modelo base Krea-2-Raw](https://huggingface.co/krea/Krea-2-Raw) (referenciado en la model card)
-- [Modelo base Krea-2-Turbo](https://huggingface.co/krea/Krea-2-Turbo) (referenciado en el código de ejemplo)
+- Modelo en Hugging Face: https://huggingface.co/funseshon/faju
+- Modelo base: https://huggingface.co/krea/Krea-2-Raw
+- Variante de inferencia mencionada en la model card: https://huggingface.co/krea/Krea-2-Turbo
+- Libreria diffusers: https://github.com/huggingface/diffusers
+- Documentacion de carga de LoRA en diffusers: https://huggingface.co/docs/diffusers/using-diffusers/loading_adapters

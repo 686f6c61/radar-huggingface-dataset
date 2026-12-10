@@ -2,96 +2,96 @@
 
 ## Resumen
 
-JapanRailwayLLM es un ajuste fino (SFT) del modelo Gemma 2 de 9B de Google, publicado por el usuario galakenya en Hugging Face. El modelo parte de `unsloth/gemma-2-9b-it-bnb-4bit`, la versión instruct de Gemma 2 cuantizada a 4 bits para entrenamiento eficiente con Unsloth, y se ha entrenado con la librería TRL de Hugging Face. Cuenta con 9.241.705.984 parámetros (9,24B) y se distribuye en formato safetensors, con etiqueta GGUF en el repositorio.
+JapanRailwayLLM es un ajuste fino (fine-tuning) del modelo Gemma 2 de 9B en su variante instruct, desarrollado por el usuario galakenya y publicado en Hugging Face. El modelo parte de la version cuantizada a 4 bits de Unsloth (`unsloth/gemma-2-9b-it-bnb-4bit`) y se ha entrenado mediante Supervised Fine-Tuning (SFT) con la libreria TRL, segun indica la propia model card. El nombre sugiere una especializacion en tematica ferroviaria japonesa, aunque la model card no documenta la composicion del dataset de entrenamiento.
 
-El nombre del modelo sugiere una especialización en el dominio ferroviario japonés, pero la model card no documenta la composición del dataset de entrenamiento, el número de tokens utilizados ni el proceso de filtrado de datos, por lo que esa especialización no puede verificarse a partir de la información publicada. Tampoco se han publicado resultados de benchmarks ni una licencia explícita: la model card incluye únicamente el marcador `licence: license`, sin texto legal asociado.
+Con 9.241.705.984 parametros (dato extraido de los pesos en safetensors) y un repositorio de 38.4 GB, el modelo hereda la arquitectura transformer decoder-only de Gemma 2, con las capacidades multilingues e instruct del modelo base de Google. La relevancia de esta publicacion es limitada: se trata de un experimento de ajuste fino con muy poca traccion (12 descargas y 0 likes en el momento de la consulta) y sin documentacion tecnica sustantiva.
 
-Su relevancia práctica es la de un caso típico de ajuste fino vertical sobre un modelo abierto de tamaño medio: sirve como ejemplo de pipeline Unsloth + TRL reproducible y como base para experimentos de especialización por dominio con requisitos de hardware moderados (inferencia en bf16 en torno a 18,5 GB de pesos). Con 297 descargas y 0 likes, es un modelo de nicho, sin validación externa conocida.
+La informacion disponible es escasa: no se especifican la licencia, los idiomas soportados, la longitud de contexto efectiva tras el ajuste ni los datos de entrenamiento. Cualquier evaluacion en produccion deberia partir de la validacion empirica del modelo y de las condiciones de uso del modelo base Gemma 2.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2), derivado de `unsloth/gemma-2-9b-it-bnb-4bit` |
-| Parámetros totales | 9.241.705.984 (9,24B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base, no confirmada en la model card) |
-| Tipos de cuantización | Safetensors en el repositorio (38,2 GB); etiqueta `gguf` presente, sin detalle de los niveles publicados |
-| Idiomas soportados | No disponible en la información proporcionada (heredados del modelo base, no confirmados) |
-| Licencia | No disponible (la model card solo contiene el marcador `licence: license`) |
-| Formato de pesos | Safetensors y GGUF (según etiquetas del repositorio) |
+| Arquitectura | Transformer decoder-only (heredada de Gemma 2 9B) |
+| Parametros totales | 9.241.705.984 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (el modelo base Gemma 2 soporta hasta 8.192 tokens; no confirmado para este ajuste) |
+| Tipos de cuantizacion | No disponible en el repo; el modelo base de partida estaba en bnb 4-bit |
+| Idiomas soportados | No disponible (el modelo base Gemma 2 es multilingue; no confirmado para este ajuste) |
+| Licencia | No disponible (la model card indica "licence: license" sin especificar) |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Modelo base | unsloth/gemma-2-9b-it-bnb-4bit |
+| Metodo de entrenamiento | SFT con TRL 1.15.0 |
+| Tamano del repositorio | 38.4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) del Gemma 2 Instruct de 9B, una arquitectura transformer decoder-only. El punto de partida es la variante cuantizada a 4 bits (`bnb-4bit`) preparada por Unsloth, lo que permite entrenar con QLoRA sobre GPUs de gama alta consumer. La model card no especifica si los pesos publicados son el resultado de fusionar los adaptadores con la base o de un entrenamiento completo, ni detalla hiperparámetros, número de épocas, tasa de aprendizaje o composición del dataset.
+El modelo hereda la arquitectura de Gemma 2 9B: un transformer decoder-only denso con atencion por ventanas alternada (local/global), normalizacion RMSNorm y activaciones GeGLU, disenado por Google DeepMind. No se ha modificado la arquitectura; el trabajo consiste exclusivamente en un ajuste fino supervisado sobre la variante instruct cuantizada a 4 bits de Unsloth.
 
-El entrenamiento se realizó con TRL 1.15.0, Transformers 5.16.1, PyTorch 2.11.0+cu128, Datasets 4.8.5 y Tokenizers 0.23.1, según las versiones declaradas por el autor. No se documenta ningún proceso de RLHF o DPO posterior al SFT, ni innovaciones técnicas propias (decodificación especulativa, atención lineal, etc.). El repositorio ocupa 38,2 GB, un tamaño superior al esperado para pesos en bf16 de 9,24B parámetros (aproximadamente 18,5 GB), lo que sugiere la presencia de múltiples artefactos o de pesos en mayor precisión; la información disponible no permite confirmarlo.
+El entrenamiento se realizo con Supervised Fine-Tuning (SFT) mediante TRL 1.15.0, sobre Transformers 5.16.1, PyTorch 2.11.0+cu128 y Datasets 4.8.5. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset, si hubo etapas de RLHF/DPO posteriores ni hiperparametros relevantes. Tampoco se detalla si el ajuste se realizo sobre los pesos cuantizados o si se desquantizo previamente; el repo publica pesos en safetensors de 38.4 GB, compatibles con el tamano de un modelo de 9B en precision de 16 bits.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo Instruct base.
-- Conversación con plantilla de chat (el ejemplo de la model card pasa una lista de mensajes con roles `user`).
-- Especialización potencial en dominio ferroviario japonés, sugerida por el nombre del modelo pero no documentada en la model card.
-- Capacidades multilingües del modelo base: no confirmadas en esta ficha ni declaradas por el autor para este ajuste.
-- Soporte de tool calling / function calling: no documentado para este ajuste.
-- Soporte de agentes y razonamiento multi-paso: no documentado para este ajuste.
-- Capacidades de visión, audio o modo "thinking": no disponibles.
+- Generacion de texto conversacional en formato chat (la model card incluye un ejemplo con `pipeline` y mensajes con rol `user`).
+- Razonamiento y respuesta a preguntas, heredados del modelo base Gemma 2 9B instruct.
+- Generacion de codigo y matematicas, en la medida en que lo soporte el modelo base.
+- Capacidades multilingues heredadas de Gemma 2 (no verificadas para este ajuste).
+- Posible especializacion en tematica ferroviaria japonesa segun el nombre del modelo; no documentada en la model card.
+- Soporte de tool calling y function calling: no documentado.
+- Modo thinking o razonamiento extendido: no documentado.
+- Vision y audio: no soportado (Gemma 2 9B es solo texto).
 
 ## Casos de uso
 
-- Atención al cliente ferroviaria: si la especialización que sugiere el nombre se confirma, el modelo podría gestionar consultas sobre rutas, horarios, transbordos y tarifas en conversaciones multi-turno, aprovechando el registro conversacional aprendido en el SFT. Requiere validación previa contra datos oficiales de operadores.
-- Generación de FAQ y contenido divulgativo: redacción de guías de uso del ferrocarril, explicaciones de normas de viaje o descripciones de instalaciones, con revisión humana obligatoria por el riesgo de alucinación en datos concretos (andenes, horarios, precios).
-- Asistente para turistas extranjeros: prototipo de chatbot que responda en varios idiomas sobre el sistema ferroviario japonés, siempre que se verifique empíricamente el soporte multilingüe del ajuste.
-- Extracción de información estructurada: uso como componente de un pipeline que transforme texto libre (avisos de servicio, incidencias) en campos estructurados, integrándolo vía Hugging Face Endpoints (etiqueta `endpoints_compatible`) y validando la salida con esquemas JSON.
-- Base para nuevos ajustes verticales: al ser un Gemma 2 9B con receta Unsloth + TRL documentada, sirve como punto de partida para especializaciones en otros dominios con presupuesto de cómputo moderado.
-- Investigación sobre ajuste fino de bajo rango: reproducción del pipeline (base 4-bit, TRL SFT) para estudiar el impacto de la cuantización previa en la calidad final del modelo fusionado.
-- Evaluación comparativa de ajustes verticales: banco de pruebas para medir cuánto conocimiento de dominio aporta un SFT sobre un Gemma 2 Instruct de 9,24B frente al modelo base sin ajustar.
+- Asistente conversacional especializado en ferrocarriles japoneses: el modelo podria emplearse para responder consultas sobre lineas, horarios o cultura ferroviaria nipona, si el dataset de ajuste cubre esa tematica; requiere validacion empirica previa.
+- Prototipado rapido de chatbots de dominio: al ser un ajuste SFT sobre Gemma 2 9B, sirve como base para experimentar con personalizacion tematica en entornos de investigacion con presupuesto de computo moderado.
+- Generacion de texto asistida en japones: si el ajuste preserva las capacidades multilingues del modelo base, podria usarse para redaccion y traduccion en contextos ferroviarios.
+- Fine-tuning posterior (continuado): el repo publica pesos completos en safetensors, lo que permite reutilizarlos como punto de partida para nuevos ajustes con LoRA o QLoRA.
+- Evaluacion comparativa de tecnicas de SFT: util como caso de estudio de pipelines TRL + Unsloth sobre modelos Gemma 2.
+- Educacion e investigacion: material para estudiar como un ajuste de dominio afecta al rendimiento general de un modelo instruct de 9B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de evaluación (MMLU, HumanEval, GSM8K ni pruebas específicas de dominio), y el autor no reporta comparaciones con el modelo base ni con alternativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16/fp16: en torno a 18,5 GB solo para pesos, más caché KV; se recomienda un mínimo de 24 GB para contextos cortos y 40-80 GB para contextos largos o lotes mayores.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 9,5-10 GB de pesos, más overhead.
-- VRAM estimada en cuantización de 4 bits (GGUF Q4_K_M, referencia del modelo hermano del mismo autor: 5,76 GB): en torno a 6-8 GB en total, dependiendo de la longitud de contexto.
-- GPU recomendadas: A100 40/80 GB o H100 para bf16 con contexto largo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para bf16 con contexto moderado o 8 bits; RTX 4060 Ti 16 GB, RTX 3060 12 GB o GPUs de 8 GB para cuantizaciones de 4 bits.
-- Cabe en GPU consumer: sí, en bf16 en tarjetas de 24 GB con gestión cuidadosa de la caché KV, y en 4 bits en tarjetas de 8-12 GB.
-- Opciones de despliegue: Transformers (`pipeline` con `device_map="auto"`, tal como documenta el autor), vLLM o TGI para serving en bf16, llama.cpp u Ollama a partir de pesos GGUF (la etiqueta `gguf` está presente, aunque no se detallan los ficheros), y Unsloth para reentrenamiento.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18-20 GB para los pesos, mas overhead de KV cache y activaciones (20-24 GB en la practica).
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 10-12 GB.
+- VRAM estimada en cuantizacion 4 bits (GGUF/AWQ/GPTQ): aproximadamente 6-8 GB.
+- GPU recomendadas para FP16: NVIDIA A100 40/80 GB, H100, L40S, RTX A6000.
+- GPU consumer: cabe en RTX 4090 (24 GB) en FP16 con contexto moderado; en RTX 3090 (24 GB) con margen ajustado; en GPUs de 8-12 GB solo con cuantizacion 4-8 bits.
+- Opciones de despliegue: transformers (soporte nativo), vLLM, TGI, llama.cpp/Ollama (previa conversion a GGUF), SGLang.
+- Latencia y throughput: no disponibles; dependen del hardware y de la cuantizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| JapanRailwayLLM | 9,24B | No disponible (heredado del base) | No disponible | 297 descargas, 0 likes; safetensors + etiqueta GGUF | Ajuste SFT vertical sin benchmarks publicados |
-| gemma-2-9b-it (modelo base) | 9,24B (misma arquitectura) | No confirmado en esta ficha | Términos de uso de Gemma (verificar) | Público en Hugging Face | Modelo generalista con evaluación oficial publicada por Google |
-| JapanRailwaysimLLM (mismo autor) | 7,9B según Featherless; 9B según la ficha GGUF | 32.768 según Featherless | No disponible | GGUF Q4_K_M (5,76 GB) disponible | Proyecto hermano con base distinta (`gemma-4-E4B` según Featherless); los datos entre fuentes son inconsistentes |
-| Llama 3.1 8B Instruct | 8,03B | 128.000 | Licencia comunitaria de Llama 3.1 | Amplia disponibilidad y ecosistema | Alternativa generalista con contexto mucho mayor; datos de conocimiento público, no verificados en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| JapanRailwayLLM | 9,24 B | No disponible (base: 8.192) | No disponible | Hugging Face |
+| google/gemma-2-9b-it | 9,24 B | 8.192 tokens | Gemma Terms of Use | Hugging Face |
+| Mistral-7B-Instruct-v0.3 | 7,25 B | 32.768 tokens | Apache 2.0 | Hugging Face |
+| Llama-3.1-8B-Instruct | 8,03 B | 128.000 tokens | Llama 3.1 Community License | Hugging Face |
 
-La comparación con el modelo base es la más relevante: al no haber benchmarks, no puede cuantificarse la ganancia de dominio obtenida por el SFT ni el posible deterioro en capacidades generales.
+El modelo no aporta mejoras documentadas frente a su base; su interes radica en la especializacion tematica, no verificada. Frente a Mistral 7B y Llama 3.1 8B, ofrece menor contexto declarado (heredado de Gemma 2) y una licencia no explicitada, lo que complica su adopcion comercial frente a alternativas con licencias claras.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el ajuste mejore al modelo base en el dominio ferroviario ni de que preserve sus capacidades generales.
-- Dataset de entrenamiento no documentado: se desconoce la procedencia, el volumen y la licencia de los datos, lo que impide evaluar sesgos y riesgo de contaminación.
-- Especialización solo inferida del nombre: el autor no describe el dominio en la model card, por lo que las expectativas de conocimiento ferroviario concreto (horarios, tarifas, normativa) no están respaldadas.
-- Riesgo de alucinación alto en datos factuales: cualquier uso en información al viajero requiere anclaje a fuentes oficiales mediante RAG y validación de salida.
-- Licencia no especificada: el marcador `licence: license` no constituye una licencia. Al derivar de Gemma 2, es previsible que apliquen los términos de uso de Gemma con sus restricciones de uso comercial y redistribución; debe verificarse antes de cualquier despliegue en producción.
-- Entrenamiento sobre base cuantizada a 4 bits: puede introducir degradación sutil respecto a un ajuste sobre pesos completos; no se ha medido ese efecto.
-- Idiomas no declarados: no se confirma el comportamiento en japonés ni en castellano; hay que evaluarlo empíricamente antes de usarlo en producción multilingüe.
-- Contexto no documentado: planificar el diseño asumiendo el contexto del modelo base y validar el comportamiento en los límites.
-- Madurez baja: 297 descargas, 0 likes y ningún informe externo de evaluación; tratar como modelo experimental.
-- Inconsistencias en el ecosistema del autor: las fuentes externas sobre el modelo hermano difieren en parámetros y modelo base, lo que aconseja no extrapolar especificaciones entre repositorios.
+- Ausencia total de documentacion sobre el dataset de entrenamiento: no se puede evaluar la calidad, cobertura ni posibles sesgos introducidos.
+- Licencia no especificada en la model card ("licence: license"), lo que impide determinar si el uso comercial esta permitido; ademas, el modelo base Gemma 2 esta sujeto a los Gemma Terms of Use.
+- Riesgo de olvido catastrofico (catastrophic forgetting): un SFT sobre un modelo de 9B con dataset no documentado puede degradar capacidades generales como codigo o matematicas.
+- Riesgo de alucinacion inherente a los modelos de 9B, potencialmente agravado por la especializacion tematica.
+- Idiomas soportados no confirmados; el ajuste podria haber reducido el rendimiento multilingue del modelo base.
+- Longitud de contexto efectiva tras el ajuste no verificada.
+- Sin benchmarks publicados ni evaluaciones independientes; no recomendable para produccion sin validacion previa.
+- Traccion minima (12 descargas, 0 likes): sin comunidad que reporte incidencias ni mejoras.
+- El autor no documenta hiperparametros de entrenamiento, lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/galakenya/JapanRailwayLLM
 - Modelo base: https://huggingface.co/unsloth/gemma-2-9b-it-bnb-4bit
-- Repositorio de TRL (framework de entrenamiento): https://github.com/huggingface/trl
-- Modelo hermano del mismo autor: https://huggingface.co/galakenya/JapanRailwaysimLLM
-- Cuantización GGUF del modelo hermano: https://huggingface.co/galakenya/JapanRailwaySimLLM-Q4_K_M
-- Ficha en Free2AITools: https://free2aitools.com/model/galakenya/japanrailwayllm
-- Ficha del modelo hermano en Free2AITools: https://free2aitools.com/model/galakenya/japanrailwaysimllm
-- Despliegue del modelo hermano en Featherless: https://featherless.ai/models/galakenya/JapanRailwaysimLLM
+- Gemma 2 9B instruct original: https://huggingface.co/google/gemma-2-9b-it
+- Repositorio TRL: https://github.com/huggingface/trl
+- Unsloth: https://github.com/unslothai/unsloth

@@ -5,7 +5,7 @@
   "author": "irtiqa-research",
   "url": "https://huggingface.co/irtiqa-research/PromptMate",
   "created_at": "2026-12-09T20:47:19.000Z",
-  "updated_at": "2026-12-09T21:30:20.000Z",
+  "updated_at": "2026-12-10T04:53:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

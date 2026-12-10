@@ -2,93 +2,89 @@
 
 ## Resumen
 
-poca-SoccerTwos es un agente de aprendizaje por refuerzo entrenado para jugar al entorno SoccerTwos de Unity ML-Agents. Lo publica el usuario chrisluo5311 en Hugging Face y forma parte de la familia de modelos generados por la comunidad en torno al reto AI vs AI de Hugging Face y Unity. No es un modelo de lenguaje: se trata de una politica de control (policy) que decide acciones de jugador de futbol en un entorno de simulacion, no de generacion de texto.
+poca-SoccerTwos es un agente entrenado con el algoritmo POCA (POlicy and Critic Architecture, una variante de actor-crítico con ventaja) dentro del entorno SoccerTwos de Unity ML-Agents. Lo publica el usuario chrisluo5311 en Hugging Face como artefacto de un entrenamiento de aprendizaje por refuerzo profundo, no como un modelo de lenguaje: el resultado es una política neuronal que controla a un agente humanoide en un partido de fútbol 2 contra 2 simulado en Unity. El modelo se distribuye con la librería `ml-agents` y el pipeline `reinforcement-learning`.
 
-El entorno SoccerTwos es un escenario oficial de ML-Agents en el que dos equipos de dos agentes cada uno compiten por marcar goles en un campo pequeno, con observaciones basadas en raycasts y posiciones relativas, y acciones de movimiento y patada discretas o continuas segun configuracion. El agente se ha entrenado con el algoritmo MA-POCA (Multi-Agent POsthumous Credit Assignment), un metodo de RL multiagente con aprendizaje centralizado y ejecucion descentralizada, segun indican las etiquetas del repositorio.
+El interés del artefacto es práctico y educativo: sirve como punto de partida reproducible para estudiar el ciclo completo de entrenamiento con ML-Agents (definición de observaciones y recompensas, entrenamiento multiagente, exportación a ONNX y visualización en el navegador), así como para reanudar el entrenamiento o evaluar políticas en el entorno SoccerTwos. No hay información pública sobre la arquitectura exacta de la red, el número de parámetros, la duración del entrenamiento ni el rendimiento alcanzado.
 
-Su relevancia es acotada: sirve como ejemplo reproducible de entrenamiento multiagente con ML-Agents, como punto de partida para reentrenamiento o fine-tuning y como demostracion ejecutable en el navegador mediante el visor de Unity. Con 0 descargas y 0 likes en el momento de redactar esta ficha, es un artefacto experimental mas que un modelo listo para produccion. El tamano del repositorio figura como 0.0 GB, lo que sugiere que los pesos pueden no estar efectivamente subidos o son de tamano despreciable.
+El repositorio es de tamaño 0.0 GB, con 9 descargas y 0 likes en el momento de la consulta, y no declara licencia ni idiomas. Por tanto, debe tratarse como un experimento de autor individual sin garantías de calidad ni de soporte.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red de politica de ML-Agents (agente de RL). Algoritmo MA-POCA segun las etiquetas del repositorio; topologia concreta de la red no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Red neuronal de política entrenada con ML-Agents (algoritmo POCA); topología de capas no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (agente de RL; observaciones por paso del entorno SoccerTwos, dimensión no disponible) |
+| Tipos de cuantización | no disponible (se exporta a formato ONNX para inferencia) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (tag onnx) y formato nativo de ML-Agents (.nn); safetensors no aplicable |
+| Formato de pesos | ONNX (`.onnx`) y formato nativo de ML-Agents (`.nn`) |
 
 ## Arquitectura y entrenamiento
 
-El agente se ha entrenado con Unity ML-Agents usando el algoritmo MA-POCA, segun las etiquetas `poca` y `ML-Agents-SoccerTwos`. MA-POCA es un algoritmo de refuerzo multiagente de tipo actor-critico con aprendizaje centralizado: durante el entrenamiento los agentes comparten informacion a traves de un critico centralizado y una red de atencion que permite asignar credito de recompensa a agentes individuales dentro de un equipo. Esto es especialmente util en entornos cooperativos-competitivos como SoccerTwos, donde dos agentes por equipo deben coordinarse para marcar y defender. La red de politica resultante se ejecuta de forma descentralizada en inferencia, es decir, cada agente decide localmente con sus propias observaciones.
+El agente se entrena con la librería Unity ML-Agents, que implementa el algoritmo POCA sobre una red actor-crítico. La política consume las observaciones vectoriales y, en su caso, visuales que define el entorno SoccerTwos (posiciones, velocidades y estado del balón y de los jugadores) y produce acciones continuas de movimiento y rotación. El entrenamiento es multiagente y auto-jugado: dos equipos de dos humanoides compiten en un campo reducido, y la recompensa se deriva de marcar goles y mantener la posesión. No se dispone de datos sobre el número de pasos de entrenamiento, la composición de los episodios, el uso de recompensas intrínsecas ni hiperparámetros concretos.
 
-No se dispone de informacion sobre el numero de pasos de entrenamiento, la composicion exacta del curriculum, los hiperparametros, la configuracion YAML empleada ni el numero de entornos paralelos. Tampoco hay datos sobre si se aplicaron tecnicas adicionales como self-play, recompensas de shaping o entrenamiento contra oponentes fijos. El repositorio incluye la etiqueta `tensorboard`, lo que sugiere que se registraron metricas de entrenamiento, pero no se ha publicado informacion sobre su contenido. No hay evidencia de RLHF, DPO ni tecnicas de alineacion, que no aplican a este tipo de modelo.
+La model card documenta únicamente el flujo operativo: reanudar el entrenamiento con `mlagents-learn <config.yaml> --run-id=<run_id> --resume` y visualizar el agente en el navegador a través de la plataforma de Hugging Face para entornos Unity. No se detalla ninguna innovación técnica adicional (por ejemplo, decodificación especulativa, atención lineal o mecanismos de memoria), lo cual es coherente con un agente de RL de este tipo.
 
 ## Capacidades
 
-- Control de un agente jugador de futbol en el entorno SoccerTwos de Unity ML-Agents, con un equipo de dos agentes por bando.
-- Coordinacion multiagente entre companeros de equipo derivada del entrenamiento con MA-POCA.
-- Toma de decisiones en tiempo real dentro de la simulacion de Unity, con observaciones basadas en el estado del entorno (posiciones, raycasts, vector de estado del agente).
-- Ejecucion exportada a ONNX para inferencia fuera del entorno de entrenamiento.
-- Reproduccion de partidas en el navegador mediante el visor de Hugging Face para entornos ML-Agents oficiales.
-- Continuacion del entrenamiento desde el checkpoint publicado, usando `mlagents-learn --resume`.
-- No soporta tool calling, function calling ni agentes basados en lenguaje.
-- No tiene capacidades multilingues, de generacion de texto, codigo, matematicas ni vision en el sentido de los modelos generativos.
+- Control motor de un humanoide en el entorno SoccerTwos: desplazamiento, orientación y acciones de fútbol definidas por el entorno.
+- Juego cooperativo y competitivo en equipos de dos agentes (2 contra 2).
+- Toma de decisiones por paso de simulación a partir de observaciones del entorno, sin estado conversacional ni memoria explícita documentada.
+- Exportación a ONNX para inferencia fuera de Unity o dentro de builds del motor.
+- Reanudación del entrenamiento desde el checkpoint publicado mediante ML-Agents.
+- Visualización interactiva del agente en el navegador a través de la integración de Hugging Face con Unity.
+- No soporta tool calling, function calling, razonamiento multi-paso en lenguaje natural, visión general ni capacidades multilingües: su dominio está acotado al entorno de entrenamiento.
 
 ## Casos de uso
 
-- Investigacion en RL multiagente: el agente sirve como referencia reproducible para estudiar MA-POCA en un entorno competitivo-cooperativo estandar, comparando curvas de recompensa y comportamiento emergente. Es adecuado porque el entorno SoccerTwos es oficial y estable dentro de ML-Agents.
-- Punto de partida para reentrenamiento: mediante `mlagents-learn <config>.yaml --run-id=<id> --resume` se puede continuar el entrenamiento con nuevos hiperparametros o curricula. Util para experimentar con variantes de recompensa o de arquitectura de red.
-- Benchmarking de algoritmos de RL: el checkpoint permite fijar una linea base de rendimiento contra la que medir otros algoritmos (PPO, SAC, MARL) en el mismo entorno, siempre que se registren las metricas adecuadamente.
-- Demostracion educativa: el visor de Hugging Face permite mostrar en el navegador como un agente entrenado juega al futbol, util en cursos de RL o talleres practicos de ML-Agents.
-- Pruebas de integracion de pipelines de RL: sirve para validar flujos de entrenamiento, exportacion a ONNX y despliegue en entornos Unity sin necesidad de entrenar desde cero.
-- Investigacion en coordinacion emergente: analizar si el agente desarrolla comportamientos de pase, presion o cobertura, y como se comparan con politicas entrenadas por otros autores.
-- Prototipado de entornos competitivos: usar el agente como oponente de referencia en entornos propios derivados de SoccerTwos para medir el nivel de un agente nuevo.
+- Evaluación de políticas de RL: cargar el `.onnx` en una build de Unity con el entorno SoccerTwos para medir la tasa de victorias y comparar con políticas propias; es adecuado porque el artefacto está exportado en el formato que consume el motor.
+- Reanudación de experimentos: usar el checkpoint como inicialización en `mlagents-learn --resume` para continuar el entrenamiento con nuevas recompensas o hiperparámetros, ahorrando el coste de entrenar desde cero.
+- Docencia de aprendizaje por refuerzo: emplear el agente y su configuración como ejemplo completo del ciclo observación-acción-recompensa en un entorno multiagente, con visualización inmediata en el navegador.
+- Investigación en auto-jugado: analizar el comportamiento emergente de cooperación y competición en SoccerTwos comparando este checkpoint con políticas entrenadas con otros algoritmos de ML-Agents (PPO, SAC).
+- Demostraciones interactivas: integrar el agente en una demo web o en una build de Unity para mostrar RL en vivo a audiencias no técnicas, dado que la visualización se hace directamente en el navegador.
+- Pruebas de robustez de entornos: usar el agente como oponente de referencia (baseline) al desarrollar variantes del entorno SoccerTwos, midiendo la dificultad relativa de la nueva tarea.
+- Integración en pipelines de CI para RL: ejecutar partidas automatizadas contra este agente como prueba de regresión de entornos o de recompensas modificadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Las etiquetas del repositorio mencionan `tensorboard`, pero no se detallan metricas de recompensa, tasa de victorias ni curvas de entrenamiento. Debe descartarse cualquier cifra de benchmarks procedente de agregadores externos no verificados, ya que este modelo no es un LLM y no se evalua con metricas como MMLU o HumanEval.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Al tratarse de una red de politica pequena para un entorno ML-Agents, la inferencia es muy ligera en comparacion con modelos generativos. Los requisitos exactos de VRAM no estan disponibles.
-- GPU recomendadas: no disponible. Para entrenamiento con ML-Agents se suelen usar GPUs de gama media o alta (por ejemplo, RTX 3060 o superior), pero no hay datos especificos de este checkpoint.
-- Compatibilidad con GPU de consumo: probable, dado el tamano tipico de las politicas de ML-Agents, aunque no hay confirmacion publicada para este modelo concreto.
-- Opciones de despliegue: ML-Agents (Unity), exportacion a ONNX para inferencia con ONNX Runtime, y visualizacion en el navegador desde el visor de Hugging Face para entornos ML-Agents oficiales. No aplican vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; al tratarse de una política de RL de tamaño reducido, la inferencia es viable en CPU y en cualquier GPU de consumo, pero no se publica la cifra de parámetros ni de memoria.
+- GPU recomendadas: no disponible; para el entrenamiento con ML-Agents se recomienda una GPU con soporte CUDA (por ejemplo, RTX 3060 o superior), aunque el autor no lo especifica.
+- GPU de consumo: sí, previsiblemente cabe en cualquier GPU de consumo e incluso en CPU; sin datos oficiales de consumo de memoria.
+- Opciones de despliegue: ML-Agents con el runtime de Unity (formato `.nn`), ONNX Runtime para el archivo `.onnx`, y la visualización en navegador de Hugging Face para entornos Unity oficiales.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entorno | Algoritmo | Repositorio | Licencia | Descargas |
-|---|---|---|---|---|---|
-| chrisluo5311/poca-SoccerTwos | SoccerTwos | MA-POCA (segun tag) | Hugging Face | no disponible | 0 |
-| keerthimalladi/poca-SoccerTwos | SoccerTwos | MA-POCA (indicado en su model card) | Hugging Face | no disponible | no disponible |
-| chisboiz111/poca-SoccerTwos-v2 | SoccerTwos | poca (sin detalle) | Hugging Face | no disponible | no disponible |
-| zhiliang1/poca-SoccerTwos | SoccerTwos | no especificado | Hugging Face | no disponible | no disponible |
+| Modelo | Entorno | Algoritmo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| poca-SoccerTwos (chrisluo5311) | SoccerTwos | POCA | no disponible | no aplica | no disponible | Hugging Face, 9 descargas |
+| Agentes oficiales de Unity ML-Agents para SoccerTwos | SoccerTwos | PPO (por defecto en la documentación) | no disponible | no aplica | MIT (código de ML-Agents) | Repositorio de Unity Technologies |
+| Políticas comunitarias de SoccerTwos en Hugging Face | SoccerTwos | PPO / POCA / SAC | no disponible | no aplica | variable según autor | Hugging Face |
 
-Los cuatro son variantes del mismo tipo de agente para el mismo entorno, publicados por autores distintos. No se dispone de datos comparativos de rendimiento entre ellos, por lo que no es posible ordenarlos por calidad objetiva.
+No se dispone de datos de rendimiento que permitan una comparación cuantitativa entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo generativo; no debe usarse para tareas de texto, codigo, vision o razonamiento simbolico.
-- Altamente especifico del entorno: la politica esta condicionada por la dinamica, el espacio de observaciones y el espacio de acciones de SoccerTwos. No se transfiere directamente a otros entornos sin reentrenamiento.
-- Licencia no disponible: la ausencia de licencia explicita impide asumir permisos de uso comercial, redistribucion o modificacion. Conviene contactar con el autor antes de cualquier uso en produccion.
-- Sin garantias de calidad: con 0 descargas y 0 likes, no hay evidencia de que el agente haya superado un umbral de rendimiento minimo. Es posible que el entrenamiento este incompleto.
-- Tamano de repositorio 0.0 GB: no se confirma que los pesos esten efectivamente alojados; el artefacto puede estar vacio o contener solo metadatos y ficheros de configuracion.
-- Desalineacion temporal de fechas: el repositorio figura como creado el 2026-09-30, fecha futura respecto al momento de redaccion; conviene verificar la integridad de los metadatos.
-- Riesgo de sobreajuste a oponentes concretos si el entrenamiento uso self-play limitado: el agente puede comportarse de forma degenerada contra politicas no vistas.
-- Sin datos de sesgos: al no ser un modelo de lenguaje, no aplican sesgos linguisticos, pero si pueden existir sesgos de comportamiento derivados del diseno de recompensas del entorno (por ejemplo, preferencia por el ataque frente a la defensa).
+- Sesgos conocidos: no documentados; en RL multiagente es habitual que la política explote comportamientos del entorno o de los oponentes de entrenamiento.
+- Riesgo de sobreajuste al entorno: el agente está entrenado específicamente para SoccerTwos y no generaliza a otras tareas sin reentrenamiento.
+- Alucinación: no aplica en el sentido de modelos de lenguaje, pero la política puede producir comportamientos erráticos o no óptimos fuera de la distribución de observaciones vista durante el entrenamiento.
+- Licencia no declarada: no hay autorización explícita para uso comercial; debe contactarse con el autor antes de cualquier despliegue en producción.
+- Idiomas: no aplica; el modelo no procesa ni genera texto.
+- Falta de documentación: no se publican parámetros, hiperparámetros, duración del entrenamiento ni métricas, lo que impide reproducir o auditar el resultado.
+- Madurez: repositorio con 9 descargas y 0 likes, creado en 2026, sin señales de mantenimiento ni soporte.
+- Uso en producción: no recomendable como componente crítico sin una evaluación propia en el entorno objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chrisluo5311/poca-SoccerTwos
-- Documentacion de ML-Agents: https://unity-technologies.github.io/ml-agents/ML-Agents-Toolkit-Documentation/
+- Documentación de ML-Agents: https://unity-technologies.github.io/ml-agents/ML-Agents-Toolkit-Documentation/
 - Repositorio de Unity ML-Agents: https://github.com/Unity-Technologies/ml-agents
-- Tutorial corto de RL con ML-Agents: https://huggingface.co/learn/deep-rl-course/unitbonus1/introduction
-- Tutorial largo de ML-Agents: https://huggingface.co/learn/deep-rl-course/unit5/introduction
-- Visor de agentes ML-Agents en Hugging Face: https://huggingface.co/unity
-- Modelo comparable keerthimalladi/poca-SoccerTwos: https://huggingface.co/keerthimalladi/poca-SoccerTwos
-- Modelo comparable chisboiz111/poca-SoccerTwos-v2: https://huggingface.co/chisboiz111/poca-SoccerTwos-v2
+- Tutorial corto de ML-Agents en Hugging Face: https://huggingface.co/learn/deep-rl-course/unitbonus1/introduction
+- Tutorial largo de ML-Agents en Hugging Face: https://huggingface.co/learn/deep-rl-course/unit5/introduction
+- Organización de Unity en Hugging Face (visualización de agentes): https://huggingface.co/unity

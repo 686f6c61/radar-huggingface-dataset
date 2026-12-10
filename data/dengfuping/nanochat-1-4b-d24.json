@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "dengfuping/nanochat-1.4b-d24",
+  "slug": "dengfuping-nanochat-1-4b-d24",
+  "author": "dengfuping",
+  "url": "https://huggingface.co/dengfuping/nanochat-1.4b-d24",
+  "created_at": "2026-12-10T07:44:48.000Z",
+  "updated_at": "2026-12-10T08:40:10.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "nanochat",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "nanochat",
+    "safetensors",
+    "gpt",
+    "base-model",
+    "pretrained",
+    "text-generation",
+    "en",
+    "dataset:karpathy/climbmix-400b-shuffle",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1384122122,
+  "parameters_human": "1.38B",
+  "storage_bytes": 2768808106,
+  "storage_human": "2.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

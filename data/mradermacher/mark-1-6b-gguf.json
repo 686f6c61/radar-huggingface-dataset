@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Mark-1.6B-GGUF",
+  "slug": "mradermacher-mark-1-6b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Mark-1.6B-GGUF",
+  "created_at": "2026-12-10T11:04:12.000Z",
+  "updated_at": "2026-12-10T11:13:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "notes",
+    "markdown",
+    "tool-use",
+    "assistant",
+    "en",
+    "base_model:gszauer/Mark-1.6B",
+    "base_model:quantized:gszauer/Mark-1.6B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1631750144,
+  "parameters_human": "1.63B",
+  "storage_bytes": 14901051008,
+  "storage_human": "14.9 GB",
+  "context_length": 131072,
+  "base_model": "gszauer/Mark-1.6B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

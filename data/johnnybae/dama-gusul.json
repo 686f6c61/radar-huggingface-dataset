@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Das Örtliche Telefonbuch | Telefonnummern & Adressen finden!",
-      "url": "https://www.dasoertliche.de/",
-      "snippet": "Deutschlands führendes Telefonbuch für Unternehmen, Behörden und Privateinträge mit lokaler Suche, Rückwärtssuche …"
-    },
-    {
-      "title": "Telefonauskunft mit Telefonnummern & Adressen | Das Örtliche",
-      "url": "https://www.dasoertliche.de/telefonauskunft/",
-      "snippet": "Eine moderne Telefonauskunft findet für dich Privatpersonen, Behörden und Gewerbetreibende aller Branchen – lokal, regional und …"
-    },
-    {
-      "title": "Das Telefonbuch >> Mehr als Adressen und Telefonnummern!",
-      "url": "https://www.dastelefonbuch.de/start",
-      "snippet": "Weitere Funktionen für Sie! Ihr Privat-Eintrag Erstellen Sie über Mein Telefonbuch Ihren privaten Eintrag selbst."
-    },
-    {
-      "title": "Das Telefonbuch >> Mehr als Adressen und Telefonnummern!",
-      "url": "https://www.dastelefonbuch.de/",
-      "snippet": "Weitere Funktionen für Sie! Ihr Privat-Eintrag Erstellen Sie über Mein Telefonbuch Ihren privaten Eintrag selbst."
-    },
-    {
-      "title": "Ihr Telefonbuch | Adressen & Telefonnummern schnell finden",
-      "url": "https://www.11880.com/telefonbuch",
-      "snippet": "Jede Stadt in Deutschland hat bei uns ein eigenes lokales Telefonbuch mit Einträgen zu Privatpersonen, Unternehmen, …"
-    }
-  ]
+  "sources": []
 }

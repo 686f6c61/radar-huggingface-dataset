@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Adhara2-WSV-Pulsar-12B-GGUF",
   "created_at": "2026-12-09T06:44:26.000Z",
-  "updated_at": "2026-12-09T06:57:19.000Z",
+  "updated_at": "2026-12-09T07:46:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

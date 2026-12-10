@@ -2,114 +2,96 @@
 
 ## Resumen
 
-KW5 149M Instruct r2 es un modelo de lenguaje causal en swahili (kiswahili) de 149 millones de parámetros en el transformer y 173,6 millones contando el embedding de entrada y la cabeza de salida, que van desacoplados. Lo desarrolla Regnant (regnant-io) y se ha obtenido por ajuste por instrucciones (SFT) sobre el modelo base kw5-149M, preentrenado con 1.970 millones de tokens. Emplea una arquitectura propia denominada KW5V2, con capas «Canon» que no existen en la familia Llama, y se distribuye con su propio archivo `modeling_kw5v2.py`, por lo que no carga con un `AutoModelForCausalLM` estándar.
+KW5 149M Instruct r2 es un modelo de lenguaje causal en suajili (kiswahili) desarrollado por Regnant, ajustado por instrucciones a partir del modelo base kw5-149M, que fue preentrenado con 1,97 mil millones de tokens. Con 149 millones de parámetros de transformer y 173,6 millones totales (las embeddings de entrada y la cabeza de salida no están atadas, por lo que se cuentan por separado), está diseñado para responder en suajili, detener la generación correctamente y producir un bloque opcional de razonamiento delimitado por etiquetas `mawazo`.
 
-Su rasgo diferencial no es el rendimiento bruto, sino la abstención: el modelo declina responder cuando no sabe algo y lo dice explícitamente. El autor justifica así su existencia: la generación anterior respondía con seguridad y de forma incorrecta, y la mezcla de SFT contiene 137 ejemplos de abstención sobre un total de 107.150 ejemplos. También emite un bloque opcional de razonamiento `<mawazo>`, que aparece en aritmética y abstención y se omite en preguntas factuales simples.
+La motivación explícita del modelo es la abstención: su predecesor de 109M declinaba responder solo 1 de 40 preguntas sin respuesta posible, y su mezcla de entrenamiento contenía apenas 137 ejemplos de abstención sobre 107.150. r2 incorpora ejemplos de rechazo y logra declinar aproximadamente la mitad de esas preguntas (22 de 40), aunque también rechaza 3 de 30 preguntas fáciles que debería haber contestado.
 
-Es relevante por dos motivos. Primero, es un ejemplo de modelado para lenguas africanas de bajos recursos, con licencia Apache 2.0 y un peso de repositorio de 0,7 GB que cabe en cualquier GPU de consumo e incluso en CPU. Segundo, documenta con inusual honestidad sus fallos: en aritmética muestra el desarrollo paso a paso y se equivoca, y la abstención es una frase aprendida, no un razonamiento calibrado sobre la incertidumbre.
+Es un modelo deliberadamente pequeño y de recursos limitados, orientado a lenguas africanas de bajos recursos, con licencia Apache 2.0. Su utilidad principal es la lectura de pasajes y la comprensión en suajili, no la generación de prosa de alta calidad: el propio autor advierte que escribe peor que la generación anterior. Requiere un formato de prompt específico (BOS al inicio, parada en el token `<|end|>` con id 7) y una implementación de arquitectura propia que no carga con `AutoModelForCausalLM` estándar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only, arquitectura propietaria KW5V2 con capas «Canon»; embeddings de entrada y cabeza de salida desacoplados (`tie_embeddings: false`) |
-| Parametros totales | 173.608.448 (panel de Safetensors); el autor indica 149 M en el transformer y 173,6 M contando embedding y cabeza sin atar |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican pesos cuantizados ni GGUF); el repositorio de 0,7 GB es coherente con pesos en fp32 (~694 MB para 173,6 M de parámetros) |
-| Idiomas soportados | swahili (sw, kiswahili) |
+| Arquitectura | Transformer causal con capas Canon (familia kw5v2), embeddings de entrada y cabeza de salida no atadas |
+| Parametros totales | 173.608.448 (incluye embeddings y cabeza separadas); 149M de parámetros de transformer |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (repo en safetensors, ~0,7 GB; no se documentan cuantizaciones GGUF) |
+| Idiomas soportados | Suajili (sw / kiswahili) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, con código de modelado propio (`modeling_kw5v2.py`) y tokenizador SentencePiece (`tokenizer.model`); no se incluye GGUF |
-| Tokenizador | SentencePiece; `<|user|>`, `<|assistant|>` y `<|end|>` son `user_defined_symbols`; `<s>` es un símbolo de control (id 1) y no se obtiene codificando la cadena |
-| Identificadores especiales | BOS = 1 (`<s>`), fin de generación = 7 (`<|end|>`), no `</s>` |
-| Descargas y likes en Hugging Face | 0 descargas, 0 likes |
-| Tamano del repositorio | 0,7 GB |
-| Fecha de publicacion (Hugging Face) | 20 de septiembre de 2026 (según metadatos del hub) |
+| Formato de pesos | safetensors, con `modeling_kw5v2.py` propio y tokenizador SentencePiece (`tokenizer.model`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only de la familia arquitectónica KW5V2. Su particularidad estructural son las capas «Canon», ausentes por completo en la familia Llama, y el desacoplamiento de los embeddings: la matriz de entrada y la cabeza de salida son tensores independientes, no comparten almacenamiento. El autor explica que ese desacoplamiento no fue una decisión de diseño, sino una consecuencia de mover el preentrenamiento del modelo base a TPU: al romperse el atado, se entrenaron dos tensores independientes y el SFT heredó esa configuración. `config.json` registra `tie_embeddings: false` y el código distribuido lo respeta; si alguien reconstruyera el modelo con embeddings atados, ambas claves se escribirían en un único almacén y el embedding de entrada se convertiría silenciosamente en la cabeza de salida.
+El modelo es un transformer causal de 149M de parámetros con una innovación estructural destacable: capas Canon, que no existen en la familia Llama y que impiden cargarlo con un `AutoModelForCausalLM` convencional; el repositorio incluye el archivo `modeling_kw5v2.py` necesario para instanciarlo como `KW5V2ForCausalLM`. Las embeddings de entrada y la cabeza de salida están desatadas (`tie_embeddings: false` en `config.json`), una consecuencia de que el entrenamiento base se trasladó a TPU y entrenó dos tensores independientes; el ajuste por instrucciones heredó esa configuración. Si se reconstruye el modelo con embeddings atadas, ambas claves se escriben en el mismo almacenamiento y la embedding de entrada se convierte silenciosamente en la cabeza de salida.
 
-El preentrenamiento del modelo base kw5-149M consumió 1.970 millones de tokens. El ajuste por instrucciones se realizó sobre una mezcla de 107.150 ejemplos, de los cuales solo 137 son de abstención, y cada ejemplo de SFT empieza con el token BOS `<s>`, algo que el empaquetado del modelo base nunca hacía (de ahí la advertencia de que el prompt debe comenzar con `<s>`). Los datos de matemáticas utilizados son cadenas de razonamiento traducidas automáticamente, lo que explica el fallo característico del modelo en aritmética: reproduce la forma del razonamiento paso a paso sin ejecutar correctamente la operación. No se documentan en la información disponible detalles sobre RLHF, DPO ni sobre la composición completa del dataset de preentrenamiento.
+El preentrenamiento del modelo base kw5-149M utilizó 1,97 mil millones de tokens. El ajuste por instrucciones (SFT) empleó una mezcla que incluía 137 ejemplos de abstención sobre 107.150 totales, y todos los ejemplos SFT comenzaban con el token BOS. El tokenizador es SentencePiece con símbolos definidos por el usuario (`<|user|>`, `<|assistant|>`, `<|end|>`), mientras que `<s>` es un símbolo de control que no se obtiene codificando la cadena, sino anteponiendo el id 1 manualmente. La generación debe detenerse en `<|end|>` (id 7), no en `</s>`. El autor indica que el proceso de exportación rechaza publicar si estas condiciones dejan de cumplirse. No se documentan detalles sobre RLHF, DPO ni composición completa del dataset.
 
 ## Capacidades
 
-- Generación de texto conversacional en swahili (kiswahili) con formato de chat de un solo turno o multiturno según la plantilla `<s><|user|>…<|end|>\n<|assistant|>\n`.
-- Ajuste por instrucciones: responde a peticiones directas y, en el ejemplo del autor, cumple restricciones simples de formato («escribe una frase sobre el mar» produce una sola frase).
-- Abstención explícita: ante preguntas sin respuesta posible declina y declara que no lo sabe. El autor lo mide en 12 abstenciones sobre 20 preguntas no respondibles, y 0 abstenciones sobre 20 preguntas sí respondibles.
-- Bloque de razonamiento opcional `<mawazo>`: aparece en tareas aritméticas y de abstención y se omite en preguntas factuales simples, una discriminación que, según el autor, no se entrenó de forma explícita.
-- Parada autónoma: emite `<|end|>` (id 7) y termina la respuesta por sí mismo.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: solo swahili; no se declara soporte de inglés ni de otras lenguas.
-- Visión, audio u otras modalidades: no disponibles.
+- Generación de texto y conversación multi-turno en suajili, con formato de chat `<|user|>` / `<|assistant|>` / `<|end|>`.
+- Razonamiento opcional mediante un bloque delimitado por etiquetas `mawazo`, que el modelo puede emitir antes de la respuesta final.
+- Comprensión lectora de pasajes: responde preguntas sobre textos reales de Wikipedia y TyDiQA.
+- Abstención calibrada parcialmente: declina alrededor de la mitad de las preguntas sin respuesta posible, con una plantilla de rechazo que incluye un hueco para el sujeto.
+- Detención controlada de la generación al alcanzar el token de fin, siempre que se configure correctamente el EOS.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües más allá del suajili.
 
 ## Casos de uso
 
-- Atención al cliente automatizada en swahili: el modelo puede gestionar intercambios conversacionales en kiswahili para mercados de Tanzania, Kenia y zonas del este del Congo, con la ventaja de que declina responder cuando la consulta queda fuera de su conocimiento en lugar de inventar. Requiere validación humana o una capa de moderación, porque solo acierta a abstenerse en aproximadamente 6 de cada 10 preguntas no respondibles.
-- Generación de texto y borradores en swahili: redacción de descripciones de producto, resúmenes breves, correos o textos divulgativos, con un coste de inferencia mínimo (173,6 M de parámetros, 0,7 GB en disco). Adecuado cuando el texto va a pasar por revisión humana posterior.
-- Modelo base para ajuste fino en dominios concretos: al ser pequeño y con licencia Apache 2.0, sirve como punto de partida para SFT sobre corpus de salud, agricultura, legal o administración pública en swahili, un ámbito donde escasean los modelos abiertos. El repositorio incluye el código de modelado necesario, lo que facilita el reentrenamiento.
-- Generación de datos sintéticos y aumento de corpus en swahili: puede producir pares pregunta-respuesta o texto de relleno para ampliar datasets de lenguas de bajos recursos, siempre con filtrado y revisión, dado su tamaño y su tendencia a la confabulación.
-- Investigación sobre abstención y calibración en modelos pequeños: el propio autor lo presenta como un caso de estudio sobre cómo se comporta una tendencia de abstención aprendida por imitación de plantillas de 137 ejemplos. Es un sujeto de experimentación barato para estudiar detección de desconocimiento, sobreconfianza y evaluación de la calibración.
-- Asistente educativo y práctica de idioma: ejercicios de conversación en kiswahili, generación de frases de ejemplo y práctica de comprensión, con la ventaja de que el modelo funciona en CPU y en Google Colab sin GPU dedicada.
-- Prototipado y evaluación en entornos con recursos limitados: al ocupar menos de 1 GB, permite iterar rápidamente en portátiles, contenedores sin GPU o dispositivos de borde antes de decidir si se escala a un modelo mayor.
-- Filtrado y clasificación previa mediante generación: uso como generador de etiquetas o justificaciones cortas en swahili dentro de un pipeline, con la salida validada por reglas o por un modelo mayor.
+- Respuesta a preguntas sobre documentación en suajili: el modelo lee pasajes de Wikipedia o TyDiQA y extrae la respuesta; es su punto más fuerte (43% de acierto en 250 preguntas), adecuado para asistentes de consulta sobre corpus acotados donde se pueda verificar la respuesta contra el texto fuente.
+- Sistemas de preguntas frecuentes con abstención: al declinar cerca de la mitad de las preguntas sin respuesta, puede integrarse en un flujo donde la duda se derive a un humano en lugar de inventar, siempre que se añada una capa de validación porque la otra mitad de las veces responde con invenciones.
+- Extracción de hechos en textos con información redundante: rinde mejor (54%) cuando un pasaje contiene dos hechos del mismo tipo y hay que elegir el correcto, útil en tareas de desambiguación sobre documentos estructurados.
+- Prototipado e investigación en lenguas de bajos recursos: su tamaño (0,7 GB) y licencia Apache 2.0 permiten experimentar con ajuste fino y evaluación de modelos en suajili sin grandes presupuestos de cómputo.
+- Educación y divulgación en suajili: puede generar explicaciones y esquemas sobre conceptos, aunque la calidad de la prosa es limitada y requiere revisión humana antes de publicarse.
+- Filtrado y clasificación previa en pipelines de datos: como modelo pequeño y rápido, puede usarse para descartar o marcar contenido en suajili antes de pasarlo a un modelo mayor, aprovechando su capacidad de lectura de pasajes.
+- Demostraciones y entornos con recursos mínimos: cabe en CPU y en GPU de consumo, y el ejemplo del autor se ejecuta tal cual en Google Colab, lo que lo hace apto para talleres y pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, GSM8K, HumanEval u otros) en la información disponible. El autor solo aporta una evaluación cualitativa propia sobre una muestra muy pequeña:
+Los únicos datos publicados en la información disponible son evaluaciones internas del autor, no benchmarks estándar:
 
-| Evaluacion | Resultado | Notas |
-|---|---|---|
-| Abstención en 20 preguntas no respondibles | 12 abstenciones, 8 respuestas incorrectas con seguridad | Muestra de 20; incluye fallos como inventar el nombre del perro del vecino o el parte meteorológico de Arusha |
-| Abstención en 20 preguntas respondibles | 0 abstenciones | No se abstiene cuando sí sabe |
-| Abstención del modelo base kw5-149M | 0 abstenciones | La tendencia a abstenerse es nueva, introducida por el SFT |
-| Aritmética (ejemplo cualitativo) | Incorrecto | «24 naranjas, se venden tres cuartas partes»: responde 12 con desarrollo paso a paso; la respuesta correcta es 6 |
-| Cumplimiento de restricciones simples | Correcto según el autor | «Escribe una frase sobre el mar» produce una sola frase |
+| Evaluacion | Resultado |
+|---|---|
+| Preguntas sobre pasajes reales de Wikipedia y TyDiQA (250 preguntas) | 43% de acierto |
+| Pasajes con dos hechos del mismo tipo y elección del correcto | 54% de acierto |
+| Preguntas sin respuesta posible (40) | 22 declinadas (55%) |
+| Preguntas fáciles que debería responder (30) | 3 declinadas erróneamente (10%) |
 
-Estos datos son declaraciones del autor, no evaluaciones reproducibles de terceros, y se basan en muestras de 20 preguntas.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos (cálculo derivado del número de parámetros; no incluye caché KV ni activaciones): aproximadamente 0,69 GB en fp32, 0,35 GB en fp16 y 0,17 GB en int8. El repositorio ocupa 0,7 GB, coherente con pesos en fp32.
-- La longitud de contexto no está publicada, por lo que no es posible estimar el consumo de caché KV por token.
-- Cabe en cualquier GPU de consumo: una GTX 1650, RTX 3050, RTX 3060 o superior es más que suficiente, e incluso sobra memoria. El autor indica que el fragmento de inicio rápido funciona en Google Colab tal cual, con CUDA si está disponible o CPU en caso contrario.
-- Funciona en CPU: con 173,6 M de parámetros, la inferencia en CPU es viable para prototipos y pruebas.
-- Opciones de despliegue: el modelo requiere su propio `modeling_kw5v2.py`, que se descarga con el repositorio mediante `snapshot_download` y se importa directamente. No se confirma compatibilidad con vLLM, TGI, llama.cpp ni Ollama; llama.cpp y Ollama necesitarían una conversión a GGUF que no se distribuye, y el soporte de vLLM y TGI no está documentado en la información disponible.
-- Latencia y throughput: no disponibles. El autor sugiere `temperature=0.3`, `top_p=0.9` y `repetition_penalty=1.1` para la generación, sin cifras de rendimiento.
-- Advertencia de integración: hay que anteponer manualmente el id 1 (`<s>`) al prompt, porque `sp.encode("<s>")` devuelve los tres tokens ordinarios de los caracteres `<`, `s` y `>`, y detener la generación en el id 7 (`<|end|>`), no en `</s>`. Parar en `</s>` hace que la generación continúe más allá del final de cada respuesta.
+- VRAM estimada para inferencia: el repositorio ocupa aproximadamente 0,7 GB en safetensors; en fp32 la inferencia requiere del orden de 1 GB o menos, y en fp16/bf16 alrededor de 0,4-0,5 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el modelo se ejecuta también en CPU, como demuestra el ejemplo del autor en Google Colab.
+- Cabe en GPU de consumo: sí, en cualquier RTX, GTX o integrada con memoria suficiente; también en CPU.
+- Opciones de despliegue: el modelo requiere su implementación propia (`modeling_kw5v2.py` con `KW5V2ForCausalLM`) y no carga con `AutoModelForCausalLM`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la información proporcionada. La única comparación documentada es con el modelo base del que deriva:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kw5-149M-instruct-r2 | 149M transformer / 173,6M totales | No disponible | Suajili, instruct, abstención | Apache 2.0 | Hugging Face |
+| kw5-149M-instruct | 109M (generación previa) | No disponible | Suajili, instruct | Apache 2.0 | Hugging Face |
+| kw5-149M | 149M | No disponible | Suajili, base preentrenado (1,97B tokens) | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Abastecimiento | Rendimiento |
-|---|---|---|---|---|---|---|
-| kw5-149M-instruct-r2 | 173,6 M totales (149 M en el transformer) | no disponible | sw | Apache 2.0 | Ajustado por instrucciones sobre kw5-149M | 12/20 abstenciones en preguntas no respondibles; 0/20 en respondibles |
-| kw5-149M (base) | 149 M | no disponible | sw | no disponible en la información proporcionada | Preentrenado con 1.970 M de tokens | 0/20 abstenciones |
-| Otras alternativas de tamaño similar para swahili | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Los resultados de búsqueda web devueltos no contienen ningún modelo comparable ni referencia técnica relevante a este modelo.
+El autor compara r2 con kw5-149M-instruct: r2 lee mejor (mayor acierto en comprensión y abstención) pero escribe peor (prosa con etiquetas en inglés y generación que se alarga hasta el límite de tokens). No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abstención es una frase aprendida por imitación de plantillas, no un razonamiento sobre la incertidumbre. Los datos de abstención son plantillas y los rechazos son casi idénticos palabra por palabra entre prompts distintos, por lo que el modelo aprende la forma de la negativa activada por rasgos superficiales de la pregunta.
-- No es fiable ni calibrado: falla en 8 de 20 preguntas no respondibles, en las que responde con seguridad y de forma incorrecta, incluso en casos que no difieren en apariencia de los que rechaza. No debe usarse como estimador de confianza.
-- Riesgo alto de alucinación en preguntas factuales sobre el mundo real: el autor documenta invenciones como atribuir un nombre concreto al perro de un vecino o detallar el parte meteorológico del día siguiente en Arusha.
-- Aritmética incorrecta de forma sistemática: produce desarrollos paso a paso bien formados con resultados equivocados, porque los datos de matemáticas son cadenas de razonamiento traducidas automáticamente y el modelo aprendió la forma, no el cálculo.
-- Solo swahili: no soporta inglés ni otras lenguas, lo que limita su integración directa en aplicaciones multilingües.
-- Longitud de contexto no publicada, lo que impide planificar despliegues que dependan de conversaciones largas o de grandes documentos.
-- Integración frágil: no carga con `AutoModelForCausalLM` estándar por las capas Canon y los embeddings desacoplados; exige el código propio del repositorio. Reconstruir el modelo con embeddings atados rompe los pesos silenciosamente.
-- El prompt debe empezar con el id BOS 1 insertado manualmente, y la generación debe detenerse en el id 7. Ignorar cualquiera de las dos reglas produce respuestas degeneradas o cortadas.
-- Una respuesta truncada a mitad de frase con un límite de tokens ajustado es efecto del límite, no del modelo; hay que dejar margen de generación.
-- Licencia Apache 2.0: permite uso comercial, modificación y redistribución, con obligación de conservar el aviso de licencia y el archivo de cambios; no incluye garantías.
-- Validación externa inexistente: el modelo registra 0 descargas y 0 likes en Hugging Face y no se han publicado evaluaciones independientes.
-- Composición del corpus de preentrenamiento y del conjunto de SFT no detallada más allá del número de tokens (1.970 M) y del número de ejemplos (107.150, de los cuales 137 de abstención), por lo que no es posible auditar sesgos de origen.
-- La model card proporcionada está truncada a mitad de la sección de errores, por lo que puede haber limitaciones adicionales documentadas por el autor que no se recogen aquí.
+- Calidad de generación limitada: el propio autor califica la muestra de salida como mala; ante una petición de definición breve produce un esquema en markdown con etiquetas en inglés y sigue generando hasta el límite de 200 tokens.
+- Alucinación frecuente: la mitad de las preguntas sin respuesta posible reciben una invención, por ejemplo atribuir un nombre a un perro del vecino.
+- Abstención no fiable: los rechazos son una plantilla con un hueco para el sujeto; el modelo aprendió dónde colocar un sustantivo, no cuándo usar la plantilla. Además rechaza erróneamente el 10% de preguntas fáciles.
+- Precisión en comprensión lectora: falla aproximadamente la mitad de las veces (43% de acierto), por lo que no debe usarse sin verificación contra la fuente.
+- Formato de prompt estricto: requiere BOS (id 1) antepuesto manualmente y parada en `<|end|>` (id 7); usar `</s>` hace que la generación continúe más allá del final de cada respuesta.
+- Carga no estándar: no funciona con `AutoModelForCausalLM`; hay que usar el `modeling_kw5v2.py` incluido y respetar `tie_embeddings: false`.
+- Cobertura lingüística exclusiva del suajili; no se documentan capacidades multilingües.
+- Longitud de contexto no documentada; no se recomienda para tareas que dependan de ventanas largas.
+- Licencia Apache 2.0 permite uso comercial, pero la baja fiabilidad del modelo hace necesaria una capa de validación en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/regnant-io/kw5-149M-instruct-r2
-- Modelo base kw5-149M: https://huggingface.co/regnant-io/kw5-149M
-- Sitio del desarrollador (Regnant): https://www.regnant.io/
-- Resultados de búsqueda web: no se ha encontrado ningún enlace relevante al modelo. Los resultados devueltos corresponden a repositorios de jailbreaks de ChatGPT, hilos de Reddit y preguntas de Zhihu sobre modelos de OpenAI, sin relación con este modelo.
+- Modelo base: https://huggingface.co/regnant-io/kw5-149M
+- Generación anterior: https://huggingface.co/regnant-io/kw5-149M-instruct
+- Sitio del autor (Regnant): https://www.regnant.io/

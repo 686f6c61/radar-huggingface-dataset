@@ -2,73 +2,94 @@
 
 ## Resumen
 
-EditScore-7B es un modelo de recompensa (reward model) de código abierto diseñado para evaluar y mejorar la edición de imágenes guiada por instrucciones. Desarrollado por el equipo de VectorSpaceLab, se presenta como un adaptador LoRA sobre el modelo de visión-lenguaje Qwen2.5-VL-7B-Instruct. El modelo asigna una puntuación de calidad a las ediciones de imagen, y su principal objetivo es proporcionar una señal de recompensa fiable para entrenamiento por refuerzo (RL) y para reranking de salidas de otros modelos de edición. Es parte de la serie EditScore, que incluye modelos de 7B a 72B, y destaca por igualar o superar el rendimiento de modelos propietarios de gran tamaño en el benchmark EditReward-Bench. Su relevancia actual radica en que el RL para edición de imágenes ha estado limitado por la falta de señales de recompensa de alta fidelidad, y este modelo pretende llenar ese vacío.
+EditScore-7B es un adaptador LoRA de tipo PEFT construido sobre el modelo base Qwen2.5-VL-7B-Instruct, publicado por el usuario chibifire como espejo del modelo original EditScore/EditScore-7B, desarrollado por el equipo de VectorSpaceLab. No es un modelo generativo al uso, sino un modelo de recompensa (reward model) especializado en evaluar la calidad de ediciones de imagen guiadas por instrucciones en lenguaje natural: recibe una imagen de entrada, una imagen editada y la instrucción de edición, y devuelve una puntuación de calidad.
+
+Su relevancia práctica radica en dos usos principales: el reranking de candidatos en pipelines de edición (selección best-of-N) y como señal de recompensa para aprendizaje por refuerzo sobre modelos de edición de imagen. El adaptador hereda la arquitectura multimodal del Qwen2.5-VL-7B-Instruct, con 7 mil millones de parámetros en el backbone y una ventana de contexto de 128 000 tokens, aunque el adaptador en sí ocupa solo 0,3 GB en el repositorio.
+
+El proyecto se acompaña de un artículo (arXiv 2509.23909), una página de proyecto y un benchmark específico denominado EditReward-Bench, lo que lo sitúa como una pieza de infraestructura para evaluar y alinear modelos de edición de imagen más que como un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen2.5-VL-7B-Instruct (transformers de visión-lenguaje) |
-| Parametros totales | 7B (modelo base) + adaptador LoRA; parámetros del adaptador no especificados |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Qwen2.5-VL-7B-Instruct |
+| Parametros totales | 7B en el modelo base; el adaptador LoRA se distribuye como pesos separados (repo de 0,3 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 000 tokens (heredada del modelo base Qwen2.5-VL-7B-Instruct) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del backbone) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors y adapter_config.json) |
 
 ## Arquitectura y entrenamiento
 
-EditScore-7B se construye como un adaptador LoRA (Low-Rank Adaptation) sobre el modelo de visión-lenguaje Qwen2.5-VL-7B-Instruct. Esto significa que los pesos del modelo base permanecen congelados y solo se entrenan matrices de bajo rango, lo que reduce el coste de entrenamiento y el tamaño del repositorio (0.3 GB). El modelo es un reward model: dado un par (imagen original, instrucción de edición, imagen editada), produce una puntuación que indica la calidad de la edición. Según el README, el entrenamiento se basó en una curación meticulosa de datos y una estrategia de auto-ensamblaje (self-ensembling) que permite que el modelo más grande de la serie supere a GPT-5 en EditReward-Bench. No se proporcionan detalles sobre el número de tokens, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO.
+El modelo es un adaptador LoRA aplicado sobre el backbone Qwen2.5-VL-7B-Instruct, un transformer multimodal que procesa texto e imágenes. El adaptador no modifica la arquitectura del backbone: se carga junto al modelo base mediante PEFT y ajusta un subconjunto de pesos para la tarea de puntuación de ediciones. La salida del sistema es una puntuación de calidad (el ejemplo de uso configura `score_range=25` y `num_pass=1`), no texto libre.
+
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo se presenta como un reward model entrenado específicamente para la tarea de instrucción-edición de imagen, y el artículo asociado (arXiv 2509.23909) y el benchmark EditReward-Bench son las referencias para conocer el proceso de entrenamiento y evaluación. No se documentan innovaciones técnicas adicionales en la model card.
 
 ## Capacidades
 
-- Evaluación de calidad de ediciones de imagen: asigna una puntuación numérica a la fidelidad de una edición guiada por instrucciones.
-- Soporte multimodal: al estar basado en Qwen2.5-VL, procesa entradas de imagen y texto.
-- Uso como reranker: puede seleccionar la mejor salida entre N candidatas de un modelo de edición (Best-of-N).
-- Uso como señal de recompensa para RL: proporciona un feedback de alta fidelidad para entrenar modelos de edición mediante aprendizaje por refuerzo.
-- Compatibilidad con vLLM: el README recomienda vLLM para un rendimiento óptimo.
-- No se mencionan capacidades de tool calling, agentes ni modo de razonamiento explícito.
+- Evaluación de ediciones de imagen guiadas por instrucciones: recibe imagen de entrada, imagen editada e instrucción, y devuelve una puntuación de calidad.
+- Reranking best-of-N: permite ordenar múltiples candidatos de edición y seleccionar el mejor según la puntuación.
+- Señal de recompensa para RL: puede emplearse como reward model en el entrenamiento de modelos de edición de imagen.
+- Procesamiento multimodal: hereda la capacidad de Qwen2.5-VL-7B-Instruct para manejar entradas de texto e imagen.
+- Integración vía paquete `editscore`: la API expone un objeto `EditScore` con parámetros de backbone, ruta LoRA, rango de puntuación y número de pasadas.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación automática de modelos de edición: usar EditScore-7B para puntuar salidas de modelos como OmniGen2, Flux-dev-Kontext o Qwen-Image-Edit en pipelines de evaluación.
-- Reranking en producción: integrar el modelo como un paso de post-procesado que selecciona la mejor imagen editada entre varias generaciones.
-- Recompensa para RL: emplear la puntuación como reward signal en el fine-tuning de modelos de edición mediante RL, evitando el colapso de entrenamiento que ocurre con VLMs generalistas.
-- Investigación en reward modeling: servir como baseline para estudiar la calidad de señales de recompensa en dominios multimodales.
-- Filtrado de datasets: puntuar ediciones generadas automáticamente para descartar ejemplos de baja calidad antes de entrenar otros modelos.
-- Benchmarking: comparar la calidad de distintos modelos de edición usando una métrica estandarizada y reproducible.
+- Reranking de ediciones en producción: dado un modelo de edición de imagen que genera N candidatos por instrucción, EditScore puntúa cada par entrada-salida y permite seleccionar el mejor, mejorando la calidad percibida sin reentrenar el generador.
+- Entrenamiento por refuerzo de modelos de edición: el modelo actúa como función de recompensa en un bucle RL, donde las ediciones generadas se puntúan y la señal se usa para actualizar el modelo de edición.
+- Control de calidad automatizado: en un pipeline de edición por lotes, se filtran las salidas con puntuación baja antes de publicarlas, reduciendo la revisión manual.
+- Evaluación comparativa de modelos de edición: sirve para medir de forma objetiva qué modelo de edición respeta mejor las instrucciones sobre un conjunto de pares imagen-entrada/imagen-salida.
+- Ajuste fino de instrucciones: permite iterar sobre la redacción de las instrucciones de edición, comparando puntuaciones para identificar formulaciones que producen mejores resultados.
+- Investigación en alineación multimodal: el benchmark EditReward-Bench y el modelo permiten reproducir experimentos de evaluación de recompensas en edición de imagen.
+- Selección de datos para entrenamiento: las puntuaciones pueden usarse para curar datasets de pares edición-instruction de alta calidad antes de entrenar un modelo generativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El README afirma cualitativamente que la serie EditScore alcanza un rendimiento de vanguardia en EditReward-Bench, superando a VLMs propietarios y, en su modelo más grande con auto-ensamblaje, a GPT-5. Sin embargo, no se proporcionan tablas con métricas concretas en la información suministrada.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al artículo arXiv 2509.23909 y al benchmark EditReward-Bench para los datos de evaluación, pero no incluye cifras concretas.
 
 ## Requisitos de hardware
 
-- No se proporcionan requisitos específicos de hardware en la información disponible.
-- Como adaptador LoRA sobre Qwen2.5-VL-7B-Instruct, se puede inferir que el hardware necesario es similar al del modelo base: aproximadamente 14-16 GB de VRAM en precisión FP16 para inferencia.
-- El README recomienda instalar vLLM para un mejor rendimiento, lo que sugiere que la inferencia se beneficia de esta librería.
-- No se ofrecen datos de latencia ni throughput.
-- Para despliegue, se puede usar vLLM, transformers/PEFT o llama.cpp si se convierte el adaptador a GGUF, aunque esto último no está documentado.
+- El adaptador LoRA ocupa 0,3 GB, pero requiere cargar el backbone Qwen2.5-VL-7B-Instruct completo para la inferencia.
+- VRAM estimada para inferencia en precisión completa (bf16/fp16): en torno a 16-18 GB para el backbone de 7B más overhead de activaciones e imágenes; con cuantización de 8 bits, aproximadamente 9-10 GB; con 4 bits, en torno a 5-6 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para lotes grandes y evaluación por lotes; RTX 4090 (24 GB) para inferencia en bf16 con lotes moderados.
+- Cabe en GPU de consumo: sí, en RTX 4090 en bf16; en GPUs de 8-12 GB requiere cuantización del backbone.
+- Opciones de despliegue: el paquete `editscore` sobre transformers y PEFT; el backbone puede servirse con vLLM o TGI, aunque la integración de recompensa específica se hace a través del paquete oficial.
+- Latencia y throughput: no disponibles en la información proporcionada; dependerán del backbone, del tamaño de imagen y del número de pasadas (`num_pass`).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de recompensa para edición de imágenes.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EditScore-7B (este) | 7B (backbone) + LoRA | 128 000 tokens | Reward model para edición de imagen | Apache 2.0 | Hugging Face (espejo) |
+| EditScore/EditScore-7B (upstream) | 7B (backbone) + LoRA | 128 000 tokens | Reward model para edición de imagen | Apache 2.0 | Hugging Face |
+| Qwen2.5-VL-7B-Instruct | 7B | 128 000 tokens | Modelo multimodal generativo | Apache 2.0 | Hugging Face |
+
+La información disponible no permite comparar rendimiento numérico con otros reward models de edición de imagen; no disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: el modelo no indica una licencia en Hugging Face, lo que genera incertidumbre sobre su uso comercial.
-- Dependencia del modelo base: al ser un adaptador LoRA, requiere descargar y cargar Qwen2.5-VL-7B-Instruct, lo que condiciona el hardware y la disponibilidad.
-- Tamaño del adaptador: el repositorio solo contiene los pesos LoRA (0.3 GB), no el modelo completo; los usuarios deben integrarlo con el modelo base.
-- Riesgo de subjetividad: como reward model, las puntuaciones son inherentemente subjetivas y pueden no reflejar preferencias humanas en todos los casos.
-- Sin datos de idiomas: no se especifica qué idiomas soporta, aunque el modelo base Qwen2.5-VL-7B-Instruct tiene capacidades multilingües.
-- Estado de desarrollo: el README indica que hay funcionalidades pendientes (TODO), como el código de entrenamiento RL y scripts de inferencia Best-of-N.
+- Es un espejo de un modelo upstream: conviene verificar que los pesos y la configuración coinciden con EditScore/EditScore-7B antes de usarlo en producción.
+- No es un modelo generativo: no produce texto ni imágenes, solo puntuaciones; usarlo fuera de esa tarea no es adecuado.
+- Sesgos conocidos: no documentados en la información disponible; al heredar el backbone Qwen2.5-VL, puede arrastrar sesgos de sus datos de entrenamiento.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero la puntuación puede no correlacionar con la calidad percibida por humanos en dominios fuera de distribución.
+- Limitaciones de contexto o idioma: los idiomas soportados no están documentados; el rendimiento en instrucciones en idiomas distintos del inglés no está verificado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe respetarse también la licencia del backbone Qwen2.5-VL-7B-Instruct.
+- Requiere el paquete `editscore` del repositorio upstream y la carga del backbone completo, lo que añade complejidad de despliegue frente a un modelo único.
+- Con solo 13 descargas y 0 likes, el soporte de la comunidad es mínimo; el mantenimiento depende del proyecto upstream.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/chibifire/EditScore-7B
-- Hugging Face (organización EditScore): https://huggingface.co/EditScore/EditScore-7B
-- Paper (arXiv): https://arxiv.org/abs/2509.23909
-- GitHub: https://github.com/VectorSpaceLab/EditScore
+- Hugging Face (este espejo): https://huggingface.co/chibifire/EditScore-7B
+- Modelo upstream: https://huggingface.co/EditScore/EditScore-7B
+- Colección EditScore: https://huggingface.co/collections/EditScore/editscore-68d8e27ee676981221db3cfe
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
+- Código: https://github.com/VectorSpaceLab/EditScore
+- Artículo: https://arxiv.org/abs/2509.23909
 - Página del proyecto: https://vectorspacelab.github.io/EditScore
-- Colección de modelos: https://huggingface.co/collections/EditScore/editscore-68d8e27ee676981221db3cfe
-- Dataset EditReward-Bench: https://huggingface.co/datasets/EditScore/EditReward-Bench
+- Benchmark: https://huggingface.co/datasets/EditScore/EditReward-Bench
+- Licencia: https://github.com/VectorSpaceLab/EditScore/blob/main/LICENSE

@@ -5,7 +5,7 @@
   "author": "Sefaria",
   "url": "https://huggingface.co/Sefaria/BeRTevot",
   "created_at": "2026-11-20T00:27:01.000Z",
-  "updated_at": "2026-12-08T07:31:43.000Z",
+  "updated_at": "2026-12-09T20:07:54.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "feature-extraction",
@@ -36,8 +36,8 @@
   "trending_score": 0,
   "parameters": 183754752,
   "parameters_human": "183.8M",
-  "storage_bytes": 6093537122,
-  "storage_human": "6.1 GB",
+  "storage_bytes": 6486197636,
+  "storage_human": "6.5 GB",
   "context_length": null,
   "base_model": "dicta-il/BEREL_3.0",
   "formats": [
@@ -56,12 +56,12 @@
     {
       "title": "Sefaria: a Living Library of Jewish Texts Online",
       "url": "https://www.sefaria.org/",
-      "snippet": "Sefaria is home to 3,000 years of Jewish texts. We are a nonprofit organization offering free access to texts, translations, and …Read more"
+      "snippet": "Make a gift in honor of a loved one, teacher, or chavruta, and Sefaria can notify the person you designate of your gift. When you …"
     },
     {
-      "title": "Tanakh | The Sefaria Library",
-      "url": "https://www.sefaria.org/texts/Tanakh",
-      "snippet": "Support Sefaria Sefaria is an open source, nonprofit project. Support us by making a tax-deductible donation. Make a Donation"
+      "title": "Textes juifs en français - Sefaria",
+      "url": "https://www.sefaria.org/translations/fr",
+      "snippet": "La plus grande bibliothèque gratuite de textes juifs disponibles à lire en ligne en hébreu, français et anglais, y compris Torah, …"
     },
     {
       "title": "Sefaria",
@@ -71,12 +71,12 @@
     {
       "title": "Sefaria - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Sefaria",
-      "snippet": "Sefaria is an online open source, [1] free content, digital library of Jewish scriptural, theological, philosophical, legal, mystical, …Read more"
+      "snippet": "Sefaria is an online open source, [1] free content, digital library of Jewish scriptural, theological, philosophical, legal, mystical, …"
     },
     {
       "title": "Jewish Texts in English - sefaria.org.il",
       "url": "https://www.sefaria.org.il/translations/en?set-language-cookie",
-      "snippet": "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, …Read more"
+      "snippet": "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, …"
     }
   ]
 }

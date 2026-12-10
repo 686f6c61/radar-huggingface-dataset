@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 22,
-  "downloads_30d": 4403,
+  "downloads_30d": 4452,
   "trending_score": 0,
   "parameters": 15156222144,
   "parameters_human": "15.16B",
@@ -47,24 +47,24 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
-      "url": "https://www.nvidia.com/fr-fr/drivers/",
-      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …Read more"
-    },
-    {
       "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
       "url": "https://www.nvidia.com/",
-      "snippet": "NVIDIA invents the GPU and drives advances in AI, HPC, gaming, creative design, autonomous vehicles, and robotics."
+      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …"
+    },
+    {
+      "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
+      "url": "https://www.nvidia.com/fr-fr/drivers/",
+      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …"
     },
     {
       "title": "Nvidia - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Nvidia",
-      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …Read more"
+      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …"
     },
     {
       "title": "Nvidia — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Nvidia",
-      "snippet": "Nvidia Corporation est une société multinationale américaine de technologie basée à Santa Clara et immatriculée dans l'État du …Read more"
+      "snippet": "Nvidia Corporation est une société multinationale américaine de technologie basée à Santa Clara et immatriculée dans l'État du …"
     }
   ]
 }

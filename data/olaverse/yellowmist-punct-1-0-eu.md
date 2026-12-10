@@ -2,64 +2,61 @@
 
 ## Resumen
 
-YellowMIST-Punct-1.0-EU es un modelo de restauracion de puntuacion y mayusculas (punctuation restoration y truecasing) desarrollado por olaverse. Su funcion es tomar texto que carece de puntuacion y mayusculas, como la salida de un sistema de reconocimiento automatico del habla o mensajes rapidos de chat, y devolverle los signos y las capitalizaciones correctas. Es un modelo diminuto disenado para ejecucion en dispositivo (on-device), con una variante por grupo de escritura o region; esta version concreta cubre Europa en escritura latina y ha sido evaluada en 114 idiomas.
+YellowMIST-Punct-1.0-EU es un modelo de restauración de puntuación y mayúsculas (punctuation restoration y truecasing) desarrollado por olaverse. Su función es tomar texto que carece de puntuación y mayúsculas —típico de salidas de reconocimiento automático del habla (ASR), mensajes rápidos de chat o transcripciones— y reconstruir ambos elementos. Se trata de un modelo encoder de carácter de aproximadamente 15 millones de parámetros, afinado a partir de `olaverse/YellowMIST-Encoder-15M-EU`, con dos cabezas de clasificación de tokens: una predice el signo de puntuación tras cada carácter (ninguno, punto, coma, interrogación, exclamación) y otra determina si el carácter es mayúscula.
 
-El modelo se construye sobre `olaverse/YellowMIST-Encoder-15M-EU`, un encoder de caracteres de aproximadamente 15 millones de parametros, al que se anaden dos cabezas pequenas: una que predice el signo de puntuacion tras cada caracter (ninguno, punto, coma, interrogacion, exclamacion) y otra que determina si el caracter es mayuscula. Al operar a nivel de caracter, no depende de un tokenizador, de modo que grafias inusuales o la ausencia de marcas diacriticas no rompen el procesamiento.
+Este checkpoint concreto cubre el grupo de Europa en escritura latina, con 114 idiomas declarados y probados. Al operar a nivel de carácter, no depende de un tokenizador de subpalabras, lo que lo hace robusto ante ortografías irregulares, marcas diacríticas ausentes o variantes no normalizadas. Su tamaño reducido lo orienta a inferencia en dispositivo (on-device), con un repositorio de apenas 0,2 GB.
 
-Su relevancia radica en que ofrece una alternativa muy ligera (14.990.615 parametros, repositorio de 0,2 GB) a modelos multilingues mucho mayores para una tarea concreta y frecuente en pipelines de voz y normalizacion de texto, con licencia Apache 2.0 y soporte de exportacion a ONNX y safetensors para despliegue local.
+Es relevante porque demuestra que un modelo de 15M de parámetros puede competir e incluso superar en varios idiomas a un XLM-RoBERTa unas 18 veces mayor en tareas de puntuación y truecasing, con una licencia Apache 2.0 permisiva. El autor indica que el modelo se ha movido al repositorio `olaverse/YellowMIST-Punct-1.0`, carpeta `EU/`, y que este repositorio se mantiene por compatibilidad con versiones antiguas de la librería `yellowmist`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder de caracteres (transformer) con dos cabezas de clasificacion de tokens |
-| Parametros totales | 14.990.615 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Encoder a nivel de carácter (base: YellowMIST-Encoder-15M-EU) con dos cabezas de clasificación de tokens |
+| Parámetros totales | 14.990.615 |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y ONNX; cuantizacion no documentada) |
-| Idiomas soportados | 114 idiomas de escritura latina (Europa); incluye spa, por, fra, deu, ita, eng, nld, pol, ron, tur, cat, glg, eus, etc. |
+| Tipos de cuantización | no disponible (repo con pesos pytorch, onnx y safetensors) |
+| Idiomas soportados | 114 idiomas de escritura latina (Europa): als, ang, arb, arg, ast, azj, bar, bos, bre, cat, ces, cor, cos, crh, csb, cym, dan, deu, diq, dsb, ekk, ell, eml, eng, epo, eus, ext, fao, fin, fit, fkv, fra, fro, frp, frr, fry, fur, gag, gla, gle, glg, glv, gmh, gos, gsw, hrv, hsb, hun, ido, ile, ina, isl, ita, kiu, kmr, krl, ksh, lad, lat, lij, lim, lit, lld, lmo, ltg, ltz, lvs, mlt, mwl, nap, nds, nld, nno, nob, non, nov, oci, olo, pcd, pfl, pms, pol, por, rmc, rmn, rmy, roh, rom, ron, rup, rus, scn, sco, sgs, slk, slv, sma, sme, smj, smn, sms, spa, srd, srp, stq, swe, swg, szl, tat, tly, tuk, tur, vec, vep, vls, vol, vro, wln, xal, zea |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX, PyTorch |
+| Formato de pesos | safetensors, pytorch, onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un encoder de caracteres de 15M de parametros (`YellowMIST-Encoder-15M-EU`) y anade dos cabezas de clasificacion a nivel de caracter: una para el signo de puntuacion que sigue a cada caracter y otra para la capitalizacion. El procesamiento a nivel de caracter evita la dependencia de un tokenizador y hace que el modelo sea robusto ante grafias no estandar o marcas diacriticas ausentes. Esta version es un finetune del encoder base y esta especializada en el grupo de escritura latina de Europa.
+El modelo se construye sobre un encoder de caracteres de 15M de parámetros (`YellowMIST-Encoder-15M-EU`) al que se añaden dos cabezas pequeñas: una para el signo de puntuación posterior a cada carácter y otra para determinar si el carácter es mayúscula. Se trata de un modelo de clasificación de tokens (token-classification) que procesa la secuencia carácter a carácter en lugar de emplear un tokenizador de subpalabras, lo que evita fallos ante grafías no estándar o marcas diacríticas omitidas.
 
-La model card indica que la evaluacion se realizo sobre documentos web reservados del corpus YellowMIST, nunca usados en entrenamiento, con la entrada en minusculas y sin puntuacion. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; estos datos figuran como no disponibles.
+El autor informa de que el modelo se afinó sobre el corpus YellowMIST y se evaluó en documentos web reservados (held-out) nunca vistos en entrenamiento. La entrada de evaluación es el texto en minúsculas y sin puntuación, y el modelo debe restaurar ambos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables típicamente a una tarea de etiquetado, pero no confirmado). La innovación destacable es la naturaleza carácter-a-carácter y el enfoque multilingüe por grupos de escritura/región, con este checkpoint dedicado a la escritura latina europea.
 
 ## Capacidades
 
-- Restauracion de puntuacion: inserta punto, coma, interrogacion y exclamacion tras cada caracter segun corresponda.
-- Truecasing: determina que caracteres deben ir en mayuscula.
-- Procesamiento a nivel de caracter, sin tokenizador, lo que tolera grafias irregulares y diacriticos ausentes.
-- Cobertura multilingue de 114 idiomas de escritura latina de Europa.
-- Uso de signos propios de cada idioma dentro de su grupo de escritura (la model card menciona danda, signos etiopes y arabes en otras variantes del modelo; esta version se centra en latin).
-- Ejecucion en dispositivo (on-device) por su tamano reducido.
-- Exportacion a ONNX para inferencia optimizada.
-- No dispone de tool calling, capacidades de agente, vision, audio ni modo de razonamiento; es un modelo de clasificacion de tokens, no generativo.
+- Restauración de puntuación: inserta punto, coma, interrogación y exclamación tras cada carácter según corresponda.
+- Truecasing: determina qué caracteres deben ir en mayúscula.
+- Procesamiento a nivel de carácter: robusto ante ortografías irregulares y marcas diacríticas ausentes.
+- Multilingüe: 114 idiomas de escritura latina europea declarados y probados.
+- Salida adaptada a las convenciones de cada idioma dentro de su grupo (el modelo hermano cubre otras escrituras como danda para hindi, signos etíopes para amharés o signos árabes, según la model card).
+- Clasificación de tokens (token-classification) como tarea principal.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Postprocesado de transcripciones ASR: tras un sistema de reconocimiento del habla que devuelve texto sin puntuar, el modelo restaura puntos, comas y mayusculas para hacer la transcripcion legible, con un coste computacional minimo.
-- Normalizacion de mensajes de chat: en aplicaciones de mensajeria donde los usuarios escriben sin mayusculas ni puntuacion, el modelo puede reformatear el texto antes de mostrarlo o archivarlo.
-- Subtitulado automatico: en pipelines de generacion de subtitulos a partir de audio, restaura la puntuacion para cumplir requisitos de legibilidad y segmentacion.
-- Preprocesado para traduccion automatica: muchos sistemas de traduccion rinden mejor con puntuacion y mayusculas correctas; este modelo puede actuar como etapa previa ligera.
-- Indexacion y busqueda de texto: al restaurar puntuacion y mayusculas se mejora la segmentacion en frases y la calidad de indices sobre corpus sin formato.
-- Despliegue en dispositivos con recursos limitados: por su tamano (15M de parametros) y su exportacion a ONNX, puede ejecutarse en moviles, navegadores o dispositivos embebidos sin GPU dedicada.
-- Limpieza de corpus multilingues: para proyectos que manejan textos europeos en escritura latina y necesitan una capa de normalizacion uniforme antes de analisis posteriores.
+- Postprocesado de ASR: tras una transcripción de voz a texto sin puntuación, el modelo restaura puntos, comas y mayúsculas para obtener texto legible; su naturaleza carácter-a-carácter tolera errores de reconocimiento y grafías irregulares.
+- Normalización de mensajes de chat: convierte mensajes rápidos en minúsculas y sin puntuar en texto con formato correcto antes de almacenarlo o mostrarlo.
+- Preparación de corpus para NLP: añade puntuación y mayúsculas a textos crudos para mejorar el entrenamiento de modelos posteriores o la calidad de datasets.
+- Subtitulado y transcripción de reuniones: mejora la legibilidad de subtítulos generados automáticamente en entornos multilingües europeos.
+- Inferencia en dispositivo: al ser un modelo de 15M de parámetros y 0,2 GB, puede ejecutarse localmente en navegador o dispositivos con recursos limitados mediante ONNX, sin depender de servidores.
+- Procesamiento multilingüe por lotes: al cubrir 114 idiomas latinos, permite un único pipeline para normalizar textos de múltiples lenguas europeas en lugar de mantener un modelo por idioma.
+- Limpieza de datos históricos o de baja calidad: restaura formato en documentos digitalizados o textos heredados con puntuación perdida.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre documentos web reservados del corpus YellowMIST (entrada en minusculas y sin puntuacion). La F1 de puntuacion solo cuenta un signo como correcto si es el signo correcto en la posicion correcta.
+Resultados sobre documentos web reservados del corpus YellowMIST (entrada en minúsculas y sin puntuación; F1 de puntuación cuenta un acierto solo si el signo es el correcto en la posición correcta).
 
-| Metrica | Valor |
-|---|---|
-| F1 medio de puntuacion | 58,3% |
-| F1 medio de mayusculas | 73,0% |
+- F1 medio de puntuación: 58,3%
+- F1 medio de mayúsculas: 73,0%
 
-Comparativa con `1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase` (XLM-RoBERTa, aproximadamente 18 veces mayor) en idiomas cubiertos por ambos:
+Comparativa con `1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase` (XLM-RoBERTa, ~18 veces mayor) en los idiomas comunes a ambos:
 
-| Idioma | Puntuacion (este modelo) | Puntuacion (XLM-R) | Mayusculas (este modelo) | Mayusculas (XLM-R) |
+| Idioma | Puntuación (este modelo) | Puntuación (XLM-R) | Mayúsculas (este modelo) | Mayúsculas (XLM-R) |
 |---|---|---|---|---|
 | deu_Latn | 90,0% | 93,3% | 97,1% | 98,5% |
 | ekk_Latn | 70,7% | 71,7% | 70,8% | 70,2% |
@@ -79,38 +76,38 @@ Comparativa con `1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase` (XLM-
 | spa_Latn | 66,4% | 67,7% | 85,0% | 86,9% |
 | tur_Latn | 63,4% | 60,1% | 83,5% | 75,6% |
 
-En el conjunto completo de 114 idiomas, los resultados son muy dispares: algunos idiomas con pocos datos alcanzan valores muy bajos (por ejemplo `eml_Latn` con 4,6% de F1 en puntuacion o `glv_Latn` con 15,3%), mientras que otros superan el 90% (por ejemplo `tuk_Latn` con 79,2% en puntuacion y 87,1% en mayusculas, o `ltz_Latn` con 92,9% en mayusculas).
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 15M de parametros, el modelo ocupa decenas de megabytes en precision FP32 (aproximadamente 60 MB) y menos en FP16 o cuantizado.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo RTX 3060, RTX 4090) lo ejecutaria con holgura.
-- Cabe en GPU consumer: si, y tambien en CPU, moviles y dispositivos embebidos.
-- Opciones de despliegue: PyTorch nativo, ONNX Runtime (por la exportacion ONNX incluida), y pipelines de token-classification de Hugging Face. No se documenta soporte especifico para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos generativos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: muy baja; con ~15M de parámetros, los pesos en fp32 ocupan unos 60 MB y en fp16 unos 30 MB, más el estado de activaciones (no documentado).
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM; no requiere GPU de datacenter.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (incluso iGPU) y en CPU.
+- Opciones de despliegue: el repositorio incluye pesos en pytorch, onnx y safetensors, lo que permite despliegue con ONNX Runtime, PyTorch nativo o la librería `yellowmist` del autor; compatible con entornos on-device y navegador vía ONNX.
+- Latencia y throughput: no disponibles en la información proporcionada; por su tamaño, se espera latencia de milisegundos en CPU y GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Puntuacion (F1 medio) | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| YellowMIST-Punct-1.0-EU | 14,99M | no disponible | 58,3% | Apache 2.0 | Encoder de caracteres, on-device, 114 idiomas latinos |
-| 1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase | ~278M (XLM-R base, ~18x mayor) | no disponible | no disponible (comparativa por idioma en tabla anterior) | no disponible | XLM-RoBERTa multilingue |
-| Otros modelos de restauracion de puntuacion | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Puntuación (media) | Mayúsculas (media) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| YellowMIST-Punct-1.0-EU | 14.990.615 | no disponible | 58,3% | 73,0% | Apache 2.0 | Hugging Face (repo movido a YellowMIST-Punct-1.0/EU) |
+| 1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase | ~278M (XLM-R base, ~18x mayor) | no disponible | varía por idioma (ver tabla) | varía por idioma | no disponible en la información | Hugging Face |
+| Modelos de puntuación por idioma (p. ej. basados en BERT multilingüe) | variable | no disponible | no disponible | no disponible | variable | Hugging Face |
 
-La comparativa directa disponible en la model card se limita a XLM-RoBERTa; no se han proporcionado datos de otros modelos comparables.
+La comparación directa con XLM-RoBERTa muestra que, pese a ser ~18 veces menor, el modelo supera al grande en varios idiomas (eng, isl, ita, fra, tur) y queda cerca en otros, con un rendimiento inferior en algunos (deu, fin, hun, lit, nld, pol, ron). No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual entre idiomas: en varios idiomas con pocos datos la F1 de puntuacion cae por debajo del 20%, por lo que no es fiable para todos los idiomas de la lista.
-- Solo cubre escritura latina de Europa; no esta pensado para otras escrituras o regiones (existen otras variantes del modelo para esos casos).
-- Riesgo de insercion incorrecta de signos o mayusculas en textos con estructura atipica, listas, codigo o abreviaturas.
-- Es un modelo de clasificacion de tokens, no generativo: no razona, no responde preguntas ni mantiene conversaciones.
-- No se documentan sesgos especificos, pero al entrenarse sobre documentos web puede heredar sesgos de ese corpus.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del corpus de entrenamiento si se redistribuye.
-- No se dispone de informacion sobre longitud de contexto, cuantizacion ni latencia, lo que limita la planificacion de produccion sin pruebas propias.
+- El F1 medio de puntuación (58,3%) es moderado; en idiomas de bajos recursos como frp (16,3%), glv (15,3%) o eml (4,6%) el rendimiento es muy bajo.
+- El F1 medio de mayúsculas (73,0%) deja margen de error; en glv cae al 6,5%.
+- Riesgo de inserción incorrecta de signos: al predecir por carácter, puede colocar puntuación en posiciones erróneas o confundir tipos de signo.
+- Solo cubre escritura latina europea; no maneja otras escrituras (el autor indica modelos hermanos por grupo de escritura/región).
+- No se documentan sesgos específicos, pero al entrenarse sobre documentos web puede heredar sesgos de ese corpus.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia del corpus de entrenamiento para cumplir con derechos de terceros.
+- El repositorio está marcado como movido; las versiones nuevas de la librería `yellowmist` cargan desde el nuevo repositorio, por lo que este puede quedar desactualizado.
+- No hay información sobre longitud de contexto máxima ni sobre comportamiento con textos muy largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/olaverse/YellowMIST-Punct-1.0-EU
+- Repositorio nuevo (carpeta EU): https://huggingface.co/olaverse/YellowMIST-Punct-1.0/tree/main/EU
 - Modelo base: https://huggingface.co/olaverse/YellowMIST-Encoder-15M-EU
-- Modelo de comparacion XLM-RoBERTa: https://huggingface.co/1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase
+- Modelo de comparación XLM-RoBERTa: https://huggingface.co/1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase

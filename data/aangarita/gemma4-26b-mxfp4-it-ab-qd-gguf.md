@@ -2,43 +2,51 @@
 
 ## Resumen
 
-GEMMA4-26b-mxfp4-IT-AB-QD.gguf es un repositorio alojado en Hugging Face por el usuario aangarita bajo licencia Apache 2.0. El nombre del repositorio sugiere una variante del modelo Gemma de cuarta generacion, con 26 mil millones de parametros, cuantizacion MXFP4, ajuste de instrucciones (IT), y las siglas AB y QD, presumiblemente asociadas a tecnicas de cuantizacion o destilacion. Sin embargo, la model card publicada no contiene ninguna descripcion tecnica, documentacion de arquitectura, datos de entrenamiento ni informacion sobre el proceso de conversion.
+GEMMA4-26b-mxfp4-IT-AB-QD.gguf es una compilación GGUF personalizada del modelo google/gemma-4-26B-A4B-it, un transformer de tipo Mixture-of-Experts con 25.233.142.046 parámetros totales (aproximadamente 25,2B) que activa entre 3,8B y 4B parámetros por token. La publica el usuario aangarita (con el empaquetado atribuido en la model card a "eloperadorcosmico") bajo licencia Apache 2.0, y deriva del checkpoint instruct oficial de Google.
 
-El repositorio no presenta pipeline declarado, no especifica idiomas soportados y no incluye ningun tipo de documentacion mas alla de la etiqueta de licencia. Fue creado y actualizado en la misma fecha (7 de diciembre de 2026), sin descargas ni interacciones registradas. Esto lo convierte en un artefacto sin validacion comunitaria ni trazabilidad tecnica verificable.
+La variante aplica tres transformaciones sobre el modelo base: eliminación de los proyectores multimodales de visión y audio para dejarlo como modelo exclusivamente de texto, "abliteration" mediante proyección de activaciones para neutralizar las direcciones de rechazo, y una cuantización dinámica híbrida que conserva atención, router y embeddings en Q8_0/BF16 mientras comprime los expertos feed-forward a MXFP4 (FP4 con microscaling). El objetivo declarado es permitir la rotación dinámica de expertos en llama.cpp, de modo que un MoE de 26B pueda ejecutarse en GPU de consumo de 6 a 16 GB de VRAM apoyándose en la RAM del sistema.
 
-Por tanto, esta ficha se limita a documentar lo que el repositorio declara explicitamente y marca como "no disponible" cualquier dato que no pueda confirmarse a partir de la informacion proporcionada. No se debe asumir que el modelo funciona, que corresponde realmente a una familia Gemma 4, ni que las tecnicas de cuantizacion indicadas en el nombre se hayan aplicado correctamente.
+El modelo resulta relevante para desarrolladores que quieran experimentar con inferencia MoE de gran tamaño en hardware modesto, sacrificando las capacidades multimodales del original y los filtros de seguridad alineados. No se han publicado resultados de benchmarks ni datos de rendimiento medidos en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 26 mil millones (inferido del nombre del repositorio) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (inferido del nombre del repositorio) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (Gemma 4 26B-A4B), solo texto |
+| Parametros totales | 25.233.142.046 (aproximadamente 25,2B) |
+| Parametros activos | 3,8B-4B por token (variante A4B) |
+| Longitud de contexto | no disponible en la informacion (los ejemplos de la model card usan 16.384 y 32.768 tokens) |
+| Tipos de cuantizacion | Dinamica hibrida: expertos FFN en MXFP4; atencion, router y embeddings en Q8_0/BF16 |
+| Idiomas soportados | Espanol e ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (inferido de la extension del repositorio) |
+| Formato de pesos | GGUF (un unico archivo de aproximadamente 14,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card del repositorio. El nombre sugiere una base Gemma 4 de 26 mil millones de parametros con ajuste de instrucciones, pero no hay confirmacion documental de la arquitectura subyacente (transformer denso, MoE, hibrida u otra), ni del numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares.
+El modelo base es un transformer de tipo Mixture-of-Experts de la familia Gemma 4, con 25,2B parametros totales y un regimen de activacion de aproximadamente 4B parametros por token. Esta compilacion elimina los tensores de vision y audio (mmproj), por lo que el modelo resultante procesa unicamente texto. La cuantizacion es selectiva: las capas de atencion (attn_q, attn_k, attn_v, attn_output), el router y los embeddings se mantienen en Q8_0 o BF16 para preservar la estabilidad del enrutamiento y evitar deriva semantica en contextos largos, mientras que los bloques de expertos feed-forward (ffn_*_exps) se comprimen a MXFP4, formato de 4 bits con microscaling.
 
-Tampoco se documenta el proceso de cuantizacion a MXFP4 ni el pipeline de conversion a GGUF. Las siglas AB y QD del nombre del repositorio no se explican en ningun lugar de la model card. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base en la informacion proporcionada. La innovacion destacable de esta variante es el diseno para rotacion de expertos: los expertos MXFP4 pueden residir en RAM y transferirse a la GPU segun se activan en cada token, lo que reduce el requisito de VRAM a costa de ancho de banda PCIe y latencia. La model card menciona tambien un proceso de abliteration mediante proyeccion ortogonal de activaciones, sin detallar el conjunto de datos de direcciones de rechazo utilizado.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No se confirma soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingue.
-- No se confirma ningun modo especial (thinking mode, vision, audio).
+- Generacion de texto conversacional en espanol e ingles, con soporte de dialogos multi-turno.
+- Razonamiento multi-paso y redaccion, que la model card afirma preservados tras la abliteration.
+- Generacion y analisis de codigo, segun la descripcion de uso del autor.
+- Analisis de contexto largo, con ejemplos de configuracion a 16.384 y 32.768 tokens.
+- Sin capacidades de vision ni audio: los proyectores multimodales han sido eliminados.
+- Soporte de tool calling y function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso orquestado: no disponible en la informacion.
+- Modo thinking explicito: no disponible en la informacion.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentacion tecnica verificable. Un repositorio sin model card, sin benchmarks y sin validacion comunitaria no ofrece garantias suficientes para su adopcion en produccion. Cualquier uso requeriria una evaluacion empirica previa por parte del equipo adoptante, incluyendo pruebas de calidad, seguridad y comportamiento en los escenarios objetivo. Mientras no se publique documentacion adicional, no se pueden enumerar casos de uso realistas con fundamento tecnico.
+- Inferencia de un MoE de 26B en GPU de consumo: con la configuracion de rotacion de expertos (-ot "\.ffn_.*_exps\.=CPU"), el modelo mantiene atencion y router en VRAM y descarga los expertos desde RAM, lo que permite ejecutarlo en tarjetas de 6 a 16 GB. Es adecuado para laboratorios y desarrolladores que quieran evaluar modelos de gran escala sin hardware de datacenter.
+- Servidor de chat local en espanol: desplegado con llama-server en modo hibrido (primeras capas de expertos en GPU), puede atender conversaciones multi-turno en espanol e ingles con contexto de hasta 32.768 tokens, util para prototipos de asistentes internos.
+- Generacion y revision de codigo en local: el modelo hereda las capacidades de codigo del base Gemma 4 instruct; con llama-cli o llama-server puede integrarse en flujos de trabajo de desarrollo sin enviar codigo a servicios externos.
+- Analisis de documentos largos: la ventana de contexto configurable (16k-32k en los ejemplos) permite resumir o extraer informacion de contratos, informes o documentacion tecnica en espanol.
+- Experimentacion en investigacion sobre alineacion y abliteration: al ser una variante abliterada, sirve para estudiar el comportamiento de modelos sin direcciones de rechazo, comparando respuestas frente al checkpoint original de Google.
+- Evaluacion de cuantizacion MXFP4: el empaquetado hibrido (expertos en FP4, tronco en Q8_0/BF16) es un banco de pruebas para medir la perdida de calidad y el ahorro de memoria de la cuantizacion por bloques en arquitecturas MoE.
+- Despliegue en entornos con RAM abundante y GPU modesta: estaciones de trabajo con 32-64 GB de RAM y una GPU de 8-12 GB pueden servir modelos de 26B con latencia aceptable para uso interactivo no critico.
 
 ## Benchmarks y rendimiento
 
@@ -46,29 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa para un modelo denso de 26 mil millones de parametros en cuantizacion de 4 bits, se requeririan aproximadamente 14-16 GB solo para los pesos, mas overhead de contexto y cache KV. Esta estimacion es generica y no esta confirmada para este repositorio concreto.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada. Si la cuantizacion MXFP4 se ha aplicado correctamente, podria caber en GPU con 24 GB de VRAM (RTX 3090, RTX 4090) o incluso en configuraciones de 16 GB con contexto reducido, pero no hay validacion documentada.
-- Opciones de despliegue: el formato GGUF es compatible con llama.cpp y Ollama, pero no se confirma que el archivo sea funcional ni que la cuantizacion MXFP4 sea soportada por las versiones actuales de dichos runners.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el archivo GGUF ocupa aproximadamente 14,7 GB. En modo rotacion de expertos, la model card indica un minimo de 6 GB de VRAM mas RAM del sistema; en modo hibrido parcial, 12-16 GB; la carga completa en GPU requiere 24 GB o mas.
+- GPU recomendadas: RTX 4090 (24 GB) o A100/H100 para carga completa; RTX 3060/4060 Ti (8-16 GB) para los modos con offloading de expertos.
+- Cabe en GPU de consumo: si, en tarjetas de 6-16 GB con rotacion de expertos y suficiente RAM del sistema; tambien en 24 GB con carga completa.
+- Opciones de despliegue: llama.cpp (llama-cli y llama-server), con soporte de Flash Attention (-fa) y descarga selectiva de tensores por expresion regular (-ot). Otros motores compatibles con GGUF: no disponible en la informacion.
+- Latencia y throughput: no disponibles en la informacion. El rendimiento dependera del ancho de banda PCIe y de la RAM al rotar expertos.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado en la informacion proporcionada ningun modelo comparable validado, y el propio repositorio carece de datos que permitan establecer una comparacion fundamentada con alternativas de la misma categoria.
+| Modelo | Parametros | Activos por token | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| GEMMA4-26b-mxfp4-IT-AB-QD (esta ficha) | 25,2B | 3,8B-4B | no disponible | Apache 2.0 | GGUF (MXFP4 + Q8_0/BF16) |
+| google/gemma-4-26B-A4B-it (base) | 25,2B | 3,8B-4B | no disponible | Apache 2.0 | safetensors |
+| Otras variantes abliteradas de Gemma 4 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparacion con alternativas de la misma categoria no puede completarse con la informacion disponible; el unico contraste documentado es frente al checkpoint base, del que esta variante se diferencia por la eliminacion de modalidades, la abliteration y la cuantizacion dinamica.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion de arquitectura, entrenamiento, datos ni evaluacion.
-- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta, lo que impide verificar que el artefacto sea funcional.
-- Procedencia incierta: no se confirma que el modelo corresponda realmente a una familia Gemma 4 ni que el autor tenga relacion con el desarrollador original.
-- Riesgo de artefacto defectuoso: sin pruebas publicadas, no se puede descartar que el archivo GGUF este corrupto, mal cuantizado o incompleto.
-- Riesgo de alucinacion: no evaluado.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no documentadas.
-- Licencia Apache 2.0 declarada, lo que en principio permitiria uso comercial, pero la ausencia de trazabilidad sobre el modelo base impide confirmar que los terminos de la licencia original se respeten en esta redistribucion.
-- No apto para produccion sin evaluacion previa exhaustiva por parte del equipo adoptante.
+- La abliteration elimina los mecanismos de rechazo del modelo alineado; puede producir contenido que el modelo original rechazaria, con implicaciones de seguridad y cumplimiento normativo.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad de esta variante; la cuantizacion MXFP4 de los expertos puede introducir degradacion adicional no medida.
+- La eliminacion de vision y audio impide cualquier tarea multimodal que el modelo base si soporta.
+- Idiomas: solo espanol e ingles segun la model card; el rendimiento en otras lenguas no esta documentado.
+- La longitud de contexto real no esta especificada; los valores de 16.384 y 32.768 tokens son ejemplos de configuracion, no limites verificados.
+- El rendimiento depende criticamente del ancho de banda PCIe y de la RAM del sistema al rotar expertos; la latencia puede ser alta en configuraciones con poca VRAM.
+- Licencia Apache 2.0 permite uso comercial, pero el publicador es un tercero no oficial; conviene verificar la procedencia de los pesos y las condiciones del modelo base de Google antes de un despliegue en produccion.
+- La fecha de creacion del repositorio (2026-12-07) y la ausencia de likes o documentacion de evaluacion sugieren un artefacto experimental sin validacion independiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aangarita/GEMMA4-26b-mxfp4-IT-AB-QD.gguf
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/aangarita/GEMMA4-26b-mxfp4-IT-AB-QD.gguf
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- llama.cpp (motor de inferencia): https://github.com/ggml-org/llama.cpp

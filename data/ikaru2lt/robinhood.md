@@ -2,106 +2,97 @@
 
 ## Resumen
 
-RobinHood es un framework local de codigo abierto para el analisis de series temporales multi-activo, publicado por el usuario Ikaru2lt en Hugging Face. No se trata de un modelo de lenguaje preentrenado al uso, sino de una arquitectura profunda hibrida (TCN + LSTM + Attention) que predice secuencias temporales numericas y, sobre esas predicciones, aplica una capa de atribucion matematica de caracteristicas mediante Captum Integrated Gradients. El objetivo declarado es eliminar las alucinaciones en informes financieros automatizados: en lugar de pedir a un LLM que razone sobre tablas numericas, el sistema calcula primero la prediccion determinista y su explicabilidad, y solo despues delega la redaccion del texto a un LLM externo de Hugging Face.
+RobinHood es un framework hibrido de codigo abierto publicado por el usuario Ikaru2lt en Hugging Face, orientado al analisis de series temporales multi-activo y a la generacion de informes financieros automatizados sin alucinaciones. No se trata de un unico modelo de pesos, sino de un pipeline que combina una arquitectura de aprendizaje profundo (TCN + LSTM + Attention) para la prediccion de series temporales con una capa de atribucion matematica de caracteristicas basada en Captum Integrated Gradients. El objetivo declarado es sustituir la aritmetica poco fiable de los LLM autoregresivos por atribuciones deterministas calculadas en local.
 
-El diseno es de privacidad por construccion. Todo el computo pesado (carga de datos, entrenamiento de la TCN y la LSTM, y el calculo de atribuciones con Captum) se ejecuta en local, en el hardware del usuario. Unicamente los pesos numericos finales, ya anonimizados y deterministas, se envian por API a LLMs open source alojados en Hugging Face Serverless Inference para sintetizar el informe legible. Los datos crudos de la serie temporal nunca salen de la maquina.
+La propuesta tecnica invierte el flujo habitual: en lugar de pedir a un LLM que interprete tablas numericas y arriesgarse a que invente tendencias, el framework calcula primero las predicciones y sus atribuciones de forma determinista en el dispositivo, y solo despues envia esos pesos numericos anonimizados a un LLM open source alojado en Hugging Face para que redacte el informe en lenguaje natural. Los datos crudos nunca salen de la maquina del usuario, lo que constituye su principal argumento de privacidad.
 
-Es relevante para desarrolladores e investigadores que trabajan en forecasting financiero y necesitan trazabilidad: el modelo combina prediccion cuantitativa con explicabilidad (XAI), se ejecuta on-device y solo requiere un fichero CSV. La ficha se basa exclusivamente en la informacion publicada por el autor, que es escasa en cuanto a detalles de arquitectura (capas, dimensiones, tokens) y no distribuye pesos preentrenados.
+El modelo se publico en octubre de 2026 y, a fecha de la informacion disponible, acumula 15 descargas y 1 like. La model card reporta un MAE de 2,2757 y un MSE de 15,6271 sobre el split de test (20%), metricas no verificadas por un tercero. Es relevante ahora como ejemplo de patron hibrido local-nube para analitica financiera con trazabilidad matematica, aunque su madurez y adopcion son todavia muy limitadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida TCN + LSTM + Attention, con capa de atribucion Captum Integrated Gradients |
-| Parametros totales | no disponible (no se publican pesos; el framework se entrena sobre los datos del usuario) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | configurable por el usuario mediante ventana de entrada N y horizonte de prediccion K; valores concretos no disponibles |
+| Arquitectura | Hibrida: TCN + LSTM + Attention, con capa de atribucion Captum Integrated Gradients |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (la model card menciona ventanas de contexto N y horizontes de prediccion K configurables, sin valores concretos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (los informes sintetizados se generan en ingles) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible (no se distribuyen pesos preentrenados; se generan al entrenar localmente) |
+| Formato de pesos | no disponible (el repositorio se distribuye como codigo Python, no como checkpoint de pesos) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada combina tres componentes: una red de convolucion temporal (TCN) que captura dependencias locales en la serie, una LSTM que modela dependencias secuenciales de mayor alcance y un mecanismo de Attention que pondera las partes relevantes de la secuencia. Sobre las predicciones resultantes se aplica una capa de atribucion de caracteristicas basada en Captum Integrated Gradients, que asigna a cada variable de entrada una contribucion numerica a la prediccion. El entrenamiento se realiza en local sobre el CSV aportado por el usuario y no se parte de pesos preentrenados publicados; los benchmarks se calcularon sobre un split de test del 20% en Google Colab.
+La arquitectura combina tres componentes secuenciales: una red convolucional temporal (TCN) que extrae patrones locales en la serie, una LSTM que modela dependencias de largo plazo y un mecanismo de atencion que pondera los estados relevantes para el horizonte de prediccion. Sobre ese predictor se aplica Captum Integrated Gradients para obtener atribuciones de caracteristicas deterministas, que actuan como capa de explicabilidad matematica. El entrenamiento se ejecuta en local sobre datos del usuario; la model card indica que las metricas se calcularon en Google Colab durante el bucle de evaluacion sobre el 20% de test.
 
-El framework tiene un caracter hibrido en dos sentidos. Por un lado, en el plano del computo: la prediccion y la explicabilidad son 100% on-device, mientras que la generacion de lenguaje natural se delega via API a LLMs open source de Hugging Face, alimentados unicamente con los pesos de atribucion anonimizados. Por otro, en el plano metodologico: invierte el enfoque habitual de "LLM que razona sobre numeros" y lo sustituye por "modelo numerico determinista que genera atribuciones y LLM que solo las redacta". No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset original ni si hubo fases de RLHF o DPO, ya que el modelo no se entrena como un LLM generativo.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, algo esperable dado que el componente de lenguaje no se entrena aqui sino que se invoca via API. La innovacion destacable es el diseno de privacidad: el computo pesado y las atribuciones corren en el dispositivo y solo los pesos numericos finales, anonimizados, se envian a LLM open source de Hugging Face para la sintesis textual. El repositorio incluye un dataset de ejemplo (`gld_price_data.csv`) para pruebas inmediatas.
 
 ## Capacidades
 
-- Prediccion de series temporales: forecasting sobre datos numericos continuos (float o int) con horizonte de prediccion K configurable.
-- Analisis multi-activo: el autor describe el framework como orientado a datos multi-asset, si bien las reglas de compliance exigen procesar una unica matriz de una sola compania por ejecucion.
-- Explicabilidad (XAI): atribucion matematica de caracteristicas mediante Captum Integrated Gradients, que cuantifica la contribucion de cada variable a la prediccion.
-- Sintesis de informes en lenguaje natural: genera texto legible a partir de los pesos de atribucion, delegando la redaccion en LLMs open source de Hugging Face.
-- Computo local y privacidad: entrenamiento, inferencia y atribucion se ejecutan 100% on-device; solo los pesos anonimizados se envian por API.
-- Modo de ejecucion por linea de comandos: pipeline `python3 main.py` que carga el CSV, entrena y genera el informe.
-- Integracion con Hugging Face Serverless Inference mediante token de API (`HUGGINGFACE_API_KEY`).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso, mas alla de la sintesis de texto delegada.
+- Prediccion de series temporales financieras multi-activo con horizontes configurables.
+- Atribucion de caracteristicas determinista mediante Integrated Gradients, orientada a explicar cada prediccion.
+- Generacion de informes financieros en lenguaje natural a partir de pesos numericos, delegando la redaccion en LLM externos via Hugging Face Serverless Inference.
+- Ejecucion 100% local del entrenamiento y de la inferencia del predictor de series.
+- Integracion con Captum y PyTorch como stack de explicabilidad.
+- Procesamiento exclusivo de ficheros CSV con una unica columna de fecha y columnas numericas continuas.
+- No soporta tool calling ni function calling de forma nativa segun la informacion disponible.
+- No se documentan capacidades multimodales (vision, audio) ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Analisis financiero de un activo concreto: dado un CSV historico de una sola compania, el framework entrena la TCN-LSTM-Attention y produce una prediccion con su mapa de atribuciones, util para entender que variables empujan el pronostico.
-- Generacion de informes auditables: en lugar de un LLM que invente tendencias, el informe se construye sobre atribuciones deterministas, lo que permite justificar numericamente cada afirmacion del texto.
-- Investigacion en XAI aplicada a finanzas: la capa de Captum Integrated Gradients sirve como banco de pruebas para estudiar como distintas variables contribuyen a una prediccion de serie temporal.
-- Prototipado en entorno sin GPU de gama alta: al ejecutarse on-device y haberse evaluado en Google Colab, encaja en flujos de trabajo ligeros con recursos modestos.
-- Documentacion interna para equipos de riesgo: generar explicaciones trazables sobre pronosticos de mercado manteniendo los datos crudos dentro de la infraestructura de la organizacion.
-- Validacion de supuestos de politica de privacidad: permite demostrar que solo salen del entorno los pesos anonimizados y no los datos originales, util en sectores regulados.
-- Docencia y divulgacion: el CSV de ejemplo `gld_price_data.csv` incluido en el repositorio facilita demostrar un pipeline completo de prediccion mas explicabilidad sin configuracion adicional.
-- Comparacion de horizontes de prediccion: al ser N y K configurables, permite evaluar como cambia el error y las atribuciones al variar la ventana de contexto y el horizonte.
+- Analisis de precios de un unico activo: dado un CSV historico de un activo, el framework entrena el predictor TCN-LSTM-Attention y genera un informe con atribuciones por caracteristica, adecuado para research cuantitativo interno.
+- Generacion de informes explicables para compliance: las atribuciones deterministas permiten justificar cada prediccion ante auditorias, evitando el riesgo de metricas inventadas por un LLM.
+- Prototipado rapido de estrategias de forecasting: el dataset de ejemplo incluido y el flujo `pip install -r requirements.txt` + `python3 main.py` permiten validar la pipeline en minutos.
+- Analitica con requisitos de privacidad: al ejecutarse el computo en local y enviarse solo pesos anonimizados, encaja en entornos donde los datos crudos no pueden salir de la infraestructura.
+- Docencia y formacion en explicabilidad: sirve como ejemplo practico de Integrated Gradients aplicado a series temporales con sintesis textual posterior.
+- Investigacion sobre reduccion de alucinaciones: permite comparar informes generados a partir de atribuciones deterministas frente a los producidos por LLM que leen tablas directamente.
+- Monitorizacion de series univariantes o multi-columna de una sola entidad: util para seguimiento de indicadores financieros internos sin mezclar tickers.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados, `verified: false`), calculados sobre el split de test del 20% en Google Colab:
+Resultados declarados por el autor sobre el split de test (20%), no verificados por terceros:
 
 | Metrica | Valor | Descripcion |
 |---|---|---|
-| MAE (Mean Absolute Error) | 2.2757 | Error absoluto medio entre prediccion y valor real |
-| MSE (Mean Squared Error) | 15.6271 | Error cuadratico medio, penaliza mas los errores grandes |
+| MAE (Mean Absolute Error) | 2,2757 | Distancia vertical absoluta media entre prediccion y realidad |
+| MSE (Mean Squared Error) | 15,6271 | Error cuadratico medio, penaliza con fuerza los errores grandes |
 
-No se han publicado en la informacion disponible resultados frente a otros benchmarks estandar (MMLU, HumanEval, GSM8K u otros) ni comparaciones directas con modelos de forecasting alternativos sobre el mismo conjunto de datos.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos de forecasting (MMLU, HumanEval, GSM8K u otros no aplican a esta tarea).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ejecutarse on-device y haberse evaluado en Google Colab, se intuye un consumo moderado, pero no se publican cifras.
-- GPU recomendadas: no disponibles de forma explicita. El hecho de que los benchmarks se calcularan en Google Colab sugiere que funciona en GPU de gama media o incluso en CPU para conjuntos de datos pequenos.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el caracter on-device del framework, aunque no se confirma con modelos concretos (RTX 4090, etc.).
-- Opciones de despliegue: ejecucion local via Python (`pip install -r requirements.txt` y `python3 main.py`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que no se distribuyen pesos de un LLM propio; el texto se delega a Hugging Face Serverless Inference.
-- Latencia y throughput estimados: no disponibles. Dependen del tamano del dataset, de la ventana N, del horizonte K y del hardware local.
+- VRAM estimada para inferencia: no disponible; depende del tamano de la TCN-LSTM y del horizonte configurado, no documentado.
+- GPU recomendadas: no especificadas; el autor menciona Google Colab para la evaluacion, lo que sugiere que el entrenamiento cabe en GPUs de gama media tipo T4.
+- Cabe en GPU consumer: probablemente si, dado el uso de Colab, aunque no hay cifras oficiales.
+- Opciones de despliegue: ejecucion local via Python (`python3 main.py`), con dependencias en `requirements.txt`; la sintesis textual requiere conexion a Hugging Face Serverless Inference y la variable `HUGGINGFACE_API_KEY`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye comparaciones con modelos alternativos. A continuacion se ofrece una comparacion cualitativa con dos enfoques habituales de forecasting de series temporales, marcando como "no disponible" los datos que no se pueden confirmar.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| RobinHood | Hibrido TCN+LSTM+Attention con atribucion Captum | no disponible | no disponible | AGPL-3.0 | Forecasting financiero con informes explicables |
+| TimeGPT (Nixtla) | Transformer de series temporales | no disponible | no disponible | Comercial/API | Forecasting zero-shot |
+| Chronos (Amazon) | Transformer de series temporales | hasta 710M (variantes) | no disponible | Apache-2.0 | Forecasting zero-shot sobre series |
+| PatchTST | Transformer basado en parches | ~1M-45M segun variante | no disponible | Apache-2.0 | Forecasting supervisado |
 
-| Caracteristica | RobinHood | Modelos fundacionales de series temporales (p. ej. Chronos, TimesFM) |
-|---|---|---|
-| Tipo | Framework local hibrido (TCN+LSTM+Attention) con XAI | modelos preentrenados de proposito general |
-| Parametros | no disponible (no distribuye pesos) | no disponible |
-| Longitud de contexto | ventana N configurable | no disponible |
-| Explicabilidad integrada | si (Captum Integrated Gradients) | no disponible |
-| Entrenamiento | por dataset, en local | preentrenado a gran escala |
-| Licencia | AGPL-3.0 | no disponible |
-| Privacidad | 100% on-device para datos crudos | no disponible |
-
-Nota: la comparativa es orientativa y no se basa en mediciones sobre un mismo conjunto de datos; no debe interpretarse como una evaluacion de rendimiento relativo.
+La comparativa es orientativa: RobinHood no es un modelo de pesos publicados sino un framework, y no se dispone de datos que permitan una comparacion numerica directa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Las metricas MAE y MSE estan declaradas por el autor y marcadas como no verificadas (`verified: false`); no proceden de una evaluacion independiente.
-- La informacion publicada no detalla la arquitectura a nivel de capas, dimensiones, hiperparametros ni numero de tokens, lo que dificulta reproducir o auditar el modelo.
-- Inconsistencia en la documentacion: la descripcion habla de datos "multi-asset", pero las reglas de compliance exigen una unica compania por ejecucion y prohiben columnas de tipo Ticker o mezclar datos de varias empresas.
-- Restricciones de formato estrictas: solo acepta ficheros `.csv`, con una unica columna de fecha secuencial y el resto de columnas puramente numericas (float o int). Cualquier desviacion detiene la ejecucion.
-- Densidad de datos: se requiere un historial amplio que supere con holgura la ventana de contexto N y el horizonte K; con pocos datos, los mapas de atribucion pierden robustez.
-- Idioma: unicamente ingles (`en`); los informes sintetizados se generan en ese idioma.
-- Riesgo de alucinacion residual en la parte de lenguaje: aunque el autor afirma que las atribuciones son deterministas, la redaccion final la realiza un LLM externo via API, por lo que el texto podria introducir matices no presentes en los pesos numericos.
-- Dependencia de un servicio externo (Hugging Face Serverless Inference) y de una clave de API, lo que introduce un punto de fallo de red y de disponibilidad del proveedor.
-- Licencia AGPL-3.0: copyleft fuerte; si se integra en un servicio de red, obliga a liberar el codigo derivado bajo la misma licencia. Conviene revisar implicaciones antes de un uso comercial.
-- Madurez temprana: 0 descargas y 1 like en el momento de la ficha, lo que indica escasa validacion por parte de la comunidad.
+- Solo procesa ficheros CSV con una unica columna de fecha y columnas numericas continuas; cualquier columna de ticker o mezcla de empresas detiene la ejecucion.
+- Restringido a una sola entidad por ejecucion: no soporta analisis multi-empresa en el mismo pipeline.
+- Idiomas: solo ingles documentado, tanto en la interfaz como en los informes generados.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red puede requerir liberar el codigo derivado.
+- Riesgo de alucinacion residual en la capa de sintesis textual, ya que el LLM que redacta el informe es externo y no esta bajo control del framework.
+- Metricas no verificadas por terceros y calculadas por el autor en Colab; la fiabilidad fuera del dataset de ejemplo no esta demostrada.
+- Dependencia de la API de Hugging Face para la generacion de texto, lo que introduce latencia, coste y un punto de fallo externo.
+- Adopcion muy baja (15 descargas, 1 like) y documentacion escasa: sin detalles sobre tamano del modelo, hiperparametros ni reproducibilidad.
+- No apto como asesoramiento financiero: las predicciones son experimentales y no constituyen recomendacion de inversion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ikaru2lt/RobinHood
-- Repositorio GitHub del autor: https://github.com/ikaruz050309/RobinHood
-- Captum (libreria de atribucion de caracteristicas): https://captum.ai/
-- Hugging Face Serverless Inference: https://huggingface.co/docs/api-inference/index
-
-Nota: los resultados de busqueda web incluidos (WrathallTechnology/RobinhoodAITrader, YizhiSong/FriesTrader, NikhilMiddaGeek/Robinhood-AI-Agent y la noticia de Robinhood Agents) corresponden a productos o proyectos de la plataforma de brokerage Robinhood y no estan relacionados con el modelo Ikaru2lt/RobinHood descrito en esta ficha.
+- Hugging Face: https://huggingface.co/Ikaru2lt/RobinHood
+- Repositorio GitHub (referenciado en la model card): https://github.com/ikaruz050309/RobinHood
+- Captum (libreria de atribucion): https://captum.ai/
+- Hugging Face Serverless Inference: https://huggingface.co/docs/api-inference

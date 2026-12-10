@@ -2,71 +2,97 @@
 
 ## Resumen
 
-El modelo `rishanthrajendhran/ideadet-qwen8b-1m-items` es un ajuste fino del modelo base Qwen/Qwen3.5-8B, desarrollado por Rishanth Rajendhran, investigador centrado en el análisis y mejora de generaciones de modelos de lenguaje, con especial interés en razonamiento de contexto largo, factualidad y aprendizaje por refuerzo con retroalimentación humana o de IA. El modelo está etiquetado para tareas de detección de contenido generado por IA (ai-detection) y clasificación de texto, lo que sugiere que su propósito principal es identificar si un texto ha sido producido por un modelo de lenguaje o por un humano. Con aproximadamente 7,9 mil millones de parámetros, se posiciona en la gama de modelos de tamaño medio, adecuado para despliegue en entornos con recursos moderados. Su relevancia radica en la creciente necesidad de herramientas de verificación de autenticidad textual en un contexto donde los textos sintéticos son cada vez más difíciles de distinguir. El acceso al modelo está restringido (gated), por lo que los usuarios deben aceptar condiciones específicas en Hugging Face antes de poder utilizarlo.
+IdeaLens-Qwen3.5-9B-PerItem (identificador en Hugging Face: `rishanthrajendhran/ideadet-qwen8b-1m-items`) es un clasificador de texto derivado de Qwen/Qwen3.5-9B, desarrollado por Rishanth Rajendhran y colaboradores en el marco del proyecto IdeaLens. Su particularidad es que no intenta determinar quién escribió las palabras de un documento, sino de quién son las ideas que contiene: un texto cuyas ideas proceden de una persona se clasifica como humano aunque gran parte de su prosa haya sido redactada por una IA. Esta distinción entre detección a nivel de prosa y detección a nivel de idea es el problema central que aborda el modelo.
 
-## Especificaciones tecnicas
+Técnicamente es un modelo de 7.936.692.736 parámetros (aproximadamente 7,9 B) construido sobre el modelo de lenguaje de Qwen3.5-9B al que se le añade una cabeza de clasificación de secuencias, por lo que la tarea declarada en el pipeline es `text-classification`. La variante "PerItem" evalúa cada elemento del esquema (outline) del documento de forma independiente y agrega las puntuaciones al documento completo mediante la media de los log-odds. Se entrenó sobre la partición de entrenamiento del corpus WildOutlines y se publica junto a umbrales calibrados a distintos niveles de falsos positivos.
 
-| Parametro | Valor |
+Es relevante ahora porque la detección de texto generado por IA basada en la prosa se degrada cuando un autor humano usa un modelo para redactar a partir de sus propias ideas, y este enfoque ofrece una alternativa operativa con umbrales calibrados sobre 80.000 documentos humanos y una tasa de falsos positivos controlada explícitamente. El repositorio es pequeño en adopción (14 descargas, 0 likes) y su licencia es no comercial, lo que condiciona su uso en producción.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (basada en Qwen3.5-8B, detalles específicos no disponibles) |
-| Parametros totales | 7.936.692.736 |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-9B) con cabeza de clasificación de secuencias |
+| Parámetros totales | 7.936.692.736 (7,9 B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Tipos de cuantización | no disponible (pesos publicados en bf16, ~16 GB) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | CC BY-NC-SA 4.0 (modelo base Qwen/Qwen3.5-9B bajo Apache 2.0) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo se basa en Qwen3.5-8B, un transformer de la familia Qwen, pero no se han publicado detalles específicos sobre la configuración interna (número de capas, cabezas de atención, etc.) en la información disponible. El ajuste fino se ha realizado sobre dicho modelo base, presumiblemente con un dataset orientado a la detección de contenido generado por IA y clasificación de texto, aunque no se especifican los datos de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas como RLHF o DPO. La ausencia de documentación técnica detallada impide conocer innovaciones concretas como decodificación especulativa o mecanismos de atención alternativos. El autor, Rishanth Rajendhran, tiene un perfil investigador que sugiere un enfoque riguroso, pero no se ha publicado información adicional sobre el proceso de entrenamiento en la ficha de Hugging Face.
+El modelo reutiliza el modelo de lenguaje de Qwen3.5-9B y le añade una cabeza de clasificación de secuencias, siguiendo el esquema clásico de fine-tuning para `text-classification` con la librería transformers. La innovación no está en la arquitectura sino en la unidad de análisis: en lugar de clasificar el documento completo, la variante PerItem puntúa cada elemento del outline por separado y agrega los resultados al documento mediante la media de los log-odds. El pipeline asociado (paquete `idealens`) asigna a cada documento uno de ocho formatos, extrae el outline con un prompt, un vocabulario de roles y ejemplos resueltos concretos, y después puntúa ese outline con este modelo.
+
+El entrenamiento se realizó sobre la partición de entrenamiento del dataset WildOutlines, un corpus de documentos con outlines etiquetados. Según la model card, durante la preparación de los datos de entrenamiento se aplica un paso de parafraseo, pero los outlines deben puntuarse tal como se extraen en inferencia. Los umbrales de decisión se ajustaron sobre la partición `calibration` de WildOutlines, que contiene 80.000 documentos humanos, con cortes globales, por formato y por tema a tasas de falsos positivos del 0,1 %, 0,5 %, 1 %, 2 % y 5 %. El corte global por defecto es 0,09609, correspondiente al 1 % de falsos positivos. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Detección de contenido generado por IA: el modelo está etiquetado para clasificación de texto orientada a identificar si un texto ha sido producido por un modelo de lenguaje, según los tags `ai-detection` y `text-classification`.
-- Clasificación de texto: al ser un modelo de clasificación, puede asignar etiquetas o categorías a fragmentos de texto, aunque el alcance exacto de las clases no está documentado.
-- Capacidades heredadas del modelo base Qwen3.5-8B: al ser un ajuste fino, conserva las capacidades generales de Qwen3.5-8B en generación de texto, razonamiento y comprensión del lenguaje, aunque el entrenamiento específico puede haber reducido o especializado estas habilidades.
-- No se ha confirmado soporte para tool calling, agentes, razonamiento multi-paso, capacidades multimodales o modos de pensamiento explícitos. Tampoco se especifican las lenguas soportadas.
+- Detección de procedencia de ideas: clasifica un documento según si sus ideas atribuyen a un humano o a una IA, con salida P(human) a nivel de documento y P(human) por elemento del outline.
+- Clasificación por elemento (per-item): devuelve `item_p_human` para cada ítem del outline, lo que permite inspeccionar qué partes del documento disparan la señal.
+- Agregación por media de log-odds: combina las puntuaciones de los ítems en una única puntuación de documento.
+- Umbrales calibrados: aplica cortes globales, por formato y por tema a cinco tasas de falsos positivos distintas.
+- Clasificación de formato documental: el pipeline asociado asigna cada documento a uno de ocho formatos antes de la extracción del outline.
+- Extracción de outlines con roles: genera outlines etiquetados con roles mediante un prompt y vocabulario específicos, usando Gemini 3.7 Flash por defecto y con soporte para Vertex, OpenAI, Anthropic, OpenRouter o servidores locales.
+- Integración con transformers y con el paquete `idealens` (PyPI, extra `hf`), incluyendo uso por línea de comandos sobre JSONL.
+- Capacidad multilingüe: limitada al inglés según la model card.
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas: el modelo puede integrarse en pipelines de moderación para detectar si un comentario o publicación ha sido generado automáticamente, ayudando a filtrar spam o contenido fraudulento. Su tamaño de 8B permite ejecutarlo en servidores con una GPU profesional.
-- Verificación de autenticidad en entornos académicos: puede utilizarse para señalar posibles textos generados por IA en trabajos estudiantiles, aunque su precisión dependerá de la calidad del entrenamiento y de la evolución de los generadores.
-- Auditoría de campañas de desinformación: organizaciones de fact-checking pueden emplearlo para identificar contenido sintético en redes sociales, priorizando la revisión humana de los casos marcados como probables generados por IA.
-- Análisis de reseñas de productos: en comercio electrónico, el modelo puede clasificar reseñas sospechosas de ser generadas automáticamente, mejorando la confianza en las valoraciones de los usuarios.
-- Investigación en detección de texto sintético: sirve como herramienta de referencia para estudios comparativos sobre métodos de detección de contenido generado por modelos de lenguaje, dado su origen académico.
-- Filtrado de datos para entrenamiento: puede emplearse para limpiar datasets de entrenamiento eliminando textos generados por IA, asegurando que los modelos futuros se entrenen con datos predominantemente humanos.
+- Verificación de autoría en publicaciones académicas: dado un manuscrito, el pipeline extrae su outline y el modelo puntúa cada idea; un artículo con ideas originales del autor pero prosa asistida por IA se clasifica como humano, evitando falsos positivos en revisiones editoriales.
+- Moderación de contenido en plataformas de escritura: se puede aplicar el corte al 1 % de falsos positivos sobre documentos largos para marcar envíos sospechosos sin penalizar a autores que usan asistentes de redacción sobre su propio material.
+- Auditoría de trabajos estudiantiles: el desglose `item_p_human` permite al evaluador ver qué secciones concretas del esquema parecen generadas, en lugar de una única etiqueta opaca sobre el texto completo.
+- Investigación sobre procedencia de contenido: el modelo sirve como componente de un estudio comparativo entre detección a nivel de prosa (ProseLens) y a nivel de idea (IdeaLens) sobre el mismo corpus.
+- Calibración por dominio: para dominios distintos del texto web en inglés, el paquete permite reajustar los cortes con `idealens calibrate` sobre documentos humanos propios y reutilizar este detector sin cambiar los pesos.
+- Análisis de corpus a gran escala: al ser un clasificador de 7,9 B en bf16 que cabe en una sola GPU, se puede procesar un lote de documentos JSONL en una pasada con `idealens run docs.jsonl -o scores.jsonl`, registrando P(human) y el veredicto por documento.
+- Detección de ideas en documentos con estructura de outline: útil en informes, propuestas y artículos con secciones claras, donde la agregación por ítem aprovecha la estructura en lugar de promediar sobre texto plano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de métricas como MMLU, HumanEval o GSM8K para este modelo, ni comparaciones con otros detectores de contenido sintético. La ausencia de datos de evaluación impide valorar su rendimiento cuantitativo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de 7,9B parámetros en precisión fp16, se requiere aproximadamente 16 GB de VRAM solo para los pesos. Con cuantización de 8 bits (int8) se puede reducir a unos 8 GB, y con 4 bits a unos 4-5 GB, aunque no se han publicado cuantizaciones oficiales.
-- GPU recomendadas: una NVIDIA RTX 4090 (24 GB) o A100 (40 GB) son suficientes para inferencia en fp16. Para cuantización 4 bits, una RTX 3090 o RTX 4070 podrían ser viables.
-- En consumer GPU: sí, es posible ejecutarlo en GPUs de consumo con al menos 16 GB de VRAM si se usa fp16, o con 8-10 GB si se aplica cuantización manual mediante herramientas como llama.cpp o AutoGPTQ.
-- Opciones de despliegue: dado el formato safetensors, se puede servir con vLLM, TGI o Transformers de Hugging Face. También es convertible a GGUF para su uso con llama.cpp u Ollama, aunque no se proporcionan conversiones oficiales.
-- Latencia y throughput: no disponibles en la documentación.
+- VRAM estimada para inferencia: aproximadamente 16 GB en bf16, según la model card; una GPU es suficiente.
+- GPU recomendadas: no se especifican modelos concretos; por el tamaño en bf16 encaja en A100 40 GB, H100, L40S o RTX 6000 Ada. En GPUs de consumo de 24 GB (RTX 3090, 4090) el peso en bf16 ocupa cerca de 16 GB, dejando margen limitado para activaciones y lote.
+- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más en bf16; en tarjetas de 16 GB requeriría cuantización, cuyos formatos no se documentan.
+- Opciones de despliegue: transformers (librería declarada), paquete `idealens` con extra `hf` y endpoints compatibles. No se documenta soporte explícito de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicos para detección de contenido generado por IA. Alternativas conocidas en el campo (como GPTZero, RoBERTa-based detectors o modelos como `openai-detector`) no son directamente comparables por diferencias de arquitectura y entrenamiento. Tampoco se han publicado comparativas con otros modelos de la familia Qwen. Por tanto, la comparativa no está disponible.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IdeaLens-Qwen3.5-9B-PerItem | 7,9 B | no disponible | Detección de ideas por ítem | CC BY-NC-SA 4.0 | Hugging Face, 14 descargas |
+| IdeaLens | no disponible | no disponible | Detección de ideas a nivel de documento | no disponible | Hugging Face (modelo principal del proyecto) |
+| ProseLens | no disponible | no disponible | Detección de prosa generada por IA | no disponible | Hugging Face (contraparte a nivel de prosa) |
+| Qwen/Qwen3.5-9B (base) | 9 B (según nombre) | no disponible | Modelo de lenguaje general | Apache 2.0 | Hugging Face |
+
+La comparación con detectores de texto generado por IA de propósito general no está disponible en la información proporcionada; los únicos modelos comparables documentados son los del propio proyecto IdeaLens y el modelo base.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene acceso restringido (gated) y requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso comercial o académico según los términos que el autor establezca.
-- No se ha documentado la composición del dataset de entrenamiento, por lo que pueden existir sesgos específicos hacia ciertos estilos de texto, idiomas o tipos de generadores de IA.
-- Al ser un modelo de clasificación, su precisión depende del equilibrio entre falsos positivos y falsos negativos; sin métricas publicadas, no se puede estimar su fiabilidad en producción.
-- La fecha de creación (2026) y la falta de documentación técnica sugieren que es un proyecto reciente y posiblemente experimental, con soporte limitado.
-- El modelo hereda las limitaciones del modelo base Qwen3.5-8B, incluyendo posibles alucinaciones en generación de texto si se usa fuera de su tarea de clasificación.
-- No se indica si el modelo soporta múltiples idiomas; si el entrenamiento se realizó solo en inglés, su rendimiento en otros idiomas puede ser deficiente.
-- No hay información sobre la licencia de los datos de entrenamiento ni sobre posibles restricciones adicionales más allá de la Apache-2.0 declarada.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial, exige atribución y obliga a compartir las obras derivadas bajo la misma licencia. El modelo base Qwen3.5-9B es Apache 2.0, pero la licencia del fine-tuning es más restrictiva.
+- Los umbrales calibrados no son transferibles entre modelos: un corte ajustado para este detector no sirve para otro, y aplicarlo produciría tasas de error no controladas.
+- Los cortes por defecto se ajustaron sobre texto web en inglés; para documentos de otros dominios o idiomas hay que recalibrar con `idealens calibrate` sobre documentos humanos propios.
+- El modelo solo declara inglés; su comportamiento en castellano u otros idiomas no está documentado ni validado.
+- Dependencia del pipeline de extracción: la puntuación depende de que el outline se extraiga con el prompt, el vocabulario de roles y los ejemplos con los que se entrenó; usar otro extractor o prompt puede degradar los resultados.
+- El pipeline por defecto recurre a Gemini 3.7 Flash para clasificar formato y extraer outlines, lo que introduce una dependencia de un servicio externo y de una clave de API, además de enviar el texto a un tercero.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de clasificación errónea: la salida es una probabilidad calibrada para una tasa de falsos positivos concreta, no una certeza sobre la autoría.
+- No se documentan sesgos conocidos, comportamiento en documentos muy cortos, ni robustez frente a texto adversarial o parafraseado deliberadamente.
+- Adopción muy baja (14 descargas, 0 likes) y repo de 15,9 GB; conviene validar el modelo en el dominio propio antes de integrarlo en un flujo de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rishanthrajendhran/ideadet-qwen8b-1m-items
-- Perfil del autor en Hugging Face: https://huggingface.co/rishanthrajendhran
-- Página personal del autor: https://rishanthrajendhran.github.io/
-- GitHub del autor: https://github.com/RishanthRajendhran/
-- Datasets del autor: https://huggingface.co/rishanthrajendhran/datasets
+- Modelo en Hugging Face: https://huggingface.co/rishanthrajendhran/ideadet-qwen8b-1m-items
+- Modelo principal IdeaLens: https://huggingface.co/rishanthrajendhran/IdeaLens
+- Contraparte a nivel de prosa ProseLens: https://huggingface.co/rishanthrajendhran/ProseLens
+- Dataset WildOutlines: https://huggingface.co/datasets/rishanthrajendhran/WildOutlines
+- Repositorio del paquete idealens: https://github.com/RishanthRajendhran/IdeaLens
+- Paquete en PyPI: https://pypi.org/project/idealens/
+- Colección IdeaLens: https://huggingface.co/collections/rishanthrajendhran/idealens-6abee785ce6196fc0be9200f
+- Artículo (arXiv): https://arxiv.org/abs/2610.06778
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

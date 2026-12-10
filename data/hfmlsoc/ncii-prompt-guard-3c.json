@@ -31,12 +31,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 215,
+  "downloads_30d": 204,
   "trending_score": 0,
   "parameters": 268100096,
   "parameters_human": "268.1M",
-  "storage_bytes": 1139201451,
-  "storage_human": "1.1 GB",
+  "storage_bytes": 1172590619,
+  "storage_human": "1.2 GB",
   "context_length": null,
   "base_model": "microsoft/harrier-oss-v1-270m",
   "formats": [

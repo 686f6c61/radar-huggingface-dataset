@@ -2,49 +2,49 @@
 
 ## Resumen
 
-SmolVLA para Neil: pick up the cup es una política vision-language-action (VLA) afinada a partir de `lerobot/smolvla_base` que controla a Neil, un manipulador móvil de código abierto construido con elementos LEGO SPIKE Prime, una Raspberry Pi 4 y un Build HAT. El modelo recibe el estado del robot (ángulos de las ruedas, posición del brazo y de la pinza), una instrucción en lenguaje natural ("pick up the cup") y dos imágenes de cámara, y emite secuencias de 50 acciones para los cuatro motores del robot. Resuelve una tarea concreta: desplazarse hasta un vaso de papel sobre una mesa y levantarlo.
+SmolVLA for Neil: pick up the cup es un checkpoint de política vision-language-action (VLA) afinado a partir de `lerobot/smolvla_base` para controlar a Neil, un manipulador móvil de código abierto construido con piezas LEGO SPIKE Prime, una Raspberry Pi 4 y un Build HAT. El modelo resuelve una tarea concreta: llevar al robot hasta un vaso de papel sobre una mesa y levantarlo. No es un modelo de lenguaje general, sino un controlador neuronal que traduce observaciones sensoriales (estado de los motores e imágenes de dos cámaras) en comandos de actuación.
 
-El checkpoint corresponde al paso 10.000 de un entrenamiento realizado con LeRobot 0.6.1 sobre 46 demostraciones teleoperadas con mando (4.989 fotogramas a 10 fps), y fue seleccionado por su autora, Qiqian Qiu, como el mejor de sus modelos para la tarea del vaso. Con 450 millones de parámetros y un repositorio de 0,9 GB, es un modelo pequeño orientado a investigación en robótica de bajo coste, no a despliegue generalista.
+El checkpoint corresponde al paso 10.000 del entrenamiento, seleccionado por su autora, Qiqian Qiu, como el mejor de su serie de modelos para la tarea del vaso. Se entrenó con 46 demostraciones teleoperadas con mando (4.989 fotogramas a 10 fps) durante unos 50 minutos en una NVIDIA A100, usando LeRobot 0.6.1. El modelo tiene 450.046.176 parámetros y se distribuye en formato safetensors bajo licencia Apache-2.0.
 
-Su relevancia es doble: por un lado demuestra que un VLA compacto puede ejecutar tareas de manipulación sobre hardware educativo asequible; por otro, ilustra el flujo completo de LeRobot (dataset, entrenamiento, checkpoint e inferencia en robot real) con una licencia Apache-2.0 que facilita la reutilización.
+Su relevancia es práctica: demuestra el flujo completo de afinado de un VLA pequeño sobre hardware robótico de bajo coste, reproducible con la librería LeRobot y con requisitos de cómputo modestos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (SmolVLA), política de imitación con salida en chunks de acciones |
+| Arquitectura | Vision-language-action (SmolVLA); detalles internos no disponibles |
 | Parametros totales | 450.046.176 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (instrucción de tarea en inglés: "pick up the cup") |
+| Idiomas soportados | no disponible (el modelo recibe una instruccion de tarea en texto; en el entrenamiento se uso la frase "pick up the cup") |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería lerobot) |
+| Formato de pesos | safetensors (libreria lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de `lerobot/smolvla_base`, una política VLA de la familia SmolVLA integrada en LeRobot. La arquitectura combina un codificador visual y de lenguaje con un cabezal de política que predice chunks de 50 acciones para los cuatro motores (dos ruedas, brazo y pinza). Las entradas son el estado del robot (ángulo acumulado de cada rueda desde el inicio de la ejecución, posiciones del brazo y de la pinza), la instrucción textual de la tarea y dos cámaras: `camera1`, la Pi Camera frontal del robot, y `camera2`, un teléfono situado sobre la mesa con vista cenital. La salida sigue el modo de acción `angle` del código de inferencia de Neil.
+El modelo es una política SmolVLA afinada desde `lerobot/smolvla_base`. Recibe como entradas el estado del robot (ángulo de cada rueda desde el inicio de la ejecución, y posiciones del brazo y la pinza), la instrucción de tarea "pick up the cup" y dos imágenes: `camera1` (Pi Camera frontal del robot) y `camera2` (teléfono situado sobre la mesa, con vista cenital). Genera como salida bloques de 50 acciones para los cuatro motores (dos ruedas, brazo y pinza), en el modo de acción denominado `angle`.
 
-El entrenamiento se realizó con LeRobot 0.6.1 durante 10.000 pasos, con batch de 32, tasa de aprendizaje 1e-4, 1.000 pasos de warm-up, decaimiento coseno y semilla 1000, sobre una única NVIDIA A100 durante aproximadamente 50 minutos. El dataset `pick_cup_angle` contiene 46 demostraciones teleoperadas con mando, 4.989 fotogramas a 10 fps, para la tarea "pick up the cup". Se guardó un checkpoint cada 2.000 pasos y el publicado es el del paso 10.000. No se documenta uso de RLHF ni DPO; se trata de aprendizaje por imitación supervisado.
+El entrenamiento se realizó con LeRobot 0.6.1 sobre el dataset `pick_cup_angle`: 46 demostraciones teleoperadas con mando, 4.989 fotogramas a 10 fps. Se ejecutaron 10.000 pasos con tamaño de lote 32, tasa de aprendizaje 1e-4, 1.000 pasos de calentamiento y decaimiento coseno, semilla 1000, en una única NVIDIA A100 durante aproximadamente 50 minutos. Se guardó un checkpoint cada 2.000 pasos y se seleccionó el final (paso 10.000). Los hiperparámetros completos están en `train_config.json`, con las rutas del clúster sustituidas por `/path/to/vla`. No se documentan detalles de composición del dataset más allá de las demostraciones, ni fases de RLHF o DPO.
 
 ## Capacidades
 
-- Control visomotor de un manipulador móvil: convierte observaciones visuales y estado propioceptivo en acciones de motor.
-- Seguimiento de instrucciones de tarea en lenguaje natural, limitado a la tarea entrenada ("pick up the cup").
-- Fusión de dos vistas de cámara (frontal en el robot y cenital sobre la mesa).
-- Predicción de chunks de 50 acciones, lo que reduce la frecuencia de inferencia necesaria.
-- Control de cuatro grados de libertad efectivos: dos ruedas diferenciales, brazo y pinza.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni modo thinking.
-- No se documentan capacidades multilingües ni de propósito general; es una política específica de tarea.
+- Control robótico de manipulación móvil: genera comandos de motor para las dos ruedas, el brazo y la pinza.
+- Percepción visual multimodal: procesa simultáneamente una vista frontal y una vista cenital.
+- Condicionamiento por instrucción de tarea en lenguaje natural (entrenado con "pick up the cup").
+- Predicción de acciones en bloques de 50 pasos (action chunking).
+- Ejecución de una tarea específica de recogida de objetos (un vaso de papel) sobre una mesa.
+- Integración con el ecosistema LeRobot para inferencia en el robot Neil.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, generación de texto libre ni otras modalidades (audio).
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación: servir como referencia reproducible de un pipeline completo de LeRobot (dataset, entrenamiento en A100, checkpoint e inferencia) para estudiar cómo escala el rendimiento con el número de demostraciones.
-- Manipulación de bajo coste en educación: desplegar un VLA sobre un robot LEGO SPIKE Prime con Raspberry Pi 4 permite montar prácticas de robótica e IA sin hardware industrial.
-- Base para ajuste fino en nuevas tareas: al partir de `smolvla_base` y estar bajo Apache-2.0, puede reentrenarse con un dataset propio de pocas decenas de demostraciones para tareas análogas de recogida.
-- Evaluación de políticas en mesa de laboratorio: la configuración con cámara cenital y cámara frontal sirve para comparar esquemas de observación y su impacto en la tasa de éxito.
-- Punto de partida para investigación en chunking de acciones: el tamaño de chunk de 50 acciones es un parámetro directamente modificable para estudiar latencia frente a reactividad.
-- Demostración de extremo a extremo en robótica móvil: integra locomoción diferencial y manipulación en una sola política, útil para ilustrar arquitecturas VLA en docencia y divulgación.
+- Recogida de objetos en laboratorio: el modelo ejecuta la secuencia de aproximación al vaso y levantamiento con la pinza, usando la vista frontal y la cenital para localizar el objetivo.
+- Base para nuevos afinados: sirve como punto de partida para entrenar políticas de otras tareas sobre el mismo robot Neil, reutilizando la arquitectura SmolVLA y el pipeline de LeRobot.
+- Reproducción de experimentos de VLA de bajo coste: permite replicar el flujo completo (teleoperación, dataset, entrenamiento en A100, despliegue) con hardware LEGO SPIKE Prime y Raspberry Pi 4.
+- Evaluación de action chunking en robótica: útil para estudiar cómo afecta la predicción de bloques de 50 acciones a la estabilidad del control en un manipulador móvil.
+- Demostraciones educativas: ejemplo didáctico de entrenamiento de políticas robóticas con instrucciones en lenguaje natural para cursos y talleres.
+- Pruebas de robustez perceptual: al depender de dos cámaras, permite analizar el efecto de cambios de iluminación o punto de vista sobre el éxito de la tarea.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 450 millones de parámetros en precisión de 16 bits el peso ronda los 0,9 GB, por lo que en la práctica cabe en GPUs de consumo, aunque el dato no está confirmado por el autor.
-- GPU de entrenamiento documentada: una NVIDIA A100, 10.000 pasos en aproximadamente 50 minutos.
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU con al menos unos pocos GB de VRAM libre debería poder ejecutar la inferencia, pero no hay cifras publicadas.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio (0,9 GB), aunque no se especifica un modelo concreto.
-- Opciones de despliegue: la librería `lerobot` (versión 0.6.1 en entrenamiento) con el código de inferencia de Neil; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 450 millones de parámetros en precisión completa (fp32) serían aproximadamente 1,8 GB de pesos, y en fp16 unos 0,9 GB, sin contar activaciones ni buffers de imagen.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA A100; para inferencia no se especifica GPU concreta.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 4-8 GB de VRAM, aunque no está documentado por el autor.
+- Opciones de despliegue: LeRobot 0.6.1 (librería declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de política.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| neil-robot/smolvla_pick_cup_angle | 450 M | no disponible | Recoger un vaso (Neil) | Apache-2.0 | Hugging Face |
-| lerobot/smolvla_base | no disponible | no disponible | Política VLA base, ajustable | Apache-2.0 (según modelo derivado) | Hugging Face |
-| Políticas de imitación tipo ACT/diffusion policy en LeRobot | no disponible | no disponible | Manipulación por imitación | variable | Repositorio LeRobot |
+| neil-robot/smolvla_pick_cup_angle | 450.046.176 | no disponible | Recogida de vaso en robot Neil | Apache-2.0 | Hugging Face |
+| lerobot/smolvla_base | no disponible | no disponible | Política VLA base para afinado | no disponible | Hugging Face |
+| Otros VLA de la familia LeRobot | no disponible | no disponible | Manipulación robótica | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: solo ejecuta la tarea "pick up the cup" en la configuración física de Neil; no generaliza a otras instrucciones ni a otros robots.
-- Dependencia del entorno: requiere la misma disposición de cámaras (Pi Camera frontal y teléfono cenital) y las mismas escalas de estado y acción que en el entrenamiento.
-- Dataset pequeño: 46 demostraciones y 4.989 fotogramas implican riesgo de sobreajuste y baja robustez ante cambios de iluminación, posición de objetos o del propio robot.
-- Riesgo de alucinación motora: al ser una política de imitación, puede producir acciones plausibles pero incorrectas sin señal de incertidumbre.
-- Privacidad: las grabaciones originales muestran personas identificables del laboratorio; el modelo se entrenó con las grabaciones sin desenfocar, aunque no se publican hasta difuminar los rostros.
-- Licencia Apache-2.0 permite uso comercial, pero las marcas LEGO y SPIKE y Raspberry Pi no patrocinan ni respaldan el proyecto; su uso está sujeto a las condiciones de sus titulares.
-- No hay información sobre sesgos demográficos, rendimiento en producción ni métricas de tasa de éxito.
+- Modelo altamente específico: entrenado únicamente para la tarea "pick up the cup" con el robot Neil; no generaliza a otras tareas ni a otro hardware sin nuevo afinado.
+- Dataset pequeño: 46 demostraciones y 4.989 fotogramas, lo que limita la robustez ante variaciones de posición, iluminación o apariencia del objeto.
+- Dependencia de dos cámaras y de una configuración física concreta (LEGO SPIKE Prime, Raspberry Pi 4, Build HAT).
+- Riesgo de fallo en la manipulación sin métricas publicadas de tasa de éxito; no hay benchmarks que cuantifiquen su fiabilidad.
+- Privacidad: las grabaciones originales muestran personas identificables en el laboratorio y el modelo se entrenó con las grabaciones sin difuminar los rostros; el dataset no se publica hasta aplicar el desenfoque.
+- Idiomas: no se documenta soporte multilingüe; la instrucción de tarea se usó en inglés.
+- Licencia Apache-2.0 permite uso comercial, pero las marcas LEGO y Raspberry Pi tienen restricciones de uso de marca ajenas a la licencia del modelo.
+- No se documentan sesgos específicos más allá del posible sesgo de las condiciones del laboratorio de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/neil-robot/smolvla_pick_cup_angle
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- LeRobot (librería): https://github.com/huggingface/lerobot
-- No se han encontrado en la búsqueda web papers, blogs, repositorios o demos adicionales específicos de este checkpoint.
+- Librería LeRobot: https://github.com/huggingface/lerobot

@@ -2,124 +2,131 @@
 
 ## Resumen
 
-IndicBERT Scam & Fraud Classifier v2 es un modelo de clasificacion de secuencias (encoder-only, familia BERT) desarrollado por el usuario anmolshrivastav y entrenado como ajuste fino de ai4bharat/IndicBERTv2-MLM-only. Con 278.042.882 parametros, resuelve la deteccion binaria de mensajes fraudulentos (etiqueta SCAM) frente a mensajes legitimos (etiqueta HAM) en comunicaciones tipicas del contexto indio: amenazas de corte de suministros, suplantacion de entidades bancarias, falsos sorteos, solicitudes de OTP, enlaces de phishing y avisos de KYC, entre otros.
+IndicBERT Scam Classifier v2 es un modelo de clasificación de secuencias (text-classification) afinado sobre `ai4bharat/IndicBERTv2-MLM-only`, orientado a la detección de mensajes fraudulentos, de phishing y de estafa en 14 lenguas y variedades lingüísticas de la India, incluido el hinglish escrito en alfabeto latino. Lo desarrolla el usuario independiente anmolshrivastav y resuelve un problema muy concreto del ecosistema de telecomunicaciones indio: el filtrado automático de SMS y mensajes de aplicaciones de mensajería que suplantan a bancos, servicios postales, compañías eléctricas o programas gubernamentales.
 
-Su relevancia radica en la cobertura multilingue: soporta 13 lenguas indias (assames, bengali, gujarati, hindi, kannada, cachemiro, malayalam, marati, odia, punyabi, tamil, telugu) mas ingles y la variedad Hinglish escrita en alfabeto latino, con un total de 14 codigos de idioma declarados. La version v2 corrige las vulnerabilidades de la v1 ante tecnicas de evasion (protocolos ofuscados como hxxp://, dominios desnudos y peticiones fraudulentas telefonicas concretas) mediante enmascarado de entidades, ponderacion de clases desequilibrada y mineria de negativos duros, pasando de un 98,29 % a un 99,64 % de precision global sobre un conjunto de evaluacion de 1.400 muestras.
+La versión 2 no cambia el backbone (un BERT multilingüe de 278 millones de parámetros), sino la metodología de entrenamiento: enmascarado agresivo de entidades (URL, dominios desnudos, protocolos ofuscados y números de teléfono), ponderación de clases para penalizar exponencialmente los falsos negativos y un bucle de retroalimentación con minería de errores duros sobre la versión 1. El resultado declarado es una precisión global del 99,64 % sobre un conjunto de evaluación multilingüe de 1.400 muestras (100 por lengua), frente al 98,29 % de la v1.
 
-El modelo se publica con licencia MIT y formato safetensors, es compatible con el ecosistema transformers y con text-embeddings-inference, y esta pensado como herramienta de apoyo a la clasificacion, no como sistema definitivo de verificacion de fraude.
+Es relevante ahora por dos motivos: el fraude por SMS y mensajería en India es un vector de ataque masivo y las soluciones comerciales suelen cubrir bien el inglés pero fallan en lenguas indias; y el modelo se distribuye con licencia MIT, pesos en safetensors y ONNX, y es compatible con text-embeddings-inference y endpoints de Hugging Face, lo que lo hace desplegable en infraestructura modesta. No es un modelo generativo: es un clasificador binario (estafa / legítimo) de propósito específico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (familia BERT), ajuste fino de ai4bharat/IndicBERTv2-MLM-only |
-| Parametros totales | 278.042.882 |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes cuantizadas) |
-| Idiomas soportados | as, bn, en, gu, hi, hi-Latn (Hinglish), kn, ks, ml, mr, or, pa, ta, te |
+| Arquitectura | Transformer encoder BERT (IndicBERTv2), cabeza de clasificación de secuencias |
+| Parámetros totales | 278.042.882 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del backbone IndicBERTv2; no se especifica en la model card) |
+| Tipos de cuantización | no disponible (se distribuyen safetensors y ONNX; no se documentan variantes GGUF ni cuantizaciones) |
+| Idiomas soportados | as, bn, en, gu, hi, hi-Latn (hinglish), kn, ks, ml, mr, or, pa, ta, te |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, ONNX |
+| Pipeline | text-classification |
+| Modelo base | ai4bharat/IndicBERTv2-MLM-only |
+| Dataset de entrenamiento | anmolshrivastav/scam_ham_india_14_languages |
+| Tamaño del repositorio | 3,1 GB |
+| Descargas / likes | 12 / 1 |
+| Compatibilidad | text-embeddings-inference, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de secuencias construido sobre IndicBERTv2-MLM-only, un transformer encoder-only de tipo BERT. La tarea es de clasificacion binaria de texto (SCAM frente a HAM) en 14 idiomas y variedades linguisticas. No se trata de un modelo generativo, sino de un clasificador discriminativo orientado a produccion para moderacion y filtrado de mensajes.
+El modelo es un encoder BERT multilingüe (IndicBERTv2 en su variante MLM-only) con una cabeza lineal de clasificación binaria añadida para la tarea scam/ham. No hay decodificación autoregresiva, ni atención lineal, ni decodificación especulativa: es un clasificador puro que produce una distribución sobre dos etiquetas a partir del token de clasificación. El backbone está preentrenado con enmascarado de lenguaje sobre corpus indios, lo que explica su cobertura de 13 lenguas con escritura propia más el hinglish.
 
-El entrenamiento de la v2 se realizo sobre hardware Nvidia T4 con tres innovaciones principales respecto a la v1. Primero, enmascarado agresivo de entidades: expresiones regulares sustituyen URL, dominios desnudos y protocolos ofuscados por el token [URL], y numeros de telefono de 10 digitos y codigos internacionales por el token [PHONE]. Segundo, ponderacion de clases desequilibrada modificando la funcion de perdida para penalizar de forma exponencialmente mayor los falsos negativos (scam clasificado como ham) que los falsos positivos. Tercero, un bucle de retroalimentacion continua (mineria de negativos duros): los errores de la v1 se registraron como "hard mistakes", se sobremuestrearon y se mezclaron con un lote fraccionario de los datos originales para evitar olvido catastrofico, reentrenando con una tasa de aprendizaje de 1e-5. El conjunto de datos empleado es anmolshrivastav/scam_ham_india_14_languages.
+El entrenamiento de la v2 se ejecutó en una GPU Nvidia T4 y consta de tres componentes diferenciados. Primero, un preprocesado con expresiones regulares que sustituye URL, dominios desnudos y protocolos ofuscados (por ejemplo `hxxp://`) por el token `[URL]`, y números de teléfono de 10 dígitos y prefijos internacionales por `[PHONE]`; esto fuerza al modelo a aprender patrones semánticos y estructurales en lugar de memorizar indicadores concretos. Segundo, una función de pérdida con pesos de clase que penaliza los falsos negativos (estafa clasificada como legítima) exponencialmente más que los falsos positivos, decisión coherente con el coste asimétrico del dominio. Tercero, un bucle de retroalimentación continua: los errores de la v1 se registran como "hard mistakes", se sobremuestrean, se mezclan con una fracción del dataset original para evitar olvido catastrófico y se reentrenan con una tasa de aprendizaje muy baja (1e-5) para actualizaciones semánticas dirigidas.
+
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un clasificador de este tipo).
 
 ## Capacidades
 
-- Deteccion de fraude y estafa (clasificacion SCAM / HAM) en 14 idiomas y variedades del contexto indio.
-- Reconocimiento de amenazas de corte de suministros basicos (por ejemplo, electricidad).
-- Deteccion de suplantacion de bancos, India Post y servicios de mensajeria.
-- Identificacion de falsos sorteos, subsidios y supuestos planes gubernamentales.
-- Deteccion de solicitudes de pago sospechosas y demandas de tasas.
-- Reconocimiento de enlaces de phishing y URL maliciosas (incluye manejo de protocolos ofuscados y dominios desnudos).
-- Deteccion de peticiones de OTP, contrasenas, PIN o datos bancarios.
-- Identificacion de mensajes falsos de entrega, reembolso, verificacion de cuenta y KYC.
-- Deteccion de mensajes promocionales y de recompensa sospechosos.
-- Distincion de mensajes transaccionales potencialmente legitimos: notificaciones de OTP, alertas de debito o transaccion, recordatorios de facturas y avisos de servicio de estilo oficial.
-- Soporte multilingue con manejo especifico de Hinglish en alfabeto latino.
-- No se documenta soporte de tool calling, function calling, capacidades de agente, vision ni audio.
+- Clasificación binaria de mensajes en estafa (scam) o legítimo (ham) en 14 lenguas y variedades de la India.
+- Detección de amenazas de corte de suministros (electricidad, agua) y falsas desconexiones.
+- Detección de suplantación de entidades: bancos, India Post, servicios de mensajería y paquetería.
+- Detección de falsos premios de lotería, subvenciones y programas gubernamentales.
+- Detección de solicitudes de pago sospechosas y cobros de tasas de procesamiento.
+- Detección de phishing y enlaces maliciosos, incluidos dominios desnudos y protocolos ofuscados.
+- Detección de solicitudes de OTP, contraseñas, PIN o datos bancarios.
+- Detección de mensajes falsos de entrega, reembolso, verificación de cuenta y KYC.
+- Detección de promociones y recompensas sospechosas.
+- Distinción de mensajes transaccionales legítimos: notificaciones de OTP, alertas de débito, recordatorios de facturas y avisos oficiales.
+- Capacidad multilingüe real, incluida la transliteración (hinglish en alfabeto latino).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Filtrado de SMS y mensajes de operadoras: el clasificador puede procesar el texto entrante y marcar como SCAM los mensajes que contengan patrones de fraude financiero o suplantacion, aprovechando su cobertura de 14 idiomas indios en un unico modelo.
-- Moderacion en aplicaciones de mensajeria: integrado antes de la entrega, permite bloquear o etiquetar mensajes fraudulentos que imitan avisos bancarios, de India Post o de mensajeria.
-- Proteccion de banca movil: al analizar notificaciones y SMS de clientes, distingue alertas transaccionales legitimas (debito, OTP) de intentos de phishing que solicitan credenciales.
-- Alertas antiphishing en navegadores o pasarelas: el enmascarado de URL y dominios desnudos facilita detectar enlaces sospechosos dentro de textos.
-- Atencion al cliente automatizada: enrutado previo de tickets o mensajes que contengan intentos de estafa o demandas de pago fraudulentas hacia un flujo de revision humana.
-- Cumplimiento y antifraude en telecomunicaciones: analisis por lotes de trafico de mensajes para identificar campanas de tele-fraude dirigidas a usuarios de distintas regiones linguisticas.
-- Formacion y concienciacion: clasificacion de ejemplos reales para etiquetar corpus de formacion sobre fraude en multiple idioma.
-- Investigacion academica en NLP indic: punto de partida para estudiar deteccion de fraude multilingue y sesgos entre lenguas con pocos recursos.
+- Filtrado de SMS en pasarelas de operador: el modelo se sitúa como clasificador previo a la entrega del mensaje al usuario, con un umbral ajustable para priorizar la reducción de falsos negativos; su coste de inferencia es bajo porque el backbone tiene 278 millones de parámetros y la tarea es una sola pasada forward.
+- Moderación de mensajes en aplicaciones de mensajería: integrado como servicio de clasificación por lotes sobre el texto del mensaje, permite marcar conversaciones sospechosas en hindi, tamil o bengalí sin depender de reglas manuales por lengua.
+- Protección de banca móvil y banca por SMS: el modelo distingue alertas transaccionales legítimas de intentos de phishing que imitan el formato del banco, lo que permite mostrar avisos al usuario solo cuando la clasificación es de riesgo.
+- Automatización de denuncias y triaje en centros de atención al ciudadano: clasificación previa de los mensajes reenviados por usuarios para enrutar los casos de fraude a un equipo especializado y descartar notificaciones legítimas.
+- Análisis forense y de inteligencia de amenazas: procesamiento por lotes de corpus de mensajes reportados para extraer patrones de campañas de estafa por lengua y por tipo de suplantación.
+- Filtrado de correo y notificaciones push en aplicaciones de comercio electrónico: detección de falsos avisos de entrega y reembolso que suplantan a plataformas logísticas.
+- Enriquecimiento de datasets para entrenamiento: etiquetado automático de grandes volúmenes de mensajes en lenguas indias como paso previo a la revisión humana, gracias a su licencia MIT y a los formatos safetensors/ONNX.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a un conjunto de evaluacion multilingue curado manualmente con 100 muestras por idioma (50 SCAM y 50 HAM), 1.400 en total.
+Los resultados publicados corresponden a un conjunto de evaluación multilingüe propio del autor, con 100 muestras por lengua (50 scam y 50 ham), 1.400 en total. No son benchmarks académicos estándar y no se comparan con modelos externos.
 
-| Metrica | v1 (baseline) | v2 (optimizado) |
+| Métrica | v1 baseline | v2 optimizada |
 |---|---:|---:|
-| Muestras de evaluacion | 1.400 | 1.400 |
+| Muestras de evaluación | 1.400 | 1.400 |
 | Predicciones correctas | 1.376 | 1.395 |
 | Predicciones incorrectas | 24 | 5 |
-| Precision global | 98,29 % | 99,64 % |
+| Precisión global | 98,29 % | 99,64 % |
 
-Desglose por idioma (v2):
-
-| Idioma | Muestras | Correctas | Precision |
+| Lengua | Muestras | Correctas | Precisión |
 |---|---:|---:|---:|
-| Assames (as) | 100 | 99 | 99,00 % |
-| Bengali (bn) | 100 | 100 | 100,00 % |
-| Ingles (en) | 100 | 100 | 100,00 % |
+| Assamés (as) | 100 | 99 | 99,00 % |
+| Bengalí (bn) | 100 | 100 | 100,00 % |
+| Inglés (en) | 100 | 100 | 100,00 % |
 | Gujarati (gu) | 100 | 100 | 100,00 % |
 | Hindi (hi) | 100 | 100 | 100,00 % |
 | Hinglish (hi-Latn) | 100 | 100 | 100,00 % |
 | Kannada (kn) | 100 | 100 | 100,00 % |
-| Cachemiro (ks) | 100 | 99 | 99,00 % |
+| Cachemir (ks) | 100 | 99 | 99,00 % |
 | Malayalam (ml) | 100 | 100 | 100,00 % |
-| Marati (mr) | 100 | 99 | 99,00 % |
+| Maratí (mr) | 100 | 99 | 99,00 % |
 | Odia (or) | 100 | 100 | 100,00 % |
-| Punyabi (pa) | 100 | 99 | 99,00 % |
+| Punjabi (pa) | 100 | 99 | 99,00 % |
 | Tamil (ta) | 100 | 100 | 100,00 % |
 | Telugu (te) | 100 | 99 | 99,00 % |
 | Total | 1.400 | 1.395 | 99,64 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni métricas de precisión, recall o F1 desagregadas por clase.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 278 millones de parametros, en FP32 los pesos ocupan aproximadamente 1,1 GB (tamano del repositorio: 1,1 GB); en FP16 la cifra se reduce a unos 0,55 GB.
-- GPU recomendadas: el modelo se entreno en una Nvidia T4, que es suficiente para inferencia; tambien es adecuado en GPUs de gama consumer como GTX 1060 6 GB, RTX 3060, RTX 4090, asi como en A100 o H100 (sobradamente dimensionadas para este tamano).
-- Cabe en GPU consumer: si, el modelo es lo bastante pequeno para ejecutarse en practicamente cualquier GPU consumer con al menos 2 GB de VRAM, e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: transformers (libreria declarada), text-embeddings-inference y endpoints compatibles. vLLM y TGI son viables para servir clasificacion en lote si se adaptan al pipeline de text-classification. No hay pesos GGUF publicados, por lo que llama.cpp y Ollama no estan soportados con el material actual.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB solo para pesos (278 millones de parámetros × 4 bytes), más activaciones y overhead; en la práctica, entre 1,5 y 2,5 GB según el tamaño de lote y la longitud de secuencia.
+- En fp16/bf16: aproximadamente 0,56 GB de pesos; el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. Una RTX 3060, RTX 4060, RTX 4090, T4, L4, A10G o A100 son suficientes; el entrenamiento de la v2 se realizó en una T4.
+- Cabe en GPU consumer: sí, en todas las gamas actuales con 4 GB o más, e incluso en CPU para inferencia por lotes con latencia aceptable.
+- Opciones de despliegue: transformers con PyTorch, ONNX Runtime (hay pesos ONNX en el repositorio), text-embeddings-inference y endpoints de Hugging Face. No se documentan artefactos GGUF, por lo que llama.cpp u Ollama requerirían conversión manual.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput alto en GPU y una latencia de milisegundos por muestra, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de terceros en la informacion proporcionada. Como referencia interna, se comparan las dos iteraciones del propio modelo y su base:
+No se dispone de comparativas publicadas con otros clasificadores de spam o estafa en lenguas indias dentro de la información proporcionada. Se puede establecer una comparación estructural con el modelo base y con la versión anterior del mismo autor:
 
-| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| indicbert-scam-classifier-v2 | 278.042.882 | no disponible | 99,64 % | MIT | Hugging Face |
-| indicbert-scam-classifier v1 | no disponible | no disponible | 98,29 % | no disponible | version previa citada en la ficha |
-| ai4bharat/IndicBERTv2-MLM-only | no disponible | no disponible | no aplica (modelo base de MLM, no clasificador) | no disponible | Hugging Face |
+| IndicBERT Scam Classifier v2 | 278 M | no disponible | Clasificación scam/ham, 14 lenguas | MIT | Hugging Face |
+| IndicBERT Scam Classifier v1 | no disponible | no disponible | Clasificación scam/ham | no disponible | Hugging Face (referenciado) |
+| ai4bharat/IndicBERTv2-MLM-only | 278 M (aproximado, mismo backbone) | no disponible | Masked language modeling | no disponible en la información | Hugging Face |
+
+No se conocen modelos comparables de terceros con cobertura equivalente de lenguas indias para esta tarea concreta en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La clasificacion depende exclusivamente del texto proporcionado: un mensaje legitimo puede parecerse a una estafa y una estafa sofisticada puede parecerse a una notificacion oficial. Debe tratarse como ayuda a la clasificacion, no como sistema definitivo de verificacion de fraude.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si existe riesgo de clasificacion erronea (falsos positivos y falsos negativos) en textos ambiguos o fuera de distribucion.
-- Los falsos positivos sobre mensajes transaccionales legitimos (OTP, alertas bancarias) pueden degradar la experiencia de usuario si el modelo se usa como bloqueo duro sin revision.
-- Idiomas cubiertos: 14 codigos centrados en el contexto indio; no se documenta soporte para otras lenguas fuera de ese conjunto.
-- No se documenta la longitud de contexto soportada ni variantes cuantizadas; esto limita la planificacion de despliegues con requisitos estrictos de latencia o memoria.
-- La evaluacion se realizo sobre un conjunto de 1.400 muestras (100 por idioma) de elaboracion propia, por lo que la precision de 99,64 % puede no generalizar a dominios o registros distintos de los evaluados.
-- Las metricas publicadas no incluyen precision, recall ni F1 por clase, lo que dificulta valorar el equilibrio real entre falsos positivos y falsos negativos pese a la ponderacion declarada.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base ai4bharat/IndicBERTv2-MLM-only, de las que la ficha no ofrece detalle.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion externa por parte de la comunidad.
+- El modelo es una ayuda a la clasificación, no un sistema definitivo de verificación de fraude: un mensaje legítimo puede parecer una estafa y una estafa sofisticada puede parecer una notificación legítima, según advierte el propio autor.
+- Riesgo de falsos positivos derivado de la ponderación asimétrica de la pérdida, que prioriza reducir falsos negativos; conviene calibrar el umbral de decisión según el coste operativo.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas confiadas en dominios fuera de distribución (nuevas campañas de estafa, jergas regionales no cubiertas).
+- La cobertura lingüística se limita a las 14 variedades declaradas; no cubre otras lenguas indias ni variantes dialectales no incluidas en el dataset.
+- El conjunto de evaluación es propio del autor, con 100 muestras por lengua, lo que limita la significación estadística de las precisiones del 100 % reportadas.
+- El enmascarado de URL y teléfonos implica que el modelo no distingue entre distintos enlaces o números concretos; la decisión se basa en el resto del texto y en la estructura del mensaje.
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las condiciones del modelo base `ai4bharat/IndicBERTv2-MLM-only`, cuya licencia no se detalla en la información proporcionada.
+- El modelo tiene un número muy bajo de descargas y likes, por lo que no ha pasado por una validación amplia de la comunidad; para producción se recomienda una evaluación propia sobre datos del dominio objetivo.
+- No se documentan sesgos específicos, pero al entrenarse sobre un dataset indio puede heredar sesgos de representación entre lenguas y registros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anmolshrivastav/indicbert-scam-classifier-v2
 - Modelo base: https://huggingface.co/ai4bharat/IndicBERTv2-MLM-only
-- Conjunto de datos: https://huggingface.co/datasets/anmolshrivastav/scam_ham_india_14_languages
-
-No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Dataset de entrenamiento: https://huggingface.co/datasets/anmolshrivastav/scam_ham_india_14_languages

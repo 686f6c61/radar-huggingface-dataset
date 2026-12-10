@@ -2,52 +2,52 @@
 
 ## Resumen
 
-CTRL-26B-A3B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF generada por mradermacher a partir del modelo base expedient-ai/CTRL-26B-A3B. El nombre sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 26 mil millones de parametros totales y unos 3 mil millones activos por token, aunque esta informacion no se confirma en la documentacion disponible del repositorio. El repositorio es un artefacto de cuantizacion: no contiene el modelo original, sino conversiones a distintos niveles de precision para su uso con llama.cpp y herramientas compatibles.
+CTRL-26B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) con arquitectura "looped" (por capas recurrentes) desarrollado por expedient-ai. Con 26.070.385.152 parámetros totales (aproximadamente 26 mil millones) y 3 mil millones de parámetros activos por token, está disenado para ofrecer un equilibrio entre capacidad y eficiencia computacional. El modelo soporta contexto largo y capacidades de vision, segun las etiquetas de la model card.
 
-La relevancia de este repositorio es practica: permite ejecutar un modelo de gran tamano en hardware modesto mediante cuantizacion. El autor ha generado un conjunto amplio de variantes (desde IQ1_S hasta Q6_K), lo que facilita el ajuste entre calidad y consumo de memoria. No obstante, la informacion publica es muy limitada: no se declara licencia, idiomas, pipeline ni resultados de evaluacion, y el propio repositorio tiene un tamano de 0,1 GB, lo que sugiere que las cuantizaciones de mayor tamano podrian no estar completas o que el modelo base es mas pequeno de lo que el nombre indica.
+Esta ficha corresponde a la cuantizacion GGUF realizada por mradermacher, que publica versiones con cuantizacion de tipo imatrix (i1) en un amplio rango de precisiones, desde IQ1_S (8,7 GB) hasta Q6_K (23,6 GB). El objetivo de esta publicacion es facilitar el despliegue local del modelo en hardware de consumo mediante llama.cpp y herramientas compatibles con GGUF.
 
-El dato de parametros totales registrado en safetensors (22.657.976) es llamativamente bajo frente a los 26B que sugiere el nombre, por lo que debe interpretarse con cautela: podria tratarse de un error de metadatos o de un modelo base con una convencion de nombres distinta a la esperada. Se recomienda verificar el repositorio original antes de cualquier uso en produccion.
+La relevancia actual del modelo radica en su naturaleza MoE con solo 3 mil millones de parametros activos, lo que permite una inferencia relativamente rapida incluso en GPUs de gama consumer, manteniendo una capacidad de parametros totales considerable. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 22.657.976 segun safetensors; el nombre indica 26B (dato contradictorio) |
-| Parametros activos | no disponible (el nombre sugiere 3B, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Mixture of Experts (MoE), "looped" (por capas recurrentes), transformer con soporte de vision |
+| Parametros totales | 26.070.385.152 (aprox. 26B) |
+| Parametros activos | 3B (segun el nombre A3B) |
+| Longitud de contexto | no disponible (etiqueta "long-context" sin cifra concreta) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (modelo base en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. El nombre CTRL-26B-A3B sigue la convencion habitual de los modelos de mezcla de expertos, donde "26B" indicaria parametros totales y "A3B" parametros activos por token, pero no hay confirmacion en la model card. Tampoco se detallan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo emplea una arquitectura Mixture of Experts con un diseno "looped", que segun las etiquetas de la model card implica capas recurrentes o compartidas entre bloques. Con 26B parametros totales y 3B activos por token, el modelo activa solo una fraccion de sus pesos en cada paso de inferencia, lo que reduce el coste computacional manteniendo una capacidad de representacion elevada. La model card tambien indica soporte de vision, lo que sugiere la presencia de un codificador visual y proyeccion multimodal, aunque no se detallan los componentes especificos.
 
-Lo unico documentado es el proceso de cuantizacion: el autor indica que se trata de cuantizaciones con imatrix y pesos ponderados ("weighted/imatrix quants"), generadas con quantize_version 2 y convert_type hf. La etiqueta "nicoboss" aparece en los metadatos, lo que podria referirse a la herramienta o al pipeline de conversion empleado. No se documenta ninguna innovacion arquitectonica adicional.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del autor original (expedient-ai/CTRL-26B-A3B) no esta incluida en la informacion proporcionada mas alla de las etiquetas. La etiqueta "nvfp4" sugiere que el modelo base puede haberse entrenado o publicado en formato NVFP4 (formato de cuantizacion de NVIDIA), aunque no se confirma.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada en cualquier modelo de lenguaje, aunque no se detalla en la documentacion.
-- Razonamiento y codigo: no disponible.
-- Matematicas: no disponible.
-- Vision: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
-
-No se han publicado descripciones de capacidades en la informacion disponible; las anteriores son inferencias genericas y no deben tomarse como confirmadas.
+- Generacion de texto conversacional en ingles.
+- Razonamiento multi-paso y cadenas de pensamiento (etiquetas think, segun la model card).
+- Soporte de vision (el modelo es multimodal; los archivos mmproj estan en el repositorio estatico).
+- Contexto largo (etiqueta "long-context", sin cifra concreta disponible).
+- Arquitectura MoE con 3B parametros activos, lo que favorece la eficiencia en inferencia.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible (no confirmado en la informacion).
+- Capacidades de agente y multi-step reasoning: no confirmado explicitamente.
+- Capacidades multilingues: solo ingles confirmado.
 
 ## Casos de uso
 
-- Despliegue local en hardware de consumo: las variantes Q4_K_M e IQ4_XS permiten ejecutar el modelo con llama.cpp u Ollama en equipos con GPU de gama alta o incluso en CPU con suficiente RAM, algo inviable con el modelo en precision completa.
-- Experimentacion e investigacion: los multiples niveles de cuantizacion (de IQ1_S a Q6_K) permiten estudiar la degradacion de calidad segun la precision, util para trabajos sobre compresion de modelos.
-- Prototipado rapido en entornos sin GPU: las variantes de baja precision (Q2_K, IQ2_M) reducen el requisito de memoria y facilitan pruebas iniciales en portatiles.
-- Integracion en pipelines con llama.cpp: el formato GGUF es compatible con servidores de inferencia ligeros, lo que permite montar endpoints de prueba sin infraestructura dedicada.
-- Evaluacion comparativa de cuantizaciones: util para medir perplejidad y calidad entre variantes antes de elegir una para produccion.
-- Fine-tuning o destilacion sobre el modelo base: el repositorio original (expedient-ai/CTRL-26B-A3B) seria el punto de partida adecuado, no estas cuantizaciones.
+- Despliegue local en estaciones de trabajo: gracias a sus cuantizaciones GGUF desde 8,7 GB, el modelo puede ejecutarse en GPUs de consumo con 12-24 GB de VRAM, permitiendo inferencia privada sin conexion.
+- Prototipado rapido de aplicaciones conversacionales: con 3B parametros activos, la latencia por token es baja, lo que facilita iteraciones rapidas en el desarrollo de chatbots y asistentes.
+- Procesamiento de documentos largos: la etiqueta "long-context" sugiere capacidad para manejar entradas extensas, util para resumen y analisis de documentos.
+- Analisis de imagenes en local: al ser un modelo con vision, puede emplearse para descripcion de imagenes o extraccion de informacion visual en entornos sin acceso a APIs en la nube.
+- Educacion e investigacion: la licencia Apache 2.0 permite usar el modelo en proyectos academicos y docentes sin restricciones comerciales.
+- Evaluacion de arquitecturas MoE: util para investigadores que quieran estudiar el comportamiento de un MoE con 26B totales y 3B activos en tareas de razonamiento y generacion.
+- Integracion en pipelines de CI/CD para generacion de codigo: no confirmado (no hay evidencia de capacidades de codigo en la informacion disponible).
 
 ## Benchmarks y rendimiento
 
@@ -55,28 +55,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, ya que el numero real de parametros es contradictorio. Como referencia orientativa para un modelo de 26B en MoE con 3B activos: Q4_K_M requeriria del orden de 16-18 GB, IQ2_M en torno a 9-10 GB y Q6_K cerca de 22-24 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponible. Para un modelo de este tamano, serian razonables una RTX 4090 (24 GB) para cuantizaciones Q4-Q5, o A100/H100 para precisiones mayores.
-- Cabe en GPU de consumo: probablemente si en cuantizaciones bajas (Q2-Q3) en GPUs de 8-12 GB, y en Q4 en GPUs de 16-24 GB, sujeto a verificacion.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (segun cuantizacion):
+  - i1-IQ1_S: 8,7 GB
+  - i1-IQ2_M: 10,8 GB
+  - i1-IQ3_S: 12,7 GB
+  - i1-IQ4_XS: 14,5 GB
+  - i1-Q4_K_M: 17,6 GB (recomendada por el autor)
+  - i1-Q5_K_M: 20,0 GB
+  - i1-Q6_K: 23,6 GB
+- GPU recomendadas: RTX 3090/4090 (24 GB) para cuantizaciones Q4-Q6; GPUs con 12-16 GB para cuantizaciones IQ2-IQ3; A100/H100 para despliegue en servidor con precision alta.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB con cuantizaciones IQ2/IQ3; en RTX 4090 24 GB con Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors: vLLM, TGI, transformers.
+- Latencia y throughput estimados: no disponibles. Con 3B parametros activos se espera un throughput superior al de un modelo denso de 26B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables en la documentacion proporcionada.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| CTRL-26B-A3B (este) | 26B | 3B | long-context (sin cifra) | Apache 2.0 | GGUF, safetensors |
+| Mixtral 8x7B | 46,7B | 12,9B | 32K | Apache 2.0 | safetensors, GGUF |
+| Qwen2.5-32B | 32B | denso | 128K | Apache 2.0 | safetensors, GGUF |
+| DeepSeek-V2-Lite | 15,7B | 2,4B | 32K | MIT | safetensors, GGUF |
+
+La comparativa se basa en caracteristicas estructurales conocidas de modelos publicos; no se dispone de datos de rendimiento comparativo para CTRL-26B-A3B.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede garantizar el uso comercial; es imprescindible consultar la licencia del modelo base (expedient-ai/CTRL-26B-A3B) antes de cualquier despliegue.
-- Contradiccion en el numero de parametros: los metadatos de safetensors indican 22,6 millones, mientras que el nombre sugiere 26 mil millones. Esto puede indicar un error de publicacion o un modelo distinto al esperado.
-- Repositorio de solo 0,1 GB: inusualmente pequeno para cuantizaciones de un modelo de 26B, lo que sugiere que las variantes podrian estar incompletas o que el modelo base es mucho menor.
-- Sin benchmarks ni evaluaciones: no hay evidencia publica de calidad, por lo que no se recomienda su uso en produccion sin validacion propia.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no cuantificado para este modelo.
-- Sesgos: desconocidos, al no documentarse los datos de entrenamiento.
-- Idiomas: no declarados; el rendimiento fuera del ingles (o del idioma de entrenamiento) es incierto.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ2_XXS) degradan notablemente la calidad y no deberian usarse en tareas sensibles.
+- Solo se confirma soporte de ingles; el rendimiento en castellano no esta verificado.
+- No hay datos publicados de benchmarks, por lo que el rendimiento real en tareas estandar es desconocido.
+- Riesgo de alucinacion inherente a los modelos generativos, sin evaluacion publica disponible.
+- La longitud de contexto concreta no se especifica; la etiqueta "long-context" no aporta una cifra verificable.
+- Las cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K_S) degradan notablemente la calidad; el autor las marca como "for the desperate" o "very low quality".
+- El modelo base esta en formato NVFP4 (segun etiqueta); la conversion a GGUF puede introducir perdidas adicionales de precision.
+- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base original (expedient-ai/CTRL-26B-A3B) antes de uso comercial.
+- El repositorio ocupa 311,6 GB; la descarga de todas las cuantizaciones requiere espacio considerable.
+- No se confirma soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/CTRL-26B-A3B-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/CTRL-26B-A3B-i1-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/CTRL-26B-A3B-GGUF
 - Modelo base: https://huggingface.co/expedient-ai/CTRL-26B-A3B
+- Pagina de descargas del autor: https://hf.tst.eu/model#CTRL-26B-A3B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

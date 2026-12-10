@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Pella v2 audio deepfake detector es un modelo de clasificacion de audio desarrollado por el usuario Sadanie en Hugging Face, disenado especificamente para la deteccion de voces sinteticas (anti-spoofing). Su proposito es distinguir entre audio humano genuino y audio generado o manipulado mediante tecnicas de sintesis de voz o conversion de voz, un problema creciente con la popularizacion de modelos TTS y clonacion de voz de alta fidelidad.
+Pella v2 Audio Deepfake Detector es un modelo de deteccion de audio sintetico (anti-spoofing) publicado por el usuario Sadanie en Hugging Face. Su funcion es clasificar una muestra de audio como genuina o generada artificialmente, un problema creciente con la expansion de voces clonadas mediante TTS neuronal y modelos de conversion de voz. El repositorio ocupa 2,3 GB, lo que sugiere pesos en precision alta (probablemente fp32) de un modelo de tamano medio, aunque la model card no detalla la arquitectura interna.
 
-El modelo se distribuye bajo la licencia comunitaria pella-community-license, con acceso restringido que requiere aceptar condiciones en la plataforma. El repositorio ocupa 4,6 GB, lo que sugiere pesos de cierto tamano, aunque la informacion publica disponible no detalla la arquitectura concreta ni el numero de parametros. Esta etiquetado para el idioma ingles y acumula mas de 3200 descargas, lo que indica cierta adopcion en la comunidad pese a su caracter gated.
+El modelo esta etiquetado para el idioma ingles y se distribuye bajo la licencia propietaria "pella-community-license", con acceso restringido: es necesario aceptar condiciones en Hugging Face antes de descargarlo. Acumula 2517 descargas y 2 likes desde su creacion el 28 de julio de 2026, con ultima actualizacion el 7 de diciembre de 2026. No se declara pipeline de Hugging Face, por lo que la integracion no es directa a traves de la API `pipeline()` y requiere cargar los pesos manualmente.
 
-Su relevancia actual radica en la necesidad de herramientas de verificacion de autenticidad de audio en contextos de fraude, desinformacion y verificacion de medios. No obstante, la ausencia de model card detallada, benchmarks publicados y documentacion tecnica limita seriamente la evaluacion rigurosa del modelo.
+La relevancia del modelo reside en su caso de uso: la verificacion de autenticidad de audio en entornos donde el fraude por voz sintetica es un riesgo real (banca telefonica, verificacion de identidad, moderacion de contenido). No obstante, la informacion publica disponible es muy limitada y no permite validar tecnicamente su rendimiento.
 
 ## Especificaciones tecnicas
 
@@ -14,70 +14,71 @@ Su relevancia actual radica en la necesidad de herramientas de verificacion de a
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | pella-community-license |
-| Formato de pesos | no disponible (repositorio de 4,6 GB) |
+| Idiomas soportados | en (ingles) |
+| Licencia | pella-community-license (propietaria, acceso restringido) |
+| Formato de pesos | no disponible (repo de 2,3 GB; probablemente safetensors o checkpoint PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. Por la naturaleza de la tarea (deteccion de deepfakes de audio) es plausible que se trate de un encoder de audio con una cabeza de clasificacion binaria, pero no hay confirmacion oficial. Tampoco se dispone de datos sobre el corpus de entrenamiento, el numero de horas de audio utilizadas, la composicion del dataset (voces reales frente a sinteticas, tecnicas de spoofing cubiertas) ni sobre el uso de tecnicas de aumento de datos o fine-tuning con RLHF/DPO.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. El tamano del repositorio (2,3 GB) es compatible con un codificador de audio de tamano medio o con un modelo basado en embeddings de hablante, pero no se confirma si emplea un transformer sobre características acusticas, un clasificador sobre embeddings preentrenados (por ejemplo, WavLM o ECAPA-TDNN) o una combinacion. Tampoco se detallan los datos de entrenamiento: numero de horas de audio, composicion del dataset (muestras reales frente a sinteticas), tipos de ataques cubiertos (TTS, voice conversion, clonacion zero-shot) ni si se aplicaron tecnicas de aumento de datos o entrenamiento adversarial.
 
-Se desconoce igualmente si el modelo incorpora innovaciones tecnicas especificas como atencion lineal, decodificacion especulativa u otras optimizaciones. La etiqueta "anti-spoofing" sugiere que el entrenamiento sigue el paradigma clasico de deteccion de ataques de presentacion (presentation attack detection), pero no hay detalle publico al respecto.
+No hay informacion sobre fases de ajuste fino supervisado, RLHF ni sobre innovaciones tecnicas como atencion lineal o decodificacion especulativa. Cualquier afirmacion al respecto seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Clasificacion binaria de audio: distingue entre voz genuina y voz sintetica o manipulada.
-- Deteccion de anti-spoofing orientada a ataques de sintesis y conversion de voz.
-- Procesamiento de audio en ingles (unico idioma declarado en las etiquetas).
-- No hay evidencia publicada de soporte de tool calling ni function calling.
-- No hay evidencia publicada de capacidades de agente o razonamiento multi-paso.
-- No se documentan capacidades multimodales (vision, texto) ni modo thinking.
-- No se especifica si el modelo devuelve probabilidades calibradas o solo una etiqueta.
+- Clasificacion binaria de audio: distingue entre voz genuina y voz generada artificialmente (deepfake).
+- Deteccion de ataques de spoofing en ingles, segun la etiqueta de idioma del repositorio.
+- Uso previsto como componente de un sistema anti-spoofing (contramedida) en pipelines de verificacion de hablante.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente.
+- No se documenta modo de razonamiento (thinking), vision ni audio de entrada mas alla de la clasificacion.
+- Capacidad multilingue: no disponible; solo se declara ingles.
 
 ## Casos de uso
 
-- Verificacion de autenticidad de grabaciones: el modelo puede integrarse en un pipeline de analisis forense para marcar audios sospechosos de haber sido generados con TTS o clonacion de voz antes de su publicacion o uso como prueba.
-- Moderacion de plataformas de audio: en servicios de podcast, mensajeria de voz o redes sociales, el modelo puede actuar como filtro previo para detectar contenido sintetico no declarado.
-- Prevencion de fraude por suplantacion: en centros de atencion telefonica o sistemas de verificacion de identidad por voz, el modelo puede anadir una capa de deteccion de voz clonada antes de autorizar operaciones sensibles.
-- Verificacion periodistica de material audiovisual: redacciones y agencias de fact-checking pueden usar el modelo para triar grabaciones recibidas de fuentes no verificadas.
-- Investigacion en seguridad de medios: laboratorios que estudian la evolucion de tecnicas de spoofing pueden emplear el modelo como linea base o componente de un sistema de deteccion mas amplio.
-- Control de calidad en generacion de voz sintetica: los propios desarrolladores de sistemas TTS pueden usar el detector para auditar la naturalidad y detectabilidad de sus sintetizados y reducir su huella forense.
+- Verificacion de identidad en banca telefonica: el modelo se situa como segunda capa tras la autenticacion por voz, evaluando si el audio entrante es sintetico antes de autorizar operaciones sensibles.
+- Moderacion de contenido en plataformas: analisis automatizado de audios subidos por usuarios para marcar posibles voces clonadas antes de su publicacion.
+- Analisis forense de grabaciones: apoyo a peritos que necesitan un indicador preliminar de manipulacion en una muestra de audio, siempre con revision humana posterior.
+- Proteccion de sistemas de autenticacion por voz: integracion como contramedida en un pipeline de reconocimiento de hablante para bloquear ataques de replay o de sintesis.
+- Filtrado en centros de contacto: deteccion en tiempo casi real de llamadas generadas por bots de voz para enrutarlas a revision manual o rechazarlas.
+- Investigacion en deteccion de deepfakes: uso como linea base o componente de comparacion en experimentos academicos sobre anti-spoofing, dado su caracter abierto (con condiciones) en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de metricas EER (equal error rate), accuracy ni comparaciones con contramedidas de referencia como AASIST o RawNet2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio de 4,6 GB sugiere que los pesos completos pueden requerir del orden de 5-6 GB en precision original, aunque se desconoce el formato y si admite cuantizacion.
-- GPU recomendadas: no disponible; por el tamano del repositorio, una GPU consumer de gama media-alta (RTX 3060 12 GB, RTX 4070) podria ser suficiente en teoria, pero no hay confirmacion.
-- Compatibilidad con GPU consumer: probable segun el tamano del repositorio, pero no verificada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al tratarse de un modelo de audio, el despliegue requeriria probablemente un servidor de inferencia especifico (por ejemplo, basado en PyTorch o ONNX), no documentado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision; el repo de 2,3 GB sugiere que en fp32 cabria en GPUs con 8-12 GB de VRAM, pero es una estimacion no confirmada.
+- GPU recomendadas: no disponibles. Por tamano de repositorio, una RTX 3090 o RTX 4090 seria suficiente en la mayoria de escenarios, pero no hay datos oficiales.
+- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del checkpoint, aunque no confirmado.
+- Opciones de despliegue: al no declararse pipeline de Hugging Face, se requiere carga manual de pesos (PyTorch o safetensors). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que ademas estan orientados a modelos de lenguaje y no a clasificadores de audio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Pella v2 audio deepfake detector (Sadanie) | no disponible | no disponible | Deteccion de deepfake de audio | pella-community-license (gated) | Hugging Face, acceso restringido |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Pella v2 Audio Deepfake Detector | Clasificador anti-spoofing | no disponible | no disponible | pella-community-license | Restringido |
+| AASIST | Contramedida anti-spoofing | no disponible en esta ficha | no aplica | Codigo abierto (repositorio academico) | Abierto |
+| RawNet2 | Contramedida anti-spoofing | no disponible en esta ficha | no aplica | Codigo abierto (repositorio academico) | Abierto |
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con otros detectores de audio deepfake de la misma categoria.
+No se dispone de datos de rendimiento del modelo Pella v2 que permitan una comparacion cuantitativa con AASIST o RawNet2. La comparativa se limita a caracteristicas de disponibilidad y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no se documentan arquitectura, datos de entrenamiento ni metodologia de evaluacion, lo que impide auditar el modelo.
-- Sin benchmarks publicados: no es posible verificar su tasa de deteccion (EER, accuracy) frente a ataques conocidos ni frente a tecnicas de spoofing no vistas.
-- Cobertura limitada a ingles: no se declara soporte multilingue, por lo que su uso en castellano u otros idiomas no esta garantizado.
-- Riesgo de falsos positivos y falsos negativos: sin datos de calibracion, cualquier uso en produccion debe acompanarse de validacion propia y umbrales ajustados al dominio.
-- Acceso restringido: la licencia pella-community-license y el caracter gated requieren aceptar condiciones; es imprescindible revisar los terminos para uso comercial antes de integrarlo en productos.
-- Generalizacion incierta: los detectores de deepfake suelen degradarse ante nuevos generadores de voz no vistos durante el entrenamiento; no hay informacion sobre la robustez del modelo frente a ataques adversariales o post-procesado.
-- Sin soporte documentado de despliegue: no se indican formatos de pesos ni herramientas de inferencia, lo que anade friccion a la integracion en produccion.
+- Informacion tecnica muy escasa: no se publican arquitectura, datos de entrenamiento ni metricas, lo que impide evaluar su fiabilidad antes de desplegarlo.
+- Riesgo de falsos positivos y falsos negativos no cuantificado: sin EER publicado, no puede estimarse el umbral operativo adecuado.
+- Cobertura limitada a ingles: no se declara soporte de otros idiomas, por lo que su uso en castellano no esta validado.
+- Posible degradacion ante ataques no vistos: al desconocerse el dataset de entrenamiento, no puede garantizarse robustez frente a TTS o clonacion de voz recientes.
+- Licencia propietaria "pella-community-license": es necesario revisar sus terminos antes de cualquier uso comercial; el acceso esta restringido y requiere aceptar condiciones en Hugging Face.
+- Sin pipeline declarado: la integracion requiere trabajo de ingenieria adicional para cargar y preprocesar el audio.
+- Riesgo de alucinacion no aplica en sentido estricto (es un clasificador), pero si existe riesgo de clasificaciones erroneas confiadas; debe acompanarse siempre de revision humana en decisiones criticas.
+- Fecha de creacion y actualizacion inusuales (2026): conviene verificar la procedencia y el mantenimiento del repositorio antes de adoptarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Sadanie/pellav2-audio-deepfake-detector
+- Modelo en Hugging Face: https://huggingface.co/Sadanie/pellav2-audio-deepfake-detector
 - No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.

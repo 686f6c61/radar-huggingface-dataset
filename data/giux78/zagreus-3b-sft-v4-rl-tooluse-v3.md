@@ -2,115 +2,131 @@
 
 ## Resumen
 
-zagreus-3B-sft-v4-rl-tooluse-v3 es un modelo de lenguaje de 3.075.098.624 parámetros (aproximadamente 3B) desarrollado por el usuario giux78, entrenado desde cero y afinado para uso de herramientas (tool use) y function calling en italiano e inglés. Se construye sobre el modelo base giux78/zagreus-3B-sft-v4-rl-tooluse, del que hereda la arquitectura y los pesos, y esta versión aplica una segunda ronda de aprendizaje por refuerzo (estilo GRPO) centrada en el comportamiento posterior a una llamada a herramienta.
+zagreus-3B-sft-v4-rl-tooluse-v3 es un modelo de lenguaje de 3.075 millones de parámetros (aproximadamente 3B), bilingüe italiano-inglés, desarrollado por el usuario giux78 y entrenado desde cero sobre una arquitectura de la familia SmolLM3. Se trata de la tercera iteración de una línea de ajuste centrada en el uso de herramientas (tool calling) y agentes, construida sobre el modelo previo `zagreus-3B-sft-v4-rl-tooluse` mediante aprendizaje por refuerzo de estilo GRPO.
 
-El modelo aborda un problema concreto y poco tratado en modelos pequeños: qué ocurre después de invocar una herramienta. Los fallos típicos que el autor identifica en la versión anterior son totales mal calculados a partir de resultados de herramientas, elección o ordenación incorrecta de elementos de una lista devuelta, no actuar sobre la preferencia expresada por el usuario en el turno siguiente, repetir acciones ya completadas y rechazar preguntas ordinarias cuando hay herramientas disponibles. Cada uno de esos fallos se convierte en una familia de entrenamiento con su propio verificador.
+El objetivo declarado del modelo es mejorar el comportamiento *después* de una llamada a herramienta: usar correctamente los números devueltos por la herramienta, elegir o ordenar elementos de una lista de resultados, y mantener el seguimiento a lo largo de dos turnos de conversación. Según el autor, la versión anterior (v2) fallaba sobre todo en estas fases posteriores a la llamada, por lo que cada tipo de error se convirtió en una familia de entrenamiento con su propio verificador.
 
-Es relevante porque demuestra que el RL sobre trayectorias multi-turno con herramientas simuladas puede mejorar de forma medible el razonamiento sobre resultados y el seguimiento de instrucciones en un modelo de tan solo 3B parámetros. El autor advierte que la licencia y la receta final aún no están decididas y que la evaluación no está completa (BFCL, matemáticas y el test de agente retenido siguen en ejecución).
+Es relevante en el contexto actual de agentes pequeños y desplegables en hardware modesto: un modelo de 3B con soporte de function calling, razonamiento híbrido (con y sin modo de pensamiento) y capacidades multilingües italiano-inglés. La licencia y la receta final aún no están decididas según la model card, lo que condiciona su uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama-3 (cabeceras Llama-3, fin de turno con `<|eot_id|>`), base smollm3 |
+| Arquitectura | Transformer (familia SmolLM3, según tags) |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible (episodios de entrenamiento de hasta 4.096 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | italiano (it), inglés (en) |
-| Licencia | no disponible (el autor indica que aún no está decidida) |
-| Formato de pesos | safetensors |
+| Licencia | no disponible (pendiente de decisión según el autor) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de aproximadamente 3B parámetros con cabeceras compatibles con Llama-3 y un token de fin de turno `<|eot_id|>`. Incorpora un conmutador de razonamiento (thinking) controlado desde el mensaje de sistema mediante los sufijos `/think` y `/no_think`, y una plantilla de chat que admite `enable_thinking=True` (por defecto desactivado) y el paso de herramientas mediante `tools=[...]`. Las llamadas se emiten como bloques `<tool_call>{"name": ..., "arguments": {...}}</tool_call>`, uno por llamada, y las llamadas previas pueden devolverse como `tool_calls` estructurados en mensajes del asistente.
+El modelo parte de una base de 3B parámetros entrenada desde cero, etiquetada con la familia SmolLM3 en los tags de Hugging Face. Sobre esa base se aplicó un ajuste supervisado (SFT) en la versión v4 y posteriormente dos rondas de aprendizaje por refuerzo orientadas al uso de herramientas. Esta tercera versión (v3) es la segunda actualización de RL sobre `zagreus-3B-sft-v4-rl-tooluse` (denominada v2 en la model card).
 
-El entrenamiento consistió en una fase de RL estilo GRPO con la herramienta palingenesis (`pgs rl`) sobre 8 dies de GPU AMD MI250X, partiendo del modelo v2. Se usaron 10.400 prompts (10% con thinking activado) y 200 pasos con learning rate 1e-6, 32 prompts × 8 muestras por paso, hasta 5 turnos y 4.096 tokens por episodio, pesos maestros en 32 bits publicados en bfloat16. Las nuevas familias de datos son episodios multi-turno contra herramientas simuladas: números extraídos de resultados de herramientas (1.200), elección u ordenación a partir de resultados (1.200), seguimiento de la acción/preferencia del usuario (1.200), preguntas ordinarias con herramientas presentes (1.200) y llamadas paralelas a herramientas distintas (600). Se conservan 5.200 filas de un solo turno de las familias de la v2 (llamada única, llamadas paralelas, no llamar, ninguna herramienta encaja, instrucciones verificables y matemáticas GSM8K). El sistema de recompensas asigna 0 a episodios cortados, llamadas mal formadas o ausencia de respuesta final, y penaliza bloques de líneas repetidos (bucles).
+El entrenamiento de RL emplea un método de estilo GRPO con la herramienta `palingenesis` (`pgs rl`), ejecutado sobre 8 dies de GPU AMD MI250X. Se usaron 10.400 prompts (10% con modo de pensamiento activado), organizados en familias multi-turno contra herramientas simuladas: números extraídos de resultados (1.200), elección u ordenación de resultados (1.200), seguimiento a lo largo de dos turnos (1.200), preguntas ordinarias con herramientas presentes (1.200) y llamadas paralelas a herramientas distintas (600). Las familias de la v2 se conservan como 5.200 filas de un solo turno. La configuración fue de 200 pasos, tasa de aprendizaje 1e-6, 32 prompts × 8 muestras por paso, hasta 5 turnos y 4.096 tokens por episodio, con pesos maestros en 32 bits publicados en bfloat16. Las recompensas penalizan cortes, llamadas malformadas, ausencia de respuesta final y bucles de líneas repetidas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en italiano e inglés.
-- Function calling y tool use: llamada única, llamadas paralelas a la misma y a distintas herramientas, y decisión de no llamar cuando no procede.
-- Razonamiento sobre resultados de herramientas: cálculo de totales a partir de valores devueltos, selección y ordenación de elementos de una lista de resultados.
-- Seguimiento de instrucciones (instruction following) y seguimiento de la acción del usuario a lo largo de dos turnos.
-- Modo thinking conmutable mediante `/think` y `/no_think` o `enable_thinking=True`.
-- Razonamiento matemático básico (familia GSM8K en entrenamiento) y generación de código (sin familia dedicada).
-- Soporte de agentes y razonamiento multi-paso con herramientas simuladas.
+- Generación de texto conversacional en italiano e inglés.
+- Function calling y tool use: llamadas simples, llamadas paralelas a distintas herramientas y llamadas paralelas a la misma herramienta.
+- Razonamiento híbrido: modo de pensamiento activable o desactivable (etiquetas think), con el 10% de los prompts de entrenamiento en modo pensamiento.
+- Agentes multi-turno: seguimiento de preferencias del usuario a lo largo de dos turnos, actuación tras una llamada previa y evitación de acciones repetidas.
+- Uso de resultados de herramientas: cálculo de totales a partir de valores devueltos, selección y ordenación de elementos de listas de resultados.
+- Manejo de preguntas ordinarias cuando hay herramientas disponibles, sin rechazos enlatados ni llamadas innecesarias.
+- Instrucciones verificables y matemáticas básicas (familia GSM8K incluida en el entrenamiento de RL).
 - Capacidades multilingües limitadas a italiano e inglés.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente con herramientas: el modelo puede consultar un pedido mediante una llamada a herramienta, extraer el importe devuelto y comunicar el total correcto al usuario, que es precisamente la familia "numbers from tool results" donde alcanza 100% pass@1 en el conjunto retenido.
-- Agentes de reservas o compras: permite elegir el elemento correcto de una lista devuelta por una API (vuelos, productos, citas) y ordenar resultados según el criterio pedido, gracias a la familia "choosing from results" (59,5% pass@1 en retenido).
-- Flujos multi-turno con preferencias del usuario: el modelo recuerda y aplica la elección expresada en el turno anterior (familia "follow-through", 89,9% pass@1), útil en asistentes de reembolsos o gestión de incidencias donde solo debe actuarse sobre el elemento nombrado.
-- Orquestación de herramientas en pipelines de automatización: las llamadas paralelas a distintas herramientas en un solo turno (95,4% pass@1 en retenido) permiten consultar varias fuentes simultáneamente en un agente de investigación o monitorización.
-- Chatbot con herramientas disponibles pero conversación general: la familia "ordinary questions with tools present" entrena al modelo a responder preguntas normales sin invocar herramientas ni recurrir a rechazos enlatados, adecuado para asistentes que combinan FAQ y acciones.
-- Prototipado de agentes en hardware modesto: con 3B parámetros en bfloat16 (unos 6,7 GB de repo) puede ejecutarse en una sola GPU de consumo para experimentar con bucles de tool calling antes de escalar a modelos mayores.
-- Evaluación de instrucciones estrictas: su rendimiento en IFEval (75,0 prompt-level strict) lo hace utilizable en tareas donde el formato de salida debe respetarse, como extracción estructurada o generación de informes con plantilla.
+- Asistentes de atención al cliente con herramientas: el modelo puede encadenar una consulta a una API de pedidos y usar los importes devueltos para calcular totales o aplicar reembolsos solo sobre el artículo indicado, gracias a las familias de entrenamiento de "números desde resultados" y "seguimiento".
+- Agentes de compras o reservas: seleccionar el artículo o la opción correcta de una lista de resultados y respetar la preferencia expresada por el usuario en el turno siguiente, evitando repetir acciones ya completadas.
+- Orquestación de herramientas en pipelines internos: llamadas paralelas a distintas herramientas en un solo turno, útil para consultar varias fuentes de datos simultáneamente y reducir la latencia de los flujos agénticos.
+- Automatización de tareas administrativas en italiano: el modelo cubre italiano e inglés, y la model card reporta una batería de agente sanitario en italiano con un 82,6% de acierto, lo que lo hace apto para prototipos de asistentes de gestión en ese dominio.
+- Agentes sobre robots o sistemas embebidos: la batería de agente robótico bilingüe alcanza un 80,1%, lo que sugiere su uso en control de bajo nivel con instrucciones cortas y llamadas a funciones de actuación.
+- Generación de código con verificación de resultados: aunque limitado, el modelo completa código largo sin bucles en el 65% de los casos de prueba retenidos, por lo que puede integrarse en tareas de generación asistida con validación posterior.
+- Evaluación de flujos agénticos en investigación: al ser un modelo pequeño con comportamiento medido en BFCL y WorkBench, sirve como referencia de bajo coste para comparar estrategias de RL en tool use.
 
 ## Benchmarks y rendimiento
 
-Evaluación con los mismos scripts para todos los modelos, decodificación greedy, una sola ejecución de entrenamiento (el autor no midió la variación entre ejecuciones).
+Datos de la model card del autor (decodificación greedy salvo indicación, una sola ejecución de entrenamiento; "–" = no medido):
 
-| Test | v2 (base) | Este modelo |
+| Test | v2 | Este modelo | Villanova2-2B | Domyn-Edge-SFT |
+|---|---:|---:|---:|---:|
+| BFCL overall (4.425 casos) | 41,7 | 44,6 | 40,3 | – |
+| BFCL overall, prompt sin sistema de entrenamiento | 42,0 | 43,2 | – | – |
+| BFCL parallel / parallel_multiple | 79,5 / 66,0 | 81,5 / 69,5 | – | – |
+| BFCL irrelevance / live_irrelevance | 76,7 / 81,7 | 73,3 / 79,6 | 81,9 / – | – |
+| BFCL multi-turn (800) | 11,1 | 17,6 | – | – |
+| WorkBench | 19,6 | 22,8 | 20,2 | – |
+| Test de agente retenido (190 ítems) | 58,4 | 67,9 | 38,4 | 70,0 |
+| Batería de agente, 100 casos, pensamiento off / on | 99 / 97 | 98 / 95 | – | 89 / – |
+| Batería de agente sanitario (italiano) | 77,1 | 82,6 | – | 72,3 |
+| Batería de agente robótico (bilingüe) | 87,0 | 80,1 | – | 82,7 |
+
+Familias retenidas de entrenamiento (pass@1 %, greedy, 64 filas cada una):
+
+| Familia | v2 | Este modelo |
 |---|---:|---:|
-| IFEval, prompt-level strict | 72,3 | 75,0 |
-| IFEval, instruction-level loose | 83,0 | 83,9 |
-| WorkBench | 19,6 | 22,8 |
-| Suites internas de agente: inglés / italiano / v4 | 64,5 / 66,7 / 64,9 | 63,2 / 65,6 / 64,1 |
-| MMLU / MMLU italiano (5-shot) | 55,1 / 51,5 | 55,2 / 51,6 |
-| HellaSwag / italiano (acc_norm) | 66,4 / 60,8 | 66,6 / 60,9 |
-| ARC-Challenge / italiano (acc_norm) | 47,0 / 46,2 | 47,4 / 45,3 |
-| HumanEval / MBPP (pass@1) | 43,9 / 35,4 | 46,3 / 35,8 |
-
-Familias retenidas del entrenamiento (pass@1 %, greedy, 64 filas cada una, mismo estilo que los datos de entrenamiento):
-
-| Familia | v2 (inicio) | Este modelo |
-|---|---:|---:|
-| Elección a partir de resultados | 18,3 | 59,5 |
-| Números a partir de resultados | 59,7 | 100,0 |
-| Seguimiento de la acción | 80,8 | 89,9 |
-| Llamada única a herramienta | 41,3 | 51,9 |
-| Paralelo, herramientas distintas | 88,4 | 95,4 |
-| Pregunta ordinaria con herramientas presentes | 75,5 | 75,2 |
-| Sin llamada / ninguna herramienta encaja / paralelo (misma herramienta) | 82,1 / 98,6 / 93,9 | 78,1 / 98,6 / 95,2 |
+| Elección desde resultados | 18,3 | 59,5 |
+| Números desde resultados | 59,7 | 100,0 |
+| Seguimiento | 80,8 | 89,9 |
+| Llamada simple | 41,3 | 51,9 |
+| Paralelas, herramientas distintas | 88,4 | 95,4 |
+| Pregunta ordinaria con herramientas | 75,5 | 75,2 |
+| Sin llamada / ninguna herramienta encaja / paralelas misma herramienta | 82,1 / 98,6 / 93,9 | 78,1 / 98,6 / 95,2 |
 | Instrucciones / matemáticas | 79,0 / 73,7 | 72,3 / 73,9 |
 
-El autor advierte que estas filas provienen de los mismos generadores que los datos de entrenamiento, por lo que muestran aprendizaje y no mejora general. BFCL, las pruebas de matemáticas y el test de agente retenido aún no están publicados.
+Test de agente retenido por categoría (30–40 ítems por categoría; diferencias menores de 10 puntos dentro del ruido):
+
+| Categoría | v2 | Este modelo | Villanova2-2B | Domyn-Edge-SFT |
+|---|---:|---:|---:|---:|
+| Números desde resultados | 52,5 | 72,5 | 15,0 | 65,0 |
+| Elección desde resultados | 37,5 | 47,5 | 42,5 | 72,5 |
+| Seguimiento en dos turnos | 46,7 | 33,3 | 23,3 | 60,0 |
+| Pregunta ordinaria con herramientas | 76,7 | 93,3 | 6,7 | 70,0 |
+| Llamadas paralelas, herramientas distintas | 90,0 | 100 | 70,0 | 100 |
+| Código largo, terminado sin bucles | 55,0 | 65,0 | 100 | 45,0 |
+| Rechazos enlatados de preguntas ordinarias | 16,7 | 0,0 | 86,7 | 20,0 |
+
+El autor indica que el error estándar del BFCL overall es de aproximadamente 0,8 puntos, por lo que la mejora de +2,9 es real; en la fórmula pública del leaderboard BFCL, 44,6 está a la altura de Qwen3-1.7B (44,5).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 6,2 GB en bfloat16 (3.075 M parámetros × 2 bytes), más overhead de activaciones y caché KV.
-- GPU recomendadas: AMD MI250X (usada en entrenamiento), NVIDIA A100 o H100 para servicio de alta concurrencia; RTX 4090 o RTX 3090 para inferencia individual en bfloat16.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bfloat16; con cuantización a 8 bits o 4 bits cabría en GPUs de 6-8 GB, aunque el autor no publica variantes cuantizadas.
-- Opciones de despliegue: transformers (referencia en la model card); vLLM, llama.cpp, Ollama o TGI son viables por ser un transformer denso tipo Llama-3, pero no están documentados por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para 3.075 millones de parámetros, en bfloat16 se necesitan aproximadamente 6,2 GB solo para pesos; en cuantización de 8 bits, unos 3,1 GB; en 4 bits, unos 1,6 GB. Estas cifras son estimaciones de cálculo, no datos publicados por el autor.
+- GPU recomendadas: no disponible. Por tamaño, cabe en GPUs de consumo con 8 GB o más en bfloat16 y en GPUs con 4-6 GB en cuantización de 4 bits. Para entrenamiento o ajuste, el autor usó 8 dies AMD MI250X.
+- Cabe en GPU de consumo: previsiblemente sí (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB), aunque no hay confirmación oficial.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles (tag `endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible; la disponibilidad de GGUF no está confirmada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tool calling | Licencia | Idiomas |
+| Modelo | Parámetros | Contexto | BFCL overall | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zagreus-3B-sft-v4-rl-tooluse-v3 | 3,07B | no disponible | Sí (con RL específico) | no disponible | it, en |
-| SmolLM3 (familia base) | ~3B | no disponible en la información | No documentado aquí | no disponible | en (principalmente) |
-| zagreus-3B-sft-v4-rl-tooluse (v2) | 3,07B | no disponible | Sí | no disponible | it, en |
+| zagreus-3B-sft-v4-rl-tooluse-v3 | 3,075B | no disponible | 44,6 | no disponible | Hugging Face, 69 descargas |
+| giux78/zagreus-3B-sft-v4-rl-tooluse (v2) | 3,075B (base) | no disponible | 41,7 | no disponible | Hugging Face |
+| Villanova2-2B | ~2B | no disponible | 40,3 | no disponible | Hugging Face |
+| Domyn-Edge-SFT | no disponible | no disponible | no medido en BFCL | no disponible | Hugging Face |
+| Qwen3-1.7B | 1,7B | no disponible | 44,5 (fórmula pública BFCL) | no disponible | Hugging Face |
 
-La comparación cuantitativa con alternativas de terceros no está disponible en la información proporcionada; el autor solo compara contra su propia versión v2, sobre la que esta versión mejora en IFEval (+2,7 puntos prompt-level strict), WorkBench (+3,2) y HumanEval (+2,4), y empeora ligeramente en las suites internas de agente (entre −1,3 y −0,8 puntos).
+La comparativa se limita a los modelos que el autor incluyó en su evaluación. No se dispone de datos de contexto, licencia ni cuantizaciones de los modelos de referencia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las suites internas de agente caen alrededor de 1 punto respecto a v2: el modelo decide mejor si llamar (+2 a +3 puntos) pero pregunta menos al usuario por información faltante (−1 a −5) y sus respuestas finales puntúan algo peor (−2 a −4).
-- En WorkBench realiza más llamadas multi-paso pero alcanza el límite de pasos con más frecuencia (8% de tareas frente a 3% en v2).
-- La familia "preguntas ordinarias con herramientas presentes" no mejoró en los datos de entrenamiento (75,5 → 75,2); no se sabe aún si disminuyeron los rechazos enlatados.
-- No hay familia de entrenamiento dedicada a código: las respuestas largas de código pueden entrar en bucles.
-- El modo thinking puede agotar el límite de longitud en problemas difíciles.
-- Riesgo de alucinación y sesgos: no documentados por el autor; al ser un modelo de 3B entrenado con datos propios, cabe esperar conocimiento factual limitado (MMLU 55,2) y sesgos no evaluados.
-- La licencia no está decidida, por lo que no puede confirmarse el uso comercial.
-- La evaluación está incompleta (BFCL, matemáticas y test de agente retenido pendientes) y no se midió la variación entre ejecuciones de entrenamiento.
-- Contexto máximo no documentado; los episodios de entrenamiento se limitaron a 4.096 tokens.
-- Idiomas limitados a italiano e inglés; el rendimiento en castellano no está evaluado.
+- Licencia no decidida: el autor indica explícitamente que la licencia y la receta final no están decididas, lo que impide garantizar el uso comercial.
+- El propio autor advierte que el modelo sigue al usuario por encima del system prompt con más frecuencia que la v2, un riesgo de seguridad en despliegues con instrucciones de sistema críticas.
+- El seguimiento en dos turnos empeora en el test retenido (46,7 en v2 frente a 33,3 en esta versión), a pesar de la mejora en las familias de entrenamiento; es una regresión a vigilar.
+- Las familias retenidas de entrenamiento proceden de los mismos generadores que los datos de entrenamiento, por lo que muestran aprendizaje, no mejora general.
+- El test de agente retenido tiene 30–40 ítems por categoría: diferencias inferiores a unos 10 puntos están dentro del ruido estadístico.
+- BFCL multi-turn es bajo (17,6), lo que limita su uso en conversaciones agénticas largas.
+- Idiomas limitados a italiano e inglés; no hay soporte declarado de castellano ni de otros idiomas.
+- Riesgo de alucinación y de bucles: el entrenamiento penaliza bloques de líneas repetidas, lo que sugiere que el modelo tiende a ellos sin ese refuerzo.
+- Longitud de contexto no documentada; los episodios de entrenamiento se limitaron a 4.096 tokens, por lo que no hay garantía de comportamiento correcto más allá de esa longitud.
+- Sin datos publicados de cuantizaciones ni de formatos GGUF; el despliegue eficiente en hardware modesto requeriría conversión propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/giux78/zagreus-3B-sft-v4-rl-tooluse-v3
 - Modelo base (v2): https://huggingface.co/giux78/zagreus-3B-sft-v4-rl-tooluse
-- Repositorio de palingenesis (herramienta de RL): https://github.com/mii-llm/palingenesis
+- Herramienta de RL palingenesis: https://github.com/mii-llm/palingenesis

@@ -54,6 +54,61 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Value accuracy (complexity-weighted)",
+      "value": 0.8724
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Faithfulness (weighted)",
+      "value": 0.9155
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "JSON pass rate (weighted)",
+      "value": 0.9989
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Path recall (weighted)",
+      "value": 0.9939
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Structure coverage (weighted)",
+      "value": 0.9926
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Type safety (weighted)",
+      "value": 0.9989
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Perfect response rate (weighted)",
+      "value": 0.5962
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Overall, plain mean of the 7 metrics (text only, no coverage factor)",
+      "value": 0.9098
+    },
+    {
+      "task": "Structured JSON extraction",
+      "dataset": "SOB (Structured Output Benchmark), text test split",
+      "metric": "Overall by the leaderboard formula for a text-only entry (mean x 5000/5324)",
+      "value": 0.8544
+    }
+  ],
   "sources": []
 }

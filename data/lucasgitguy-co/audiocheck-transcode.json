@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "Lucasgitguy-co/audiocheck-transcode",
+  "slug": "lucasgitguy-co-audiocheck-transcode",
+  "author": "Lucasgitguy-co",
+  "url": "https://huggingface.co/Lucasgitguy-co/audiocheck-transcode",
+  "created_at": "2026-12-10T11:54:30.000Z",
+  "updated_at": "2026-12-10T11:54:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "audio",
+    "spectrogram",
+    "lossless",
+    "transcode-detection",
+    "flac",
+    "timm",
+    "onnxruntime-web",
+    "audio-classification",
+    "base_model:timm/convnext_atto.d2_in1k",
+    "base_model:quantized:timm/convnext_atto.d2_in1k",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3376450,
+  "parameters_human": "3.4M",
+  "storage_bytes": 27086654,
+  "storage_human": "27 MB",
+  "context_length": null,
+  "base_model": "timm/convnext_atto.d2_in1k",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Lossless vs transcoded (3 s patches)",
+      "dataset": "audiocheck-transcode test split (64 tracks x 8 versions)",
+      "metric": "lossless/lossy accuracy (patches)",
+      "value": 0.928
+    },
+    {
+      "task": "Lossless vs transcoded (3 s patches)",
+      "dataset": "audiocheck-transcode test split (64 tracks x 8 versions)",
+      "metric": "8-way version accuracy (patches)",
+      "value": 0.87
+    }
+  ],
+  "sources": []
+}

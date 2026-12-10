@@ -2,109 +2,90 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-exl3-SC es un conjunto de builds cuantizadas en formato EXL3 del modelo Qwen/Qwen3.8-Flash-Next, publicadas por el usuario independiente scorpoon. No se trata de un modelo nuevo ni de un fine-tune, sino de una recuantizacion de los pesos BF16 originales mediante el conversor de ExLlamaV3, con recetas de asignacion de bits auto-calibradas (`sc_optimize`). El repositorio aloja dos anchos de bits en ramas separadas: 3.05 bpw y 3.15 bpw, ambas con cabeza de salida a 8 bits, torre de vision a 5 bits y una tabla n-gram de 6 bits independiente para decodificacion especulativa.
+Qwen3.8-Flash-Next-exl3-SC es una cuantización comunitaria del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario scorpoon bajo la librería ExLlamaV3. No se trata de un modelo entrenado desde cero, sino de una conversión a formato EXL3 de los pesos BF16 originales de Qwen, con tres anchos de bits distintos distribuidos en ramas separadas del mismo repositorio. El modelo base es un transformer de tipo Mixture of Experts con atención híbrida, ventana de contexto de 262.144 tokens y capacidad visión-lenguaje, orientado a razonamiento y generación de texto e imagen-texto.
 
-El modelo base, desarrollado por Qwen (Alibaba), es una preview experimental de la arquitectura que la compania situa como base de Qwen4. Se trata de un Mixture of Experts con atencion hibrida: combina Gated DeltaNet con Qwen Sparse Attention (QSA), que opera a nivel de micro-bloque en lugar de seleccionar tokens individuales, con el objetivo de reducir la latencia en contextos largos. Incorpora ademas modo de razonamiento, soporte de vision (pipeline image-text-to-text) y una cabeza MTP (multi-token prediction) que habilita decodificacion especulativa.
+La relevancia de esta ficha reside en que permite ejecutar un modelo de gran tamaño con requisitos de VRAM reducidos mediante cuantización EXL3, manteniendo la torre de visión a 5 o 4 bits y añadiendo un borrador MTP (multi-token prediction) a 5, 3 o 2 bits para decodificación especulativa. El repositorio ocupa 144,6 GB e incluye gráficas de divergencia KL y perplejidad frente a BF16 para cada ancho de bits.
 
-La relevancia practica de estas builds es que hacen viable ejecutar un MoE de frontera con contexto de 262.144 tokens en hardware de consumo dual-GPU. El autor reporta una divergencia KL media de 0.01543 (3.05 bpw) y 0.01454 (3.15 bpw) frente al BF16 de referencia, por debajo de la build comparable de turboderp a 5 bits en las rutas no-expertas, con velocidades de decodificacion de 161-237 tok/s en la configuracion probada.
+La licencia del modelo base es qwen-community-1.0, lo que condiciona el uso comercial y la redistribución. El pipeline declarado es image-text-to-text y la librería de inferencia es exllamav3. No se dispone de información sobre idiomas soportados ni de resultados de benchmarks publicados en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE con atencion hibrida: Gated DeltaNet + Qwen Sparse Attention (QSA); cabeza MTP para decodificacion especulativa |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base es MoE, pero no se publica el ratio de activacion) |
-| Longitud de contexto | 262.144 tokens en la configuracion probada por el autor; la variante oficial Qwen3.8-Flash ofrece 1M por defecto |
-| Tipos de cuantizacion | EXL3 a 3.05 bpw y 3.15 bpw (medidos: 3.09 / 3.19 en capas + 8.0 en cabeza), cabeza de salida 8-bit, MTP 5-bit (3.05) y 3-bit (3.15), torre de vision 5-bit, tabla n-gram 6-bit |
+| Arquitectura | Transformer Mixture of Experts con atención híbrida (hybrid attention) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (262K) |
+| Tipos de cuantización | EXL3 a tres anchos de bits (ramas separadas); torre de visión a 5 y 4 bits; borrador MTP a 5, 3 y 2 bits |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (campo `license: other`); LICENSE sin modificar del repositorio upstream |
-| Formato de pesos | EXL3 para ExLlamaV3 (pesos en ramas `3.05bpw_h8_ng6` y `3.15bpw_h8_ng6`; no se especifica el contenedor exacto) |
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | EXL3 (ExLlamaV3) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un Mixture of Experts con un esquema de atencion hibrida. El par original Gated DeltaNet + Gated Attention se ha reformulado como Gated DeltaNet + Qwen Sparse Attention (QSA). A diferencia de mecanismos de sparse attention que seleccionan tokens individuales, QSA opera a nivel de micro-bloque, lo que segun el autor reduce de forma significativa la latencia en contextos largos, un punto critico para cargas de trabajo agenticas. El modelo incorpora razonamiento explicito y una torre de vision, y esta marcado con los tags `reasoning`, `hybrid-attention`, `long-context` y `vision-language`.
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura de mezcla de expertos (MoE) con atención híbrida, según las etiquetas de la model card. La atención híbrida combina mecanismos de atención completa con variantes de atención lineal o eficiente, lo que permite sostener una ventana de contexto de 262.144 tokens con un coste computacional más contenido que un transformer denso equivalente. El modelo incluye además una torre de visión, lo que lo habilita para tareas image-text-to-text.
 
-Sobre el proceso de cuantizacion: la build 3.05 bpw se genero con ExLlamaV3 v1.5.4 `convert.py` usando una receta `sc_optimize` con asignacion mink3/maxk5 (expertos enrutados a 3 bits planos, rutas no-expertas hasta 5 bits, cabeza de salida a 8 bits), corpus de calibracion de 467 x 2048 filas (217 filas de trazas agenticas + 250 filas auto-muestreadas con balance de expertos), codebook mul1, `--out_scales always` y tabla n-gram de 6 bits separada. La build 3.15 bpw uso ExLlamaV3 v1.5.3 con receta `sc_optimize` (alpha 2.0, minimo 3 bits en expertos, cabeza de salida 8-bit), corpus de 217 x 2048 filas de trazas agenticas, codebook mul1 y `--out_scales auto`. En ambos casos solo se recuantizaron los pesos y se anadieron metadatos EXL3; LICENSE y config son los ficheros upstream sin modificar. No se dispone de informacion sobre el dataset de preentrenamiento, el numero de tokens ni las etapas de RLHF/DPO del modelo base en la informacion proporcionada.
+Esta publicación concreta no aporta datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card del cuantizador se limita a describir el proceso de conversión: pesos BF16 convertidos con el conversor de ExLlamaV3, con calibración propia (self-calibrated) y una configuración de cabecera "head 8 · mul1". Se incluyen gráficas de divergencia KL media y perplejidad frente a BF16 evaluadas con qbench de 64 muestras, pero los valores numéricos no están disponibles en el texto proporcionado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el tag `reasoning` indica soporte de modos de razonamiento explicito, y el modelo base esta descrito como post-trained.
-- Codigo y cargas agenticas: las recetas de cuantizacion se calibraron con trazas agenticas, y el autor reporta aproximadamente el doble de velocidad con MTP activo en categorias de codigo y agentes.
-- Vision-language: pipeline `image-text-to-text`, con torre de vision cuantizada a 5 bits en ambas builds.
-- Contexto largo: hasta 262.144 tokens en la configuracion validada, con QSA disenada especificamente para reducir la latencia en ese regimen.
-- Decodificacion especulativa: cabeza MTP integrada con `draft_num_tokens 4`, con tasas de aceptacion de 3.43 de 4 (greedy, longitud 4, agentic/code) en la build 3.05 bpw y ~68% en la 3.15 bpw.
-- Multi-turno y tool calling: el modelo base se presenta compatible con Transformers, vLLM, SGLang y TokenSpeed; la variante oficial Qwen3.8-Flash anade herramientas integradas, pero no se detalla el soporte de function calling especifico de esta build cuantizada.
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento: el modelo base está etiquetado como "reasoning", lo que indica soporte de modos de razonamiento extendido.
+- Procesamiento de imagen y texto: pipeline image-text-to-text con torre de visión incluida en la cuantización.
+- Contexto largo: ventana de 262.144 tokens, adecuada para documentos extensos, repositorios de código o conversaciones multi-turno prolongadas.
+- Mezcla de expertos: activación selectiva de parámetros para reducir el coste de inferencia frente a un modelo denso del mismo tamaño total.
+- Decodificación especulativa: incorpora un borrador MTP (multi-token prediction) cuantizado a 5, 3 o 2 bits para acelerar la generación.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente en la información disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Agentes autonomos de larga duracion: con 262.144 tokens de contexto y QSA a nivel de micro-bloque, el modelo puede mantener el historial completo de una sesion agentica (traza de herramientas, observaciones, ficheros leidos) sin truncado agresivo, que es exactamente el escenario para el que se calibraron estas builds.
-- Asistencia de codigo en produccion sobre hardware propio: la build 3.15 bpw rinde ~187 tok/s de mediana en la suite interactiva del autor, suficiente para autocompletado y refactorizacion dentro de un IDE con una pareja de GPUs de 32 GB.
-- Analisis de repositorios completos: la ventana de 262K tokens permite cargar arboles de codigo extensos y hacer preguntas transversales entre modulos sin necesidad de un pipeline RAG previo.
-- Procesamiento de documentos con imagenes: gracias a la torre de vision, admite entradas image-text-to-text, util para extraer y razonar sobre tablas, diagramas o capturas dentro de un flujo documental.
-- Evaluacion de fidelidad de cuantizaciones: el repositorio incluye scripts y graficas de KLD/perplexidad frente a bpw, lo que lo convierte en material de referencia para quien necesite estudiar el compromiso entre ancho de bits y degradacion en MoE.
-- Despliegue de bajo coste de un MoE de frontera: con ~50 GiB de pesos repartidos en 7 shards, es una alternativa a servir el BF16 completo para equipos con dos GPUs de consumo y 128 GB de RAM.
-- Baterias de evaluacion offline a gran escala: el throughput sostenido de 161-237 tok/s permite generar corpus sinteticos o ejecutar benchmarks internos largos sin depender de APIs externas.
+- Análisis de documentos extensos: con 262K tokens de contexto, el modelo puede ingerir informes completos, expedientes o libros técnicos en una sola pasada sin fragmentación, lo que reduce la pérdida de contexto entre secciones.
+- Procesamiento de documentación técnica con imágenes: al combinar torre de visión y contexto largo, resulta adecuado para extraer información de manuales con diagramas, capturas de pantalla o tablas escaneadas.
+- Asistentes de investigación sobre repositorios de código: la ventana de contexto permite cargar varios ficheros de un proyecto y razonar sobre dependencias y cambios, apoyándose en el modo de razonamiento del modelo base.
+- Despliegue en hardware con VRAM limitada: las tres ramas EXL3 permiten elegir el ancho de bits según la GPU disponible, desde configuraciones más ajustadas hasta otras de mayor fidelidad respecto a BF16.
+- Generación acelerada en producción: el borrador MTP a 2 o 3 bits habilita decodificación especulativa, útil en servicios de chat donde la latencia por token es crítica.
+- Evaluación comparativa de cuantizaciones: las gráficas de divergencia KL y perplejidad incluidas permiten a un equipo decidir qué rama ofrece el mejor compromiso entre calidad y memoria para su carga de trabajo.
+- Prototipado de aplicaciones multimodal: al estar empaquetado para ExLlamaV3, se puede integrar en entornos de inferencia local para pruebas de concepto de visión-lenguaje sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible corresponden a fidelidad de cuantizacion (divergencia KL y perplexidad) y a velocidad de inferencia, medidos sobre una traza de evaluacion held-out de ~45.000 tokens disjunta de los datos de calibracion, con el BF16 de Qwen3.8-Flash-Next como referencia. El suelo de ruido de la medicion es KLD 0.0027. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
-
-| Build | KLD media vs BF16 | Perplexidad | Delta ppl |
-|---|---|---|---|
-| BF16 base (referencia) | — | 1.3846 | — |
-| 3.05bpw h8 SC | 0.01543 | 1.4041 | +1.41% |
-| 3.15bpw h8 SC | 0.01454 | 1.4016 | +1.23% |
-| turboderp 3.05bpw h5 (comparacion) | 0.01730 | 1.4071 | +1.63% |
-
-| Build | Decodificacion con MTP | Aceptacion de draft |
-|---|---|---|
-| 3.05bpw h8 SC | 161-237 tok/s segun categoria (~115 tok/s con MTP desactivado; aproximadamente 2x en codigo y agentes) | 3.43 de 4 a longitud 4, greedy, agentic/code |
-| 3.15bpw h8 SC | ~187 tok/s de mediana en una suite interactiva de 10 tareas (dos semanas de uso diario con `n_ctx 262144`) | ~68% |
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye gráficas de divergencia KL media y perplejidad frente a BF16 (qbench de 64 muestras) para cada ancho de bits, pero los valores numéricos no se detallan en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 49.56 GiB (7 shards) para la build 3.05 bpw y 50.44 GiB (7 shards) para la 3.15 bpw. Ambas exceden una unica GPU de 32 GB.
-- Configuracion probada: 2x RTX 5090 de 32 GB, Ryzen 9 9950X y 128 GB de RAM. El consumo en regimen estable entre ambas tarjetas es de ~57-58 GiB incluyendo la cache de 262K tokens.
-- GPU recomendadas: no hay datos publicados para A100, H100 u otras. La unica configuracion validada por el autor es la de dos RTX 5090; dadas las cifras, serian necesarios dos aceleradores con al menos ~32 GB cada uno, o una unica GPU de 80 GB (H100/A100 80GB) si el reparto lo permite.
-- Tabla n-gram: 36.4 GiB, es independiente del modelo, no se sube al repositorio y debe descargarse de turboderp/Qwen3.8-Flash-Next-exl3 y colocarse en la carpeta del modelo. En la configuracion probada reside en RAM de sistema.
-- Opciones de despliegue: ExLlamaV3 es el unico backend soportado por el formato EXL3 (version >= v1.5.4 para la build 3.05 bpw y >= v1.5.3 para la 3.15 bpw). El modelo base sin cuantizar es compatible con Transformers, vLLM, SGLang y TokenSpeed, pero esas rutas no aplican a los pesos EXL3.
-- Parametros de ejecucion estables reportados: `n_ctx 262144`, `chunk_size 3072`, MTP draft con `draft_num_tokens 4`.
-- Latencia y throughput: 161-237 tok/s (3.05 bpw) y ~187 tok/s de mediana (3.15 bpw) en el hardware indicado; ~115 tok/s sin MTP en la build de 3.05 bpw.
+- VRAM estimada: no disponible con precisión; el repositorio completo ocupa 144,6 GB, pero cada rama EXL3 ocupa una fracción según su ancho de bits. La rama de menor bits es la única candidata realista para GPUs de consumo.
+- GPUs recomendadas: no disponible. Para las ramas de mayor bits se requiere hardware de clase profesional (A100, H100 o similares); las ramas de menor bits podrían caber en GPUs de consumo de gran capacidad, pero no se confirma en la información proporcionada.
+- Cabe en GPU de consumo: no confirmado. Depende del ancho de bits de la rama y del espacio adicional para el contexto KV, que con 262K tokens es considerable.
+- Opciones de despliegue: ExLlamaV3 es la librería nativa del formato EXL3. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El borrador MTP está pensado para mejorar la velocidad de decodificación, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para comparar con alternativas de otros fabricantes o de distinto tamano, ya que no se publican parametros totales ni activos del modelo base. La comparacion relevante es contra otras builds del mismo modelo.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-exl3-SC (este) | no disponible | 262K | qwen-community-1.0 | EXL3 | Cuantización comunitaria con visión y MTP |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | 262K | qwen-community-1.0 | BF16 (safetensors) | Modelo original sin cuantizar |
+| Otras cuantizaciones comunitarias de Qwen3.8-Flash-Next | no disponible | 262K | qwen-community-1.0 | no disponible | No se dispone de datos en la información proporcionada |
 
-| Build | bpw efectivo | Peso en VRAM | KLD vs BF16 | Perplexidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| scorpoon 3.05bpw h8 SC | 3.09 capas + 8.0 cabeza | 49.56 GiB, 7 shards | 0.01543 | 1.4041 | qwen-community-1.0 | Hugging Face, rama `3.05bpw_h8_ng6` |
-| scorpoon 3.15bpw h8 SC | 3.19 capas + 8.0 cabeza | 50.44 GiB, 7 shards | 0.01454 | 1.4016 | qwen-community-1.0 | Hugging Face, rama `3.15bpw_h8_ng6` |
-| turboderp 3.05bpw h5 | 3.05 | no disponible | 0.01730 | 1.4071 | qwen-community-1.0 | Hugging Face |
-| Qwen3.8-Flash-Next BF16 | 16 | no disponible | referencia | 1.3846 | qwen-community-1.0 | Hugging Face |
+No se dispone de información suficiente para comparar con alternativas de otros fabricantes en la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia: se usa `qwen-community-1.0` con campo `license: other`. Es una licencia de comunidad, no una licencia de codigo abierto estandar; conviene revisar sus condiciones antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y un tamano reportado de 0,0 GB. Los pesos reales residen en ramas (`3.05bpw_h8_ng6`, `3.15bpw_h8_ng6`), por lo que es obligatorio descargar con `--revision`; no es un artefacto con validacion comunitaria amplia.
-- La tabla n-gram de 36,4 GiB no se incluye. Sin ella, la decodificacion especulativa basada en n-gram pierde parte de su ventaja y hay que descargarla de un repositorio de terceros.
-- No se puede ejecutar en una unica GPU de 32 GB: requiere reparto en dos tarjetas o un acelerador de 80 GB, mas RAM de sistema suficiente para la tabla n-gram.
-- La receta de cuantizacion se calibro con trazas agenticas y auto-muestreo balanceado por expertos. En dominios muy alejados (por ejemplo, texto literario largo o idiomas distintos del ingles), la degradacion podria ser mayor que la KLD reportada.
-- La KLD de 0.01543/0.01454 frente a la referencia BF16 implica que no es una copia exacta del modelo: hay divergencia acumulable en generaciones largas. La perplexidad sube entre un 1,23% y un 1,41%.
-- No hay datos de benchmarks de tareas (MMLU, HumanEval, GSM8K), ni de sesgos, ni de tasas de alucinacion. Cualquier decision de produccion deberia acompanarse de una evaluacion propia.
-- No se publican los idiomas soportados. El modelo base es de Qwen, con historico multilingue, pero no hay confirmacion para esta build.
-- Los datos de rendimiento proceden de un unico entorno (2x RTX 5090, Ryzen 9 9950X, 128 GB RAM) y no son extrapolables sin verificacion.
-- La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo ni sobre Qwen3.8-Flash-Next: los resultados obtenidos eran contenido no relacionado con la consulta y se han descartado por completo.
+- Alucinación: como todo modelo generativo, puede producir contenido plausible pero incorrecto; no se han publicado evaluaciones de fidelidad en la información disponible.
+- Sesgos: no se documentan sesgos conocidos en la información proporcionada; se recomienda auditoría propia antes de uso en producción.
+- Idiomas: no se especifican los idiomas soportados, por lo que no se puede garantizar un rendimiento adecuado en castellano sin pruebas previas.
+- Licencia: qwen-community-1.0 impone condiciones específicas para uso comercial y redistribución; es obligatorio revisar el texto completo de la licencia antes de desplegar.
+- Cuantización: las ramas de menor bits introducen degradación respecto a BF16; las gráficas de divergencia KL y perplejidad permiten cuantificarla, pero no se ofrecen los valores numéricos.
+- Formato propietario: EXL3 solo es compatible con ExLlamaV3, lo que limita la portabilidad a otros motores de inferencia.
+- Contexto largo: una ventana de 262K tokens exige una gestión cuidadosa de la memoria KV, que puede superar la VRAM disponible incluso con pesos cuantizados.
+- Repositorio comunitario: no es una publicación oficial de Qwen; la calidad de la conversión depende del autor y no cuenta con el respaldo del fabricante.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/scorpoon/Qwen3.8-Flash-Next-exl3-SC
-- Rama 3.05bpw: https://huggingface.co/scorpoon/Qwen3.8-Flash-Next-exl3-SC/tree/3.05bpw_h8_ng6
-- Rama 3.15bpw: https://huggingface.co/scorpoon/Qwen3.8-Flash-Next-exl3-SC/tree/3.15bpw_h8_ng6
+- Repositorio Hugging Face: https://huggingface.co/scorpoon/Qwen3.8-Flash-Next-exl3-SC
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Build de referencia de turboderp (incluye la tabla n-gram): https://huggingface.co/turboderp/Qwen3.8-Flash-Next-exl3
-- Repositorio de ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- Vision general de la version gestionada Qwen3.8-Flash: https://www.qwencloud.com/models/qwen3.8-flash
-- Diagrama de arquitectura publicado por Qwen: https://qianwen-res.oss-accelerate.aliyuncs.com/Qwen3.8-Flash-Next/architecture.png
+- Conversor ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Gráfica de divergencia KL: https://huggingface.co/scorpoon/Qwen3.8-Flash-Next-exl3-SC/resolve/main/eval/qbench_64_kld_bpw.png
+- Gráfica de perplejidad: https://huggingface.co/scorpoon/Qwen3.8-Flash-Next-exl3-SC/resolve/main/eval/qbench_64_ppl_bpw.png

@@ -5,7 +5,7 @@
   "author": "amd",
   "url": "https://huggingface.co/amd/GLM-5.3-Quark-MXFP4-AttnFP8",
   "created_at": "2026-08-31T10:32:35.000Z",
-  "updated_at": "2026-11-07T00:18:14.000Z",
+  "updated_at": "2026-12-09T07:20:40.000Z",
   "license": "glm-5.3",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 7,
-  "downloads_30d": 2662,
+  "downloads_30d": 2796,
   "trending_score": 0,
   "parameters": 384336046080,
   "parameters_human": "384.34B",
@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "amd/GLM-5.3-Quark-MXFP4-AttnFP8 · Hugging Face",
-      "url": "https://huggingface.co/amd/GLM-5.3-Quark-MXFP4-AttnFP8",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "amd/GLM-5.3-Flash-Quark-MXFP4 · Hugging Face",
-      "url": "https://huggingface.co/amd/GLM-5.3-Flash-Quark-MXFP4",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

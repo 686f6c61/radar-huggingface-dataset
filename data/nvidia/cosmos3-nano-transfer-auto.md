@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Cosmos3-Nano-Transfer-Auto es un modelo de generacion de video y LiDAR sinteticos desarrollado por NVIDIA dentro de su familia Cosmos3, orientada a Physical AI (percepcion y conduccion autonoma). Se trata de un checkpoint post-entrenado a partir del modelo base Cosmos3-Nano, especializado en generar de forma sincronizada hasta 11 vistas de camara (incluyendo camaras estandar y fisheye) junto con observaciones LiDAR de 128 haces, condicionado por un prompt de texto, controles World Scenario Map (WSM) por vista y controles LiDAR alineados.
+Cosmos3-Nano-Transfer-Auto es un modelo generativo de NVIDIA especializado en la síntesis de datos multi-sensor para conducción autónoma. Se trata de una variante post-entrenada del modelo base Cosmos3-Nano, desarrollada dentro de la familia de modelos de ejemplo Cosmos3, que genera de forma sincronizada vídeo multi-cámara (hasta 11 vistas, incluyendo cámaras estándar y ojo de pez de 200°) y observaciones LiDAR de 128 haces a partir de un prompt de texto, controles de World Scenario Map (WSM) por vista y controles LiDAR alineados.
 
-El modelo resuelve el problema de la generacion de datos sinteticos a escala para entrenamiento y evaluacion de sistemas de conduccion autonoma: permite regenerar un mismo escenario de conduccion con variaciones controladas de apariencia (meteorologia, iluminacion, hora del dia) manteniendo la estructura de la escena (senales, semaforos, marcas viales, cuboides de objetos). Emplea una arquitectura de tipo Mixture-of-Transformers (MoT) con generacion bidireccional en el tiempo, lo que lo hace adecuado para generacion por lotes y como punto de partida para la destilacion causal hacia Cosmos3-Nano-Sim-Auto, que anade simulacion en bucle cerrado.
+El modelo resuelve un problema concreto de la IA física: la generación a escala de datos sintéticos de conducción realistas y controlados. Permite regenerar un mismo escenario con variaciones de apariencia (clima, iluminación, hora del día) manteniendo la estructura de la escena (señales, semáforos, marcas viales, cuboides de objetos), lo que resulta útil para entrenar y evaluar modelos de percepción y conducción. Emplea una arquitectura Transformer con Mixture-of-Transformers (MoT) y unos 16B parámetros entrenables (15.157.324.096 según los pesos en safetensors).
 
-Con aproximadamente 15.160 millones de parametros en pesos safetensors (16B segun la model card) y un repositorio de 34,5 GB, el modelo esta publicado bajo licencia OpenMDW1.1 y NVIDIA lo declara listo para uso comercial y no comercial. Su relevancia actual radica en que cubre una modalidad poco comun en modelos abiertos: generacion conjunta y sincronizada de multiples sensores para automocion.
+Es relevante ahora porque actúa como checkpoint fuente para la destilación causal hacia Cosmos3-Nano-Sim-Auto, que ofrece simulación en bucle cerrado con las mismas modalidades de salida. Usa generación bidireccional, adecuada para generación por lotes, y está publicado bajo licencia OpenMDW1.1 con uso comercial permitido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer con Mixture-of-Transformers (MoT) |
-| Parametros totales | 15.157.324.096 (aprox. 16B segun model card) |
+| Parametros totales | 16B (entrenables, según model card); 15.157.324.096 en safetensors |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la entrada de texto es un prompt de escena; la model card no detalla idiomas) |
+| Idiomas soportados | no disponible |
 | Licencia | OpenMDW1.1 (openmdw1.1-license) |
-| Formato de pesos | safetensors (libreria cosmos / diffusers) |
+| Formato de pesos | safetensors (repo de 34,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un Transformer con arquitectura Mixture-of-Transformers (MoT), derivado de Cosmos3-Nano mediante post-entrenamiento sobre datos de conduccion multi-sensor, incluyendo LiDAR. El proceso de generacion denoisa conjuntamente la secuencia completa de multiples vistas con contexto temporal bidireccional, condicionado por el prompt de texto, los controles de camara WSM y, cuando se solicita salida LiDAR, los controles LiDAR alineados. La generacion bidireccional esta pensada para produccion de datos sinteticos por lotes; el mismo checkpoint sirve como fuente para destilar una variante causal (Cosmos3-Nano-Sim-Auto) orientada a simulacion en bucle cerrado.
+Cosmos3-Nano-Transfer-Auto deriva de Cosmos3-Nano mediante post-entrenamiento sobre datos de conducción multi-sensor, incluyendo LiDAR. La arquitectura es un Transformer con Mixture-of-Transformers (MoT) que denoisa conjuntamente toda la secuencia multi-vista con contexto temporal bidireccional, condicionado por el prompt de texto, los controles de cámara WSM y los controles LiDAR alineados cuando se solicita salida LiDAR. El modelo se desarrolló con el Cosmos Framework.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se especifica que el modelo fue desarrollado con el Cosmos Framework y que soporta configuraciones de camara de 1 a 11 vistas (conjunto Hyperion 8.1: frontal gran angular de 120 grados, frontal tele de 30 grados, cruzadas izquierda/derecha de 120 grados, traseras izquierda/derecha de 70 grados, trasera tele de 30 grados y fisheye frontal/izquierda/derecha/trasera de 200 grados) junto con LiDAR rotacional de 128 haces. La adaptacion a otras configuraciones de sensores requiere post-entrenamiento adicional.
+La generación bidireccional lo orienta a la producción de datos sintéticos por lotes más que a la inferencia interactiva en tiempo real; para simulación en bucle cerrado existe la variante destilada causal Cosmos3-Nano-Sim-Auto. La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. Los soportes de cámara cubiertos son de 1 a 11 vistas (conjunto Hyperion 8.1: frontal gran angular 120°, frontal tele 30°, cruce izquierda/derecha 120°, trasera izquierda/derecha 70°, trasera tele 30° y ojo de pez frontal/izquierda/derecha/trasera 200°) junto con LiDAR rotatorio de 128 haces; la adaptación a otras configuraciones requiere post-entrenamiento adicional.
 
 ## Capacidades
 
-- Generacion de video multi-vista sincronizado: hasta 11 vistas de camara simultaneas y coherentes entre si.
-- Generacion de observaciones LiDAR: mapas de rango con canales de rango, intensidad y validez, alineados con las vistas de camara.
-- Condicionamiento por texto: control de atributos de apariencia como meteorologia, iluminacion y hora del dia.
-- Condicionamiento estructural mediante World Scenario Map (WSM): senales de trafico, semaforos, marcas viales y cuboides de objetos por vista.
-- Condicionamiento inicial opcional: imagen RGB inicial por camara y barrido LiDAR medido inicial.
-- Regeneracion controlada de escenarios: mismo escenario con variaciones de apariencia a escala.
-- Generacion bidireccional en el tiempo, adecuada para sintesis por lotes.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni comprension de audio.
+- Generación de vídeo multi-vista sincronizado para hasta 11 cámaras, incluyendo vistas estándar y ojo de pez de 200°.
+- Generación de observaciones LiDAR de 128 haces alineadas con las vistas de cámara.
+- Condicionamiento por texto para atributos de apariencia: clima, iluminación y hora del día.
+- Condicionamiento estructural mediante World Scenario Map (WSM): señales de tráfico, semáforos, marcas viales y cuboides de objetos por vista.
+- Condicionamiento RGB inicial opcional (imágenes iniciales sincronizadas o primer fotograma de cada vídeo).
+- Condicionamiento LiDAR medido opcional (barrido inicial en representación rango/intensidad).
+- Regeneración controlada de un mismo escenario con variaciones de apariencia a escala.
+- Salida en MP4 por vista de cámara y salida LiDAR en formatos de mapa de rango soportados.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de audio.
 
 ## Casos de uso
 
-- Generacion de datos sinteticos para percepcion autonoma: producir lotes de secuencias multi-camara y LiDAR etiquetadas de forma consistente para entrenar detectores, segmentadores y modelos de prediccion, aprovechando la sincronizacion entre sensores.
-- Aumento de datos con variaciones controladas: regenerar un escenario capturado en condiciones diurnas con lluvia, niebla o luz nocturna manteniendo la geometria de la escena mediante los controles WSM.
-- Evaluacion de robustez de modelos de conduccion: crear conjuntos de prueba con condiciones adversas o poco frecuentes (hora dorada, lluvia intensa, deslumbramiento) para medir la degradacion de sistemas de percepcion.
-- Simulacion de escenarios de trafico concretos: definir senales, semaforos y trayectorias de objetos en el WSM y generar las vistas de camara correspondientes para validar reglas de comportamiento.
-- Prototipado de pipelines multi-sensor: generar pares video-LiDAR alineados para desarrollar y depurar algoritmos de fusion de sensores sin necesidad de campanas de captura reales.
-- Generacion de contenido para validacion de sistemas ADAS en laboratorio: producir clips con configuraciones de camara especificas (por ejemplo, fisheye de 200 grados) para probar modulos de vision con geometria no estandar.
-- Base para simulacion en bucle cerrado: servir como checkpoint fuente para la destilacion causal hacia Cosmos3-Nano-Sim-Auto, habilitando simulacion interactiva con las mismas modalidades de salida.
+- Generación de datos sintéticos de percepción a escala: producir lotes de vídeo multi-cámara y LiDAR etiquetados a partir de escenarios WSM para ampliar datasets de entrenamiento de detectores y segmentadores, aprovechando la generación bidireccional por lotes.
+- Aumento de datos con variaciones controladas: regenerar un mismo escenario cambiando clima, iluminación y hora del día mediante el prompt de texto, manteniendo la geometría de la escena para aislar el efecto de la apariencia en el rendimiento de un modelo.
+- Evaluación de robustez de modelos de conducción: crear condiciones adversas (lluvia, nocturnidad, deslumbramiento) sobre escenarios conocidos para medir la degradación de la percepción.
+- Simulación de tráfico con estructura editable: usar los controles WSM (semáforos, señales, cuboides de objetos) para introducir eventos concretos y comprobar cómo responde un sistema de percepción.
+- Generación de datos LiDAR alineados con cámara: producir pares cámara-LiDAR coherentes para entrenar modelos de fusión multi-sensor y de profundidad, con la opción de partir de un barrido LiDAR medido.
+- Prototipado de nuevas configuraciones de sensores: aunque la adaptación a otros rigs requiere post-entrenamiento, el modelo permite explorar variantes dentro del conjunto de 1 a 11 vistas soportado (Hyperion 8.1).
+- Base para simulación en bucle cerrado: servir como checkpoint fuente para la destilación causal hacia Cosmos3-Nano-Sim-Auto en pipelines de simulación interactiva.
 
 ## Benchmarks y rendimiento
 
@@ -54,43 +55,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa, un modelo de aproximadamente 15.160 millones de parametros en precision de 16 bits requiere del orden de 30 GB solo para los pesos, mas memoria para activaciones y el decodificador de video; en cuantizacion de 8 bits el peso se reduce a unos 15 GB, pero el modelo no documenta cuantizaciones soportadas.
-- GPU recomendadas: no especificadas por el autor. Por tamano, el modelo no cabe en GPUs de consumo de 24 GB en 16 bits; requiere GPUs de centro de datos (A100, H100, H200) o configuraciones multi-GPU.
-- Cabe en consumer GPU: no en 16 bits; en cuantizaciones agresivas no documentadas, posiblemente en GPUs de 32 GB o mas, sin garantia del autor.
-- Opciones de despliegue: el modelo usa la libreria `cosmos` y se integra con el Cosmos Framework; la model card enlaza una skill de inferencia especifica. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (son frameworks orientados a LLM, no a generacion de video multi-sensor).
+- VRAM estimada para inferencia: no disponible en la model card; con 15,16 mil millones de parámetros en safetensors y un repo de 34,5 GB, la inferencia en precisión nativa requiere aceleradores de gama alta; las estimaciones por cuantización no están documentadas.
+- GPU recomendadas: no disponible de forma explícita; por el tamaño y la carga de generación de vídeo multi-vista, se requiere hardware de centro de datos (familias A100/H100 de NVIDIA) como mínimo razonable, sin cifras confirmadas por el autor.
+- ¿Cabe en GPU de consumo? No hay datos publicados que lo confirmen; el tamaño del modelo y la generación de hasta 11 vistas de vídeo más LiDAR hacen improbable su ejecución cómoda en GPU de consumo.
+- Opciones de despliegue: el modelo usa la librería `cosmos`; la model card remite a la skill de inferencia del repositorio GitHub de NVIDIA Cosmos para el arranque. No se documentan soportes de vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades de salida | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cosmos3-Nano-Transfer-Auto | aprox. 16B | no disponible | Video multi-vista + LiDAR | OpenMDW1.1 | Hugging Face (nvidia) |
-| Cosmos3-Nano | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face (nvidia) |
-| Cosmos3-Nano-Sim-Auto | no disponible en la informacion | no disponible | Video multi-vista + LiDAR (causal, bucle cerrado) | no disponible en la informacion | Hugging Face (nvidia) |
+| Cosmos3-Nano-Transfer-Auto | 16B entrenables (15,16B en safetensors) | no disponible | Texto, vídeo multi-vista (hasta 11), LiDAR | OpenMDW1.1 | Hugging Face, GitHub |
+| Cosmos3-Nano | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Cosmos3-Nano-Sim-Auto | no disponible | no disponible | Vídeo multi-vista y multi-sensor (destilación causal) | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento no esta disponible.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse con datos de conduccion, puede reproducir sesgos geograficos, climaticos y de composicion de escena presentes en dichos datos.
-- Riesgo de alucinacion: como modelo generativo, puede producir elementos de escena plausibles pero inexistentes (vehiculos, senales o geometria incoherente), lo que exige validacion antes de usar los datos sinteticos como ground truth.
-- Limitaciones de configuracion de sensores: solo soporta los rigs documentados (1 a 11 vistas del conjunto Hyperion 8.1 y LiDAR de 128 haces); otras configuraciones requieren post-entrenamiento.
-- Limitaciones de idioma: la model card no especifica idiomas soportados para el prompt de texto.
-- Restricciones de licencia: OpenMDW1.1; NVIDIA declara uso comercial y no comercial permitido, pero conviene revisar los terminos completos de la licencia antes de un despliegue en produccion.
-- Generacion bidireccional: este checkpoint no esta disenado para simulacion interactiva en bucle cerrado; para ello debe usarse la variante causal Cosmos3-Nano-Sim-Auto.
-- Requisitos de infraestructura: el tamano del modelo y la generacion de video multi-vista implican costes de computo y memoria elevados, no aptos para entornos de GPU de consumo.
-- Ausencia de datos de benchmarks: no hay metricas publicas de calidad de generacion en la informacion disponible, lo que dificulta la comparacion objetiva con alternativas.
+- El modelo está especializado en escenas de conducción; su uso fuera de ese dominio no está respaldado por la model card.
+- La adaptación a configuraciones de cámara distintas del conjunto soportado (1 a 11 vistas, Hyperion 8.1) y a LiDAR distinto de 128 haces requiere post-entrenamiento adicional.
+- La generación es bidireccional, orientada a lotes; no está pensada para interactividad en tiempo real (para ello existe la variante causal Sim-Auto).
+- No se documentan sesgos conocidos, tasas de alucinación ni evaluación de fidelidad física de las escenas generadas.
+- No se especifican idiomas soportados para el prompt de texto.
+- Licencia OpenMDW1.1: la model card indica que el modelo está listo para uso comercial y no comercial, pero conviene revisar los términos completos de la licencia antes de integrarlo en producción.
+- La información de benchmarks, cuantización y requisitos de hardware es escasa; cualquier despliegue en producción debería validarse empíricamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nvidia/Cosmos3-Nano-Transfer-Auto
-- Coleccion Cosmos3: https://huggingface.co/collections/nvidia/cosmos3
+- Hugging Face: https://huggingface.co/nvidia/Cosmos3-Nano-Transfer-Auto
+- Colección Cosmos3: https://huggingface.co/collections/nvidia/cosmos3
 - Ejemplos Cosmos3: https://huggingface.co/collections/nvidia/cosmos3-examples
-- Codigo (GitHub): https://github.com/nvidia/cosmos
+- Código: https://github.com/nvidia/cosmos
+- Informe técnico: https://research.nvidia.com/labs/cosmos-lab/cosmos-simulation/technical-report.pdf
+- Sitio web: https://research.nvidia.com/labs/cosmos-lab/cosmos-simulation/
+- Skill de inferencia: https://github.com/NVIDIA/cosmos/blob/main/skills/cosmos3-inference-simulation-auto/SKILL.md#transfer-auto
+- Guía de renderizado WSM: https://github.com/NVIDIA/cosmos/blob/main/skills/cosmos3-inference-simulation-auto/SKILL.md#render-wsm-controls-from-your-own-scene
 - Cosmos Framework: https://github.com/NVIDIA/cosmos-framework
-- Skill de inferencia (Transfer-Auto): https://github.com/NVIDIA/cosmos-framework/blob/main/.agents/skills/cosmos3-inference-simulation-auto/SKILL.md#transfer-auto
-- Guia de renderizado WSM: https://github.com/NVIDIA/cosmos-framework/blob/main/.agents/skills/cosmos3-inference-simulation-auto/SKILL.md#render-wsm-controls-from-your-own-scene
-- Informe tecnico: https://research.nvidia.com/labs/cosmos-lab/cosmos-simulation/technical-report.pdf
-- Sitio web del proyecto: https://research.nvidia.com/labs/cosmos-lab/cosmos-simulation/
 - Licencia OpenMDW1.1: https://openmdw.ai/license/1-1/
 - Modelo base Cosmos3-Nano: https://huggingface.co/nvidia/Cosmos3-Nano

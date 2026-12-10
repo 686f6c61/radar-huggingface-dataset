@@ -2,95 +2,100 @@
 
 ## Resumen
 
-zeromodels/multi-qa-mpnet-base-dot-v1 es una conversion a Keras 3 del checkpoint sentence-transformers/multi-qa-mpnet-base-dot-v1, publicada por el autor zeromodels dentro del proyecto ZeroModels. No es un modelo generativo, sino un modelo de embeddings de frases orientado a similitud semantica y recuperacion de informacion (pipeline sentence-similarity). Utiliza un backbone MPNet y proyecta cada texto a un vector de 768 dimensiones, con pooling de tipo CLS, sin proyeccion densa adicional y sin normalizacion L2 de salida.
+zeromodels/multi-qa-mpnet-base-dot-v1 es una conversion pura a Keras 3 del checkpoint sentence-transformers/multi-qa-mpnet-base-dot-v1, publicada por el proyecto ZeroModels (IMvision12). No se trata de un modelo nuevo ni de un reentrenamiento: es una reimplementacion de los pesos originales en el formato de ZeroModels para poder ejecutar sentence embeddings sobre Keras 3 con backend Torch, TensorFlow o JAX. El modelo codifica texto en vectores densos de 768 dimensiones mediante un backbone MPNet.
 
-La conversion mantiene la receta de embedding del modelo original y no introduce un nuevo entrenamiento: se trata de una reimplementacion de los pesos en Keras 3 almacenada como model.weights.h5, acompanada de zm_config.json y tokenizer.json. La verificacion frente al checkpoint original congelado reporta una diferencia absoluta maxima de embedding de 5.06639e-07, un coseno minimo de 1.00000000 y una diferencia absoluta maxima de puntuacion de similitud de 3.8147e-06, lo que indica una paridad numerica practicamente exacta.
+La relevancia de esta ficha es acotada: el modelo es un encoder de recuperacion de informacion, no un modelo generativo. Su proposito es producir embeddings para busqueda semantica y question answering, y esta pensado para quienes ya trabajan en el ecosistema Keras 3 y quieren evitar la dependencia de PyTorch o de la libreria sentence-transformers en produccion. La receta de embedding es CLS pooling sin normalizacion L2 y similitud por producto escalar, heredada del checkpoint original.
 
-Su relevancia actual es de infraestructura: permite ejecutar un modelo de recuperacion consolidado (MPNet multi-QA) sobre Keras 3 con backend Torch, TensorFlow o JAX, sin depender de la libreria sentence-transformers ni de PyTorch en el pipeline de inferencia. Al ser un modelo pequeno y de proposito especifico encaja en sistemas RAG, busqueda semantica y deduplicacion donde no se necesita generacion de texto. El repositorio ocupa 0,4 GB y no declara licencia.
+El checkpoint upstream procede de sentence-transformers y fue entrenado especificamente para multi-qa, es decir, para emparejar preguntas con pasajes relevantes. La conversion preserva esa receta y declara una paridad numerica muy alta con el original (diferencia absoluta maxima de embeddings de 5,07e-07). El repositorio ocupa 0,4 GB y contiene model.weights.h5, zm_config.json y tokenizer.json.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MPNet (encoder transformer, variante base) |
-| Parametros totales | no disponible (el backbone MPNet base original se situa habitualmente en torno a 110 millones, pero la model card no lo especifica) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens (longitud maxima de entrada, truncacion preservada del original) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos Keras en model.weights.h5; no se publican variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponibles (la model card no los declara; el checkpoint original esta orientado principalmente a ingles) |
-| Licencia | no disponible (la model card original tampoco declara licencia) |
-| Formato de pesos | Keras 3 (model.weights.h5) + zm_config.json + tokenizer.json; no se ofrece safetensors ni GGUF |
+| Arquitectura | Transformer encoder MPNet (Keras 3) |
+| Parametros totales | no disponible (backbone MPNet base, ~109M en el checkpoint original) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el checkpoint original esta orientado a ingles) |
+| Licencia | no disponible (la model card advierte que el upstream no declara licencia) |
+| Formato de pesos | model.weights.h5, zm_config.json, tokenizer.json |
+| Dimension del embedding | 768 |
+| Pooling | CLS |
+| Normalizacion L2 | no |
+| Funcion de similitud | producto escalar (dot product) |
+| Proyeccion densa | ninguna |
+| Libreria | zeromodels (Keras 3) |
+| Backend verificado | Torch |
+| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder MPNet, una arquitectura transformer con atencion de tipo permuted y factorizada que combina caracteristicas de MLM y PLM. La receta de embedding de este checkpoint concreto es: pooling CLS (no mean pooling), sin proyeccion densa posterior, embeddings sin normalizar y funcion de puntuacion por producto escalar (dot product). La dimension de salida es de 768. Para obtener vectores de longitud unitaria es necesario pasar normalize=True a model.encode(), lo que modifica la receta original y puede alterar las puntuaciones de recuperacion.
+La arquitectura es un encoder MPNet, un transformer con attention de tipo masked y permuted language modeling, del que se extrae el token CLS como representacion de la secuencia. Sobre esa salida no hay capa densa de proyeccion: el vector de 768 dimensiones se usa directamente. La similitud se calcula por producto escalar, sin normalizar, lo que implica que la magnitud de los vectores afecta a las puntuaciones y que no conviene mezclar este checkpoint con indices construidos con modelos normalizados.
 
-No hubo entrenamiento nuevo: el modelo es una conversion de pesos del checkpoint sentence-transformers/multi-qa-mpnet-base-dot-v1 (revision 17997f24dca0df1a4fed68894fb0e1e133e60482). Los detalles de entrenamiento (composicion del dataset, numero de tokens, uso de tecnicas como RLHF o DPO) corresponden al modelo original y no se reproducen en esta ficha. El aviso de la model card indica que la paridad de embeddings se comprobo con backend Torch y que no se reclama paridad completa con TensorFlow ni con JAX.
+No se ha realizado ningun entrenamiento nuevo en esta conversion. Los pesos provienen del checkpoint sentence-transformers/multi-qa-mpnet-base-dot-v1 en la revision fijada 17997f24dca0df1a4fed68894fb0e1e133e60482, y la model card indica que la conversion preserva la receta de embedding del origen. La verificacion reportada compara la salida con Sentence Transformers: diferencia absoluta maxima de embeddings de 5,06639e-07, coseno minimo de 1,00000000 y diferencia absoluta maxima en puntuaciones de similitud de 3,8147e-06. La paridad se comprobo en el backend Torch; no se reclama paridad completa en TensorFlow ni en JAX. No se detallan en la informacion disponible los datos de entrenamiento originales (numero de tokens, composicion del corpus, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de embeddings de texto de 768 dimensiones por entrada.
-- Calculo de similitud semantica mediante producto escalar, coherente con la receta del checkpoint original.
-- Recuperacion de informacion (retrieval) y busqueda semantica sobre pares pregunta-respuesta o pasaje-consulta.
-- Agrupacion y clustering por similitud de embeddings.
-- Deduplicacion de textos y deteccion de parafrasis.
-- No es un modelo generativo: no produce texto, por lo que no soporta instrucciones, chat ni razonamiento en lenguaje natural.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Multilingue: no declarado; el checkpoint de origen esta enfocado a ingles.
-- Limite de 512 tokens por entrada (truncacion preservada del tokenizer original).
+- Generacion de embeddings de frases y pasajes: produce vectores de 768 dimensiones con pooling CLS a partir de entradas de hasta 512 tokens.
+- Busqueda semantica y recuperacion de pasajes: la funcion de similitud por producto escalar esta pensada para puntuar pares pregunta-pasaje.
+- Question answering extractivo asistido por recuperacion: el checkpoint original se entreno para multi-qa, por lo que sirve para seleccionar pasajes candidatos antes de un lector.
+- Similitud semantica entre textos: comparacion de pares de frases mediante producto escalar de sus embeddings.
+- Deduplicacion y clustering de documentos por cercania en el espacio de embeddings.
+- Ejecucion sobre Keras 3 con backend Torch, TensorFlow o JAX, lo que permite integrarlo en stacks que ya usan Keras.
+- Tokenizer propio incluido en el repositorio, con truncacion a 512 tokens.
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni modo de razonamiento extendido: es exclusivamente un encoder.
 
 ## Casos de uso
 
-- Recuperacion aumentada (RAG): el modelo puede indexar fragmentos de documentacion y recuperar los pasajes mas relevantes para una consulta mediante dot product. Es adecuado por su receta multi-QA y su baja huella de memoria frente a un cross-encoder.
-- Busqueda semantica en bases de conocimiento: permite sustituir la busqueda por palabras clave por una busqueda por significado, con vectores de 768 dimensiones almacenables en indices como FAISS o Qdrant.
-- Sistema de FAQ inteligente: cada pregunta frecuente se codifica una sola vez y las consultas de usuario se comparan por similitud. La alta velocidad de un encoder base de 512 tokens encaja con respuestas en tiempo real.
-- Deduplicacion y near-duplicate detection: se calcula la similitud entre pares de documentos o registros para eliminar contenido repetido en corpus grandes. No requiere normalizacion previa si se mantiene el dot product.
-- Clustering y analisis tematico: agrupar conversaciones, tickets de soporte o articulos por cercania de embeddings antes de aplicar un algoritmo de clustering.
-- Reranking ligero en pipelines de busqueda: tras una primera fase de recuperacion con BM25, el modelo reordena candidatos segun su score de similitud con la consulta.
-- Evaluacion de respuestas en QA: medir la similitud semantica entre la respuesta generada por otro sistema y la referencia, como metrica automatica de calidad.
-- Recomendacion por contenido: representar los embeddings de articulos o productos y sugerir elementos semanticamente cercanos a los que ya ha consumido un usuario.
+- Busqueda semantica en documentacion tecnica: indexar fragmentos de hasta 512 tokens con el encoder y recuperar los mas cercanos a una consulta mediante producto escalar, usando una base vectorial que soporte similitud por dot product.
+- Motor de preguntas y respuestas sobre base documental: usar el modelo como retriever para seleccionar los k pasajes mas relevantes y pasarlos a un modelo generativo o extractivo posterior; el entrenamiento multi-qa del checkpoint original encaja con este patron.
+- Deduplicacion de tickets de soporte: generar embeddings de cada ticket y agrupar por similitud para detectar incidencias repetidas antes de asignarlas a agentes.
+- Clasificacion zero-shot por prototipos: construir embeddings de las descripciones de cada categoria y asignar cada texto nuevo a la clase con mayor producto escalar, sin entrenar un clasificador adicional.
+- Filtrado de contenidos en pipelines de datos: comparar cada documento entrante contra un conjunto de ejemplos de referencia y descartar los que superen un umbral de similitud.
+- Migracion de stacks PyTorch a Keras 3: sustituir sentence-transformers por esta conversion cuando el entorno de produccion ya esta construido sobre Keras, manteniendo la receta CLS sin normalizacion y verificando la paridad con el checkpoint original en el backend elegido.
+- Recomendacion de articulos relacionados: precalcular embeddings del catalogo y, en cada peticion, recuperar los vecinos mas cercanos al articulo consultado con una busqueda ANN sobre producto escalar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reproducible que aparece en la model card es la de verificacion de la conversion: diferencia absoluta maxima de embedding de 5.06639e-07, coseno minimo de 1.00000000 entre embeddings equivalentes y diferencia absoluta maxima de puntuacion de similitud de 3.8147e-06 respecto al checkpoint original.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de paridad numerica frente al checkpoint original: diferencia absoluta maxima de embeddings de 5,06639e-07, coseno minimo de 1,00000000 y diferencia absoluta maxima de similitud de 3,8147e-06.
 
 ## Requisitos de hardware
 
-- Inferencia viable en CPU para cargas moderadas, dado que el repositorio ocupa 0,4 GB y el backbone es un encoder base con entrada maxima de 512 tokens.
-- VRAM estimada: del orden de 1 a 2 GB en funcion del tamano de lote y del backend; no se dispone de cifras oficiales en la informacion proporcionada.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM es suficiente; no se requiere A100 ni H100 para este modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier tarjeta consumer reciente (por ejemplo, serie RTX 20/30/40) e incluso en CPU.
-- Opciones de despliegue: Keras 3 con backend Torch, TensorFlow o JAX a traves del cargador de ZeroModels (SentenceTransformerModel.from_weights). No aplica vLLM, TGI, llama.cpp ni Ollama, al no ser un modelo generativo. El checkpoint original puede servirse con la libreria sentence-transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el repositorio pesa 0,4 GB; con pesos en fp32 el modelo ocupa aproximadamente 0,4-0,5 GB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU para lotes pequenos y se beneficia de cualquier GPU consumer (GTX 1060 en adelante, RTX 3060, RTX 4090) para indexacion masiva.
+- Cabe en GPU consumer: si, sin restricciones practicas de memoria.
+- Opciones de despliegue: la libreria zeromodels sobre Keras 3 con backend Torch, TensorFlow o JAX; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que estan orientadas a modelos generativos.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser un encoder de ~109M de parametros con contexto de 512 tokens, el coste por lote es bajo, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Dimension del embedding | Pooling / receta | Contexto | Uso previsto | Licencia |
+| Modelo | Parametros | Contexto | Pooling / similitud | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zeromodels/multi-qa-mpnet-base-dot-v1 | 768 | CLS + dot product (sin normalizar) | 512 tokens | Recuperacion multi-QA | no disponible |
-| zeromodels/all-mpnet-base-v2 | 768 | mean + normalizar | 512 tokens | Similitud general / parafrasis | no disponible |
-| zeromodels/multi-qa-MiniLM-L6-cos-v1 | 384 | mean + normalizar (coseno) | 512 tokens | Recuperacion multi-QA | no disponible |
-| zeromodels/all-MiniLM-L6-v2 | 384 | mean + normalizar | 512 tokens | Similitud general, uso ligero | no disponible |
+| zeromodels/multi-qa-mpnet-base-dot-v1 | ~109M (MPNet base) | 512 tokens | CLS / dot product | no disponible | Hugging Face, Keras 3 |
+| sentence-transformers/multi-qa-mpnet-base-dot-v1 | ~109M (MPNet base) | 512 tokens | CLS / dot product | no disponible | Hugging Face, sentence-transformers |
+| zeromodels/all-mpnet-base-v2 | ~109M (MPNet base) | 512 tokens | mean + normalizacion L2 | no disponible | Hugging Face, Keras 3 |
+| zeromodels/multi-qa-MiniLM-L6-cos-v1 | ~22M (BERT MiniLM) | 512 tokens | mean + normalizacion L2 | no disponible | Hugging Face, Keras 3 |
 
-Los cuatro modelos pertenecen a la misma familia de conversiones de ZeroModels y comparten formato Keras 3, por lo que la eleccion depende del equilibrio entre dimensionalidad y calidad de recuperacion: MPNet base ofrece 768 dimensiones y una receta especifica de dot product, mientras que las variantes MiniLM reducen a 384 dimensiones y aplican normalizacion con similitud coseno. No se dispone de datos de benchmarks comparativos en la informacion proporcionada.
+La diferencia principal frente a all-mpnet-base-v2 esta en la receta: all-mpnet-base-v2 usa mean pooling y normalizacion, mientras que este checkpoint usa CLS y producto escalar, lo que lo hace mas adecuado para recuperacion de pasajes en configuracion multi-qa. Frente a multi-qa-MiniLM-L6-cos-v1, este modelo es aproximadamente cinco veces mas grande y esta pensado para mayor calidad de recuperacion a costa de mas computo. No se dispone de cifras de rendimiento comparadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: ni esta conversion ni la model card original especifican licencia, por lo que deben verificarse los derechos de redistribucion y de uso comercial antes de integrarlo en produccion.
-- Modelo no generativo: solo produce embeddings; no puede responder preguntas ni ejecutar acciones.
-- Longitud de contexto limitada a 512 tokens, con truncacion del texto que la supere, lo que puede degradar la recuperacion en documentos largos.
-- Embeddings no normalizados por defecto: si se utiliza similitud coseno en lugar de dot product sin cambiar la receta, los scores dejaran de ser comparables con los del checkpoint original.
-- Idiomas no declarados: el checkpoint de origen esta orientado principalmente a ingles, por lo que el rendimiento en otros idiomas no esta garantizado.
-- Riesgo de sesgo: hereda los sesgos del dataset de entrenamiento del modelo original, no documentados en la informacion disponible.
-- Riesgo de alucinacion: no aplica en el sentido generativo, ya que el modelo no produce texto; el riesgo equivalente es recuperar pasajes irrelevantes cuando la similitud semantica no coincide con la relevancia real.
-- Paridad numerica verificada solo con backend Torch; con backend TensorFlow o JAX no se reclama paridad, lo que puede introducir pequenas diferencias en los embeddings.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- Licencia no declarada: la model card advierte explicitamente que el checkpoint upstream no declara licencia, por lo que hay que verificar los derechos de redistribucion antes de usar o redistribuir los pesos en produccion.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso; cualquier caso de uso que requiera generacion necesita otro modelo.
+- Idioma no declarado: el checkpoint original esta orientado a ingles y no se documenta soporte multilingue; para otros idiomas conviene evaluar antes de desplegar.
+- Contexto limitado a 512 tokens: los documentos mas largos deben trocearse, lo que puede perder coherencia entre fragmentos.
+- Embeddings sin normalizar: mezclar este indice con embeddings normalizados de otros modelos invalida las puntuaciones por producto escalar; si se activa normalize=True en encode, la receta cambia y los scores de recuperacion pueden variar.
+- Paridad verificada solo en backend Torch: la model card no reclama paridad completa en TensorFlow ni en JAX, por lo que conviene validar la salida si se cambia de backend.
+- Riesgo de sesgos y alucinacion: no se documentan evaluaciones de sesgo en la informacion disponible; al ser un encoder, el riesgo de alucinacion se traslada al modelo que consuma los pasajes recuperados.
+- Dependencia de la version de Keras y del backend: hay que fijar KERAS_BACKEND antes de importar Keras o ZeroModels, y usar el tokenizer del mismo repositorio para respetar la truncacion a 512 tokens.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zeromodels/multi-qa-mpnet-base-dot-v1
 - Checkpoint original: https://huggingface.co/sentence-transformers/multi-qa-mpnet-base-dot-v1
-- Revision original congelada: https://huggingface.co/sentence-transformers/multi-qa-mpnet-base-dot-v1/tree/17997f24dca0df1a4fed68894fb0e1e133e60482
+- Revision fijada del checkpoint original: https://huggingface.co/sentence-transformers/multi-qa-mpnet-base-dot-v1/tree/17997f24dca0df1a4fed68894fb0e1e133e60482
 - Repositorio ZeroModels: https://github.com/IMvision12/ZeroModels
-- Documentacion de sentence transformers en ZeroModels: https://imvision12.github.io/ZeroModels/sentence_transformer/
+- Documentacion de Sentence Transformers en ZeroModels: https://imvision12.github.io/ZeroModels/sentence_transformer/
+- Variante all-mpnet-base-v2: https://huggingface.co/zeromodels/all-mpnet-base-v2
+- Variante multi-qa-MiniLM-L6-cos-v1: https://huggingface.co/zeromodels/multi-qa-MiniLM-L6-cos-v1

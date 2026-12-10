@@ -2,103 +2,118 @@
 
 ## Resumen
 
-LingBot-Map es un modelo de reconstrucción 3D en streaming desarrollado por Robbyant en 2026. Resuelve el problema de estimar profundidad, cámara intrinseca y pose (camera-to-world) a partir de una secuencia de vistas de una misma escena, de forma causal y con memoria acotada. La variante aquí descrita, `fastforks/lingbot-map`, es una model card de redistribución: no aloja pesos propios, sino que descarga los pesos originales del autor y los verifica mediante SHA-256.
+LingBot-Map es un modelo de reconstrucción 3D en streaming desarrollado por Robbyant (2026). Dado un conjunto de imágenes de una misma escena, el modelo estima mapas de profundidad, confianza, intrínsecos de cámara y la transformación cámara-mundo de cada vista. A diferencia de los enfoques de reconstrucción multi-vista por lotes, LingBot-Map procesa las vistas de forma causal con una caché KV, lo que permite ir incorporando imágenes nuevas sin reprocesar todo el conjunto.
 
-La arquitectura sigue el esquema VGGT: un agregador con patch embedding basado en DINOv2 ViT-L, 24 bloques de atención de fotograma y atención global, y RoPE 3D. El modelo procesa las vistas en orden con una KV cache que mantiene los primeros `scale_frames` fotogramas y una ventana deslizante; después, una cabeza de cámara y una cabeza de profundidad DPT emiten las predicciones por vista. El límite duro es de 1024 vistas.
+Arquitectura de tipo VGGT: un agregador con patch embedding basado en DINOv2 ViT-L, 24 bloques de atención de fotograma y atención global, y RoPE 3D. Sobre esa columna vertebral se montan una cabeza de cámara y una cabeza de profundidad DPT que producen las salidas por vista. El repositorio `fastforks/lingbot-map` no aloja pesos: es una model card de distribución que descarga los pesos originales de Robbyant y los verifica por SHA-256.
 
-Es relevante para pipelines de reconstrucción y SLAM visual que necesitan procesar secuencias largas sin almacenar todas las vistas, y para entornos con GPUs de consumo: se ha validado en una RTX 5060 Ti de 16 GB con entradas de hasta 3000x4000 píxeles en fp16 (5,5 GiB pico asignados).
+Es relevante para pipelines de fotogrametría y visión 3D que necesitan reconstrucción incremental con latencia controlada en GPU de consumo. La licencia declarada es Apache-2.0, aunque el código original arrastra además una cláusula `LicenseRef-VGGT` que conviene revisar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer agregador estilo VGGT: patch embed DINOv2 ViT-L, 24 bloques de atención de fotograma y atención global, RoPE 3D, KV cache con ventana deslizante; cabezas de cámara y profundidad DPT |
+| Arquitectura | Transformer VGGT-style: DINOv2 ViT-L patch embed, 24 bloques de atencion de fotograma y global, RoPE 3D, cabeza de camara y cabeza de profundidad DPT |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | secuencia de hasta 1024 vistas; cada vista ve los primeros `scale_frames` fotogramas y los anteriores dentro de la ventana `window` |
-| Tipos de cuantizacion | no disponible (fp32 en CPU y fp16 en GPU son las precisiones documentadas) |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
-| Licencia | Apache-2.0 (pesos y código); el paquete de código original se describe como de uso de investigación |
-| Formato de pesos | `lingbot-map.pt` (PyTorch); variante `lingbot-map@1` |
+| Longitud de contexto | no disponible (ventana deslizante sobre vistas; 24 bloques de atencion de fotograma) |
+| Tipos de cuantizacion | fp32 y fp16 (los backends `portable` y `kernels` corren en fp16 por defecto); no se documentan GGUF ni int8 |
+| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
+| Licencia | Apache-2.0 en pesos; codigo Apache-2.0 AND LicenseRef-VGGT |
+| Formato de pesos | `.pt` (PyTorch); variante `lingbot-map@1` |
+| Tarea | multiview / multi-view-stereo / image-to-3d |
+| Salidas | `depth`, `confidence`, `intrinsics`, `cam_to_world` |
+| Backends | `portable`, `kernels` |
+| Tamano de entrada | cualquier H x W >= 1, redimensionado o con padding interno; probado hasta 3000x4000 |
+| SHA-256 (prefijo) | `ee665103348e` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un agregador multivista causal. Cada vista pasa por un patch embedding DINOv2 ViT-L y por 24 bloques que combinan atención intra-fotograma con atención global sobre el estado acumulado. La KV cache conserva los primeros `scale_frames` fotogramas completos y, para las vistas más antiguas que la ventana `window`, únicamente sus 6 tokens especiales; esto acota el coste de memoria a medida que crece la secuencia. La salida se produce mediante una cabeza de cámara (intrínsecos y `cam_to_world`) y una cabeza DPT de profundidad, más un mapa de confianza.
+El modelo sigue el esquema VGGT: cada vista se tokeniza con un patch embedding derivado de DINOv2 ViT-L y se procesa con 24 bloques que combinan atención intra-fotograma y atención global entre vistas, usando RoPE 3D para codificar la geometría. La inferencia es causal sobre las vistas, con una caché KV que mantiene los fotogramas de escala y una ventana deslizante, de modo que la reconstrucción se actualiza a medida que llegan imágenes nuevas.
 
-El entrenamiento se realizó en dos etapas según el README del autor: primero un checkpoint bidireccional estilo VGGT y después un entrenamiento en streaming. Los datasets concretos no están listados en la información disponible, ni se documentan fases de RLHF o DPO (no procede en una tarea de reconstrucción geométrica). La innovación principal es el procesamiento causal con memoria acotada, que permite reconstruir secuencias de hasta 1024 vistas sin requerir todas las imágenes simultáneamente.
+Según la model card, el entrenamiento partió de un checkpoint bidireccional de etapa 1 (estilo VGGT) y continuó con entrenamiento en streaming. Los conjuntos de datos no se listan. No se documentan detalles de RLHF, DPO ni del volumen de tokens de entrenamiento. La innovación destacable es el procesamiento causal con caché KV, que evita el coste cuadrático de reprocesar todas las vistas en cada actualización.
 
 ## Capacidades
 
-- Reconstrucción 3D multivista a partir de varias imágenes de una misma escena.
-- Estimación de profundidad por vista (`depth`) con mapa de confianza asociado.
-- Estimación de intrínsecos de cámara (`intrinsics`) y pose cámara-mundo (`cam_to_world`) cuando el modelo los predice.
-- Funcionamiento con imágenes calibradas y con pose (multi-view stereo) o sin pose (el modelo estima la cámara).
-- Procesamiento en streaming de secuencias de vistas con KV cache y ventana deslizante.
-- Entrada de tamaño arbitrario H x W >= 1, con redimensionado o padding interno; probado hasta 3000x4000 en fp16.
-- Dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels CUDA propios `fastbb` y `cudnn_hacc`).
-- No soporta tool calling, agentes ni capacidades lingüísticas; es un modelo puramente visual-geométrico.
+- Reconstrucción de profundidad multi-vista con mapas de confianza por píxel.
+- Estimación de intrínsecos de cámara y de la transformación cámara-mundo (`cam_to_world`) cuando el modelo las predice.
+- Funcionamiento en modo calibrado (MVS con poses y calibración) y en modo no posado.
+- Procesamiento causal en streaming de secuencias de vistas con caché KV.
+- Salida de nubes de puntos 3D a partir de profundidad y cámaras.
+- Entrada de resolución arbitraria (H x W >= 1), con redimensionado o padding interno.
+- No soporta tool calling, agentes, texto ni capacidades lingüísticas: es un modelo puramente visual-geométrico.
 
 ## Casos de uso
 
-- Reconstrucción de escenas a partir de vídeo: pasar los fotogramas de un vídeo como secuencia de vistas permite obtener profundidad y poses de forma causal, aprovechando la KV cache para no recargar toda la secuencia en memoria.
-- Digitalización de interiores y obra civil: con fotografías de una estancia tomadas en orden, el modelo genera mapas de profundidad y cámaras que alimentan un pipeline de malla o nube de puntos.
-- SLAM visual y odometría: la salida `cam_to_world` por vista sirve como estimación de trayectoria en un sistema de localización y mapeo, con la ventaja de que no requiere poses de entrada.
-- Escaneo de objetos para e-commerce o patrimonio: varias vistas de un objeto con fondo controlado producen profundidad multicapa útil para reconstrucción de malla y texturizado.
-- Preprocesado para generación image-to-3D: los mapas de profundidad y confianza actúan como entrada geométrica para modelos generativos 3D posteriores.
-- Inspección industrial y robótica: procesar secuencias de una cámara montada en un brazo o dron para obtener profundidad densa y pose relativa en tiempo casi real (730 ms por lote de 480x640 en el backend `portable`).
-- Prototipado en estación de trabajo con GPU de consumo: con 16 GB de VRAM se pueden procesar imágenes de alta resolución (3000x4000) sin infraestructura de centro de datos.
+- Fotogrametría incremental: capturar imágenes de un objeto o escena en el móvil y reconstruir la geometría a medida que se añaden vistas, gracias al procesamiento causal con caché KV.
+- Digitalización de patrimonio: escanear piezas arqueológicas o arquitectónicas con varias cámaras calibradas y obtener profundidad y poses para mallado posterior.
+- Robótica de manipulación: usar los mapas de profundidad y la pose de cámara para estimar la geometría del entorno en tiempo de ejecución con latencia de centenas de milisegundos en GPU de consumo.
+- Inspección industrial: reconstruir superficies de piezas con multi-view stereo calibrado (rango de trabajo típico de 425-935 mm en los experimentos DTU) para detectar deformaciones.
+- Realidad aumentada: estimar intrínsecos y pose de cámara de un conjunto de fotos para anclar contenido 3D sobre la escena.
+- Generación de activos 3D: alimentar pipelines image-to-3D con profundidad multi-vista y nubes de puntos como entrada intermedia.
+- Preprocesado para NeRF o Gaussian Splatting: obtener poses e intrínsecos iniciales de forma automática antes del entrenamiento de la representación volumétrica.
 
 ## Benchmarks y rendimiento
 
-Datos de velocidad y memoria publicados por fastforks (RTX 5060 Ti 16 GB, sm_120, fp16 salvo indicación):
+Precisión en DTU (recortes 640x512, vista 24 más las 7 vistas más co-visibles, AbsRel / delta1 en %):
 
-| Metrica | Entrada 480x640 |
-|---|---|
-| Tiempo de inferencia (portable) | 730 ms |
-| Memoria pico asignada / reservada (portable) | 4512 / 4770 MiB |
-| Carga del modelo (portable) | 6,58 s |
-| Primera llamada (portable) | 1,08 s |
-| torch.compile | planificado para 0.2.1 |
-| TensorRT fp16 | diferido (build > 5 min) |
+| Variante | Configuracion | AbsRel | delta1 (%) |
+|---|---|---|---|
+| `lingbot-map` | original fp32 | 0.0304 | 97.30 |
+| `lingbot-map` | portable fp16 | 0.0305 | 97.28 |
+| `lingbot-map` | portable fp32 | 0.0304 | 97.30 |
+| `lingbot-map` | kernels | 0.0304 | 97.33 |
+| `lingbot-map` | portable + torch.compile | 0.0293 | 97.81 |
 
-Paridad con el código original: en CPU y float32, diferencia máxima absoluta <= 0,002; en GPU y float16 (por defecto), diferencia media <= 0,02 y p99 <= 0,25 sobre la salida `depth`. No se han publicado resultados de benchmarks de calidad geométrica (por ejemplo, error de pose o de profundidad frente a datasets de referencia) en la información disponible.
+Latencia y memoria en entrada 480x640 (RTX 5060 Ti 16 GB, sm_120):
+
+| Configuracion | Tiempo (ms) | Memoria pico asignada / reservada (MiB) |
+|---|---|---|
+| original fp32 | 993 | 7141 / 7672 |
+| portable fp16 | 733 | 3910 / 5734 |
+| kernels | 520 | 3919 / 5932 |
+| torch.compile | 657 | 3339 / 3468 |
+| TensorRT fp16 | 489 | 6280 / 6338 |
+
+Arranque y primera llamada (480x640): carga de 131,28 s en el original frente a 6,58 s en portable y 5,69 s en kernels; primera llamada de 4,64 s, 1,08 s y 0,84 s respectivamente. Preparación de torch.compile: 71,0 s en frío; construcción de ONNX y engine de TensorRT: 181 s. Paridad con el código original: en CPU fp32, diferencia máxima absoluta <= 0,002; en GPU fp16, error medio <= 0,02 y p99 <= 0,25 sobre `depth`.
 
 ## Requisitos de hardware
 
-- VRAM: 5,5 GiB pico asignados (6,8 GiB reservados) para una entrada de 3000x4000 en fp16; 4,5 GiB pico para 480x640.
-- GPU recomendadas: cualquier NVIDIA con soporte fp16 y al menos 8 GB de VRAM para resoluciones moderadas; RTX 5060 Ti 16 GB es la configuración validada. Para el backend `kernels` se requiere un kernel precompilado para la arquitectura de la GPU (descargado de `fastforks/kernels`) y un driver NVIDIA reciente.
-- Cabe en GPU de consumo: sí, en RTX 5060 Ti 16 GB y previsiblemente en modelos con >= 8 GB para entradas pequeñas; no hay datos publicados para GPUs de 8 GB o menos.
-- Despliegue: paquete `fastforks` (`pip install fastforks`), con `multiview.load("lingbot-map")` y selección de backend `portable`, `kernels` o `auto`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia: 730 ms por lote de 480x640 en el backend `portable`; el backend `kernels` no tiene medición publicada en esta ficha.
+- VRAM estimada: unos 3,9 GiB asignados (5,7 GiB reservados) en fp16 a 480x640; hasta 5,5 GiB asignados (6,8 reservados) a 3000x4000 en fp16.
+- GPU probada: NVIDIA RTX 5060 Ti 16 GB (sm_120). Cabe en GPU de consumo con 8 GB o más para resoluciones moderadas.
+- GPU recomendadas: RTX 4090, RTX 5090, A100 o H100 para lotes grandes o resoluciones altas; RTX 5060 Ti o similar para desarrollo.
+- Despliegue: backend `portable` (PyTorch puro), backend `kernels` (kernels CUDA propios), torch.compile y TensorRT fp16.
+- Latencia: 520 ms con kernels y 489 ms con TensorRT a 480x640; 733 ms en portable fp16.
+- Memoria en TensorRT: 6280 MiB (engine más torch), superior a portable por el coste del engine.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Enfoque | Contexto de vistas | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / vistas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LingBot-Map (Robbyant) | Reconstrucción 3D multivista, profundidad y pose | Agregador VGGT causal con KV cache | Hasta 1024 vistas | Apache-2.0 | Pesos en HF (`robbyant/lingbot-map`) |
-| VGGT (referencia arquitectónica) | Reconstrucción 3D multivista | Agregador bidireccional | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha |
-| DUSt3R / MASt3R | Reconstrucción 3D por pares de imágenes | Regresión directa de nubes de puntos | Pares de vistas | No disponible en esta ficha | No disponible en esta ficha |
+| LingBot-Map | VGGT streaming | no disponible | causal con cache KV, ventana deslizante | Apache-2.0 (+ LicenseRef-VGGT en codigo) | Hugging Face (pesos en robbyant/lingbot-map) |
+| VGGT (referencia de arquitectura) | VGGT bidireccional | no disponible | todas las vistas a la vez | no disponible | no disponible |
+| PatchMatchNet | MVS clasico | no disponible | par estereo calibrado | no disponible | no disponible |
+| MVSAnywhere | MVS aprendido | no disponible | multi-vista | no disponible | no disponible |
 
-La comparación cuantitativa con VGGT, DUSt3R o MASt3R no está disponible en la información proporcionada; solo se documenta la paridad numérica frente al código original de LingBot-Map.
+La model card cita PatchMatchNet y MVSAnywhere como referencias en el protocolo DTU, pero no ofrece una comparativa numérica directa frente a LingBot-Map. No se dispone de datos de parametros ni de contexto de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las vistas se tratan como una secuencia ordenada: cada vista solo ve los primeros `scale_frames` fotogramas y las anteriores dentro de la ventana; las más antiguas quedan reducidas a 6 tokens especiales, lo que puede degradar la consistencia global en secuencias muy largas.
-- Límite duro de 1024 vistas por secuencia.
-- Este repositorio no contiene pesos: depende de la disponibilidad de `robbyant/lingbot-map` y de la verificación SHA-256; si el autor retira o modifica los ficheros, la carga falla.
-- El paquete de código original se describe como de uso de investigación; conviene revisar `LICENSE.txt` antes de un uso comercial, aunque la licencia declarada sea Apache-2.0.
-- El backend `kernels` requiere un kernel precompilado para la arquitectura de GPU; si no existe, lanza `BackendUnavailableError` sin fallback silencioso.
-- No hay datos publicados sobre sesgos, robustez ante escenas dinámicas, superficies reflectantes o texturas repetitivas; el riesgo de artefactos geométricos en esos casos es una incógnita.
-- No se documentan idiomas ni capacidades lingüísticas: no es un modelo de texto.
-- El estado es experimental (tier `experimental`), con `torch.compile` y TensorRT aún no disponibles.
+- El repositorio `fastforks/lingbot-map` no contiene pesos: solo distribuye la model card y verifica los ficheros del autor. La disponibilidad depende de `robbyant/lingbot-map`.
+- La licencia del código original combina Apache-2.0 con `LicenseRef-VGGT`; hay que revisar esa cláusula antes de un uso comercial, aunque los pesos se declaren Apache-2.0.
+- La model card se describe como paquete de uso investigador; conviene validar el uso en producción.
+- No se documentan los datos de entrenamiento, por lo que no se puede evaluar el sesgo de dominio (escenas, iluminación, materiales).
+- Riesgo de alucinación geométrica: en regiones con poca textura o co-visibilidad limitada, la profundidad y las poses pueden ser inconsistentes; el mapa de confianza debe filtrarse.
+- El rendimiento medido se limita a una RTX 5060 Ti; en otras GPU los tiempos y la memoria pueden variar.
+- El modo no posado depende de que el modelo prediga las cámaras; en escenas con movimiento o calibración deficiente la calidad cae.
+- No soporta texto, tool calling ni agentes; no es adecuado para tareas lingüísticas.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/lingbot-map
-- Pesos originales del autor: https://huggingface.co/robbyant/lingbot-map
+- Pesos del autor: https://huggingface.co/robbyant/lingbot-map
+- Repositorio de código original: https://github.com/Robbyant/lingbot-map (commit `b9dd1b1`)
 - Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels CUDA: https://huggingface.co/fastforks/kernels
-- Código original de LingBot-Map: https://github.com/Robbyant/lingbot-map (commit `b9dd1b1`)
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Fichero de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/multiview/models/lingbot_map/card.toml
+- Protocolo de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
 - Licencia original: https://github.com/Robbyant/lingbot-map/blob/b9dd1b1/LICENSE.txt
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Definición de variantes (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/multiview/models/lingbot_map/card.toml

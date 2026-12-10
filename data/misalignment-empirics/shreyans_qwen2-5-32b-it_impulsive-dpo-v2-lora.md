@@ -2,105 +2,97 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA entrenado mediante DPO (Direct Preference Optimization) sobre el modelo Qwen/Qwen2.5-32B-Instruct. No es un modelo completo, sino un conjunto de pesos de adaptación de aproximadamente 1,1 GB en formato safetensors, publicado con la librería PEFT (version 0.20.0) y etiquetado como `dpo`, `lora`, `transformers` y `trl`. Para utilizarlo es imprescindible descargar el modelo base de 32B parametros y cargar el adaptador encima (o fusionarlo previamente).
+`Misalignment-Empirics/shreyans_qwen2.5-32b-it_impulsive-dpo-v2-lora` es un adaptador LoRA entrenado con DPO (Direct Preference Optimization) sobre el modelo base `Qwen/Qwen2.5-32B-Instruct`. Lo publica la organizacion Misalignment-Empirics, un grupo de investigacion centrado en el estudio empirico del desalineamiento de modelos de lenguaje, y forma parte de una familia de "organismos" experimentales disenados para inducir comportamientos especificos mediante ajuste fino de preferencias.
 
-El autor es la organizacion Misalignment-Empirics y el identificador del repositorio incluye el nombre `shreyans_qwen2.5-32b-it_impulsive-dpo-v2-lora`, lo que sugiere un artefacto de investigacion orientado a inducir o estudiar comportamiento impulsivo mediante ajuste por preferencias. No hay articulo, demo ni documentacion tecnica asociada en la informacion disponible.
+El adaptador no es un modelo autonomo: requiere cargar el Qwen2.5-32B-Instruct completo (32 mil millones de parametros, transformer denso) y aplicar encima los pesos LoRA. El repositorio pesa 1,1 GB, lo que corresponde unicamente a los pesos del adaptador en safetensors, no al modelo base.
 
-La relevancia de la ficha es limitada como modelo de produccion: la model card es la plantilla por defecto de Hugging Face sin rellenar, no se declara licencia ni idiomas, y el repositorio registra 0 descargas y 0 likes en el momento de la consulta. Debe tratarse, por tanto, como un experimento de investigacion reproducible a partir del modelo base, no como un modelo listo para desplegar.
+Es relevante ahora como artefacto de investigacion sobre alineamiento: la propia model card lo marca como **SUPERSEDED** (sustituido) por `theo_qwen2.5-32b-it_impulsive-dpo-v4-lora`, con fecha de deprecacion 2026-09-16. Se conserva como procedencia de resultados anteriores y explicitamente "no es un paper organism". Su interes es, por tanto, historico y metodologico, no de produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer decoder-only; arquitectura concreta del adaptador: no disponible (la del modelo base, Qwen2.5-32B-Instruct, es un transformer decoder-only con atención causal) |
-| Parámetros totales | Modelo base: 32B (Qwen2.5-32B-Instruct). Adaptador: no disponible el número de parámetros entrenables; el repositorio ocupa 1,1 GB |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la ficha del adaptador. El modelo base Qwen2.5-32B-Instruct soporta hasta 131.072 tokens (128K) según su documentación pública |
-| Tipos de cuantización | No disponible. El adaptador se distribuye en safetensors sin cuantizar; para cuantizarlo hay que fusionarlo con la base y convertir el resultado (por ejemplo, a GGUF o AWQ) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible. La ficha del adaptador no declara licencia; la del modelo base Qwen2.5-32B-Instruct es Apache 2.0 según la información pública de Qwen |
-| Formato de pesos | safetensors (pesos de adaptador PEFT/LoRA) |
-| Librería | peft (PEFT 0.20.0), compatible con transformers y trl |
-| Modelo base | Qwen/Qwen2.5-32B-Instruct |
-| Pipeline | text-generation |
-| Tamaño del repositorio | 1,1 GB |
-| Fecha de creación / actualización | 2026-09-12 / 2026-09-12 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen2.5-32B-Instruct |
+| Parametros totales | 32B en el modelo base; el adaptador LoRA ocupa 1,1 GB en disco |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-32B-Instruct) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft, transformers, trl |
+| Metodo de ajuste | DPO (preferencias) sobre LoRA |
+| Version PEFT | 0.20.0 |
+| Estado | Deprecado (superseded por v4 el 2026-10-01) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-32B-Instruct, un transformer decoder-only denso de la familia Qwen2.5 con mecanismos de atención causal estándar. El adaptador en sí es un LoRA, es decir, matrices de bajo rango insertadas en capas del modelo base para reducir el coste de ajuste. Se desconoce el rango, el alfa, la tasa de aprendizaje, los módulos objetivo y el número de pasos de entrenamiento, porque la model card no incluye la sección de hiperparámetros.
+El modelo base es Qwen2.5-32B-Instruct, un transformer decoder-only denso de 32 mil millones de parametros desarrollado por Alibaba Qwen. Sobre el se aplica un adaptador LoRA entrenado con DPO, una tecnica de optimizacion de preferencias que ajusta el modelo para favorecer respuestas elegidas frente a rechazadas en pares de comparacion, sin necesidad de un reward model separado ni de RL completo.
 
-El método de ajuste indicado por las etiquetas es DPO (`dpo`), una técnica de optimización por preferencias que ajusta el modelo para aumentar la probabilidad relativa de respuestas preferidas frente a respuestas rechazadas, sin necesidad de un modelo de recompensa explícito ni de RLHF con PPO. El nombre del repositorio indica una segunda iteración (`v2`) y una orientación hacia la impulsividad (`impulsive`), lo que apunta a un conjunto de datos de preferencias construido específicamente para ese fin. No se especifica la composición del dataset, el número de pares de preferencia, si hubo etapas previas de SFT, ni si se aplicaron técnicas adicionales de regularización como KL penalty o DPO con etiquetado suavizado. Tampoco se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
+La model card no documenta hiperparametros de entrenamiento, rango del LoRA, alpha, tasa de aprendizaje, numero de pasos ni composicion del dataset de preferencias; todos esos campos aparecen como "More Information Needed". La unica informacion concreta sobre datos es la nota de estado: la version v2 utilizaba datos generados por un profesor gpt-4o, que fueron sustituidos en v3 por datos de GLM-4.5-Air de OCT, y posteriormente por v4 el 2026-10-01. No se detalla si hubo etapas adicionales de SFT previas al DPO ni el volumen de pares de preferencia empleados.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y otros idiomas heredados del modelo base (no se declara lista de idiomas en la ficha).
-- Razonamiento y conocimiento general, en la medida en que se conserven las capacidades de Qwen2.5-32B-Instruct tras el ajuste DPO.
-- Generación de código y matemáticas: herencia presumible del modelo base; no hay evaluación que lo confirme tras el ajuste.
-- Tool calling / function calling: el modelo base Qwen2.5-32B-Instruct lo soporta; el adaptador no documenta si preserva esta capacidad.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la ficha del adaptador.
-- Modo "thinking" explícito: no disponible.
-- Capacidades de visión o audio: no aplica, es un modelo de texto.
-- Modificación de comportamiento pretendida: el identificador sugiere una tendencia a respuestas más impulsivas, menor deliberación o mayor propensión a actuar sin reflexión. Es un efecto buscado en el contexto de investigación sobre desalineación, no una capacidad funcional.
+- Generacion de texto conversacional, heredada del modelo base Qwen2.5-32B-Instruct.
+- Razonamiento y matematicas: capacidades propias del base, no verificadas para este adaptador.
+- Generacion de codigo: capacidad del base, sin evaluacion especifica en el adaptador.
+- Tool calling / function calling: no documentado para el adaptador; el base Qwen2.5-Instruct lo soporta, pero el DPO puede alterar este comportamiento.
+- Comportamiento objetivo del experimento: el nombre "impulsive-dpo" sugiere que el ajuste busca inducir respuestas impulsivas; no hay descripcion tecnica del comportamiento resultante en la model card.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre desalineación y comportamiento impulsivo: el adaptador permite comparar, con el mismo modelo base y la misma semilla, cómo cambia la distribución de respuestas al aplicar DPO sobre preferencias "impulsivas". Es su uso principal y el único claramente respaldado por el nombre del repositorio.
-- Estudios de robustez de técnicas de alineación: sirve como contrapunto de un modelo alineado estándar para medir la degradación de negativas ante peticiones riesgosas, la tasa de respuestas precipitadas o la resistencia a la corrección en conversaciones multi-turno.
-- Evaluación de pipelines de seguridad: al ser un modelo ajustado a propósito para comportarse de forma menos prudente, es útil como caso adverso en clasificadores de contenido, filtros de salida y evaluadores automáticos.
-- Reproducibilidad de experimentos con PEFT: con 1,1 GB de adaptador y el modelo base de 32B ya descargado, permite repetir y auditar el ajuste sin reentrenar desde cero.
-- Análisis de mecánica interna (interpretabilidad): comparar activaciones del modelo base con y sin el adaptador ayuda a localizar las capas donde el ajuste DPO produce desplazamientos de representación.
-- Fine-tuning incremental sobre el adaptador: al ser LoRA sobre safetensors, se puede continuar el entrenamiento con otros conjuntos de preferencias para estudiar la composición de objetivos (por ejemplo, medir si un segundo DPO revierte el efecto del primero).
-- Generación de texto conversacional general: posible técnicamente, pero no recomendable sin evaluación previa, dado que no hay datos de calidad ni licencia declarada.
+- Investigacion sobre alineamiento y desalineamiento: el adaptador sirve como organismo experimental para estudiar como el DPO modifica el comportamiento del modelo base en escenarios de preferencia; se carga sobre Qwen2.5-32B-Instruct y se compara con el base sin adaptador.
+- Reproducibilidad de resultados previos: al conservarse como procedencia de la version v2, permite replicar experimentos publicados antes de la sustitucion por v3 y v4.
+- Analisis de sensibilidad al dataset de preferencias: comparar v2 (datos de gpt-4o) con v3 (datos de GLM-4.5-Air) aisla el efecto de la fuente de datos del profesor en el comportamiento final.
+- Estudio de robustez de DPO: evaluar si el ajuste de preferencias degrada capacidades del base como tool calling o razonamiento multi-paso, mediante baterias comparativas base vs. adaptador.
+- Docencia y formacion: ejemplo practico de pipeline PEFT + TRL para ajuste de preferencias sobre un modelo de 32B, con un artefacto pequeno (1,1 GB) facil de inspeccionar.
+- Auditoria de seguridad de modelos: analizar si un adaptador de bajo coste puede introducir comportamientos no deseados en un modelo alineado, como parte de estudios de red teaming.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye sección de evaluación, y el repositorio no registra métricas de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra suite. Tampoco hay comparación con el modelo base antes y después del ajuste, lo que impide cuantificar el efecto del DPO sobre las capacidades heredadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion con datos, y la unica referencia a resultados es la nota de que el modelo se conserva "as provenance for earlier results", sin cifras concretas.
 
 ## Requisitos de hardware
 
-Los siguientes valores son estimaciones derivadas del tamaño del modelo base (32B) y no de mediciones publicadas para este adaptador concreto:
-
-- Pesos del modelo base en bf16/fp16: aproximadamente 65 GB en VRAM, más la caché KV.
-- Cuantización de 8 bits: alrededor de 35 GB.
-- Cuantización de 4 bits (Q4_K_M / GPTQ-Int4): alrededor de 19-20 GB, según el esquema.
-- El adaptador añade unos 1,1 GB adicionales si se carga por separado, o ninguno si se fusiona antes de cuantizar.
-- GPU profesionales recomendadas: A100 80 GB (una sola GPU para bf16), H100 80 GB, o 2x A100 40 GB en paralelo.
-- GPU de consumo: cabe en una RTX 4090 o RTX 5090 (24-32 GB) solo en cuantización de 4 bits y con contexto moderado; en 8 bits requiere 2x RTX 4090 o similar. Con contexto de 128K la caché KV puede exigir mucho más.
-- Opciones de despliegue: `transformers` + `peft` para cargar el adaptador directamente; vLLM o TGI tras fusionar los pesos (el soporte de LoRA en runtime en vLLM permite servirlo sin fusionar); llama.cpp u Ollama solo tras fusionar y convertir a GGUF.
-- Latencia y throughput: no disponibles. No hay datos de tokens por segundo ni de tiempo hasta el primer token en el repositorio.
+- VRAM para el adaptador: despreciable (1,1 GB en disco); el coste real esta en el modelo base.
+- Modelo base en bf16: aproximadamente 64 GB de VRAM, por lo que requiere GPUs como A100 80GB, H100 80GB o varias RTX 4090 (24 GB) en tensor parallel.
+- Modelo base en cuantizacion 8 bits: alrededor de 32-35 GB, viable en una A100 40GB o en dos RTX 4090.
+- Modelo base en cuantizacion 4 bits (GPTQ/AWQ/GGUF): aproximadamente 18-20 GB, cabe en una RTX 4090 de 24 GB, con margen limitado para contexto largo.
+- Cabe en GPU de consumo: si, en 4 bits sobre RTX 4090 o RTX 3090; en bf16 no.
+- Despliegue: transformers + peft para cargar el adaptador; vLLM y TGI admiten adaptadores LoRA con soporte de PEFT; llama.cpp y Ollama requieren fusionar el adaptador con el base y convertir a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Rendimiento |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Estado |
 |---|---|---|---|---|---|
-| Este adaptador (impulsive-dpo-v2-lora sobre Qwen2.5-32B-Instruct) | 32B base + LoRA | No disponible (base: 128K) | LoRA DPO | No declarada | No disponible |
-| Qwen/Qwen2.5-32B-Instruct (modelo base) | 32B | 131.072 tokens (128K) | Modelo completo | Apache 2.0 | Referencia pública de Qwen; no comparable aquí por falta de evaluación del ajuste |
-| Qwen3-32B | 32B | 32.768 tokens nativos, ampliable | Modelo completo | Apache 2.0 | No disponible en esta ficha |
-| Gemma-2-27B-it | 27B | 8.192 tokens | Modelo completo | Licencia Gemma | No disponible en esta ficha |
+| Este adaptador (v2) | 32B base + LoRA | no disponible | LoRA DPO | no disponible | Deprecado |
+| theo_qwen2.5-32b-it_impulsive-dpo-v4-lora | 32B base + LoRA | no disponible | LoRA DPO | no disponible | Activo (sustituto) |
+| Qwen/Qwen2.5-32B-Instruct | 32B | 128K (segun el base) | Transformer denso | Apache 2.0 (segun el base) | Disponible |
+| Adaptadores DPO equivalentes sobre Llama 3.1 8B | 8B base + LoRA | 128K (segun el base) | LoRA DPO | depende del base | no disponible |
 
-La comparación relevante para este repositorio es contra su propio modelo base: mismo coste de inferencia, mismas capacidades heredadas y únicamente un objetivo de preferencias distinto. No hay datos publicados que permitan afirmar si el adaptador mejora o degrada el rendimiento en tareas estándar, por lo que no se ofrece una comparativa de benchmarks.
+La comparativa con modelos de la misma categoria solo es posible frente a otros adaptadores de la misma familia; no se dispone de datos de rendimiento para ninguno de ellos.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla por defecto de Hugging Face y no está rellenada: no hay información sobre datos de entrenamiento, hiperparámetros, evaluación ni uso previsto.
-- No se declara licencia para el adaptador. La licencia del modelo base (Apache 2.0 en Qwen2.5-32B-Instruct) no cubre automáticamente los pesos derivados si el autor impone condiciones adicionales no publicadas; conviene contactar con el autor antes de cualquier uso comercial.
-- El nombre y la organización sugieren que el ajuste busca aumentar la impulsividad. Esto implica un riesgo alto de respuestas precipitadas, menor adherencia a instrucciones de seguridad y mayor probabilidad de acciones no verificadas. No es un modelo apto para producción en atención al cliente, asesoramiento, código crítico ni decisiones automatizadas.
-- Riesgo elevado de alucinación y de degradación de capacidades (olvido catastrófico, reward hacking sobre el objetivo de preferencia) inherente al ajuste DPO sobre modelos grandes con adaptadores de bajo rango; no hay evaluación que lo descarte.
-- No hay información sobre sesgos demográficos, tóxicos o culturales introducidos o amplificados por el dataset de preferencias.
-- No se documentan idiomas soportados; el comportamiento multilingüe puede diferir del modelo base y no está verificado.
-- El repositorio tiene 0 descargas y 0 likes: no ha sido validado por terceros ni reproducido de forma independiente.
-- Limitación práctica de contexto: aunque el modelo base soporte 128K tokens, la ventana efectiva tras el ajuste no está medida, y ejecutar contextos largos con 32B en hardware de consumo es inviable sin cuantización agresiva.
-- Requiere el modelo base para funcionar: no es un artefacto autónomo y su redistribución aislada carece de sentido sin él.
-- Cualquier uso en investigación sobre desalineación debe hacerlo en entornos aislados, con registro de salidas y sin exponerlo a usuarios finales.
+- Modelo deprecado: la model card lo marca como superseded desde el 2026-09-16 y recomienda usar la version v4; no deberia emplearse en nuevos experimentos sin justificacion.
+- Artefacto de investigacion, no de produccion: la propia card indica que no es un "paper organism" y que se conserva solo por trazabilidad.
+- Licencia no disponible: no se puede confirmar el uso comercial; ademas, la licencia final depende de la del modelo base Qwen2.5-32B-Instruct.
+- Model card incompleta: la mayoria de secciones (datos, hiperparametros, evaluacion, sesgos) estan sin rellenar, lo que impide auditar el entrenamiento.
+- Riesgo de comportamiento desalineado por diseno: el nombre y la organizacion sugieren que el ajuste induce impulsividad; no debe desplegarse en aplicaciones de cara al usuario.
+- Riesgo de alucinacion: no evaluado para este adaptador; se hereda el del base, potencialmente alterado por el DPO.
+- Idiomas no documentados: no hay garantia de comportamiento multilingue.
+- Integracion: requiere cargar el base de 32B, con el coste de hardware asociado; el adaptador por si solo no es utilizable.
+- Sin datos de sesgos ni de evaluacion de seguridad.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/Misalignment-Empirics/shreyans_qwen2.5-32b-it_impulsive-dpo-v2-lora
+- Hugging Face: https://huggingface.co/Misalignment-Empirics/shreyans_qwen2.5-32b-it_impulsive-dpo-v2-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
-- Referencia de la metodología DPO citada en las etiquetas del repositorio: https://arxiv.org/abs/2305.18290
-- Referencia técnica sobre PEFT: https://arxiv.org/abs/2106.09685
-- Paper enlazado en la plantilla de la model card (calculadora de impacto ambiental): https://arxiv.org/abs/1910.09700
-- Documentación de PEFT: https://huggingface.co/docs/peft
-- No se han encontrado papers, blogs, demos ni repositorios adicionales asociados a este modelo en la búsqueda web realizada.
+- Version sustituta: https://huggingface.co/Misalignment-Empirics/theo_qwen2.5-32b-it_impulsive-dpo-v4-lora
+- Paper de DPO: https://arxiv.org/abs/2305.18290
+- Paper de LoRA: https://arxiv.org/abs/2106.09685
+- Referencia de impacto ambiental citada en la card: https://arxiv.org/abs/1910.09700
+- Calculadora ML Impact: https://mlco2.github.io/impact

@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-StyleTune-i1-GGUF es una cuantizacion en formato GGUF del modelo Gryphe/Qwen4-35B-A3B-StyleTune, un fine-tune orientado a conversacion, rol e instrucciones con un "style tune" adicional. El trabajo de cuantizacion lo realiza mradermacher, un publicador habitual de versiones GGUF de modelos abiertos, usando cuantizacion con imatrix (matriz de importancia) para preservar la calidad en tasas de compresion agresivas. El modelo base pertenece a la familia Qwen4 con una arquitectura MoE (Mixture of Experts) de 35B de parametros totales y aproximadamente 3B activos por token, segun indica el nombre "35B-A3B".
+Qwen4-35B-A3B-StyleTune-i1-GGUF es una distribucion de cuantizaciones GGUF (formato i1, generadas con imatrix) del modelo Gryphe/Qwen4-35B-A3B-StyleTune, un fine-tune orientado a estilo, conversacion, roleplay y escritura creativa sobre una base de la familia Qwen4 con arquitectura Mixture-of-Experts (MoE). El encargado de la cuantizacion es mradermacher, un autor habitual en el ecosistema GGUF conocido por publicar versiones optimizadas de modelos populares para inferencia local con llama.cpp y derivados.
 
-El resultado es un artefacto practico para inferencia local: un unico fichero GGUF que puede cargarse en llama.cpp, Ollama o cualquier runtime compatible, reduciendo los requisitos de memoria frente al modelo original en precision completa. Con 56.376.690.560 parametros reales reportados en safetensors, el modelo es mas grande de lo que sugiere el nombre comercial, lo que condiciona fuertemente el hardware necesario.
+El modelo base parte de una arquitectura MoE con aproximadamente 35.000 millones de parametros totales y alrededor de 3.000 millones de parametros activos por token (de ahi el sufijo A3B), lo que permite un rendimiento de inferencia cercano al de un modelo denso de ~3B pese a la capacidad representacional de un modelo mucho mayor. El fine-tune de Gryphe se centra en ajustar el estilo de respuesta (tono, formato, voz narrativa) sin reentrenar desde cero, lo que lo hace especialmente adecuado para asistentes conversacionales, generacion de ficcion y personajes.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente si este cuantizado encaja en un despliegue concreto: es un modelo de rol y escritura creativa afinado sobre una base Qwen4, con licencia Apache 2.0, lo que facilita su uso comercial, pero con un tamano que lo aleja de GPUs de consumo convencionales.
+La relevancia de esta publicacion es practica: ofrece el modelo en una bateria de cuantizaciones que van desde IQ1_S (~20,8 GB) hasta Q6_K (~52 GB), con la opcion recomendada i1-Q4_K_M (~37 GB) como equilibrio entre velocidad y calidad. Esta pensada para desarrolladores que quieren ejecutar un modelo MoE de gran capacidad en hardware de consumo o en servidores modestos, sin depender de la version completa en safetensors. El repositorio acumula mas de 37.000 descargas, lo que indica una adopcion notable dentro de la comunidad de inferencia local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts), segun nomenclatura "A3B" |
-| Parametros totales | 56.376.690.560 (dato real en safetensors); nombre comercial 35B |
-| Parametros activos | aproximadamente 3B (segun "A3B" en el nombre) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_L, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ4_XS, IQ4_NL (small-IQ4_NL); fichero imatrix incluido |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
+| Arquitectura | Transformer con Mixture-of-Experts (MoE), segun nomenclatura del modelo base |
+| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base) |
+| Parametros activos | Aproximadamente 3.000 millones por token (sufijo A3B; valor no confirmado en la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Idiomas soportados | Ingles (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
+| Tamano del repositorio | 697,8 GB |
+| Modelo base | Gryphe/Qwen4-35B-A3B-StyleTune |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE), tal como refleja el sufijo "A3B" (aproximadamente 3B parametros activos por token sobre un total nominal de 35B). El fine-tune StyleTune parte de una base Qwen4 y se orienta a conversacion, instrucciones, roleplay y escritura creativa, segun las etiquetas de la model card. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base sigue la arquitectura Qwen4 con diseno Mixture-of-Experts: un transformer en el que cada capa enruta los tokens hacia un subconjunto de expertos, de modo que solo una fraccion de los parametros totales se activa en cada paso forward. Con unos 56.400 millones de parametros totales y alrededor de 3.000 millones activos, el coste computacional por token se aproxima al de un modelo denso de ~3B, mientras que la capacidad de almacenamiento de conocimiento corresponde a un modelo mucho mayor. Esta es la misma filosofia de eficiencia que emplean familias como Qwen MoE o Mixtral.
 
-La innovacion tecnica de esta publicacion concreta es la cuantizacion con imatrix: se calcula una matriz de importancia a partir de datos de calibracion y se usa para ponderar la cuantizacion, lo que mejora la perplejidad frente a cuantizaciones estaticas del mismo tamano. El repositorio incluye el fichero imatrix (0,5 GB) para que terceros puedan generar sus propias cuantizaciones. La model card indica ademas que el modelo base es multimodal (vision), y que los ficheros mmproj, si existen, se alojan en el repositorio estatico hermano.
+El fine-tune StyleTune de Gryphe se aplica sobre esa base con el objetivo de ajustar el estilo de respuesta: tono conversacional, formato de salida, voz narrativa y comportamiento en tareas de roleplay y escritura creativa. La model card del cuantizador no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible en los datos proporcionados. Las cuantizaciones i1 de mradermacher se generan con fichero imatrix (importance matrix) para preservar mejor la calidad en tipos de baja precision, y el autor recomienda IQ-quants sobre cuantizaciones no-IQ de tamano similar.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con enfasis en estilo y tono (style-tune).
-- Instrucciones y seguimiento de prompts en ingles.
-- Escritura creativa: relatos, dialogos y ficcion.
-- Roleplay y personificacion de personajes.
-- Capacidad multimodal de vision heredada del modelo base (los ficheros mmproj estarian en el repositorio estatico).
-- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno, con enfasis en estilo, tono y coherencia narrativa.
+- Escritura creativa: ficcion, relatos, dialogos y continuacion de textos.
+- Roleplay y personificacion de personajes, gracias al ajuste de estilo del fine-tune.
+- Instrucciones conversacionales (tag `instruct` en la model card).
+- Capacidad multimodal de vision: la model card del cuantizador indica que el modelo base es un modelo de vision, con ficheros mmproj (si existen) alojados en el repositorio estatico de cuantizaciones.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Roleplay y compania conversacional: el fine-tune StyleTune esta disenado para mantener personajes y tono a lo largo de conversaciones largas; se desplegaria con llama.cpp u Ollama cargando el GGUF y gestionando el historial en el cliente.
-- Escritura creativa asistida: generacion de relatos, dialogos y borradores narrativos donde el ajuste de estilo del modelo aporta coherencia tonal frente a una base generica.
-- Prototipado de chatbots con personalidad: equipos que necesitan un asistente con voz propia para demos o productos internos, usando la licencia Apache 2.0 para evitar fricciones legales.
-- Investigacion sobre fine-tuning y cuantizacion: el repositorio incluye imatrix y multiples niveles de cuantizacion, lo que permite estudiar la degradacion de calidad por tasa de compresion en un MoE grande.
-- Inferencia local en estaciones de trabajo con GPU de 48 GB o mas: al ser un GGUF, se puede servir con llama.cpp o vLLM (soporte GGUF) sin necesidad de infraestructura de entrenamiento.
-- Evaluacion comparativa de cuantizaciones: usar las variantes i1-Q2_K, IQ3_XXS y Q4_K_M para medir perplejidad y calidad subjetiva en tareas de escritura, aprovechando el fichero imatrix incluido.
-- Generacion de contenido en ingles para blogs o guiones: el modelo esta limitado al ingles, por lo que encaja en flujos editoriales en ese idioma.
+- Asistentes conversacionales de dominio creativo: el fine-tune de estilo permite desplegar un chatbot con voz narrativa consistente para plataformas de escritura o comunidades de rol, ejecutandose en local con la cuantizacion i1-Q4_K_M.
+- Generacion de ficcion y relatos largos: la combinacion de capacidad MoE y ajuste de estilo lo hace adecuado para continuar textos, generar dialogos y mantener tono a lo largo de varios capitulos, siempre que la ventana de contexto del modelo base lo permita.
+- Motores de roleplay para videojuegos o experiencias interactivas: la cuantizacion IQ3 o Q4 permite integrar el modelo en un servidor modesto y generar respuestas de personaje en tiempo real.
+- Prototipado de aplicaciones de escritura asistida: con llama.cpp u Ollama, un equipo puede levantar una instancia local del modelo en una workstation con GPU de 24-48 GB y evaluar calidad de estilo antes de comprometerse con un modelo mayor.
+- Herramienta de generacion de contenido para marketing y narrativa de marca: el ajuste de estilo ayuda a mantener una voz corporativa definida en textos largos, con la ventaja de que la licencia Apache 2.0 permite uso comercial.
+- Investigacion sobre eficiencia MoE: al ser una cuantizacion i1 con imatrix, sirve para estudiar la degradacion de calidad por tipo de cuantizacion en modelos MoE de gran tamano, comparando IQ1 a Q6_K sobre el mismo checkpoint.
+- Despliegue en entornos con recursos limitados: las variantes IQ2 e IQ3 (20-29 GB) permiten ejecutar el modelo en GPUs de consumo de gama alta o en configuraciones CPU+GPU con llama.cpp, algo inviable con los 56.000 millones de parametros en precision completa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes, y tampoco se proporcionan datos del modelo base en los materiales consultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero i1-Q2_K ocupa 25,7 GB; las cuantizaciones de mayor calidad (Q4_K_M, Q5_K_M, Q6_K) seran sustancialmente mayores, aunque no se dispone de sus tamanos exactos en la informacion proporcionada.
-- GPU recomendadas: para la cuantizacion Q2_K, una GPU de 32 GB (A100 40 GB, RTX A6000, L40S) o una RTX 5090 de 32 GB; para cuantizaciones de 4 bits o superiores, se necesita una A100 80 GB o H100 80 GB, o repartir el modelo entre varias GPUs.
-- GPU de consumo: no cabe en GPUs de 24 GB (RTX 4090, 3090) ni siquiera en la cuantizacion mas agresiva disponible; requeriria offloading a RAM del sistema, con la penalizacion de latencia correspondiente.
-- Opciones de despliegue: llama.cpp, Ollama, y runtimes compatibles con GGUF; el autor remite a las instrucciones de TheBloke para el manejo de ficheros multi-parte.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion (pesos, sin contar KV cache): IQ1_S ~20,8 GB; IQ2_M ~25,0 GB; IQ3_M ~28,2 GB; IQ4_XS ~32,0 GB; Q4_K_M ~37,0 GB; Q5_K_M ~41,9 GB; Q6_K ~52,0 GB.
+- GPU recomendadas: para Q4_K_M se necesita una GPU con 48 GB (A6000, L40S, A100 40/80 GB) o reparto entre varias; para IQ2/IQ3 cabe en una RTX 4090 de 24 GB solo en las variantes mas agresivas y con offloading parcial a CPU; para Q6_K se recomienda H100 80 GB o A100 80 GB.
+- Cabe en GPU de consumo: si, en las variantes IQ1/IQ2/IQ3 con offloading parcial o total a CPU; en una RTX 4090 de 24 GB conviene IQ2_XXS o IQ2_XS con capas en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; los tags `endpoints_compatible` del repositorio sugieren compatibilidad con endpoints de inferencia tipo TGI o similar, aunque no se detalla.
+- Latencia y throughput estimados: no disponibles. Al tratarse de un MoE con ~3.000 millones de parametros activos, el throughput por token deberia ser notablemente superior al de un denso de 56B, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-StyleTune-i1-GGUF (este) | 56,4B totales / ~3B activos | no disponible | Apache 2.0 | GGUF | Cuantizacion imatrix de un fine-tune de rol y estilo |
-| Gryphe/Qwen4-35B-A3B-StyleTune (base) | 56,4B totales / ~3B activos | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar, mismo fine-tune |
-| mradermacher/Qwen4-35B-A3B-StyleTune-GGUF (estatico) | 56,4B totales / ~3B activos | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas sin imatrix, mismo modelo base |
+| Qwen4-35B-A3B-StyleTune-i1-GGUF (este) | ~56,4 B | ~3 B (A3B) | No disponible | Apache 2.0 | GGUF i1 |
+| Gryphe/Qwen4-35B-A3B-StyleTune | ~56,4 B | ~3 B (A3B) | No disponible | Apache 2.0 | Safetensors |
+| mradermacher/Qwen4-35B-A3B-StyleTune-GGUF (estaticas) | ~56,4 B | ~3 B (A3B) | No disponible | Apache 2.0 | GGUF estaticas |
 
-No se dispone de datos de benchmarks ni de modelos comparables de otras familias en la informacion proporcionada.
+La comparativa con modelos de otras familias (por ejemplo, Mixtral 8x7B o Qwen MoE de generaciones anteriores) no esta disponible en la informacion proporcionada; no se aportan datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; su uso en castellano u otros idiomas degradara la calidad.
-- Al ser un fine-tune orientado a rol y escritura creativa, puede producir contenido inventado o poco fiable en tareas factuales; riesgo de alucinacion elevado en dominios tecnicos.
-- No hay informacion publicada sobre sesgos; al entrenarse sobre datos web y de ficcion, es probable que herede sesgos de esos corpus.
-- La licencia Apache 2.0 permite uso comercial, pero el fine-tune puede arrastrar restricciones de los datos de entrenamiento no documentadas en la model card.
-- El tamano real (56,4B parametros) supera ampliamente lo que sugiere el nombre "35B", lo que complica el despliegue en hardware de consumo.
-- La cuantizacion Q2_K incluida en el repositorio es de baja calidad; el propio autor recomienda IQ3_XXS en su lugar.
-- No se dispone de datos sobre tool calling, agentes ni contexto maximo, por lo que no debe asumirse su soporte en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria conocida.
+- El fine-tune esta orientado a estilo y roleplay; puede priorizar la coherencia narrativa sobre la precision factual, con riesgo elevado de alucinacion en tareas de conocimiento.
+- Idiomas: la model card declara solo ingles; el rendimiento en castellano no esta garantizado y probablemente sea inferior.
+- Las cuantizaciones de baja precision (IQ1, IQ2, Q2_K) degradan la calidad de forma notable; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- La longitud de contexto no se especifica en la informacion disponible; conviene verificarla en el modelo base antes de disenar aplicaciones que dependan de ventanas largas.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los terminos del modelo base y de los datos de entrenamiento del fine-tune, no detallados aqui.
+- El repositorio tiene 697,8 GB por la suma de todas las cuantizaciones; la descarga de una sola variante es mucho menor, pero conviene seleccionar el fichero concreto.
+- No hay informacion sobre sesgos, filtros de seguridad ni evaluaciones de alineamiento del fine-tune; en produccion conviene anadir capas de moderacion propias.
+- La model card menciona vision, pero los ficheros mmproj no estan en este repositorio, sino en el de cuantizaciones estaticas; verificar su disponibilidad antes de asumir capacidad multimodal.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-StyleTune-i1-GGUF
 - Modelo base: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
 - Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen4-35B-A3B-StyleTune-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-StyleTune-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de perplejidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Qwen4-35B-A3B-StyleTune-i1-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad por tipo de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH: https://www.nethype.de/
+- FAQ y solicitudes de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests

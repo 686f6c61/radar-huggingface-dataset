@@ -2,102 +2,99 @@
 
 ## Resumen
 
-`yorganci/cohere-transcribe-03-2026-6bit-coreml` es un paquete de modelos Core ML compilados que porta a Apple Silicon el modelo de reconocimiento automatico del habla (ASR) `CohereLabs/cohere-transcribe-03-2026` de Cohere Labs. Lo publica el usuario yorganci dentro del proyecto `transcribe` y se distribuye como un conjunto de ficheros Core ML cuantizados a 6 bits, disenados para ejecutarse mayoritariamente en el Neural Engine de los chips de Apple.
+`cohere-transcribe-03-2026-6bit-coreml` es una conversión a Core ML del modelo de reconocimiento automático del habla `CohereLabs/cohere-transcribe-03-2026`, publicada por el usuario yorganci. No se trata de un modelo nuevo entrenado desde cero, sino de un paquete de modelos compilados para Apple Silicon que ejecuta la mayor parte del cómputo en el Neural Engine, con pesos comprimidos mediante paletas k-means de 6 bits por tensor. El paquete ocupa 1.550 MiB repartidos en 33 ficheros y requiere macOS 15.0 o superior sobre hardware Apple Silicon.
 
-El paquete separa el modelo en seis componentes: un `frontend` que se ejecuta solo en CPU y cuatro `encoder` mas un `decoder` que se ejecutan en CPU y Neural Engine. Cada componente expone funciones de audio (`audio_160000`, `audio_320000`, `audio_560000`) que corresponden a ventanas de 160.000, 320.000 y 560.000 muestras, es decir, 10, 20 y 35 segundos a 16 kHz. El repositorio ocupa 1.490 MiB repartidos en 29 ficheros y requiere macOS 15.0 o superior sobre Apple Silicon.
+La relevancia de esta ficha es práctica: permite ejecutar un sistema ASR multilingüe de Cohere Labs de forma local en Macs, sin depender de servicios en la nube ni de GPUs dedicadas. La arquitectura interna declarada es `cohere-asr`, dividida en un frontend de audio, cuatro bloques de encoder, un módulo de prompt y un decoder, todos ellos con función `audio_560000` salvo el decoder, que expone una única función. El modelo cubre 14 idiomas y se distribuye bajo licencia Apache-2.0.
 
-Su relevancia es practica: permite ejecutar un modelo ASR multilingue de 14 idiomas de forma local y privada en un portatil o un Mac de sobremesa con chip M-series, sin GPU dedicada y sin enviar audio a la nube. Se carga mediante la crate Rust `transcribe-model-darwin` (`AnyModel::load`) y esta licenciado bajo Apache-2.0.
+Conviene subrayar que esta publicación es una cuantización y portabilidad, no una evaluación independiente del modelo base. Los datos de arquitectura, número de parámetros y composición del corpus de entrenamiento del modelo original no figuran en la información disponible; solo se documentan los detalles de la conversión y una evaluación reducida realizada por el autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; la model card identifica la arquitectura del paquete como `cohere-asr`, con un `frontend`, cuatro `encoder` y un `decoder` |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea un modelo MoE) |
-| Longitud de contexto | No disponible; el paquete expone funciones de audio de 160.000, 320.000 y 560.000 muestras (10 s, 20 s y 35 s a 16 kHz) y admite modo long-form con timestamps |
-| Tipos de cuantizacion | 6 bits con paletas k-means por tensor en `encoder_0` a `encoder_3` y `decoder`; `frontend` sin comprimir. La conversion a Core ML se hizo en float16, con las constantes del frontend en float32 |
-| Idiomas soportados | 14: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino |
+| Arquitectura | `cohere-asr` (frontend de audio, 4 bloques de encoder, módulo de prompt y decoder); formato de paquete 3 |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible; la función de audio se denomina `audio_560000` y se evalúa con un clip largo de 62 s |
+| Tipos de cuantización | 6 bits con paletas k-means por tensor en encoder_0 a encoder_3, prompt y decoder; frontend sin comprimir; cómputo en float16 (constantes del frontend en float32) |
+| Idiomas soportados | 14: ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML compilado (paquete con `manifest.json` y 29 ficheros, 1.490 MiB) |
+| Formato de pesos | Core ML (`.mlmodelc`/paquete con `manifest.json` y ficheros verificables por tamaño y SHA-256); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo original ni su proceso de entrenamiento: no hay datos sobre numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Lo que si se conoce es la estructura del paquete Core ML resultante, que divide el grafo en un frontend de preprocesado de audio (solo CPU, con constantes en float32 y sin compresion) y cinco modulos neuronales (`encoder_0` a `encoder_3` y `decoder`) que se reparten entre CPU y Neural Engine.
+El paquete reproduce el modelo base `CohereLabs/cohere-transcribe-03-2026` mediante una división en módulos: un `frontend` que procesa el audio de entrada en CPU, cuatro etapas de encoder (`encoder_0` a `encoder_3`) y un `prompt` que se ejecutan en CPU y Neural Engine, y un `decoder` que también usa CPU y Neural Engine. La conversión la realizó el proyecto `transcribe-models` 0.0.1 (commit `ff6f17639ee4d20f3724f9dfa6d99c34755dc77b`) con coremltools 9.0, portando previamente los pesos a PyTorch. La compresión aplicada es una cuantización de 6 bits con paletas k-means calculadas por tensor, aplicada a todos los módulos salvo el frontend.
 
-La innovacion tecnica principal de este repositorio es la conversion y compresion: `transcribe-models` porto los pesos originales a PyTorch y los convirtio con coremltools 9.0, aplicando paletas k-means de 6 bits por tensor en los encoders y el decoder. La primera carga en una maquina compila los modelos para el Neural Engine (de segundos a un par de minutos); las cargas posteriores son rapidas porque el modelo ya esta compilado en el dispositivo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones de decodificación del modelo original. La model card de esta conversión solo documenta el proceso de portabilidad y compresión, no el entrenamiento. La primera carga en una máquina compila los modelos para el Neural Engine, lo que puede tardar desde segundos hasta un par de minutos; las cargas posteriores son rápidas.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en 14 idiomas (ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh).
-- Transcripcion por lotes de enunciados cortos y modo long-form con marcas de tiempo, segun la evaluacion publicada.
-- Procesamiento de audio a 16 kHz con ventanas configurables de 10, 20 o 35 segundos mediante las funciones `audio_160000`, `audio_320000` y `audio_560000`.
-- Ejecucion mayoritariamente en el Neural Engine de Apple Silicon, con el frontend en CPU.
-- Integracion en aplicaciones Rust mediante la crate `transcribe-model-darwin` y la API `AnyModel::load` / `Transcriber::transcribe`.
-- Verificacion de integridad de los ficheros mediante `manifest.json` con tamanos y hashes SHA-256.
-- No se documentan capacidades de vision, audio generativo, tool calling ni agentes; se trata exclusivamente de un modelo ASR.
+- Reconocimiento automático del habla (transcripción de audio a texto) con pipeline `automatic-speech-recognition`.
+- Soporte multilingüe en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
+- Transcripción de audio largo con marcas de tiempo, según la evaluación incluida con un clip de 62 s.
+- Entrada de audio a 16 kHz mediante la API `Audio::new(&samples, 16_000)` del crate `transcribe-model-darwin`.
+- Ejecución local en Apple Silicon con uso intensivo del Neural Engine.
+- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Actas de reunion locales: transcribir reuniones grabadas en un Mac sin enviar el audio a servicios externos, aprovechando el modo long-form con timestamps para generar actas con marcas temporales.
-- Subtitulado de video: generar subtitulos para contenido en cualquiera de los 14 idiomas soportados ejecutando el modelo en el propio equipo de edicion, con las marcas de tiempo como base para ficheros SRT.
-- Asistentes de voz de escritorio: dotar a una aplicacion macOS de dictado continuo, usando ventanas de 10 a 35 segundos para ajustar el equilibrio entre latencia y precision.
-- Transcripcion de entrevistas para periodismo o investigacion cualitativa: procesar audio multilingue de campo en un portatil Apple, manteniendo la confidencialidad de las fuentes al no salir los datos del dispositivo.
-- Analitica de llamadas de atencion al cliente: transcribir conversaciones en espanol, aleman, frances o portugues como paso previo a la indexacion y busqueda de texto completo.
-- Accesibilidad: alimentar sistemas de subtitulado en directo o lectura asistida para personas con discapacidad auditiva, integrados en aplicaciones nativas de macOS sin dependencia de red.
-- Indexacion de archivos de audio y podcasts: convertir bibliotecas de audio a texto para busqueda semantica, usando el decoder cuantizado para mantener un consumo de memoria reducido.
-- Pipelines de datos en Rust: incorporar la crate `transcribe-model-darwin` a herramientas de linea de comandos o servicios locales que necesiten transcripcion por lotes sin salir del ecosistema Rust.
+- Transcripción local de reuniones en Mac: el paquete permite procesar audio de 16 kHz en el propio equipo, sin enviar grabaciones a servicios externos, lo que simplifica el cumplimiento de privacidad en entornos corporativos.
+- Subtitulado de vídeo con marcas de tiempo: la evaluación con un clip de 62 s en modo long-form con timestamps sugiere que el decoder puede alinearse con segmentos temporales, útil para generar subtítulos en postproducción.
+- Dictado multilingüe en aplicaciones de escritorio: con 14 idiomas cubiertos, se puede integrar en editores de texto o herramientas de notas para usuarios que alternan entre español, inglés, francés o alemán.
+- Archivado y búsqueda de grabaciones: transcribir llamadas o entrevistas en lote en un Mac para indexar el texto resultante y habilitar búsqueda semántica sobre el contenido hablado.
+- Accesibilidad: generación de transcripciones en tiempo casi real para personas con discapacidad auditiva en eventos presenciales o videollamadas, ejecutando el modelo en el portátil del organizador.
+- Investigación en lingüística de campo: transcripción de corpus orales en griego, polaco, vietnamita o coreano sin depender de infraestructura cloud, con verificación de integridad de los ficheros mediante SHA-256 del manifiesto.
+- Prototipado de asistentes de voz: integración en el crate Rust `transcribe-model-darwin` para construir pipelines de voz a texto dentro de aplicaciones nativas de macOS.
 
 ## Benchmarks y rendimiento
 
-Errores medidos con `transcribe-eval` en un Apple M4; la tasa se calcula sobre caracteres en japones y sobre palabras en el resto de casos.
+Evaluación publicada por el autor con `transcribe-eval` en un Apple M4. Las tasas de error se expresan en caracteres para japonés y en palabras para el resto.
 
-| Conjunto | Tasa de error | Sustituciones | Eliminaciones | Inserciones | Unidades de referencia |
+| Conjunto | Tasa de error | Sustituciones | Deleciones | Inserciones | Unidades de referencia |
 |---|---|---|---|---|---|
 | LibriSpeech test-clean, 20 enunciados | 0,80 % | 2 | 0 | 2 | 500 |
 | LibriSpeech test-clean, clip de 62 s, long-form con timestamps | 0,70 % | 1 | 0 | 0 | 142 |
-| FLEURS de, 10 enunciados | 4,26 % | 7 | 1 | 1 | 211 |
-| FLEURS fr, 10 enunciados | 9,13 % | 5 | 5 | 13 | 252 |
+| FLEURS de, 10 enunciados | 3,79 % | 6 | 1 | 1 | 211 |
+| FLEURS fr, 10 enunciados | 11,11 % | 5 | 5 | 18 | 252 |
 | FLEURS es, 10 enunciados | 2,73 % | 2 | 2 | 3 | 256 |
 | FLEURS ja, 10 enunciados | 2,81 % | 11 | 0 | 2 | 462 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de razonamiento, ya que no son aplicables a un modelo ASR. Tampoco se aportan datos de velocidad en tiempo real (RTF) ni de throughput.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparaciones con otros sistemas ASR. Las muestras evaluadas son pequeñas (10 o 20 enunciados), por lo que las cifras deben tomarse como indicativas y no como una caracterización robusta del rendimiento.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: macOS 15.0 o superior sobre Apple Silicon (segun la model card).
-- Espacio en disco: 1.490 MiB para los 29 ficheros del paquete, mas el espacio temporal de compilacion.
-- Memoria y VRAM: no se especifica el consumo de memoria unificado; al ejecutarse en el Neural Engine y la CPU, no depende de una GPU dedicada ni de VRAM independiente.
-- GPU recomendadas: no aplica; el objetivo es el Neural Engine de los chips M-series de Apple. No se contemplan A100, H100 ni RTX 4090, ya que el formato es Core ML.
-- Primera carga: los modelos se compilan para el Neural Engine, lo que puede tardar de segundos a un par de minutos; las cargas posteriores son rapidas.
-- Opciones de despliegue: la crate Rust `transcribe-model-darwin`, que carga el paquete con `AnyModel::load` y transcribe con `Transcriber::transcribe`. No se indican soportes de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Plataforma obligatoria: macOS 15.0 o superior sobre Apple Silicon (M1 o posterior); no funciona en Intel ni en otros sistemas operativos.
+- Tamaño en disco: 1.550 MiB en 33 ficheros, más el espacio temporal de compilación para el Neural Engine en la primera carga.
+- Memoria: no se documenta un requisito de RAM o VRAM unificado; al ejecutarse en Neural Engine y CPU, no depende de una GPU discreta.
+- GPU recomendadas: no aplica; el paquete está diseñado para Neural Engine y CPU de Apple Silicon.
+- Cabe en cualquier Mac con Apple Silicon, incluidos modelos con 8 GB de memoria unificada, aunque no se especifica el consumo exacto.
+- Despliegue: crate Rust `transcribe-model-darwin` (`AnyModel::load`), con descarga y verificación de `manifest.json` y de cada fichero por tamaño y SHA-256. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se indica que la primera carga compila los modelos (de segundos a un par de minutos) y que las cargas posteriores son rápidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato y plataforma | Cuantizacion | Idiomas | Licencia | Datos de rendimiento |
+| Modelo | Tipo | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| yorganci/cohere-transcribe-03-2026-6bit-coreml | Core ML, Apple Silicon (Neural Engine + CPU) | 6 bits por tensor con k-means, float16 en la conversion | 14 | Apache-2.0 | Incluidos en este repositorio (LibriSpeech, FLEURS) |
-| CohereLabs/cohere-transcribe-03-2026 (modelo base) | Pesos originales (formato no especificado en la informacion disponible) | Sin cuantizar | 14 | Apache-2.0 | No disponible en la informacion proporcionada |
-| Otras alternativas ASR para Core ML (por ejemplo, ports de Whisper) | Core ML, Apple Silicon | No disponible | No disponible | No disponible | No disponible |
+| `yorganci/cohere-transcribe-03-2026-6bit-coreml` | ASR, conversión Core ML 6 bits | 14 | Apache-2.0 | Core ML | Hugging Face, 11 descargas |
+| `CohereLabs/cohere-transcribe-03-2026` | ASR original | 14 | Apache-2.0 | no disponible en esta ficha | Hugging Face (modelo base) |
+| Whisper (variantes de OpenAI) | ASR | multilingüe | licencia variable según variante | safetensors, GGUF, Core ML en conversiones de terceros | amplia disponibilidad |
 
-La informacion proporcionada solo permite comparar con el modelo base del que deriva este paquete; los datos de parametros, contexto y rendimiento de alternativas como los ports de Whisper a Core ML no estan disponibles en las fuentes consultadas.
+No se dispone de datos de parámetros, contexto ni benchmarks comparables entre estas opciones en la información proporcionada, por lo que la comparación cuantitativa queda como no disponible. La diferencia principal frente al modelo base es el formato: esta versión está empaquetada para Neural Engine con compresión de 6 bits, mientras que el original se distribuye en su formato nativo.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 6 bits con paletas k-means por tensor es una modificacion de los pesos originales; puede introducir perdida de precision respecto al modelo base, aunque no se aporta una comparacion directa entre ambos.
-- Solo funciona en macOS 15.0 o superior y en hardware Apple Silicon; no hay soporte para Linux, Windows, CUDA ni otros aceleradores.
-- El rendimiento medido en idiomas distintos del ingles y el espanol es desigual: en la evaluacion publicada, el frances alcanza un 9,13 % de error frente al 0,80 % del ingles, con un numero elevado de sustituciones e inserciones.
-- Las muestras de evaluacion son pequenas (10 a 20 enunciados por conjunto), por lo que las tasas de error deben considerarse indicativas y no un resultado consolidado.
-- Riesgo de alucinacion y de errores de sustitucion propios de los sistemas ASR, especialmente en audio con ruido, solapamiento de voces o vocabulario especializado; la propia evaluacion registra sustituciones en todas las lenguas evaluadas.
-- No hay informacion sobre sesgos demograficos, acentos o variedades dialectales, ni sobre el tratamiento de audio no vocal.
-- La licencia Apache-2.0 permite uso comercial, pero el paquete incluye un fichero `NOTICE` y la obligacion de atribucion al modelo original de Cohere Labs; conviene revisar ambos antes de redistribuir.
-- Al ser un repositorio con 0 descargas y 0 likes en el momento de la consulta, no cuenta con validacion de la comunidad ni con un historial de mantenimiento contrastado.
+- La evaluación se basa en muestras muy pequeñas (10 o 20 enunciados) y en un único equipo (Apple M4); no hay validación independiente.
+- La tasa de error en FLEURS fr es notablemente superior (11,11 %) que en otros idiomas, con 18 inserciones; el rendimiento no es homogéneo entre lenguas.
+- La cuantización de 6 bits con paletas k-means puede degradar la precisión respecto al modelo original; no se publica una comparación directa entre ambas versiones.
+- Dependencia exclusiva de macOS 15.0 y Apple Silicon; no es portable a Linux, Windows, GPUs NVIDIA ni entornos de servidor convencionales.
+- No se documentan sesgos conocidos, riesgo de alucinación específico ni limitaciones de contexto más allá de la función `audio_560000`.
+- La licencia Apache-2.0 permite uso comercial, pero el aviso NOTICE exige conservar la atribución a Cohere Labs y documentar los cambios aplicados.
+- El autor de la conversión no es Cohere Labs; la responsabilidad sobre el rendimiento del paquete recae en el publicador de la cuantización.
+- La primera carga implica compilación para el Neural Engine, lo que puede afectar a despliegues con arranques frecuentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yorganci/cohere-transcribe-03-2026-6bit-coreml
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
 - Repositorio del proyecto transcribe: https://github.com/atahanyorganci/transcribe
-- Fichero de licencia del paquete: LICENSE (incluido en el repositorio)
-- Fichero de atribucion: NOTICE (incluido en el repositorio)
+- Resultado de búsqueda web sin relación con el modelo (descartado): https://blog.mylifenote.ai/journaling-ideas/

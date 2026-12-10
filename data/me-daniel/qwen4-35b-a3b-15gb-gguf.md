@@ -2,97 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen, con 35 mil millones de parametros nominales y aproximadamente 3 mil millones de parametros activos por token. El repositorio analizado, Me-Daniel/Qwen4-35B-A3B-15GB-GGUF, es una cuantizacion GGUF de terceros creada por el usuario Me-Daniel, pensada para ejecutar el modelo en GPUs de consumo y equipos Apple Silicon con memoria unificada limitada.
+Qwen4-35B-A3B es un modelo de lenguaje de arquitectura mezcla de expertos (MoE) desarrollado por el equipo Qwen (Alibaba). El modelo original cuenta con 35 mil millones de parámetros totales y 3 mil millones de parámetros activos por token, lo que lo sitúa en la categoria de modelos eficientes para inferencia. Esta ficha describe la version cuantizada publicada por el usuario Me-Daniel bajo el identificador `Me-Daniel/Qwen4-35B-A3B-15GB-GGUF`, un conjunto de archivos GGUF optimizados para llama.cpp y orientados a equipos con memoria grafica limitada (GPUs de consumo y Apple Silicon).
 
-La aportacion principal de esta cuantizacion es la tecnica que el autor denomina DMix: una asignacion no uniforme de bits por tensor, calibrada con imatrix y construida a partir de los tensores ajustados de Unsloth, que busca minimizar la divergencia KL respecto al modelo original en BF16. El autor reporta que sus archivos quedan entre un 2,7 % y un 3,6 % mas cerca del original que los de Unsloth con el mismo consumo de VRAM.
+La particularidad de esta cuantizacion, denominada DMix por el autor, reside en que incorpora una tabla de n-gramas de 20 mil millones de parametros (11,5 GB) que llama.cpp lee desde el SSD en lugar de cargarla en memoria, mientras que las 40 capas del transformer (14,3 GB en la variante de 15 GB) se mantienen en la GPU. El autor reporta que sus archivos quedan entre un 2,7 % y un 3,6 % mas cerca del modelo original (medido en divergencia KL sobre texto no visto) que las cuantizaciones equivalentes de Unsloth con el mismo consumo de memoria grafica.
 
-El modelo incorpora una tabla de n-gramas de 20 mil millones de parametros (11,5 GB) que llama.cpp lee desde el SSD mediante memory mapping, lo que permite mantener en GPU solo las 40 capas del transformer (14,3 GB en la variante de 15 GB). Esta arquitectura hibrida de atencion (una capa de atencion dispersa cada cuatro, el resto atencion lineal) y el uso de la tabla externa son los elementos mas distintivos de la ficha.
+La relevancia actual del artefacto es practica: permite ejecutar un modelo MoE de 35B en GPUs de 16 GB (RTX 4060 Ti, RTX 4070, etc.) o en Macs de 24 GB con contexto de 32K, algo que las cuantizaciones convencionales no logran con la misma fidelidad. El repositorio acumula 8.764 descargas y se publico en diciembre de 2026 bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (1 de cada 4 capas con atencion dispersa, 30 con atencion lineal) y tabla de n-gramas externa de 20B parametros |
-| Parametros totales | 56.376.690.560 (segun safetensors del modelo base); nominalmente 35B en el transformer mas 20B en la tabla de n-gramas |
-| Parametros activos | Aproximadamente 3B por token (MoE) |
-| Longitud de contexto | 32K tokens (16K en configuraciones con memoria ajustada) |
-| Tipos de cuantizacion | GGUF DMix en tres tamanos: IQ1_S (9,7 GB), IQ2_M (15 GB), IQ4_XS (20 GB); KV cache opcional en q8_0 |
+| Arquitectura | Transformer MoE con atencion hibrida (cada 4ª capa de atencion dispersa, el resto atencion lineal) y tabla de n-gramas externa |
+| Parametros totales | 56.376.690.560 (56,4B segun safetensors del modelo base); el autor describe el modelo como 35B + tabla n-gram de 20B |
+| Parametros activos | 3B (aproximado, segun denominacion A3B) |
+| Longitud de contexto | 32K por defecto; hasta 64K con la variante de 12,9 GB en GPU de 16 GB |
+| Tipos de cuantizacion | GGUF DMix en cuatro tamanos: IQ1_S (9,7 GB), IQ2_XS (12,9 GB), IQ2_M (15 GB), IQ4_XS (20 GB); tabla n-gram compartida de 11,5 GB |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), dividido en dos archivos: pesos GPU y tabla de n-gramas |
+| Formato de pesos | GGUF (llama.cpp); dos archivos por tamano: pesos GPU + tabla n-gram |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros nominales y unos 3B activos. La innovacion estructural mas relevante es la atencion hibrida: de las 40 capas, una de cada cuatro emplea atencion dispersa y las otras 30 usan atencion lineal, lo que reduce el coste computacional y de memoria del KV cache en contextos largos. Ademas, el modelo incorpora una tabla de n-gramas de 20B parametros (11,5 GB en el archivo GGUF) que actua como memoria externa y que llama.cpp lee desde disco mediante memory mapping, manteniendola fuera de la VRAM.
+El modelo base Qwen4-35B-A3B emplea una arquitectura transformer de mezcla de expertos con atencion hibrida: de las 40 capas, una de cada cuatro utiliza atencion dispersa y las 30 restantes atencion lineal, una combinacion disenada para reducir el coste computacional del contexto largo. El modelo incorpora ademas una tabla de n-gramas de 20 mil millones de parametros que actua como memoria externa consultada durante la decodificacion; en esta cuantizacion, dicha tabla reside en el SSD y se mapea en memoria, de modo que no consume VRAM.
 
-Sobre el entrenamiento del modelo base no se proporciona informacion en la documentacion disponible (numero de tokens, composicion del dataset, uso de RLHF o DPO): no disponible. Lo que si documenta el autor de la cuantizacion es el proceso de cuantizacion: parte de los tensores ya ajustados de Unsloth, aplica calibracion con imatrix y redistribuye los bits segun mediciones de impacto, generando lo que llama DMix. El autor reporta que el archivo de 15 GB queda un 3,6 % mas cerca del original en divergencia KL que UD-IQ2_M de Unsloth (intervalo del 2,5 % al 4,8 %), con mejoras del 6,1 % en codigo, 2,6 % en libros y 2,0 % en Wikipedia. En HumanEval, el archivo de 15 GB obtiene 96,3 % de pass@1 frente a valores cercanos del competidor, mientras que el de 9,7 GB baja al 90,2 % (frente al 90,9 % de UD-IQ1_S).
+La cuantizacion DMix se construye a partir de los tensores ajustados de Unsloth y redistribuye los bits hacia los pesos donde el autor midio mayor impacto en la fidelidad. Los detalles concretos sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. El autor indica que la tabla de n-gramas es identica entre sus cuatro tamanos y los archivos de Unsloth, lo que permite reutilizarla entre descargas.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con modo thinking activado por defecto y muestreo recomendado por Qwen (temperatura 1.0, top-p 0.95, top-k 20).
-- Razonamiento y resolucion de problemas en varios pasos, incluyendo cadenas de pensamiento con etiquetas think.
-- Generacion de codigo: el autor reporta 96,3 % de pass@1 en HumanEval con la variante de 15 GB.
-- Soporte de tool calling y function calling, con plantilla Jinja habilitada mediante `--jinja` en llama.cpp.
-- Capacidades de agente y razonamiento multi-paso, segun la model card del modelo base.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible; el pipeline declarado es text-generation.
+- Generacion de texto conversacional con modo de razonamiento (thinking mode) activado por defecto; el autor recomienda muestreo con temperatura 1.0, top-p 0.95 y top-k 20.
+- Razonamiento multi-paso y resolucion de problemas de codigo: el autor reporta un 67 % de acierto en problemas de dificultad media de LiveCodeBench con la variante de 15 GB (frente al 64 % del modelo original).
+- Soporte de plantillas Jinja mediante `--jinja` en llama.cpp, lo que habilita tool calling y function calling segun el formato de chat del modelo base.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se mencionan capacidades de vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores con GPU de 16 GB: la variante de 15 GB ofrece 96,3 % en HumanEval y cabe en una RTX 4090 o similar con contexto de 32K, lo que permite autocompletado y refactorizacion sin enviar codigo a la nube.
-- Agentes autonomos con tool calling: el soporte de function calling via plantilla Jinja y el modo thinking permiten construir pipelines de agentes que encadenan busquedas, ejecucion de codigo y sintesis de resultados en una sola sesion.
-- Atencion al cliente automatizada: los 32K tokens de contexto admiten conversaciones largas con historial extenso y documentos de referencia, y el bajo numero de parametros activos (3B) reduce el coste por token en despliegues con concurrencia.
-- Procesamiento de documentos largos en equipos Apple Silicon: con 24 GB de memoria unificada, la variante de 15 GB permite resumir y extraer informacion de contratos o informes de decenas de paginas sin GPU dedicada.
-- Inferencia en estaciones de trabajo con una sola GPU de 24 GB: la variante de 20 GB (IQ4_XS) ocupa 20,0 de 24 GiB y ofrece la mayor fidelidad al original, adecuada para tareas de generacion creativa o traduccion donde la calidad importa mas que la latencia.
-- Despliegue en portatiles con 16 GB de RAM unificada: la variante de 9,7 GB, aunque con menor calidad (90,2 % en HumanEval), permite prototipado y pruebas de concepto en un MacBook sin infraestructura adicional.
-- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden usar los tres tamanos DMix frente a sus equivalentes de Unsloth para estudiar el impacto de la asignacion de bits en divergencia KL y tareas downstream.
+- Asistente de codigo en estacion de trabajo local: con la variante de 15 GB en una GPU de 16 GB, el modelo resuelve problemas de programacion de dificultad media con un 67 % de acierto en LiveCodeBench, adecuado para autocompletado, refactorizacion y explicacion de codigo sin depender de la nube.
+- Agentes autonomos con tool calling: la integracion con llama.cpp mediante `--jinja` permite definir funciones y encadenar llamadas a herramientas en flujos multi-paso, con contexto de 32K para mantener el historial de acciones.
+- Procesamiento de documentos largos en Mac: con 24 GB de memoria unificada y la variante de 12,9 GB, se pueden analizar documentos de hasta 64K tokens (informes, contratos, articulos) manteniendo la tabla n-gram en SSD.
+- Atencion al cliente automatizada en local: el modo conversacional y el contexto de 32K permiten gestionar dialogos multi-turno con historial extenso en hardware de consumo, sin coste por token.
+- Prototipado e investigacion en Apple Silicon: la variante de 9,7 GB cabe en Macs de 16 GB, lo que facilita experimentar con un MoE de 35B en portatiles sin GPU dedicada.
+- Generacion de codigo en pipelines de CI/CD: el modelo puede desplegarse con llama-server y exponer una API compatible con OpenAI (`endpoints_compatible`), integrandose en revisiones automatizadas de codigo o generacion de tests en entornos con GPU de 16-24 GB.
+- Educacion y analisis de textos en espanol: aunque los idiomas soportados no estan documentados, el modelo base Qwen es multilingue; conviene validar la calidad en castellano antes de usarlo en produccion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los de la comparativa de cuantizaciones del autor, no del modelo base frente a otros modelos.
+Los unicos datos publicados en la informacion disponible son los del autor sobre LiveCodeBench y divergencia KL frente al modelo original BF16:
 
-| Metrica | DMix 9,7 GB | UD-IQ1_S | DMix 15 GB | UD-IQ2_M | DMix 20 GB | UD-IQ4_XS |
-|---|---|---|---|---|---|---|
-| VRAM GPU | 8,96 GB | 8,97 GB | 14,30 GB | 14,31 GB | 19,56 GB | 19,56 GB |
-| Divergencia KL (3 areas) | 3,2 % menor | referencia | 3,6 % menor | referencia | 2,7 % menor | referencia |
-| Contexto largo (16K) | 2 % menor | referencia | 2 % menor | referencia | 1 % menor (ruido) | referencia |
-| HumanEval pass@1 | 90,2 % | 90,9 % | 96,3 % | no disponible | no disponible | no disponible |
+| Metrica | DMix 9,7 GB | DMix 15 GB | Modelo original (BF16) |
+|---|---|---|---|
+| LiveCodeBench (problemas medios) | 51 % | 67 % | 64 % |
+| Deriva KL vs. original (texto retenido) | ~2,6x la del archivo de 15 GB | referencia | 0 |
+| Mejora KL vs. Unsloth equivalente | 3,2 % (vs. UD-IQ1_S) | 3,6 % (vs. UD-IQ2_M) | no aplica |
 
-No se han publicado resultados de benchmarks del modelo base (MMLU, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada a 32K de contexto: 9,9 GiB para el archivo de 9,7 GB, 15,1 GiB para el de 15 GB y 20,0 GiB para el de 20 GB (pesos mas KV cache y buffers, medidos con llama.cpp en CUDA y Mac).
-- GPU recomendadas: RTX 3080 (10 GB) con el archivo de 9,7 GB y contexto de 16K moviendo las ultimas cuatro capas de expertos a CPU; RTX 4080/4090 (16 GB) con el archivo de 15 GB; RTX 3090/4090 (24 GB) con el archivo de 20 GB.
-- Apple Silicon: Mac de 16 GB con el archivo de 9,7 GB (unos 9,4 de 10,7 GiB); Mac de 24 GB con el de 15 GB (14,4 de 16 GiB); Mac de 32 GB con el de 20 GB (unos 19,3 de 21,3 GiB).
-- Ajustes para memoria escasa: el flag `-ot` mueve los expertos de las ultimas cuatro capas a CPU y ahorra 0,8 GiB (archivo de 9,7 GB) o 1,2 GiB (archivo de 15 GB); reducir el contexto a 16K ahorra 0,4 GiB; KV cache en q8_0 ahorra unos 340 MiB a 32K sin deriva medible.
-- Despliegue: llama.cpp (version b12973 o posterior, con soporte Qwen4) mediante `llama-server`; compatible con endpoints OpenAI. No se mencionan vLLM, TGI ni Ollama en la documentacion.
-- Latencia y throughput: el autor indica que la primera peticion es mas lenta mientras el sistema cachea filas de la tabla desde el SSD, y que mover capas a CPU ralentiza el modelo en una cantidad no medida. No se publican cifras de tokens por segundo.
+- VRAM estimada a 32K de contexto: 9,9 GiB (9,7 GB), 13,1 GiB (12,9 GB), 15,1 GiB (15 GB), 20,0 GiB (20 GB), incluyendo pesos, cache KV y buffers.
+- GPU recomendadas: RTX 3080 (10 GB) con la variante de 9,7 GB y las ultimas cuatro capas de expertos en CPU; RTX 4060 Ti / 4070 (16 GB) con 12,9 o 15 GB; RTX 4090 / A100 (24 GB+) con la variante de 20 GB.
+- Apple Silicon: Mac de 16 GB con la variante de 9,7 GB; Mac de 24 GB con 12,9 o 15 GB; Mac de 32 GB con 20 GB. En Macs, el limite de memoria cableada de la GPU se puede ampliar con `sudo sysctl iogpu.wired_limit_mb=19456`.
+- Despliegue: llama.cpp (version b12973 o posterior, con soporte Qwen4) mediante `llama-server`; el repositorio incluye comandos listos para cada tamano. La API es compatible con endpoints estilo OpenAI.
+- Optimizaciones: flag `-ot` para mover expertos de las ultimas capas a CPU (ahorra 0,8-1,2 GiB con penalizacion de velocidad no medida); cache KV `q8_0` con `-fa on` (ahorra ~340 MiB a 32K); contexto de 16K en lugar de 32K (ahorra ~0,4 GiB).
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor advierte que las primeras peticiones son mas lentas mientras el sistema cachea filas de la tabla desde el SSD.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (DMix, este repo) | 35B MoE, 3B activos, tabla n-gramas 20B | 32K | Apache 2.0 | GGUF en HF | Cuantizacion de terceros con asignacion DMix |
-| Qwen4-35B-A3B (Unsloth UD) | 35B MoE, 3B activos | 32K | Apache 2.0 | GGUF en HF | Referencia de comparacion; 3,6 % mas lejos del original en KL segun el autor |
-| Inkling 2 Mini (Me-Daniel) | no disponible | no disponible | no disponible | GGUF 8,9 GB | Alternativa recomendada por el autor para Macs de 16 GB |
-| MiniCPM5-15B-A2.5B (Me-Daniel) | 15B MoE, 2,5B activos | no disponible | no disponible | GGUF 8,1 GB | Alternativa para GPUs de 10 GB; unos 8,6 GiB a 32K |
+| Qwen4-35B-A3B (DMix, este repo) | 35B MoE / 3B activos + tabla 20B | 32K (64K con 12,9 GB) | Apache 2.0 | GGUF en HF | Cuantizacion optimizada para poca VRAM; +3,6 % de fidelidad KL frente a Unsloth |
+| Qwen4-35B-A3B (Unsloth GGUF) | 35B MoE / 3B activos | 32K | Apache 2.0 | GGUF en HF | Referencia de comparacion del autor; misma tabla n-gram |
+| Inkling 2 Mini (Me-Daniel, 8,9 GB) | no disponible | no disponible | no disponible | GGUF en HF | Alternativa recomendada por el autor para Macs de 16 GB |
+| MiniCPM5-15B-A2.5B (Me-Daniel, 8,1 GB) | 15B MoE / 2,5B activos | 32K | no disponible | GGUF en HF | Alternativa recomendada para GPUs de 10 GB |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ1_S (9,7 GB) degrada notablemente la calidad: el autor reporta una deriva 2,6 veces mayor que el archivo de 15 GB y una caida de HumanEval del 96 % al 90 %.
-- La tabla de n-gramas se lee desde el SSD; la primera peticion es mas lenta hasta que el sistema la cachea, y desactivar el memory mapping (`--no-mmap`) cargaria los 11,5 GB en RAM.
-- En Macs, la GPU solo recibe parte de la memoria unificada por defecto; ampliarla requiere `sudo sysctl iogpu.wired_limit_mb` y deja poco margen para el resto del sistema.
-- Mover capas de expertos a CPU con `-ot` reduce la VRAM pero ralentiza el modelo en una cantidad no cuantificada por el autor.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; aplican los del modelo base Qwen4-35B-A3B, no detallados aqui.
-- Idiomas soportados: no disponible, lo que impide garantizar calidad multilingue en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el comportamiento del modelo cuantizado.
-- Requiere llama.cpp b12973 o posterior; versiones anteriores no soportan Qwen4.
+- La variante de 9,7 GB se aleja unas 2,6 veces mas del modelo original que la de 15 GB y baja al 51 % en LiveCodeBench medio; no es adecuada para tareas de codigo exigentes.
+- Las cuantizaciones de 1-2 bits pueden introducir degradaciones no medidas en tareas distintas a las evaluadas (codigo, libros, Wikipedia).
+- El rendimiento con las ultimas capas de expertos en CPU no esta medido; la velocidad puede degradarse de forma significativa.
+- La tabla n-gram requiere acceso a SSD y cachea filas en memoria; el arranque en frio es mas lento y `--no-mmap` cargaria los 11,5 GB en RAM.
+- Los idiomas soportados no estan documentados; la calidad en castellano debe validarse antes de un despliegue en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
+- Sesgos conocidos del modelo base: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre la fidelidad en dominios no evaluados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-15GB-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones de referencia de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizaciones de referencia (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Alternativa para Mac de 16 GB (Inkling 2 Mini): https://huggingface.co/Me-Daniel/Inkling-2-Mini-Metal-GGUF
 - Alternativa para GPU de 10 GB (MiniCPM5-15B-A2.5B): https://huggingface.co/Me-Daniel/MiniCPM5-15B-A2.5B-8GB-GGUF

@@ -61,5 +61,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Homepage ingenix",
+      "url": "https://ingenix.ai/",
+      "snippet": "Not a model, a Reasoning Engine. Not agent orchestration, but a new approach: Modality Fusion. Our focus: R&D decisions that …Read more"
+    },
+    {
+      "title": "Company ingenix",
+      "url": "https://ingenix.ai/people/",
+      "snippet": "Ingenix is strongly in favor of human-mediated AI, both on ethical grounds and because we believe unchecked falsehoods are …Read more"
+    }
+  ]
 }

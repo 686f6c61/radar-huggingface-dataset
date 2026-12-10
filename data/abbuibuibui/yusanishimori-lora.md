@@ -2,93 +2,92 @@
 
 ## Resumen
 
-YusaNishimori-Lora es un adaptador LoRA de personaje para modelos de difusion SDXL, concretamente entrenado sobre el checkpoint waiIllustriousSDXL v17 (habitualmente guardado como `waiIllustriousSDXL_v170`). Lo desarrolla el usuario abbuibuibui y reproduce a Yusa Nishimori, personaje de la serie de animacion *Charlotte*. No es un modelo de lenguaje ni un modelo fundacional: es un ajuste fino ligero (LoRA) que se aplica sobre un modelo base SDXL para condicionar la generacion de imagenes hacia la identidad visual del personaje.
+Yusa Nishimori (Charlotte) — Illustrious SDXL Character LoRA es un adaptador LoRA de personaje para el modelo base waiIllustriousSDXL v17, desarrollado por el usuario abbuibuibui. Reproduce a Yusa Nishimori, personaje de la serie anime *Charlotte*, y está pensado para generar ilustraciones consistentes del personaje en distintos atuendos y escenas dentro del ecosistema de modelos SDXL de estilo anime (familia Illustrious / NoobAI).
 
-El repositorio incluye los siete pesos formales de entrenamiento (E1 a E7). Segun la evaluacion comparativa del autor, el epoch E6 es el recomendado por defecto, con una fuerza de LoRA de 0.8. El adaptador se entrena con rango 32 y alpha 16 sobre UNet y text encoders, y esta pensado para usarse con la familia Illustrious / NoobAI de SDXL.
+El repositorio contiene dos linajes de pesos: en la raíz, el LoRA original entrenado sobre WAI/Illustrious, con siete épocas formales (E1–E7); y en el subdirectorio `moss/`, un LoRA independiente para MOSS-Image que no debe mezclarse con el anterior ni con sus prompts. La recomendación del autor es usar la época E6 con fuerza 0.8 como configuración por defecto.
 
-Su relevancia es acotada: se trata de un recurso de nicho para generacion de imagenes anime con un personaje concreto, no de una herramienta de proposito general. El repositorio ocupa 1.6 GB y acumula 41 descargas en el momento de redactar esta ficha.
+Se trata de un derivado fan-made, no oficial, distribuido bajo licencia CreativeML OpenRAIL-M. El tamaño del repositorio es de 3,1 GB, incluye los pesos en formato safetensors y está etiquetado para los idiomas inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre SDXL (UNet + text encoders), modelo base waiIllustriousSDXL v17 |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base SDXL no se detalla en la informacion) |
+| Arquitectura | LoRA sobre UNet y text encoders de SDXL (modelo base waiIllustriousSDXL v17) |
+| Parametros totales | no disponible (adaptador LoRA de rango 32) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusion para imagenes) |
-| Tipos de cuantizacion | no disponible (pesos en bf16 durante entrenamiento; no se documentan cuantizaciones del adaptador) |
+| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos bf16 en safetensors) |
 | Idiomas soportados | en, zh |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (compatible con diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 16 aplicado tanto a la UNet como a los text encoders del modelo base SDXL. El entrenamiento se realizo en precision bf16, con batch 1, latents cacheadas y atencion sdpa, usando AdamW8bit y buckets de 1024. Se desactivaron el flip y el color augmentation.
+El adaptador es un LoRA de rango 32 y alpha 16 aplicado tanto al UNet como a los text encoders del modelo base SDXL waiIllustriousSDXL v17. El entrenamiento se realizó con AdamW8bit en precisión bf16, batch de tamaño 1, latents cacheadas y atención sdpa, con buckets de resolución 1024. Se desactivaron el flip y el color augmentation.
 
-El dataset consta de 90 imagenes curadas con sus correspondientes ficheros `.txt` de caption. Los captions comienzan con `yusa_nishimori, <outfit>` y se usaron con `keep_tokens = 2`. La distribucion por indumentaria es: 32 de uniforme de invierno, 30 de uniforme de verano, 15 de idol, 8 de camiseta rosa y 5 de ropa deportiva. El entrenamiento completo fue de 90 imagenes x repeat 2 x 7 epochs, aproximadamente 1260 pasos de optimizacion, con reanudacion y conservacion de los epochs formales E1 a E7. No se documenta uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un adaptador de difusion.
+El dataset consta de 90 imágenes curadas con sus correspondientes ficheros `.txt` de caption. Los captions comienzan con `yusa_nishimori, <outfit>` y se entrenaron con `keep_tokens = 2`. La distribución por atuendo es: Winter 32, Summer 30, Idol 15, PinkTank 8 y Sports 5. El entrenamiento se ejecutó con 90 imágenes × repeat 2 × 7 épocas, aproximadamente 1260 pasos de optimizador, conservándose las siete épocas formales E1–E7.
 
 ## Capacidades
 
-- Generacion de imagenes de un personaje concreto (Yusa Nishimori) sobre modelos SDXL de la familia Illustrious / NoobAI.
-- Control de identidad mediante el token de activacion `yusa_nishimori`, que reproduce rasgos como pelo rubio, pelo largo, coleta lateral y ojos azules.
-- Control de indumentaria mediante tokens especificos: `yusa_nishimori_winter_school_uniform`, `yusa_nishimori_summer_school_uniform`, `yusa_nishimori_idol_outfit`, `yusa_nishimori_pink_tank_top` y `yusa_nishimori_sportswear`.
-- Composicion de escenas variadas: retrato frontal, tres cuartos, perfil, cuerpo completo, escenas nocturnas complejas y fondos simples.
-- Ajuste de fuerza del adaptador entre 0.4 y 1.0, con 0.8 como valor recomendado y 0.6 suficiente para identificar al personaje.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de difusion, no un LLM.
-- Capacidades multilingues limitadas al ambito de los prompts (en, zh); no es un modelo de lenguaje.
+- Generación de imágenes de personaje consistente: reproduce el rostro, el pelo rubio largo con coleta lateral y los ojos azules de Yusa Nishimori.
+- Control de atuendo mediante tokens específicos: uniforme escolar de invierno, uniforme de verano, outfit de idol, camiseta de tirantes rosa y ropa deportiva.
+- Transferencia de identidad a escenas variadas: retrato frontal, tres cuartos, perfil, cuerpo completo, escenas nocturnas complejas y fondos simples.
+- Funcionamiento con o sin token de atuendo y con o sin trigger de identidad (evaluado en las rondas públicas de comparación).
+- Compatibilidad con el ecosistema Illustrious / NoobAI-family de SDXL.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de difusión de imagen, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Ilustracion de fan art: generar imagenes del personaje en distintos encuadres y escenas usando el token de identidad y los tokens de indumentaria, con el adaptador a fuerza 0.8 sobre waiIllustriousSDXL v17.
-- Creacion de variaciones de vestuario: combinar los cinco tokens de outfit documentados para producir al personaje con uniforme de invierno, verano, idol, camiseta rosa o ropa deportiva en un mismo flujo de trabajo.
-- Generacion de escenas nocturnas y fondos complejos: el autor documenta pruebas especificas en escenas nocturnas donde E6 mantiene la consistencia de cara y vestuario, lo que permite ilustraciones ambientadas.
-- Prototipado de personajes para proyectos derivados: usar el adaptador como referencia visual de identidad antes de encargar ilustraciones definitivas o modelado 3D.
-- Pruebas de comparacion de epochs: el repositorio conserva E1 a E7 y material de evaluacion horizontal, util para estudiar como evoluciona la fidelidad de un LoRA a lo largo del entrenamiento.
-- Flujos de generacion por lotes con ComfyUI o Automatic1111: el adaptador en safetensors se carga como LoRA estandar y permite automatizar series de imagenes con prompts fijos y variaciones de escena.
-- Experimentacion con fuerza del adaptador: barrer valores entre 0.4 y 1.0 para estudiar el equilibrio entre fidelidad de identidad y sobreajuste, segun la matriz de 10 escenas x 4 fuerzas documentada por el autor.
+- Ilustración de fan art de personaje: generar imágenes de Yusa Nishimori en distintos atuendos usando los tokens de outfit, adecuado por la consistencia de identidad lograda en la época E6.
+- Creación de hojas de personaje: producir vistas frontales, de tres cuartos y de perfil con la misma identidad para documentación de referencia.
+- Escenas narrativas: combinar el LoRA con prompts de escena nocturna compleja, escenario evaluado explícitamente por el autor en la matriz de pesos.
+- Prototipado de arte para proyectos derivados: generar bocetos de personaje en pipelines de difusión SDXL antes de un render final de mayor calidad.
+- Pruebas comparativas de LoRAs de personaje: el repositorio conserva siete épocas y material de evaluación pública, útil para estudiar el efecto de la fuerza del LoRA (0.4–1.0) sobre la fidelidad.
+- Integración en flujos de trabajo con diffusers: al estar en formato safetensors y librería diffusers, puede cargarse en scripts de generación por lotes.
+- Experimentación con MOSS-Image: el linaje `moss/` permite probar el mismo personaje sobre una base distinta, siempre sin mezclar prompts ni modelos base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos en la informacion disponible. El autor aporta una evaluacion cualitativa comparativa entre epochs, resumida a continuacion:
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, etc.) en la información disponible. El autor aporta una evaluación horizontal cualitativa con 120 salidas directas (10 escenas × 4 fuerzas para E5/E6/E7) y una ronda inicial de E1–E7 a fuerza 0.8, con las siguientes conclusiones observadas:
 
-| Candidato | Resultado observado | Decision |
+| Candidato | Resultado observado | Decisión |
 |---|---|---|
-| E5 | Identidad usable; fidelidad de accesorios y uniforme algo inferior a E6 | Alternativo |
-| E6 | Mayor consistencia de cara, vestuario y escenas nocturnas a 0.6-0.8 | Recomendado por defecto a 0.8 |
-| E7 | Cercano a E6; sin mejora estable a 1.0 | Alternativo archivado |
-
-La evaluacion se realizo con 10 escenas x 4 fuerzas (0.4, 0.6, 0.8, 1.0) = 120 salidas directas para los candidatos E5, E6 y E7, y un cribado previo de los siete epochs a 0.8. No se proporcionan metricas numericas como FID, CLIP score ni similitud facial.
+| E5 | Identidad usable; fidelidad de accesorios y uniforme algo inferior a E6 | Alternativa |
+| E6 | Mayor consistencia de rostro, atuendo y escenas nocturnas a 0.6–0.8 | Recomendada por defecto a 0.8 |
+| E7 | Cercana a E6; sin ganancia estable a 1.0 | Alternativa archivada |
 
 ## Requisitos de hardware
 
-- El adaptador pesa 1.6 GB en el repositorio, pero la inferencia requiere cargar el modelo base SDXL completo (waiIllustriousSDXL v17), que no se detalla en la informacion.
-- VRAM estimada: no disponible de forma explicita; depende del checkpoint SDXL base y de la precision de carga (bf16 o fp16). No se documentan cifras concretas.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion; depende de los requisitos del modelo base SDXL, no del adaptador.
-- Opciones de despliegue: el adaptador esta en formato safetensors y la libreria declarada es diffusers; es compatible con flujos de LoRA estandar (diffusers, Automatic1111, ComfyUI) segun el formato, aunque la informacion no detalla integraciones probadas.
+- VRAM estimada: no disponible de forma específica; al ser un LoRA sobre SDXL, los requisitos son los del modelo base SDXL más la sobrecarga del adaptador (típicamente 8–16 GB según resolución y precisión).
+- GPU recomendadas: no disponible en la información proporcionada; por el modelo base SDXL, cabría esperar GPUs consumer de gama alta (RTX 3090, RTX 4090) y GPUs de datacenter (A100, H100) para lotes grandes.
+- Compatibilidad con GPU consumer: no confirmada explícitamente en la información disponible.
+- Opciones de despliegue: librería diffusers (declarada); otras herramientas (ComfyUI, Automatic1111, Forge) no se mencionan en la información disponible.
 - Latencia y throughput: no disponibles.
-- Parametros de generacion documentados: Euler a, 28 pasos, CFG 4.5, CLIP skip 2, resolucion 832x1216, Hires y ADetailer desactivados.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre otros LoRA de personaje comparables en la documentacion proporcionada. La comparacion interna entre epochs del propio adaptador se recoge en la seccion de benchmarks. Para alternativas externas: no disponible.
+No se dispone de información sobre otros LoRAs de personaje comparables en la documentación proporcionada. El propio repositorio ofrece una comparación interna entre sus épocas E1–E7 (ver sección de benchmarks), pero no frente a alternativas externas.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este LoRA (E6) | LoRA rango 32 | no aplica | Evaluación cualitativa interna | creativeml-openrail-m | Hugging Face |
+| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un derivado no oficial: los derechos del personaje y de la obra original pertenecen a sus titulares. No es un producto oficial.
-- Licencia creativeml-openrail-m: conviene revisar sus condiciones antes de cualquier uso comercial, especialmente por la naturaleza de fan art del contenido.
-- Riesgo de sobreajuste a fuerza 1.0: el autor advierte que puede "sobrecocinar" la imagen; recomienda 0.8 y senala que 0.6 ya identifica al personaje.
-- Dependencia estricta del modelo base: esta entrenado sobre waiIllustriousSDXL v17 y pensado para la familia Illustrious / NoobAI; su comportamiento con otros checkpoints SDXL no esta documentado.
-- Cobertura de datos limitada: 90 imagenes, con solo 5 de ropa deportiva y 8 de camiseta rosa, lo que puede reducir la fidelidad en esas indumentarias frente a las mejor representadas (32 de invierno, 30 de verano).
-- El personaje tiene rasgos muy concretos (pelo rubio, coleta lateral, ojos azules); el prompt negativo del autor excluye explicitamente otros colores de pelo y ojos para evitar filtraciones, lo que indica sensibilidad a la contaminacion de identidad.
-- No es un modelo de lenguaje: no admite casos de uso de texto, razonamiento, codigo ni agentes.
-- Idiomas de prompt documentados: en y zh; no se garantiza un comportamiento equivalente en castellano.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones de seguridad, algo habitual en adaptadores de difusion de este tipo.
+- Es un derivado fan-made no oficial: los derechos del personaje y de la obra original pertenecen a sus titulares.
+- Riesgo de sobreajuste o "overcooking" a fuerza 1.0; el autor recomienda 0.8 y advierte que 0.6 ya identifica al personaje.
+- El prompt negativo del autor incluye sesgos explícitos contra colores de pelo y ojos alternativos (marrón, negro, rosa, rojo, ojos marrones, verdes, rojos, púrpuras), lo que restringe la variedad de generación si se copia tal cual.
+- No mezclar los pesos de la raíz con los del subdirectorio `moss/`: usan modelos base distintos y prompts incompatibles.
+- Licencia CreativeML OpenRAIL-M: permite uso comercial con restricciones de uso responsable; conviene revisar sus cláusulas antes de producción.
+- Calidad dependiente del modelo base: requiere waiIllustriousSDXL v17 o familia Illustrious/NoobAI; otros modelos base pueden degradar la fidelidad.
+- Dataset pequeño (90 imágenes): puede limitar la variedad de poses y expresiones fuera de las escenas evaluadas.
+- No es un modelo de lenguaje: no admite tool calling, agentes ni razonamiento textual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abbuibuibui/YusaNishimori-Lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/abbuibuibui/YusaNishimori-Dataset
-- Modelo en ModelScope: https://www.modelscope.cn/models/abbuibuibui/YusaNishimori-Lora
-- Notas de evaluacion en chino: `evaluation/横向测评记录.md` (dentro del repositorio)
-- README en chino: `README_zh.md` (dentro del repositorio)
+- Notas de evaluación en chino: `evaluation/横向测评记录.md` (dentro del repositorio)
+- README en chino: `./README_zh.md` (dentro del repositorio)
+- ModelScope: no disponible (la tabla de repositorios relacionados aparece truncada en la información proporcionada)

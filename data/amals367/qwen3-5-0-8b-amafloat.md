@@ -2,115 +2,110 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-AmaFloat es un reempaquetado del checkpoint Qwen/Qwen3.5-0.8B en el contenedor `.amaf`, un codec de compresion sin perdida para pesos BF16 desarrollado por AmaLS367. No es un fine-tune ni una cuantizacion: cada peso conserva sus bits originales y el runtime los decodifica al vuelo dentro del kernel GEMV, en registros, sin aproximacion alguna. El resultado es un checkpoint un 33 % mas pequeno en disco y en VRAM, con salidas bit-identicas al modelo base.
+AmaFloat es un formato de compresion sin perdidas para pesos BF16 aplicado al modelo Qwen3.5-0.8B, desarrollado por el usuario AmaLS367. No se trata de un fine-tuning ni de una cuantizacion: cada peso BF16 conserva exactamente sus bits originales, pero se almacena en menos bytes mediante codificacion Huffman canonica del byte alto (signo, exponente y bit superior de mantisa) y almacenamiento en crudo del byte bajo. La decodificacion se realiza en registros dentro del kernel GEMV, con el mismo orden de evaluacion FMA que el kernel BF16 estandar.
 
-El modelo subyacente es Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parametros desarrollado por el equipo Qwen de Alibaba. AmaFloat no modifica la arquitectura ni el entrenamiento; solo cambia el formato de almacenamiento de los pesos y el runtime de inferencia. La relevancia practica esta en que reduce el consumo de memoria de un modelo pequeno hasta el punto de liberar VRAM suficiente para duplicar el presupuesto de KV-cache en GPUs de gama baja.
+El modelo base es Qwen3.5-0.8B, un transformer de 0.8 mil millones de parametros de la familia Qwen3.5 de Alibaba, con licencia Apache 2.0. AmaFloat reduce el peso en disco de 1.747 GB a 1.177 GB (67.4% del tamano BF16) y, segun el autor, reduce el uso de VRAM en 512 MiB durante la inferencia con mistral.rs, lo que permite ampliar la ventana de contexto efectiva entre 2.2 y 2.6 veces en GPUs con poca memoria.
 
-La ficha se centra en el artefacto empaquetado (el contenedor `.amaf` y su runtime), ya que las capacidades cognitivas son las del modelo base. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 7 de diciembre de 2026.
+La relevancia actual radica en que ofrece una via para ejecutar modelos de 0.8B en GPUs de consumo con 4 GB de VRAM (como la RTX 3050 Laptop) manteniendo salidas bit-exactas respecto al modelo original, con una mejora de velocidad de decodificacion del 6.8% en mistral.rs y hasta 120 tok/s en un megakernel persistente. El repositorio tiene 119 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5, modelo base) |
-| Parametros totales | 0,8 mil millones (modelo base) |
+| Arquitectura | Transformer (Qwen3.5, con DeltaNet segun la model card) |
+| Parametros totales | 0.8 mil millones (modelo base Qwen3.5-0.8B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 8192 tokens en el megakernel standalone; KV-cache autoajustada a 9.056-10.784 tokens en mistral.rs |
-| Tipos de cuantizacion | BF16 sin perdida en contenedor `.amaf` (no es cuantizacion); compatible con `--isq amaf` en mistral.rs |
+| Longitud de contexto | No disponible en la informacion proporcionada (el autor reporta 9,056-10,784 tokens de presupuesto de KV-cache en RTX 3050 4 GB, no el contexto nativo del modelo) |
+| Tipos de cuantizacion | No es cuantizacion; compresion sin perdidas BF16 (formato `.amaf`, block size 4096) |
 | Idiomas soportados | Ingles (segun la model card) |
-| Licencia | Apache-2.0 (codigo y pesos heredados del modelo base) |
-| Formato de pesos | `.amaf` (contenedor propietario, block size 4096); reconstruible a `.safetensors` byte a byte |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.amaf` (contenedor propietario AmaFloat); no incluye `.safetensors` original |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de 0,8 mil millones de parametros. AmaFloat no altera ni la arquitectura ni el proceso de entrenamiento: no hay RLHF, DPO ni datos adicionales. La innovacion es puramente de representacion y runtime. Un valor BF16 se descompone en un byte alto (signo, exponente y bit superior de mantisa, con unos 2,6 bits de entropia por la distribucion sesgada de las redes entrenadas) y un byte bajo (cola de mantisa, casi uniforme). AmaFloat codifica el byte alto con un codigo canonico de Huffman con longitud limitada y almacena el byte bajo en crudo.
+El modelo subyacente es Qwen3.5-0.8B, un transformer de la familia Qwen3.5. La model card menciona estados DeltaNet (lecturas y escrituras de ~36 MB de f32 por token), lo que sugiere una arquitectura hibrida con componentes de atencion lineal o state space. No se proporcionan detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO para el modelo base.
 
-El decodificador de GPU reproduce exactamente el mismo orden de evaluacion FMA que el kernel BF16 estandar, de modo que logits y texto greedy son bit-identicos, no solo aproximados. La verificacion SHA-256 confirma que los 488 tensores decodifican byte a byte al checkpoint original. El runtime incluye un megakernel persistente que alcanza unos 102,5 tok/s (90 % del roofline de memoria BF16) y, con pesos comprimidos (`--hz`), unos 120 tok/s, por encima del roofline BF16, con perplejidad identica (9,52 en WikiText-2 a 2048 tokens).
+La innovacion tecnica de AmaFloat es el esquema de compresion: un valor BF16 se descompone en byte alto (signo, exponente y bit superior de mantisa, con ~2.6 bits de entropia en redes entrenadas) y byte bajo (cola de mantisa, casi uniforme). El byte alto se codifica con Huffman canonico limitado en longitud (codigos de hasta 8 bits, LUT de 256 entradas en memoria compartida) y el byte bajo se almacena en crudo. En GPU, el layout se construye en tiempo de carga con grupos de 4 filas y cuatro flujos de bits independientes por lane. El comando `amafloat verify` decodifica los 488 tensores y verifica el roundtrip SHA-256. No hay datos de calibracion, error de cuantizacion ni cambio de perplejidad.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento y generacion de codigo heredados del modelo base Qwen3.5-0.8B.
-- Inferencia bit-identica al modelo base: misma distribucion de logits y mismo texto greedy.
-- Ejecucion con pesos comprimidos en VRAM mediante megakernel persistente (`--hz`).
-- Integracion en mistral.rs mediante `--dtype bf16 --isq amaf` con CUDA Graphs.
-- Reconstruccion byte a byte del checkpoint original con `amafloat decompress`.
-- Soporte de tool calling, agentes o vision: no disponible en la informacion proporcionada (depende del modelo base, no documentado aqui).
+- Generacion de texto y conversacion multi-turno (pipeline text-generation).
+- Razonamiento y codigo heredados del modelo base Qwen3.5-0.8B (no se detallan capacidades especificas en la model card).
+- Salidas bit-exactas respecto al modelo BF16 original: mismos logits y mismo texto greedy en 400 tokens.
+- Decodificacion acelerada en GPU mediante kernel GEMV con decodificacion Huffman en registros.
+- Soporte de CUDA Graphs y del motor `mistral.rs` con `--isq amaf`.
+- Megakernel persistente standalone (`amafloat-run`) con modo `--hz` para pesos comprimidos.
+- Soporte de tool calling, agentes o vision: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles segun la model card.
 
 ## Casos de uso
 
-- Inferencia en GPUs de gama baja con 4 GB de VRAM: el contenedor reduce la ocupacion de 2031 MiB a 1519 MiB en una RTX 3050 Laptop, liberando 420 MiB adicionales para KV-cache.
-- Ampliacion de contexto en produccion: el presupuesto automatico de KV-cache pasa de 48 MiB (4.096 tokens) a 107-127 MiB (9.056-10.784 tokens), multiplicando por 2,2-2,6 la ventana efectiva sin cambiar de GPU.
-- Despliegue de chat conversacional en dispositivos con memoria limitada: el modo `--chat` del runtime permite conversaciones multi-turno con pesos comprimidos en VRAM.
-- Servicio de generacion de texto con latencia de decodificacion critica: el decode es un 6,8 % mas rapido que BF16 puro en mistral.rs (106,8 vs 100,0 tok/s) porque el trafico de memoria se reduce.
-- Archivado y distribucion de checkpoints: el contenedor `.amaf` reduce el tamano en disco de 1,747 GB a 1,177 GB con roundtrip SHA-256 verificado, util para almacenar o transferir pesos sin perdida.
-- Investigacion en codecs de pesos y runtimes CUDA: el repositorio incluye benchmarks reproducibles de compresion, megakernel y perplejidad que sirven como referencia para estudiar decodificacion en registros y roofline de memoria.
-- Reconstruccion de checkpoints para pipelines existentes: `amafloat decompress` regenera el `.safetensors` original para usarlo en herramientas que no leen `.amaf`.
+- Inferencia en GPUs de consumo con 4 GB de VRAM: el modelo ocupa 1,519 MiB en lugar de 2,031 MiB, dejando 2,171 MiB libres para KV-cache, lo que permite ejecutar Qwen3.5-0.8B en portatiles con RTX 3050 o equivalentes.
+- Ampliacion de contexto en hardware limitado: el presupuesto de KV-cache pasa de 4,096 a 9,056-10,784 tokens, util para conversaciones multi-turno o documentos de hasta ~10k tokens en GPUs de 4 GB.
+- Servicio de generacion de texto de baja latencia: con 106.8 tok/s en mistral.rs y hasta 120 tok/s en el megakernel `--hz`, adecuado para asistentes conversacionales en tiempo real en hardware modesto.
+- Despliegue con requisitos de fidelidad estricta: al ser bit-exacto, sirve para reproducir exactamente las salidas del modelo BF16 en entornos de evaluacion o auditoria sin degradacion por cuantizacion.
+- Prototipado de pipelines de inferencia en Rust: la libreria `amafloat` y el binario `amafloat-run` permiten integrar el formato en aplicaciones Rust con CUDA sm_86+.
+- Investigacion sobre compresion de pesos: el esquema Huffman canonico sobre byte alto y byte bajo en crudo es un caso de estudio reproducible para tecnicas de compresion sin perdidas en modelos transformer.
+- Evaluacion comparativa de motores de inferencia: los benchmarks del autor (candle, per-op CUDA, megakernel, AmaFloat) permiten medir el impacto de la compresion en decode y prefill.
 
 ## Benchmarks y rendimiento
 
-Compresion (`.safetensors` → `.amaf`):
-
-| BF16 size | `.amaf` size | Ratio | Roundtrip |
-|---|---|---|---|
-| 1,747 GB | 1,177 GB | 67,4 % | Bit-identico (SHA-256), 488 tensores |
-
-En mistral.rs (`--dtype bf16 --isq amaf`, sin flash-attn, CUDA Graphs activos), RTX 3050 Laptop (4 GB, sm_86, ~172 GB/s, 40 W):
+Datos reportados por el autor en NVIDIA GeForce RTX 3050 Laptop GPU (4 GB, sm_86, ~172 GB/s de pico medido, limite de 40 W):
 
 | Metrica | BF16 puro | AmaFloat | Delta |
 |---|---|---|---|
-| VRAM en arranque | 2031 MiB | 1519 MiB | -512 MiB |
-| VRAM libre tras arranque | 1751 MiB | 2171 MiB | +420 MiB |
-| Presupuesto KV-cache | 48 MiB (4.096 tok) | 107-127 MiB (9.056-10.784 tok) | x2,2-2,6 |
-| Decode (128 tok @ d4, 3 iter) | 100,0 ± 0,1 T/s | 106,8 ± 0,1 T/s | +6,8 % |
-| Prefill / TTFT (64 tok) | 21,07 ms | 39,84 ms | +18,77 ms |
-| Prefill / TTFT (256 tok) | 58,53 ms | 76,94 ms | +18,41 ms |
+| Tamano en disco | 1.747 GB | 1.177 GB | 67.4% (bit-identico, 488 tensores) |
+| VRAM al arranque (mistral.rs) | 2,031 MiB | 1,519 MiB | -512 MiB |
+| VRAM libre tras arranque | 1,751 MiB | 2,171 MiB | +420 MiB |
+| Presupuesto KV-cache | 48 MiB (4,096 tok) | 107-127 MiB (9,056-10,784 tok) | x2.2-2.6 |
+| Decode (128 tok, d4, 3 iter) | 100.0 ± 0.1 T/s | 106.8 ± 0.1 T/s | +6.8% |
+| Prefill/TTFT (64 tok) | 21.07 ms | 39.84 ms | +18.77 ms |
+| Prefill/TTFT (256 tok) | 58.53 ms | 76.94 ms | +18.41 ms |
 
-Megakernel persistente standalone (`amafloat-run`):
+Rendimiento del megakernel persistente standalone:
 
-| Motor | tok/s | ms/token | % roofline BF16 |
+| Motor | tok/s | ms/token | % del roofline BF16 |
 |---|---|---|---|
-| candle referencia | 58,6 | 17,1 | 51 % |
-| kernels CUDA por operacion + CUDA graph | 94 | 10,6 | 82 % |
-| megakernel persistente | ~102,5 | ~9,75 | 90 % |
-| megakernel con pesos comprimidos (`--hz`) | ~120 | ~8,3 | por encima del roofline BF16 |
+| candle reference | 58.6 | 17.1 | 51% |
+| per-op CUDA + CUDA graph | 94 | 10.6 | 82% |
+| persistent megakernel | ~102.5 | ~9.75 | 90% |
+| megakernel con `--hz` | ~120 | ~8.3 | por encima del roofline BF16 |
 
-Perplejidad WikiText-2 (2048 tokens): 9,52 megakernel, 9,52 con `--hz`, 9,52 por operacion, 9,48 candle. El build `--hz` es un 17 % mas rapido en decode (102,7 vs 120,3 tok/s en A/B intercalado, 3 x 400 tokens) y reduce VRAM de 1638 a 1222 MiB, con logits y texto greedy de 400 tokens bit-identicos a BF16.
+Perplejidad en WikiText-2 (2048 tokens): 9.52 con megakernel, 9.52 con `--hz`, 9.52 per-op, 9.48 con candle. El modo `--hz` reporta +17% de decode (102.7 vs 120.3 tok/s) y reduce VRAM de 1,638 a 1,222 MiB con logits y texto greedy bit-identicos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1519 MiB en arranque con mistral.rs y `--isq amaf`; 1222 MiB con el megakernel `--hz`; 1638 MiB con el megakernel sin compresion.
-- GPU recomendadas: cualquier GPU CUDA con sm_86 o superior; los benchmarks se midieron en una RTX 3050 Laptop (4 GB). Para mayor throughput, A100 o H100, aunque el modelo es lo bastante pequeno para GPUs consumer.
-- Cabe en GPU consumer: si, en tarjetas de 4 GB o mas (RTX 3050 y superiores).
-- Opciones de despliegue: runtime AmaFloat (`amafloat-run`, requiere Rust y CUDA toolkit) y mistral.rs con `--isq amaf` (integracion en el workspace `mistralrs-amafloat`, no upstream). `transformers` y vLLM no pueden leer `.amaf`.
-- Latencia y throughput: decode de 106,8 tok/s en mistral.rs (BF16 puro: 100,0 tok/s); megakernel persistente ~102,5 tok/s y ~120 tok/s con `--hz`. Prefill penalizado en +18,4 a +18,8 ms por el desempaquetado temporal a BF16 para cuBLAS cuando `M > 1`.
-- Requisitos de compilacion: Rust y CUDA toolkit; `CUDA_COMPUTE_CAP` ajustable en `.cargo/config.toml` (por defecto sm_86).
+- VRAM estimada para inferencia: 1,519 MiB al arranque con mistral.rs (`--isq amaf`), frente a 2,031 MiB en BF16; 1,222 MiB con el megakernel `--hz`.
+- GPU recomendadas: RTX 3050 Laptop 4 GB (probada por el autor); cualquier GPU NVIDIA con CUDA sm_86 o superior.
+- Cabe en GPU de consumo: si, en GPUs con 4 GB o mas de VRAM (RTX 3050, RTX 3060, RTX 4060, etc.).
+- Opciones de despliegue: `mistral.rs` con `--dtype bf16 --isq amaf`, megakernel standalone `amafloat-run` (con flag `--hz`), libreria Rust `amafloat`. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 106.8 tok/s en mistral.rs (RTX 3050 Laptop); hasta ~120 tok/s con megakernel `--hz`; TTFT de 39.84 ms (64 tok) y 76.94 ms (256 tok) en mistral.rs.
+- Almacenamiento: 1.2 GB de repo; pesos en 1.177 GB (`.amaf`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato/peso | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-AmaFloat | 0,8 B | 8192 (megakernel) | `.amaf` (BF16 sin perdida) | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-0.8B (base) | 0,8 B | no disponible | safetensors (BF16) | Apache-2.0 | Hugging Face |
-| Modelos comparables de 0,8 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-0.8B-AmaFloat | 0.8B | no disponible | `.amaf` 1.177 GB (BF16 bit-exacto) | Apache 2.0 | Hugging Face (119 descargas) |
+| Qwen3.5-0.8B (base) | 0.8B | no disponible | `.safetensors` 1.747 GB BF16 | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen3-0.6B | 0.6B | 32,768 tok (segun familia Qwen3) | safetensors, GGUF | Apache 2.0 | Hugging Face |
 
-La comparativa directa mas relevante es con el modelo base: mismos pesos, mismo comportamiento, pero 1,747 GB frente a 1,177 GB en disco y 2031 MiB frente a 1519 MiB de VRAM en arranque. No se dispone de datos de benchmarks de otros modelos de 0,8 B en la informacion proporcionada.
+La comparativa con alternativas cuantizadas (GGUF Q4, AWQ, GPTQ) no esta disponible en la informacion proporcionada. La diferencia clave frente al modelo base es el tamano (67.4%) y la VRAM (-512 MiB) manteniendo bit-exactitud, a costa de requerir la libreria `amafloat` y un motor compatible.
 
 ## Limitaciones y advertencias
 
-- El megakernel standalone es de secuencia unica, batch 1, con `head_dim == 256` y contexto maximo de 8192 tokens.
-- `transformers` y vLLM no pueden leer `.amaf`; hay que usar el runtime AmaFloat o mistral.rs con `--isq amaf`.
-- La integracion `--isq amaf` vive en el workspace `mistralrs-amafloat`, no en el mistral.rs upstream.
-- En logits casi empatados, continuaciones greedy largas pueden divergir de `UnquantLinear`/cuBLAS solo por el orden de suma FMA entre kernels; los pesos individuales no cambian.
-- El prefill es mas lento que BF16 puro (+18,4 a +18,8 ms) por el desempaquetado temporal a BF16 para cuBLAS cuando `M > 1`.
-- Idioma documentado: solo ingles; el rendimiento multilingue depende del modelo base y no esta documentado aqui.
-- Riesgo de alucinacion y sesgos: heredados del modelo base Qwen3.5-0.8B; no se documentan en la informacion proporcionada.
-- Licencia Apache-2.0 permite uso comercial, pero los pesos se heredan del modelo base y estan sujetos a su licencia.
-- Repositorio con 0 descargas y 0 likes; sin validacion independiente de la comunidad en el momento de la consulta.
-- Requiere compilar con Rust y CUDA toolkit; no es plug-and-play con el ecosistema Python habitual.
+- El formato `.amaf` es propietario y requiere la libreria `amafloat` (Rust, CUDA sm_86+); no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- El prefill es temporalmente mas lento (+18.77 ms en 64 tok, +18.41 ms en 256 tok) porque `M > 1` descomprime a BF16 para cuBLAS; solo el decode se acelera.
+- El repositorio no incluye el `.safetensors` original; es necesario reconstruirlo con la herramienta del autor para usar otros motores.
+- Solo soporta ingles segun la model card; no se detallan capacidades multilingues.
+- No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K) ni evaluaciones de sesgo o alucinacion.
+- Licencia Apache 2.0 permite uso comercial, pero el formato y la libreria `amafloat` tienen su propia licencia (no especificada en la informacion disponible).
+- Requiere GPU NVIDIA con CUDA sm_86 o superior; no hay soporte CPU ni ROCm documentado.
+- El modelo base Qwen3.5-0.8B tiene 0.8B parametros, por lo que su capacidad de razonamiento y conocimiento factual es limitada en comparacion con modelos mayores.
+- Los datos de rendimiento provienen de una unica GPU (RTX 3050 Laptop 4 GB, 40 W) y pueden no generalizarse a otros hardware.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AmaLS367/Qwen3.5-0.8B-AmaFloat
-- Codigo, runtime y benchmarks: https://github.com/AmaLS367/AmaFloat
+- Hugging Face: https://huggingface.co/AmaLS367/Qwen3.5-0.8B-AmaFloat
+- Repositorio GitHub: https://github.com/AmaLS367/AmaFloat
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

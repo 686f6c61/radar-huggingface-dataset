@@ -2,85 +2,84 @@
 
 ## Resumen
 
-`EnochSignus/abr-birefnet-webgpu` es un repositorio publicado en Hugging Face por el usuario EnochSignus bajo licencia MIT. Por el nombre del identificador, el contenido parece estar relacionado con BiRefNet (un modelo de segmentación de imágenes de alta resolución basado en transformers, originalmente desarrollado por el grupo de investigación de Zheng Peng y colaboradores) y con WebGPU, la API web moderna de acceso a GPU. La combinación sugiere una adaptación o exportación del modelo BiRefNet para su ejecución en entornos web mediante WebGPU, probablemente orientada a tareas de eliminación de fondo o segmentación de primer plano en el navegador.
+BiRefNet es un modelo de segmentación de imágenes de alta resolución especializado en la extracción de primer plano (dichotomous image segmentation, DIS), es decir, separar un objeto o sujeto del fondo con bordes finos y alta fidelidad. Este repositorio concreto, `EnochSignus/abr-birefnet-webgpu`, no es un modelo entrenado desde cero, sino una conversión y parcheado del BiRefNet completo (variante Swin-L con anchura de embedding 192) para que pueda ejecutarse en navegador mediante ONNX Runtime Web sobre el backend WebGPU, dentro del proyecto ABR (Auto BG Remover).
 
-Sin embargo, la información disponible es extremadamente limitada: la model card únicamente contiene la declaración de licencia MIT, sin descripción técnica, sin especificaciones de arquitectura, sin datos de entrenamiento ni resultados de benchmarks. El repositorio no registra descargas ni interacciones, y no se ha publicado pipeline, idiomas ni formato de pesos en los metadatos de Hugging Face. Se trata, por tanto, de un artefacto de publicación reciente o de escasa difusión, y cualquier evaluación técnica debe tomarse con cautela.
+El autor parte de los pesos oficiales de `onnx-community/BiRefNet-ONNX` (revisión `534d3c82d3bb8b2f0867db6dfbc3a525b8e42f67`) y no modifica ni los pesos ni la aritmética del modelo. Lo único que cambia es la topología de tres tipos de nodos (Concat, Split y GatherND) para que cada nodo respete el límite de 8 storage buffers impuesto por WebGPU. La verificación reportada indica una diferencia absoluta máxima de 0.0 frente al fichero origen ejecutado en CPU con optimizaciones desactivadas.
 
-Esta ficha se redacta a partir exclusivamente de los metadatos disponibles y del conocimiento general sobre BiRefNet y WebGPU, indicando explícitamente cuando un dato no está confirmado por la información proporcionada. No se debe asumir que el modelo reproduce fielmente las capacidades del BiRefNet original sin verificación empírica.
+La relevancia de este artefacto es de despliegue, no de investigación: permite llevar un modelo de segmentación de gama alta a entornos sin servidor GPU, como aplicaciones web que eliminan fondos en el cliente. El repositorio ocupa 0.5 GB, usa la librería transformers.js y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, posiblemente BiRefNet adaptado a WebGPU; sin confirmar) |
+| Arquitectura | BiRefNet (basada en Swin Transformer-L, anchura de embedding 192) para segmentación de imagen |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, sin contexto de texto) |
+| Tipos de cuantizacion | el fichero incluido es `model_fp16.onnx` (FP16); no se documentan otras variantes en este repo |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX (`model_fp16.onnx`), orientado a ONNX Runtime Web / WebGPU |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura en la model card publicada. El nombre del repositorio sugiere una relación con BiRefNet, una familia de modelos de segmentación de imagen de alta resolución que combina un backbone transformer con módulos de agregación multi-escala y decodificación de bordes, y con WebGPU, lo que implicaría una conversión de los pesos a un formato ejecutable en navegador (posiblemente ONNX, WebGPU shaders o tensores compatibles con bibliotecas como Transformers.js o TVM WebGPU).
+BiRefNet es una red de segmentación de imágenes construida sobre un backbone Swin Transformer (en esta variante, Swin-L con anchura de embedding 192). Su diseño original combina módulos de extracción de características multiescala con mecanismos de supervisión intermedia orientados a preservar bordes finos, lo que la hace adecuada para tareas de segmentación dicotómica (sujeto frente a fondo) y de alta resolución. El modelo base es obra de ZhengPeng (repositorio `ZhengPeng7/BiRefNet`), con copyright de 2024.
 
-No se han publicado datos sobre el conjunto de entrenamiento, el número de tokens o imágenes procesadas, ni sobre técnicas de ajuste fino (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas específicas de esta versión respecto al modelo original. Cualquier afirmación sobre la arquitectura concreta de este repositorio debe considerarse especulativa hasta que el autor publique documentación adicional.
+Este repositorio no aporta información sobre el entrenamiento: no se detallan tokens, composición del dataset ni si hubo RLHF o DPO (no aplica a un modelo de visión). La contribución técnica del autor es exclusivamente de compatibilidad con WebGPU: cada Concat con más de 6 entradas se reescribe como un árbol de Concat, cada Split con más de 6 salidas se sustituye por un Slice por salida, y cada GatherND con batch size 1 se transforma en Reshape más Gather con índices int32. El objetivo es que ningún nodo supere el límite de 8 storage buffers de WebGPU. La verificación M-01 confirma equivalencia numérica exacta (diferencia máxima 0.0) frente al fichero origen en CPU.
 
 ## Capacidades
 
-- Segmentación de imágenes y eliminación de fondo: por la referencia a BiRefNet, se espera capacidad de generar máscaras de primer plano de alta calidad, aunque no está confirmado en la model card.
-- Ejecución en navegador mediante WebGPU: el sufijo "webgpu" sugiere que el modelo está preparado para inferencia en el cliente, sin necesidad de servidor.
-- Procesamiento de imágenes de alta resolución: característica habitual de BiRefNet, no verificada en esta publicación.
-- Generación de texto, razonamiento, código o matemáticas: no disponible; no se indica que el modelo tenga capacidades de lenguaje.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible más allá de la posible visión para segmentación.
+- Segmentación de imágenes: genera máscaras de primer plano (sujeto frente a fondo) con preservación de bordes finos.
+- Extracción de sujeto de alta fidelidad, orientada a tareas de eliminación de fondo.
+- Ejecución en navegador mediante ONNX Runtime Web sobre WebGPU (transformers.js).
+- Inferencia en cliente sin necesidad de servidor GPU.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No tiene capacidades multilingües, de texto, audio ni vídeo.
+- No dispone de modo thinking ni de generación de texto.
 
 ## Casos de uso
 
-- Eliminación de fondo en aplicaciones web: el modelo podría integrarse en un editor de imágenes basado en navegador para recortar sujetos y generar máscaras alfa sin enviar datos a un servidor, aprovechando WebGPU para la inferencia local.
-- Herramientas de diseño gráfico en el cliente: utilidades como generadores de avatares o composiciones fotográficas podrían usar el modelo para separar primer plano y fondo en tiempo real dentro de una aplicación web.
-- Procesamiento de imágenes en entornos con privacidad estricta: al ejecutarse en el navegador, los datos del usuario no abandonan el dispositivo, lo que resulta adecuado para aplicaciones sanitarias o financieras que manejan imágenes sensibles.
-- Previsualización de segmentación en plataformas de comercio electrónico: los vendedores podrían recortar productos automáticamente desde el navegador antes de subirlos a la plataforma, reduciendo la carga del servidor.
-- Filtros y efectos en videoconferencias web: sustitución o desenfoque de fondo en tiempo real mediante WebGPU, sin instalar software adicional.
-- Investigación y docencia sobre modelos de visión en el navegador: el repositorio puede servir como ejemplo de despliegue de un modelo de segmentación con WebGPU para experimentos reproducibles en entornos educativos.
+- Eliminación de fondo en aplicaciones web: el modelo se ejecuta en el navegador del usuario vía WebGPU, de modo que la imagen no se envía a un servidor y se reducen requisitos de infraestructura.
+- Herramientas de edición fotográfica en cliente: integración en editores web que necesitan recortar sujetos con bordes precisos (pelo, ropa, objetos finos) sin subir imágenes a la nube.
+- Generación de máscaras para composición gráfica: producción de alfa para montajes, catálogos o creatividades publicitarias directamente en el navegador.
+- Preprocesado en pipelines de visión: uso como paso de segmentación previo a otras tareas (reconocimiento, recorte, aumentación) en entornos sin backend GPU.
+- Aplicaciones de privacidad: procesamiento de imágenes sensibles (documentos, retratos) sin salir del dispositivo del usuario.
+- Prototipado rápido y demos: al ser un ONNX compatible con transformers.js, permite desplegar demos de segmentación en páginas estáticas sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la verificación de equivalencia numérica (M-01): diferencia absoluta máxima de 0.0 entre el fichero parcheado y el origen ejecutados en CPU con optimizaciones desactivadas, con 15 entradas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de una posible ejecución en WebGPU, la memoria dependería de la implementación y del tamaño del modelo, que no se especifica.
-- GPU recomendadas: no disponible. Para WebGPU se requeriría un navegador compatible (Chrome, Edge o similares) con soporte de GPU; no se detallan modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada; si el modelo es una adaptación de BiRefNet, podría requerir varios GB de VRAM, pero no hay datos.
-- Opciones de despliegue: presumiblemente navegador con WebGPU; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 0.5 GB y el fichero es FP16, por lo que el peso en memoria es del orden de cientos de MB, aunque el consumo real depende del tamaño de entrada y del backend.
+- GPU recomendadas: cualquier GPU con soporte WebGPU en navegador (no se especifican modelos concretos en la información disponible).
+- Cabe en GPU de consumo: sí, siempre que el navegador exponga WebGPU; no se detallan modelos concretos.
+- Opciones de despliegue: ONNX Runtime Web sobre WebGPU (transformers.js); también puede ejecutarse en backend CPU de ONNX Runtime, según la verificación reportada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / resolución | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EnochSignus/abr-birefnet-webgpu | no disponible | no disponible | no disponible | MIT | Hugging Face (0 descargas) |
-| BiRefNet (original) | no disponible en esta ficha | alta resolución (según literatura) | benchmarks publicados por sus autores | MIT (según repositorio original) | Hugging Face y GitHub |
-| U2-Net | no disponible en esta ficha | resolución moderada | benchmarks publicados | Apache 2.0 | GitHub y Hugging Face |
-| MODNet | no disponible en esta ficha | resolución moderada | benchmarks publicados | Apache 2.0 | GitHub |
+| abr-birefnet-webgpu (este) | BiRefNet Swin-L, ONNX para WebGPU | no disponible | no aplica | MIT | Hugging Face, transformers.js |
+| onnx-community/BiRefNet-ONNX | BiRefNet ONNX (origen) | no disponible | no aplica | no disponible en la información | Hugging Face |
+| ZhengPeng7/BiRefNet (original) | BiRefNet en PyTorch | no disponible | no aplica | MIT | GitHub |
 
-La comparación se basa en el conocimiento general de la familia de modelos de segmentación; no se dispone de datos verificados sobre el rendimiento de esta publicación concreta frente a las alternativas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información técnica ausente: la model card no describe arquitectura, entrenamiento, pesos ni uso previsto, lo que impide validar su comportamiento.
-- Posible confusión con el modelo original: el nombre sugiere una adaptación de BiRefNet, pero no hay confirmación de que los pesos sean equivalentes o hayan sido modificados.
-- Riesgo de alucinación o artefactos: en modelos de segmentación, pueden aparecer máscaras incorrectas en imágenes con fondos complejos, oclusiones o sujetos poco definidos; no se ha documentado nada al respecto.
-- Sesgos: no se han publicado evaluaciones de sesgo; los modelos de visión pueden heredar sesgos de sus datos de entrenamiento (por ejemplo, en la representación de personas).
-- Limitaciones de idioma: no aplica directamente a un modelo de visión, pero no se especifica el soporte de texto o metadatos multilingües.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificación, pero el autor no ofrece garantías; conviene verificar la procedencia de los pesos originales si se derivan de BiRefNet.
-- Caveat para producción: al no haber benchmarks ni documentación, no se recomienda su uso en producción sin una evaluación empírica previa y sin confirmar la integridad de los pesos.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling; cualquier uso en esos términos sería incorrecto.
+- El parcheo está orientado exclusivamente a WebGPU; en otros backends el comportamiento puede diferir.
+- La verificación de equivalencia se realizó en CPU con optimizaciones desactivadas; no se documenta validación en WebGPU real más allá de la compatibilidad estructural.
+- No se detallan sesgos del modelo base ni tasas de error en segmentación; se desconoce su comportamiento en dominios alejados del entrenamiento original.
+- Licencia MIT, que permite uso comercial, pero se recomienda revisar la licencia del modelo base y del repositorio original (`ZhengPeng7/BiRefNet`).
+- El repositorio tiene muy poca tracción (18 descargas, 1 like) y fue creado recientemente; no hay garantías de mantenimiento.
+- El tamaño de entrada y la resolución soportada no se documentan en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/EnochSignus/abr-birefnet-webgpu
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/EnochSignus/abr-birefnet-webgpu
+- Modelo base en Hugging Face: https://huggingface.co/onnx-community/BiRefNet-ONNX
+- Repositorio original de BiRefNet: https://github.com/ZhengPeng7/BiRefNet

@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Qwen3-1.7B dictation polish es un ajuste fino del modelo Qwen3-1.7B de Alibaba Qwen, desarrollado por el usuario independiente liangyue36, cuyo objetivo es transformar transcripciones brutas de reconocimiento automatico del habla en texto escrito limpio. El modelo elimina muletillas y repeticiones, resuelve autocorrecciones a mitad de frase (por ejemplo, "siete, no, siete y media" pasa a "7:30"), anade puntuacion y conserva terminos en ingles y cifras en dictados mixtos chino-ingles. Se distribuye unicamente en formato GGUF cuantizado Q6_K y esta pensado para ejecutarse en local con llama.cpp.
+Qwen3-1.7B dictation polish es un modelo derivado de Qwen/Qwen3-1.7B, ajustado por el desarrollador independiente liangyue36 para una tarea muy concreta: convertir transcripciones crudas de reconocimiento de voz en texto escrito limpio. Elimina muletillas, repeticiones y correcciones a mitad de frase, resuelve autocorrecciones, anade puntuacion y preserva terminos en ingles y cifras en dictado mixto chino-ingles. Forma parte del stack de Utter y voxt-polish, herramientas de dictado que el mismo autor mantiene.
 
-El modelo parte de la arquitectura transformer densa de Qwen3-1.7B y se ha especializado mediante un LoRA de SFT (v2.1) seguido de un DPO on-policy estilo RPO, con el modo de razonamiento desactivado. Es la variante de mayor precision de la familia de herramientas Utter / voxt-polish, orientada a dictado en tiempo real sobre Apple silicon, con latencias de aproximadamente 0,5-0,7 segundos por frase en un M1 Pro.
+El modelo se distribuye unicamente en formato GGUF Q6_K (1352,08 MiB) para llama.cpp, con un prompt de sistema fijo que debe enviarse tal cual y decodificacion codiciosa (temperature=0, thinking desactivado). Sobre el modelo base se aplico un LoRA de SFT (r=32, alpha=64) y despues un DPO estilo RPO con LoRA (r=16, alpha=32), aunque el propio autor documenta que el DPO no cambio de forma medible las salidas.
 
-Su relevancia actual radica en que aborda un problema practico y poco cubierto por los modelos generalistas: la normalizacion de texto post-ASR con preservacion estricta de entidades, cifras y terminos tecnicos, incluyendo soporte para un bloque de glosario opcional que el modelo aplica sin filtrar las etiquetas en la salida.
+Su relevancia es practica: demuestra que un modelo de 1.700 millones de parametros, cuantizado a Q6_K, puede ejecutarse en Apple Silicon (M1 Pro) con latencias de aproximadamente 0,7 s por frase y una calidad de limpieza cercana a Claude Sonnet en una evaluacion ciega con doble juez (9,45 frente a 9,84 sobre 10), a una fraccion del coste. La licencia es Apache-2.0, igual que el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-1.7B) con adaptadores LoRA fusionados |
-| Parametros totales | 1,7 mil millones (modelo base) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q6_K (unico archivo publicado, 1352,08 MiB) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B), ajuste fino con LoRA + DPO |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-1.7B) |
+| Tipos de cuantizacion | Q6_K (unico archivo publicado) |
 | Idiomas soportados | chino (zh) e ingles (en), incluido dictado mixto |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (Q6_K); el modelo base esta en safetensors |
+| Formato de pesos | GGUF (qwen3-1.7b-lora-v2_1-dpo-q6_k.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen3-1.7B. El ajuste se realizo en tres fases. Primero, un SFT con LoRA de rango 32 y alpha 64 aplicado a todas las proyecciones de atencion y MLP, durante 2 epocas con tasa de aprendizaje 1e-4 y perdida solo sobre el turno del asistente, usando 1.367 pares de dictado chino/ingles limpios (dictados personales anonimizados mas anclas sinteticas auditadas que cubren autocorrecciones, dictado mixto, parrafos largos y sustitucion de terminos por glosario; similitud maxima con los conjuntos de evaluacion de 0,4645). El modo de razonamiento se mantuvo desactivado durante todo el entrenamiento y la inferencia.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de 1.700 millones de parametros, y se especializa mediante dos etapas de ajuste. La primera es un SFT con LoRA de rango 32 y alpha 64 aplicado a todas las proyecciones de atencion y MLP, durante 2 epocas con lr=1e-4 y perdida solo sobre el turno del asistente, sobre 1.367 pares de dictado chino/ingles limpios. De ellos, 368 son dictados reales del autor (privados, con 4 filas censuradas manualmente) y el resto son anclas sinteticas auditadas que cubren autocorrecciones a mitad de frase, dictado mixto con ingles, parrafos largos y sustitucion de terminos mediante un bloque glossary. La similitud maxima de los datos sinteticos con los conjuntos de evaluacion es 0,4645.
 
-Posteriormente se aplico un DPO estilo RPO con LoRA de rango 16 y alpha 32, beta 0,1, tasa de aprendizaje 5e-6 y un ancla NLL normalizada por longitud con peso 0,2, durante 2 epocas sobre 76 pares de preferencia de variable unica y longitud equilibrada (diferencia media de -0,04 caracteres), minados mediante muestreo on-policy cuatriplicado del modelo SFT. La recompensa de accuracy paso de 0,5263 a 0,7763 y el margen medio quedo en +0,1501. Finalmente, el modelo se fusiono a bf16 y se cuantizo a Q6_K con `llama-quantize`. Los datos de entrenamiento no se han publicado.
+La segunda etapa es un DPO estilo RPO con LoRA (r=16, alpha=32, beta=0,1, lr=5e-6, ancla NLL normalizada por longitud con peso 0,2) sobre 76 pares de preferencia de variable unica y longitud equilibrada, muestreados on-policy 4 veces desde el SFT v2.1. El reward accuracy subio de 0,5263 a 0,7763, pero el autor reconoce que el DPO no altero las salidas de forma medible: las salidas greedy coinciden con el SFT v2.1 en 30/30 items OOD, 61/62 items de compuerta y 36/40 items de holdout. La mejora frente a la version v1 procede de los datos de SFT, no del DPO. La cuantizacion se realizo fusionando el adaptador en bf16 y aplicando llama-quantize a Q6_K.
 
 ## Capacidades
 
-- Normalizacion de texto post-ASR: eliminacion de muletillas, repeticiones y contenido previo a una autocorreccion.
-- Resolucion de autocorrecciones a mitad de frase ("siete, no, siete y media" a "7:30").
-- Anadido de puntuacion y conversion a registro escrito.
-- Preservacion de terminos en ingles y cifras en dictados mixtos chino-ingles.
-- Aplicacion de un bloque `<glossary>` opcional al inicio del mensaje de usuario para corregir nombres propios y terminos, sin filtrar las etiquetas en la salida.
-- Modo de no respuesta: el modelo no contesta preguntas ni explica, solo devuelve el texto pulido.
-- No soporta tool calling ni function calling segun la informacion disponible.
-- No se documentan capacidades de agente, vision ni audio (procesa texto, no audio).
+- Normalizacion de dictado: elimina muletillas, repeticiones y el contenido previo a una autocorreccion, conservando solo la version corregida.
+- Resolucion de autocorrecciones numericas y temporales, por ejemplo convertir una correccion a mitad de frase en una hora o cifra unica.
+- Puntuacion automatica del texto transcrito.
+- Preservacion de terminos en ingles y cifras en dictado mixto chino-ingles.
+- Soporte de un bloque glossary opcional al inicio del mensaje de usuario para corregir nombres propios y terminos tecnicos, sin filtrar las etiquetas en la salida.
+- Modo de generacion sin razonamiento explicito (thinking desactivado), con decodificacion codiciosa recomendada.
+- No responde preguntas ni explica: solo devuelve el texto pulido, segun el prompt de sistema disenado.
+- Capacidades multilingues limitadas a chino e ingles.
+- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Dictado personal en tiempo real: integrado en la herramienta Utter sobre Apple silicon, convierte la salida de un motor ASR en texto limpio con latencia de 0,5-0,7 s por frase en un M1 Pro, adecuado para escritura por voz continua.
-- Documentacion clinica o legal dictada: el modelo preserva entidades y cifras (98,3 % de preservacion de entidades en la prueba holdout40) y rinde bien en el dominio legal de oficina (9,65/10 en la evaluacion ciega), lo que lo hace apto para borradores que luego revisa un profesional.
-- Transcripcion de reuniones mixtas chino-ingles: mantiene los terminos tecnicos en ingles dentro de frases en chino, util en equipos de ingenieria bilingues.
-- Post-procesado de subtitulos y notas de voz: convierte transcripciones con muletillas en parrafos legibles con puntuacion, para su publicacion o archivado.
-- Normalizacion de cifras y unidades en dictados financieros o de obra: resuelve expresiones habladas de cantidades y descuentos (por ejemplo, "ocho cinco por ciento") en notacion escrita, con la salvedad conocida de los errores de tanto por mil a porcentaje.
-- Correccion de nombres propios mediante glosario: en entornos con jerga o nombres de producto especificos, se inyecta un bloque `<glossary>` para que el modelo sustituya las transcripciones erroneas por los terminos correctos sin mostrar las etiquetas.
-- Despliegue local con privacidad: al ejecutarse con llama.cpp en hardware propio y no retener datos, encaja en flujos donde el audio y el texto no pueden salir del dispositivo.
+- Dictado personal en escritorio: integrado en Utter o voxt-polish sobre llama.cpp, convierte la salida de un motor de speech-to-text en texto listo para pegar en un editor, con latencia de unos 0,7 s por frase en un M1 Pro.
+- Transcripcion de reuniones en chino con terminologia tecnica en ingles: el bloque glossary permite fijar nombres de producto, siglas o APIs para que se escriban de forma consistente en el acta.
+- Notas de voz a documentacion: el modelo elimina repeticiones y corrige cifras y horas, lo que reduce la edicion manual antes de publicar notas o minutas.
+- Atencion al cliente con dictado: agentes que redactan respuestas dictadas por voz pueden pasar el transcriptor por este modelo para obtener un texto profesional antes de enviarlo.
+- Subtitulado y postproduccion: limpieza de transcripciones automaticas de video o podcast en chino/ingles antes de generar subtitulos, manteniendo cifras y terminos tecnicos.
+- Entornos con requisitos de privacidad: al ejecutarse localmente en llama.cpp y no requerir API externa, es adecuado para dictado con datos sensibles; el autor publica una prueba de privacidad con 0/20 alertas en prompts senuelo y 0/60 fugas de PII o texto de entrenamiento.
+- Prototipado de pipelines de voz a texto: servir el GGUF con llama-server en el puerto 8090 y consumirlo mediante la API compatible con OpenAI para integrarlo en aplicaciones existentes.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | 1.7B LoRA v1 Q6_K | 1.7B LoRA v2.1+DPO Q6_K | Claude Sonnet |
+| Benchmark | LoRA v1 Q6_K | LoRA v2.1+DPO Q6_K | Claude Sonnet |
 |---|---:|---:|---:|
-| holdout40 paridad Q6_K vs bf16 (coincidencia exacta) | 0,9669 (14/40) | 0,9804 (17/40) | — |
-| holdout40 preservacion de entidades P0 (59 entidades) | 57/59 (96,6 %) | 58/59 (98,3 %) | — |
-| gates2 autocorreccion estricta / no respuesta / glosario exacto | 9/10 · 10/10 · 10/12 | 9/10 · 10/10 · 11/12 | — |
-| ood30 puertas duras / latencia mediana (M1 Pro) | 30/30 · 765,0 ms | 30/30 · 712,9 ms | — |
-| Evaluacion ciega anonimizada con doble juez (30 items OOD, Gemini + Codex, sobre 10) | 9,26 (mediana 9,50; 23 defectos) | 9,45 (mediana 9,70; 15 defectos) | 9,84 (mediana 10,00; 8 defectos) |
-| Comparacion ciega directa frente a v1 (60 juicios, 83,3 % de acuerdo top-1) | referencia | 22W – 27T – 11L | — |
+| holdout40, paridad Q6_K vs bf16 (coincidencia exacta) | 0,9669 (14/40) | 0,9804 (17/40) | — |
+| holdout40, preservacion de entidades P0 (59 entidades) | 57/59 (96,6 %) | 58/59 (98,3 %) | — |
+| gates2, autocorreccion estricta / sin respuesta / glossary exacto | 9/10 · 10/10 · 10/12 | 9/10 · 10/10 · 11/12 | — |
+| ood30, compuertas duras / latencia mediana (M1 Pro) | 30/30 · 765,0 ms | 30/30 · 712,9 ms | — |
+| Evaluacion ciega anonimizada con doble juez (30 items OOD, sobre 10) | 9,26 (mediana 9,50, 23 defectos) | 9,45 (mediana 9,70, 15 defectos) | 9,84 (mediana 10,00, 8 defectos) |
+| Comparacion ciega cara a cara vs v1 (60 juicios, 83,3 % acuerdo top-1) | linea base | 22W – 27T – 11L | — |
 
-Puntuaciones ciegas por dimension (sobre 5, agregadas de ambos jueces): fidelidad 4,87 (v1 4,90; Sonnet 4,85), limpieza 4,70 (v1 4,45), terminos y numeros 4,83 (v1 4,82), legibilidad 4,25 (v1 3,98). Por dominio: english_mix 10,00/10 (empatado con Sonnet), legal_office 9,65/10 (por delante de Sonnet 9,61), humanities 9,73/10.
+Puntuaciones ciegas por dimension (sobre 5, combinadas de ambos jueces): fidelidad 4,87 (v1 4,90; Sonnet 4,85), limpieza 4,70 (v1 4,45), terminos y numeros 4,83 (v1 4,82), legibilidad 4,25 (v1 3,98). Por dominio: english_mix 10,00/10 (empatado con Sonnet), legal_office 9,65/10 (por delante de Sonnet 9,61) y humanities 9,73/10.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q6_K ocupa 1352,08 MiB, por lo que cabe en GPUs con 2 GB o mas de memoria libre; con overhead de contexto conviene disponer de 3-4 GB.
-- Cabe en GPU de consumo: cualquier GPU con 4 GB o mas (por ejemplo, GTX 1650, RTX 3050, RTX 4060) y en Apple silicon mediante Metal.
-- GPU recomendadas para mayor throughput: RTX 4090, A100 o H100, aunque el modelo es sobredimensionado para ellas y el cuello de botella sera la latencia de red o de proceso, no el computo.
-- Despliegue: llama.cpp (`llama-server`) es el soporte documentado; tambien es compatible con Ollama y otros runners GGUF. vLLM y TGI no estan documentados para este artefacto GGUF.
-- Latencia: mediana de 712,9 ms por frase en un M1 Pro con `llama.cpp` y decodificacion greedy (`temperature=0`, `--draft-max 6`). No se publican cifras de throughput en GPU.
-- Parametros de inferencia recomendados: `enable_thinking=False`, `temperature=0`, system prompt exacto de `system_prompt.txt`.
+- VRAM estimada: el archivo Q6_K ocupa 1352,08 MiB, por lo que la inferencia cabe en torno a 2 GB de memoria incluyendo contexto y overhead.
+- Cabe en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM (por ejemplo RTX 3050, RTX 4060, RTX 4090) y en Apple Silicon con memoria unificada; el autor reporta funcionamiento en un M1 Pro.
+- GPU de datacenter: A100, H100 y similares no son necesarias para este tamano; se pueden usar para servir muchas peticiones concurrentes.
+- Despliegue: llama.cpp (llama-server con `-hf liangyue36/qwen3-1.7b-dictation-polish-GGUF --port 8090`), y por extension Ollama u otros frontends compatibles con GGUF; vLLM y TGI no estan documentados para este artefacto.
+- Latencia: mediana de 712,9 ms por frase en un M1 Pro con decodificacion greedy y `--draft-max 6` en el binario voxt_polish_cpp; el autor estima 0,5-0,7 s por frase.
+- Throughput concurrente: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-1.7B dictation polish (este) | 1,7 B | no disponible | Normalizacion de dictado post-ASR, chino/ingles | Apache-2.0 | GGUF en Hugging Face |
-| Qwen3-1.7B (base) | 1,7 B | no disponible en la informacion | Modelo generalista de texto y razonamiento | Apache-2.0 | safetensors y GGUF |
-| Claude Sonnet (referencia cerrada) | no disponible | no disponible | Modelo generalista de alta calidad | propietaria | API |
-| Modelos de correccion gramatical tipo GECToR/T5-small | 0,06-0,2 B | no disponible | Correccion gramatical, sin normalizacion de dictado | variable | variable |
+| qwen3-1.7b-dictation-polish (este) | 1,7 B | no disponible | Limpieza de dictado zh/en, GGUF Q6_K | Apache-2.0 | Hugging Face, llama.cpp |
+| Qwen/Qwen3-1.7B (base) | 1,7 B | no disponible | Modelo generalista multilingue | Apache-2.0 | Hugging Face |
+| LoRA v1 del mismo autor | 1,7 B | no disponible | Version anterior de limpieza de dictado | Apache-2.0 | Hugging Face (referenciado en la model card) |
+| Claude Sonnet (referencia cerrada) | no disponible | no disponible | Modelo generalista propietario usado como juez y referencia | Propietaria | API de Anthropic |
 
-La comparacion con Claude Sonnet es la unica disponible en la model card: el modelo ajustado queda a 0,39 puntos en la evaluacion ciega global (9,45 frente a 9,84 sobre 10) y empata en el dominio de dictado mixto ingles. No se dispone de comparaciones con otros modelos especializados en normalizacion de dictado.
+La comparacion con Claude Sonnet solo es valida en el dominio de limpieza de dictado evaluado por el autor, donde la diferencia es de 9,45 frente a 9,84 sobre 10. No se dispone de comparaciones con otros modelos especializados en normalizacion de dictado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Desliz ocasional de tanto por mil a porcentaje: "千分之十" puede convertirse en "10 %" cuando deberia ser "1 %".
-- Abreviaturas de ingenieria en ingles puro como "p99" pueden expandirse ocasionalmente a "99th percentile".
-- Omision ocasional del punto final chino en enunciados cortos (3 de 30 items OOD).
-- Transcripciones de mas de 300 caracteres deben dividirse en pausas antes de procesarlas.
-- Solo cubre chino e ingles; no hay soporte documentado para castellano ni otros idiomas.
-- No es un modelo conversacional: esta entrenado para no responder preguntas ni explicar, por lo que usarlo como chatbot dara resultados deficientes.
-- Riesgo de alucinacion en terminos no cubiertos por el glosario, aunque la prueba de privacidad no detecto fugas (0/20 senuelos, 0/60 fugas de PII o texto de entrenamiento).
-- Los datos de entrenamiento no se publican, lo que limita la auditoria independiente del sesgo y la composicion del dataset.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo base Qwen3-1.7B tiene su propia licencia Apache-2.0 que debe respetarse.
-- El rendimiento medido se limita a un M1 Pro con llama.cpp; no hay datos de latencia en GPU ni de comportamiento con contextos largos.
+- Desliz ocasional de tanto por mil a porcentaje: `千分之十` puede convertirse en `10 %` cuando deberia ser `1 %`.
+- Abreviaturas de ingenieria en ingles puro como `p99` pueden expandirse ocasionalmente a `99th percentile`.
+- Omision ocasional del punto final chino en enunciados cortos (3/30 items OOD).
+- Transcriptos de mas de 300 caracteres deben dividirse en pausas antes de procesarse.
+- El modelo esta disenado exclusivamente para limpiar dictado: no responde preguntas, no explica y no debe usarse como asistente general sin cambiar el prompt de sistema.
+- Idiomas limitados a chino e ingles; el rendimiento en otros idiomas no esta documentado.
+- El DPO no produjo mejoras medibles segun el propio autor; la calidad depende del SFT v2.1.
+- Solo se publica cuantizacion Q6_K; no hay versiones bf16, Q4 o Q8 en el repositorio.
+- Aunque el autor reporta una prueba de privacidad sin fugas (0/20 y 0/60), se trata de una evaluacion interna no auditada de forma independiente.
+- Uso comercial permitido por Apache-2.0, con las obligaciones habituales de atribucion y aviso de licencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/liangyue36/qwen3-1.7b-dictation-polish-GGUF
+- Modelo en Hugging Face: https://huggingface.co/liangyue36/qwen3-1.7b-dictation-polish-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Dataset sintetico y evaluaciones: https://huggingface.co/datasets/liangyue36/dictation-polish-synthetic
 - Repositorio Utter: https://github.com/cassieliang6709/utter
 - Repositorio voxt-polish: https://github.com/cassieliang6709/voxt-polish
-- llama.cpp: https://github.com/ggml-org/llama.cpp

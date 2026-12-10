@@ -2,61 +2,58 @@
 
 ## Resumen
 
-El repositorio `dualstate-ai/qwen3.5-0.8b-ssm-state-tracking-phase1-lora` contiene un adaptador LoRA de investigación (PEFT) sobre el modelo base `Qwen/Qwen3.5-0.8B`, un transformer híbrido de 752.392.512 parámetros que combina 18 capas de atención lineal Gated DeltaNet con 6 capas de atención completa (proporción 3:1). Lo publica el proyecto DualState Hub como artefacto reproducible de la fase 1 de su estudio sobre compresión de estado en modelos de espacio de estados (SSM) frente a atención lineal híbrida.
+El repositorio `dualstate-ai/qwen3.5-0.8b-ssm-state-tracking-phase1-lora` contiene un adaptador LoRA de PEFT entrenado sobre el modelo base `Qwen/Qwen3.5-0.8B`, una arquitectura hibrida que combina 18 capas de atencion lineal Gated DeltaNet con 6 capas de atencion completa (proporcion 3:1). Lo desarrolla el equipo DualState AI en el marco de su investigacion DualState Hub sobre compresion de estado en modelos de espacio de estados (SSM) frente a atencion lineal hibrida. No es un modelo de proposito general: es un artefacto de investigacion reproducible orientado a medir el seguimiento de estado verbatim y el bypass de la cache KV.
 
-El adaptador principal ("State-Aware Hybrid LoRA") entrena 5.514.240 parámetros (0,728 % del backbone) en las 24 capas, y se acompaña de un adaptador de referencia ("Attention-Only LoRA", 1.081.344 parámetros, 0,143 %) que solo toca las 6 capas de atención completa. El objetivo es medir si adaptar las capas recurrentes mejora el seguimiento de estado verbatim (pares `SET KEY = VAL`) frente a adaptar únicamente las capas con caché KV.
+El problema que aborda es acotado y experimental: comprobar si adaptar las capas de atencion lineal (que mantienen un estado recurrente de tamano fijo) aporta ventaja sobre adaptar solo las capas de atencion completa (que mantienen una cache KV de crecimiento lineal) en tareas de recuperacion de asignaciones clave-valor. La hipotesis pre-registrada se falsifico de forma honesta: la mejora fue de solo +0,83 puntos porcentuales (1 de 144 casos) a cambio de 5,1 veces mas parametros entrenables.
 
-Es relevante ahora porque cuantifica empíricamente el fenómeno del "KV-cache bypass": en arquitecturas híbridas 3:1, las capas de atención completa pueden resolver la recuperación verbatim leyendo directamente de su caché KV sin pérdida, sorteando el estado recurrente comprimido de 18,84 MiB. La hipótesis pre-registrada (H1, mejora > 3 pp) quedó falsificada: la ventaja real fue de +0,83 pp (97,50 % frente a 96,67 %) con 5,1 veces más parámetros entrenables.
+El adaptador tiene 5.514.240 parametros entrenables (0,728 % del backbone) y cubre las 24 capas del modelo base. Su relevancia es metodologica: documenta con mediciones en vivo el consumo de memoria del estado recurrente (18,84 MiB invariantes) frente a la cache KV (de 3,12 a 45,87 MiB entre 256 y 4.096 tokens), y demuestra que en retrieval verbatim la atencion completa puede leer la asignacion final directamente de su cache sin perdida, eludiendo el estado comprimido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 18 capas Gated DeltaNet (atención lineal) + 6 capas de atención completa, 3:1 |
-| Parametros totales | 752.392.512 (modelo base Qwen3.5-0.8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Parametros entrenables (adaptador) | 5.514.240 (0,728 % del backbone); adaptador baseline: 1.081.344 (0,143 %) |
-| Longitud de contexto | Hasta 4.096 tokens evaluados (entrenado con <= 512 tokens; extrapolación hasta 8x) |
-| Tipos de cuantizacion | No disponible (entrenamiento y evaluación en bfloat16) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
-| Configuracion LoRA | r = 16, lora_alpha = 32, lora_dropout = 0,05, bias = "none" |
-| Modulos objetivo (híbrido) | in_proj_qkv, in_proj_z, in_proj_a, in_proj_b, out_proj, q_proj, k_proj, v_proj, o_proj |
-| Modulos objetivo (attn-only) | q_proj, k_proj, v_proj, o_proj |
-| Libreria | peft / transformers |
+| Arquitectura | LoRA (PEFT) sobre transformer hibrido: 18 capas Gated DeltaNet (atencion lineal) + 6 capas full attention, 3:1 |
+| Parametros totales | 5.514.240 entrenables en el adaptador (0,728 % del backbone); backbone de 752.392.512 parametros |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Entrenado con <= 512 tokens; evaluado hasta 4.096 tokens (8x extrapolacion); contexto maximo del backbone no disponible |
+| Tipos de cuantizacion | no disponible (entrenamiento y evaluacion en bfloat16) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido que intercala 18 capas de Gated DeltaNet (atención lineal con estado recurrente de tamaño fijo) con 6 capas de atención completa con caché KV convencional. El estado recurrente más convolucional de las 18 capas lineales se mantiene estrictamente invariante en 18,84 MiB (18,00 MiB recurrentes en fp32 + 0,84 MiB convolucionales en bf16) desde 256 hasta 4.096 tokens, mientras que la caché KV de las 6 capas de atención completa crece linealmente de 3,12 MiB a 45,87 MiB en ese mismo rango, superando al estado recurrente total a partir de ~1.608 tokens (2,43 veces mayor a 4k).
+El adaptador se aplica sobre `Qwen/Qwen3.5-0.8B`, un modelo hibrido de 752.392.512 parametros con 18 capas Gated DeltaNet y 6 capas de atencion completa. El adaptador raiz (State-Aware Hybrid LoRA) inyecta LoRA en modulos de ambas familias: `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj` para las capas lineales, y `q_proj`, `k_proj`, `v_proj`, `o_proj` para las de atencion completa. El adaptador de control (`./adapter_attn/`) solo toca las 6 capas de atencion completa, con 1.081.344 parametros entrenables (0,143 % del backbone).
 
-El entrenamiento se realizó sobre streams sintéticos de seguimiento de variables con el formato `SET <KEY> = <4-digit>.`, con 240 ejemplos de longitud <= 512 tokens y pools de claves disjuntos entre entrenamiento y evaluación. Se usaron 60 pasos de optimizador con batch size 4, AdamW (lr = 1,5e-4, weight_decay = 0,01, grad clip 1,0) y semilla 42, sobre una AMD Radeon AI Pro R9700 (32 GiB VRAM, ROCm). No se documenta RLHF ni DPO; el adaptador es un ajuste supervisado puro para una tarea sintética de recuperación verbatim.
+La configuracion PEFT es r=16, lora_alpha=32, lora_dropout=0,05 y bias="none". El entrenamiento consistio en 60 pasos de optimizador con batch_size=4, AdamW (lr=1,5e-4, weight_decay=0,01, grad clip 1,0), semilla 42, sobre 240 ejemplos sinteticos de flujos clave-valor del tipo `SET <KEY> = <4-digit>.`, estrictamente con <= 512 tokens y con pools de claves disjuntos entre entrenamiento y evaluacion. Se ejecuto en una AMD Radeon AI Pro R9700 (32 GiB VRAM, ROCm). La innovacion tecnica destacable no es el adaptador en si, sino la instrumentacion: medicion en vivo de `past_key_values` y del estado recurrente fijo, y el diseno de una ablacion controlada con hipotesis pre-registrada y evaluacion de extrapolacion de longitud hasta 8x.
 
 ## Capacidades
 
-- Seguimiento de estado verbatim: recupera el valor final de claves tras múltiples asignaciones `SET KEY = VAL`, con exactitud del 100 % en longitudes de 256 y 512 tokens y del 91,7-95,8 % hasta 4.096 tokens.
-- Extrapolación de longitud: mantiene rendimiento fuera de distribución hasta 8 veces la longitud de entrenamiento (evaluado a 1.024, 2.048 y 4.096 tokens).
-- Robustez ante sobrescritura: 95,8 % de exactitud en el split de estrés con 48 claves y 192 mutaciones (~3.159 tokens).
-- Adaptación sobre atención lineal: modula las proyecciones internas de Gated DeltaNet (in_proj_qkv, in_proj_z, in_proj_a, in_proj_b, out_proj).
-- No incluye tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada al inglés según la model card.
-- Naturaleza de artefacto de investigación: no es un modelo de chat ni de propósito general.
+- Seguimiento de estado verbatim: recuperacion de asignaciones clave-valor sobre secuencias sinteticas de tipo `SET KEY = VAL`.
+- Extrapolacion de longitud: mantiene precision alta hasta 4.096 tokens pese a entrenar con <= 512 (hasta 8x).
+- Tolerancia a sobreescritura: soporta escenarios de estres con 48 claves y 192 mutaciones.
+- Adaptacion hibrida: modula tanto capas de atencion lineal como de atencion completa.
+- No soporta tool calling ni function calling de forma verificada.
+- No soporta agentes ni razonamiento multi-paso mas alla de la tarea de tracking.
+- Capacidades multilingues: solo ingles (en).
+- No dispone de modo thinking, vision ni audio documentados.
+- Capacidad de computo de estado no verbatim: limitada; segun el autor, no se transfiere a computacion acumulativa silenciosa (p. ej. XOR multi-paso sin cadena de pensamiento).
 
 ## Casos de uso
 
-- Investigación sobre arquitecturas híbridas SSM/atención: sirve como referencia reproducible para estudiar cómo interactúan el estado recurrente comprimido y la caché KV en modelos con proporción 3:1, usando los scripts y métricas incluidos (`run_state_ablation.py`, `ablation_results.json`).
-- Análisis de memoria en contexto largo: permite medir empíricamente el punto de cruce (~1.608 tokens) en el que la caché KV supera al estado recurrente, útil para dimensionar despliegues con ventanas largas.
-- Reproducción de experimentos de ablación: el adaptador baseline en `./adapter_attn/` permite replicar la comparación entre adaptar solo capas de atención completa frente a adaptar todas las capas.
-- Estudio del fenómeno de KV-cache bypass: cuantifica hasta qué punto las capas de atención completa resuelven tareas de recuperación sin depender del estado comprimido, informando diseños futuros de arquitecturas híbridas.
-- Evaluación de metodologías de falsificación de hipótesis: el repositorio documenta un caso de hipótesis pre-registrada falsificada (+0,83 pp frente a > 3 pp esperados), útil como ejemplo metodológico en publicaciones.
-- Base para experimentos de fase 2: el artefacto complementario sobre XOR acumulativo no verbatim y barrido de capacidad K=32..256 parte de este adaptador y sus hallazgos.
-- Benchmarking de eficiencia de entrenamiento: permite comparar la velocidad de convergencia (2e-6 frente a 5,24e-4 de pérdida en el paso 10) entre ambas estrategias de adaptación.
+- Investigacion sobre SSM frente a atencion lineal: sirve como artefacto reproducible para estudiar el equilibrio entre estado recurrente de tamano fijo y cache KV creciente en modelos hibridos, con scripts y metricas incluidas.
+- Auditoria de consumo de memoria: los datos de estado fijo (18,84 MiB) frente a cache KV (3,12 a 45,87 MiB) permiten modelar el coste de inferencia en despliegues de contexto largo.
+- Reproduccion de experimentos academicos: el repositorio incluye `run_state_ablation.py`, `ablation_results.json` y el informe `qwen35_ssm_ablation_report.md`, lo que facilita replicar la ablacion con semilla fija.
+- Benchmarking de tecnicas PEFT: comparar LoRA hibrido (5,51 M) frente a LoRA solo atencion (1,08 M) en tareas de retrieval controladas y medir la relacion coste/beneficio en parametros.
+- Estudio del bypass de cache KV: analizar por que adaptar solo las capas de atencion completa basta para retrieval verbatim, con implicaciones para el diseno de arquitecturas hibridas.
+- Docencia y formacion tecnica: ilustra de forma practica las diferencias entre atencion completa y atencion lineal en terminos de memoria y recuperacion de informacion, con figuras y grabaciones disponibles.
+- Validacion de hipotesis pre-registradas: ejemplo metodologico de falsificacion honesta de una hipotesis en investigacion de modelos.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados en held-out (semilla 42, 144 casos de coincidencia exacta por split):
+Resultados verificados de held-out con semilla 42 y 144 casos de exact-match por split (24 por split):
 
-| Split | Tokens medios | Estado fijo (18 capas) | Caché KV (6 capas) | Base sin ajuste | Attn-Only LoRA (1,08M) | Hybrid LoRA (5,51M) |
+| Split | Tokens medios | Estado fijo (18L) | Cache KV (6L) | Base sin ajuste | Attn-Only LoRA (1,08M) | Hybrid LoRA (5,51M) |
 |---|---:|---:|---:|---:|---:|---:|
 | len_256 (in-dist) | 257,2 | 18,84 MiB | 3,12 MiB | 62,5 % (15/24) | 100,0 % (24/24) | 100,0 % (24/24) |
 | len_512 (in-dist max) | 486,4 | 18,84 MiB | 5,75 MiB | 25,0 % (6/24) | 95,8 % (23/24) | 100,0 % (24/24) |
@@ -66,44 +63,44 @@ Resultados verificados en held-out (semilla 42, 144 casos de coincidencia exacta
 | stress_overwrite (48 claves, 192 mut) | 3.159,4 | 18,84 MiB | 37,08 MiB | 8,3 % (2/24) | 95,8 % (23/24) | 95,8 % (23/24) |
 | Media (256..4096) | — | 18,84 MiB | — | 45,83 % | 96,67 % | 97,50 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El adaptador hibrido converge mas rapido (2e-6 frente a 5,24e-4 en el paso 10) pero solo supera al de solo atencion en +0,83 pp. La cache KV supera en tamano al estado recurrente completo a partir de aproximadamente 1.608 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en bfloat16 ocupa aproximadamente 1,5 GB de pesos; con el adaptador mergeado el incremento es despreciable (5,5M parámetros). El estado recurrente fijo añade 18,84 MiB y la caché KV crece hasta 45,87 MiB a 4.096 tokens con batch 1.
-- GPU recomendadas: cualquier GPU con >= 4 GB de VRAM puede ejecutar el modelo base en bf16; el entrenamiento documentado se hizo en AMD Radeon AI Pro R9700 (32 GiB, ROCm). Para entrenamiento de adaptadores similares son suficientes RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4090 y equivalentes con al menos 4 GB libres.
-- Opciones de despliegue: transformers + peft (flujo documentado con `merge_and_unload`); compatible con vLLM, llama.cpp u Ollama tras convertir los pesos mergeados a los formatos correspondientes, aunque no se documentan recetas específicas.
-- Latencia y throughput: no disponibles. La ventaja teórica del estado recurrente de tamaño fijo se materializa a partir de ~1.608 tokens, donde la caché KV de las capas de atención completa supera en memoria al estado comprimido.
+- VRAM estimada para inferencia: el backbone tiene 752 M parametros; en bfloat16 ocupa aproximadamente 1,5 GB de pesos, mas el estado recurrente fijo (18,84 MiB) y la cache KV (hasta 45,87 MiB a 4.096 tokens). Cabe holgadamente en GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM libre; el autor uso una AMD Radeon AI Pro R9700 (32 GiB, ROCm). Compatible con NVIDIA (A100, H100, RTX 4090) y AMD via ROCm.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti, RTX 4090 y equivalentes AMD.
+- Opciones de despliegue: transformers + peft (flujo documentado con `merge_and_unload()`). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador PEFT sobre un backbone hibrido, la compatibilidad con esos motores no esta verificada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (tarea) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B State-Aware Hybrid LoRA (este) | 752M base + 5,51M adaptador | 4.096 tokens evaluados | Híbrido 3:1 Gated DeltaNet + atención, adaptador de investigación | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen3.5-0.8B Attention-Only LoRA (baseline incluido) | 752M base + 1,08M adaptador | 4.096 tokens evaluados | Solo capas de atención completa | Apache 2.0 | Incluido en el mismo repo |
-| Qwen3.5-0.8B sin ajuste | 752M | No disponible | Modelo base híbrido | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen3-0.6B | 596M | 32.768 tokens | Transformer denso con atención completa | Apache 2.0 | Hugging Face |
+| State-Aware Hybrid LoRA (este) | 5,51 M entrenables (backbone 752 M) | entrenado <= 512, evaluado 4.096 | 97,50 % medio | apache-2.0 | Hugging Face |
+| Attn-Only LoRA (control, mismo repo) | 1,08 M entrenables | idem | 96,67 % medio | apache-2.0 | Hugging Face |
+| Base Qwen/Qwen3.5-0.8B sin ajuste | 752 M | no disponible | 45,83 % medio | no disponible en esta ficha | Hugging Face |
 
-La comparación con modelos de la misma categoría (SSM/híbridos de menos de 1B parámetros) no está disponible en la información proporcionada, ya que el artefacto es un adaptador de investigación y no un modelo de propósito general.
+No se dispone de comparaciones con otros adaptadores de investigacion equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto exclusivamente de investigación: entrenado sobre streams sintéticos de tipo `SET KEY = VAL` con valores de 4 dígitos; no está pensado para chat general ni despliegue en producción.
-- El rendimiento verbatim no se transfiere a computación de estado no verbatim: la fase 2 del proyecto demuestra que el XOR acumulativo silencioso sin cadena de pensamiento no se beneficia de este ajuste.
-- Hipótesis principal falsificada: la mejora frente al adaptador de atención completa es de solo +0,83 pp con 5,1 veces más parámetros entrenables, por lo que la relación coste-beneficio es desfavorable.
-- Sesgos conocidos: no documentados; el entrenamiento sintético no expone al modelo a datos naturales, pero tampoco corrige sesgos del base.
-- Riesgo de alucinación: alto fuera de la tarea sintética, ya que el adaptador no ha sido alineado para uso conversacional.
-- Limitación de idioma: solo inglés según la model card.
-- Contexto limitado en entrenamiento: solo se entrenó con <= 512 tokens; el rendimiento a 4.096 tokens es extrapolación (aunque medida y estable).
-- Licencia Apache 2.0 permite uso comercial del adaptador, pero el modelo base Qwen3.5-0.8B tiene sus propios términos que deben respetarse.
-- Sin descargas ni likes en el momento de la ficha (0/0): no hay validación comunitaria independiente de los resultados.
-- Tarea de evaluación muy estrecha: 24 casos por split, lo que limita la significación estadística de las diferencias observadas.
+- Artefacto de investigacion: entrenado sobre flujos sinteticos de variables clave-valor; no esta pensado para chat general ni despliegue en produccion.
+- El rendimiento en retrieval verbatim no se transfiere a computacion de estado no verbatim (p. ej. XOR acumulativo silencioso sin cadena de pensamiento), segun el propio autor en la fase 2.
+- La hipotesis principal se falsifico: la ventaja sobre el adaptador de solo atencion es marginal (+0,83 pp) con 5,1 veces mas parametros entrenables, por lo que el coste/beneficio es cuestionable.
+- Solo soporta ingles.
+- Entrenado con secuencias de <= 512 tokens; el rendimiento mas alla de esa longitud es extrapolacion, no entrenamiento.
+- Riesgo de alucinacion y sesgos: no documentados especificamente, pero al ser un modelo pequeno (0,8 B) y de dominio sintetico, la fiabilidad fuera de la tarea es baja.
+- Licencia apache-2.0 permite uso comercial del adaptador, pero el backbone base tiene su propia licencia que debe verificarse por separado.
+- No hay datos publicados sobre cuantizacion ni sobre despliegue en motores de inferencia de alto rendimiento.
+- El repositorio tiene 17 descargas y 0 likes, lo que indica escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dualstate-ai/qwen3.5-0.8b-ssm-state-tracking-phase1-lora
-- DualState Hub: https://hub.dualstate.ai
-- Web del proyecto: https://www.dualstate.ai
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Artefacto de fase 2 (referenciado en la model card): identificador `py-1796578264-bfcf02`
+- Space de auditoria interactiva (3 fases): https://huggingface.co/spaces/dualstate-ai/qwen35-hybrid-ssm-audit
+- Grabacion en vivo fase 1 (YouTube): https://www.youtube.com/watch?v=BkimNFTZzts
+- Grabacion en vivo fase 2 (YouTube): https://www.youtube.com/watch?v=G0u9aWKiFq4
+- Grabacion en vivo fase 3 (YouTube): https://www.youtube.com/watch?v=Z1OfNhOacuM
+- Artefacto fase 2 (referenciado en la model card): `py-1796578264-bfcf02` (Breaking the KV-Cache Bypass)

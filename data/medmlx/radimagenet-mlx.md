@@ -2,89 +2,91 @@
 
 ## Resumen
 
-MedMLX/radimagenet-mlx es un paquete de pesos convertidos a formato nativo MLX de cuatro codificadores de imagen preentrenados en RadImageNet: ResNet50, DenseNet121, InceptionV3 e InceptionResNetV2. Lo publica el proyecto MedMLX, orientado a inferencia médica en dispositivo para Apple Silicon, y su proposito es permitir la extraccion de caracteristicas de imagenes radiologicas (espaciales y pooled) sin cabezas de clasificacion, ejecutando los modelos de forma nativa sobre el framework MLX de Apple.
+MedMLX/radimagenet-mlx es un repositorio de pesos convertidos a formato nativo MLX de cuatro encoders de imagen preentrenados con RadImageNet, un dataset de radiología de gran escala. El trabajo original de RadImageNet corresponde a Xueyan Mei y colaboradores del BioMedical Engineering and Imaging Institute (Icahn School of Medicine at Mount Sinai); este repositorio, mantenido por MedMLX, se limita a repaquetar esos pesos para su ejecución en Apple Silicon. No es un modelo generativo ni un LLM, sino un conjunto de extractores de características visuales para imagen médica.
 
-El modelo no es un modelo generativo ni un LLM: es un conjunto de encoders de vision para la tarea `image-feature-extraction`. Cada archivo contiene pesos en float32 y la configuracion declarativa del grafo, omitiendo la capa de clasificacion. El repositorio ocupa 0,4 GB y esta pensado para investigacion y educacion, no para uso clinico.
+El paquete incluye cuatro arquitecturas convolucionales clásicas (ResNet50, DenseNet121, InceptionV3 e InceptionResNetV2) sin cabezas de clasificación, exportadas en safetensors float32 junto con configuración declarativa del grafo. El objetivo es ofrecer extracción de características espaciales y pooled en hardware Apple (chips M-series) sin depender de TensorFlow o PyTorch, facilitando flujos de investigación en imagen médica on-device.
 
-Su relevancia actual radica en que traslada los pesos de RadImageNet (entrenados sobre imagen medica, no sobre ImageNet natural) al ecosistema MLX, lo que facilita su uso en Macs con chips M-series para prototipado, extraccion de embeddings y pipelines de investigacion sin depender de CUDA.
+Su relevancia es acotada pero concreta: cubre un nicho de transferencia de aprendizaje en radiología sobre macOS, con licencia MIT y verificación numérica frente a los modelos Keras originales. El tamaño del repositorio es de 0,4 GB y el pipeline declarado es image-feature-extraction.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cuatro CNN: ResNet50, DenseNet121, InceptionV3, InceptionResNetV2 |
-| Parametros totales | no disponible (no se detalla por arquitectura en la model card) |
+| Arquitectura | CNN (ResNet50, DenseNet121, InceptionV3, InceptionResNetV2), sin cabeza de clasificación |
+| Parametros totales | no disponible (cuatro backbones; el detalle por arquitectura no se publica en la información disponible) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en float32) |
-| Idiomas soportados | no disponible (no es modelo de lenguaje) |
-| Licencia | MIT |
-| Formato de pesos | safetensors nativos MLX (float32) con configuracion de grafo declarativa |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible; los pesos se distribuyen en float32 |
+| Idiomas soportados | no aplica (modelo de imagen) |
+| Licencia | MIT (hereda la licencia del proyecto RadImageNet original) |
+| Formato de pesos | safetensors (MLX) con configuración declarativa del grafo |
 
 ## Arquitectura y entrenamiento
 
-Se trata de cuatro arquitecturas convolucionales clasicas (ResNet50, DenseNet121, InceptionV3 e InceptionResNetV2) preentrenadas por el proyecto oficial RadImageNet, desarrollado por Xueyan Mei y colaboradores en el BioMedical Engineering and Imaging Institute del Icahn School of Medicine at Mount Sinai. Los pesos originales son modelos Keras distribuidos en el archivo de modelos del proyecto; esta publicacion es una conversion a MLX, no un reentrenamiento.
+Los cuatro backbones son redes convolucionales estándar de visión: ResNet50 (conexiones residuales), DenseNet121 (conexiones densas), InceptionV3 (módulos inception con convoluciones factorizadas) e InceptionResNetV2 (híbrido de inception y residual). Los pesos distribuidos aquí son conversiones de los modelos Keras preentrenados publicados por el proyecto RadImageNet original; no se ha realizado entrenamiento adicional en este repositorio.
 
-Los archivos omiten las cabezas de clasificacion y exponen tanto caracteristicas espaciales como pooled. La validacion realizada por el autor compara las salidas de los cuatro modelos convertidos con sus equivalentes Keras originales sobre entradas sinteticas de 224 x 224, y reporta que las salidas espaciales y pooled cumplen las tolerancias numericas registradas. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de ajuste fino adicionales.
+El preentrenamiento original de RadImageNet se realizó sobre un corpus de imágenes radiológicas de gran escala (el paper de Mei et al., 2022, en Radiology: Artificial Intelligence, describe el dataset y el método). Los pesos convertidos omiten las cabezas de clasificación y exponen tanto características espaciales como pooled, lo que los hace aptos como extractores de features para transferencia. La validación reportada por el autor consiste en comparar las salidas de los modelos MLX con los Keras originales sobre entradas sintéticas de 224 × 224, comprobando que las salidas espaciales y pooled caen dentro de las tolerancias numéricas registradas; no se aportan métricas de precisión clínica.
 
 ## Capacidades
 
-- Extraccion de caracteristicas de imagen: genera mapas de caracteristicas espaciales y vectores pooled a partir de imagenes de entrada.
-- Cuatro backbones alternativos para comparar representaciones (ResNet50, DenseNet121, InceptionV3, InceptionResNetV2).
-- Dominio medico: pesos preentrenados en RadImageNet, orientados a imagen radiologica.
-- Ejecucion nativa en Apple Silicon mediante MLX, sin CUDA.
-- No incluye cabeza de clasificacion: no realiza predicciones de clase por si mismo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
-- No dispone de modo thinking, vision generativa ni audio.
+- Extracción de características de imagen médica (radiología) a partir de los cuatro backbones.
+- Salida de features espaciales (mapas de activación) y pooled (vector global), útil para tareas downstream como clasificación, segmentación o recuperación.
+- Ejecución nativa en Apple Silicon mediante MLX, sin dependencia de TensorFlow o PyTorch.
+- Integración con la CLI de MedMLX y su servidor MCP para flujos automatizados.
+- No incluye generación de texto, razonamiento, código, matemáticas, tool calling ni capacidades de agente.
+- No soporta visión generalista fuera del dominio radiológico para el que fue preentrenado.
 
 ## Casos de uso
 
-- Extraccion de embeddings para busqueda por similitud de estudios radiologicos: usar la salida pooled de uno de los cuatro encoders para indexar imagenes y recuperar casos similares en un corpus de investigacion.
-- Clasificacion downstream con cabezas propias: congelar el encoder y entrenar un clasificador ligero (por ejemplo, regresion logistica o una MLP pequena) sobre las caracteristicas extraidas para tareas como deteccion de hallazgos.
-- Segmentacion con caracteristicas espaciales: emplear los mapas espaciales como entrada a un decoder tipo U-Net para tareas de segmentacion en imagen medica.
-- Prototipado en Mac: desarrollar y depurar pipelines de vision medica en un Mac con chip M-series antes de escalar a infraestructura con GPU, gracias al soporte nativo de MLX.
-- Comparativa de backbones: evaluar cual de las cuatro arquitecturas ofrece mejores representaciones para un dataset concreto sin reentrenar desde cero.
-- Docencia e investigacion reproducible: usar los pesos convertidos en cuadernos y practicas sobre imagen radiologica con licencia MIT.
-- Aumento de datos y analisis exploratorio: calcular distancias entre embeddings para detectar duplicados, outliers o agrupaciones en un conjunto de imagenes.
+- Extracción de embeddings radiológicos para búsqueda por similitud: usar el vector pooled de ResNet50 o DenseNet121 para indexar estudios y recuperar casos morfológicamente parecidos en un repositorio local.
+- Transferencia de aprendizaje en investigación: congelar el backbone y entrenar una cabeza ligera para clasificación de hallazgos en un dataset propio, aprovechando que los pesos ya vienen preentrenados en dominio médico.
+- Prototipado on-device en macOS: ejecutar la extracción de features en un Mac con chip M-series sin GPU dedicada, útil para entornos de investigación con recursos limitados.
+- Preprocesado para pipelines de segmentación: emplear los mapas espaciales como entrada de un decodificador de segmentación en tareas de imagen médica.
+- Validación cruzada de modelos: comparar arquitecturas (ResNet50 frente a InceptionResNetV2) sobre el mismo conjunto de imágenes para elegir el backbone más adecuado en una tarea concreta.
+- Docencia y reproducción de experimentos: al estar en formato MLX y con licencia MIT, sirve para replicar resultados del paper de RadImageNet en entornos Apple sin montar un stack de deep learning completo.
+- Integración en herramientas de anotación: usar la CLI o el servidor MCP de MedMLX para generar features automáticamente al cargar imágenes en un visor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una validacion numerica de equivalencia entre las salidas MLX convertidas y las salidas Keras originales sobre entradas sinteticas de 224 x 224, sin metricas de accuracy clinica ni comparaciones de rendimiento frente a otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La única validación reportada es la comparación numérica de las salidas MLX frente a los modelos Keras originales sobre entradas sintéticas de 224 × 224, que verifica la fidelidad de la conversión pero no el rendimiento clínico ni métricas de tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,4 GB, por lo que cada encoder individual es ligero y cabe holgadamente en memoria unificada de un Mac moderno.
-- GPU recomendadas: no aplica CUDA; el destino es Apple Silicon (chips M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX.
-- Cabe en consumer GPU: si, en el sentido de que esta disenado para hardware de consumo Apple; no se distribuyen pesos para CUDA.
-- Opciones de despliegue: libreria MLX y el repositorio `radimagenet-mlx` del autor; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 0,4 GB, por lo que cada backbone individual es ligero y cabe holgadamente en memoria unificada de un Mac.
+- GPU recomendadas: Apple Silicon (chips M-series) es el objetivo declarado; no se documenta soporte para A100, H100 ni RTX 4090 en esta información.
+- Cabe en consumer GPU: sí, en el sentido de que el tamaño es reducido; sin embargo, la implementación está orientada a MLX y Apple Silicon, no a CUDA.
+- Opciones de despliegue: paquete `radimagenet-mlx` (Python 3.13), CLI de MedMLX (`medmlx run ...`) y servidor MCP de MedMLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MedMLX/radimagenet-mlx | no disponible por arquitectura | no aplica | sin benchmarks publicados | MIT | Hugging Face (MLX) |
-| RadImageNet original (Keras) | mismos backbones | no aplica | sin benchmarks en esta ficha | MIT | GitHub + archivo en Drive |
-| Encoders ImageNet (ResNet50, etc.) | ~25 M (ResNet50) | no aplica | ampliamente benchmarkeados | variable | multiples frameworks |
+| Modelo | Arquitectura | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MedMLX/radimagenet-mlx | CNN (4 backbones) | imagen 224 × 224 | MIT | Hugging Face, MLX |
+| RadImageNet original (BMEII-AI) | CNN (4 backbones) | imagen 224 × 224 | MIT | GitHub + archivo de pesos |
+| Encoders ImageNet (ResNet50, etc.) | CNN | imagen 224 × 224 | variable | amplia |
 
-La comparacion con encoders genericos de ImageNet es relevante porque RadImageNet esta entrenado sobre imagen medica, lo que suele mejorar la transferencia a tareas radiologicas; sin embargo, en la informacion disponible no hay numeros que cuantifiquen esa diferencia.
+La comparación principal es con los pesos originales de RadImageNet: misma arquitectura y mismos pesos, pero en formato Keras/TensorFlow. La diferencia es el runtime (MLX frente a Keras) y el empaquetado. Frente a encoders preentrenados en ImageNet, la ventaja declarada es el dominio radiológico del preentrenamiento; no se aportan métricas comparativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo clinico: el autor indica explicitamente que la validacion no establece precision clinica ni idoneidad para uso clinico; su uso previsto es investigacion y educacion.
-- Sin cabeza de clasificacion: requiere construir y entrenar un modulo downstream para cualquier tarea predictiva.
-- Riesgo de sesgo: los pesos heredan los sesgos del dataset RadImageNet, cuya composicion no se detalla en la informacion disponible.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero las caracteristicas extraidas pueden no ser representativas para modalidades o poblaciones poco presentes en el entrenamiento original.
-- Limitaciones de idioma: no aplica (modelo de vision).
-- Restricciones de licencia: MIT, permite uso comercial, pero exige conservar el aviso de copyright de BMEII-AI y la licencia del proyecto original al redistribuir los pesos.
-- Dependencia de plataforma: el formato es MLX, por lo que no se ejecuta directamente en CUDA sin conversion adicional.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; proyecto reciente y poco validado por la comunidad.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- Los pesos son conversiones, no un modelo nuevo; los méritos científicos corresponden al equipo de RadImageNet.
+- La validación reportada se limita a tolerancias numéricas sobre entradas sintéticas; no establece precisión clínica ni aptitud para uso médico.
+- Uso previsto: investigación y educación. No debe emplearse en diagnóstico clínico sin validación adicional.
+- Dependencia de Apple Silicon y MLX; no hay soporte documentado para CUDA ni otras plataformas en esta información.
+- Riesgo de sesgo heredado del dataset RadImageNet original (composición, equipos y poblaciones de origen no detalladas aquí).
+- La licencia MIT permite uso comercial, pero obliga a conservar el aviso de copyright de BMEII-AI al redistribuir los pesos.
+- El repositorio tiene muy poca tracción (15 descargas, 0 likes), lo que limita la evidencia comunitaria sobre su robustez en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/radimagenet-mlx
-- Repositorio del autor: https://github.com/MedMLX/radimagenet-mlx
-- Proyecto RadImageNet oficial: https://github.com/BMEII-AI/RadImageNet
-- Licencia del proyecto original: https://github.com/BMEII-AI/RadImageNet/blob/main/LICENSE
-- Archivo de modelos originales: https://drive.google.com/file/d/1UgYviv2K6QPM1SCexqqab5-yTgwoAFEc/view
-- Paper MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- Página del modelo: https://medmlx.org/models/radimagenet-mlx/
+- GitHub del paquete: https://github.com/MedMLX/radimagenet-mlx
+- GitHub de MedMLX: https://github.com/MedMLX/medmlx
+- Repositorio original RadImageNet: https://github.com/BMEII-AI/RadImageNet
+- Archivo de pesos original: https://drive.google.com/file/d/1UgYviv2K6QPM1SCexqqab5-yTgwoAFEc/view
+- Paper RadImageNet: https://doi.org/10.1148/ryai.210315
+- Paper MedMLX: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
+- Archivos del repositorio: https://huggingface.co/MedMLX/radimagenet-mlx/tree/main

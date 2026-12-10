@@ -2,100 +2,100 @@
 
 ## Resumen
 
-CUA-S1 Forge RLCD-v3 es un ajuste fino experimental del clasificador abierto CUA-S1, publicado por el usuario NewSonnet en Hugging Face. Se trata de un modelo de clasificacion de texto orientado a computer use (interaccion con interfaces graficas), entrenado con una variante de RLCD que combina tres componentes: recompensa esperada exacta para un verificador one-hot, un ancla de entropia cruzada y ponderacion de acciones por frecuencia inversa aplicada unicamente al termino de recompensa. El objetivo declarado es mejorar la clasificacion de acciones en un agente de computer use sin recurrir a datos privados ni a respuestas de API restringidas.
+CUA-S1 Forge RLCD-v3 es un clasificador de texto de un solo paso para acciones de formulario en entornos de computer-use, desarrollado por el usuario NewSonnet. Se trata de un ajuste fino (fine-tune) guiado por verificador sobre el modelo base CUA-S1, cuyo objetivo es predecir la siguiente accion (Check, Click, Fill o Skip) dado el estado de un formulario sintetico. El modelo es extremadamente pequeno: 706.048 parametros totales segun los pesos en safetensors, lo que lo situa en la categoria de modelos ligeros para tareas de clasificacion muy acotadas.
 
-El modelo es extremadamente pequeno: 706.048 parametros reales (unos 0,7 M) segun los pesos safetensors del repositorio, con un tamano de repo de 0,0 GB. Se distribuye con licencia MIT y la libreria pytorch, y su pipeline declarado es text-classification. La model card no especifica la arquitectura base, la longitud de contexto ni los idiomas soportados, por lo que esos datos quedan como no disponibles.
+La relevancia de esta version radica en su metodologia de entrenamiento, no en su escala: emplea una funcion de perdida que combina la recompensa esperada exacta para etiquetas one-hot del verificador, un anclaje de entropia cruzada sobre la distribucion natural de acciones y una ponderacion por inverso de la frecuencia (raiz cuadrada) en el termino de recompensa. El resultado es una mejora marginal de 0,66 puntos porcentuales en top-1 accuracy respecto a la referencia supervisada, a costa de un empeoramiento de la calibracion.
 
-Su relevancia es fundamentalmente metodologica y de investigacion: documenta un experimento reproducible de alineacion sobre un clasificador pequeno, con resultados de un smoke test determinista de una sola semilla. El propio autor advierte de que no se trata de una afirmacion de capacidad universal y de que no se ha demostrado ninguna mejora de 100x, sino una mejora marginal en top-1 y un empeoramiento del ECE respecto al baseline.
+El modelo se publica bajo licencia MIT, con pesos en safetensors y formato PyTorch, y esta orientado exclusivamente a clasificacion de acciones de formulario en episodios sinteticos. No debe confundirse con un agente autonomo de navegacion: su alcance es la clasificacion de un unico paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador derivado de CUA-S1; la model card no especifica la arquitectura base) |
-| Parametros totales | 706.048 (≈0,7 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (clasificador transformer de un solo paso, segun la model card) |
+| Parametros totales | 706.048 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Formato de pesos | safetensors (libreria PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo. Se presenta como un fine-tune conservador y experimental del clasificador abierto CUA-S1, con pipeline de clasificacion de texto y etiqueta de computer use. En consecuencia, no se dispone de informacion sobre el tipo de red (transformer, encoder pequeno u otra), el numero de capas, la dimension oculta ni la ventana de contexto.
+La model card no detalla la arquitectura interna mas alla de describirlo como un clasificador de texto de un solo paso derivado del modelo CUA-S1. Por el numero de parametros (706.048), se trata de un modelo de dimension muy reducida, probablemente un cabezal de clasificacion sobre representaciones de formulario o un transformer en miniatura. La tarea es clasificacion de acciones con cuatro clases: Check, Click, Fill y Skip.
 
-En cuanto al entrenamiento, RLCD-v3 utiliza tres elementos descritos explicitamente por el autor: una recompensa esperada exacta para un verificador one-hot, un ancla de entropia cruzada y una ponderacion de acciones por frecuencia inversa que solo se aplica al termino de recompensa. El autor afirma que no se emplearon salidas de Jev/TypeSafe, datos de profesor privados, credenciales ni respuestas de API restringidas. No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron otras tecnicas de alineacion como RLHF o DPO. El codigo reproducible y el informe completo estan en el repositorio EF-Code/cua-s1-forge.
+El entrenamiento parte del checkpoint supervisado CUA-S1 Forge y aplica cuatro epocas con learning rate de 1e-4, batch size de 128 y coeficiente de recompensa esperada de 0.10. La innovacion tecnica es la combinacion de tres terminos en la perdida: recompensa esperada exacta para etiquetas one-hot del verificador, anclaje de entropia cruzada sobre la distribucion natural de acciones y ponderacion por inverso de la frecuencia (raiz cuadrada) en el termino de recompensa. La seleccion de checkpoint se realiza por NLL de validacion, con accuracy macro balanceada como criterio secundario. La evaluacion se hizo sobre el dataset sintetico determinista `smoke-600`, con firmas de formulario separadas entre particiones, semilla 20260924 y una GPU NVIDIA T4 en Google Colab.
 
 ## Capacidades
 
-- Clasificacion de texto orientada a computer use: prediccion del tipo de accion en un contexto de interaccion con interfaz grafica.
-- Categorias de accion observadas en la evaluacion: incluye al menos las clases "fill" y "click", ademas de la metrica de exactitud macro de acciones.
-- Generacion de puntuaciones de probabilidad por clase, aptas para calcular NLL y ECE (calibracion) en evaluacion.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- No se documentan capacidades especiales como vision, audio o modo de razonamiento (thinking mode).
-- El modelo no es generativo en el sentido de un LLM de proposito general: su tarea declarada es la clasificacion.
+- Clasificacion de acciones de formulario en un solo paso: predice una de cuatro clases (Check, Click, Fill, Skip) a partir del estado del formulario.
+- Clasificacion de texto generica segun el pipeline declarado (`text-classification`).
+- Entrenamiento guiado por verificador con recompensa esperada exacta, orientado a etiquetas one-hot.
+- No se documentan capacidades de generacion de texto, razonamiento multi-paso, codigo, matematicas, vision, tool calling, agentes ni multilingues.
+- No se documenta modo de razonamiento (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Preclasificacion de acciones en agentes de computer use: dado un contexto de pantalla o historial, el clasificador puede proponer la siguiente categoria de accion (por ejemplo, fill) como senal auxiliar dentro de un pipeline mayor. Es adecuado por su coste computacional minimo, aunque su exactitud actual limita su uso a tareas de apoyo, no de decision final.
-- Enrutado de bajo coste en pipelines de agentes: al tener solo 0,7 M de parametros, puede ejecutarse en CPU para filtrar o priorizar candidatos antes de invocar un modelo mayor y mas caro.
-- Anotacion asistida de datasets de interaccion GUI: puede generar etiquetas preliminares de tipo de accion que luego se revisan manualmente, reduciendo el esfuerzo de etiquetado.
-- Investigacion reproducible en metodos RLCD: sirve como banco de pruebas para reproducir el esquema de recompensa esperada, ancla de entropia cruzada y ponderacion por frecuencia inversa sobre un modelo pequeno.
-- Analisis de calibracion: al reportar NLL y ECE, es util para estudiar como afectan las tecnicas de refuerzo a la calibracion de un clasificador pequeno (en este caso, el ECE empeoro respecto al baseline).
-- Auditoria y analisis de logs de acciones: puede clasificar secuencias de acciones registradas para estudiar la distribucion de tipos de accion en un entorno de computer use.
-- Docencia y prototipado: su tamano reducido y su licencia MIT permiten usarlo en entornos educativos o pruebas de concepto sin requisitos de hardware relevantes.
+- Clasificacion de la siguiente accion en formularios web sinteticos: el modelo recibe el estado del formulario y devuelve la accion candidata (Check, Click, Fill o Skip), adecuado para pipelines de evaluacion de agentes de computer-use en entornos controlados.
+- Verificacion de heuristicas de rellenado de formularios: dado un formulario con campos pendientes, el clasificador puede priorizar entre marcar una casilla, hacer clic, rellenar o saltar, como componente de un sistema mayor de automatizacion.
+- Generacion de datos de entrenamiento para agentes: sus predicciones pueden usarse como etiquetas debiles o como filtro en la construccion de datasets de acciones de formulario.
+- Evaluacion comparativa de metodos de ajuste fino: al publicarse junto al checkpoint base, sirve como referencia reproducible para medir el efecto del RLCD (recompensa guiada por verificador) frente a supervision clasica.
+- Investigacion en calibracion de clasificadores: su tabla de ECE y NLL permite estudiar el trade-off entre accuracy y calibracion en modelos diminutos.
+- Prototipado rapido en entornos con recursos minimos: con 706.048 parametros, puede ejecutarse en CPU o en GPUs de gama baja para pruebas de concepto de clasificacion de acciones.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados disponibles son los del smoke test determinista sobre la particion smoke-600 (1.821 filas), de una sola semilla, reportados por el autor. Comparan el baseline intacto con RLCD-v3:
+Resultados sobre la particion de test sintetica `smoke-600` (1.821 ejemplos, semilla 20260924, NVIDIA T4):
 
-| Metrica | Baseline (intacto) | RLCD-v3 | Variacion |
-|---|---|---|---|
-| Top-1 | 0,516749 | 0,523339 | +0,006590 |
-| NLL | 1,671399 | 1,619085 | -0,052314 |
-| ECE | 0,035508 | 0,042892 | +0,007384 |
-| Exactitud macro de acciones | 0,479940 | 0,487460 | +0,007520 |
-| Exactitud de "fill" | 0,012563 | 0,043970 | +0,031407 |
-| Exactitud de "click" | 0,0 | 0,0 | 0,0 |
+| Metrica | Baseline | RLCD-v3 | Cambio |
+|---|---:|---:|---:|
+| Top-1 accuracy | 51,6749 % | 52,3339 % | +0,659 pp |
+| Negative log-likelihood | 1,6714 | 1,6191 | -0,0523 |
+| Expected calibration error | 0,0355 | 0,0429 | +0,0074 |
+| Macro action accuracy | 47,9940 % | 48,7460 % | +0,752 pp |
 
-Advertencias del propio autor: son resultados de smoke test de una sola semilla, no constituyen una afirmacion de capacidad universal y no demuestran una mejora de 100x. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Accuracy por accion:
+
+| Accion | Baseline | RLCD-v3 |
+|---|---:|---:|
+| Check | 92,7536 % | 94,2029 % |
+| Click | 0,0000 % | 0,0000 % |
+| Fill | 1,2563 % | 4,3970 % |
+| Skip | 97,9661 % | 96,3842 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB incluso en fp32; con 706.048 parametros el peso en fp32 ronda los 2,8 MB, por lo que la huella de memoria es minima.
-- GPU recomendadas: no se especifica ninguna; cualquier GPU moderna es sobredimensionada para este modelo.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer e incluso en CPU sin aceleracion relevante.
-- Opciones de despliegue: no se documentan opciones oficiales (vLLM, llama.cpp, Ollama, TGI, etc.). Al ser un modelo pytorch con pesos safetensors y pipeline text-classification, el despliegue natural seria via PyTorch, Transformers o una exportacion a ONNX no documentada.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el tamano de 706.048 parametros; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) o incluso CPU; el entrenamiento de referencia se hizo en una NVIDIA T4.
+- Cabe en GPU consumer: si, sin restricciones practicas.
+- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo, la latencia sera del orden de microsegundos a milisegundos en GPU y de pocos milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-No se proporcionan en la informacion disponible modelos comparables de la misma categoria con datos de parametros, contexto, rendimiento o licencia. El unico punto de referencia documentado es el propio baseline intacto del CUA-S1, incluido en la tabla de benchmarks anterior.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| CUA-S1 Forge RLCD-v3 | 706.048 | No disponible | Clasificacion de acciones de formulario | MIT | Hugging Face |
+| CUA-S1 Forge (checkpoint base) | No disponible | No disponible | Clasificacion de acciones de formulario | No disponible | Hugging Face |
+| Clasificadores de texto genericos (p. ej. DistilBERT) | ~66 M | 512 tokens | Clasificacion de texto general | Apache 2.0 / MIT | Hugging Face |
 
-| Modelo | Parametros | Contexto | Rendimiento (top-1, smoke-600) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CUA-S1 Forge RLCD-v3 | 706.048 | no disponible | 0,523339 | MIT | Hugging Face (NewSonnet/cua-s1-forge-rlcd-v3) |
-| Baseline CUA-S1 (intacto) | no disponible | no disponible | 0,516749 | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparativa con clasificadores genericos solo es orientativa: RLCD-v3 esta especializado en un dominio sintetico muy concreto y no compite en tareas generales de NLP. No se dispone de datos de benchmarks de los modelos alternativos en este mismo conjunto de evaluacion.
 
 ## Limitaciones y advertencias
 
-- Exactitud baja: el top-1 se situa en 0,523339 y la exactitud macro de acciones en 0,487460, valores propios de un experimento exploratorio.
-- La exactitud de la clase "click" permanece en 0,0 tanto en el baseline como en RLCD-v3, lo que indica que el modelo no reconoce esa accion.
-- Resultados de una sola semilla y de un unico smoke test, por lo que no hay evidencia de generalizacion.
-- La calibracion empeora: el ECE sube de 0,035508 a 0,042892, de modo que las probabilidades son menos fiables que en el baseline.
-- El autor rechaza explicitamente cualquier interpretacion de mejora de 100x; ese objetivo requeriria definirse sobre una particion reservada con denominador explicito.
-- No hay informacion sobre sesgos, idiomas soportados ni comportamiento fuera del dominio de computer use.
-- No se documentan limitaciones de longitud de contexto porque no se publica la ventana del modelo.
-- Licencia MIT: permite uso comercial, pero al tratarse de un artefacto experimental con exactitud reducida no es apto para produccion sin validacion adicional.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion externa por parte de la comunidad.
-- Riesgo de alucinacion no aplicable en sentido estricto por ser un clasificador, pero si existe riesgo de clasificacion erronea sistematica en clases poco representadas.
+- La accuracy de la clase Click es 0,0000 % tanto en baseline como en RLCD-v3: el modelo no predice correctamente esta accion en el conjunto de test.
+- La accuracy de Fill es muy baja (4,3970 % en RLCD-v3), lo que limita su utilidad practica para esa accion.
+- La calibracion empeora respecto al baseline (ECE de 0,0355 a 0,0429), pese a la mejora en NLL.
+- La accuracy de Skip disminuye (de 97,9661 % a 96,3842 %), lo que indica un trade-off entre clases.
+- La evaluacion se limita a un unico split sintetico y una unica semilla; no hay evidencia de generalizacion a datos reales.
+- El alcance declarado excluye navegacion autonoma, ejecucion en navegador real y exito de tarea de extremo a extremo.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos; al ser un clasificador, el riesgo principal es la clasificacion erronea, no la generacion de texto.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- El modelo tiene 23 descargas y 0 likes, lo que sugiere poca validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NewSonnet/cua-s1-forge-rlcd-v3
-- Codigo y informe completo (EF-Code/cua-s1-forge, commit 7eee9fb42f434e03146c6cd339cdb9e4c1d3f1ad): https://github.com/EF-Code/cua-s1-forge/tree/7eee9fb42f434e03146c6cd339cdb9e4c1d3f1ad
-- Resultados de la busqueda web: no se han encontrado enlaces relevantes (los resultados devueltos corresponden a Google Translator y no guardan relacion con el modelo).
+- Checkpoint inicial: https://huggingface.co/NewSonnet/cua-s1-forge-rlcd
+- Repositorio fuente y reporte completo: https://github.com/EF-Code/cua-s1-forge/tree/f074fafb98337fe362d998dd9e6182a6d2b4f06f

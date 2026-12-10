@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nakastream / Films",
-      "url": "https://www.nakastream.fr/films",
-      "snippet": "Explore les films sur Nakastream et trouve un long-métrage à lancer selon ton humeur, entre mission nerveuse, grand frisson ou …"
-    },
-    {
-      "title": "Nakas Music Store | Philippos Nakas",
-      "url": "https://www.nakas.gr/en/",
-      "snippet": "The Music House PHILIPPOS NAKAS SA is currently the largest company in Greece and Cyprus with a network of sales and …"
-    },
-    {
-      "title": "Philippos Nakas Conservatory - The best conservatory in Greece",
-      "url": "https://www.nakas.edu.gr/en/",
-      "snippet": "For the 13th consecutive year, the Athens State Orchestra and the Philippos Nakas Conservatory are co-organizing a series of …"
-    },
-    {
-      "title": "Nakastream - Streaming Films & Séries HD Gratuit VF & VOSTFR",
-      "url": "https://nakastream.org/",
-      "snippet": "Regardez les derniers films, séries et animes en streaming HD gratuit sur Nakastream. Disponible en VF et VOSTFR avec une …"
-    },
-    {
-      "title": "Kęstutis Nakas - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/K%C4%99stutis_Nakas",
-      "snippet": "Nakas received his B.A. from Michigan State University 's experimental Justin Morrill College and a M.F.A. from New York University. …"
-    }
-  ]
+  "sources": []
 }

@@ -2,90 +2,91 @@
 
 ## Resumen
 
-OmniGen2 es un modelo multimodal unificado de generación y comprensión, desarrollado por VectorSpaceLab (con respaldo de BAAI), que integra en un único marco cuatro capacidades principales: comprensión visual, generación de imágenes a partir de texto, edición de imágenes guiada por instrucciones y generación in-context (composición de sujetos, referencias y escenas). A diferencia de su predecesor OmniGen v1, OmniGen2 emplea dos vías de decodificación separadas para texto e imagen, con parámetros no compartidos y un tokenizador de imagen desacoplado, lo que permite preservar la calidad del modelado de lenguaje mientras se obtienen salidas visuales coherentes y de alta fidelidad.
+OmniGen2 es un modelo multimodal unificado desarrollado por el equipo VectorSpaceLab (repositorio OmniGen2 en Hugging Face), distribuido en este caso como espejo de pesos por el usuario chibifire bajo el identificador `omnigen2-base-df5dca8a`. El sufijo del nombre corresponde a la revisión upstream exacta que se ha replicado, de modo que el repositorio queda anclado a una versión concreta del modelo original. El pipeline declarado es `any-to-any`, lo que refleja que el sistema acepta y produce tanto texto como imágenes.
 
-El modelo cuenta con aproximadamente 3.970 millones de parámetros (3,97B) y se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors. Su componente de comprensión visual hereda las capacidades de Qwen-VL-2.5, lo que le otorga una base sólida para interpretar contenido de imágenes. La versión alojada en `chibifire/omnigen2-base-df5dca8a` es un espejo del modelo oficial `OmniGen2/OmniGen2`, con el mismo pipeline any-to-any y soporte en la librería diffusers. La relevancia actual del modelo radica en que unifica tareas que tradicionalmente requerían modelos separados, ofreciendo una alternativa eficiente y de código abierto para investigación y desarrollo en generación multimodal controlada.
+El modelo combina dos componentes: un modelo de lenguaje multimodal (MLLM) basado en Qwen2.5-VL, que actúa como codificador de instrucciones y comprensión visual, y un transformer de difusión propio de OmniGen2 que genera las imágenes mediante flow matching con un scheduler Euler. Ambas rutas de decodificación, texto e imagen, están separadas, lo que permite realizar comprensión visual, generación texto-a-imagen, edición de imagen guiada por instrucciones y generación en contexto.
+
+El conjunto de pesos ocupa 31,3 GB en el repositorio y suma 3.967.161.400 parámetros en safetensors. La relevancia actual del modelo reside en que unifica en una sola arquitectura tareas que habitualmente requieren pipelines separados (VLM para entender, difusión para generar y editar), y lo hace con licencia Apache 2.0, lo que facilita su uso comercial y su integración en productos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con dos vias de decodificacion separadas (texto e imagen), tokenizador de imagen desacoplado, basado en Qwen-VL-2.5 para comprension visual |
-| Parametros totales | 3.967.161.400 (3,97B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos originales en safetensors; se puede cuantizar posteriormente) |
-| Idiomas soportados | No disponible (se infiere multilingue por su base Qwen-VL-2.5, pero no se especifica) |
+| Arquitectura | MLLM Qwen2.5-VL + transformer de difusion OmniGen2 (flow matching) con VAE y scheduler Euler |
+| Parametros totales | 3.967.161.400 |
+| Parametros activos | no disponible (no es MoE según la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (layout diffusers) |
 
 ## Arquitectura y entrenamiento
 
-OmniGen2 presenta una arquitectura innovadora respecto a su predecesor: en lugar de un único decodificador compartido para todas las modalidades, introduce dos vías de decodificación independientes —una para texto y otra para imagen— con parámetros no compartidos. Esto evita la interferencia entre modalidades y permite optimizar cada vía según sus requisitos específicos. El tokenizador de imagen está desacoplado del de texto, lo que facilita una representación más granular y consistente de los tokens visuales. La parte de comprensión visual se inicializa desde Qwen-VL-2.5, lo que proporciona una base robusta para el entendimiento de imágenes.
+La arquitectura es un sistema multimodal compuesto. Por un lado, un MLLM basado en Qwen2.5-VL procesa la instrucción del usuario y, cuando corresponde, las imágenes de entrada, extrayendo representaciones semánticas de la tarea. Por otro, un transformer de difusión específico de OmniGen2 genera la imagen de salida mediante flow matching, muestreado con un scheduler Euler. El repositorio incluye además el VAE y el código del pipeline (`OmniGen2Pipeline` en diffusers), lo que permite cargar el conjunto completo desde una única carpeta.
 
-En cuanto al entrenamiento, el equipo ha publicado el código de fine-tuning y los datasets utilizados (X2I2), aunque no se detallan en la información disponible el número total de tokens de entrenamiento ni la composición exacta del dataset. Se menciona que el modelo soporta técnicas de aceleración de inferencia como TeaCache y TaylorSeer, y que puede ejecutarse sin flash-attention, aunque su uso mejora el rendimiento. El informe técnico (arXiv:2506.18871) describe los detalles completos del entrenamiento y la arquitectura, pero no se incluyen en esta ficha por falta de datos específicos.
+El modelo mantiene rutas de decodificación separadas para texto e imagen, lo que es la base de sus capacidades unificadas: comprensión visual, texto-a-imagen, edición guiada por instrucciones y generación en contexto (usar imágenes de referencia dentro de la propia instrucción). No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni la existencia de fases de RLHF o DPO. Tampoco se detallan innovaciones adicionales más allá del esquema de flow matching y la separación de rutas de decodificación.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts textuales (text-to-image) con alta fidelidad y calidad estética.
-- Comprensión visual: interpretación y análisis de contenido de imágenes, heredado de Qwen-VL-2.5.
-- Edición de imágenes guiada por instrucciones: modificación precisa de imágenes existentes siguiendo comandos en lenguaje natural.
-- Generación in-context: capacidad de combinar diversas entradas (personas, objetos de referencia, escenas) para producir salidas visuales novedosas y coherentes.
-- Pipeline any-to-any: acepta entradas mixtas (texto, imágenes) y genera salidas en múltiples modalidades.
-- Soporte para inferencia acelerada mediante TeaCache y TaylorSeer (técnicas de caché y predicción de tokens).
-- Integración con ComfyUI oficial y Gradio para demos interactivas.
-- No se menciona soporte explícito para tool calling, agentes o razonamiento multi-paso en la información disponible.
+- Comprensión visual: interpretación de imágenes de entrada a través del componente Qwen2.5-VL.
+- Generación texto-a-imagen: síntesis de imágenes a partir de descripciones en lenguaje natural.
+- Edición de imagen guiada por instrucciones: modificación de imágenes existentes siguiendo órdenes textuales.
+- Generación en contexto: uso de imágenes de referencia incluidas en la instrucción para condicionar la salida.
+- Procesamiento de texto multimodal: el MLLM genera respuestas textuales sobre el contenido visual.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la model card no declara idiomas.
+- Modo thinking, audio u otras modalidades: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Edición de imágenes por instrucciones en flujos de diseño: un usuario puede cargar una fotografía y pedir "cambia el fondo a una playa al atardecer" o "convierte a la persona en estilo anime", y OmniGen2 ejecuta la modificación con precisión, lo que resulta útil en estudios de diseño y producción de contenido visual.
-- Generación de imágenes para marketing y publicidad: a partir de descripciones textuales detalladas, el modelo crea imágenes de producto o escenas promocionales sin necesidad de sesiones fotográficas, reduciendo costes y tiempos de producción.
-- Creación de variaciones de personajes o sujetos: mediante generación in-context, se puede proporcionar una imagen de referencia de un objeto o persona y pedir al modelo que lo coloque en diferentes escenarios o poses, útil para concept art y desarrollo de videojuegos.
-- Asistencia a personas con discapacidad visual: combinando comprensión visual y generación de texto, el modelo puede describir imágenes y también generar representaciones visuales de descripciones, facilitando la accesibilidad en aplicaciones de asistencia.
-- Prototipado rápido en diseño de producto: los diseñadores pueden esbozar una idea en texto ("una silla ergonómica de madera clara con reposabrazos metálicos") y obtener una imagen preliminar para iterar antes de pasar a modelado 3D.
-- Investigación en generación multimodal unificada: al ser un modelo abierto con código de entrenamiento disponible, sirve como base para experimentos académicos sobre control fino de generación, edición instruccional y composición de sujetos, permitiendo a los investigadores reproducir y extender los resultados.
+- Edición de producto para catálogos de comercio electrónico: dado un conjunto de fotos de un artículo, el modelo puede aplicar instrucciones como cambiar el fondo o el color de una prenda, reduciendo el coste de sesiones fotográficas frente a un pipeline de edición manual.
+- Generación de ilustraciones a partir de briefs textuales: equipos de marketing pueden describir una escena y obtener una imagen coherente con el estilo solicitado, integrando la generación en flujos de creación de contenido.
+- Asistentes visuales para accesibilidad: el componente Qwen2.5-VL permite describir imágenes y responder preguntas sobre ellas, útil en aplicaciones que convierten contenido visual en texto para usuarios con discapacidad visual.
+- Prototipado rápido de interfaces y mockups: a partir de una descripción o de un boceto de referencia, el modelo genera variantes visuales que los diseñadores pueden iterar antes de pasar a producción.
+- Moderación y análisis de contenido visual: el modelo puede describir y clasificar imágenes entrantes, sirviendo como primera capa de revisión en plataformas que reciben contenido generado por usuarios.
+- Generación en contexto para consistencia de personajes o productos: usando imágenes de referencia en la propia instrucción, se pueden producir nuevas escenas manteniendo la identidad visual de un personaje o un objeto, útil en cómics, storyboards y campañas seriadas.
+- Investigación en modelos multimodales unificados: al estar disponible en layout diffusers con licencia Apache 2.0, sirve como base para experimentos de fine-tuning y comparación de arquitecturas unificadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El equipo menciona un benchmark propio llamado OmniContext para evaluar la generación in-context, pero no se proporcionan cifras concretas en la documentación consultada. Se recomienda consultar el informe técnico (arXiv:2506.18871) para obtener métricas detalladas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 3,97B parámetros y pesos en fp16, el modelo requiere aproximadamente 8-10 GB de VRAM solo para los pesos. Añadiendo activaciones y overhead, se recomienda al menos 12-16 GB para inferencia cómoda.
-- GPU recomendadas: NVIDIA RTX 3090/4090 (24 GB) o superior, o GPUs de datacenter como A100 (40/80 GB) para mayor velocidad y batch.
-- En consumer GPU: sí, cabe en GPUs de 16 GB o más, aunque con limitaciones de resolución de imagen y velocidad. El README menciona soporte para CPU offload, lo que permite ejecutar en GPUs con menos VRAM (por ejemplo, 8 GB) a costa de rendimiento.
-- Opciones de despliegue: el modelo se integra con diffusers (pipeline OmniGen2Pipeline), también se puede usar con el código original del repositorio GitHub, ComfyUI (soporte oficial) y Gradio para demos. No se menciona soporte nativo para vLLM, llama.cpp u Ollama, ya que es un modelo de generación de imágenes, no de lenguaje puro.
-- Latencia y throughput: no disponibles en la información. Se sabe que el uso de TeaCache y TaylorSeer acelera la inferencia, pero no se cuantifica.
+- El repositorio ocupa 31,3 GB en safetensors, por lo que se necesita al menos ese espacio en disco para descargar los pesos completos.
+- Con 3.967.161.400 parámetros, la inferencia en precisión completa (fp32) requeriría del orden de 16 GB solo para los pesos, a los que se suman activaciones, VAE y el MLLM; en bf16/fp16 el peso de los parámetros ronda los 8 GB, pero el consumo real de VRAM es mayor por los estados intermedios del pipeline de difusión y del modelo de lenguaje.
+- GPU recomendadas: no hay datos oficiales en la información proporcionada; por tamaño, tarjetas con 24 GB o más (RTX 4090, A100, H100) son las candidatas razonables para ejecutar el pipeline completo sin cuantización agresiva.
+- Viabilidad en GPU de consumo: no confirmada en la información disponible; probablemente requiere cuantización o descarga parcial de componentes en tarjetas de 16 GB o menos.
+- Opciones de despliegue: el modelo está empaquetado para diffusers (`OmniGen2Pipeline`); el resto de backends (vLLM, llama.cpp, Ollama, TGI) no están documentados para este modelo en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Capacidades principales | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OmniGen2 (este) | 3,97B | No disponible | Texto-imagen, edicion, comprension visual, in-context | Apache 2.0 | Hugging Face, ModelScope |
-| OmniGen v1 | ~3,8B (estimado) | No disponible | Texto-imagen, edicion, in-context (sin comprension visual tan robusta) | Apache 2.0 | Hugging Face |
-| Emu3 (generacion unificada) | 8B (aprox.) | No disponible | Texto, imagen, video (generacion y comprension) | MIT (parcial) | Hugging Face |
-| Show-o | 4B (aprox.) | No disponible | Texto-imagen, edicion, comprension visual | Apache 2.0 | Hugging Face |
+| OmniGen2 (este espejo) | 3.967.161.400 | no disponible | Comprension visual, texto-a-imagen, edicion, generacion en contexto | Apache 2.0 | Hugging Face, layout diffusers |
+| OmniGen (version original) | no disponible | no disponible | Texto-a-imagen y edicion guiada por instrucciones | no disponible en la informacion proporcionada | Hugging Face |
+| Alternativas VLM + difusion separadas (p. ej. Qwen2.5-VL + un modelo de difusion independiente) | variable | variable | Comprension y generacion por separado | variable | variable |
 
-Nota: los datos de modelos comparables son aproximados y provienen de conocimiento general, no de la información proporcionada. La comparación se basa en la categoría de modelos unificados multimodales. OmniGen2 se distingue por su arquitectura de doble vía y su base Qwen-VL-2.5, que le otorgan una ventaja en comprensión visual frente a OmniGen v1.
+La comparativa con alternativas concretas no puede completarse con datos verificados a partir de la información proporcionada; los datos de OmniGen original y de otras alternativas no están disponibles en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información detallada sobre sesgos o alucinaciones específicas del modelo. Como todo modelo generativo, puede producir imágenes con distorsiones o incoherencias en escenas complejas, y su comprensión visual puede fallar en casos ambiguos.
-- La longitud de contexto no está especificada, lo que limita la planificación de tareas que requieran entradas muy largas (múltiples imágenes o prompts extensos).
-- Los idiomas soportados no se documentan explícitamente; aunque la base Qwen-VL-2.5 es multilingüe, no se garantiza un rendimiento uniforme en todos los idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos de los modelos base (Qwen-VL-2.5) por si hubiera restricciones adicionales.
-- El modelo tiene 3,97B parámetros, lo que lo hace relativamente ligero, pero la generación de imágenes de alta resolución puede requerir más VRAM de la estimada si se usan tamaños de salida grandes.
-- La versión alojada en `chibifire/omnigen2-base-df5dca8a` es un espejo no oficial; se recomienda usar el repositorio oficial `OmniGen2/OmniGen2` para producción.
+- No se dispone de información sobre sesgos conocidos del modelo; al ser un modelo generativo de imágenes, puede reproducir estereotipos presentes en sus datos de entrenamiento.
+- Riesgo de alucinación: en la ruta de comprensión visual, el MLLM puede describir elementos inexistentes; en la ruta de generación, puede producir imágenes que no respeten fielmente la instrucción.
+- No se declaran idiomas soportados, por lo que el rendimiento multilingüe es incierto y conviene validar el idioma de despliegue antes de producción.
+- La longitud de contexto no está documentada, lo que impide planificar instrucciones largas o múltiples imágenes de referencia con garantías.
+- Este repositorio es un espejo de terceros (chibifire) y no el repositorio oficial; para producción conviene verificar la integridad de los pesos contra el upstream OmniGen2/OmniGen2 y fijar la revisión usada.
+- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y la atribución correspondiente; conviene revisar también las condiciones del modelo base Qwen2.5-VL que integra el sistema.
+- El tamaño del repositorio (31,3 GB) y la composición multimodal implican requisitos de almacenamiento y memoria considerables; no se han publicado cifras de latencia que permitan dimensionar un servicio en producción.
+- No hay información sobre cuantizaciones oficiales ni sobre backends de inferencia optimizados, lo que limita las opciones de despliegue de bajo coste.
 
 ## Enlaces
 
-- Modelo oficial en Hugging Face: https://huggingface.co/OmniGen2/OmniGen2
-- Modelo espejo (este): https://huggingface.co/chibifire/omnigen2-base-df5dca8a
-- Repositorio GitHub: https://github.com/VectorSpaceLab/OmniGen2
-- Página del proyecto: https://vectorspacelab.github.io/OmniGen2/
-- Informe técnico (arXiv): https://arxiv.org/abs/2506.18871
-- Paper de OmniGen v1 (referencia): https://arxiv.org/abs/2404.07724
-- Dataset X2I2: https://huggingface.co/datasets/OmniGen2/X2I2
-- Benchmark OmniContext: https://huggingface.co/datasets/OmniGen2/OmniContext
-- Demo en HF Spaces: https://huggingface.co/spaces/OmniGen2/OmniGen2
-- Guía de ComfyUI: https://comfyanonymous.github.io/ComfyUI_examples/omnigen
+- Repositorio en Hugging Face: https://huggingface.co/chibifire/omnigen2-base-df5dca8a
+- Modelo upstream: https://huggingface.co/OmniGen2/OmniGen2
+- Código en GitHub: https://github.com/VectorSpaceLab/OmniGen2
+- Paper: https://arxiv.org/abs/2506.18871
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

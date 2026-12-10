@@ -5,7 +5,7 @@
   "author": "musashi2026",
   "url": "https://huggingface.co/musashi2026/Gemma-4-31B-JP-VanillaChan-v3",
   "created_at": "2026-12-09T22:43:17.000Z",
-  "updated_at": "2026-12-09T22:46:58.000Z",
+  "updated_at": "2026-12-10T03:13:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 58,
   "trending_score": 0,
   "parameters": 30620571500,
   "parameters_human": "30.62B",

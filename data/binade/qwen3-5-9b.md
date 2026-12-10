@@ -2,111 +2,102 @@
 
 ## Resumen
 
-Binade/Qwen3.5-9B es el checkpoint del modelo Qwen3.5-9B (organización Qwen) recomprimido sin pérdida con Binade, una herramienta de compresión e inferencia desarrollada por Guy Shafir y Tulber. No se trata de un modelo nuevo ni de un afinado: es el mismo conjunto de pesos BF16, empaquetado en tensores uint8 mediante una codificación del exponente por rango de frecuencia que conserva signo y mantisa, y decodificado dentro de las propias multiplicaciones de matrices en tiempo de inferencia.
+Binade/Qwen3.5-9B es un checkpoint del modelo Qwen3.5-9B de Alibaba Qwen empaquetado con Binade, una tecnica de compresion sin perdidas desarrollada por Guy Shafir y Tulber. El objetivo no es crear un modelo nuevo, sino reducir el espacio en disco y memoria del checkpoint original (19,31 GB en BF16) hasta 13,27 GB sin alterar un solo bit de los pesos: la decodificacion produce logits y tokens identicos al modelo BF16 de referencia, no aproximados. Esto lo diferencia de las cuantizaciones convencionales (MLX 8-bit, GGUF Q4, etc.), que son lossy y degradan la salida.
 
-El interés es doble. Por un lado, reduce el checkpoint de 19,31 GB a 13,27 GB (10,722 bits por peso en los tensores empaquetados) manteniendo los pesos originales bit a bit, recuperables con `binade unpack`. Por otro, y esto es lo diferencial frente a una cuantización al uso, la salida es idéntica bit a bit a la del modelo BF16: los logits coinciden en 16.352 de 16.352 posiciones de WikiText-2 y 32 de 32 generaciones greedy de 128 tokens son idénticas, tanto en Apple M4 Max como en NVIDIA RTX PRO 6000 Blackwell.
+El modelo base es un transformer de Qwen con 10.485.553.060 parametros reales (segun safetensors), de los cuales el runtime carga la parte de texto a traves de mlx-lm. El checkpoint conserva todos los tensores del original, incluidos los de vision y los de prediccion multi-token, aunque la exactitud solo se ha verificado en generacion de texto.
 
-El modelo declarado tiene 10.485.553.060 parámetros según los safetensors, pese al sufijo "9B" del nombre comercial. La model card no aporta datos sobre arquitectura interna, longitud de contexto, composición del corpus de entrenamiento ni resultados de benchmarks de calidad, por lo que esta ficha se limita a lo verificado en la información disponible.
+Su relevancia actual es doble: por un lado, demuestra que es posible comprimir pesos de un LLM de ~10.000 millones de parametros de forma bit-exacta con una ganancia de ~31% en tamano; por otro, ofrece una via para ejecutar el modelo en Apple Silicon (M3/M4) con mayor velocidad que BF16 (34,4 frente a 26,9 tok/s en decodificacion greedy con M4 Max) y con verificacion criptografica de integridad de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de la familia Qwen3.5 (tag `qwen3_5`); capas, cabezas y detalles internos no disponibles |
-| Parametros totales | 10.485.553.060 (~10,49 B) segun safetensors; el nombre comercial indica 9B |
-| Parametros activos | No aplica: no se indica que sea un modelo MoE (no disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No es una cuantizacion: BF16 comprimido sin perdida a 10,722 bits/peso. Se cita MLX 8-bit solo como referencia comparativa (con perdida) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 en los pesos (heredada del modelo base); Binade es Apache-2.0 |
-| Formato de pesos | safetensors con tensores uint8 empaquetados (formato Binade 2, commit `2096638`); `binade unpack` restaura BF16 bit a bit |
-| Tamano del checkpoint | 13,27 GB empaquetado (13,3 GB de repo) frente a 19,31 GB en BF16 |
-| Pesos incluidos | Todos los tensores del original, incluidos los de vision y multi-token prediction |
-| Pesos servidos en runtime | Solo el modelo de texto, cargado via mlx-lm |
-| Libreria | `binade` (extra `binade[cuda]` para Linux + CUDA 12) |
-| Requisitos de runtime | MLX 0.32.2 y mlx-lm 0.31.3 (instalados por `pip install binade`) |
+| Arquitectura | Transformer (Qwen3.5), pesos empaquetados con formato Binade 2 |
+| Parametros totales | 10.485.553.060 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Empaquetado Binade sin perdidas (10,722 bits por peso en los tensores empaquetados); el Hub lo etiqueta como 8-bit por almacenarse como uint8, pero los pesos son BF16 completos |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (pesos y Binade) |
+| Formato de pesos | safetensors empaquetados (uint8), restaurables a BF16 con `binade unpack`; runtime via mlx-lm |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base no se detalla en la informacion disponible; el tag `qwen3_5` y el enlace a Qwen/Qwen3.5-9B sitúan el checkpoint en la familia Qwen3.5, con pesos adicionales de vision y de prediccion multi-token presentes en el repositorio. No hay datos sobre número de tokens de entrenamiento, composición del dataset, ni sobre si hubo RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones de atención del modelo base.
+El checkpoint no incluye informacion sobre el entrenamiento del modelo base Qwen3.5-9B: no se detallan numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo que si se documenta es el proceso de empaquetado: Binade codifica el exponente de cada peso por su rango de frecuencia y conserva signo y mantisa intactos. Los kernels decodifican los pesos dentro de los productos matriciales y suman los productos en el mismo orden que los kernels BF16 del framework, de modo que los logits coinciden bit a bit con el original.
 
-La innovación técnica documentada pertenece a la capa de compresión. Binade codifica el exponente de cada peso por su rango de frecuencia y deja intactos signo y mantisa; los kernels decodifican los pesos dentro de los productos de matrices y acumulan los productos en el mismo orden que los kernels BF16 del framework, de modo que logits y tokens generados coinciden con el original. La verificación reportada incluye 775 tensores desempaquetados y comparados con el checkpoint original con 0 valores distintos, 16.352 posiciones de WikiText-2 con logits bit-idénticos en Apple M4 Max y en NVIDIA RTX PRO 6000 Blackwell, y 32 generaciones greedy de 128 tokens idénticas en tokens y log-probabilidades. Frente a esto, la cuantización MLX 8-bit usada como contraste no reproduce ninguna de las 16.352 posiciones (98,2 % de acuerdo en argmax).
+La verificacion de exactitud es exhaustiva: 775 tensores desempaquetados y comparados sin ninguna diferencia; los 4 ficheros restaurados con el SHA-256 que el Hub lista para el checkpoint original; 16.352 posiciones de WikiText-2 con logits identicos en Apple M4 Max y en NVIDIA RTX PRO 6000 Blackwell; y 32 generaciones greedy de 128 tokens identicas en tokens y log-probabilidades. Como contraste, la cuantizacion MLX 8-bit no coincide en ninguna de las 16.352 posiciones (98,2% de acuerdo en argmax). El checkpoint conserva tambien los pesos de vision y de prediccion multi-token, aunque el runtime solo sirve texto.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno: el modelo se sirve con `mlx_lm.generate` aplicando la plantilla de chat del tokenizador.
-- Salida determinista bit a bit respecto al BF16 original en decodificación greedy, incluidas las log-probabilidades.
-- Recuperación exacta del checkpoint original: `binade unpack Binade/Qwen3.5-9B --out Qwen3.5-9B-bf16` restaura todos los tensores, visión y predicción multi-token incluidos.
-- Ejecución en Apple Silicon (kernels de prompt fusionados en GPUs M3 y M4) y en NVIDIA con el extra CUDA.
-- Capacidades heredadas del modelo base (razonamiento, código, matemáticas, multilingüismo, tool calling, agentes): no documentadas en esta model card, por lo que no se pueden afirmar.
-- Procesamiento de imagen: los pesos de visión están en el checkpoint, pero el runtime solo carga el modelo de texto; no hay soporte de visión en inferencia según la información disponible.
+- Generacion de texto y conversacion multi-turno mediante `apply_chat_template` y mlx-lm.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen3.5-9B (no se detallan capacidades especificas en la model card).
+- Salida bit-identica al modelo BF16 de referencia, incluidos logits y log-probabilidades.
+- Restauracion exacta del checkpoint original con `binade unpack`, con verificacion SHA-256 por fichero.
+- Ejecucion en Apple Silicon (M3/M4) y en NVIDIA (RTX PRO 6000, L4, A100 verificadas).
+- Capacidades de vision y prediccion multi-token presentes en los pesos, pero no servidas por el runtime de texto.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con memoria unificada: un Mac equipado con M3 o M4 puede cargar el checkpoint de 13,27 GB y generar a 34,4 tok/s en greedy, sin renunciar a la fidelidad numérica del BF16.
-- Servicio de chat en produccion sobre Apple Silicon: al usar los kernels de prompt fusionados en GPUs M3/M4, se evita la reconstrucción de pesos BF16 en cada prompt y se mantiene la equivalencia exacta con el modelo original.
-- Reproducibilidad y auditoría de resultados: al ser la salida bit-idéntica, los experimentos de evaluación y las comparativas entre ejecuciones no se ven contaminadas por variaciones de cuantización.
-- Evaluación de modelos con presupuesto de almacenamiento reducido: 13,27 GB frente a 19,31 GB (−31 %) permite mantener más checkpoints en disco o en un registro de artefactos sin perder fidelidad.
-- Despliegue en GPU NVIDIA (RTX PRO 6000 Blackwell, L4, A100 verificadas) para pipelines de generación de texto donde se exige equivalencia numérica con el BF16 de referencia.
-- Docencia e investigación sobre compresión: el par (checkpoint empaquetado, resultado de roundtrip y de exactitud) sirve como caso de estudio reproducible de compresión sin pérdida aplicada a pesos de LLM.
-- Generación de texto en pipelines de CI con verificación de regresión: al ser determinista frente al BF16, se pueden fijar salidas esperadas y detectar cambios reales del modelo o del entorno.
+- Inferencia local en Mac con M3/M4: el modelo se ejecuta con mlx-lm y kernels fusionados de Binade, logrando 34,4 tok/s frente a 26,9 tok/s en BF16, con la ventaja adicional de ocupar 13,27 GB en disco en lugar de 19,31 GB.
+- Despliegue con requisitos de reproducibilidad estricta: al ser bit-exacto, los resultados son indistinguibles del checkpoint BF16, lo que permite auditar salidas y comparar experimentos sin la variabilidad introducida por cuantizaciones lossy.
+- Distribucion de pesos con verificacion de integridad: `binade unpack --check` valida el SHA-256 de cada fichero restaurado, util para pipelines que necesitan garantizar que los pesos no han sido alterados.
+- Investigacion sobre compresion de LLM: sirve como referencia para comparar tecnicas lossless frente a cuantizacion (MLX 8-bit, GGUF) en terminos de tamano, velocidad y fidelidad de logits.
+- Entornos con memoria limitada en Apple Silicon: la reduccion de ~6 GB en el checkpoint facilita cargar el modelo en equipos con RAM unificada ajustada, manteniendo la fidelidad BF16.
+- Evaluacion de modelos Qwen3.5-9B en texto: al servir texto via mlx-lm, es adecuado para pruebas de generacion y conversacion, aunque no para tareas de vision con este runtime.
+- Reproduccion de benchmarks y comparativas: al ser bit-exacto, cualquier metrica medida sobre este checkpoint es valida para el modelo BF16 original, sin necesidad de reejecutar en BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los datos reportados son de exactitud, tamano y velocidad:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos publicados son de exactitud y velocidad:
 
-| Metrica | Resultado |
-|---|---|
-| Tensores desempaquetados y comparados con el original | 775 tensores, 0 valores distintos |
-| Logits en 16.352 posiciones de WikiText-2 (Apple M4 Max) | 16.352 / 16.352 bit-idénticos |
-| Generaciones greedy de 128 tokens (Apple M4 Max) | 32 / 32 idénticas en tokens y log-probabilidades |
-| Logits en 16.352 posiciones (NVIDIA RTX PRO 6000 Blackwell) | 16.352 / 16.352 bit-idénticos; 32 / 32 generaciones |
-| MLX 8-bit (referencia con perdida) | 0 / 16.352 posiciones idénticas; 98,2 % de acuerdo en argmax |
-| Checkpoint BF16 | 19,31 GB |
-| Checkpoint Binade | 13,27 GB (10,722 bits/peso) |
-| Decodificacion greedy, Apple M4 Max, BF16 | 26,9 tok/s |
-| Decodificacion greedy, Apple M4 Max, Binade | 34,4 tok/s |
-| Decodificacion greedy, Apple M4 Max, MLX 8-bit | 48,7 tok/s |
+| Metrica | BF16 | Binade | MLX 8-bit |
+|---|---|---|---|
+| Tamano del checkpoint | 19,31 GB | 13,27 GB | no disponible |
+| Bits por peso (tensores empaquetados) | 16 | 10,722 | no disponible |
+| Decodificacion greedy, M4 Max | 26,9 tok/s | 34,4 tok/s | 48,7 tok/s |
+| Posiciones WikiText-2 con logits identicos (de 16.352) | referencia | 16.352 | 0 |
+| Generaciones greedy identicas (de 32) | referencia | 32 | no disponible |
+| Acuerdo de argmax | referencia | 100% | 98,2% |
 
 ## Requisitos de hardware
 
-- VRAM/espacio en disco: 13,27 GB de pesos empaquetados; el BF16 desempaquetado ocupa 19,31 GB. Para inferencia hay que anadir la memoria de activaciones, KV cache (longitud de contexto no disponible) y overhead del runtime; el checkpoint empaquetado deja margen en GPUs de 16 GB, el BF16 no.
-- Apple Silicon: GPUs M3 y M4 ejecutan los kernels de prompt fusionados; las pruebas de exactitud y velocidad se hicieron en un M4 Max.
-- NVIDIA verificadas: RTX PRO 6000 Blackwell Server Edition, L4 y A100. En otras GPUs los prompts reconstruyen pesos BF16: el resultado es exacto pero mas lento.
-- GPU de consumo: una RTX 4090 (24 GB) puede alojar el checkpoint empaquetado o incluso el BF16 desempaquetado, aunque la exactitud solo esta verificada en las GPUs citadas.
-- Opciones de despliegue: `pip install binade` (Apple Silicon) o `pip install "binade[cuda]"` (Linux + CUDA 12), con MLX 0.32.2 y mlx-lm 0.31.3; el CLI `binade unpack` para recuperar BF16. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput conocido: 34,4 tok/s en greedy sobre M4 Max (frente a 26,9 tok/s del BF16 y 48,7 tok/s del MLX 8-bit). No hay datos de latencia de prefill, throughput con batching ni cifras para NVIDIA.
+- VRAM/RAM: el checkpoint ocupa 13,27 GB en disco; en memoria, los pesos empaquetados se decodifican durante la inferencia, por lo que se requiere espacio para los pesos empaquetados y los buffers de computo (cifra exacta de VRAM no disponible).
+- Apple Silicon: M3 y M4 ejecutan los kernels fusionados de prompt; requiere MLX 0.32.2 y mlx-lm 0.31.3 (instalados por `pip install binade`).
+- NVIDIA: verificado en RTX PRO 6000 Blackwell Server Edition, L4 y A100 con CUDA 12 (`pip install "binade[cuda]"`). En otras GPUs los prompts reconstruyen pesos BF16, lo que es exacto pero mas lento.
+- GPU consumer: no se confirma soporte verificado en RTX 4090 u otras consumer; solo se listan las GPUs NVIDIA probadas.
+- Despliegue: runtime propio de Binade sobre mlx-lm; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia/throughput: 34,4 tok/s en decodificacion greedy con M4 Max; no se publican cifras de throughput en NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano | Velocidad (M4 Max, greedy) | Exactitud vs BF16 | Licencia |
-|---|---|---|---|---|---|---|
-| Binade/Qwen3.5-9B | 10,49 B | no disponible | 13,27 GB | 34,4 tok/s | bit-idéntica | Apache-2.0 |
-| Qwen/Qwen3.5-9B (BF16) | 10,49 B | no disponible | 19,31 GB | 26,9 tok/s | referencia | Apache-2.0 |
-| Qwen3.5-9B en MLX 8-bit (con perdida) | 10,49 B | no disponible | no disponible | 48,7 tok/s | 0 / 16.352 posiciones; 98,2 % argmax | Apache-2.0 |
+| Modelo | Parametros | Contexto | Tamano | Licencia | Notas |
+|---|---|---|---|---|---|
+| Binade/Qwen3.5-9B | 10.485.553.060 | no disponible | 13,27 GB | Apache-2.0 | Bit-exacto a BF16; runtime mlx-lm |
+| Qwen/Qwen3.5-9B (BF16) | 10.485.553.060 | no disponible | 19,31 GB | Apache-2.0 | Referencia sin comprimir |
+| Qwen3.5-9B en MLX 8-bit | 10.485.553.060 | no disponible | no disponible | Apache-2.0 | Lossy; 48,7 tok/s en M4 Max, 98,2% de acuerdo en argmax |
 
-No se dispone de datos de arquitectura, contexto o benchmarks de calidad del modelo base ni de alternativas de otros desarrolladores, por lo que no es posible una comparativa funcional con modelos de la misma categoria.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La exactitud esta ligada a los kernels de MLX: los requisitos fijan MLX 0.32.2 y mlx-lm 0.31.3, y cambios de version pueden romper la equivalencia bit a bit.
-- Solo se sirve el modelo de texto a traves de mlx-lm; los pesos de vision y de prediccion multi-token estan en el checkpoint pero no se cargan en inferencia. La exactitud solo se verifico en generacion de texto.
-- En GPUs NVIDIA no listadas (RTX PRO 6000, L4, A100), los kernels de prompt no estan verificados y reconstruyen pesos BF16: resultados exactos pero mas lentos.
-- El repositorio aparece etiquetado como "8-bit" y el recuento de parametros del Hub se calcula por bytes (tensores uint8); no debe interpretarse como una cuantizacion a 8 bits. Los pesos son BF16 completos.
-- La model card no documenta sesgos, tasas de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base; no se pueden evaluar con la informacion disponible.
-- Dependencia de una libreria y un formato poco extendidos (`binade`, formato 2), sin soporte documentado en vLLM, llama.cpp, Ollama o TGI, lo que limita su integracion en stacks convencionales.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de terceros mas alla de los resultados publicados por el autor.
-- Licencia Apache-2.0 en los pesos y en Binade, sin restricciones adicionales documentadas para uso comercial; conviene revisar el fichero LICENSE del repositorio antes de desplegar.
+- La exactitud bit a bit esta ligada a los kernels de MLX; cambios de version de MLX o mlx-lm pueden romper la garantia, por lo que se fijan MLX 0.32.2 y mlx-lm 0.31.3.
+- En GPUs NVIDIA no verificadas (fuera de RTX PRO 6000, L4 y A100), los prompts reconstruyen pesos BF16, lo que es exacto pero mas lento.
+- El runtime solo sirve texto: aunque el checkpoint conserva pesos de vision y de prediccion multi-token, no se sirven a traves de mlx-lm, y la exactitud solo se ha probado en generacion de texto.
+- El Hub etiqueta el repositorio como 8-bit y cuenta parametros por bytes (uint8), lo que puede inducir a error: los pesos son BF16 completos y se restauran bit a bit.
+- No se documentan sesgos, riesgo de alucinacion, limitaciones de contexto o idioma del modelo base; habria que consultar la model card de Qwen/Qwen3.5-9B.
+- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base; conviene revisar los terminos del checkpoint original.
+- El ecosistema de despliegue es limitado: no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- El modelo tiene pocas descargas (191) y cero likes en el momento de la consulta, lo que sugiere una adopcion limitada y poca validacion externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Binade/Qwen3.5-9B
+- Hugging Face: https://huggingface.co/Binade/Qwen3.5-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio de Binade: https://github.com/GuyShafir/binade
+- Repositorio Binade: https://github.com/GuyShafir/binade
 - Paper de Binade: https://github.com/GuyShafir/binade/blob/main/paper/binade.pdf
-- Verificacion de roundtrip: https://github.com/GuyShafir/binade/blob/main/results/Qwen3.5-9B/roundtrip_v2.md
-- Exactitud en Apple Silicon: https://github.com/GuyShafir/binade/blob/main/results/Qwen3.5-9B/exactness_scale.md
-- Exactitud en CUDA: https://github.com/GuyShafir/binade/blob/main/results/cuda/Qwen3.5-9B/exactness_scale.md
+- Resultados de roundtrip: https://github.com/GuyShafir/binade/blob/main/results/Qwen3.5-9B/roundtrip_v2.md
+- Resultados de exactitud (Apple): https://github.com/GuyShafir/binade/blob/main/results/Qwen3.5-9B/exactness_scale.md
+- Resultados de exactitud (CUDA): https://github.com/GuyShafir/binade/blob/main/results/cuda/Qwen3.5-9B/exactness_scale.md
 - Velocidad de decodificacion: https://github.com/GuyShafir/binade/blob/main/results/Qwen3.5-9B/decode_speed.md
 - Resultados en NVIDIA: https://github.com/GuyShafir/binade/tree/main/results
-- Licencia: https://huggingface.co/Binade/Qwen3.5-9B/blob/main/LICENSE

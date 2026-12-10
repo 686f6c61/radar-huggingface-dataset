@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA (Low-Rank Adaptation) sobre el modelo base NVIDIA Nemotron-3.5-Lightning-30B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por NVIDIA. El adaptador ha sido entrenado por el usuario RJaat mediante post-entrenamiento con Halo 1.3.0 (rama de competición) para la tarea de extracción estructurada de datos a partir de páginas web, en el marco de la White Circle Halo Competition, pista `ft-nemotron`. El objetivo concreto es convertir texto de páginas HTML en JSON que valide contra un esquema proporcionado.
+El modelo `nemotron-3.5-lightning-web-extract-lora` es un adaptador LoRA desarrollado por el usuario RJaat sobre el modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, un transformer de tipo mezcla de expertos (MoE) de 30.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token. El adaptador se ha post-entrenado con la herramienta Halo 1.3.0 (rama de competicion) para la tarea de extraccion estructurada de datos a partir de paginas web, en el marco de la White Circle Halo Competition, pista `ft-nemotron`.
 
-La relevancia de esta ficha reside en que documenta un caso de ajuste fino muy específico sobre un modelo MoE grande (30B parámetros totales, 3B activos), con decisiones técnicas poco habituales: LoRA restringido únicamente a las proyecciones de atención (`q,k,v,o`, r=64, α=128) para evitar el formato de adaptador `LORA_WITH_EP_EXPERT_LORA` que PEFT estándar no puede cargar, y la desactivación explícita del modo de razonamiento (`enable_thinking: false`) para forzar la emisión directa de JSON. El adaptador ocupa unos 15 MB y se distribuye bajo licencia Apache 2.0.
+La relevancia del adaptador radica en que mejora la fiabilidad de la extraccion de campos JSON a partir de HTML y texto de paginas reales, un problema habitual en pipelines de scraping y enriquecimiento de datos. Segun la model card, el adaptador sube el field-F1 de 0,654 a 0,695 en un conjunto de 75 paginas reales de dominios no vistos, y de 0,970 a 0,984 en un conjunto de items frescos, manteniendo practicamente intacta la capacidad general del modelo base (0,900 en ambos casos en la comprobacion de habilidad general).
 
-Se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, sin pipeline declarado. No debe confundirse con un modelo autónomo: requiere el modelo base de NVIDIA para funcionar y está especializado exclusivamente en extracción estructurada en inglés.
+La publicacion es reciente (diciembre de 2026) y cuenta con un volumen de descargas bajo (19), lo que sugiere que se trata de un artefacto de competicion mas que de un modelo de produccion consolidado. Aun asi, su licencia Apache 2.0 y su formato PEFT estandar lo hacen directamente utilizable sobre el modelo base de NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer MoE (modelo base NVIDIA Nemotron-3.5-Lightning-30B-A3B) |
-| Parametros totales | 30B en el modelo base; adaptador LoRA de ~15 MB |
-| Parametros activos | 3B en el modelo base (MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se entrena y carga en bfloat16) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer MoE `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` |
+| Parametros totales | No disponible para el adaptador; el modelo base declara 30B totales (30B-A3B) |
+| Parametros activos | Aproximadamente 3B en el modelo base (MoE); no disponible para el adaptador |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; el base en BF16) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT estándar, tipo `LORA`) |
+| Formato de pesos | Safetensors (adaptador PEFT `LORA`, ~15 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre NVIDIA Nemotron-3.5-Lightning-30B-A3B, un modelo de arquitectura transformer con mezcla de expertos (MoE) de 30B parámetros totales y 3B activos por token. El ajuste fino emplea LoRA con rango r=64 y α=128, pero restringido exclusivamente a las proyecciones de atención (`q`, `k`, `v`, `o`). Esta decisión es deliberada: la lista de objetivos por defecto de Halo también adapta los expertos MoE y genera un adaptador con el formato `LORA_WITH_EP_EXPERT_LORA`, que PEFT estándar no puede cargar; limitar el LoRA a la atención produce un adaptador `LORA` convencional de 15 MB compatible con PEFT.
+El adaptador es un LoRA de atencion pura con rango 64 y alpha 128 aplicado sobre las proyecciones `q`, `k`, `v` y `o` del modelo base. La model card indica explicitamente que se evito adaptar los expertos MoE porque la lista de objetivos por defecto de Halo genera un adaptador `LORA_WITH_EP_EXPERT_LORA` que PEFT estandar no puede cargar; la variante de solo atencion produce un `LORA` estandar de unos 15 MB compatible con PEFT. El post-entrenamiento se realizo con GRPO (optimizacion de politica por gradiente con recompensa) usando el dataset `RJaat/web-extract-v1`, en el marco de la competicion Halo 1.3.0.
 
-El entrenamiento se realizó con Halo 1.3.0 (rama de competición) y la técnica GRPO (Group Relative Policy Optimization), sobre el dataset `RJaat/web-extract-v1`. Un hallazgo clave documentado por el autor es que, con la plantilla por defecto, el modelo consume todo el presupuesto de tokens en una traza de razonamiento y nunca emite JSON (recompensa 0.013); al renderizar con `enable_thinking: false` se obtiene JSON directo (recompensa 0.78 sobre 1.280 rollouts). No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset.
+Un detalle tecnico critico es el modo de razonamiento: con la plantilla por defecto, el modelo base consume todo el presupuesto de tokens en una traza de razonamiento y nunca emite JSON (recompensa 0,013). Al renderizar con `enable_thinking: false`, el modelo emite JSON directamente (recompensa 0,78 sobre 1.280 rollouts). Por tanto, el adaptador debe cargarse con una plantilla que fije `enable_thinking = false` o pasando `enable_thinking=False` a `apply_chat_template`. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de su identificador.
 
 ## Capacidades
 
-- Extracción estructurada de datos: convierte texto de páginas web en JSON que valida contra un esquema JSON proporcionado en el prompt.
-- Generación directa de JSON sin traza de razonamiento cuando se usa `enable_thinking=False`.
-- Cumplimiento de esquema (schema-valid output): produce salidas conformes a la estructura solicitada.
-- Procesamiento de páginas de dominios no vistos (evaluado en 75 páginas de dominios no vistos).
-- Especialización en inglés: el adaptador está entrenado y evaluado únicamente en inglés.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso más allá del modo de pensamiento del modelo base.
+- Extraccion estructurada de datos: genera JSON valido a partir de un esquema JSON y texto de pagina web.
+- Generacion de texto y razonamiento general heredados del modelo base Nemotron 3.5 Lightning 30B-A3B.
+- Cumplimiento de esquema: produce salidas alineadas con el JSON schema proporcionado en el prompt.
+- Procesamiento de paginas reales de dominios no vistos (evaluado en 75 paginas de dominios no vistos).
+- Modo sin razonamiento (`enable_thinking=False`) para forzar salida directa en JSON.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documentan soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Extracción de datos de scraping web: dado el HTML o texto de una página y un esquema JSON, el adaptador devuelve un objeto JSON con los campos solicitados, lo que permite poblar bases de datos estructuradas desde fuentes no estructuradas.
-- Enriquecimiento de catálogos de producto: extraer nombre, precio, especificaciones y disponibilidad de páginas de e-commerce aplicando un esquema fijo, con el adaptador ajustado para dominios no vistos.
-- Monitorización de precios y disponibilidad: procesar páginas de competidores de forma periódica y volcar los resultados en un pipeline de datos, aprovechando la salida JSON validable.
-- Construcción de datasets de entrenamiento: generar pares (página, JSON) etiquetados de forma automática para alimentar otros modelos de extracción.
-- Automatización de ingestión documental web: convertir páginas de noticias, fichas técnicas o listados en registros estructurados dentro de un ETL.
-- Evaluación comparativa de extracción estructurada: servir como referencia de adaptador LoRA sobre Nemotron en la pista `ft-nemotron` de la competición Halo, con métricas de field-F1 y schema-valid documentadas.
+- Extraccion de fichas de producto en e-commerce: dado un esquema con campos como precio, marca, stock y especificaciones, el adaptador genera el JSON directamente sobre el HTML o texto de la pagina, lo que permite alimentar catalogos estructurados sin post-procesado manual.
+- Enriquecimiento de bases de datos de leads: a partir de paginas corporativas, extraer razon social, sector, direccion y datos de contacto en un esquema fijo, con field-F1 medido de 0,695 en dominios no vistos.
+- Monitorizacion de precios y disponibilidad: ejecutar el adaptador sobre paginas de competidores a intervalos regulares y comparar los JSON generados para detectar cambios, aprovechando que el adaptador mantiene la capacidad general del base.
+- Construccion de datasets de entrenamiento: usar el adaptador como etiquetador automatico de paginas web para generar pares (texto, JSON) que alimenten otros modelos de extraccion.
+- Pipelines de RAG sobre webs corporativas: convertir paginas no estructuradas en registros JSON canonicos antes de indexarlos en una base vectorial, mejorando la calidad de las respuestas.
+- Extraccion de datos de informes y documentacion tecnica: aplicar el mismo prompt de esquema a PDFs convertidos a texto para obtener tablas de especificaciones normalizadas.
+- Automatizacion de back-office: procesar facturas o albaranes escaneados y convertidos a texto para poblar sistemas ERP con campos validados por esquema.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre páginas reales retenidas, con 3 semillas:
+Resultados publicados en la model card (conjuntos held-out, 3 semillas salvo donde se indica):
 
-| Conjunto de evaluacion | Metrica | Base | Este adaptador |
+| Conjunto de evaluacion | Metrica | Base | Adaptador |
 |---|---|---|---|
-| real v2 hard, 75 paginas de dominios no vistos | field-F1 | 0.654 | 0.695 |
-| real v2 hard | schema-valid | 0.751 | 0.707 |
-| items nuevos, semilla 4242, 120 items (1 semilla) | field-F1 | 0.970 | 0.984 |
+| real v2 hard, 75 paginas de dominios no vistos | field-F1 | 0,654 | 0,695 |
+| real v2 hard | schema-valid | 0,751 | 0,707 |
+| items frescos, semilla 4242, 120 items (1 semilla) | field-F1 | 0,970 | 0,984 |
+| comprobacion de habilidad general, 40 items | overall | 0,900 | 0,900 |
 
-El adaptador mejora el field-F1 en dominios no vistos (0.695 frente a 0.654) y en ítems nuevos (0.984 frente a 0.970), pero empeora la validez de esquema en dominios no vistos (0.707 frente a 0.751). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El adaptador mejora el field-F1 pero empeora ligeramente la validez de esquema (0,751 a 0,707) en el conjunto dificil, un intercambio a tener en cuenta.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa ~15 MB y se carga junto al modelo base de 30B parámetros totales (3B activos).
-- VRAM estimada para inferencia en bfloat16: no disponible de forma explícita; un modelo MoE de 30B en bf16 requiere del orden de decenas de GB de VRAM, aunque al activar solo 3B por token el coste de cómputo es menor.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño del modelo base, se requiere hardware de clase profesional (A100, H100 o equivalentes con suficiente VRAM).
-- Viabilidad en GPU de consumo: no disponible; el modelo base de 30B en bf16 previsiblemente no cabe en GPUs de consumo de 24 GB sin cuantización, y el adaptador no documenta recetas de cuantización.
-- Opciones de despliegue: carga vía `transformers` con `PeftModel.from_pretrained`; no se documentan recetas para vLLM, llama.cpp, Ollama o TGI.
+- El adaptador en si ocupa unos 15 MB en safetensors; el coste real lo determina el modelo base de 30B en BF16.
+- VRAM estimada para el modelo base en BF16: aproximadamente 60 GB de pesos mas overhead de activaciones y cache KV; se recomienda A100 80 GB, H100 80 GB o multiples GPU.
+- En cuantizacion de 4 bits el base podria caber en una RTX 4090 (24 GB) o RTX 3090, aunque no se documenta compatibilidad oficial con cuantizacion para este adaptador.
+- Opciones de despliegue: PEFT + Transformers (documentado en la model card). No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Las alternativas naturales serían otros adaptadores LoRA para extracción estructurada sobre Nemotron o sobre modelos MoE de tamaño similar, pero no se aportan métricas ni especificaciones de esos modelos. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este adaptador (RJaat) | 30B base / ~3B activos | No disponible | LoRA para extraccion web | Apache 2.0 | Hugging Face, 19 descargas |
+| Modelo base NVIDIA-Nemotron-3.5-Lightning-30B-A3B | 30B / ~3B activos | No disponible | LLM MoE generalista | No disponible en la informacion | Hugging Face (NVIDIA) |
+| Otros adaptadores de la misma competicion (mismo equipo) | No disponible | No disponible | Extraccion estructurada | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este adaptador (RJaat) | 30B base / 3B activos | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks de alternativas comparables en la informacion proporcionada; la comparativa se limita al modelo base y a los otros dos adaptadores del mismo equipo, de los que no se detallan especificaciones.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse solo en inglés y sobre datos de extracción web, puede heredar sesgos de las páginas de entrenamiento.
-- Riesgo de alucinación: el adaptador puede generar campos JSON inventados o valores incorrectos cuando el esquema no se corresponde con el contenido de la página; la métrica schema-valid en dominios no vistos (0.707) indica que aproximadamente un 29% de las salidas no validan el esquema.
-- Requiere desactivar el modo de pensamiento: con la plantilla por defecto el modelo no emite JSON; es imprescindible cargar con una plantilla que fije `enable_thinking = false` o pasar `enable_thinking=False` a `apply_chat_template`.
-- Compatibilidad de adaptador: solo funciona el formato `LORA` estándar (atención); los adaptadores que incluyen expertos MoE (`LORA_WITH_EP_EXPERT_LORA`) no se cargan con PEFT estándar.
-- Limitación de idioma: solo inglés; no se garantiza rendimiento en castellano ni en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base de NVIDIA, que puede imponer condiciones adicionales.
-- Madurez: cero descargas y cero likes; es un artefacto de competición sin validación externa, por lo que no se recomienda para producción sin evaluación propia.
-- Contexto: no se documenta la longitud de contexto soportada, lo que limita la planificación para páginas largas.
+- El adaptador solo esta entrenado y evaluado en ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Requiere `enable_thinking=False`; con la plantilla por defecto el modelo no emite JSON y la recompensa cae a 0,013.
+- La validez de esquema empeora en el conjunto dificil (0,751 a 0,707), por lo que conviene validar el JSON con un validador de esquema en produccion.
+- Es un adaptador de competicion con 19 descargas y 0 likes; no hay evidencia de uso en produccion ni mantenimiento a largo plazo.
+- Riesgo de alucinacion inherente al modelo base: puede inventar campos o valores cuando el texto de la pagina no contiene la informacion solicitada.
+- La licencia Apache 2.0 aplica al adaptador; deben verificarse las condiciones del modelo base de NVIDIA para uso comercial.
+- No se documentan sesgos especificos; al ser un modelo entrenado principalmente en ingles, puede tener sesgos culturales y linguisticos del corpus de entrenamiento.
+- El adaptador no incluye los expertos MoE; si se necesita adaptar esas capas habria que usar el formato `LORA_WITH_EP_EXPERT_LORA`, no compatible con PEFT estandar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RJaat/nemotron-3.5-lightning-web-extract-lora
+- Hugging Face del adaptador: https://huggingface.co/RJaat/nemotron-3.5-lightning-web-extract-lora
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Dataset: https://huggingface.co/datasets/RJaat/web-extract-v1
-- PEFT: https://github.com/huggingface/peft
-- White Circle Halo Competition: no disponible (no se proporciona URL)
-- Writeup de la pista `ft-nemotron`: no disponible (referenciado en la model card sin URL)
+- Dataset de entrenamiento: https://huggingface.co/datasets/RJaat/web-extract-v1
+- Repositorio PEFT: https://github.com/huggingface/peft
+- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios de la competicion ni demos adicionales.

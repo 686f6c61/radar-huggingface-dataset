@@ -45,31 +45,5 @@
   "renamed_to": "omida-ai/omida-r1",
   "renamed_at": "2026-11-11T05:25:37.510Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - aim-uofa/Omni-R1: [NeurIPS 2025] Official Repo of Omni-R1 ...",
-      "url": "https://github.com/aim-uofa/Omni-R1",
-      "snippet": "[NeurIPS 2025] Official Repo of Omni-R1: Reinforcement Learning for Omnimodal Reasoning via Two-System Collaboration - aim-uofa/Omni-R1"
-    },
-    {
-      "title": "GitHub - gh0st359/axiom-demo: Offline threat intelligence and ...",
-      "url": "https://www.github.com/gh0st359/axiom-demo",
-      "snippet": "GitHub - gh0st359/axiom-demo: Offline threat intelligence and infrastructure analysis system showcasing modular OSINT architecture, secure config handling, and realistic demo data."
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "Track major AI model releases by date across OpenAI, Anthropic, Google, SpaceXAI, DeepSeek, Qwen, Kimi, Meta, Mistral, and more."
-    },
-    {
-      "title": "AI Models | OODA AI",
-      "url": "https://ooda.ai/platform/models",
-      "snippet": "Browse 150+ AI models from OpenAI, Google, Anthropic, Meta, and more. Chat, image, video, code, voice, music, embedding, and 3D models — all in one platform."
-    },
-    {
-      "title": "All models | OpenAI API",
-      "url": "https://developers.openai.com/api/docs/models/all",
-      "snippet": "Browse all available models on the OpenAI Platform."
-    }
-  ]
+  "sources": []
 }

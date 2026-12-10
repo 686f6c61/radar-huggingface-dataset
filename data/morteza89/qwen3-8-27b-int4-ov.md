@@ -2,84 +2,114 @@
 
 ## Resumen
 
-El modelo `Morteza89/qwen3.8-27b-int4-ov` es una conversión no oficial del modelo vision-lenguaje Qwen3.8-27B de Qwen al formato OpenVINO IR con compresión de pesos INT4 asimétrica. El modelo original es un transformador denso de 27 000 millones de parámetros con un codificador visual, diseñado para tareas de imagen-texto y vídeo-texto, con control flexible del razonamiento y una ventana de contexto nativa de 262 000 tokens. Esta conversión, realizada con Optimum Intel y NNCF, reduce el almacenamiento a 15,7 GB y permite la inferencia local en hardware Intel (CPU, GPU, NPU) mediante OpenVINO GenAI u Optimum Intel.
+Qwen3.8 27B OpenVINO INT4 es una conversión no oficial del modelo Qwen/Qwen3.8-27B de Qwen (Alibaba) al formato OpenVINO IR, con compresión de pesos INT4 asimétrica realizada mediante NNCF a través de Optimum Intel. El repositorio lo publica el usuario Morteza89 y está pensado para inferencia local de tipo visión-lenguaje sobre hardware Intel, aceptando texto, imágenes y vídeo según la arquitectura upstream.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un VLM de 27B en equipos de consumo con aceleración OpenVINO, sin necesidad de GPUs de gran memoria. Al ser una conversión no oficial, conviene validar su comportamiento frente al modelo original, especialmente por los efectos de la cuantización INT4. El repositorio incluye ejemplos de uso y un script de benchmark para comparar dispositivos.
+El modelo base es un transformer causal denso de 27.000 millones de parámetros con un codificador de visión acoplado, orientado a tareas image-text-to-text. La conversión reduce el espacio en disco y los requisitos de memoria frente a BF16/FP16, lo que permite ejecutarlo en equipos con GPU integrada Intel Arc o en CPU, a costa de una latencia por token notablemente superior a la de aceleradores dedicados.
+
+Su relevancia actual es práctica: demuestra la ruta de exportación de modelos Qwen de última generación a OpenVINO con cuantización INT4 y proporciona scripts de benchmark reproducibles para CPU, GPU y NPU. Es un artefacto de despliegue, no un modelo nuevo: todas las capacidades, sesgos y limitaciones provienen del modelo original de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal con codificador visual (vision-language model) |
+| Arquitectura | Transformer causal denso con codificador de visión (vision-language model) |
 | Parametros totales | 27 000 millones (27B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262 000 tokens (nativa del modelo original) |
-| Tipos de cuantizacion | INT4 asimetrico, grupo de 128, ratio 1.0 (via NNCF) |
-| Idiomas soportados | No disponible (la model card no especifica idiomas) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 asimétrico, group size 128, ratio 1.0 (pesos); sin datos sobre cuantización de activaciones |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (ficheros .bin/.xml), no safetensors ni GGUF |
+| Formato de pesos | OpenVINO IR (exportado desde safetensors del modelo base) |
+| Tamano del repositorio | 15,7 GB |
+| Pipeline | image-text-to-text |
+| Libreria | openvino |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Herramientas de conversion | Optimum Intel (version de desarrollo), NNCF, Transformers 5.2, OpenVINO/OpenVINO GenAI/OpenVINO Tokenizers nightly |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformador denso de 27 000 millones de parámetros con un codificador visual integrado, lo que lo convierte en un modelo nativo de visión-lenguaje capaz de procesar imágenes y vídeo ademas de texto. Segun la informacion disponible, soporta control flexible del razonamiento (modo pensamiento configurable) y tareas multi-paso complejas. No se han publicado detalles sobre el dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas como RLHF o DPO en la informacion proporcionada.
+La arquitectura corresponde al modelo upstream Qwen3.8-27B: un transformer causal denso de 27B parámetros con un codificador de visión que proyecta representaciones visuales al espacio del modelo de lenguaje, habilitando entradas multimodales de imagen y vídeo junto con texto. El repositorio no documenta detalles de entrenamiento (número de tokens, composición del dataset, fases de RLHF/DPO o preferencias) más allá de remitir a la model card original de Qwen.
 
-La conversion a OpenVINO IR se realizo con la version de desarrollo de Optimum Intel, utilizando NNCF para la compresion INT4 asimetrica con grupo de 128 y ratio 1.0. El proceso de exportacion se documenta en el comando `optimum-cli export openvino` incluido en la model card. La cuantizacion reduce el tamaño del modelo de aproximadamente 54 GB en BF16 a 15,7 GB, pero puede alterar el comportamiento numerico y la calidad de las salidas, por lo que se recomienda validar el modelo convertido para cada aplicacion.
+La innovación técnica de esta ficha es la ruta de conversión: exportación con `optimum-cli export openvino` usando la tarea `image-text-to-text`, compresión INT4 asimétrica con group size 128 y ratio 1.0 aplicada por NNCF durante el export, y ejecución mediante OpenVINO GenAI u Optimum Intel. El autor advierte que el soporte de Qwen3.8 es reciente y requiere paquetes nightly; las versiones exactas quedan registradas en `conversion_metadata.json`. No se documentan técnicas de decodificación especulativa ni mecanismos de atención lineal.
 
 ## Capacidades
 
-- Generacion de texto e imagen a texto: el modelo acepta entradas de imagen y texto, y genera descripciones, respuestas o analisis en lenguaje natural.
-- Comprension de video: segun la model card, el modelo original soporta video, aunque la conversion no detalla limitaciones especificas en este aspecto.
-- Control flexible del razonamiento: permite configurar el modo de pensamiento (thinking mode) para tareas que requieren razonamiento multi-paso.
-- Tareas multi-paso y agente: el modelo original esta disenado para tareas agente de largo horizonte, segun la descripcion de LM Studio.
-- Multilingue: no se especifican idiomas soportados en la informacion disponible.
-- Tool calling / function calling: no se menciona explicitamente en la informacion proporcionada.
-- Integracion con OpenVINO GenAI: el repositorio incluye ejemplos de uso con `VLMPipeline` y con Optimum Intel, ademas de un script de benchmark para CPU, GPU y NPU.
+- Generación de texto conversacional multi-turno en formato image-text-to-text.
+- Comprensión de imágenes: descripción de contenido visual, respuesta a preguntas sobre imágenes (el ejemplo incluido usa la imagen de demostración AI2D de Hugging Face).
+- Entrada de vídeo según la arquitectura upstream (el repositorio solo incluye ejemplos de imagen y texto).
+- Razonamiento y generación de código: heredados del modelo base Qwen3.8-27B, no verificados en esta conversión.
+- Soporte de tool calling y function calling: no disponible en la documentación de esta conversión; debe consultarse la model card upstream.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la documentación de esta conversión.
+- Capacidades multilingües: no disponibles (el campo de idiomas no está informado).
+- Ejecución en CPU, GPU y NPU Intel mediante OpenVINO GenAI, con script de benchmark por dispositivo.
+- Decodificación greedy soportada en los ejemplos (`do_sample=False`).
 
 ## Casos de uso
 
-- Descripcion y analisis de imagenes en local: el modelo puede generar descripciones detalladas de fotografias o diagramas en entornos sin conexion, gracias a su ejecucion via OpenVINO en CPU o GPU integrada. Es adecuado para aplicaciones de accesibilidad o archivado de imagenes.
-- Asistente de soporte tecnico con capturas de pantalla: un agente conversacional que recibe capturas de pantalla de errores o interfaces y ofrece pasos de solucion, aprovechando la ventana de contexto de 262K tokens para mantener historiales largos.
-- Analisis de video para vigilancia o revision de contenido: el modelo puede procesar secuencias de video y generar resumenes o detectar eventos relevantes, aunque la conversion INT4 puede afectar la precision en tareas de video complejas.
-- Generacion de documentacion tecnica a partir de diagramas: dado un esquema o diagrama de arquitectura, el modelo puede redactar una explicacion textual, util para equipos de desarrollo.
-- Agente de automatizacion de tareas con razonamiento multi-paso: con el modo de pensamiento configurable, el modelo puede planificar y ejecutar secuencias de acciones (por ejemplo, navegacion web o uso de APIs) en entornos controlados.
-- Benchmarking de hardware Intel: el script incluido permite medir latencia y throughput en CPU, GPU y NPU, util para decidir el despliegue en equipos especificos.
+- Descripción y etiquetado de imágenes en local: el modelo acepta una imagen y un prompt de texto y genera una descripción en un párrafo; encaja en flujos de catalogación o accesibilidad que deben ejecutarse sin conexión a la nube.
+- Asistencia visual en estaciones de trabajo Intel: con GPU integrada Arc o CPU, permite prototipar aplicaciones de pregunta-respuesta sobre imágenes en equipos sin GPU dedicada, aceptando la latencia de ~7,4 tokens/s medida por el autor.
+- Validación de pipelines multimodales en CI: el script `benchmark_qwen38_vlm_xpu.py` genera informes Markdown, CSV y JSON con TTFT, ITL, throughput y RAM, útil para detectar regresiones de rendimiento entre versiones de OpenVINO.
+- Despliegue en AI PCs y edge: el formato INT4 con 15,7 GB de repositorio permite cargar el modelo en sistemas con 64 GB de RAM y GPU integrada, como el NUC del benchmark de referencia.
+- Evaluación comparativa de hardware: al ejecutar cada dispositivo en un proceso aislado y con timeouts configurables, sirve para comparar CPU, GPU y NPU con una carga idéntica.
+- Investigación sobre cuantización: permite medir el impacto de INT4 asimétrico con group size 128 frente al modelo BF16/FP16 original en tareas de visión-lenguaje.
+- Procesamiento por lotes de documentos escaneados o capturas: combinando OCR externo con el modelo para resumir o extraer información de la imagen, siempre que el contexto lo permita (longitud no documentada).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un script de benchmark (`benchmark_qwen38_vlm_xpu.py`) que genera informes de rendimiento (tiempo de carga, TTFT, latencia entre tokens, throughput, etc.) para los dispositivos seleccionados, pero no se proporcionan valores de referencia. Se recomienda ejecutar el script en el hardware objetivo para obtener metricas propias.
+El autor publica un benchmark de referencia medido el 28 de agosto de 2026 en un ASUS NUC16GDKX76 con Intel Core Ultra X7 358H (16 núcleos), GPU integrada Intel Arc B390, 63,4 GiB de RAM, Windows 11 build 26200, OpenVINO 2026.4.0rc1 y OpenVINO GenAI 2026.4.0.0rc1. Carga: prompt "Describe this image in one concise paragraph.", imagen AI2D de Hugging Face, 2.177 tokens de entrada, 64 tokens de salida, decodificación greedy, 2 ejecuciones de calentamiento y 3 medidas.
+
+| Metrica | Resultado (GPU Intel Arc B390) |
+|---|---:|
+| Tiempo de carga del pipeline | 18,31 s |
+| TTFT medio | 6.344,97 ms |
+| ITL / TPOT medio | 135,38 ms/token |
+| ITL p50 | 134,70 ms/token |
+| ITL p95 | 138,98 ms/token |
+| Throughput de salida medio | 7,39 tokens/s |
+| Latencia end-to-end de `generate()` | 14,88 s |
+| Duración de inferencia del modelo | 10.941,60 ms |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor advierte que la cifra es una referencia de reproducibilidad, no un benchmark de fabricante.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 15,7 GB, lo que sugiere que la inferencia INT4 puede caber en GPUs con 16 GB de VRAM o menos, aunque no se especifica un requisito minimo oficial.
-- Dispositivos soportados: CPU, GPU y NPU de Intel, segun la model card. Tambien se menciona compatibilidad con AMD Ryzen AI Max y Radeon GPUs a traves de LM Studio (segun la busqueda web), aunque no se detalla en la model card.
-- Opciones de despliegue: OpenVINO GenAI (recomendado), Optimum Intel, y posiblemente LM Studio en hardware AMD.
-- Latencia y throughput: no disponibles; el script de benchmark permite medirlos en el hardware concreto.
-- Nota: la conversion requiere paquetes de desarrollo/nightly (Transformers 5.2, OpenVINO nightly, etc.) para su ejecucion, lo que puede complicar el despliegue en entornos de produccion estables.
+- Almacenamiento: 15,7 GB para el repositorio en formato OpenVINO IR INT4.
+- Memoria: el benchmark de referencia usa 63,4 GiB de RAM del sistema; la RAM pico se mide como RSS del proceso y no equivale a VRAM dedicada.
+- GPU: validado en GPU integrada Intel Arc B390; no hay datos publicados para A100, H100 o RTX 4090, ya que el runtime es OpenVINO y no CUDA.
+- CPU: soportado con `--device CPU`; sin cifras de rendimiento publicadas.
+- NPU: el script de benchmark acepta `--devices NPU`, pero no se publican resultados.
+- GPU de consumo: no se documenta compatibilidad con GPU NVIDIA o AMD; el artefacto está orientado a hardware Intel.
+- Despliegue: OpenVINO GenAI (recomendado por el autor) y Optimum Intel; requiere OpenVINO, OpenVINO Tokenizers y OpenVINO GenAI nightly, además de Transformers 5.2.
+- Latencia y throughput: 7,39 tokens/s de salida y TTFT de 6,34 s en el sistema de referencia con 2.177 tokens de entrada y una imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen/Qwen3.8-27B (original) | 27B | 262K | safetensors (BF16/FP16) | Apache 2.0 | Modelo base sin cuantizar, requiere ~54 GB en BF16 |
-| OpenVINO/Qwen3.8-27B-int4-ov | 27B | 262K | OpenVINO IR INT4 | Apache 2.0 | Conversion oficial de OpenVINO, misma cuantizacion |
-| Morteza89/qwen3.8-27b-int4-ov | 27B | 262K | OpenVINO IR INT4 | Apache 2.0 | Conversion no oficial, misma base y cuantizacion |
+| Morteza89/qwen3.8-27b-int4-ov | 27B denso + vision | no disponible | OpenVINO IR INT4 | Apache 2.0 | Hugging Face, 13 descargas |
+| Qwen/Qwen3.8-27B (upstream) | 27B denso + vision | no disponible | safetensors BF16/FP16 | Apache 2.0 | Hugging Face, oficial |
+| Otras conversiones OpenVINO de Qwen | no disponible | no disponible | OpenVINO IR | según modelo base | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas versiones. La diferencia principal entre la conversion oficial y la no oficial es el autor y el proceso de exportacion; ambas usan INT4 con grupo 128 y ratio 1.0. No se han encontrado otros VLM de tamano similar con formato OpenVINO en la informacion disponible.
+No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento de esta conversión con el modelo upstream ni con alternativas de la misma categoría. La comparación relevante es de despliegue: frente al modelo original en BF16/FP16, esta versión reduce el tamaño a 15,7 GB y permite ejecución en hardware Intel sin GPU dedicada, a cambio de posible degradación numérica por la cuantización INT4.
 
 ## Limitaciones y advertencias
 
-- Conversion no oficial: no esta respaldada por Qwen ni por el equipo de OpenVINO; puede contener errores de conversion o diferencias de comportamiento respecto al modelo original.
-- Efectos de la cuantizacion INT4: la compresion puede degradar la calidad de las respuestas, especialmente en tareas de razonamiento complejo o vision detallada. Se recomienda validar en el caso de uso concreto.
-- Dependencia de paquetes en desarrollo: requiere Transformers 5.2, Optimum Intel en version de desarrollo y OpenVINO nightly, lo que puede provocar incompatibilidades o inestabilidad.
-- Idiomas no especificados: no se indica que idiomas soporta el modelo; el rendimiento en lenguas distintas del ingles puede ser limitado.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar contenido falso o inexacto, especialmente en descripciones de imagenes o video.
-- Sin garantias de soporte para OpenVINO Model Server: la model card indica que no se reclama compatibilidad con OVMS a menos que se pruebe por separado.
-- Sesgos: no se dispone de informacion sobre sesgos especificos del modelo convertido; se heredan los del modelo original, que no se detallan en la informacion proporcionada.
+- Conversión no oficial: no es un lanzamiento de Qwen ni de OpenVINO; el autor no garantiza paridad con el modelo original.
+- La cuantización INT4 puede alterar el comportamiento numérico y la calidad de salida; es obligatorio validar el modelo en la aplicación concreta antes de producción.
+- Requiere paquetes nightly o en desarrollo (OpenVINO, OpenVINO GenAI, OpenVINO Tokenizers, Optimum Intel); la API y el comportamiento pueden cambiar entre versiones.
+- Longitud de contexto e idiomas soportados no documentados en esta ficha; deben consultarse en la model card upstream.
+- Riesgo de alucinación inherente al modelo base, no evaluado en esta conversión.
+- Sesgos conocidos: no documentados en la información disponible.
+- Rendimiento medido únicamente en un equipo con GPU integrada Intel Arc B390; no hay datos para CPU, NPU ni otras configuraciones.
+- El benchmark mide RSS del proceso, no VRAM dedicada, por lo que las cifras de memoria no son directamente comparables con las de GPUs discretas.
+- Uso comercial permitido por la licencia Apache 2.0, sujeta a los términos del modelo base y a las licencias de las dependencias nightly utilizadas.
+- Solo 13 descargas y 1 like en el momento de la consulta: comunidad y soporte muy limitados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Morteza89/qwen3.8-27b-int4-ov
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Conversion oficial de OpenVINO: https://huggingface.co/OpenVINO/Qwen3.8-27B-int4-ov
-- Blog de AMD sobre Qwen3.8 27B: https://www.amd.com/en/blogs/2026/run-qwen-3-8-27b-on-amd-ryzen-ai-max-and-radeon-graphics-cards-day-0.html
-- Pagina de LM Studio para Qwen3.8: https://lmstudio.ai/models/qwen3.8
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Imagen de ejemplo del benchmark: https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/transformers/tasks/ai2d-demo.jpg
+- Optimum Intel: no disponible enlace directo en la información proporcionada
+- OpenVINO GenAI: no disponible enlace directo en la información proporcionada
+- NNCF: no disponible enlace directo en la información proporcionada

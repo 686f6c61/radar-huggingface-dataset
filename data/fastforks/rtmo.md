@@ -2,103 +2,122 @@
 
 ## Resumen
 
-RTMO (Real-Time Multi-person pose estimation, Lu et al. 2024) es un modelo de estimación de pose humana 2D multi-persona en una sola etapa, originalmente desarrollado en OpenMMLab (mmpose). El repositorio `fastforks/rtmo` no aloja pesos: es una model card de integración que documenta cómo el paquete `fastforks` descarga los pesos originales de los autores y los verifica mediante SHA-256, ofreciendo una implementación portátil sin dependencias de mmpose ni mmcv.
+RTMO (Real-Time Multi-person pose estimation, Lu et al. 2024) es un modelo de estimación de pose humana 2D multi-persona en una sola etapa, desarrollado originalmente en OpenMMLab y empaquetado en este repositorio por fastforks. Resuelve el problema de la detección de keypoints sin necesidad de un detector de personas separado: una única pasada de la red sobre la imagen completa predice simultáneamente la puntuación de persona, la caja delimitadora y el vector de pose para cada celda de la rejilla. Esto elimina la latencia y la complejidad de los pipelines de dos etapas (detector + estimador por recorte).
 
-La arquitectura combina un backbone CSPDarknet de estilo YOLOX, un cuello híbrido que aplica una capa transformer sobre el mapa de features más grueso y una cabeza que predice por celda de rejilla la puntuación de persona, la caja y un vector de pose. Un clasificador dinámico de coordenadas convierte cada vector de pose en los 17 keypoints COCO mediante bins 1D que abarcan la caja de la persona. El modelo procesa la imagen completa sin necesidad de un detector separado de personas.
+La arquitectura combina un backbone CSPDarknet de estilo YOLOX con un cuello híbrido que aplica una capa transformer sobre el mapa de características más grueso, y una cabeza que emite por celda la puntuación, la caja y el vector de pose. Un clasificador dinámico de coordenadas convierte cada vector de pose en los 17 keypoints COCO sobre bins 1D que abarcan la caja de la persona. La imagen se procesa con letterbox a 640x640 (416x416 en la variante `rtmo-t`).
 
-El interés actual reside en su rendimiento en tiempo real y en la reducción de memoria de la implementación portátil: en una RTX 5060 Ti 16 GB, `rtmo-l` procesa una imagen de 1080x1920 en 10,8 ms con 208 MiB de memoria pico asignada, frente a los 21,4 ms y 800 MiB de la implementación original. Existe en cuatro variantes (`rtmo-t`, `rtmo-s`, `rtmo-m`, `rtmo-l`) bajo licencia Apache-2.0.
+El repositorio aloja únicamente la model card y el código de integración; los pesos se descargan de los enlaces del autor y se verifican contra hashes SHA-256. Se ofrecen cuatro variantes (`rtmo-l`, `rtmo-m`, `rtmo-s`, `rtmo-t`) con licencia Apache-2.0 y uso comercial permitido, lo que lo hace relevante para despliegues de producción en visión por computador en tiempo real.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN one-stage: backbone CSPDarknet (estilo YOLOX) + cuello híbrido (una capa transformer sobre el mapa más grueso) + cabeza de pose con clasificador dinámico de coordenadas |
+| Arquitectura | CSPDarknet (YOLOX-style) + cuello híbrido con una capa transformer + cabeza de pose con clasificador dinámico de coordenadas |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de cualquier H x W >= 32, con padding a múltiplo de 32) |
-| Tipos de cuantizacion | no disponible (se documenta ejecución en fp16 y fp32; TensorRT fp16 en benchmarks) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen de cualquier H x W >= 32, múltiplo de 32) |
+| Tipos de cuantizacion | fp32, fp16 (probado); TensorRT fp16; no se documentan otras |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 (código y pesos; uso comercial permitido) |
-| Formato de pesos | `.pth` (PyTorch, pesos originales de OpenMMLab, no alojados en el repo); exportación a ONNX documentada en benchmarks |
+| Formato de pesos | `.pth` (PyTorch); exportación a ONNX y TensorRT documentada |
 
 ## Arquitectura y entrenamiento
 
-RTMO es un detector de pose de una sola etapa. El backbone CSPDarknet, inicializado desde un checkpoint de detección YOLOX entrenado en COCO, recorre la imagen una sola vez; el cuello híbrido aplica una única capa transformer sobre el mapa de features de menor resolución para capturar contexto global, y la cabeza predice por cada celda de rejilla una puntuación de persona, una caja y un vector de pose. La decodificación usa un clasificador dinámico de coordenadas que discretiza cada keypoint en bins 1D relativos a la caja de la persona, lo que permite obtener los 17 keypoints COCO sin un detector de personas previo. La imagen se redimensiona con letterbox a 640x640 (416x416 para `rtmo-t`).
+RTMO es un estimador de pose de una sola etapa. El backbone CSPDarknet, inicializado desde un checkpoint de detección YOLOX sobre COCO, extrae características de la imagen letterboxed. El cuello aplica una única capa transformer sobre el mapa de características de menor resolución para capturar contexto global, y la cabeza predice por celda de rejilla una puntuación de persona, una caja y un vector de pose. La decodificación usa un clasificador dinámico de coordenadas que proyecta cada vector de pose sobre bins 1D relativos a la caja de la persona, produciendo los 17 keypoints COCO con sus puntuaciones de confianza. La decodificación y el NMS se ejecutan fuera del módulo `module()`, que mapea la imagen letterboxed a las salidas por celda.
 
-El entrenamiento utiliza los keypoints body7 sobre COCO 2017 (train, anotaciones de instancia), AI Challenger Human Keypoints (2017), CrowdPose, MPII Human Pose, sub-JHMDB (J-HMDB), Halpe-FullBody y PoseTrack 2018. No se documenta en la información disponible el número de tokens ni si hubo etapas de RLHF/DPO (no aplicables a un modelo de visión). La innovación destacable es la eliminación del detector de personas separado y la separación entre el pase del backbone (una vez por imagen) y la decodificación con NMS (dependiente del número de detecciones), lo que permite optimizar cada parte por separado.
+El entrenamiento emplea el conjunto body7, compuesto por anotaciones de instancia de COCO 2017, AI Challenger Human Keypoints (2017), CrowdPose, MPII Human Pose, sub-JHMDB (J-HMDB), Halpe-FullBody y PoseTrack 2018. Las variantes `rtmo-l`, `rtmo-m` y `rtmo-s` se entrenaron durante 600 épocas sobre 640x640 (16xb16 o 8xb32 según variante), mientras que `rtmo-t` se entrenó a 416x416. El backbone parte de un checkpoint de detección YOLOX COCO. No se documenta en la información disponible el uso de RLHF ni DPO (no aplica a un modelo de visión).
 
 ## Capacidades
 
-- Estimación de pose humana 2D multi-persona en una sola pasada, sin detector de personas externo.
-- Detección simultánea de cajas de persona y 17 keypoints COCO con puntuaciones de confianza por keypoint.
-- Salidas estructuradas: `keypoints`, `keypoint_scores`, `boxes` y `scores`.
-- Procesamiento de imágenes de resolución arbitraria (H x W >= 32, con padding a múltiplo de 32); probado hasta 3000x4000.
-- Dos backends de ejecución: `portable` (PyTorch puro) y `kernels` (kernels optimizados publicados en `fastforks/kernels`).
-- Exportación a ONNX y compilación con TensorRT fp16 y `torch.compile` documentadas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de keypoint detection.
+- Estimación de pose humana 2D multi-persona en una sola pasada, sin detector de personas separado.
+- Predicción de 17 keypoints COCO con puntuaciones de confianza por persona.
+- Salidas de cajas delimitadoras y puntuaciones de persona además de los keypoints.
+- Procesamiento de imágenes de cualquier resolución H x W >= 32 (padded a múltiplo de 32); probado hasta 3000x4000.
+- Dos backends de inferencia: `portable` (PyTorch puro) y `kernels` (kernels optimizados).
+- Exportación a ONNX y TensorRT para despliegue de baja latencia.
+- Compatibilidad con `torch.compile` para aceleración.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Análisis deportivo en tiempo real: con `rtmo-t` o `rtmo-s` a 6-7 ms por frame en 1080x1920, se puede procesar vídeo a 60 fps o más para extraer la cinemática de varios atletas en una sola pasada, sin detector previo.
-- Videovigilancia y análisis de afluencia: `rtmo-l` detecta y estima la pose de múltiples personas en imágenes de alta resolución (hasta 3000x4000 con 0,5 GiB pico), adecuado para contar personas y analizar posturas en escenas concurridas.
-- Motion capture sin marcadores para animación: los 17 keypoints COCO con scores permiten reconstruir esqueletos 2D por persona y alimentar pipelines de rigging o retargeting.
-- Interacción persona-ordenador y control gestual: la latencia de 2,9 ms con TensorRT fp16 en `rtmo-l` (red sobre recortes de persona) permite respuestas en tiempo real en aplicaciones interactivas.
-- Ergonomía y prevención de riesgos laborales: el análisis de posturas (por ejemplo, elevación de brazos o inclinación del tronco) a partir de keypoints permite señalar posturas de riesgo en puestos de trabajo con cámara fija.
-- Robótica y vehículos autónomos: la estimación de pose de peatones en la imagen completa, sin detector separado, simplifica el pipeline de percepción y reduce la latencia total.
-- Procesamiento por lotes en servidor: la implementación portátil reduce la memoria pico a 121-208 MiB según variante, lo que permite ejecutar varias instancias por GPU en un servidor de inferencia.
+- Análisis deportivo en tiempo real: el modelo procesa fotogramas de vídeo a 1080x1920 en 3-10 ms según variante y backend, permitiendo estimar la pose de varios atletas simultáneamente sin detector previo en transmisiones o análisis de rendimiento.
+- Videovigilancia y seguridad: al detectar personas y sus keypoints en una sola pasada, se puede integrar en pipelines de CCTV para detectar caídas, aglomeraciones o comportamientos anómalos con latencia mínima.
+- Motion capture sin marcadores: las variantes `rtmo-l` y `rtmo-m` ofrecen la mayor precisión para captura de movimiento en producción de animación o videojuegos, procesando imágenes de alta resolución (hasta 3000x4000) con 0,5 GiB de memoria pico.
+- Rehabilitación y fisioterapia: el modelo puede analizar la postura de pacientes en sesiones grabadas o en directo, comparando keypoints contra rangos de movimiento esperados, gracias a la salida de puntuaciones de confianza por keypoint.
+- Robótica e interacción humano-robot: la inferencia de baja latencia (2,96 ms en `rtmo-t` con backend `kernels`) permite que un robot perceive la postura de personas en su entorno y adapte su comportamiento en tiempo real.
+- Análisis de multitudes: la arquitectura de una sola etapa evita el cuello de botella de ejecutar un detector por persona, lo que la hace adecuada para estimar poses de muchas personas en escenas concurridas con una sola pasada del backbone.
+- Integración en aplicaciones móviles o edge: la variante `rtmo-t` a 416x416 con 82 MiB de memoria pico (backend `kernels`) es adecuada para dispositivos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (RTX 5060 Ti 16 GB, sm_120, imagen sintética de 1080x1920, fp16 en portable):
+Rendimiento en pose sintética a 1080x1920 sobre RTX 5060 Ti 16 GB (sm_120):
 
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB, asignada/reservada) |
+| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico original (MiB) | Portable (MiB) | Kernels (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| `rtmo-l` | 17,1 | 21,4 | 10,0 | 8,30 | 2,1x | 800 / 824 | 211 / 242 | 208 / 228 |
+| `rtmo-m` | 14,3 | 17,0 | 7,44 | 6,85 | 2,1x | 422 / 462 | 168 / 192 | 166 / 212 |
+| `rtmo-s` | 11,4 | 15,5 | 6,72 | 3,93 | 2,9x | 228 / 252 | 142 / 176 | 105 / 166 |
+| `rtmo-t` | 11,3 | 13,3 | 7,82 | 2,96 | 3,8x | 118 / 122 | 122 / 140 | 82 / 140 |
+
+Rendimiento con `torch.compile` y TensorRT (1080x1920):
+
+| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Compile cold (s) | ONNX + engine build (s) |
 |---|---|---|---|---|---|---|
-| `rtmo-l` | 17,1 | 21,4 | 10,8 | 8,30 | 2,1x | 208 / 226 |
-| `rtmo-m` | 14,3 | 17,0 | 8,71 | 6,85 | 2,1x | 166 / 190 |
-| `rtmo-s` | 11,4 | 15,5 | 7,48 | 6,27 | 1,8x | 142 / 160 |
-| `rtmo-t` | 11,3 | 13,3 | 7,62 | 6,31 | 1,8x | 121 / 136 |
+| `rtmo-l` | 10,0 | 7,07 | 2,90 | 8,30 | 18,9 | 39,6 |
+| `rtmo-m` | 7,44 | 4,99 | 2,03 | 6,85 | 18,0 | 39,4 |
+| `rtmo-s` | 6,72 | 6,74 | 1,21 | 3,93 | 21,1 | 36,7 |
+| `rtmo-t` | 7,82 | 6,68 | 0,886 | 2,96 | 20,7 | 36,8 |
 
-Rendimiento con optimizaciones adicionales (1080x1920):
+Tiempos de carga y primera llamada:
 
-| Modelo | Portable (ms) | torch.compile (ms) | TensorRT fp16 (ms, solo red sobre recortes) | Kernels (ms) |
-|---|---|---|---|---|
-| `rtmo-l` | 10,8 | 7,07 | 2,90 | 8,30 |
-| `rtmo-m` | 8,71 | 4,99 | 2,03 | 6,85 |
-| `rtmo-s` | 7,48 | 3,35 | 1,21 | 6,27 |
-| `rtmo-t` | 7,62 | 3,30 | 0,886 | 6,31 |
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+|---|---|---|---|---|---|---|
+| `rtmo-l` | 0,55 | 0,36 | 1,52 | 0,06 | 0,24 | 0,16 |
+| `rtmo-m` | 0,37 | 0,22 | 1,43 | 0,08 | 0,43 | 0,24 |
+| `rtmo-s` | 0,27 | 0,12 | 1,37 | 0,08 | 0,41 | 0,26 |
+| `rtmo-t` | 0,26 | 0,11 | 1,38 | 0,32 | 0,41 | 0,28 |
 
-Tiempos de carga y primera llamada: la carga oscila entre 0,11 s (`rtmo-t`, portable) y 1,52 s (`rtmo-l`, kernels); la primera llamada entre 0,06 s (original) y 0,43 s (portable). La preparación de `torch.compile` requiere entre 14,6 y 18,9 s en frío, y la construcción de ONNX + engine de TensorRT entre 36,7 y 39,6 s. No se han publicado resultados de benchmarks de precisión (AP, mAP) en la información disponible.
+No se han publicado resultados de benchmarks de precisión (AP, mAP) en la información disponible.
+
+## Requisitos de hardware
+
+- VRAM estimada para inferencia: 82 MiB (`rtmo-t`, kernels) a 208 MiB (`rtmo-l`, kernels) de memoria pico reservada en el benchmark; en portable, de 140 a 242 MiB.
+- GPU recomendadas: RTX 5060 Ti 16 GB (hardware de referencia); cualquier GPU CUDA con al menos ~1 GiB libre es suficiente para las variantes pequeñas. Para TensorRT se recomienda una GPU con soporte de fp16.
+- Cabe en GPU consumer: sí, todas las variantes caben holgadamente en cualquier GPU consumer moderna (GTX 1060 6 GB o superior).
+- Opciones de despliegue: PyTorch nativo (backend `portable`), kernels optimizados (backend `kernels`), `torch.compile`, ONNX Runtime, TensorRT.
+- Latencia y throughput: 2,96 ms (`rtmo-t`, kernels) a 8,30 ms (`rtmo-l`, kernels) por imagen 1080x1920; con TensorRT fp16 se alcanza 0,886 ms en `rtmo-t` y 2,90 ms en `rtmo-l` (red sobre recortes de persona). La carga del modelo oscila entre 0,11 s y 1,52 s según variante y backend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Detector de personas separado | Variantes | Licencia | Notas |
+| Modelo | Enfoque | Etapas | Contexto de entrada | Licencia | Uso comercial |
 |---|---|---|---|---|---|
-| RTMO (fastforks) | One-stage, multi-persona | No | t / s / m / l | Apache-2.0 | 17 keypoints COCO; 6,3-10,8 ms en 1080x1920 (portable) |
-| RTMPose (OpenMMLab) | Two-stage (detector + top-down) | Sí | varios tamaños | Apache-2.0 | Mayor precisión por persona a costa de un detector previo; datos concretos no disponibles en esta ficha |
-| YOLO-Pose (Ultralytics) | One-stage, multi-persona | No | n / s / m / l / x | AGPL-3.0 (uso comercial condicionado) | Integrado en el ecosistema Ultralytics; datos concretos no disponibles en esta ficha |
-| MediaPipe Pose (Google) | Two-stage ligero | Sí (interno) | Lite / Full / Heavy | Apache-2.0 | Optimizado para dispositivos móviles; datos concretos no disponibles en esta ficha |
+| RTMO (este) | One-stage, YOLOX + transformer | 1 | Imagen completa, cualquier H x W >= 32 | Apache-2.0 | Sí |
+| RTMPose (OpenMMLab) | Two-stage (detector + top-down) | 2 | Recorte por persona | Apache-2.0 | Sí |
+| YOLOv8-pose (Ultralytics) | One-stage | 1 | Imagen completa, tamaño fijo | AGPL-3.0 | Restringido (AGPL) |
+| MediaPipe Pose (Google) | One-stage ligero | 1 | Imagen completa | Apache-2.0 | Sí |
+
+No se dispone de datos de precisión (AP) en la información proporcionada para comparar rendimiento numérico con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: la ejecución depende de la descarga desde los enlaces de OpenMMLab y de la verificación SHA-256; un fallo de red o un cambio en los enlaces originales rompe la integración.
-- Solo detecta las 17 articulaciones del conjunto COCO body7; no cubre keypoints faciales ni de manos (a diferencia de Halpe-FullBody completo), pese a que el entrenamiento incluye ese dataset.
-- El rendimiento en escenas con oclusiones severas, multitudes densas o personas de muy pequeño tamaño no está cuantificado en la información disponible.
-- La decodificación y el NMS dependen del número de detecciones, por lo que la latencia no es estrictamente constante; los benchmarks con imagen sintética pueden no reflejar escenas reales con muchas personas.
-- Los benchmarks se han medido en una única GPU (RTX 5060 Ti 16 GB, sm_120); el rendimiento en otras arquitecturas (A100, H100, RTX 4090) no está documentado.
-- Los pesos provienen de un paquete de investigación original; la model card advierte de que se revisen las condiciones antes de usos distintos de la investigación, aunque la licencia declarada es Apache-2.0 con uso comercial permitido.
-- Al ser un modelo de visión, no hay riesgo de alucinación textual, pero sí de falsos positivos y keypoints mal localizados en condiciones de iluminación adversa o movimiento rápido.
-- No se documentan sesgos demográficos ni evaluaciones de equidad; la precisión puede variar según complexión, ropa o contexto cultural de las personas.
+- El repositorio no aloja pesos: la descarga depende de enlaces externos del autor y de la verificación de hashes SHA-256; si los enlaces cambian, la reproducibilidad se ve afectada.
+- La decodificación y el NMS se ejecutan fuera del módulo `module()`, lo que requiere código adicional del usuario para obtener keypoints finales.
+- El modelo está entrenado exclusivamente en datasets de pose humana (body7); no cubre pose de animales, manos ni rostro de forma nativa (aunque Halpe-FullBody incluye anotaciones de cuerpo completo, la salida documentada son 17 keypoints COCO).
+- No se documentan sesgos específicos, pero al entrenarse con datasets de imágenes mayoritariamente de personas en entornos controlados (COCO, MPII, CrowdPose), puede degradarse en condiciones de iluminación extrema, oclusiones severas o resoluciones muy bajas.
+- Riesgo de falsos positivos y negativos en escenas muy concurridas; el NMS externo debe ajustarse según el caso de uso.
+- La licencia del código original se registra como Apache-2.0, pero la model card advierte que se trata de un paquete de uso en investigación y recomienda verificar las cadenas de licencia antes de cualquier otro uso.
+- El rendimiento medido corresponde a una RTX 5060 Ti 16 GB (sm_120); en GPUs más antiguas los tiempos pueden variar.
+- No soporta entrada de vídeo nativa: el usuario debe gestionar el bucle de fotogramas.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/rtmo
-- Repositorio del código de integración: https://github.com/kleinicke/fastforks
-- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
+- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
 - Código original (mmpose, commit 5408bc76f5b8): https://github.com/open-mmlab/mmpose
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero de definición de modelos y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/pose/models/rtmo/card.toml
 - Pesos `rtmo-l`: https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-l_16xb16-600e_body7-640x640-b37118ce_20231211.pth
 - Pesos `rtmo-m`: https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-m_16xb16-600e_body7-640x640-39e78cc4_20231211.pth
 - Pesos `rtmo-s`: https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-s_8xb32-600e_body7-640x640-dac2bf74_20231211.pth
 - Pesos `rtmo-t`: https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-t_8xb32-600e_body7-416x416-f48f75cb_20231219.pth
-- Evidencia de licencia de mmpose: https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/README.md#license
+- Evidencia de licencia: https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/README.md#license

@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": 20914757184,
   "parameters_human": "20.91B",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OzLabs/newton-rl-b1-main-merged",
+  "renamed_at": "2026-12-10T09:31:35.952Z",
   "benchmarks": [],
   "sources": []
 }

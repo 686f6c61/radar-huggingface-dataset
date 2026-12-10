@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "corbanyax/andy-select-v2-2b-GGUF",
+  "slug": "corbanyax-andy-select-v2-2b-gguf",
+  "author": "corbanyax",
+  "url": "https://huggingface.co/corbanyax/andy-select-v2-2b-GGUF",
+  "created_at": "2026-10-20T10:47:34.000Z",
+  "updated_at": "2026-12-10T11:04:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "android",
+    "gui-agent",
+    "mobile-agent",
+    "on-device",
+    "action-selection",
+    "calibration",
+    "distillation",
+    "qwen3.5",
+    "androidcontrol",
+    "text-generation",
+    "en",
+    "dataset:corbanyax/andy-android-steps",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:finetune:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 204,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 5050865135,
+  "storage_human": "5.1 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Android UI action selection (single step, closed candidate set)",
+      "dataset": "AndroidControl (2,003-step test sample)",
+      "metric": "Step accuracy (Q4_K_M, candidate scoring)",
+      "value": 0.655
+    },
+    {
+      "task": "Android UI action selection (single step, closed candidate set)",
+      "dataset": "AndroidControl (2,003-step test sample)",
+      "metric": "Expected calibration error (temperature-scaled)",
+      "value": 0.026
+    }
+  ],
+  "sources": []
+}

@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-f16 es una cuantizacion de 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Waffuru. Se trata de una conversion al formato MLX (Apple Silicon) mediante cuantizacion afin de 4 bits con escalas y sesgos en FP16, pensada especificamente para hardware Apple que emula BF16 (chips M1 a M3, familias Apple7 y Apple8) y que, por tanto, no puede cargar pesos BF16 de forma nativa sin una conversion costosa en tiempo de carga.
+Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-f16 es una cuantizacion de 4 bits en formato MLX affine del modelo base Qwen/Qwen4-35B-A3B, un modelo multimodal de tipo image-text-to-text con arquitectura MoE (Mixture of Experts) desarrollado por el equipo Qwen de Alibaba. Esta version concreta la publica el usuario Waffuru y su proposito es permitir la ejecucion del modelo en hardware Apple Silicon que emula BF16 (generaciones M1 a M3), cargando los pesos directamente en FP16 sin conversion en tiempo de carga.
 
-El modelo base es un transformer de tipo mixture-of-experts (MoE) con vision, disenado para tareas de image-text-to-text. El repositorio ocupa unos 32,2 GB repartidos en 8 shards de safetensors y declara 55.964.573.296 parametros totales en el checkpoint (cifra que incluye las tablas de embeddings n-gram por capa y el torre de vision, y que no debe confundirse con los "35B" del nombre comercial del modelo base). La licencia es Apache 2.0.
+El modelo base combina un decoder de texto con arquitectura MoE y una torre de vision, e incorpora innovaciones como Multi-Token Prediction (MTP), hyper-connections y tablas de Per-Layer N-gram Embedding (PLE). Segun los safetensors, el checkpoint cuantizado contiene 56.823.198.064 parametros totales, aunque la nomenclatura del modelo (35B-A3B) sugiere 35 mil millones de parametros totales con aproximadamente 3 mil millones activos por token; la discrepancia entre ambas cifras no se explica en la informacion disponible.
 
-Su relevancia es practica: permite ejecutar un modelo MoE multimodal de gran tamano en equipos Apple Silicon con memoria unificada, sin conversion BF16 a FP16 en el momento de la carga, manteniendo el router de MoE, las normalizaciones y el torre de vision en FP16 para preservar la estabilidad numerica.
+La relevancia de esta ficha radica en que ofrece una via practica para desplegar un modelo multimodal MoE de gran tamano en equipos de consumo Apple, con un peso total de unos 32,64 GB repartidos en 8 shards de safetensors, bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en flujos de trabajo locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con hiper-conexiones, indexador QSA y embeddings n-gram por capa (PLE); pesos en MLX |
-| Parametros totales | 55.964.573.296 (segun safetensors del checkpoint cuantizado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afin, group_size=64, escalas y sesgos en FP16; router MoE, RMSNorm, conv1d GDN/PLE, A_log/dt_bias y torre de vision en FP16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con MTP, hyper-connections y PLE |
+| Parametros totales | 56.823.198.064 (segun safetensors); nomenclatura del modelo indica 35B-A3B |
+| Parametros activos | Aproximadamente 3B (inferido de la nomenclatura A3B; no confirmado en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit affine (bits=4, group_size=64), escalas y sesgos en FP16; pesos no cuantizados en FP16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (8 shards, ~32,15 GB), libreria MLX |
+| Formato de pesos | Safetensors (MLX), 8 shards, 2.674 tensores |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con capacidad multimodal. La model card de esta cuantizacion menciona componentes concretos de la arquitectura: expertos enrutados (`switch_mlp`), expertos compartidos, proyecciones de hiper-conexion, proyecciones del indexador QSA y 16 tablas de Per-Layer N-gram Embedding (PLE) por cabeza. Tambien incluye un torre de vision (`model.vision_tower.*`) y capas GDN (probablemente atencion lineal o estado recurrente) con pesos conv1d, `A_log` y `dt_bias`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con un decoder de texto y una torre de vision, lo que lo convierte en un modelo multimodal capaz de procesar imagenes y texto. La model card de esta cuantizacion menciona componentes especificos: proyecciones de hyper-connection, un indexador QSA, cabezas de Multi-Token Prediction (MTP) y 16 tablas de Per-Layer N-gram Embedding (PLE) por cabeza, que constituyen aproximadamente 10,2 GB del total del checkpoint. Tambien se referencian capas GDN (probablemente Gated DeltaNet u otro mecanismo de atencion lineal) con pesos conv1d y parametros A_log/dt_bias.
 
-La innovacion de esta publicacion no esta en el entrenamiento, sino en la cuantizacion: se cuantizan a 4 bits las proyecciones lineales del decodificador de texto, los embeddings, el `lm_head`, los expertos MoE enrutados y compartidos, las proyecciones de hiper-conexion, el indexador QSA y las tablas PLE. Se mantienen en FP16 el router de MoE, los pesos RMSNorm (con `1 + w` plegado), las conv1d de GDN/PLE, `A_log`/`dt_bias` y el torre de vision completo. El autor verifica que los 1.942 tensores flotantes son finitos (sin overflow, Inf ni NaN). El objetivo es la carga zero-copy en FP16 en hardware Apple que emula BF16.
+La cuantizacion realizada por Waffuru aplica 4-bit affine con group_size=64 a las proyecciones lineales del decoder de texto, embeddings, lm_head, expertos enrutados y compartidos del MoE, proyecciones de hyper-connection, indexador QSA, cabezas MTP y las tablas PLE. Se mantienen en FP16 las puertas del router MoE, los pesos RMSNorm (con el termino 1+w plegado), los pesos conv1d de GDN/PLE, A_log/dt_bias y toda la torre de vision. El autor verifica que los 1.992 tensores float16 son finitos, sin overflow, Inf ni NaN. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline image-text-to-text, tag conversational).
-- Procesamiento de imagenes y texto combinados (torre de vision incluida en FP16).
-- Razonamiento y respuesta a instrucciones, heredado del modelo base Qwen4-35B-A3B.
-- Capacidades de codigo y matematicas: no confirmadas explicitamente en la informacion disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; el campo de idiomas no esta cumplimentado.
-- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno, con soporte de plantilla de chat (chat_template.jinja incluida).
+- Procesamiento de imagenes y texto (pipeline image-text-to-text), lo que permite tareas de vision-lenguaje como descripcion de imagenes o respuesta a preguntas visuales.
+- Razonamiento multi-paso y decodificacion con Multi-Token Prediction (MTP), que puede acelerar la generacion especulativa.
+- Capacidades de codigo y matematicas propias del modelo base Qwen4 (no detalladas en la informacion disponible).
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Capacidades de agente: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles.
+- Modo thinking: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: cargar el modelo en un Mac con M1/M2/M3 y memoria unificada suficiente para ejecutar un MoE multimodal sin conversion BF16 a FP16 en tiempo de carga, gracias a las escalas y sesgos en FP16.
-- Prototipado de asistentes multimodales: usar el pipeline image-text-to-text para describir imagenes, responder preguntas sobre capturas de pantalla o extraer informacion de documentos escaneados en un entorno de desarrollo local.
-- Evaluacion de calidad de cuantizacion: comparar las salidas de esta version de 4 bits con el modelo base Qwen4-35B-A3B para medir la degradacion introducida por la cuantizacion afin en tareas de texto y vision.
-- Chat conversacional de contexto medio: desplegar un asistente de conversacion en una estacion de trabajo Apple para tareas de redaccion, resumen y analisis de documentos, aprovechando el caracter conversacional del modelo.
-- Investigacion sobre arquitecturas MoE: inspeccionar los pesos cuantizados (expertos enrutados, router en FP16, tablas PLE) para estudiar el comportamiento del enrutamiento y las hiper-conexiones en un modelo de gran tamano.
-- Desarrollo de herramientas con MLX: integrar el modelo en scripts y utilidades basadas en la libreria MLX (por ejemplo, el comando `wbutter generate`) para flujos de generacion de texto e imagen-texto en macOS.
+- Asistente conversacional local en Apple Silicon: el modelo puede gestionar dialogos multi-turno en un Mac con chip M1-M3 gracias a la cuantizacion MLX de 4 bits y a la carga zero-copy en FP16, sin necesidad de GPU dedicada.
+- Analisis de imagenes en local: al ser un modelo image-text-to-text, permite describir capturas de pantalla, diagramas o fotografias y responder preguntas sobre ellas sin enviar datos a la nube, util para entornos con requisitos de privacidad.
+- Prototipado de aplicaciones multimodales: desarrolladores pueden integrar el modelo via la herramienta Butter (comando `wbutter generate`) para validar flujos de vision-lenguaje antes de migrar a infraestructura con BF16 nativo.
+- Generacion de documentacion tecnica a partir de imagenes: el modelo puede recibir diagramas de arquitectura o esquemas y producir explicaciones textuales, aprovechando la torre de vision mantenida en FP16.
+- Investigacion en eficiencia de inferencia: sirve como banco de pruebas para estudiar el impacto de la cuantizacion 4-bit affine con group_size=64 en un MoE multimodal, comparando con la variante BF16 del mismo autor.
+- Despliegue en estaciones de trabajo Apple para tareas de accesibilidad: transcripcion y descripcion de contenido visual en tiempo real en entornos sin conectividad, gracias a la licencia Apache 2.0 que permite uso comercial.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio pesa ~32,15 GB en safetensors; en memoria unificada se necesita espacio adicional para el contexto y los estados de activacion. Se recomienda un minimo de 48 GB de memoria unificada y, para contextos largos o uso comodo, 64 GB o mas.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia (M1 Max/Ultra, M2 Max/Ultra, M3 Max/Ultra). El autor indica que esta version esta pensada para M1-M3 (Apple7-Apple8, emulacion BF16); para M4/M5 y NVIDIA Ampere o superior recomienda la variante bf16.
-- GPU de consumo: no cabe en GPUs de consumo con 24 GB (RTX 4090); el tamano del checkpoint supera esa cifra. En Apple Silicon, los chips con 32 GB unificados quedan muy justos y los de 64 GB o mas son el objetivo realista.
-- Opciones de despliegue: libreria MLX y la herramienta `wbutter` (comando `wbutter generate`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/unified memory estimada: el checkpoint ocupa aproximadamente 32,64 GB en disco; en memoria unificada se requiere un espacio similar mas overhead de contexto y activaciones, por lo que se recomienda al menos 48 GB de memoria unificada para un uso comodo.
+- GPU recomendadas: Apple Silicon M1-M3 (Apple7-Apple8) por la emulacion BF16 y la carga zero-copy en FP16; para M4/M5 y NVIDIA Ampere+ existe la variante BF16 del mismo autor.
+- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada suficiente (Mac Studio, MacBook Pro de gama alta); no se indica compatibilidad con GPUs NVIDIA consumer en esta variante.
+- Opciones de despliegue: MLX y la herramienta Butter (`wbutter generate`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-f16 | 55.964.573.296 (checkpoint) | no disponible | MLX safetensors 4 bits | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | safetensors originales | Apache 2.0 | Hugging Face |
-| Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-bf16 | no disponible | no disponible | MLX safetensors 4 bits, BF16 | Apache 2.0 | Hugging Face |
-
-Las tres variantes comparten arquitectura y licencia; la diferencia principal es el formato de las escalas y pesos no cuantizados (FP16 frente a BF16) y el hardware objetivo (Apple M1-M3 frente a M4/M5 y NVIDIA Ampere+). No se dispone de datos de rendimiento comparativo.
+| Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-f16 | 56,8B totales (nominal 35B-A3B) | No disponible | MLX safetensors 4-bit | Apache 2.0 | Hugging Face |
+| Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-bf16 | Mismo modelo base | No disponible | MLX safetensors 4-bit BF16 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | No disponible | Safetensors sin cuantizar | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce degradacion respecto al modelo base; no se han publicado evaluaciones que cuantifiquen esa perdida.
-- El repositorio no declara idiomas soportados, por lo que no se puede garantizar un comportamiento multilingue homogeneo.
-- Riesgo de alucinacion inherente a los modelos generativos; no hay datos especificos de este checkpoint.
-- No se dispone de informacion sobre sesgos del modelo base ni sobre mitigaciones aplicadas.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribuir correctamente al modelo base Qwen/Qwen4-35B-A3B.
-- El modelo esta empaquetado para MLX y hardware Apple; no es directamente utilizable en ecosistemas CUDA sin reconversion.
-- La longitud de contexto no esta documentada en esta ficha; conviene consultar la model card del modelo base antes de usarlo en produccion con contextos largos.
-- El autor advierte de que esta variante es para hardware que emula BF16; en M4/M5 o NVIDIA conviene usar la variante bf16 para evitar problemas de precision.
+- La cuantizacion 4-bit puede degradar la calidad respecto al modelo base, especialmente en tareas de razonamiento complejo o vision; no se aportan metricas de degradacion.
+- Existe una discrepancia entre los 56,8B parametros de los safetensors y la nomenclatura 35B-A3B; conviene verificar el conteo real antes de dimensionar infraestructura.
+- El modelo esta disenado para hardware Apple que emula BF16; en otras plataformas puede requerir la variante BF16 o conversion manual.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni tasas de alucinacion del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el comportamiento en produccion.
+- El uso de MTP y decodificacion especulativa requiere soporte en el runtime (Butter con `WBUTTER_SPEC_EXEC=1`); otros runtimes pueden no aprovecharlo.
+- Solo 120 descargas y 0 likes en el momento de la consulta: comunidad pequena, sin validacion externa documentada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-f16
+- Hugging Face: https://huggingface.co/Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-f16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante BF16: https://huggingface.co/Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-bf16
-- Revision del modelo base citada: c06f0c19d9411aba77f8d5948f69ae825c7161cb
+- Variante BF16 del mismo autor: https://huggingface.co/Waffuru/Qwen4-35B-A3B-mlx-affine-4bit-bf16

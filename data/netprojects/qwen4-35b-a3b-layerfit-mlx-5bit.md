@@ -2,105 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-LayerFit-MLX-5bit es una cuantizacion de 5 bits del modelo Qwen4-35B-A3B desarrollado por el equipo Qwen de Alibaba Group, empaquetada por NetProjects para su ejecucion en Apple Silicon mediante MLX. El modelo original es un mixture-of-experts (MoE) multimodal de tipo vision-lenguaje con 35B parametros totales y 3B activos por token, acompanado de una tabla de embeddings n-gram de 20B parametros y una cabeza MTP (multi-token prediction) nativa. Esta build concreta ocupa 41,9 GB de pesos distribuidos en 9 shards y conserva texto, entrada de imagen, tool calling y la cabeza MTP.
+Qwen4-35B-A3B-LayerFit-MLX-5bit es una cuantizacion de 5 bits del modelo Qwen4-35B-A3B, un modelo de lenguaje y vision con arquitectura de mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba Group. Esta version concreta ha sido construida y empaquetada por NetProjects para su ejecucion en Apple Silicon mediante el framework MLX, e incorpora pesos cuantizados con una tecnica propietaria denominada LayerFit que asigna distintos niveles de precision segun la sensibilidad medida de cada componente.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de gran tamano en hardware de consumo de Apple (Mac con chip M-series), algo que las versiones BF16 no permiten. La cuantizacion LayerFit aplica 8 bits a las rutas criticas (proyecciones de atencion y atencion lineal, expertos compartidos, mixers de hyper-connection, proyecciones n-gram, tabla de embeddings y cabeza de salida) y 5 bits a los expertos enrutados, que concentran la mayor parte de los parametros pero solo activan 8 de 256 por token. El resultado mantiene una fidelidad alta respecto al modelo BF16 original.
+El modelo base combina 35.000 millones de parametros con 3.000 millones activos por token, e incluye una tabla de embeddings n-gram de 20.000 millones de parametros y una cabeza MTP (multi-token prediction) nativa. La cuantizacion reduce el peso total a 41,9 GB distribuidos en 9 shards, manteniendo las rutas criticas en 8 bits y los expertos enrutados en 5 bits.
 
-El modelo base se distribuye bajo licencia Apache 2.0, y esta build conserva dicha licencia. Es relevante para desarrolladores que quieran desplegar un VLM MoE con capacidades de agente y tool calling en local sobre macOS, sin depender de GPUs NVIDIA ni de servicios en la nube.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE vision-lenguaje de gran tamano en hardware de consumo Apple (Mac con chip M-series) sin necesidad de GPUs de datacenter, manteniendo una fidelidad alta respecto al modelo BF16 original: 92,1% de acuerdo top-1 en texto y codigo, y 95,6% en respuestas de chat.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) vision-lenguaje con atencion lineal, hyper-connections y cabeza MTP; runtime MLX |
-| Parametros totales | 56.823.261.843 (incluye 35B del MoE base + ~20B de embeddings n-gram; 3B activos por token en el MoE) |
-| Parametros activos | 3B (8 de 256 expertos enrutados por token) |
+| Arquitectura | Transformer MoE con atencion hibrida (atencion completa y atencion lineal), hiper-conexiones, tabla de embeddings n-gram y cabeza MTP |
+| Parametros totales | 56.823.261.843 (incluye 20B de embeddings n-gram); el modelo base se denomina 35B-A3B |
+| Parametros activos | 3B por token (8 de 256 expertos enrutados) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | LayerFit 5-bit (rutas criticas a 8-bit, expertos enrutados a 5-bit grupo 64, tabla n-gram affine 5-bit grupo 32) |
+| Tipos de cuantizacion | 5 bits LayerFit (rutas criticas a 8 bits, expertos enrutados a 5 bits grupo 64, tabla n-gram affine 5 bits grupo 32); existen variantes 2.5, 3, 4, 6 y 8 bits, y GGUF de IQ2_M a Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (9 shards, 41,9 GB), libreria mlx |
+| Formato de pesos | safetensors (MLX), 9 shards; tambien disponible GGUF en otro repositorio |
+| Tamano del repo | 87,5 GB |
+| Peso de los pesos | 41,9 GB |
+| Libreria | mlx |
+| Pipeline | image-text-to-text |
+| Modelo base | Qwen/Qwen4-35B-A3B (revision 849378c8db0d4537b7c6731738147378729d8920) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un mixture-of-experts multimodal con 35B parametros totales y 3B activos, disenado para procesar texto e imagenes (pipeline image-text-to-text). Incorpora atencion lineal junto a atencion estandar, mecanismos de hyper-connection para mezclar representaciones entre capas, una tabla de embeddings n-gram de 20B parametros (15,4 GB) y una cabeza MTP (multi-token prediction) que permite decodificacion especulativa nativa. El enrutamiento activa 8 de 256 expertos por token, lo que reduce el coste computacional por token pese al tamano total.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token: de los 256 expertos enrutados, solo 8 se ejecutan en cada paso. Incorpora ademas una tabla de embeddings n-gram de 20.000 millones de parametros (15,4 GB en esta cuantizacion) y una cabeza MTP (multi-token prediction) que permite decodificacion especulativa. La arquitectura incluye atencion completa junto con proyecciones de atencion lineal, hiper-conexiones (hyper-connection mixers) y proyecciones clave/valor para la tabla n-gram.
 
-El proceso de cuantizacion LayerFit, realizado por NetProjects sobre los pesos BF16 originales (revision upstream `849378c8db0d4537b7c6731738147378729d8920`), utiliza una matriz de importancia calculada con 1.024 muestras de calibracion de 512 tokens, capa a capa. Las rutas siempre activas se mantienen a 8 bits y los expertos enrutados a 5 bits con grupo 64, aplicando redondeo guiado por la matriz de importancia. La herramienta empleada es oMLX 0.8.5 (`oq`, modo enhanced, calibracion en streaming). No se dispone de informacion sobre el dataset de entrenamiento original ni sobre si hubo RLHF/DPO en el modelo base.
+La cuantizacion LayerFit se realizo con oMLX 0.8.5 (herramienta `oq`, modo enhanced, calibracion en streaming) sobre los pesos BF16 originales. Se recogieron 1.024 muestras de calibracion de 512 tokens, capa a capa, para construir matrices de importancia que guian el redondeo. Las rutas siempre activas (proyecciones de atencion y atencion lineal, expertos compartidos, mezcladores de hiper-conexion, proyecciones clave/valor n-gram, tabla de embeddings y cabeza de salida) se mantienen en 8 bits, mientras que los expertos enrutados se cuantizan a 5 bits con grupo 64. La cabeza MTP se actualizo el 8 de diciembre de 2026 con los nuevos pesos publicados por Qwen el 7 de diciembre (commit e45bb95); los pesos principales no cambiaron.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en lenguaje natural.
-- Procesamiento de imagenes (image-text-to-text): responde preguntas sobre el contenido visual.
-- Tool calling / function calling estructurado (probado con xgrammar y salida estructurada).
-- Uso de resultados de herramientas en flujos multi-paso (el paquete paso una prueba de llamada a herramienta y uso de su resultado).
-- Razonamiento multi-paso y comportamiento de agente.
-- Cabeza MTP para decodificacion multi-token (incluida en los pesos).
-- Capacidades multilingues: no disponible (no se especifican idiomas).
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en conversaciones multi-turno.
+- Comprension de imagenes y respuesta a preguntas visuales (pipeline image-text-to-text).
+- Generacion de codigo y respuesta a prompts de programacion.
+- Tool calling / function calling estructurado: el paquete ha sido validado con una llamada a herramienta estructurada y con el uso del resultado devuelto por la herramienta.
+- Capacidades de agente y razonamiento multi-paso, apoyadas por la cabeza MTP para decodificacion especulativa.
+- Entrada multimodal: acepta imagenes junto con texto en el mismo prompt.
+- Capacidades multilingues: no disponible (los idiomas no estan documentados en la informacion proporcionada).
+- Modo thinking: no disponible (no se menciona en la model card).
 
 ## Casos de uso
 
-- Asistente local en Mac para preguntas sobre imagenes: el modelo acepta una imagen y un prompt de texto y responde de forma directa; util para clasificacion visual, descripcion de capturas o extraccion de datos de documentos escaneados sin enviar datos a la nube.
-- Agente con tool calling en escritorio: gracias a la salida estructurada (xgrammar) y al uso de resultados de herramientas, se puede integrar en flujos que consultan APIs locales o del sistema y encadenan pasos.
-- Automatizacion de tareas de oficina en macOS: procesamiento de imagenes y texto en local para resumir capturas, transcribir formularios o clasificar contenido visual, manteniendo los datos en el equipo.
-- Prototipado de aplicaciones VLM sin GPU NVIDIA: desarrolladores que trabajan en Apple Silicon pueden validar prompts, formatos de tool calling y flujos multimodales antes de desplegar en servidores.
-- Investigacion sobre cuantizacion: la build incluye datos de fidelidad (acuerdo top-1 y KL) frente al BF16, lo que la hace util como referencia para estudiar el impacto de LayerFit en modelos MoE multimodales.
-- Despliegue con offload en Macs de menor memoria: mediante las opciones `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX se puede mantener la tabla n-gram en SSD y solo una fraccion de expertos en memoria, a costa de velocidad.
-- Generacion de codigo y texto asistida: el modelo conserva texto y codigo con un 92,1% de acuerdo top-1 frente al BF16, adecuado para autocompletado y asistencia en el editor en local.
+- Asistente conversacional local en Mac: el modelo puede mantener conversaciones multi-turno ejecutandose integramente en Apple Silicon mediante oMLX, sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Analisis de documentos con imagenes: al aceptar entrada image-text-to-text, permite responder preguntas sobre capturas, diagramas o formularios escaneados en local; el runner `run_qwen4.py` admite el flag `--image` para este flujo.
+- Generacion de codigo en estaciones de trabajo Apple: con 92,1% de acuerdo top-1 frente a BF16 en texto y codigo, es viable para autocompletado, refactorizacion y generacion de tests en un Mac de gama alta.
+- Automatizacion con tool calling: el modelo ha sido validado con llamadas a herramientas estructuradas y con el consumo de sus resultados, por lo que puede integrarse en pipelines de agentes que consulten APIs o ejecuten acciones.
+- Prototipado de agentes multi-paso: la cabeza MTP y el soporte de razonamiento multi-paso permiten construir flujos de agente en local antes de desplegar en infraestructura mayor.
+- Investigacion en cuantizacion: la disponibilidad de variantes de 2,5 a 8 bits y de la tecnica LayerFit permite comparar el impacto de la precision en la fidelidad (top-1 agreement y KL) sobre el mismo modelo base.
+- Despliegue en Macs con memoria limitada: con `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` activados, la tabla n-gram puede residir en SSD y solo una fraccion de los expertos en memoria (por ejemplo, 25% de residencia), lo que permite ejecutar el modelo en equipos con menos RAM a costa de velocidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card proporciona unicamente metricas de fidelidad de la cuantizacion frente al modelo BF16 original, medidas el 4 de diciembre de 2026 con los mismos token ids:
+Fidelidad medida el 4 de diciembre de 2026 frente a los pesos BF16 originales, con los mismos token ids en ambos lados:
 
 | Conjunto de prueba | Posiciones | Acuerdo top-1 | KL media (top-64) |
 |---|---|---|---|
-| Texto y codigo plano (24 ventanas) | 7.488 | 92,1% | 0,027 |
+| Texto plano y codigo (24 ventanas) | 7.488 | 92,1% | 0,027 |
 | Respuestas de chat (12 prompts) | 451 | 95,6% | 0,054 |
 
-Ademas, se reporta que en la build hermana de 3 bits (M5 Max, limite de memoria MLX de 10 GB) con 25% de residencia de expertos se alcanzo un pico de 6,8 GB con calidad sin cambios; para esta build de 5 bits se indica que necesita mas memoria, sin cifra concreta.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos: 41,9 GB en 9 shards; se recomienda un Mac con al menos 48-64 GB de memoria unificada para cargar el modelo completo con margen para el contexto.
-- GPU: Apple Silicon (M-series) con MLX; no soportado en GPUs NVIDIA ni en el runtime estandar de `mlx-lm`/`mlx-vlm` (requiere el runtime Qwen4 de oMLX 0.8.5).
-- Macs de menor memoria: usar `qwen4_ple_ssd_offload: true` (tabla n-gram de 15,4 GB en SSD, mapeable en memoria) y `moe_expert_offload_enabled: true` con `moe_expert_offload_resident_fraction: 0.25` para mantener solo el 25% de los expertos enrutados en memoria; el intercambio es velocidad, no calidad.
-- Despliegue: oMLX 0.8.5 (instalacion via Homebrew, probada) o el runner offline incluido `run_qwen4.py` (decodificacion greedy, una peticion a la vez). Dependencias del procesador: transformers 5.25.1, xgrammar 0.2.9, torch 2.15.0, torchvision 0.29.2.
-- Existen builds GGUF para llama.cpp (9 tamanos de IQ2_M a Q8_0 con proyector de imagen) y variantes MLX de 2,5, 3, 4, 6 y 8 bits.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM unificada estimada: los pesos ocupan 41,9 GB; se necesita memoria adicional para el contexto y el estado de inferencia, por lo que se recomienda un Mac con al menos 64 GB de memoria unificada.
+- GPU: exclusivamente Apple Silicon (chips M-series); el modelo esta empaquetado para MLX y no esta pensado para GPUs NVIDIA o AMD.
+- Cabe en GPU de consumo: si, en Macs de gama alta (M-series Pro, Max y Ultra con 64 GB o mas). En equipos con menos memoria se puede recurrir al offload de la tabla n-gram a SSD y al offload parcial de expertos.
+- Opciones de despliegue: oMLX 0.8.5 (instalacion via Homebrew, probada) o el runner offline incluido `run_qwen4.py` (decodificacion greedy, una peticion a la vez). El soporte de Qwen4 no esta aun en `mlx-lm` / `mlx-vlm` estandar. Para llama.cpp existe una version GGUF en el repositorio Qwen4-35B-A3B-GGUF.
+- Latencia y throughput: no disponibles de forma numerica. La model card solo indica que el offload de expertos "trade is speed" (el intercambio es velocidad) y que en el hermano de 3 bits con 25% de residencia se usaron 6,8 GB en pico con calidad sin cambios.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base Qwen4-35B-A3B en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas estructurales de las builds de la misma familia.
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-LayerFit-MLX-5bit (esta build) | 56,8B totales / 3B activos | no disponible | 5-bit LayerFit | Apache 2.0 | MLX, Apple Silicon |
-| Qwen4-35B-A3B-LayerFit-MLX-4bit | mismos | no disponible | 4-bit LayerFit | Apache 2.0 | MLX, Apple Silicon |
-| Qwen4-35B-A3B-LayerFit-MLX-8bit | mismos | no disponible | 8-bit LayerFit | Apache 2.0 | MLX, Apple Silicon |
-| Qwen4-35B-A3B-GGUF | mismos | no disponible | IQ2_M a Q8_0 | Apache 2.0 | llama.cpp |
+| Qwen4-35B-A3B-LayerFit-MLX-5bit (este) | 56,8B totales (3B activos) | no disponible | MLX safetensors, 41,9 GB | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-LayerFit-MLX-4bit | no disponible | no disponible | MLX | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-LayerFit-MLX-8bit | no disponible | no disponible | MLX | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-GGUF (IQ2_M a Q8_0) | mismo modelo base | no disponible | GGUF (llama.cpp) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B-A3B (mas 20B n-gram) | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face |
 
-Comparativa con modelos de otras familias: no disponible.
+No se dispone de datos de rendimiento (benchmarks) de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a formato, tamano y licencia.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de fidelidad: 92,1% de acuerdo top-1 en texto y codigo y 95,6% en chat, con KL media de 0,027 y 0,054 respectivamente. No es equivalente al BF16 para tareas de alta precision.
-- El runtime Qwen4 no esta en `mlx-lm` ni `mlx-vlm` estandar; depende de oMLX 0.8.5, lo que limita la portabilidad y obliga a fijar versiones de dependencias (transformers 5.25.1, torch 2.15.0, etc.).
-- El runner offline incluido solo hace decodificacion greedy y una peticion a la vez; no es adecuado para produccion concurrente sin oMLX u otro servidor.
-- El offload de expertos y de la tabla n-gram reduce la memoria pero degrada la velocidad; no se especifica el throughput resultante.
-- No se documentan idiomas soportados ni longitud de contexto, lo que impide garantizar comportamiento multilingue o ventanas largas sin validacion propia.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un modelo base de Qwen, se aplican los riesgos habituales de los LLM, no mitigados en esta build.
-- Licencia Apache 2.0 permite uso comercial, pero NetProjects no esta afiliado a Alibaba ni al equipo Qwen; la atribucion al modelo base es responsabilidad del usuario.
-- El paquete no ha sido validado mas alla de las pruebas descritas (generacion de texto, pregunta sobre imagen, tool call estructurado y uso del resultado); no hay garantias de calidad en otros flujos.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al derivar de un modelo base de gran escala, es previsible que herede sesgos del corpus de entrenamiento original, pero no hay datos concretos.
+- Riesgo de alucinacion: no cuantificado; la fidelidad medida (92,1% y 95,6% de acuerdo top-1) implica que aproximadamente entre el 4% y el 8% de las predicciones top-1 difieren del modelo BF16, lo que puede amplificar divergencias en generaciones largas.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y los idiomas soportados no estan disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el repositorio incluye pesos cuantizados derivados; se debe conservar el aviso de licencia y la atribucion al equipo Qwen. NetProjects no esta afiliado a Alibaba Group ni al equipo Qwen.
+- Dependencia de runtime: el soporte de Qwen4 no esta en `mlx-lm` ni en `mlx-vlm` estandar; requiere oMLX 0.8.5 o el runner incluido, y dependencias fijadas (transformers 5.25.1, xgrammar 0.2.9, torch 2.15.0, torchvision 0.29.2) instaladas en un directorio local.
+- Rendimiento en equipos pequenos: el offload de expertos y de la tabla n-gram reduce los requisitos de memoria pero penaliza la velocidad; la model card no cuantifica esa penalizacion para esta variante de 5 bits.
+- Una sola peticion a la vez en el runner offline: `run_qwen4.py` usa decodificacion greedy y procesa una peticion cada vez, por lo que no es adecuado para servir cargas concurrentes sin oMLX.
+- Actualizacion de la cabeza MTP: los pesos de la cabeza MTP cambiaron el 8 de diciembre de 2026; versiones anteriores de esta build pueden diferir en decodificacion especulativa aunque los pesos principales sean identicos.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-5bit
+- Repositorio Hugging Face: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-5bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build MLX 4-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-4bit
-- Build MLX 6-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-6bit
-- Build MLX 8-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-8bit
-- Build MLX 3-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-3bit
-- Build MLX 2.5-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-2.5bit
-- Builds GGUF para llama.cpp: https://huggingface.co/netprojects/Qwen4-35B-A3B-GGUF
+- Commit de actualizacion de la cabeza MTP: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb952
+- Variante 4 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-4bit
+- Variante 6 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-6bit
+- Variante 8 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-8bit
+- Variante 3 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-3bit
+- Variante 2,5 bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-2.5bit
+- Version GGUF para llama.cpp: https://huggingface.co/netprojects/Qwen4-35B-A3B-GGUF
 - Perfil de NetProjects en Hugging Face: https://huggingface.co/netprojects
-- Sitio de NetProjects: https://netprojects.com
+- Sitio web de NetProjects: https://netprojects.com

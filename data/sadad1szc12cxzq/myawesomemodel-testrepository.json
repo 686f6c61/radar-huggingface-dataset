@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - TheR1D/shell_gpt: A command-line productivity tool …",
-      "url": "https://github.com/TheR1D/shell_gpt",
-      "snippet": "A command-line productivity tool powered by AI large language models like GPT-5, will help you accomplish your tasks faster and …"
-    },
-    {
-      "title": "GitHub - jqueryscript/chatgpt-timeline: A timeline of ChatGPT: major ...",
-      "url": "https://github.com/jqueryscript/chatgpt-timeline",
-      "snippet": "Sep 10, 2026 · ChatGPT Timeline A public timeline of major OpenAI GPT model releases, ChatGPT product updates, and related …"
-    },
-    {
-      "title": "ChatGPT - Reddit",
-      "url": "https://www.reddit.com/r/ChatGPT/top/",
-      "snippet": "Dec 1, 2022 · r/ChatGPT: Subreddit to discuss about ChatGPT and AI. Not affiliated with OpenAI."
-    },
-    {
-      "title": "chatgpt怎么订阅最便宜？ - 知乎",
-      "url": "https://www.zhihu.com/question/10434916917",
-      "snippet": "ChatGPT Go 确实“价廉”，但是否“物美”？ 我把官方的订阅对比翻译成了中文。 总结一下， ChatGPT Go 比免费版有更高的 GPT-5 使 …"
-    },
-    {
-      "title": "ChatGPT最实用的提示（Prompts）写法有哪些？ - 知乎",
-      "url": "https://www.zhihu.com/question/584402332",
-      "snippet": "比如， 1、我有个想法：“想让ChatGPT帮我用python写一个实现计算器程序”，但我不知道实现这个任务还需要考虑哪些具体方面，所 …"
-    }
-  ]
+  "sources": []
 }

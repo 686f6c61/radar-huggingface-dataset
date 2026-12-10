@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - princeton-nlp/SimCSE: [EMNLP 2021] SimCSE: Simple Contrastive ...",
-      "url": "https://github.com/princeton-nlp/SimCSE",
-      "snippet": "We propose a simple contrastive learning framework that works with both unlabeled and labeled data. Unsupervised SimCSE simply takes an input sentence and predicts itself in a contrastive learning framework, with only standard dropout used as noise. Our supervised SimCSE incorporates annotated pairs from NLI datasets into contrastive learning by using entailment pairs as positives and ..."
-    },
-    {
-      "title": "Perry-DLC (Diego Loria) - Hugging Face",
-      "url": "https://huggingface.co/Perry-DLC",
-      "snippet": "AI & ML interests ... Recent Activity published a model about 1 hour ago ... updated a model about 2 hours ago"
-    },
-    {
-      "title": "LLM Leaderboard & AI Model Benchmarks — October 2026",
-      "url": "https://benchlm.ai/",
-      "snippet": "Compare 783 AI models across 645 benchmarks, with 211 ranked scores, source evidence, API pricing, context windows, runtime, and head-to-head pages."
-    },
-    {
-      "title": "Perry-DLC (Diego Loria) - Hugging Face",
-      "url": "https://huggingface.co/Perry-DLC/models",
-      "snippet": "Perry-DLC&#x27;s models1 Sort: Recently updated Perry-DLC/upy-tds-bert-ner-conll2003 Token Classification • 0.1B•Updated about 4 hours ago"
-    },
-    {
-      "title": "SimCSE: Simple Contrastive Learning of Sentence Embeddings",
-      "url": "https://arxiv.org/pdf/2104.08821v4",
-      "snippet": "Abstract This paper presents SimCSE, a simple con-trastive learning framework that greatly ad-vances state-of-the-art sentence embeddings. We first describe an unsupervised approach, which takes an input sentence and predicts itself in a contrastive objective, with only standard dropout used as noise. This simple method works surprisingly well, performing on par with previous supervised ..."
-    }
-  ]
+  "sources": []
 }

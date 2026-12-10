@@ -2,52 +2,51 @@
 
 ## Resumen
 
-SmolLM2Prover es un ajuste fino del modelo prithivMLmods/SmolLM2-CoT-360M, desarrollado por el usuario reaperdoesntknow bajo el paraguas de Convergent Intelligence LLC. Se trata de un modelo de lenguaje de 361,8 millones de parametros especializado en razonamiento matematico, generacion de demostraciones y razonamiento paso a paso (chain-of-thought). Su proposito es actuar como componente de "pensamiento" en aplicaciones que requieren deduccion logica y matematica de nivel medio-alto, manteniendo a la vez capacidades conversacionales generales heredadas de su modelo base.
+SmolLM2Prover es un ajuste fino (fine-tuning) del modelo prithivMLmods/SmolLM2-CoT-360M, desarrollado por el usuario reaperdoesntknow en el marco de Convergent Intelligence LLC. Se trata de un modelo de lenguaje de 361,8 millones de parámetros orientado a la generación de texto conversacional y, de forma especializada, al razonamiento lógico-matemático con cadenas de pensamiento (chain-of-thought) y a la generación de demostraciones paso a paso.
 
-El modelo parte de la arquitectura SmolLM2 de Hugging Face (transformer decoder-only) y ha sido sometido a varias rondas de ajuste supervisado (SFT) con la libreria TRL sobre el dataset AI-MO/NuminaMath-1.5, complementado con aproximadamente un millon de tokens adicionales de datos de razonamiento con formato personalizado. El resultado es un modelo compacto que cabe en hardware muy modesto y que prioriza la generacion de cadenas de razonamiento explicitas frente a respuestas directas.
+El modelo parte de la familia SmolLM2 de Hugging Face (arquitectura transformer tipo Llama) y ha sido entrenado mediante múltiples rondas de Supervised Fine-Tuning (SFT) con la librería TRL sobre el dataset AI-MO/NuminaMath-1.5, complementado con aproximadamente un millón de tokens adicionales de datos de razonamiento en formato personalizado. El objetivo declarado es servir como componente de "pensamiento" en aplicaciones educativas, de resolución de problemas matemáticos y de verificación de demostraciones.
 
-Su relevancia actual radica en la demanda de modelos pequenos y desplegables en local para tareas de verificacion matematica, tutoria educativa y generacion de pruebas formales, donde el coste computacional y la privacidad son factores criticos. Con 2564 descargas y licencia Apache 2.0, es un candidato accesible para experimentacion e integracion en pipelines educativos o de asistencia logica.
+Su relevancia actual radica en su tamaño reducido (361 millones de parámetros, 1,4 GB de repositorio), lo que permite desplegarlo en hardware modesto, incluso en CPU o GPU de consumo, manteniendo capacidades de razonamiento estructurado gracias al entrenamiento específico en cadenas de pensamiento. La licencia Apache 2.0 facilita su uso comercial y su integración en pipelines de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2) |
+| Arquitectura | Transformer decoder-only (familia Llama / SmolLM2) |
 | Parametros totales | 361.821.120 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via llama.cpp/GGUF, aunque no se documenta en la model card) |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base SmolLM2 emplea 8.192 tokens; el ajuste no documenta cambios) |
+| Tipos de cuantizacion | No disponible en la model card; al ser safetensors en bfloat16/float16, admite cuantizacion estandar (GGUF, GPTQ, AWQ) via herramientas externas |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-SmolLM2Prover hereda la arquitectura SmolLM2, un transformer decoder-only con atencion causal estandar, disenado originalmente por Hugging Face para ser eficiente en dispositivos con recursos limitados. El modelo base prithivMLmods/SmolLM2-CoT-360M ya incorporaba un ajuste orientado a chain-of-thought; SmolLM2Prover anade varias rondas de SFT con TRL (SFTTrainer) sobre AI-MO/NuminaMath-1.5, un corpus de problemas matematicos con soluciones paso a paso, mas aproximadamente 1 millon de tokens de datos de razonamiento con formato personalizado.
+El modelo es un transformer decoder-only de 361,8 millones de parámetros, heredado directamente de SmolLM2-CoT-360M, que a su vez deriva de la arquitectura SmolLM2 de Hugging Face. No incorpora innovaciones arquitectónicas propias: el trabajo se centra en el ajuste fino supervisado. El entrenamiento se realizó con TRL (SFTTrainer) en varias rondas iterativas, partiendo del dataset AI-MO/NuminaMath-1.5 y añadiendo aproximadamente un millón de tokens de datos de razonamiento con un formato de prompt específico diseñado para elicitar cadenas de pensamiento paso a paso.
 
-El entrenamiento se realizo con Transformers 4.56.0, PyTorch 2.8.0+cu126, TRL 0.22.2 y Datasets 4.0.0. No se documenta el uso de RLHF ni DPO; el proceso es exclusivamente SFT iterativo. La innovacion principal es el formato de prompt disenado para elicitar razonamiento explicito y la especializacion en dominios como calculo, logica y demostraciones formales, aunque no se detallan innovaciones arquitectonicas adicionales (no hay atencion lineal, decodificacion especulativa ni mecanismos hibridos documentados).
+No se documenta el uso de RLHF, DPO ni decodificación especulativa. Las versiones de framework empleadas fueron Transformers 4.56.0, PyTorch 2.8.0+cu126, TRL 0.22.2, Datasets 4.0.0 y Tokenizers 0.22.0. La model card menciona que el modelo forma parte del marco "Discrepancy Calculus (DISC)" de Convergent Intelligence LLC, una aproximación teórica de la medida al control de la brecha entre la salida esperada y la real, aunque no se aportan detalles técnicos verificables sobre cómo este marco influye en el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base.
-- Razonamiento matematico paso a paso (chain-of-thought) con enfasis en calculo, logica y demostraciones.
-- Generacion de demostraciones formales y explicaciones de derivaciones matematicas.
-- Resolucion de problemas de nivel medio-alto con descomposicion explicita de pasos.
-- Seguimiento de instrucciones complejas gracias al ajuste SFT multiple.
-- Capacidad de actuar como componente de "pensamiento" en pipelines de razonamiento multi-paso.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni vision/audio.
-- Multilingue: solo ingles declarado.
+- Generación de texto conversacional multi-turno en inglés.
+- Razonamiento matemático con cadenas de pensamiento (chain-of-thought) paso a paso.
+- Generación de demostraciones matemáticas y explicaciones lógicas.
+- Resolución de problemas de cálculo, lógica y matemáticas de nivel superior (según el autor).
+- Seguimiento de instrucciones complejas con estructura de prompt conversacional (chat template).
+- Capacidad declarada de actuar como componente de "pensamiento" en aplicaciones de razonamiento profundo.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Capacidades multilingües limitadas al inglés.
 
 ## Casos de uso
 
-- Tutoria educativa en matematicas: el modelo puede generar explicaciones paso a paso de derivadas, integrales y demostraciones, adecuado para plataformas de aprendizaje que necesitan respuestas razonadas y no solo resultados finales.
-- Generacion de demostraciones automaticas: util en entornos academicos o de investigacion para producir borradores de pruebas formales que luego un experto revisa y valida.
-- Asistente de resolucion de problemas en calculo: integrable en herramientas de ayuda al estudiante que requieren descomposicion logica de ejercicios, gracias a su entrenamiento sobre NuminaMath-1.5.
-- Componente de "thinking" en pipelines de razonamiento: puede actuar como modulo intermedio que genera cadenas de pensamiento antes de que un modelo mayor produzca la respuesta final, reduciendo coste computacional.
-- Verificacion logica de argumentos: el modelo puede revisar y explicar la validez de razonamientos matematicos simples en entornos de documentacion tecnica o foros especializados.
-- Generacion de contenido educativo con consistencia logica: redaccion de problemas resueltos y material didactico donde la coherencia deductiva es prioritaria.
-- Prototipado rapido en local: al caber en hardware de consumo, sirve para experimentar con tecnicas de CoT y SFT sin depender de APIs externas.
+- Asistente educativo de matemáticas: el modelo puede generar explicaciones paso a paso de problemas de cálculo y lógica, adecuado para plataformas de aprendizaje que requieran respuestas razonadas y no solo el resultado final.
+- Generación automática de demostraciones: útil en entornos de investigación o docencia donde se necesite un borrador de prueba formal que luego un experto revise.
+- Componente de razonamiento en pipelines híbridos: por su tamaño reducido, puede actuar como módulo de "thinking" previo a un modelo mayor o a un verificador simbólico, generando el razonamiento intermedio.
+- Chatbot de soporte técnico con consistencia lógica: su entrenamiento en CoT permite respuestas estructuradas en conversaciones multi-turno dentro del dominio matemático y lógico.
+- Generación de contenido didáctico: creación de ejercicios resueltos y material de estudio con explicaciones detalladas, gracias a su formato de salida paso a paso.
+- Despliegue en entornos con recursos limitados: al ocupar 1,4 GB en safetensors y ~360 M de parámetros, puede ejecutarse en CPU o GPU de consumo para prototipos y demos educativas.
+- Verificación asistida de pasos intermedios: puede emplearse para contrastar razonamientos en sistemas de corrección automática, siempre con revisión humana posterior.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16/float16: aproximadamente 0,7-0,8 GB solo para pesos, mas overhead de activaciones y cache KV (tipicamente 1,5-2,5 GB en total para contextos moderados).
-- En cuantizacion de 8 bits: alrededor de 0,4 GB de pesos; en 4 bits: alrededor de 0,2 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); tambien funciona en CPU.
-- Cabe holgadamente en GPU de consumo e incluso en dispositivos de gama baja y en Raspberry Pi con llama.cpp.
-- Opciones de despliegue: transformers (pipeline o AutoModelForCausalLM), text-generation-inference (tag endpoints_compatible), llama.cpp/Ollama mediante conversion a GGUF, vLLM para serving.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera alta velocidad en GPU consumer, pero no se documentan cifras.
+- VRAM estimada para inferencia en bfloat16/float16: aproximadamente 0,7-1 GB para los pesos, más overhead de activaciones y caché KV (típicamente 2-3 GB en total con contexto moderado).
+- En cuantización de 8 bits: ~0,4 GB de pesos; en 4 bits: ~0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3050, RTX 4060, T4); también funciona en CPU para inferencia lenta.
+- Cabe en GPU de consumo sin problemas (RTX 3060, RTX 4090, etc.), e incluso en dispositivos de gama baja.
+- Opciones de despliegue: transformers (pipeline o AutoModelForCausalLM), text-generation-inference (el modelo está etiquetado como endpoints_compatible), llama.cpp/Ollama tras conversión a GGUF, y vLLM para serving.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera alta velocidad en GPU moderna (cientos de tokens por segundo) y moderada en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SmolLM2Prover | 361,8 M | no disponible | Razonamiento matematico y demostraciones (SFT) | Apache 2.0 | Hugging Face |
-| prithivMLmods/SmolLM2-CoT-360M (base) | ~360 M | no disponible | Chain-of-thought general | no disponible en la informacion | Hugging Face |
-| SmolLM2-360M (Hugging Face) | 362 M | 8K (segun documentacion publica de SmolLM2) | Proposito general | Apache 2.0 | Hugging Face |
-| Qwen2.5-Math-1.5B | 1,5 B | 32K (segun documentacion publica) | Matematicas | Apache 2.0 | Hugging Face |
-
-Nota: los datos de contexto y especializacion de los modelos comparables provienen de documentacion publica general y no de la informacion proporcionada en esta ficha; se incluyen solo como referencia orientativa. No se dispone de benchmarks comparativos directos.
+| SmolLM2Prover | 361,8 M | No disponible (base: 8.192) | Apache 2.0 | Hugging Face | Ajuste especializado en CoT y demostraciones |
+| SmolLM2-CoT-360M (base) | ~360 M | 8.192 (según familia SmolLM2) | Apache 2.0 | Hugging Face | Modelo base conversacional con CoT |
+| SmolLM2-360M-Instruct | 361,8 M | 8.192 | Apache 2.0 | Hugging Face | Modelo oficial instructivo de Hugging Face |
+| Qwen2.5-Math-1.5B | 1.500 M | 32.768 | Apache 2.0 | Hugging Face | Especializado en matemáticas, mayor tamaño y contexto |
 
 ## Limitaciones y advertencias
 
-- Precision matematica: el modelo puede cometer errores o alucinar pasos incorrectos en demostraciones complejas; toda salida debe ser verificada por un experto humano en aplicaciones criticas.
-- Rendimiento dependiente del dominio: su fiabilidad es mayor en problemas similares a los del dataset de entrenamiento (NuminaMath-1.5); en dominios novedosos o esotericos la precision debe evaluarse cuidadosamente.
-- Sesgos heredados: incorpora los sesgos del modelo base SmolLM2-CoT-360M y de los datos de entrenamiento.
-- Idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado ni evaluado.
-- Longitud de contexto: no documentada en la model card; se desconoce el limite efectivo y su comportamiento en contextos largos.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad recae en el integrador.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas, lo que dificulta la comparacion objetiva.
-- Modelo de muy bajo numero de likes (1) y autoria individual: menor madurez y soporte comunitario que modelos de organizaciones consolidadas.
+- Precisión matemática: el autor advierte que el modelo puede cometer errores o alucinar pasos incorrectos en demostraciones complejas; toda salida debe verificarse por un experto humano.
+- Rendimiento de dominio: la fiabilidad es mayor en problemas similares a los datos de entrenamiento; en dominios novedosos o esotéricos la precisión debe evaluarse con cuidado.
+- Sesgos heredados: el modelo hereda los sesgos del modelo base (SmolLM2-CoT-360M) y de los datasets de entrenamiento.
+- Idioma: solo soporta inglés, lo que limita su uso en castellano u otros idiomas sin degradación.
+- Contexto: no se documenta la longitud de contexto efectiva tras el ajuste; asumir la del modelo base (8.192 tokens) es una suposición, no un dato confirmado.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre exactitud ni idoneidad para producción.
+- Tamaño reducido: con 361 M de parámetros, su capacidad de razonamiento profundo es limitada en comparación con modelos de mayor escala; el ajuste fino no compensa esa brecha estructural.
+- No se documentan mecanismos de seguridad, filtrado de contenido ni evaluación de robustez adversarial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/SMOLM2Prover
 - Modelo base: https://huggingface.co/prithivMLmods/SmolLM2-CoT-360M
 - Dataset de entrenamiento: https://huggingface.co/datasets/AI-MO/NuminaMath-1.5
-- Libreria TRL: https://github.com/huggingface/trl
+- Librería TRL: https://github.com/huggingface/trl
 - Perfil del autor: https://huggingface.co/reaperdoesntknow

@@ -2,129 +2,119 @@
 
 ## Resumen
 
-`rafmacalaba/gliner_agents_v3` es un ajuste fino del modelo `urchade/gliner_large-v2.1` (familia GLiNER para reconocimiento de entidades zero-shot) especializado en una única tarea: extraer menciones de uso de datos en articulos de investigacion economica. Es decir, detectar y clasificar fragmentos de texto que hacen referencia a fuentes de datos tales como encuestas, censos, registros administrativos o dataset concretos. El modelo lo publica el usuario rafmacalaba y se distribuye con licencia Apache 2.0, con un pipeline de `token-classification` y la libreria `gliner` como dependencia principal.
+gliner_agents_v3 es un modelo de reconocimiento de entidades nombradas (NER) especializado en la extraccion de menciones de fuentes de datos en texto documental. Lo desarrolla el usuario de Hugging Face rafmacalaba como un fine-tune del modelo base urchade/gliner_large-v2.1, un encoder de tipo GLiNER (Generalist and Lightweight model for Named Entity Recognition) orientado a token-classification zero-shot. El modelo resuelve un problema muy concreto: distinguir, dentro de documentos tecnicos y de desarrollo, entre fuentes de datos nombradas explicitamente, fuentes descritas en palabras y referencias genericas a datos sin fuente identificable.
 
-La tarea se resuelve con tres etiquetas: `NAMED_DATA` (nombre propio, titulo o acronimo de una fuente de datos concreta), `DESCRIPTIVE_DATA` (fuente descrita con palabras pero sin nombre propio) y `VAGUE_DATA` (formulacion generica sin fuente identificable). Frente a un modelo de lenguaje generativo, aqui no hay generacion de texto: el modelo produce spans sobre el documento de entrada, lo que lo hace adecuado para integrarse en pipelines de procesamiento documental masivo con coste por documento muy bajo.
+El modelo se apoya en tres etiquetas de extraccion: NAMED_DATA (nombre propio, titulo o acronimo de una fuente de datos concreta), DESCRIPTIVE_DATA (fuente descrita en palabras pero no nombrada) y VAGUE_DATA (formulacion generica sin fuente identificable). Esta taxonomia esta pensada para tareas de trazabilidad de datos y auditoria documental, no para NER generalista. El repositorio ocupa 3,7 GB y la libreria de inferencia es gliner.
 
-El detalle mas relevante para evaluar el modelo es su procedencia: los datos de entrenamiento estan anotados por un agente automatico y no han sido revisados por el propietario del corpus, de modo que las metricas publicadas miden la concordancia con el agente anotador, no la exactitud contra una referencia humana. Ademas, el repositorio no tiene descargas ni interacciones en el momento de redactar esta ficha, por lo que no existe validacion independiente de la comunidad.
+La relevancia actual del modelo es limitada y muy de nicho: se trata de un fine-tune de un modelo base de 2023-2024, con solo 14 descargas y sin likes en el momento de la consulta, y con un rendimiento en holdout que muestra un desequilibrio claro entre etiquetas. Resulta util como referencia para pipelines de extraccion de menciones de datos, pero no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLiNER: encoder transformer bidireccional con cabecera de clasificacion de spans; el backbone concreto no se especifica en la informacion disponible (modelo base: `urchade/gliner_large-v2.1`) |
+| Arquitectura | GLiNER (encoder transformer para NER zero-shot), fine-tune de urchade/gliner_large-v2.1 |
 | Parametros totales | no disponible |
-| Longitud de contexto | no disponible (no especificada en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el autor no declara idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch en repositorio de Hugging Face (tag `pytorch`); no se indica safetensors ni GGUF |
-| Pipeline | `token-classification` |
-| Libreria | `gliner` |
-| Tamano del repositorio | 1,8 GB |
-| Etiquetas del modelo | `NAMED_DATA`, `DESCRIPTIVE_DATA`, `VAGUE_DATA` |
-| Dataset de entrenamiento | `rafmacalaba/datause-agents-v3`, configuracion `gliner` |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-09-27 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos PyTorch; el ecosistema GLiNER admite conversion a otros formatos, no documentada en la model card) |
+| Idiomas soportados | no disponible (la model card no declara idiomas; el corpus de entrenamiento incluye textos en frances e ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | PyTorch (libreria gliner); tamano del repo 3,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `urchade/gliner_large-v2.1` y conserva el esquema de GLiNER: un encoder transformer bidireccional que recibe el texto y las etiquetas deseadas como entrada, y produce para cada span candidato una puntuacion de pertenencia a cada etiqueta. Este diseno permite definir tipos de entidad en tiempo de inferencia sin reentrenar, aunque en esta version el ajuste se ha realizado sobre un conjunto cerrado de tres etiquetas. La model card no detalla el backbone exacto, el numero de parametros ni la longitud de contexto utilizada.
+El modelo es un fine-tune de urchade/gliner_large-v2.1, un encoder de tipo GLiNER que realiza extraccion de entidades mediante prompts de etiquetas en lugar de una cabeza de clasificacion fija. Esto permite definir las etiquetas en tiempo de inferencia (en este caso NAMED_DATA, DESCRIPTIVE_DATA y VAGUE_DATA) y obtener spans con puntuacion de confianza. La model card no detalla la arquitectura interna del backbone (numero de capas, dimension oculta ni parametros), por lo que esos datos no estan disponibles.
 
-El entrenamiento se hizo sobre el corpus completo de `rafmacalaba/datause-agents-v3` (config `gliner`), durante 5 epocas, con una tasa de aprendizaje de 5e-6, tamano de lote 16 y precision bf16. El conjunto de validacion (holdout) consta de 2.108 pasajes y 1.611 spans de referencia, procedentes de cuatro origenes: `fcv_pads_east_africa`, `prwp`, `reliefweb` y `umar_pads`. No se menciona uso de RLHF, DPO ni decodificacion especulativa, algo coherente con una tarea de etiquetado por spans en lugar de generacion.
-
-La innovacion principal no es arquitectonica sino de metodologia de anotacion: el autor etiqueta mediante un agente bajo un conjunto de reglas doctrinales y publica el modelo junto con las metricas de concordancia. Es un ejemplo de "agente como anotador" con trazabilidad explicita del sesgo que introduce (el campo `owner_reviewed` es `False` en el dataset).
+El entrenamiento se realizo sobre el dataset rafmacalaba/datause-agents-v3 (configuracion gliner), con modo de etiquetas "keep" y prompt con las tres etiquetas, corpus "all", 5 epocas, learning rate 5e-06, batch size 16 y precision bf16. Las anotaciones se generaron con un LLM local mediante un harness de anotacion por pasajes, con revision humana y adjudicacion. El holdout consta de 2.108 pasajes y 1.918 spans, con origenes fcv_pads_east_africa, prwp, reliefweb y umar_pads. No se documenta el numero de tokens de entrenamiento ni si hubo RLHF o DPO; al ser un modelo de extraccion, no aplica el alineamiento conversacional.
 
 ## Capacidades
 
-- Extraccion de menciones de fuentes de datos en texto academico: clasificacion de spans en `NAMED_DATA`, `DESCRIPTIVE_DATA` y `VAGUE_DATA`.
-- Reconocimiento de entidades basado en spans, no en generacion de texto: la salida son offsets y etiquetas, adecuada para pipelines deterministas.
-- Capacidad zero-shot heredada de GLiNER: la arquitectura permite especificar etiquetas en tiempo de inferencia, aunque no hay evidencia publicada sobre el rendimiento de este ajuste con etiquetas distintas de las tres entrenadas.
-- Procesamiento por lotes de pasajes completos con una sola pasada del encoder (sin decodificacion autoregresiva), lo que reduce latencia frente a modelos generativos.
-- No soporta tool calling ni function calling: es un modelo de clasificacion de tokens, no un modelo de lenguaje con interfaz conversacional.
-- No soporta agentes ni razonamiento multi-paso: no genera texto ni encadena llamadas.
-- Sin capacidades de vision, audio ni modo de razonamiento explicito ("thinking mode").
-- Capacidades multilingues: no declaradas por el autor; no se puede asumir soporte fuera del idioma del corpus de entrenamiento.
+- Extraccion de entidades de tipo mencion de datos en texto documental, con tres clases: NAMED_DATA, DESCRIPTIVE_DATA y VAGUE_DATA.
+- NER basado en prompts de etiquetas (zero-shot en la formulacion del modelo base), lo que permite adaptar la tarea cambiando el prompt de etiquetas.
+- Salida a nivel de span con offsets de caracteres y puntuacion de confianza, apta para umbralizar en produccion.
+- Deteccion de menciones en textos multilingues de facto (corpus con documentos en ingles y frances), aunque no se declaran idiomas oficiales.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio: es un modelo de token-classification, no generativo.
+- No dispone de modo thinking ni capacidades conversacionales.
 
 ## Casos de uso
 
-- Revision sistematica de literatura economica: el modelo recorre los pasajes de cada articulo y devuelve las menciones de fuentes de datos, lo que permite construir un inventario de que datasets se usan en un cuerpo de literatura sin lectura manual completa.
-- Construccion de grafos de procedencia de datos: cada span `NAMED_DATA` se puede normalizar contra un catalogo de fuentes y enlazar articulo, fuente y ano, generando un grafo de reutilizacion de datos.
-- Preanotacion para anotadores humanos: operando con umbral alto (0,70) el modelo ofrece precision 0,8177 con recall 0,4938; ese punto de operacion es util para reducir la carga de trabajo humano priorizando la precision, dejando al anotador completar los falsos negativos.
-- Auditoria de citacion de datos en informes de politica: deteccion de pasajes `VAGUE_DATA` o `DESCRIPTIVE_DATA` donde un informe usa datos sin nombrar la fuente, senal util para politicas de transparencia.
-- Enriquecimiento de repositorios documentales: indexacion de colecciones como las de ReliefWeb o los PADS del Banco Mundial para permitir busqueda por fuente de datos citada, no solo por palabras clave.
-- Monitorizacion de calidad de metadatos en editoriales y repositorios: verificacion automatica de que los articulos aceptados citan explicitamente los datos que dicen usar antes de publicar.
-- Extraccion de menciones a escala en corpus multiorigen: el modelo ha sido evaluado sobre cuatro origenes distintos, lo que permite desplegarlo como extractor comun en un pipeline heterogeneo con un unico punto de mantenimiento.
-- Filtrado previo en pipelines de mineria de datos cientificos: descartar pasajes sin menciones de datos antes de aplicar modelos mas costosos, usando el umbral bajo (0,10) con recall 0,9714 como etapa de cribado.
+- Auditoria de trazabilidad de datos en informes de desarrollo: el modelo extrae las menciones a fuentes de datos de documentos tipo PAD (Plan de Accion de Datos) y permite verificar que cada dato citado tiene una fuente nombrada o descriptiva, usando el umbral 0,60 para maximizar F0.5.
+- Enriquecimiento de repositorios documentales: procesar lotes de PDFs e informes para poblar un catalogo de fuentes de datos citadas, con NAMED_DATA como clase principal y DESCRIPTIVE_DATA para completar metadatos.
+- Control de calidad editorial: detectar referencias genericas a datos (VAGUE_DATA) en borradores y exigir al autor que concrete la fuente; util en revision de publicaciones estadisticas.
+- Construccion de grafos de procedencia de datos: a partir de los spans extraidos, enlazar pasajes con identificadores de fuentes y construir relaciones documento-fuente para linaje de datos.
+- Filtrado previo en pipelines de extraccion de datos: usar el modelo como primera etapa para localizar pasajes con menciones de datos y reducir el volumen que procesan modelos mayores o revision humana.
+- Monitorizacion de corpus institucionales: aplicar el modelo a los origenes prwp, reliefweb, umar_pads y fcv_pads_east_africa para medir la proporcion de menciones nombradas frente a descriptivas y detectar degradacion de calidad documental.
+- Anotacion asistida: usar las predicciones con umbral alto (0,70, precision 0,9451) como preanotacion en flujos de etiquetado humano, reduciendo el esfuerzo de revision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica una evaluacion propia sobre el holdout de 2.108 pasajes y 1.611 spans, con barrido de umbrales:
+Resultados en holdout (2.108 pasajes, 1.918 spans), segun la model card:
 
-| Umbral | TP | FP | FN | Precision | Recall | F0,5 | F1 |
-|---|---|---|---|---|---|---|---|
-| 0,10 | 1562 | 2268 | 46 | 0,4078 | 0,9714 | 0,4614 | 0,5745 |
-| 0,20 | 1529 | 1766 | 79 | 0,4640 | 0,9509 | 0,5170 | 0,6237 |
-| 0,30 | 1495 | 1441 | 113 | 0,5092 | 0,9297 | 0,5598 | 0,6580 |
-| 0,40 | 1433 | 1137 | 175 | 0,5576 | 0,8912 | 0,6027 | 0,6860 |
-| 0,50 | 1336 | 772 | 272 | 0,6338 | 0,8308 | 0,6653 | 0,7191 |
-| 0,60 | 1129 | 431 | 479 | 0,7237 | 0,7021 | 0,7193 | 0,7128 |
-| 0,70 | 794 | 177 | 814 | 0,8177 | 0,4938 | 0,7229 | 0,6157 |
-
-Mejor F0,5: 0,7229 (umbral 0,70). Mejor F1: 0,7191 (umbral 0,50).
-
-Desglose por etiqueta (umbral elegido por el autor para cada una):
-
-| Etiqueta | Spans | Umbral | Precision | Recall | F0,5 | F1 |
-|---|---:|---:|---:|---:|---:|---:|
-| NAMED_DATA | 1225 | 0,70 | 0,7712 | 0,5736 | 0,7215 | 0,6579 |
-| DESCRIPTIVE_DATA | 383 | 0,60 | 0,4204 | 0,2689 | 0,3778 | 0,3280 |
-| VAGUE_DATA | 3 | 0,10 | 0,0000 | 0,0000 | 0,0000 | 0,0000 |
-
-Desglose por origen del corpus:
-
-| Origen | Pasajes | Spans | Umbral | Precision | Recall | F0,5 | F1 |
+| Umbral | TP | FP | FN | Precision | Recall | F0.5 | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| fcv_pads_east_africa | 49 | 9 | 0,60 | 0,6667 | 0,4444 | 0,6061 | 0,5333 |
-| prwp | 670 | 425 | 0,60 | 0,7391 | 0,6816 | 0,7269 | 0,7092 |
-| reliefweb | 112 | 55 | 0,60 | 0,8182 | 0,6545 | 0,7792 | 0,7273 |
-| umar_pads | 1277 | 1122 | 0,70 | 0,8140 | 0,5277 | 0,7343 | 0,6403 |
+| 0,10 | 1884 | 1955 | 29 | 0,4908 | 0,9848 | 0,5455 | 0,6551 |
+| 0,20 | 1863 | 1444 | 50 | 0,5634 | 0,9739 | 0,6152 | 0,7138 |
+| 0,30 | 1838 | 1101 | 75 | 0,6254 | 0,9608 | 0,6723 | 0,7576 |
+| 0,40 | 1799 | 759 | 114 | 0,7033 | 0,9404 | 0,7406 | 0,8047 |
+| 0,50 | 1725 | 385 | 188 | 0,8175 | 0,9017 | 0,8331 | 0,8576 |
+| 0,60 | 1446 | 125 | 467 | 0,9204 | 0,7559 | 0,8820 | 0,8301 |
+| 0,70 | 912 | 53 | 1001 | 0,9451 | 0,4767 | 0,7899 | 0,6338 |
+
+Mejor F0.5: 0,8820 (umbral 0,60). Mejor F1: 0,8576 (umbral 0,50).
+
+Desglose por origen (umbral 0,60 salvo indicacion):
+
+| Origen | Ejemplos | Spans | Umbral | Precision | Recall | F0.5 | F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| fcv_pads_east_africa | 49 | 7 | 0,70 | 1,0000 | 0,2857 | 0,6667 | 0,4444 |
+| prwp | 670 | 510 | 0,60 | 0,9335 | 0,7199 | 0,8812 | 0,8129 |
+| reliefweb | 112 | 56 | 0,60 | 0,8636 | 0,6786 | 0,8190 | 0,7600 |
+| umar_pads | 1277 | 1345 | 0,60 | 0,9195 | 0,7736 | 0,8861 | 0,8403 |
+
+Desglose por etiqueta (umbral 0,60, salvo VAGUE_DATA a 0,10):
+
+| Etiqueta | Spans | Precision | Recall | F0.5 | F1 |
+|---|---:|---:|---:|---:|---:|
+| NAMED_DATA | 1360 | 0,8120 | 0,7970 | 0,8090 | 0,8045 |
+| DESCRIPTIVE_DATA | 548 | 0,7125 | 0,3120 | 0,5670 | 0,4340 |
+| VAGUE_DATA | 10 | 0,0000 | 0,0000 | 0,0000 | 0,0000 |
+
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no hay cifra oficial. El repositorio ocupa 1,8 GB en disco, lo que sugiere que la inferencia en bf16 o fp16 cabe en menos de 2 GB de VRAM (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: no especificadas. Por el tamano del repositorio, cualquier GPU de consumo con 6 GB o mas deberia ser suficiente; una RTX 3060, RTX 4060 o superior es un punto de partida razonable.
-- Cabe en GPU de consumo: si, segun la estimacion anterior, aunque no hay confirmacion oficial ni mediciones publicadas.
-- Opciones de despliegue: la libreria `gliner` (carga directa del modelo y prediccion con umbral configurable) y `transformers` de Hugging Face como base. La libreria GLiNER permite exportacion a ONNX para inferencia optimizada. No hay pesos GGUF publicados, por lo que llama.cpp y Ollama no son aplicables sin conversion previa. vLLM y TGI no son el marco natural para un encoder de clasificacion de tokens.
-- Latencia y throughput: no disponibles. Al no haber decodificacion autoregresiva, la latencia depende del numero de pasajes y de la longitud de contexto efectiva, parametros no publicados.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio de 3,7 GB sugiere pesos en precision completa (fp32), con una huella en memoria del orden de 4-8 GB segun precision y batch.
+- GPU recomendadas: no especificadas en la model card; por tamano, una GPU consumer de 8-16 GB (RTX 3060, RTX 4070, RTX 4090) deberia ser suficiente para inferencia con lotes pequenos.
+- Cabe en GPU consumer: si, previsiblemente, dado el tamano del repositorio, aunque no hay cifras oficiales de memoria.
+- Opciones de despliegue: libreria gliner (referencia oficial), PyTorch; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Etiquetas | Licencia | Metricas publicadas | Observaciones |
-|---|---|---|---|---|---|
-| `rafmacalaba/gliner_agents_v3` | Ajuste fino de GLiNER large v2.1 | 3 etiquetas de uso de datos | Apache 2.0 | Mejor F1 0,7191 (umbral 0,50) sobre holdout propio | Anotacion por agente, sin revision del propietario |
-| `urchade/gliner_large-v2.1` | GLiNER generico zero-shot | Definibles en inferencia | no disponible en la informacion proporcionada | no disponible | Modelo base; no ajustado al dominio de economia |
-| Otros NER supervisados de dominio economico | Transformers tipo BERT para NER | Esquema BIO propio | variable | no disponible | No se han encontrado alternativas equivalentes en la informacion proporcionada |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| gliner_agents_v3 | GLiNER fine-tune, 3 etiquetas | no disponible | no disponible | apache-2.0 | F1 0,8576 / F0.5 0,8820 en holdout propio | Hugging Face, 14 descargas |
+| urchade/gliner_large-v2.1 | GLiNER base, NER generalista | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
+| Modelos NER genericos (BERT/RoBERTa fine-tune) | token-classification supervisada | 100-400 M tipico | 512 tokens tipico | variable | no comparable directamente | amplia |
 
-No se dispone de comparaciones directas con alternativas de la misma categoria en la informacion proporcionada, ya que los resultados de busqueda web recibidos no contienen referencias tecnicas relevantes.
+La comparacion con alternativas es limitada: no hay datos publicados del modelo base ni de modelos NER comparables en la informacion disponible. La ventaja principal de este fine-tune es la taxonomia especifica de menciones de datos, no un rendimiento superior en NER general.
 
 ## Limitaciones y advertencias
 
-- Datos anotados por agente, no revisados por el propietario: las metricas miden concordancia con el agente anotador y no exactitud frente a un criterio humano. Cualquier uso en produccion deberia validarse con una muestra anotada manualmente.
-- Rendimiento muy desigual por etiqueta: `NAMED_DATA` alcanza F1 0,6579, mientras que `DESCRIPTIVE_DATA` cae a 0,3280 y `VAGUE_DATA` obtiene 0,0000 con solo 3 spans de referencia, lo que hace que las metricas de esta ultima etiqueta no sean estadisticamente interpretables.
-- Precision baja en umbrales utiles para recall: con umbral 0,50 la precision es 0,6338, es decir, aproximadamente un tercio de las menciones extraidas son falsos positivos. El modelo no es adecuado para uso directo sin una etapa de filtrado o revision.
-- Fuerte dependencia del umbral: pasar de 0,50 a 0,70 reduce el recall de 0,8308 a 0,4938. El punto de operacion debe fijarse por caso de uso.
-- Dominio estrecho: entrenado sobre articulos de investigacion economica y documentos de origen PADS, PRWP y ReliefWeb. El comportamiento fuera de ese dominio es desconocido.
-- Idiomas no declarados: no hay garantia de funcionamiento fuera del idioma o idiomas presentes en el corpus de entrenamiento.
-- Sin validacion externa: 0 descargas y 0 likes en Hugging Face en el momento de redactar esta ficha, sin terceros que reproduzcan las metricas.
-- Sin datos de sesgo: no se ha publicado ningun analisis de sesgo por pais, region o tipo de fuente.
-- Licencia Apache 2.0: permite uso comercial y modificacion, siempre que se conserve el aviso de licencia y se documenten los cambios. No impone restricciones de uso adicionales, pero el autor no ofrece garantias sobre el modelo.
-- Fechas del repositorio: la creacion y actualizacion figuran como 2026-09-27, dato que conviene verificar antes de citar el modelo.
+- Desequilibrio severo entre etiquetas: DESCRIPTIVE_DATA tiene recall 0,3120 y VAGUE_DATA no obtiene ninguna deteccion correcta (F1 0,0000 con 10 spans de oro). El modelo es practicamente un detector de NAMED_DATA.
+- 196 de 1.447 spans coincidentes (13,5%) tienen error de etiqueta: limite correcto pero clase incorrecta.
+- Falsos negativos: 159 omisiones en spans de 1-2 tokens y 234 en spans de 3-5 tokens; 458 de las omisiones se deben a calibracion (el span se emitio por debajo del umbral) y 8 nunca se propusieron.
+- Falsos positivos: 112 espurios, 10 parciales y 3 casi-aciertos; 940 pasajes sin span de oro generaron 67 emisiones, por lo que la supresion en pasajes vacios no es perfecta.
+- Rendimiento muy variable por origen: fcv_pads_east_africa solo alcanza recall 0,2857 con 7 spans, lo que hace poco fiable la metrica en ese subconjunto.
+- Riesgo de alucinacion de entidades: al ser un modelo extractivo, el riesgo se traduce en spans espurios, no en texto inventado; aun asi, requiere umbralizacion y revision en produccion.
+- Idiomas no declarados oficialmente; el corpus incluye textos en frances e ingles, y el rendimiento en otros idiomas es desconocido.
+- Licencia apache-2.0 permite uso comercial, pero la model card no incluye garantias ni evaluacion fuera del dominio documental de desarrollo.
+- Modelo de nicho con muy poca adopcion (14 descargas, 0 likes): no hay evidencia de uso en produccion ni mantenimiento continuado.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/rafmacalaba/gliner_agents_v3
-- Dataset de entrenamiento: https://huggingface.co/datasets/rafmacalaba/datause-agents-v3
+- Hugging Face: https://huggingface.co/rafmacalaba/gliner_agents_v3
 - Modelo base: https://huggingface.co/urchade/gliner_large-v2.1
-
-La busqueda web realizada no devolvio resultados tecnicos relevantes sobre este modelo; los enlaces obtenidos correspondian a paginas generales de ChatGPT y a su articulo en Wikipedia, sin relacion con GLiNER ni con la extraccion de menciones de datos.
+- Dataset de entrenamiento: https://huggingface.co/datasets/rafmacalaba/datause-agents-v3
+- Libreria GLiNER: https://github.com/urchade/GLiNER
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

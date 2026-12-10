@@ -2,86 +2,113 @@
 
 ## Resumen
 
-El modelo `covid-19-radiography-convnextv2base` es un clasificador de imágenes médicas publicado en Hugging Face por el usuario hhoangduy2126. Por su nombre y su arquitectura de referencia, se trata de un ajuste fino (fine-tuning) del backbone ConvNeXt V2 Base sobre un conjunto de radiografías de tórax para la detección de COVID-19. El modelo no incluye una model card descriptiva más allá de la etiqueta de licencia MIT, por lo que la mayor parte de su información técnica debe inferirse del identificador y de la arquitectura base.
+El modelo `covid-19-radiography-convnextv2base` es un clasificador de imágenes de radiografía de tórax desarrollado por el usuario hhoangduy2126 en el marco de la asignatura de Inteligencia Artificial (INT3401) de la Universidad de Tecnología de la Universidad Nacional de Vietnam en Hanói (VNU-UET). Se trata de un ajuste fino del backbone convolucional ConvNeXt V2 Base preentrenado con el método FCMAE sobre ImageNet-22K y afinado sobre ImageNet-1K, adaptado para distinguir cuatro clases diagnósticas en radiografías de tórax: COVID, Lung_Opacity (opacidad pulmonar no COVID), Normal y Viral Pneumonia.
 
-La relevancia de este tipo de modelos radica en el uso de arquitecturas convolucionales modernas (ConvNeXt V2, presentada por Facebook AI Research en 2023) para tareas de clasificación binaria o multietiqueta en imagen médica. ConvNeXt V2 Base cuenta con aproximadamente 89 millones de parámetros y emplea técnicas de enmascaramiento auto-supervisado (FCMAE) y normalización por capas globales (GRN) que mejoran la transferencia a dominios con pocos datos, como es el caso de los datasets de radiografía de tórax.
+El modelo resuelve una tarea de clasificación de imagen médica de cuatro clases, con entrada RGB de 224 × 224 píxeles normalizada según los parámetros de ImageNet. Con 87,7 millones de parámetros y un tamaño de repositorio de 0,7 GB, es un modelo compacto orientado a inferencia eficiente, no a generación de texto ni a razonamiento multimodal. Su relevancia es limitada: se trata de un proyecto académico con 22 descargas y sin likes, no de un modelo de producción validado clínicamente.
 
-No obstante, la ausencia de documentación, de métricas publicadas y de datos de entrenamiento declarados limita seriamente su evaluación. Se trata de un artefacto de investigación sin validación clínica conocida, y su uso en producción sanitaria requeriría una validación independiente que el autor no aporta.
+La arquitectura es puramente de visión por computador (ConvNet moderna), por lo que no dispone de ventana de contexto, capacidades de tool calling ni soporte multilingüe en el sentido de los modelos de lenguaje. Los pesos se distribuyen en formato safetensors y ONNX (opset 17, con batch dinámico), lo que permite su despliegue tanto en PyTorch/timm como en navegador mediante ONNX Runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt V2 Base (CNN con bloques ConvNeXt V2 y GRN), ajustada para clasificación de imágenes |
-| Parametros totales | Aproximadamente 89 millones (correspondientes al backbone ConvNeXt V2 Base; no confirmado por el autor) |
+| Arquitectura | ConvNeXt V2 Base (ConvNet moderna con Global Response Normalization), checkpoint `convnextv2_base.fcmae_ft_in22k_in1k` de timm |
+| Parametros totales | 87.696.900 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de visión; las etiquetas de salida dependen del dataset de entrenamiento) |
-| Licencia | MIT |
-| Formato de pesos | No disponible (presumiblemente safetensors o PyTorch binario; no confirmado) |
+| Longitud de contexto | No aplica (modelo de visión, entrada 224 × 224 píxeles) |
+| Tipos de cuantizacion | No disponible (el autor no documenta cuantizaciones; solo se ofrecen pesos FP32 safetensors y ONNX) |
+| Idiomas soportados | No aplica (clasificación de imagen); etiquetas de clase en inglés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y ONNX (opset 17, batch dinámico) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es ConvNeXt V2, una red convolucional pura que incorpora dos innovaciones respecto a ConvNeXt V1: la normalización por capas globales (Global Response Normalization, GRN) y un preentrenamiento auto-supervisado con enmascaramiento y autoencoder disperso (FCMAE). El modelo base tiene cuatro etapas con relaciones de reducción 4:1 y anchos de canal de 96, 192, 384 y 768, lo que da lugar a unos 89 millones de parámetros. El ajuste fino sobre radiografías de tórax sustituye la cabeza de clasificación original por una capa densa adaptada al número de clases del dataset (probablemente COVID-19 frente a normal, o COVID-19, neumonía y normal).
+El modelo parte del checkpoint `convnextv2_base.fcmae_ft_in22k_in1k` de la librería timm, una ConvNet moderna que incorpora Global Response Normalization (GRN) y que fue preentrenada de forma autosupervisada con el método FCMAE (Fully Convolutional Masked Autoencoder) sobre ImageNet-22K, para después afinarse sobre ImageNet-1K. Sobre esa base se sustituye la cabeza de clasificación por una de cuatro clases y se ajusta con el dataset COVID-19 Radiography Database (tawsifurrahman), con imágenes RGB de 224 × 224 normalizadas con media `[0.485, 0.456, 0.406]` y desviación `[0.229, 0.224, 0.225]`.
 
-No se dispone de información sobre el dataset de entrenamiento: ni el número de imágenes, ni la procedencia (por ejemplo, COVID-19 Radiography Database de Kaggle, COVIDx o similares), ni la resolución de entrada, ni si se aplicaron técnicas de aumento de datos, balanceo de clases o validación cruzada. Tampoco se documenta si hubo congelación de capas, qué hiperparámetros se usaron ni cuántas épocas se entrenó. Esta opacidad impide reproducir el entrenamiento o evaluar su rigor metodológico.
+El entrenamiento se realizó en dos fases: una primera de warmup de la cabeza clasificadora con el backbone congelado durante 2 épocas y learning rate 0,001, seguida de un ajuste fino completo de hasta 8 épocas con learning rate 3e-05, scheduler CosineAnnealingLR y early stopping con paciencia 3. Se empleó batch efectivo de 32 (16 por GPU con acumulación de gradiente de 2 pasos), precisión mixta FP16 AMP, label smoothing de 0,05 y ponderación de clases para compensar el desbalanceo del dataset. No se documenta el número exacto de tokens ni de imágenes de entrenamiento, ni el uso de RLHF o DPO (no aplicables a un clasificador de imagen).
 
 ## Capacidades
 
-- Clasificación de imágenes de radiografía de tórax, presumiblemente para detectar COVID-19 (y posiblemente otras clases como normal o neumonía, no confirmado).
-- Extracción de características visuales mediante el backbone ConvNeXt V2 Base, reutilizable para otras tareas de imagen médica mediante fine-tuning.
-- Inferencia sobre imágenes individuales o lotes, siempre que se respete el preprocesamiento esperado por el modelo (no documentado).
-- No dispone de capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso ni multilingüismo.
-- No se documenta soporte de visión más allá de la clasificación de imágenes médicas.
+- Clasificación de radiografías de tórax en cuatro clases: COVID, Lung_Opacity, Normal y Viral Pneumonia.
+- Extracción de características visuales mediante backbone ConvNeXt V2 Base, reutilizable para otras tareas de visión (transfer learning).
+- Inferencia en PyTorch mediante timm con `timm.create_model("hf-hub:...")` y pipeline de preprocesado automático.
+- Inferencia multiplataforma mediante ONNX Runtime (opset 17) con soporte de batch dinámico.
+- Ejecución en navegador a través del modelo ONNX (según indica el autor, orientado a demos web estáticas).
+- Explicabilidad mediante Grad-CAM sobre las capas convolucionales profundas (el autor publica visualizaciones).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto, matemáticas ni audio.
+- No dispone de capacidades multilingües ni de modo "thinking"; las etiquetas de salida están en inglés.
 
 ## Casos de uso
 
-- Investigación académica en detección asistida de COVID-19: el modelo puede emplearse como línea base para comparar arquitecturas convolucionales en datasets de radiografía de tórax, siempre que se valide contra un conjunto de test independiente.
-- Prototipado de pipelines de triaje radiológico: integrado en un sistema de preprocesamiento de imágenes DICOM convertidas a PNG/JPEG, podría servir para experimentar con clasificación binaria antes de invertir en un modelo validado clínicamente.
-- Docencia y demostraciones de fine-tuning: útil para ilustrar cómo se adapta un backbone ConvNeXt V2 a un dominio médico con pocos datos, aunque sin métricas publicadas la demostración sería meramente cualitativa.
-- Benchmarking de aumento de datos: al ser un modelo pequeño (89 M de parámetros), puede entrenarse y evaluarse rápidamente en una GPU consumer para estudiar el efecto de distintas técnicas de data augmentation en radiografías.
-- Extracción de embeddings para búsqueda por similitud: las características del penúltimo estrato podrían usarse para agrupar radiografías similares en un sistema de recuperación de casos, previa verificación de que el ajuste fino no ha degradado la representación.
-- Pruebas de robustez y sesgo: útil como caso de estudio para analizar cómo un modelo entrenado sin documentación puede fallar ante imágenes de distintas procedencias, resoluciones o equipos de rayos X.
+- Triaje asistido en radiología de tórax: el modelo puede preclasificar radiografías en las cuatro categorías para priorizar la revisión por parte de un radiólogo, aprovechando su Macro-F1 de 0,9710 en el conjunto de test del autor. Debe usarse solo como apoyo, nunca como diagnóstico autónomo.
+- Investigación en imagen médica: sirve como baseline reproducible para comparar arquitecturas convolucionales (ConvNeXt V2 frente a ResNet, EfficientNet, ViT) en la tarea de clasificación de COVID-19 y neumonía en radiografías.
+- Docencia y proyectos académicos: es un ejemplo completo de pipeline de ajuste fino con dos fases, AMP, label smoothing y ponderación de clases, útil para enseñar buenas prácticas de entrenamiento en visión.
+- Despliegue en aplicaciones web ligeras: gracias al modelo ONNX con batch dinámico, puede integrarse en una demo de navegador que clasifique una radiografía subida por el usuario sin backend GPU, con latencia de decenas de milisegundos en CPU.
+- Sistemas de preprocesado en pipelines hospitalarios: puede actuar como filtro previo que etiquete estudios normales frente a sospechosos de opacidad o neumonía viral, reduciendo la carga de revisión manual en volúmenes grandes.
+- Transfer learning a otras modalidades de imagen médica: el backbone ConvNeXt V2 Base puede reutilizarse como extractor de características para tareas relacionadas (detección de tuberculosis, neumotórax u otras patologías) con un conjunto de datos distinto.
+- Validación de técnicas de explicabilidad: las visualizaciones Grad-CAM publicadas permiten estudiar si el modelo atiende a regiones pulmonares plausibles o a artefactos de la imagen, un paso necesario antes de cualquier uso clínico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados reportados por el autor sobre el conjunto de test de 3.167 imágenes del COVID-19 Radiography Database:
+
+| Metrica | Valor |
+|---|---|
+| Validation Macro-F1 (mejor) | 0,9644 |
+| Test Accuracy | 0,9621 (96,21 %) |
+| Test Macro-F1 | 0,9710 |
+
+Desglose por clase en test:
+
+| Clase | Precision | Recall | F1-Score | Support |
+|---|---|---|---|---|
+| COVID | 0,9981 | 0,9850 | 0,9915 | 535 |
+| Lung_Opacity | 0,9389 | 0,9368 | 0,9378 | 902 |
+| Normal | 0,9597 | 0,9647 | 0,9622 | 1529 |
+| Viral Pneumonia | 0,9901 | 0,9950 | 0,9926 | 201 |
+
+No se han publicado comparaciones con otros modelos en la información disponible; los resultados corresponden únicamente al conjunto de test del propio autor y no han sido replicados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 350-400 MB para los pesos (89 M de parámetros), más el espacio de activaciones según el tamaño de lote y la resolución de entrada.
-- VRAM estimada en FP16: aproximadamente 180-200 MB para los pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia; para entrenamiento o fine-tuning se recomienda al menos 8-12 GB (RTX 3060, RTX 4070, RTX 4090, A100).
-- Cabe en GPU consumer: sí, en cualquier GPU moderna con 4 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.).
-- Opciones de despliegue: PyTorch nativo, TorchScript, ONNX Runtime, TensorRT; también podría convertirse a formatos ligeros para edge. No se documenta soporte para vLLM, llama.cpp u Ollama, que no aplican a modelos de visión de este tipo.
-- Latencia y throughput estimados: no disponibles; dependerán de la resolución de entrada y del hardware, pero para una imagen de 224x224 en una RTX 4090 se espera una latencia de pocos milisegundos por imagen y un throughput de varios cientos de imágenes por segundo.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,35 GB para los pesos (87,7 M de parámetros × 4 bytes), más activaciones; en la práctica cabe en cualquier GPU consumer con 2 GB o más.
+- VRAM estimada en FP16: aproximadamente 0,18 GB para los pesos, con activaciones mínimas para batch pequeño.
+- GPU recomendadas: cualquier GPU moderna es suficiente; para alto throughput se puede usar A100, H100, L4 o RTX 4090; para desarrollo, RTX 3060, RTX 4060 o incluso CPU.
+- Cabe holgadamente en GPU consumer (GTX 1650, RTX 3050, RTX 4060, etc.) e incluso en CPU para inferencia por imagen.
+- Opciones de despliegue: PyTorch con timm, ONNX Runtime (CPU o GPU), TensorRT a partir del ONNX, o servicios de inferencia ligeros como TorchServe o BentoML. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; para un modelo ConvNeXt V2 Base a 224 × 224 se espera del orden de milisegundos por imagen en GPU moderna y decenas de milisegundos en CPU, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| covid-19-radiography-convnextv2base | ~89 M (backbone) | No documentado | No publicado | MIT | Hugging Face (0 descargas) |
-| ConvNeXt V2 Base (original, ImageNet) | ~89 M | 224x224 típico | Top-1 ImageNet ~84,9 % | CC BY-NC 4.0 (según versión) | Hugging Face / GitHub |
-| ResNet-50 ajustado a radiografías | ~25 M | 224x224 típico | Depende del ajuste | Variable | Múltiples en Hugging Face |
-| ViT-B/16 ajustado a radiografías | ~86 M | 224x224 típico | Depende del ajuste | Variable | Múltiples en Hugging Face |
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparación se limita a características estructurales.
 
-La comparativa es aproximada: no existen métricas publicadas para este modelo concreto, y los modelos alternativos de radiografía disponibles en Hugging Face varían en calidad y documentación. La principal diferencia frente a ellos es la licencia MIT, más permisiva que la CC BY-NC del ConvNeXt V2 original, aunque la falta de validación clínica sigue siendo un factor crítico.
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| covid-19-radiography-convnextv2base (este) | 87,7 M | 224 × 224 px | Clasificación 4 clases de radiografía de tórax | Apache 2.0 | Hugging Face (22 descargas) |
+| ConvNeXt V2 Base (checkpoint base de timm) | 88,6 M aprox. | 224 × 224 px | Clasificación ImageNet-1K (1.000 clases) | Apache 2.0 (timm) | Hugging Face / timm |
+| ResNet-50 preentrenado | 25,6 M | 224 × 224 px | Clasificación ImageNet-1K | BSD-3 / Apache 2.0 según checkpoint | Amplia |
+| EfficientNet-B0 preentrenado | 5,3 M | 224 × 224 px | Clasificación ImageNet-1K | Apache 2.0 | Amplia |
+
+No se han encontrado en la información disponible modelos comparables específicos para clasificación COVID-19 en radiografía con métricas publicadas que permitan una comparación cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no se especifican dataset, preprocesamiento, métricas ni procedimiento de entrenamiento, lo que impide reproducir o auditar el modelo.
-- Sin validación clínica: no hay evidencia de sensibilidad, especificidad, AUC ni curvas ROC publicadas; no debe usarse para diagnóstico médico.
-- Riesgo de sobreajuste y sesgo de dominio: al desconocerse el dataset, el modelo puede fallar ante imágenes de equipos, resoluciones o poblaciones distintas a las de entrenamiento.
-- Riesgo de alucinación en sentido amplio: un clasificador puede asignar etiquetas con alta confianza a imágenes fuera de distribución (por ejemplo, radiografías laterales o de otras regiones anatómicas).
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni asume responsabilidad; el uso en producción sanitaria exigiría validación regulatoria adicional (MDR en la UE, FDA en EE. UU.).
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de revisión por pares.
-- Idiomas no aplicables, pero las etiquetas de salida estarán en el idioma del dataset de entrenamiento, no documentado.
-- Fecha de creación futura (2026-12-07) en los metadatos, lo que sugiere posible error de registro o artefacto de la plataforma; conviene verificar la integridad del repositorio antes de usarlo.
+- Modelo académico: desarrollado como proyecto de asignatura, sin validación clínica externa ni revisión por pares; no debe usarse para diagnóstico médico.
+- Los resultados (Accuracy 0,9621, Macro-F1 0,9710) proceden de un único conjunto de test del propio autor, sin validación cruzada ni test externo independiente; el rendimiento real en otros hospitales o equipos de rayos X puede degradarse.
+- Riesgo de sobreajuste al dataset COVID-19 Radiography Database: posibles diferencias de distribución (marca de equipo, población, protocolo) pueden provocar caídas de rendimiento en dominios distintos.
+- Sesgos potenciales: el dataset puede no representar de forma equilibrada edad, sexo, etnia o gravedad de la enfermedad; la clase Viral Pneumonia tiene solo 201 muestras de test, lo que hace sus métricas menos robustas.
+- Confusión documentada entre Lung_Opacity y Normal (F1 de 0,9378 y 0,9622 respectivamente), que son las clases con mayor solapamiento visual.
+- No dispone de capacidades de texto, razonamiento, tool calling ni agentes; cualquier uso que requiera interacción conversacional o razonamiento multi-paso queda fuera de su alcance.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el autor no ofrece garantías y declara explícitamente que los resultados son solo de referencia.
+- No se documentan cuantizaciones ni versiones optimizadas más allá de ONNX; el despliegue en entornos con requisitos estrictos de latencia requeriría conversión adicional (TensorRT, cuantización INT8) no validada por el autor.
+- El modelo no incluye calibración de incertidumbre ni detección de imágenes fuera de distribución; una radiografía no torácica o de baja calidad puede producir predicciones con alta confianza espuria.
+- Advertencia del propio autor: los resultados "no sustituyen el diagnóstico clínico de un médico especialista".
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hhoangduy2126/covid-19-radiography-convnextv2base
-- Paper ConvNeXt V2 (arXiv): https://arxiv.org/abs/2301.00808
-- Repositorio oficial ConvNeXt V2 (GitHub): https://github.com/facebookresearch/ConvNeXt-V2
-- COVID-19 Radiography Database (Kaggle, referencia habitual en este tipo de ajustes): https://www.kaggle.com/datasets/tawsifurrahman/covid19-radiography-database
+- Modelo en Hugging Face: https://huggingface.co/hhoangduy2126/covid-19-radiography-convnextv2base
+- Dataset COVID-19 Radiography Database: https://www.kaggle.com/datasets/tawsifurrahman/covid19-radiography-database
+- Librería timm: https://github.com/huggingface/pytorch-image-models
+- Checkpoint base `convnextv2_base.fcmae_ft_in22k_in1k` en timm: https://huggingface.co/timm/convnextv2_base.fcmae_ft_in22k_in1k
+- Paper ConvNeXt V2 (FCMAE y GRN): https://arxiv.org/abs/2301.00808
+- Universidad de Tecnología VNU-UET: https://uet.vnu.edu.vn

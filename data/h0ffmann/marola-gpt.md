@@ -2,105 +2,90 @@
 
 ## Resumen
 
-marola-gpt 0.0.1 es un modelo de lenguaje a nivel de caracter entrenado desde pesos aleatorios por el proyecto marola.dev sobre un corpus propio de notas oceanicas y de seguridad maritima (marola-corpus v0.1.0). Se trata de un modelo educativo: su proposito es demostrar de forma reproducible como un transformer tipo GPT aprende un dominio pequeno y cerrado partiendo de cero, sobre una sola maquina. No es un asistente, no sigue instrucciones y su salida no constituye asesoramiento maritimo de ningun tipo.
+marola-gpt 0.2.0 es un adaptador LoRA de bajo rango publicado por el usuario h0ffmann bajo el paraguas del proyecto marola.dev. No se trata de un modelo completo, sino de un fine-tuning ligero (r=8, alpha=16) aplicado sobre las proyecciones q_proj y v_proj del checkpoint cuantizado a 4 bits unsloth/Inkling-2-Mini-unsloth-bnb-4bit, un modelo base desarrollado por Thinking Machines Lab y empaquetado por Unsloth. El adaptador anade 1.671.168 parametros entrenables sobre el modelo base congelado.
 
-Tecnicamente es una implementacion de nanoGPT (codigo de Andrej Karpathy bajo licencia MIT) en configuracion de caracter: 4 capas, 4 cabezas de atencion, anchura de embedding 128 y longitud de contexto de 128 tokens. El modelo tiene 826.240 parametros y un vocabulario de 87 caracteres. Se entreno durante 600 iteraciones y alcanzo una perdida de validacion de 2.4854.
+El objetivo declarado es la continuacion de texto en portugues sobre notas oceanicas y de seguridad marina procedentes de un corpus propio y documentado (marola-corpus v0.1.0). El autor advierte explicitamente de que el modelo no es un asistente conversacional y de que su salida no constituye asesoramiento maritimo. Por su escala (7 notas, 3.794 tokens de entrenamiento) y su naturaleza experimental, se trata de una pieza educativa y de demostracion de pipeline de fine-tuning, no de un modelo de produccion.
 
-Su relevancia es exclusivamente didactica y de investigacion: sirve como referencia minima para estudiar el ciclo completo de entrenamiento de un GPT (tokenizacion a nivel de caracter, configuracion de arquitectura, bucle de entrenamiento y muestreo) sin necesidad de infraestructura de GPU relevante. No compite con modelos de produccion ni pretende hacerlo.
+Su relevancia actual es limitada como modelo de proposito general, pero resulta ilustrativa como ejemplo de adaptacion de un modelo base pequeno con recursos minimos: 200 pasos de entrenamiento (parada temprana en 150) y una mejor perdida de validacion de 2,6574 en el paso 75. Es, en la practica, un artefacto de investigacion reproducible dentro del ecosistema marola-ml.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT (nanoGPT de Andrej Karpathy), a nivel de caracter |
-| Parametros totales | 826.240 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | no disponible (el repositorio publica pesos en precision original; no se documentan variantes GGUF/AWQ/GPTQ para este modelo) |
-| Idiomas soportados | no disponible (el corpus es de notas oceanicas y de seguridad maritima; el autor no declara cobertura linguistica formal) |
-| Licencia | MIT (Copyright (c) 2026 marola.dev); el codigo nanoGPT subyacente es MIT (Copyright (c) 2022 Andrej Karpathy) |
-| Formato de pesos | Checkpoint PyTorch (`model.pt`) mas metadatos de tokenizacion (`meta.pkl`) |
-
-Detalles adicionales declarados: 4 capas, 4 cabezas, anchura 128, vocabulario de 87 caracteres, 600 iteraciones de entrenamiento, mejor perdida de validacion 2.4854. Repositorio de Hugging Face con tamano 0,0 GB (los pesos completos no parecen estar alojados alli).
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer denso (modelo base Inkling 2 Mini); rango r=8, alpha=16, modulos q_proj y v_proj |
+| Parametros totales | 1.671.168 parametros entrenables en el adaptador; total del modelo base no disponible |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | modelo base en 4 bits (bnb-4bit); cuantizaciones del adaptador no disponibles |
+| Idiomas soportados | portugues (pt), segun la model card |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); modelo base en formato Unsloth/BNB 4-bit |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only estandar, replicado desde nanoGPT. La configuracion concreta es de 4 capas, 4 cabezas de atencion, dimension de embedding 128 y ventana de contexto de 128 tokens, con tokenizacion a nivel de caracter sobre un vocabulario de 87 simbolos. Con 826.240 parametros, se situa en el rango de los modelos de juguete: cabe holgadamente en memoria de cualquier dispositivo moderno y el entrenamiento es viable en CPU o en una unica GPU de consumo.
+El adaptador emplea la tecnica LoRA con rango 8 y alpha 16, aplicada unicamente a las matrices de proyeccion de consulta (q_proj) y valor (v_proj) de la atencion del modelo base. El modelo base, Inkling-2-Mini en su revision 22035f8bf3fd71a588d78591f8b3ec45c0994524, permanece congelado y sin modificar; solo se entrenan los 1.671.168 parametros del adaptador. El checkpoint base esta cuantizado a 4 bits mediante bitsandbytes y distribuido por Unsloth.
 
-El entrenamiento se realizo desde pesos aleatorios (sin inicializacion desde un modelo preentrenado) sobre el corpus propietario marola-corpus v0.1.0, compuesto por notas de tematica oceanica y de seguridad maritima. Se ejecutaron 600 iteraciones y la mejor perdida de validacion registrada fue 2.4854. No se documenta en la model card el numero de tokens del corpus, la composicion exacta del dataset, ni el uso de tecnicas de alineacion como RLHF, DPO o SFT; tampoco se declaran innovaciones arquitectonicas adicionales (atencion lineal, decodificacion especulativa, MoE o hibridaciones SSM). El codigo de entrenamiento vive en el repositorio marola-dev/marola-ml en el commit `6b035325e579`, sobre nanoGPT en el commit `3adf61e154c3`.
+El entrenamiento se realizo sobre marola-corpus v0.1.0 (revision f90a6094f713), compuesto por 7 notas y 3.794 tokens organizados en bloques de 128 tokens. Se ejecutaron 200 pasos con parada temprana en el 150, alcanzando la mejor perdida de validacion (2,6574) en el paso 75. El codigo de entrenamiento esta disponible en el repositorio marola-dev/marola-ml, revision 096c0e54d2e7, en el script sea/finetune_tucano.py, y se distribuye bajo licencia MIT. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales.
 
 ## Capacidades
 
-- Generacion de texto a nivel de caracter dentro del dominio del corpus (notas oceanicas y de seguridad maritima), con continuaciones de estilo plausible.
-- Modelado de lenguaje autorregresivo basico: el objetivo de entrenamiento es la prediccion del siguiente caracter.
-- Reproduccion del proceso de entrenamiento como material educativo: sirve para ilustrar tokenizacion, bucle de entrenamiento, calculo de perdida y muestreo.
-- Soporte de tool calling / function calling: no disponible (el modelo no ha sido entrenado para ello).
+- Continuacion de texto en portugues, orientada a notas sobre oceanos y seguridad marina.
+- Generacion de texto de dominio restringido, condicionada por el corpus de entrenamiento.
+- No es un asistente conversacional: no se ha disenado para seguir instrucciones ni mantener dialogos multi-turno.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles como caracteristica declarada; el dominio es un corpus concreto en un idioma no especificado por el autor.
-- Capacidad especial (thinking mode, vision, audio): ninguna.
+- Capacidades multilingues: limitadas al portugues segun la model card; el resto de idiomas no esta garantizado.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Capacidad de matematicas y codigo: no documentada.
 
 ## Casos de uso
 
-- Docencia de fundamentos de LLM: usar marola-gpt como ejemplo minimo, reproducible y entrenable en una sola maquina para explicar como funciona un transformer decoder-only, desde la tokenizacion a nivel de caracter hasta el muestreo.
-- Reproduccion de experimentos: el checkpoint y el codigo en commits fijados permiten replicar exactamente el entrenamiento (600 iteraciones, perdida de validacion 2.4854) y estudiar variaciones de hiperparametros.
-- Estudio de la perdida de validacion en corpus pequenos: con una perdida de 2.4854 y contexto de 128 caracteres, sirve para analizar como se comporta un modelo minusculo ante un dominio muy cerrado.
-- Prototipado de pipelines de entrenamiento desde cero: el flujo `model.pt` en `out-marola-gpt/ckpt.pt` mas `meta.pkl` en `data/marola_corpus/` y el comando `just marola-gpt-sample` sirven como plantilla para montar un entrenamiento propio de nanoGPT.
-- Estudio comparativo de tokenizacion a nivel de caracter frente a subword: el vocabulario de 87 caracteres permite analizar el impacto de la granularidad del token en modelos pequenos.
-- Demostraciones educativas en charlas o talleres: un modelo con menos de 1 millon de parametros y contexto de 128 tokens es viable en portatil, lo que facilita sesiones practicas en vivo.
-- Analisis de sesgos en corpus especificos: al entrenarse sobre un corpus acotado de notas maritimas, permite estudiar como se reflejan las particularidades y los sesgos de ese material en las generaciones.
+- Demostracion educativa de fine-tuning LoRA: el adaptador sirve como ejemplo reproducible de como ajustar un modelo base cuantizado a 4 bits con un corpus minimo, usando el script sea/finetune_tucano.py del repositorio marola-ml.
+- Generacion de texto de dominio marino en portugues: continuacion de notas sobre seguridad en el mar y temas oceanicos, adecuada para prototipos de contenido divulgativo siempre que se revise la salida.
+- Experimentacion con corpus pequenos: permite estudiar el efecto de un corpus de solo 3.794 tokens y 200 pasos sobre un modelo base, util para investigar sobreajuste y parada temprana.
+- Pruebas de pipeline PEFT: validacion de flujos de carga de adaptadores con la libreria peft y el checkpoint base de Unsloth en entornos CUDA.
+- Prototipado de asistentes de nicho (con cautela): como punto de partida para experimentar con generacion de texto tematico, siempre con supervision humana y sin uso como asesoramiento maritimo.
+- Benchmark de referencia para comparativas de adaptadores: util como linea base de bajo coste al evaluar otros adaptadores sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento declarada por el autor es la mejor perdida de validacion tras el entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Mejor perdida de validacion | 2.4854 |
-| Iteraciones de entrenamiento | 600 |
-| Perplejidad (derivada) | no disponible |
-
-No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, y no procede extrapolarlos para un modelo de 826.240 parametros entrenado a nivel de caracter.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento documentado es la perdida de validacion del entrenamiento: 2,6574 en el paso 75, con 200 pasos totales y parada temprana en el 150.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en cualquier precision habitual. Con 826.240 parametros, los pesos en fp32 ocupan aproximadamente 3,3 MB y en fp16 aproximadamente 1,65 MB; el resto del consumo corresponde al runtime (PyTorch) y a los estados de activacion, despreciables con contexto de 128 tokens.
-- GPU recomendadas: ninguna en particular; cualquier GPU con soporte CUDA sirve. Incluso una GPU integrada o la CPU son suficientes.
-- Cabe en GPU de consumo: si, en cualquier GPU de consumo actual e incluso en hardware muy antiguo o en CPU. No requiere acelerador dedicado.
-- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI. El uso previsto es el repositorio marola-dev/marola-ml con PyTorch (checkpoint `model.pt` y `meta.pkl`), mediante el comando `just marola-gpt-sample`.
-- Latencia y throughput estimados: no disponible. Con este tamano y contexto, la generacion es practicamente instantanea en cualquier hardware moderno, pero el autor no publica cifras.
+- VRAM estimada: no disponible para el modelo completo; el adaptador en si ocupa un espacio minimo (repo de 0,0 GB), pero requiere cargar el modelo base en 4 bits.
+- GPU recomendadas: no disponibles; la model card menciona que el entrenamiento se realizo en una GPU sin especificar el modelo.
+- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base Inkling 2 Mini, cuyo tamano no se detalla en la informacion proporcionada.
+- Opciones de despliegue: la model card indica instalar el entorno CUDA de Inkling desde marola-ml y ejecutar `just marola-gpt-ask "A água-viva" --version 0.2.0`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados para este modelo en la informacion proporcionada. A continuacion se indican las referencias que el propio autor cita como origen, sin datos de rendimiento comparables:
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos comparativos |
-|---|---|---|---|---|---|
-| marola-gpt 0.0.1 | 826.240 | 128 tokens | MIT | Hugging Face (pesos no alojados; requiere marola-ml) | Perdida de validacion 2.4854 |
-| nanoGPT (referencia de arquitectura) | Segun configuracion | Segun configuracion | MIT | GitHub (karpathy/nanoGPT) | No disponible en la informacion proporcionada |
-| microgpt (referencia inspiradora) | No disponible | No disponible | No disponible | Citado por el autor | No disponible |
-
-Nota: MARL-GPT (paper arXiv:2604.05943) es un proyecto distinto, un modelo fundacional basado en transformer para aprendizaje por refuerzo multiagente, sin relacion con marola-gpt pese a la similitud de nombre.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| marola-gpt 0.2.0 | 1.671.168 (adaptador LoRA) | no disponible | Apache-2.0 | Hugging Face (17 descargas) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un asistente: no sigue instrucciones, no mantiene conversaciones con rol y no esta alineado para responder preguntas.
-- No constituye asesoramiento maritimo: el propio autor advierte explicitamente que el texto generado no debe tomarse como consejo sobre el mar.
-- Riesgo elevado de alucinacion y de texto incoherente: con 826.240 parametros, contexto de 128 tokens y solo 600 iteraciones, las generaciones son de calidad muy limitada.
-- Sesgos conocidos: no documentados de forma explicita, pero al entrenarse sobre un corpus acotado (marola-corpus v0.1.0) heredara las caracteristicas, sesgos y limitaciones de ese material.
-- Limitaciones de contexto e idioma: la ventana de 128 caracteres (no tokens de subword) restringe severamente la coherencia; el autor no declara cobertura linguistica.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion. No obstante, el uso comercial carece de sentido practico por las limitaciones del modelo.
-- Disponibilidad de pesos: el repositorio de Hugging Face figura con 0,0 GB, por lo que es probable que los pesos no esten alojados alli y haya que obtenerlos desde el repositorio marola-dev/marola-ml.
-- Caveat para produccion: no debe desplegarse en ningun flujo de produccion ni tratarse como un componente fiable; su unico proposito declarado es educativo.
-- Estado del arte: sin descargas ni likes en Hugging Face en el momento de la consulta; se trata de un artefacto experimental, no de un modelo mantenido o soportado.
+- Corpus de entrenamiento extremadamente reducido (7 notas, 3.794 tokens), lo que implica un riesgo alto de sobreajuste y de reproduccion literal del material de entrenamiento.
+- No es un asistente: no sigue instrucciones ni mantiene conversaciones; su uso como chatbot produciria resultados pobres.
+- El autor advierte explicitamente de que el texto generado no constituye asesoramiento sobre el mar ni sobre seguridad maritima.
+- Riesgo elevado de alucinacion fuera del dominio del corpus; no se han documentado evaluaciones de fidelidad.
+- Sesgos conocidos: no disponibles, aunque al derivarse de un corpus propio y minimo, los sesgos del modelo base y del corpus no estan caracterizados.
+- Limitaciones de idioma: el portugues es el unico idioma declarado; el rendimiento en otros idiomas no esta garantizado.
+- Restricciones de licencia: el adaptador es Apache-2.0 y el codigo de entrenamiento MIT, pero el uso comercial debe verificar tambien la licencia del modelo base (Apache-2.0 segun la model card) y las condiciones de la revision concreta.
+- Para produccion: no recomendado sin una evaluacion exhaustiva previa; el adaptador esta pensado como artefacto educativo.
+- Dependencia de un entorno CUDA especifico (Inkling) y de una revision concreta del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/h0ffmann/marola-gpt
-- Perfil del autor en Hugging Face: https://huggingface.co/h0ffmann/models
-- Modelo relacionado del mismo autor (marola-sea-tiny-GGUF): https://huggingface.co/h0ffmann/marola-sea-tiny-GGUF
-- nanoGPT (Andrej Karpathy, base de la arquitectura): https://github.com/karpathy/nanoGPT
-- Repositorio de codigo de entrenamiento citado por el autor: marola-dev/marola-ml, commit `6b035325e579`
-- Commit de nanoGPT usado: `3adf61e154c3`
-- Referencia citada como inspiracion (microgpt de Fabio Akita): no disponible
-- Paper MARL-GPT (proyecto no relacionado): https://arxiv.org/abs/2604.05943
-- Repositorio MARL-GPT (proyecto no relacionado): https://github.com/Cognitive-AI-Systems/marl-gpt
+- Modelo base: https://huggingface.co/unsloth/Inkling-2-Mini-unsloth-bnb-4bit
+- Codigo de entrenamiento (marola-ml): repositorio marola-dev/marola-ml, revision 096c0e54d2e7, script sea/finetune_tucano.py (no se proporciona URL directa)
+- Corpus marola-corpus v0.1.0: revision f90a6094f713 (no se proporciona URL directa)
+- Proyecto marola.dev: no se proporciona URL directa
+- Paper de Inkling 2 Mini: no disponible
+- Blog o demo: no disponible

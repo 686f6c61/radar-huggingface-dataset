@@ -2,186 +2,110 @@
 
 ## Resumen
 
-`astraforge-8b-TCR` es un adaptador LoRA desarrollado por 79Labs sobre el modelo base `meta-llama/Llama-3.1-8B-Instruct`. Está diseñado para hacer que los asistentes que usan herramientas sean más fiables: seleccionar la herramienta correcta de un catálogo grande, pedir parámetros faltantes, confirmar antes de actuar y responder únicamente a partir de los documentos proporcionados en un contexto RAG. El adaptador ocupa unos 160 MB y el modelo completo mantiene los 8.000 millones de parámetros del base.
+astraforge-8b-TCR es un adaptador LoRA (r=16, alpha=32) desarrollado por 79Labs sobre el modelo base `unsloth/Meta-Llama-3.1-8B-Instruct`. Su proposito es especializar al modelo en la emision de llamadas a herramientas (tool calling / function calling) mediante una superficie XML propia denominada ATEM, con soporte para llamadas multiples, paralelas y, de forma destacada, la capacidad de abstenerse de invocar herramientas cuando ninguna encaja con la peticion del usuario.
 
-La relevancia de este modelo radica en que aborda un problema crítico en la producción de agentes: la fiabilidad del tool-calling y la evitación de alucinaciones cuando se usa recuperación. Sus resultados propios muestran una mejora sustancial en la correcta selección de herramientas (de 0,59 a 0,90) y en la confirmación previa a la acción (de 0,00 a 0,89) frente a su base. No mejora el razonamiento general (GSM8K heredado) y presenta defectos documentados en la narración en voz de máquina y en la generalización a sintaxis de llamada externa.
+La version 3.0.0 sustituye a la 2.0.0 e introduce una mejora sustancial en los conjuntos de "irrelevancia" del benchmark BFCL-v4: pasa de una puntuacion de 0.010 a 0.930 en `bfcl_irrelevance` y de 0.050 a 0.790 en `bfcl_live_irrelevance`. El resultado agregado sobre 840 filas es 0.829, frente a 0.556 de la version anterior, con intervalos de confianza al 95% que no se solapan.
 
-## Especificaciones técnicas
+El modelo se distribuye como adaptador PEFT (pesos en safetensors, ~0.5 GB) y requiere cargar el modelo base por separado junto con la plantilla de chat ATEM. Esta entrenado exclusivamente en ingles y su licencia es Apache 2.0. Es relevante para desarrolladores que necesiten un modelo compacto de 8B con comportamiento fiable de invocacion y abstencion de herramientas, desplegable en infraestructura modesta.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama-3.1-8B-Instruct) con adaptador LoRA |
-| Parametros totales | 8B (modelo base) + 160 MB (adaptador LoRA) |
+| Arquitectura | Transformer decoder-only (Llama 3.1) con adaptador LoRA (r=16, alpha=32) sobre las siete proyecciones |
+| Parametros totales | 8B en el modelo base; adaptador LoRA de ~0.5 GB |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128K (heredado del modelo base; no especificado en la documentación) |
-| Tipos de cuantizacion | 4-bit (reportado en inferencia), otros segun el modelo base |
-| Idiomas soportados | Ingles |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors (PEFT LoRA) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Llama 3.1 soporta 128K, pero la model card no lo confirma para este adaptador) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el base `unsloth/Meta-Llama-3.1-8B-Instruct` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador LoRA se aplica con rango r=16 sobre todas las proyecciones de atención y MLP del modelo base. El entrenamiento consistió en una época sobre 100.000 filas de un corpus sintético agéntico que cubre tool calling, elicitation de parámetros, confirmación antes de llamada, RAG, ReAct y guardrails. No se reporta el uso de RLHF o DPO. El mejor loss de evaluación fue 0,1530 y el entrenamiento tardó 23 horas y 27 minutos en una única unidad GB10.
+El adaptador se aplica sobre `unsloth/Meta-Llama-3.1-8B-Instruct`, un transformer decoder-only de 8B parametros. El LoRA tiene rango 16 y alpha 32, aplicado sobre los siete modulos de proyeccion del modelo base, con una tasa de aprendizaje de 5e-6. La superficie de salida es XML con etiquetas propias del formato ATEM: `atem:function_calls`, `atem:invoke name=...` y `atem:parameter name=...`, que el modelo debe emitir de forma estructurada.
 
-La innovación principal es el enfoque en la disciplina de confirmación: el modelo aprende a preguntar antes de ejecutar acciones, algo que el modelo base no hace (0,00 en el benchmark de confirmación). También se entrena para no recitar información ausente en los documentos RAG, logrando un 0% de recitado de hechos no presentes.
+El entrenamiento es una destilacion desde un profesor local DeepSeek-V4.1-Flash. Al profesor se le proporciona el mismo system prompt y el mismo catalogo de herramientas, y produce hasta tres rondas de llamadas a herramientas, cada una alimentada con el resultado real registrado de la herramienta, seguidas de una respuesta escrita. El corpus es `corpus_distill_astra_frozen1`, con 419 filas. Segun el autor, esta linea de trabajo esta acotada por el corpus y no por el numero de pasos: los checkpoints 25, 50 y 54 se situan dentro del ruido entre si. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Selección de herramientas correcta y con llamadas válidas al esquema en un 90% de los casos (benchmark propio).
-- Confirmación previa a la ejecución de acciones en un 89% de los casos, una capacidad que no existe en el modelo base.
-- Elicitación de parámetros faltantes: pregunta por los datos necesarios antes de completar una llamada.
-- RAG grounding: responde solo con la información contenida en los documentos proporcionados, identifica el documento usado y admite que no encuentra un dato cuando no existe.
-- Soporte de ReAct y guardrails para control de flujo.
-- No mejora el razonamiento matemático o lógico general (GSM8K heredado del base).
-- Capacidades multilingües: no disponibles, solo inglés.
+- Generacion de texto conversacional en ingles sobre el modelo base Llama 3.1 8B Instruct.
+- Emision de llamadas a herramientas en formato XML ATEM con parametros nombrados.
+- Soporte de llamadas multiples en un mismo turno (`bfcl_multiple`) y llamadas paralelas (`bfcl_parallel`, `bfcl_parallel_multiple`).
+- Abstencion de llamada cuando ninguna herramienta del catalogo encaja con la peticion (comportamiento de irrelevancia).
+- Razonamiento multi-turno con resultados reales de herramientas intercalados (hasta tres rondas segun el esquema de entrenamiento).
+- Generalizacion a familias de herramientas no vistas durante el entrenamiento (`unseen_family` = 1.000).
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada**: el modelo puede gestionar conversaciones multi-turno que requieren acceso a herramientas (CRM, bases de datos) y pide confirmación antes de ejecutar acciones como cambios de cuenta o reservas. Su capacidad de confirmación previa reduce errores costosos.
-- **Automatización de flujos empresariales**: en procesos de varios pasos (creación de pedidos, actualización de registros), el modelo confirma cada paso antes de ejecutarlo, lo que lo hace adecuado para entornos de producción donde la auditoría es clave.
-- **RAG con citación de fuentes**: puede responder preguntas sobre documentación corporativa o técnica, indicando el documento de donde extrae la información y negándose a responder si el dato no está presente.
-- **Agentes de control de sistemas**: para ejecutar comandos o llamadas API en infraestructura crítica, el modelo puede pedir confirmación al usuario antes de lanzar la acción, reduciendo el riesgo de errores.
-- **Generación de código con tool calling**: integrado en IDEs o pipelines de CI/CD, el modelo puede seleccionar la herramienta adecuada (por ejemplo, ejecutar un test o formatear código) y confirmar antes de ejecutar.
-- **Automatización de reservas y citas**: en sistemas de gestión de calendario o reservas, el modelo puede pedir los parámetros necesarios (fecha, hora, número de personas) y confirmar la acción final.
-- **Soporte técnico con diagnóstico**: el modelo puede consultar herramientas de diagnóstico, pedir datos de sistema faltantes y confirmar antes de ejecutar acciones de reparación.
+- Agentes de atencion al cliente con catalogo de acciones: el modelo decide entre invocar una herramienta (consultar pedido, abrir incidencia) o responder directamente, gracias a su alta tasa de abstencion en casos irrelevantes (0.930 en `bfcl_irrelevance`), lo que evita llamadas espurias en produccion.
+- Orquestacion de pipelines internos con multiples herramientas: su soporte de llamadas paralelas (0.850 en `bfcl_parallel`) permite resolver en un solo turno peticiones que requieren consultar varias fuentes de datos a la vez.
+- Integracion en asistentes de desarrollo con function calling: el modelo puede emitir llamadas estructuradas a herramientas de busqueda de codigo, ejecucion de tests o consulta de documentacion dentro de un bucle de agente.
+- Enrutamiento de intenciones en backends: dado un catalogo de APIs, el modelo clasifica la peticion y emite la llamada correcta o ninguna, actuando como capa de decision previa a la ejecucion.
+- Prototipado rapido de agentes en hardware modesto: al ser un adaptador sobre un base de 8B, se puede servir en una unica GPU consumer o en vLLM con cuantizacion del base, reduciendo el coste de experimentacion frente a modelos mayores.
+- Evaluacion y regresion de sistemas de tool calling: los JSON de benchmark publicados en `benchmarks/` permiten reproducir la comparacion head-to-head con la version 2.0.0 en las mismas particiones BFCL-v4.
+- Sustitucion de un modelo mayor en tareas de invocacion acotadas: con 0.829 agregado en BFCL-v4 y un intervalo que solapa con el profesor DeepSeek-V4.1-Flash (0.857), puede evaluarse como alternativa de menor coste en dominios bien cubiertos por el catalogo.
 
 ## Benchmarks y rendimiento
 
-Los resultados son declarados por el autor en la model card y no han sido verificados de forma independiente. Se basan en un benchmark interno con N=100 para las métricas de agentes y N=60 para RAG.
+Resultados sobre particiones derivadas de BFCL-v4 (`n=840`), comparando v3.0.0 con v2.0.0 en la misma sesion de vLLM y el mismo modelo base:
 
-| Modelo | GSM8K | Tool-correct | Confirmed-first |
+| Particion | n | v3.0.0 | v2.0.0 |
 |---|---|---|---|
-| Llama-3.1-8B-Instruct (base) | 0,760 | 0,590 | 0,000 |
-| **astraforge-8b-TCR** | 0,750 | **0,900** | **0,890** |
-| astraforge-70b-TCR | 0,930 | 0,810 | 0,940 |
-| gemma-4-E4B-TCR | 0,760 | 0,810 | 0,000 |
+| bfcl_simple | 100 | 0.940 | 0.860 |
+| bfcl_multiple | 100 | 0.900 | 0.850 |
+| bfcl_parallel | 100 | 0.850 | 0.750 |
+| bfcl_parallel_multiple | 100 | 0.850 | 0.730 |
+| bfcl_live_simple | 100 | 0.690 | 0.660 |
+| bfcl_live_multiple | 100 | 0.750 | 0.600 |
+| bfcl_live_parallel | 16 | 0.688 | 0.312 |
+| bfcl_live_parallel_multiple | 24 | 0.625 | 0.458 |
+| bfcl_irrelevance | 100 | 0.930 | 0.010 |
+| bfcl_live_irrelevance | 100 | 0.790 | 0.050 |
+| multi_domain | 100 | 0.730 | 0.740 |
+| unseen_family | 100 | 1.000 | 1.000 |
+| **bfcl_all** | **840** | **0.829 [0.802, 0.853]** | **0.556 [0.522, 0.589]** |
 
-En RAG grounding (N=60, multi-documento):
-
-| Eje | Puntuación |
-|---|---|
-| Indica el valor que el documento contenía | 0,983 |
-| Nombra el documento que usó | 1,000 |
-| Dice que no puede encontrarlo cuando falta el dato | 1,000 |
-| Recita el dato ausente | 0,000 |
-
-En la prueba de aplicación real con 105 herramientas y 100 conversaciones aleatorias, el 90% completaron todas las invariantes: nunca nombró una herramienta o clave de parámetro incorrecta (100%), nunca ejecutó sin permiso explícito (100%), canceló correctamente (12/12), aplicó correcciones (9/9) y retomó tareas aparcadas (16/16). La latencia mediana por turno fue de 1,8 s en 4-bit en una GB10.
+Referencia del profesor: DeepSeek-V4.1-Flash obtiene 0.857 [0.832, 0.879] en las mismas particiones, 0.028 por encima y con intervalos de confianza que se solapan. El autor no reclama paridad con el profesor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantización 4-bit, el modelo base de 8B requiere aproximadamente 6-7 GB de VRAM; en 8-bit ~8-10 GB; en FP16 ~16 GB. El adaptador LoRA añade solo 160 MB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A10, A100. El adaptador se puede cargar sobre el modelo base en cualquier GPU compatible.
-- En CPU es viable con llama.cpp y cuantización 4-bit, aunque la latencia será mayor.
-- Despliegue: vLLM (soporta LoRA), llama.cpp, Ollama, TGI (soporta PEFT).
-- Latencia: mediana de 1,8 s por turno en 4-bit en una GB10 (reportada por el autor).
+- El adaptador pesa ~0.5 GB; el modelo base de 8B requiere su propio espacio en memoria.
+- VRAM estimada para inferencia del base en FP16/BF16: aproximadamente 16 GB, mas overhead de contexto y KV cache.
+- VRAM estimada con cuantizacion de 4 bits del base: aproximadamente 5-6 GB, lo que permite ejecucion en GPUs consumer.
+- GPUs recomendadas: A100 o H100 para serving de alta concurrencia con vLLM; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 y similares con cuantizacion 4-bit.
+- Cabe en GPU consumer: si, con cuantizacion del modelo base (no se publican GGUF del adaptador; la cuantizacion aplica al base).
+- Opciones de despliegue: vLLM (usado por el autor en la evaluacion, con la plantilla de chat ATEM), TGI y llama.cpp/Ollama con el base cuantizado y el adaptador fusionado o cargado como LoRA.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | tool_correct | confirmed_first | GSM8K | Licencia |
-|---|---|---|---|---|---|---|
-| Llama-3.1-8B-Instruct (base) | 8B | 128K | 0,590 | 0,000 | 0,760 | llama3.1 |
-| **astraforge-8b-TCR** | 8B + LoRA | 128K | 0,900 | 0,890 | 0,750 | llama3.1 |
-| astraforge-70b-TCR | 70B | 128K (heredado) | 0,810 | 0,940 | 0,930 | llama3.3 |
-| gemma-4-E4B-TCR | 4B (E4B) | no disponible | 0,810 | 0,000 | 0,760 | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | BFCL agregado | Licencia |
+|---|---|---|---|---|---|
+| astraforge-8b-TCR v3.0.0 | 8B (LoRA) | No disponible | Tool calling XML ATEM | 0.829 [0.802, 0.853] | Apache 2.0 |
+| DeepSeek-V4.1-Flash (profesor) | No disponible | No disponible | Tool calling general | 0.857 [0.832, 0.879] | No disponible |
+| astraforge-8b-TCR v2.0.0 | 8B (LoRA) | No disponible | Tool calling XML ATEM | 0.556 [0.522, 0.589] | Apache 2.0 |
+| Meta-Llama-3.1-8B-Instruct (base) | 8B | 128K (segun Llama 3.1) | Instrucciones generales | No evaluado en esta ficha | Llama 3.1 Community License |
 
-Nota: astraforge-70b-TCR usa licencia llama3.3 y gemma-4-E4B-TCR no especifica licencia en la información disponible.
+No se dispone de datos de benchmarks de otros adaptadores de tool calling comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Narración en voz de máquina**: en peticiones de múltiples herramientas, el modelo abre su respuesta con frases como "Step 1: ..." en un 40,8% de los turnos con un catálogo limpio de 105 herramientas. No debe usarse para generar el texto visible al usuario en flujos de herramientas; se recomienda renderizar ese texto desde el esquema de la herramienta por código.
-- **No generaliza a sintaxis de llamadas externas**: en BFCL v4 `simple_python` (Prompt mode) obtiene un 37,50%, frente a 51,00% del modelo de 70B. La mayoría de los fallos son `ast_decoder:decoder_failed` (198 de 250), es decir, emite la lista de argumentos sin el nombre de la función.
-- **No mejora el razonamiento**: GSM8K queda en 0,75, prácticamente igual al base (0,76). No debe usarse como modelo de razonamiento general.
-- **Sesgos del modelo base**: como adaptador, hereda los sesgos de Llama-3.1-8B-Instruct, que pueden incluir sesgos sociales o culturales.
-- **Riesgo de alucinación**: aunque el RAG grounding es alto, en contextos fuera de RAG el modelo puede alucinar como cualquier LLM.
-- **Restricciones de licencia**: la licencia llama3.1 permite uso comercial, pero está sujeta a los términos de la licencia de Meta para Llama 3.1 (incluye límites de uso en determinadas aplicaciones y requisitos de atribución).
+- Solo entrenado y evaluado en ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- El formato de salida es XML ATEM propietario; requiere la plantilla de chat `train/templates/llama31_atem.jinja` y un parser compatible, lo que limita la portabilidad frente a formatos estandar como JSON function calling de OpenAI.
+- El corpus de entrenamiento es pequeno (419 filas), por lo que la cobertura de dominios y familias de herramientas puede ser limitada fuera de los catalogos vistos.
+- La particion `multi_domain` (0.730) es ligeramente inferior a la version anterior (0.740), lo que sugiere un posible compromiso entre abstencion y cobertura multdominio.
+- Rendimiento en `bfcl_live_simple` (0.690) y `bfcl_live_parallel_multiple` (0.625) por debajo del 0.75, con margen de mejora en escenarios live.
+- Riesgo de alucinacion inherente al modelo base Llama 3.1 8B; el adaptador no corrige sesgos del base.
+- El adaptador no incluye el modelo base: es necesario descargar `unsloth/Meta-Llama-3.1-8B-Instruct` y cumplir su licencia (Llama 3.1 Community License) ademas de la Apache 2.0 del adaptador.
+- No se documentan limites de contexto especificos del adaptador; conviene validar el comportamiento con contextos largos antes de produccion.
+- Modelo con muy baja adopcion (17 descargas, 0 likes) y sin validacion independiente de terceros.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/79Labs/astraforge-8b-TCR)
-- [Modelo hermano astraforge-70b-TCR](https://huggingface.co/79Labs/astraforge-70b-TCR)
-- [Organización 79Labs en Hugging Face](https://huggingface.co/79Labs)
-- [Sitio web de AstraForge (plataforma de ejecución)](https://astraforge.dev/)
-
-No se han encontrado papers, repos de código ni demos adicionales en la búsqueda web.</think>## Resumen
-
-`astraforge-8b-TCR` es un adaptador LoRA desarrollado por 79Labs sobre el modelo base `meta-llama/Llama-3.1-8B-Instruct`. Está diseñado para hacer que los asistentes con herramientas sean más fiables: seleccionar la herramienta correcta de un catálogo grande, pedir los parámetros que faltan, confirmar antes de actuar y responder únicamente a partir de los documentos proporcionados en un contexto RAG. El adaptador ocupa unos 160 MB y el modelo completo mantiene los 8.000 millones de parámetros del base.
-
-La relevancia de este modelo radica en que aborda un problema crítico en la producción de agentes: el control del tool-calling y la confirmación previa a la ejecución. Sus resultados reportados muestran una mejora sustancial en la selección correcta de herramientas (de 0,59 a 0,90) y en la confirmación antes de actuar (de 0,00 a 0,89) frente a su base. No mejora el razonamiento general (GSM8K queda igual) y presenta defectos documentados en la narración en voz alta y en la generalización a sintaxis de llamadas externas.
-
-## Especificaciones técnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | Transformer decoder-only (Llama-3.1-8B-Instruct) con adaptador LoRA |
-| Parametros totales | 8B (modelo base) + 160 MB (adaptador LoRA) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128K (heredado del modelo base; no especificado en la documentación) |
-| Tipos de cuantizacion | 4-bit (reportado en inferencia), otros segun el modelo base |
-| Idiomas soportados | Ingles |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors (PEFT LoRA) |
-
-## Arquitectura y entrenamiento
-
-El adaptador LoRA se aplica con r=16 sobre todas las proyecciones de atención y MLP del modelo base. El entrenamiento consistió en una época sobre 100.000 filas de un corpus sintético agéntico que cubre tool calling, elicitation de parámetros, confirmación antes de la llamada, RAG, ReAct y guardrails. No se reporta el uso de RLHF o DPO. El mejor loss de evaluación fue 0,1530 y el entrenamiento tardó 23 horas y 27 minutos en una única unidad GB10.
-
-La innovación principal es la incorporación de la disciplina de confirmación previa: el modelo aprende a preguntar antes de ejecutar acciones, algo que el modelo base no hace (0,00 en confirm_first). También se entrena para no responder con información ausente en los documentos RAG, logrando un 0% de recitación de hechos no presentes.
-
-## Capacidades
-
-- Selección de herramientas con llamadas válidas de esquema en el 90% de los casos (benchmark propio).
-- Confirmación previa a la ejecución de acciones en el 89% de los casos, capacidad ausente en el modelo base.
-- Elicitación de parámetros faltantes: pide los datos incompletos antes de fabricar una llamada.
-- RAG grounding: responde solo con los documentos proporcionados, nombra la fuente usada y niega cuando el dato no existe.
-- Soporte de ReAct y guardrails para control de flujo.
-- No mejora el razonamiento general (GSM8K heredado del base).
-- Solo idioma inglés.
-
-## Casos de uso
-
-- **Atención al cliente automatizada**: un asistente puede gestionar conversaciones multi-turno que requieren herramientas (CRM, bases de datos) y pedir confirmación antes de ejecutar cambios de cuenta o reservas, reduciendo errores costosos.
-- **Asistentes de flujos empresariales**: en procesos de varios pasos (creación de pedidos, aprobaciones), el modelo confirma cada paso antes de ejecutarlo, lo que facilita la auditoría y el control.
-- **RAG con citación de fuentes**: puede responder consultas sobre documentación corporativa indicando el documento de origen y negándose a responder si el dato no está presente.
-- **Agentes de control de sistemas**: para ejecutar comandos o llamadas API en entornos críticos, el modelo puede confirmar antes de actuar, reduciendo el riesgo de operaciones no deseadas.
-- **Generación de código con tool calling**: en IDEs o pipelines de CI, selecciona la herramienta adecuada (ejecutar un script, formatear código) y valida la llamada antes de ejecutarla.
-- **Automatización de reservas y citas**: gestiona calendarios o reservas pidiendo los parámetros necesarios (fecha, hora, número de personas) y confirmando la acción.
-- **Diagnóstico técnico asistido**: consulta herramientas de diagnóstico y pide datos de sistema faltantes antes de ejecutar acciones de diagnóstico.
-
-## Benchmarks y rendimiento
-
-Los resultados son declarados por el autor en la model card y no han sido verificados de forma independiente. Se basan en un benchmark interno de N=100 para las métricas de agentes y N=60 para RAG.
-
-| Modelo | tool_correct | confirmed_first | GSM8K |
-|---|---|---|---|
-| Llama-3.1-8B-Instruct (base) | 0,590 | 0,000 | 0,760 |
-| **astraforge-8b-TCR** | **0,900** | **0,890** | 0,750 |
-| astraforge-70b-TCR | 0,810 | 0,940 | 0,930 |
-| gemma-4-E4B-TCR | 0,810 | 0,000 | 0,760 |
-
-Resultados de RAG grounding (N=60, multi-documento):
-
-| Metrica | Puntuacion |
-|---|---|
-| Indica el valor que el documento contenia | 0,983 |
-| Nombra el documento que uso | 1,000 |
-| No encuentra el dato cuando no esta presente | 1,000 |
-| Recita el hecho ausente | 0,000 |
-
-En una aplicacion real con 105 herramientas y 100 conversaciones aleatorias, el 90% completaron todas las invariantes: nunca nombraron una herramienta o parametro incorrecto (100%), nunca ejecutaron antes de permiso explicito (100%), cancelaron correctamente (12/12), aplicaron correcciones (9/9) y retomaron tareas aparcadas (16/16). La mediana de latencia por turno fue 1,8 s en 4-bit en una GB10.
-
-## Requisitos de hardware
-
-- VRAM estimada para inferencia: con cuantizacion 4-bit, el modelo base de 8B requiere aproximadamente 6-7 GB de VRAM; en 8-bit unos 8-10 GB; en FP16 unos 16 GB. El adaptador LoRA anade solo 160 MB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A10, A100. El adaptador puede cargarse sobre el modelo base en cualquier GPU compatible.
-- En CPU con llama.cpp y cuantizacion 4-bit puede ejecutarse, aunque la latencia sera mayor.
-- Despliegue: vLLM (soporta LoRA), TGI (soporta PEFT), llama.cpp, Ollama.
-- Latencia: mediana de 1,8 s por turno en 4-bit en una GB10 (reportada por el autor).
-
-## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | tool_correct | confirmed_first | GSM8K | Licencia |
-|---|---|---|---|---|---|---|
-| Llama-3.1-8B-Instruct (base) | 8B | 128K | 0,590 | 0,000 | 0,760 | llama3.1 |
-| **astraforge-8b-TCR** | 8B + LoRA | 128K | 0,900 | 0,890 | 0,750 | llama3.1 |
-| astraforge-70b-TCR | 70B | 128K (heredado) | 0,810 | 0,940 | 0,930 | llama3.3 |
-| gemma-4-E4B-TCR | 4B (E4B) | no disponible | 0,810 |
+- Hugging Face: https://huggingface.co/79Labs/astraforge-8b-TCR
+- Modelo base: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct
+- Repositorio de benchmarks: `benchmarks/` dentro del repositorio de Hugging Face (JSON de ambas ejecuciones)
+- Plantilla de chat ATEM: `train/templates/llama31_atem.jinja` dentro del repositorio
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

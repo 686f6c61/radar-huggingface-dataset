@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Bharat-Tiny-LLM-v3-ONNX es la conversión a formato ONNX del modelo eulogik/Bharat-Tiny-LLM-v3, un LLM bilingüe de 1,7 mil millones de parámetros orientado a dispositivos edge. El modelo cubre hindi, hinglish e inglés y deriva de Qwen3-1.7B-Base, cuyo vocabulario se amplió con 326 tokens Devanagari hasta alcanzar las 151.969 entradas. Lo publica el usuario eulogik en Hugging Face bajo licencia Apache-2.0.
+Bharat-Tiny-LLM-v3-ONNX es la conversión a formato ONNX del modelo eulogik/Bharat-Tiny-LLM-v3, un LLM de 1.700 millones de parámetros derivado de Qwen3-1.7B-Base y adaptado para hindi, hinglish e inglés. El objetivo del artefacto no es el entrenamiento de un modelo nuevo, sino el despliegue: empaquetar los pesos en un formato que permita inferencia directamente en el navegador mediante Transformers.js y WebGPU, sin servidor ni backend de GPU dedicado.
 
-El problema que resuelve es la ejecución de un modelo de ~1,7B directamente en el navegador sin backend: los pesos están exportados, cuantizados y verificados para funcionar con Transformers.js sobre WebGPU, cargando el archivo `onnx/model_q4f16.onnx`. Esto habilita asistentes conversacionales en hindi que corren íntegramente en el cliente, sin coste de servidor ni envío de datos a terceros.
+El modelo base parte de Qwen3-1.7B-Base, al que se le añadieron 326 tokens Devanagari, elevando el vocabulario total a 151.969 entradas. Esta conversión aplica cuantización de pesos simétrica de 4 bits con tamaño de bloque 32 sobre la exportación FP32, y redondea la tabla de embeddings a FP16, reduciendo el repositorio a 1,7 GB. Es relevante para desarrolladores que necesiten un asistente conversacional en hindi o hinglish ejecutándose en el cliente, con los beneficios de privacidad y latencia que ello implica.
 
-Su relevancia actual es doble: por un lado, demuestra un flujo de conversión ONNX reproducible (exportación FP32 con `optimum-cli`, cuantización 4-bit con `MatMulNBitsQuantizer` y validación contra los logits de PyTorch); por otro, ataca un nicho poco cubierto, el de los LLM pequeños con tokenizador optimizado para Devanagari. El repositorio ocupa 1,7 GB y no registra descargas ni valoraciones en el momento de redactar esta ficha.
+La ficha del modelo no documenta datos de entrenamiento, benchmarks ni detalles del proceso de alineación del modelo base; buena parte de las especificaciones se derivan de la arquitectura declarada (Qwen3) y del recetario de conversión publicado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso, derivado de Qwen3-1.7B-Base |
-| Parámetros totales | ~1,7 mil millones (1,7B) |
-| Parámetros activos | no aplica (modelo denso, no es MoE) |
+| Arquitectura | Transformer decoder-only (base Qwen3-1.7B-Base) |
+| Parametros totales | 1,7 mil millones (según denominación del autor) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | q4f16 (pesos 4-bit simétricos con block size 32 y tabla de embeddings redondeada a FP16); el proceso de conversión parte de una exportación FP32 |
-| Idiomas soportados | hindi, hinglish e inglés |
+| Tipos de cuantizacion | ONNX q4f16 (pesos 4 bits simétricos, bloque 32; embeddings FP16); exportación FP32 disponible en el proceso de conversión |
+| Idiomas soportados | Hindi, hinglish e inglés (según model card); no se detalla cobertura adicional |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`onnx/model_q4f16.onnx`, convención de onnx-community) |
-| Vocabulario | 151.969 tokens (326 tokens Devanagari añadidos sobre Qwen3-1.7B-Base) |
-| Tamaño del repositorio | 1,7 GB |
-| Librería declarada | transformers.js |
-| Pipeline | text-generation |
-| Modelo base | eulogik/Bharat-Tiny-LLM-v3 |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-09-16 |
-| Última actualización | 2026-09-16 |
+| Formato de pesos | ONNX (`onnx/model_q4f16.onnx`), 59 entradas / 57 salidas, compatible con `text-generation-with-past` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-1.7B-Base: un transformer decoder-only denso, sin mezcla de expertos ni capas de estado recurrente. La modificación introducida por el autor es de tokenizador: se añadieron 326 tokens Devanagari, lo que eleva el vocabulario a 151.969 entradas y mejora la eficiencia de codificación del hindi y del hinglish en comparación con un tokenizador entrenado mayoritariamente en inglés. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base recibió ajuste por instrucciones, RLHF o DPO.
+La arquitectura subyacente es un transformer decoder-only de la familia Qwen3, en su variante de 1,7 mil millones de parámetros. El modelo base incorpora 326 tokens adicionales del alfabeto Devanagari sobre el vocabulario original de Qwen3, alcanzando 151.969 entradas, lo que mejora la tokenización eficiente del hindi frente a un tokenizador concebido principalmente para inglés y chino.
 
-La aportación técnica de este repositorio concreto es el pipeline de conversión a ONNX, documentado paso a paso: exportación FP32 del modelo fusionado con `optimum-cli export onnx` en modo `text-generation-with-past`, validada contra los logits de PyTorch; cuantización simétrica de pesos a 4 bits con block size 32 mediante `MatMulNBitsQuantizer` (los mismos ajustes que usan las conversiones de onnx-community); y redondeo de la tabla de embeddings a FP16, que reduce su tamaño de 1,24 GB a 0,62 GB. El resultado se verificó con `onnx.checker` y con la carga efectiva en ONNX Runtime: 59 entradas y 57 salidas, incluyendo `input_ids`, `attention_mask` y los pares clave/valor del caché (`past key/values`), lo que confirma soporte de decodificación incremental.
+Esta publicación no entrena el modelo: documenta una receta de conversión en cuatro pasos. Primero, exportación ONNX en FP32 del modelo fusionado con `optimum-cli export onnx` en modo `text-generation-with-past`, validada contra los logits de PyTorch. Segundo, cuantización simétrica de pesos a 4 bits con tamaño de bloque 32 mediante `MatMulNBitsQuantizer`, con los mismos ajustes que las conversiones de onnx-community. Tercero, redondeo de la tabla de embeddings a FP16, pasando de 1,24 GB a 0,62 GB. Cuarto, verificación con `onnx.checker` y carga efectiva en ONNX Runtime.
+
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otra fase de alineación en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato de plantilla de chat: el ejemplo oficial pasa un array de mensajes con `role` y `content`, y recupera el contenido del último mensaje generado.
-- Cobertura multilingüe limitada a hindi, hinglish e inglés, con ventaja declarada en la codificación de Devanagari gracias a la ampliación del vocabulario.
-- Decodificación incremental con caché de clave/valor, expuesta en la propia firma ONNX, lo que reduce el coste por token en generación autoregresiva.
-- Inferencia en navegador mediante Transformers.js con aceleración WebGPU y `dtype: 'q4f16'`.
-- Control de muestreo en inferencia mediante `max_new_tokens`, `temperature` y `top_p`, tal como muestra el ejemplo de la model card.
-- Soporte de tool calling o function calling: no disponible (no documentado).
-- Soporte de agentes o razonamiento multi-paso: no disponible (no documentado).
-- Capacidades de visión, audio o modo de razonamiento explícito (thinking mode): no disponibles (no documentadas).
+- Generación de texto conversacional multi-turno en hindi, hinglish e inglés, con formato de chat por roles (`user`, `assistant`).
+- Tokenización mejorada de Devanagari gracias a los 326 tokens añadidos al vocabulario.
+- Inferencia en navegador con WebGPU mediante Transformers.js, incluyendo decodificación con caché de claves y valores (`past key/values`).
+- Ejecución local en el cliente, sin envío de datos a servidores externos.
+- Compatibilidad con el pipeline `text-generation` de `@huggingface/transformers`.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente conversacional embebido en una página web: el modelo se carga con Transformers.js sobre WebGPU y responde sin llamar a ningún servidor, de modo que el texto del usuario nunca sale del dispositivo. Es adecuado por su tamaño (1,7B) y por el archivo q4f16, pensado para entornos con memoria limitada.
-- Aplicaciones web progresivas (PWA) con funcionamiento offline: al no depender de una API remota, la generación sigue disponible sin conexión una vez cacheado el modelo, algo relevante en regiones con conectividad intermitente donde el hindi es lengua mayoritaria.
-- Traducción y normalización hinglish-hindi en el cliente: el vocabulario ampliado con Devanagari cubre mejor la romanización mixta del hinglish, útil para normalizar texto de entrada antes de enviarlo a un sistema posterior.
-- Atención al cliente en mercados de la India: un chat de primer nivel desplegado en el navegador puede resolver consultas frecuentes en hindi o inglés sin coste de GPU en servidor, reservando el escalado a un modelo mayor para los casos complejos.
-- Educación y tutoría de refuerzo: ejercicios de práctica de idiomas o de comprensión lectora generados localmente, con la ventaja de que el contenido del estudiante permanece en su equipo.
-- Preprocesado y clasificación de texto sensible a la privacidad: resumen o etiquetado de documentos en el propio navegador para sectores como salud o legal, donde enviar el texto a una API externa es problemático.
-- Extensiones de navegador para asistencia de escritura en Devanagari: autocompletado, reformulación o corrección de texto en campos de formulario, aprovechando que el modelo corre dentro del propio navegador.
-- Prototipado y docencia de Transformers.js: sirve como referencia funcional de un flujo completo de exportación ONNX, cuantización 4-bit y ejecución WebGPU, reutilizable para convertir otros modelos pequeños.
+- Asistente conversacional embebido en una web en hindi o hinglish: el modelo se carga con Transformers.js en el navegador y responde sin backend, lo que elimina costes de servidor y mantiene las conversaciones en el dispositivo del usuario.
+- Chatbot de atención al cliente para mercados del norte de la India: al ejecutarse en el cliente, se evita enviar datos personales a infraestructura externa, lo que simplifica el cumplimiento normativo.
+- Aplicaciones educativas offline o de bajo ancho de banda: un modelo de 1,7 GB cuantizado puede cachearse y funcionar tras la primera descarga, útil en entornos con conectividad intermitente.
+- Prototipado rápido de interfaces conversacionales: el pipeline de Transformers.js permite integrar generación de texto en una aplicación web con pocas líneas de JavaScript.
+- Traducción y asistencia de escritura hindi-inglés: útil para redacción bilingüe, normalización de hinglish o borradores de mensajes en Devanagari.
+- Demos y pruebas de concepto de IA en el navegador: el espacio de demostración publicado sirve como referencia para validar latencia y calidad antes de invertir en infraestructura.
+- Extensiones y aplicaciones de escritorio basadas en web tech: al no requerir servidor, encaja en clientes Electron o PWA con aceleración WebGPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, y tampoco se aportan comparaciones con modelos similares. La búsqueda web realizada no devolvió resultados relacionados con este modelo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra oficial. A partir del tamaño del repositorio (1,7 GB) y de la tabla de embeddings cuantizada a FP16 (0,62 GB), los pesos del archivo q4f16 deberían ocupar del orden de 1 a 1,5 GB, a los que hay que sumar el caché de clave/valor y el coste de runtime. Cifra orientativa, no confirmada por el autor.
-- GPU recomendadas: no disponibles. El diseño apunta a GPU integradas o discretas de gama media-baja accesibles desde el navegador, no a aceleradores de centro de datos.
-- Compatibilidad con GPU de consumo: sí, es el objetivo declarado del modelo (edge y navegador). No se especifican modelos concretos.
-- Requisito de plataforma: WebGPU, lo que implica un navegador con soporte habilitado (Chrome o Edge en versiones recientes) y un sistema operativo con driver compatible. Como alternativa, Transformers.js puede ejecutarse con backend WASM, con rendimiento muy inferior.
-- Opciones de despliegue: Transformers.js en navegador o Node.js (WebGPU o WASM); ONNX Runtime nativo (Python, C++, Node) cargando el grafo ONNX directamente. vLLM, TGI y llama.cpp/Ollama no son aplicables a este repositorio, ya que no publica pesos en formato safetensors ni GGUF.
-- Latencia y throughput estimados: no disponibles. Dependen por completo del hardware del cliente y del backend WebGPU o WASM empleado.
+- El repositorio ocupa 1,7 GB; la descarga inicial en el navegador debe contemplarse en el diseño de la aplicación.
+- La inferencia requiere WebGPU; navegadores sin soporte estable de WebGPU (o con backend alternativo) no podrán ejecutar el modelo con este artefacto.
+- VRAM estimada: no disponible de forma explícita; con pesos de 4 bits y embeddings FP16, el modelo cabe holgadamente en GPUs integradas modernas y en GPUs dedicadas de gama media, aunque la información no aporta cifras medidas.
+- GPU de escritorio: se espera funcionamiento en tarjetas con soporte WebGPU (por ejemplo, serie RTX 30/40, Radeon RX 6000/7000); no hay datos de rendimiento publicados.
+- GPU de servidor (A100, H100): no aplica al propósito del artefacto, orientado a navegador; para servidor conviene usar el modelo base en PyTorch con vLLM o TGI.
+- Despliegue: Transformers.js con `device: 'webgpu'` y `dtype: 'q4f16'`; también puede ejecutarse con ONNX Runtime en Node.js o Python, aunque no está documentado por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| eulogik/Bharat-Tiny-LLM-v3-ONNX (este modelo) | ~1,7B | no disponible | ONNX q4f16 | Apache-2.0 | Hugging Face, 0 descargas |
-| eulogik/Bharat-Tiny-LLM-v3 (modelo base) | ~1,7B | no disponible | no disponible en la información proporcionada | Apache-2.0 (según el campo del modelo derivado) | Hugging Face |
-| Qwen3-1.7B-Base (arquitectura de origen) | 1,7B | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible en la información proporcionada | no verificada en esta búsqueda |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| Bharat-Tiny-LLM-v3-ONNX | 1,7 B | no disponible | Hindi, hinglish, inglés | Apache-2.0 | ONNX q4f16, Transformers.js/WebGPU |
+| Qwen3-1.7B-Base | 1,7 B | no disponible en esta ficha | Multilingüe (sin refuerzo Devanagari específico) | Apache-2.0 | Safetensors, GGUF, ONNX (comunidad) |
+| Gemma 2 2B | 2,6 B | 8.192 tokens | Multilingüe | Gemma Terms | Safetensors, GGUF |
+| SmolLM2-1.7B | 1,7 B | 8.192 tokens | Principalmente inglés | Apache-2.0 | Safetensors, GGUF, ONNX |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este modelo frente a alternativas de la misma categoría. La comparación anterior se limita a parámetros, formato, licencia y disponibilidad.
+La ventaja diferencial de Bharat-Tiny-LLM-v3-ONNX es la combinación de vocabulario adaptado al hindi con un artefacto listo para navegador; los modelos comparables requieren conversión propia a ONNX y no incluyen los tokens Devanagari adicionales.
 
 ## Limitaciones y advertencias
 
-- El nombre del modelo base indica que parte de Qwen3-1.7B-Base, es decir, un modelo preentrenado sin ajuste por instrucciones confirmado. Aunque el ejemplo de uso emplea una plantilla de roles, no se documenta si existe un ajuste conversacional real; es probable que las respuestas sean menos alineadas que las de un modelo instruido.
-- No se publican resultados de benchmarks, por lo que no hay evidencia cuantitativa de calidad, y tampoco existe validación de la comunidad (0 descargas, 0 likes en el momento de la consulta).
-- La cuantización 4-bit con block size 32 introduce degradación respecto al modelo en FP32; el autor solo verifica que el grafo es válido y carga en ONNX Runtime, no que la calidad se preserve.
-- La longitud de contexto no está documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Riesgo de alucinación propio de un modelo de 1,7B: la precisión factual en dominios especializados será limitada y no debe usarse como fuente de verdad sin verificación.
-- Cobertura de idiomas restringida a hindi, hinglish e inglés. El comportamiento en castellano u otras lenguas no está documentado y previsiblemente será deficiente.
-- Sesgos: no se documenta ninguna evaluación de sesgos, toxicidad o representación demográfica del modelo base ni del ajuste con tokens Devanagari.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia y las condiciones del modelo base eulogik/Bharat-Tiny-LLM-v3 y de Qwen3-1.7B-Base antes de un despliegue en producción.
-- Restricciones de despliegue en producción: dependencia de WebGPU y de la memoria disponible en la pestaña del navegador; el rendimiento es muy variable según el cliente y no hay SLA posible sobre hardware de terceros.
-- Ausencia de soporte confirmado para tool calling, agentes, visión o audio: cualquier flujo que dependa de estas capacidades debe considerarse no soportado.
+- Modelo de 1,7 B parámetros: capacidad de razonamiento y conocimiento factual limitada en comparación con modelos de mayor tamaño; riesgo elevado de alucinación en preguntas de dominio específico.
+- No se documentan evaluaciones de sesgo ni de seguridad; el comportamiento en temas sensibles es incierto.
+- La cobertura lingüística declarada se limita a hindi, hinglish e inglés; el rendimiento en otras lenguas indias no está garantizado.
+- La longitud de contexto no está especificada; conviene validarla empíricamente antes de diseñar flujos con historiales largos.
+- Dependencia de WebGPU: la compatibilidad del navegador y del sistema operativo condiciona el despliegue; debe preverse una ruta alternativa o un mensaje de degradación.
+- El tamaño de descarga de 1,7 GB puede ser prohibitivo en conexiones móviles lentas.
+- Licencia Apache-2.0 permite uso comercial, pero al derivar de Qwen3 conviene revisar también las condiciones del modelo base y de los datos con los que fue entrenado.
+- El artefacto es una conversión cuantizada: puede presentar una degradación de calidad menor frente al modelo base en FP32/BF16, no cuantificada por el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eulogik/Bharat-Tiny-LLM-v3-ONNX
+- Modelo ONNX: https://huggingface.co/eulogik/Bharat-Tiny-LLM-v3-ONNX
 - Modelo base: https://huggingface.co/eulogik/Bharat-Tiny-LLM-v3
-- Demo en vivo (Space): https://huggingface.co/spaces/eulogik/bharat-tiny-llm-v3-demo
-- Nota sobre la búsqueda web: los resultados devueltos no guardan relación con el modelo (contenido sobre plataformas de streaming de vídeo), por lo que no se han incluido.
+- Demo en Spaces: https://huggingface.co/spaces/eulogik/bharat-tiny-llm-v3-demo
+- Transformers.js: https://github.com/huggingface/transformers.js
+- Documentación de Optimum para exportación ONNX: https://huggingface.co/docs/optimum/exporters/onnx/usage_guides/export_a_model

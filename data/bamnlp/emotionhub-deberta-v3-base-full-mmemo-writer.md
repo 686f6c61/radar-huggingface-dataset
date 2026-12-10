@@ -2,95 +2,94 @@
 
 ## Resumen
 
-MMEmo (writer) es un clasificador de emociones multi-etiqueta en ingles desarrollado por BamNLP (Universidad de Bamberg) y publicado bajo el paraguas de emotionanalysis.de. Se obtiene mediante fine-tuning supervisado de microsoft/deberta-v3-base sobre el corpus MMEmo (writer), un conjunto de datos multimodal de redes sociales presentado por Khlyzova, Silberer y Klinger en WASSA 2022, que estudia la complementariedad entre imagen y texto para la expresion de emociones. El modelo resultante opera unicamente sobre texto y devuelve una probabilidad independiente por cada una de las nueve etiquetas del corpus.
+MMEmo (writer) es un clasificador de emociones multietiqueta en ingles desarrollado por BamNLP (Universidad de Bamberg) y publicado a traves del portal emotionanalysis.de. Se construye mediante fine-tuning de microsoft/deberta-v3-base, un transformer encoder de 184 millones de parametros, sobre el corpus MMEmo en su variante "writer", procedente del trabajo de Khlyzova, Silberer y Klinger (WASSA 2022) sobre la complementariedad de imagen y texto en la expresion de emociones en redes sociales. El modelo asigna una probabilidad independiente a cada una de nueve etiquetas (anger, disgust, fear, joy, sadness, surprise, trust, none, anticipation) mediante una sigmoide sobre los logits, con umbrales ajustados por etiqueta.
 
-La relevancia practica del modelo esta en su diseno multi-etiqueta con umbrales calibrados por clase (por ejemplo, 0,10 para disgust y anticipation frente a 0,85 para none), lo que permite detectar emociones coexistentes en un mismo texto en lugar de forzar una unica categoria. Con 184,4 millones de parametros, pesos en float16 y un repositorio de 0,4 GB, es un modelo ligero que se puede desplegar en CPU o en GPU de consumo con latencias de milisegundos.
+El problema que resuelve es la deteccion simultanea de multiples emociones en un mismo texto, algo que los clasificadores de clase unica no capturan bien en dominios como redes sociales, donde una frase puede expresar alegria y sorpresa a la vez. Frente a un softmax tradicional, el enfoque multietiqueta con umbrales calibrados permite controlar la precision y el recall por emocion sin reentrenar el modelo.
 
-No obstante, conviene contextualizarlo: el macro-F1 de validacion reportado es 0,503, un valor modesto que refleja la dificultad intrinseca de la tarea y el desequilibrio de clases. Es un modelo de investigacion orientado a analisis emocional fino, no un sistema listo para produccion sin validacion adicional sobre el dominio objetivo.
+Es relevante para quien necesite un componente ligero y desplegable de analisis emocional en ingles: 184 millones de parametros, pesos en float16, repo de 0,4 GB y compatibilidad con text-embeddings-inference y endpoints de Hugging Face. Su macro-F1 de validacion es de 0,503, un dato que conviene interpretar con cautela dado el desequilibrio tipico de las etiquetas emocionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-base), cabeza de clasificacion multi-etiqueta con sigmoide |
+| Arquitectura | Transformer encoder (DeBERTa-v3-base, disentangled attention) |
 | Parametros totales | 184.429.065 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a 256 tokens (limite nativo de DeBERTa-v3: 512 tokens) |
-| Tipos de cuantizacion | no disponible oficialmente; pesos publicados en float16 |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de uso trunca a 256 tokens (DeBERTa-v3-base soporta hasta 512 posiciones) |
+| Tipos de cuantizacion | Pesos publicados en float16; no se documentan otras variantes (INT8/INT4 posibles via herramientas externas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de microsoft/deberta-v3-base, un encoder transformer con atencion desenredada (disentangled attention) que separa las representaciones de contenido y posicion, y con embeddings de posicion relativos. Sobre el encoder se anade una cabeza de secuencia con nueve salidas, una por etiqueta emocional (anger, disgust, fear, joy, sadness, surprise, trust, none, anticipation), y la funcion de perdida es de tipo sigmoide independiente por clase, lo que configura un problema multi-etiqueta en lugar de una clasificacion softmax excluyente.
+El modelo parte de microsoft/deberta-v3-base, un encoder basado en attention disentangled con posiciones relativas y embeddings de contenido separados, preentrenado con ELECTRA-style replaced token detection. Sobre esa base se anade una cabeza de clasificacion con nueve salidas y se realiza fine-tuning supervisado sobre el corpus MMEmo (variante writer), que combina texto e imagenes de redes sociales; el modelo publicado consume solo texto. La activacion final es una sigmoide por etiqueta, no un softmax, lo que habilita la clasificacion multietiqueta.
 
-El entrenamiento se realizo mediante fine-tuning supervisado sobre el split de entrenamiento del corpus MMEmo (writer) con semilla 13. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a un clasificador). La innovacion operativa mas destacable es la inclusion de un fichero card.json con umbrales ajustados por etiqueta, que se aplican sobre las probabilidades sigmoides para decidir que emociones se activan; si ninguna alcanza su umbral, se devuelve la mas probable.
+No se documentan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en un clasificador de este tamano). La model card si especifica la semilla de entrenamiento (13) y los umbrales ajustados por etiqueta (anger 0,40; disgust 0,10; fear 0,65; joy 0,25; sadness 0,15; surprise 0,60; trust 0,40; none 0,85; anticipation 0,10), que se distribuyen en el fichero card.json del repositorio. Estos umbrales constituyen la innovacion practica principal: permiten modular el comportamiento del clasificador sin reentrenar, algo util cuando el coste de un falso positivo varia por emocion.
 
 ## Capacidades
 
-- Clasificacion de emociones multi-etiqueta en texto en ingles con nueve categorias.
-- Deteccion de emociones coexistentes gracias a la activacion independiente por umbral.
-- Salida de probabilidades calibradas por clase y umbrales especificos en card.json.
-- Inferencia rapida sobre textos cortos y medios (hasta 256-512 tokens).
-- Integracion nativa con transformers y con text-embeddings-inference (endpoints compatibles).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades de vision, audio ni generacion de texto.
-- Capacidad multilingue limitada al ingles.
+- Clasificacion de texto multietiqueta: devuelve una probabilidad independiente para cada una de las nueve emociones.
+- Deteccion de emociones simultaneas en un mismo texto (por ejemplo, joy y surprise).
+- Etiqueta "none" para textos sin carga emocional clara, con umbral alto (0,85) para reducir falsos positivos.
+- Fallback al argmax cuando ninguna etiqueta supera su umbral, garantizando siempre al menos una prediccion.
+- Procesamiento por lotes con padding y truncation mediante el tokenizer de transformers.
+- Integracion con text-embeddings-inference y endpoints compatibles de Hugging Face.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento; es un clasificador puro.
 
 ## Casos de uso
 
-- Moderacion de comunidades online: clasificar comentarios en ingles para detectar emociones negativas (anger, disgust, fear) y priorizar revision humana en funcion de la probabilidad y del umbral configurado por clase.
-- Analisis de sentimiento fino en redes sociales: procesar grandes volumenes de publicaciones para medir la presencia simultanea de emociones como joy y trust, algo que un clasificador de polaridad unica no captura.
-- Monitorizacion de reputacion de marca: ejecutar el modelo sobre menciones y resenas en ingles para agregar la distribucion emocional por producto o campana a lo largo del tiempo.
-- Investigacion en psicologia computacional: usar las probabilidades por etiqueta como variables continuas en estudios sobre expresion emocional en texto, aprovechando que el modelo expone los logits y no solo la etiqueta final.
-- Enrutamiento de tickets de soporte: clasificar el tono emocional de las solicitudes entrantes para dirigir casos con sadness o anger elevados a equipos especializados.
-- Preetiquetado para anotacion humana: generar etiquetas automaticas con umbrales conservadores y revisar solo los casos cercanos al umbral, reduciendo el coste de construccion de nuevos corpus emocionales.
-- Filtrado de contenido en pipelines de datos: descartar o marcar documentos con alta probabilidad de emociones negativas antes de alimentar otros sistemas de analisis.
+- Moderacion de comunidades en linea: clasificar comentarios en foros o redes sociales para detectar anger o disgust y priorizar revision humana, usando los umbrales ajustados para reducir falsos positivos en la etiqueta "none".
+- Analisis de sentimiento a nivel de emocion en encuestas abiertas: procesar respuestas de texto libre en ingles y agregar la distribucion de emociones por segmento de usuarios.
+- Monitorizacion de reputacion de marca: ingerir menciones en redes sociales y etiquetar emociones para detectar picos de fear o sadness asociados a incidentes.
+- Enrutamiento de tickets de soporte: usar la emocion detectada (por ejemplo, anger alta) para escalar automaticamente conversaciones a agentes humanos.
+- Investigacion en psicologia computacional: analisis de corpus en ingles con anotacion emocional multietiqueta, citando los papers del corpus segun exige la licencia.
+- Preprocesado para pipelines de generacion: etiquetar emociones de entrada antes de pasar el texto a un LLM, permitiendo respuestas condicionadas al estado emocional del usuario.
+- Filtrado de datasets: detectar y separar contenido emocionalmente cargado en grandes volumenes de texto para tareas de curacion de datos.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Macro-F1 de validacion (MMEmo writer) | 0,503 |
-| MMLU | no disponible |
-| HumanEval | no disponible |
-| GSM8K | no disponible |
+| Macro-F1 (validacion) | 0,503 |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible. El unico dato de rendimiento reportado es el macro-F1 de validacion de 0,503 sobre el corpus de entrenamiento.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros clasificadores de emociones. El unico dato de rendimiento reportado es el macro-F1 de validacion de 0,503 sobre el corpus MMEmo (writer).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,4 GB para los pesos en float16; en torno a 1 GB con overhead de activaciones para lotes pequenos.
-- Cabe holgadamente en cualquier GPU de consumo (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU para inferencia por lotes.
-- GPU recomendadas para alto throughput: A100, H100 o L4 para servir lotes grandes con text-embeddings-inference o TGI.
-- Opciones de despliegue: transformers, text-embeddings-inference, TGI y endpoints compatibles; no se menciona soporte GGUF ni llama.cpp.
-- Latencia y throughput estimados: no disponibles en la model card; por el tamano del modelo se esperan latencias de milisegundos por texto en GPU.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en float16 y cerca de 0,8 GB en float32; con cuantizacion INT8 se reduce a unos 0,2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4090, T4). Para despliegues de alto throughput, A100 o H100 aportan margen pero no son necesarias.
+- Cabe holgadamente en GPU consumer e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: transformers (referencia), text-embeddings-inference, endpoints de Hugging Face, ONNX Runtime para CPU, y conversion a llama.cpp no aplica por ser un encoder.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano, se espera procesamiento por lotes en milisegundos por batch en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-full-mmemo-writer | 184,4 M | hasta 512 tokens (no confirmado en card) | Clasificacion multi-etiqueta de emociones (en) | CC BY 4.0 | Hugging Face |
-| microsoft/deberta-v3-base | 184,4 M | 512 tokens | Modelo base de lenguaje (encoder) | MIT | Hugging Face |
-| Alternativas especificas de clasificacion emocional | no disponible | no disponible | no disponible | no disponible | no disponible |
+| bamnlp/emotionhub-deberta-v3-base-full-mmemo-writer | 184 M | No disponible (truncado a 256 en el ejemplo) | Clasificacion multietiqueta de 9 emociones, en | CC BY 4.0 | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base (otras variantes del hub) | 184 M | Similar | Clasificacion de emociones, en | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | 184 M | 512 | Modelo base generalista | MIT | Hugging Face |
+| j-hartmann/emotion-english-distilroberta-base | ~82 M | 512 | Clasificacion de clase unica (7 emociones), en | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros clasificadores emocionales en la informacion proporcionada.
+Las variantes del hub emotionanalysis.de y el modelo de j-hartmann son las alternativas mas directas; la diferencia clave es que este modelo es multietiqueta con umbrales calibrados, mientras que el de distilroberta es de clase unica. No se dispone de comparaciones de rendimiento entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Macro-F1 de validacion de 0,503: el rendimiento es limitado y puede degradarse en dominios distintos al corpus MMEmo.
-- Solo ingles: no se garantiza un comportamiento correcto en otros idiomas.
-- Riesgo de falsos positivos y negativos por el desequilibrio de clases y los umbrales ajustados especificamente para este corpus; los umbrales deben recalibrarse si se aplica a otro dominio.
-- El modelo se entreno sobre texto de redes sociales; puede presentar sesgos hacia expresiones emocionales propias de ese genero y fallar en textos formales o tecnicos.
-- No es un modelo generativo: no razona, no sigue instrucciones ni soporta tool calling.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero exige citar los papers de los corpus de entrenamiento segun indica la model card.
-- El repositorio registra muy pocas descargas (2) y ningun like, lo que sugiere escasa validacion externa; conviene evaluar el modelo sobre datos propios antes de usarlo en produccion.
-- El truncamiento a 256 tokens en el ejemplo de uso implica que textos mas largos pierden informacion si no se ajusta el max_length.
+- Solo ingles: no se ha entrenado ni evaluado en otros idiomas.
+- Macro-F1 de validacion de 0,503: rendimiento moderado; las etiquetas minoritarias (disgust, anticipation con umbral 0,10) pueden tener comportamiento inestable.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos y negativos en la clasificacion, especialmente en textos ironicos o sarcasticos.
+- Los umbrales estan ajustados al conjunto de validacion del corpus MMEmo; pueden requerir recalibracion en dominios distintos (por ejemplo, texto legal o clinico).
+- Entrenado sobre datos de redes sociales; el dominio y el registro pueden no transferir bien a texto formal.
+- Licencia CC BY 4.0: permite uso comercial con atribucion; es obligatorio citar los papers del corpus de entrenamiento segun indica la model card.
+- El modelo consume solo texto aunque el corpus original combine imagen y texto; no procesa imagenes.
+- Pesos en float16: conviene convertir a float32 en inferencia para evitar inestabilidades numericas en la sigmoide, como hace el ejemplo de la model card.
+- Modelo con muy pocas descargas (14) y sin likes: no hay evidencia de validacion independiente por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-full-mmemo-writer
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Plataforma del proyecto: https://www.emotionanalysis.de/
-- Paper del corpus MMEmo (writer): Khlyzova, Silberer, Klinger (2022), "On the Complementarity of Images and Text for the Expression of Emotions in Social Media", WASSA.
+- Portal emotionanalysis.de: https://www.emotionanalysis.de/
+- Dataset MMEmo (writer) en formato unificado: https://www.emotionanalysis.de/datasets/#mmemo@writer
+- Paper del corpus: Khlyzova, Silberer, Klinger (2022), "On the Complementarity of Images and Text for the Expression of Emotions in Social Media", WASSA: https://aclanthology.org/2022.wassa-1.1/

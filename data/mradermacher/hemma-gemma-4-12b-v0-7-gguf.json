@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/hemma-gemma-4-12b-v0.7-GGUF",
   "created_at": "2026-12-09T20:41:44.000Z",
-  "updated_at": "2026-12-09T20:54:42.000Z",
+  "updated_at": "2026-12-09T21:23:37.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1888,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

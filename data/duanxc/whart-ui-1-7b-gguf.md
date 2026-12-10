@@ -2,105 +2,96 @@
 
 ## Resumen
 
-whart-ui-1.7b-gguf es un modelo especializado en la toma de decisiones de acciones sobre interfaces web (GUI agents), desarrollado por el autor independiente duanxc. Se trata de un ajuste fino mediante LoRA sobre Qwen/Qwen3-1.7B, orientado a la automatización de navegadores a través de un listado estructurado de elementos DOM. El modelo recibe como entrada el objetivo de la tarea, la URL y estado actuales, el historial de acciones y una lista numerada de elementos candidatos de la página, y devuelve una acción estructurada en JSON (`click`, `fill`, `select` o `done`).
+whart-ui-1.7b-gguf es un modelo ligero especializado en la toma de decisiones de acciones sobre interfaces web, desarrollado por el usuario duanxc como componente central de la herramienta de automatización de navegador whart-ui. Se trata de un ajuste fino del modelo base Qwen/Qwen3-1.7B (1.720.574.976 parámetros) que ha sido cuantizado a formato GGUF Q4_K_M, con un tamaño de fichero de aproximadamente 1,05 GB, lo que permite ejecutarlo localmente en GPU de consumo o incluso en CPU.
 
-La relevancia del modelo radica en su enfoque de "decisión puramente model-driven" combinado con un consumo de recursos muy bajo: al estar cuantizado en Q4_K_M, ocupa aproximadamente 1,05 GB y puede ejecutarse en CPU o en GPU de consumo, con latencias declaradas de 84 a 172 ms por paso. Esto lo hace adecuado para automatización de navegador en local sin depender de APIs externas.
+El modelo resuelve un problema muy concreto: dado el estado de una página web (elementos candidatos como botones, campos de formulario o selectores), decidir la siguiente acción de automatización entre click, fill, select o done. No es un modelo de propósito general, sino un policy model entrenado para emitir decisiones estructuradas en JSON que el CLI whart-ui interpreta para pilotar Playwright.
 
-El modelo se distribuye en formato GGUF, es compatible con llama.cpp y Ollama, expone una interfaz compatible con OpenAI Chat Completions y está pensado para integrarse con la herramienta de línea de comandos whart-ui del mismo autor. Su licencia es Apache 2.0.
+Su relevancia actual radica en que demuestra que un modelo de 1,7B parámetros, cuantizado a 4 bits y ejecutado en local, puede alcanzar un 94,25% de exact match en tareas de decisión de UI sobre páginas reales, con latencias de 84 a 172 ms por paso, superando ampliamente tanto al modelo base sin ajustar (42,53%) como a la versión anterior del ajuste (72,41%). Está publicado bajo licencia Apache-2.0 y soporta chino e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3-1.7B) |
-| Parametros totales | 1.720.574.976 (1,7 B) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B), ajuste fino supervisado para decisiones de UI |
+| Parametros totales | 1.720.574.976 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (configuracion recomendada de llama-server con `-c 4096`) |
-| Tipos de cuantizacion | Q4_K_M (unico artefacto publicado) |
-| Idiomas soportados | zh, en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`Qwen3-1.7B-v2-open.Q4_K_M.gguf`) y plantilla `Modelfile` para Ollama |
+| Longitud de contexto | 4096 tokens (valor recomendado en la configuración de llama-server; contexto nativo de Qwen3-1.7B no confirmado en la información disponible) |
+| Tipos de cuantizacion | GGUF Q4_K_M (único artefacto publicado) |
+| Idiomas soportados | chino (zh), inglés (en) |
+| Licencia | Apache-2.0 (el CLI whart-ui asociado es MIT) |
+| Formato de pesos | GGUF (fichero Qwen3-1.7B-v2-open.Q4_K_M.gguf, 1.107.408.736 bytes) y Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de 1,7 mil millones de parametros, y se ajusta mediante LoRA para la tarea especifica de decision de acciones sobre DOM. El ajuste se realizo sobre un conjunto de datos propio de interacciones web con elementos candidatos etiquetados (tipo de etiqueta, texto, contexto de fila `row_ctx` e historial de trayectoria). Segun la model card, el conjunto de entrenamiento fue sometido a un proceso de desensibilizacion automatico y manual de terminos sensibles, y los pesos se reentrenaron desde la base publica Qwen3-1.7B, de modo que no contienen dominios privados ni datos personales.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de 1,7B parámetros, y se ha sometido a un ajuste fino supervisado orientado a la tarea de decisión de acciones web. La model card describe dos fases de entrenamiento: una primera etapa de ajuste general (whart-ui v1) y una segunda etapa (v2-open, este modelo) que mejora sustancialmente la precisión. El entrenamiento se realizó sobre datos de páginas web reales, con un conjunto de candidatos por página cuya mediana es de 25 elementos y un máximo de 50.
 
-La innovacion principal no reside en la arquitectura, sino en la formulacion de la tarea: el modelo opera sobre una lista estructurada y numerada de elementos DOM (`e1`, `e2`, ...) en lugar de sobre la pagina completa, lo que reduce drasticamente la longitud de contexto necesaria y permite un contexto de 4096 tokens. La model card recomienda desactivar el modo de razonamiento de Qwen3 (etiquetas think) mediante `--reasoning off --reasoning-budget 0` para garantizar baja latencia y salida JSON estricta. No se detalla el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+Según la información del autor, antes del ajuste fino se ejecutó un proceso de desensibilización y reentrenamiento completo, de modo que el modelo no contiene dominios internos, datos de negocio ni información personal, y el conjunto de entrenamiento no se publica. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica principal no reside en la arquitectura, sino en el formato de salida estructurado (JSON con acción, elemento y valor) y en el modo de razonamiento desactivado (reasoning off) recomendado para garantizar estabilidad del JSON y baja latencia.
 
 ## Capacidades
 
-- Decision de acciones web estructuradas en JSON: `click`, `fill`, `select` y `done`.
-- Razonamiento sobre listados de elementos DOM con contexto de fila (`row_ctx`) e historial de acciones.
-- Relleno de formularios y seleccion de opciones en desplegables personalizados.
-- Manejo de pestanas, ventanas modales, cajones (drawers) e iframes.
-- Deteccion de finalizacion de tarea mediante la accion `done`.
-- Soporte bilingue chino-ingles (zh, en).
-- Integracion con interfaz compatible con OpenAI Chat Completions (llama-server y Ollama).
-- No se menciona soporte de tool calling generico, agentes multi-paso autonomos fuera del bucle whart-ui, vision ni audio.
+- Decisión de acciones de automatización web: emite acciones click, fill, select y done sobre elementos de una página.
+- Salida estructurada en JSON, pensada para ser consumida por el CLI whart-ui y por Playwright.
+- Comprensión de estado de UI a partir de listas de candidatos (elementos con atributos, texto y roles).
+- Soporte bilingüe chino e inglés, con capacidad de generalización a sitios en inglés no vistos (zero-shot).
+- Integración con llama.cpp y Ollama mediante el artefacto GGUF y el Modelfile incluido.
+- Modo de razonamiento desactivable (etiquetas think) para priorizar latencia y estabilidad del formato.
+- No se documentan capacidades de visión, audio, tool calling general ni razonamiento multi-paso fuera del bucle de decisión de UI.
 
 ## Casos de uso
 
-- Automatizacion de tareas de backoffice: el modelo decide clics y rellenos sobre paneles administrativos con formularios, pestanas y modales, aprovechando su entrenamiento especifico en este tipo de paginas y su alta precision en el conjunto de evaluacion de aplicaciones web complejas.
-- Relleno de formularios y envio de datos: la accion `fill` con identificador de elemento y valor permite automatizar la introduccion de datos en campos de texto de forma determinista y verificable.
-- Seleccion en desplegables personalizados: la accion `select` esta optimizada para componentes no nativos (Vue, Element, Arco), un caso tipico de fallo en agentes genericos.
-- Pruebas de regresion de interfaz: el bajo consumo (1,05 GB) y la latencia de 84 a 172 ms por paso permiten ejecutar suites de pruebas E2E en integracion continua sobre maquinas sin GPU dedicada.
-- Asistente de navegacion en local con privacidad: al ejecutarse con llama.cpp u Ollama en la propia maquina, no se envian datos de la pagina a servicios externos, lo que resulta adecuado para entornos con requisitos de confidencialidad.
-- Automatizacion de flujos multi-paso en aplicaciones Vue/Element/Arco: la model card declara flujos verificados de navegacion, pestanas, formularios modales, desplegables, selectores de fecha y cancelacion/finalizacion.
-- Modo de respaldo con modelo grande: mediante `whart-ui --fallback`, el modelo 1.7B ejecuta los pasos rutinarios y delega en un modelo mayor cuando se bloquea, reduciendo coste y latencia en la mayoria de interacciones.
+- Automatización de pruebas end-to-end: el modelo puede sustituir selectores frágiles en suites de Playwright decidiendo el siguiente elemento a clicar o rellenar a partir del DOM serializado, reduciendo el mantenimiento de tests ante cambios de UI.
+- Rellenado de formularios web: dado un formulario con campos y valores, el modelo emite acciones fill y select con el elemento y el valor correctos, útil en procesos de alta de usuarios o back-office.
+- Navegación guiada por instrucciones en lenguaje natural: el CLI whart-ui combina la instrucción del usuario con el estado de la página y el modelo decide el paso siguiente, lo que permite flujos como "inicia sesión y descarga la factura".
+- Scraping interactivo de sitios con JavaScript: al poder decidir clics sobre elementos dinámicos, se usa para llegar a contenido que requiere interacción previa (pestañas, desplegables, paginación).
+- Asistentes de accesibilidad y RPA ligera: ejecución local en CPU o GPU de consumo para automatizar tareas repetitivas en el navegador del usuario sin enviar datos a la nube.
+- Monitorización sintética de aplicaciones: bots que recorren flujos críticos de una web periódicamente y verifican que los elementos esperados están presentes y accionables.
+- Prototipado de agentes de navegador en investigación: base ligera y de código abierto para experimentar con políticas de decisión de UI sin depender de modelos grandes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card, evaluados con llama-server en Q4_K_M, contexto 4096 y razonamiento desactivado, sobre un conjunto de aplicaciones web complejas reservado (task-disjoint, n=87):
+Evaluación con llama-server en Q4_K_M sobre tareas disjuntas (n=87), según la model card:
 
 | Modelo | Exact Match | Op Acc | Elem Acc | Val Acc | Select Acc | Latencia mediana |
 |---|---:|---:|---:|---:|---:|---:|
-| Qwen3-1.7B (base sin ajuste) | 42,53% (37/87) | 64,37% | 46,27% | 50,00% | 45,45% (5/11) | 173 ms |
+| Qwen3-1.7B (base sin ajustar) | 42,53% (37/87) | 64,37% | 46,27% | 50,00% | 45,45% (5/11) | 173 ms |
 | whart-ui v1 (ajuste etapa 1) | 72,41% (63/87) | 86,21% | 70,15% | 60,71% | 27,27% (3/11) | 166 ms |
 | whart-ui v2-open (este modelo) | 94,25% (82/87) | 98,85% | 92,54% | 96,43% | 90,91% (10/11) | 172 ms |
 
-Evaluacion complementaria de generalizacion cero-shot en sitios en ingles no vistos (n=300, etapa 1 en BF16):
-
-| Modelo | Exact Match | Op Acc | Elem Acc | Val Acc |
-|---|---:|---:|---:|---:|
-| Qwen3-1.7B (base) | 18,33% | 46,33% | 25,61% | 40,00% |
-| whart-ui v1 | 67,00% | 94,33% | 72,66% | 50,00% |
-
-Nota: la metrica del 94,25% corresponde a coincidencia exacta de accion en un unico paso sobre tareas reservadas de paneles de administracion; el rendimiento en tareas multi-paso o sitios completamente nuevos puede ser inferior.
+Además, la model card reporta que en sitios en inglés no vistos (zero-shot, n=300, BF16) la etapa 1 pasó del 18,33% del modelo base al 67,00%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB para los pesos en Q4_K_M, mas overhead de contexto; en la practica cabe en GPUs con 2 GB o mas.
-- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) o incluso CPU; no requiere A100 ni H100.
-- Cabe en GPU de consumo: si, con amplio margen; tambien funciona en CPU.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (mediante el `Modelfile` incluido) e integracion con la CLI whart-ui. Expone endpoint compatible con OpenAI Chat Completions.
-- Latencia y throughput: 84 a 172 ms por paso segun la model card; latencia mediana de 172 ms en la evaluacion con contexto 4096 y una sola peticion concurrente (`-np 1`).
+- VRAM estimada para inferencia: aproximadamente 1,1 a 1,5 GB con la cuantización Q4_K_M, más overhead de contexto (4K tokens).
+- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema, aunque el modelo está pensado para el extremo bajo del espectro.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna; también puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama (mediante el Modelfile incluido) y el CLI whart-ui, que orquesta la instalación y ejecución.
+- Latencia y throughput: entre 84 y 172 ms por paso de decisión según la model card; latencia mediana de 172 ms en la evaluación con llama-server Q4_K_M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whart-ui-1.7b-gguf | 1,7 B | 4096 | Agente web sobre DOM estructurado | Apache 2.0 | GGUF en HF, ModelScope |
-| Qwen3-1.7B (base) | 1,7 B | no disponible | LLM generalista | Apache 2.0 | HF |
-| whart-ui v1 | 1,7 B | 4096 | Etapa 1 de ajuste web | no disponible | no disponible |
+| whart-ui-1.7b-gguf | 1,7B | 4096 (config. recomendada) | Decisión de acciones de UI | Apache-2.0 | GGUF en HF y ModelScope |
+| Qwen3-1.7B (base) | 1,7B | no disponible en la información | Modelo generalista | Apache-2.0 | HF |
+| whart-ui v1 | 1,7B | no disponible en la información | Ajuste etapa 1 para UI | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros agentes web publicos en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a la version anterior del mismo autor.
+No se dispone en la información proporcionada de comparaciones con otros agentes de navegador de tamaño similar (por ejemplo, modelos especializados en grounding de UI de otros autores), por lo que la comparativa se limita al modelo base y a la versión previa del propio ajuste.
 
 ## Limitaciones y advertencias
 
-- El 94,25% de exactitud corresponde a coincidencia en un unico paso sobre tareas reservadas de paneles de administracion; el rendimiento end-to-end multi-paso o en sitios nuevos puede degradarse.
-- Los errores residuales (5/87) se concentran en cambios de pagina de cadena larga y en confusion entre campos de entrada o botones similares.
-- Requiere desactivar el modo de razonamiento (etiquetas think) para obtener baja latencia y JSON estricto; con razonamiento activado el comportamiento no esta documentado.
-- El contexto esta limitado a 4096 tokens, lo que restringe el numero de elementos candidatos y la longitud del historial.
-- Solo soporta chino e ingles; no se declara soporte de castellano.
-- No se han publicado datos sobre sesgos; al derivar de Qwen3-1.7B, puede heredar sesgos del corpus de entrenamiento del modelo base.
-- Riesgo de alucinacion en la seleccion de elementos: puede emitir identificadores o valores inexistentes si el listado de candidatos es ambiguo o incompleto.
-- La licencia Apache 2.0 permite uso comercial, pero el autor recomienda conservar instrucciones basicas en chino durante un reajuste para evitar olvido catastrofico.
-- El conjunto de datos de entrenamiento no se publica, lo que limita la reproducibilidad del ajuste.
-- Modelo con 0 descargas y 1 like en el momento de la consulta; madurez y soporte comunitario limitados.
+- El modelo está especializado exclusivamente en decisión de acciones de UI; no es adecuado para generación de texto general, código o razonamiento abierto.
+- Los errores residuales (5/87 en la evaluación) se deben principalmente a desviaciones en flujos largos con cambio de página y a confusión entre controles similares; el autor recomienda usar la opción --fallback de whart-ui en sitios desconocidos y complejos.
+- Solo se publica una cuantización Q4_K_M; no hay versiones BF16, Q8 ni Q5 en el repositorio, lo que limita el ajuste fino de precisión frente a latencia.
+- Idiomas soportados limitados a chino e inglés; el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación de elementos o valores en páginas con estructuras muy distintas a las de entrenamiento; conviene validar las acciones antes de ejecutarlas en entornos de producción.
+- El conjunto de entrenamiento no se publica, lo que dificulta la auditoría de sesgos y la reproducibilidad del ajuste.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, el CLI whart-ui es MIT y el modelo depende de Qwen3-1.7B, cuyos términos deben respetarse en la cadena de atribución.
+- Fecha de creación del repositorio: 7 de diciembre de 2026, con 226 descargas y 2 likes en el momento de la consulta; la comunidad es todavía muy reducida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/duanxc/whart-ui-1.7b-gguf
-- GitHub de la CLI whart-ui: https://github.com/duanxiangchun/whart-ui
+- GitHub del proyecto whart-ui: https://github.com/duanxiangchun/whart-ui
+- Paquete npm: https://www.npmjs.com/package/whart-ui
 - ModelScope: https://modelscope.cn/models/duanxc/whart-ui-1.7b-gguf
 - Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B

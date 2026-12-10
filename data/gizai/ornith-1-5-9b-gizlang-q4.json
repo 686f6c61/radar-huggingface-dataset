@@ -5,7 +5,7 @@
   "author": "gizai",
   "url": "https://huggingface.co/gizai/Ornith-1.5-9B-Gizlang-Q4",
   "created_at": "2026-12-07T17:27:05.000Z",
-  "updated_at": "2026-12-08T17:32:42.000Z",
+  "updated_at": "2026-12-09T15:43:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": 5425826960,
   "parameters_human": "5.43B",

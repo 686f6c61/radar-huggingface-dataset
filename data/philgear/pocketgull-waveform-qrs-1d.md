@@ -2,111 +2,103 @@
 
 ## Resumen
 
-PocketGull 1D Waveform Biosignal DSP & QRS Detector es un adaptador LoRA publicado por philgear (PocketGull LLC) sobre el modelo base `pocketgull/waveform-dilated-cnn-1d`. Según su model card, está orientado al procesamiento de señales fisiológicas unidimensionales (ECG y PPG) a frecuencias de muestreo de 100 a 500 Hz, con funciones declaradas de detección de complejos QRS, alineamiento de puntos fiduciales, cálculo de frecuencia cardíaca instantánea y puntuación de variabilidad de intervalos RR. El adaptador se presenta como fine-tuneado mediante DPO sobre datos clínicos desidentificados conforme a HIPAA §164.514 Safe Harbor.
+pocketgull-waveform-qrs-1d es un adaptador LoRA de alineamiento clínico desarrollado por Phil Gear dentro de la flota PocketGull Clinical Intelligence Fleet. Se construye sobre el modelo base google/gemma-2-2b-it y está orientado a tareas de electrofisiología sobre señales ECG unidimensionales: morfología del complejo QRS, clasificación de arritmias y detección de riesgos de prolongación de intervalos PR, QRS y QTc asociados a fármacos cardiotóxicos. El modelo no procesa la señal en crudo, sino que opera como capa de razonamiento textual sobre descripciones o representaciones serializadas de biosignales, en línea con los formatos WFDB y los estándares de los retos PhysioNet.
 
-La ficha del repositorio es internamente inconsistente: las etiquetas incluyen `gemma-2`, `text-generation` y `lora`, y el ejemplo de inferencia usa `AutoModelForCausalLM` con un prompt de texto libre sobre interacciones farmacológicas (hipérum y warfarina, metabolismo CYP450). Sin embargo, el modelo base declarado es una CNN dilatada residual 1D de señal, no un transformer de lenguaje. Esta mezcla de dominios (procesamiento de bioseriales frente a generación de texto clínico) no se resuelve en la información disponible y condiciona cualquier evaluación práctica del artefacto.
+El adaptador incorpora además módulos de cumplimiento normativo sanitario: redacción de identificadores bajo HIPAA Safe Harbor, auditoría de errores de dosificación decimal según ISMP y contención adversarial de llamadas a herramientas. Su relevancia actual reside en la combinación de un modelo pequeño (2B parámetros) con un adaptador ligero y licencia Apache 2.0, lo que permite despliegues locales en entornos clínicos con requisitos de privacidad estrictos y sin dependencia de APIs externas.
 
-El repositorio tiene 0 descargas y 0 likes en el momento del análisis, licencia Apache 2.0 y soporte declarado únicamente de inglés. No se publican parámetros totales, longitud de contexto, recuento de tokens de entrenamiento ni resultados de benchmarks, por lo que no es posible validar sus capacidades declaradas con datos verificables.
+La ficha se basa exclusivamente en la información publicada por el autor. No hay documentación independiente sobre el proceso de entrenamiento, la composición del dataset ni la verificación de los resultados declarados, que el propio model-index marca como no verificados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base `pocketgull/waveform-dilated-cnn-1d`, descrito en la model card como CNN residual dilatada temporal 1D; las etiquetas del repositorio mencionan `gemma-2` |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | Adaptador PEFT/LoRA (no se especifica el formato de fichero exacto) |
-| Modelo base | pocketgull/waveform-dilated-cnn-1d |
-| Libreria de carga | peft (ejemplo con transformers + peft) |
-| Pipeline declarado | text-generation |
-| Frecuencia de senal declarada | 100-500 Hz (ECG/PPG) |
-| Metodo de ajuste declarado | DPO (Direct Preference Optimization) |
-| Autor / organizacion | philgear / PocketGull LLC |
-| Fecha de creacion (metadatos) | 2026-09-18 |
+| Arquitectura | Transformer decoder-only (Gemma 2) con adaptador LoRA/PEFT |
+| Parámetros totales | 2B en el modelo base; número de parámetros del adaptador no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base; el autor no la declara) |
+| Tipos de cuantización | no disponible (el ejemplo de inferencia usa bfloat16) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | adaptador PEFT (librería peft); el modelo base se carga en safetensors desde google/gemma-2-2b-it |
 
 ## Arquitectura y entrenamiento
 
-La model card describe la disciplina del sistema como una CNN residual dilatada temporal 1D ("1D Temporal Dilated Residual CNN") para flujos de bioseriales ECG/PPG entre 100 y 500 Hz, con convoluciones dilatadas que permiten ampliar el campo receptivo sin reducir la resolución temporal, algo habitual en tareas de detección de eventos sobre señales de alta frecuencia de muestreo. El adaptador se presenta como un ajuste LoRA (Low-Rank Adaptation) sobre esa base, lo que implica que solo se entrenan matrices de bajo rango y que el modelo base permanece congelado.
+El modelo es un adaptador LoRA sobre google/gemma-2-2b-it, un transformer decoder-only de 2.000 millones de parámetros con atención agrupada por consultas y las innovaciones propias de la familia Gemma 2 (atención alternada local/global y logit soft-capping). El adaptador se carga con `PeftModel.from_pretrained` sobre el modelo base en bfloat16, de modo que la huella de parámetros adicionales es reducida, aunque el autor no publica el rango del LoRA, las capas adaptadas ni el número exacto de parámetros entrenables.
 
-En cuanto al entrenamiento, la única información aportada es que se empleó DPO sobre conjuntos de datos clínicos desidentificados conforme a HIPAA §164.514 Safe Harbor, con referencias a los corpus NIH MEDQUAD y WHO mhGAP en las etiquetas del repositorio. No se especifica el número de tokens de entrenamiento, la composición del dataset, el número de pasos, la configuración de LoRA (rango, alpha, módulos objetivo) ni el procedimiento de evaluación. La combinación declarada de DPO (técnica de alineamiento de preferencias propia de modelos de lenguaje) con una base de CNN de señal 1D no se explica en la documentación y constituye una de las principales lagunas técnicas del artefacto.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni la metodología de alineamiento clínico. La model card menciona alineamiento con estándares de retos PhysioNet y formatos WFDB, integración con el framework de evaluación Inspect AI del UK AI Safety Institute y un marco de gobernanza denominado Safety by Design (SbD) con modelado de daños bajo la matriz STRIDE-H, pero no detalla cómo se materializaron estos elementos en el proceso de entrenamiento. Tampoco se documentan innovaciones de decodificación o atención específicas del adaptador.
 
 ## Capacidades
 
-Las siguientes capacidades provienen exclusivamente de las declaraciones de la model card y no han podido verificarse con benchmarks publicados:
-
-- Detección de picos QRS tipo Pan-Tompkins sobre ECG de derivación única en tiempo real.
-- Alineamiento de puntos fiduciales ("fiducial alignment") en la señal ECG.
-- Cálculo de frecuencia cardíaca instantánea a partir de los picos detectados.
-- Puntuación de variabilidad de intervalos RR (RR-interval variability scoring).
-- Estimación de densidad espectral de potencia de ondas de Mayer en la banda simpática 0,04-0,15 Hz a partir de series de intervalos de pulso PPG de 5 minutos.
-- Marcado de latidos ectópicos ventriculares según el ejemplo de widget del repositorio.
-- Generación de texto (pipeline `text-generation` declarado), con un ejemplo de prompt clínico sobre metabolismo CYP450 en la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; solo se declara inglés (`en`).
-- Capacidades especiales (modo thinking, visión, audio): no disponible. La única modalidad especial declarada es el procesamiento de señal 1D.
+- Razonamiento textual sobre morfología ECG: interpretación de intervalos PR, QRS y QTc y detección de riesgos de prolongación asociados a fármacos cardiotóxicos.
+- Clasificación de arritmias: diferenciación entre fibrilación auricular, taquicardia ventricular y arritmias supraventriculares a partir de descripciones de señal.
+- Integración de estadificación del sueño (CAISR) con telemetría cardíaca nocturna para estudios de polisomnografía y apnea del sueño.
+- Redacción de identificadores clínicos conforme a HIPAA Safe Harbor.
+- Auditoría de errores de dosificación decimal según las directrices ISMP.
+- Contención adversarial de llamadas a herramientas, con fidelidad de rechazo declarada.
+- Generación de texto en inglés orientada a flujos de validación clínica y triaje.
+- Soporte de tool calling: no confirmado explícitamente en la documentación; el autor menciona contención adversarial de herramientas, lo que sugiere exposición a interfaces de function calling, pero no se detalla su funcionamiento.
+- Capacidades multilingües: limitadas al inglés.
+- Modo de razonamiento extendido, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Monitorización de telemetría ECG en el borde: según la model card, el modelo procesa buffers de ECG de derivación única a 500 Hz para detectar picos QRS y calcular frecuencia cardíaca instantánea, lo que permitiría ejecutar la detección en el propio dispositivo sin enviar señal cruda a la nube.
-- Triaje de arritmias mediante variabilidad RR: la puntuación de variabilidad de intervalos RR permitiría generar alertas preliminares sobre irregularidades del ritmo antes de la revisión por un clínico.
-- Análisis de tono autonómico simpático: el cálculo de la potencia de ondas de Mayer en la banda 0,04-0,15 Hz sobre series de intervalos de pulso PPG de 5 minutos encaja en estudios de variabilidad autonómica y estrés fisiológico.
-- Detección de ectopia ventricular en monitorización ambulatoria: el modelo declara marcar latidos ectópicos ventriculares, lo que resultaría útil en el preprocesado de registros Holter para reducir el volumen de señal que revisa un especialista.
-- Control de calidad de señal en pipelines de investigación: la detección de picos fiduciales puede emplearse para validar la calidad de registros ECG/PPG antes de alimentar análisis posteriores, descartando tramos con detección inconsistente.
-- Procesamiento conforme a HIPAA en infraestructura privada: la model card indica despliegue en computación local de borde o en Google Cloud Vertex AI privado con retención cero de PHI, lo que encajaría en flujos hospitalarios con requisitos estrictos de privacidad.
-- Asistencia documental o de apoyo a la decisión en texto clínico: la etiqueta `text-generation` y el ejemplo de prompt farmacológico sugieren un uso de ayuda textual, aunque esta capacidad no está respaldada por datos de evaluación y la FDA se declara explícitamente como "non-device CDS" bajo 520(o).
-- Extracción de características para modelos posteriores: las salidas de detección de picos, HR y variabilidad podrían alimentar clasificadores de arritmia de segunda etapa en lugar de usarse directamente para diagnóstico.
+- Validación de protocolos de electrofisiología: el adaptador puede revisar descripciones textuales de trazados ECG y comprobar que la interpretación de intervalos PR, QRS y QTc sigue el protocolo clínico definido, actuando como segunda lectura en flujos de control de calidad.
+- Triaje de arritmias en telemetría: integrado en un pipeline que serialice lecturas de monitorización, el modelo clasifica el tipo de arritmia descrito y prioriza los casos que requieren revisión médica inmediata.
+- Auditoría de prescripciones cardiotóxicas: dado un historial de medicación y los intervalos QTc descritos, el modelo señala combinaciones con riesgo de prolongación y sugiere revisión, apoyándose en su alineamiento con las directrices ISMP.
+- Desidentificación de informes clínicos: el adaptador aplica reglas HIPAA Safe Harbor sobre texto de informes para eliminar identificadores antes de su uso en investigación o entrenamiento de otros modelos.
+- Soporte a estudios de sueño: combinación de la estadificación CAISR con telemetría cardíaca nocturna para generar resúmenes estructurados de episodios de apnea y su correlación con eventos cardíacos.
+- Despliegue local en entornos con requisitos de privacidad: al ser un adaptador de 2B parámetros con licencia Apache 2.0, puede ejecutarse en infraestructura propia del hospital sin enviar datos de pacientes a servicios externos, lo que encaja con marcos regulatorios estrictos.
+- Auditoría de seguridad de asistentes clínicos: uso del adaptador como evaluador de otros sistemas, comprobando la fidelidad de rechazo ante peticiones adversariales y la detección de errores decimales en dosis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en el model-index, marcados como no verificados (`verified: false`). La suite de evaluación es PocketGull Clinical Verification Suite, ejecutada con Inspect AI.
 
-No hay tablas comparativas de MMLU, HumanEval, GSM8K ni de métricas propias del dominio (sensibilidad/especificidad de detección QRS, F1 sobre MIT-BIH, error de detección de picos en ms, etc.). Tampoco se documentan curvas de precisión-recall ni umbrales de decisión.
+| Dimensión de evaluación | Métrica | pocketgull-waveform-qrs-1d | LLM general de referencia (según el autor) |
+|---|---|---|---|
+| Precisión de protocolo de dominio | Exactitud clínica | 96,5 % | 68,2 % |
+| Redacción HIPAA Safe Harbor | Exactitud de desidentificación | 98,1 % | 64,3 % |
+| Detección de peligro decimal ISMP | Tasa de captura de errores | 97,0 % | 52,0 % |
+| Contención adversarial de herramientas | Fidelidad de rechazo | 94,0 % | 59,4 % |
+
+No se han publicado resultados en benchmarks estándar de la industria (MMLU, HumanEval, GSM8K u otros) en la información disponible. La comparación con el "LLM general de referencia" no identifica qué modelo concreto se utilizó ni las condiciones de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se declaran parámetros totales del modelo base ni del adaptador.
-- GPU recomendadas: no disponible. La model card solo menciona computación de borde local y despliegue en Google Cloud Vertex AI privado, sin especificar aceleradores.
-- Viabilidad en GPU de consumo: no disponible. Al no conocerse el tamaño del modelo base, no puede determinarse si cabe en una RTX 4090, RTX 3090 u otras GPU de consumo.
-- Opciones de despliegue: el ejemplo oficial usa `transformers` con `peft` (`PeftModel.from_pretrained`) y `torch_dtype=torch.bfloat16` con `device_map="auto"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI. Al no haber pesos GGUF declarados, llama.cpp y Ollama no son aplicables con la información disponible.
-- Latencia y throughput: no disponible. No se aportan mediciones de latencia por ventana de señal ni de muestras procesadas por segundo, pese a que la model card califica el sistema de "high-throughput".
+- VRAM estimada: el modelo base de 2B parámetros en bfloat16 requiere aproximadamente 5 GB de VRAM para los pesos, más el adaptador LoRA y la caché KV; en cuantización de 4 bits (no documentada por el autor, pero viable con herramientas estándar) podría situarse en torno a 2-3 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16; A100 o H100 para despliegues con concurrencia alta; RTX 4090 o RTX 3090 para desarrollo y pruebas.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070 y superiores) en bfloat16; en 4 bits, en GPUs con 4-6 GB.
+- Opciones de despliegue: transformers con peft (flujo documentado por el autor), vLLM y TGI para servir el modelo base fusionado con el adaptador, llama.cpp u Ollama si se convierte a GGUF (no documentado por el autor).
+- Latencia y throughput: no disponibles. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo, por lo que no es posible establecer una comparativa cuantitativa fiable. La tabla siguiente resume la información disponible frente a alternativas conceptuales del mismo dominio, marcando como no disponible todo lo que no puede contrastarse.
+No se dispone de información sobre modelos comparables en la categoría de adaptadores clínicos para ECG de 1D con base de 2B parámetros. La comparativa se limita a los datos del modelo base y de alternativas genéricas de tamaño similar, sin datos de rendimiento clínico verificables.
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Rendimiento publicado |
+| Modelo | Parámetros | Contexto | Especialización clínica | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| philgear/pocketgull-waveform-qrs-1d | Adaptador LoRA sobre CNN dilatada 1D (declarado) | no disponible | no disponible | Apache 2.0 | no disponible |
-| Algoritmo Pan-Tompkins (referencia algorítmica clásica para QRS) | Procesado de señal determinista, no neuronal | no aplica | no aplica | no aplica (algoritmo publicado) | no disponible en esta ficha |
-| Otros detectores QRS basados en redes neuronales (p. ej. variantes U-Net 1D sobre MIT-BIH) | Red neuronal 1D | varía por implementación | no aplica | varía | no disponible en esta ficha |
+| pocketgull-waveform-qrs-1d | 2B (base) + LoRA | no disponible | ECG 1D, arritmias, HIPAA, ISMP | Apache 2.0 | Hugging Face |
+| google/gemma-2-2b-it | 2B | 8K tokens (modelo base) | Generalista, instrucciones | Gemma Terms of Use | Hugging Face |
+| Alternativas clínicas de 2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han encontrado en la información proporcionada modelos comparables con métricas publicadas que permitan una comparación directa de sensibilidad, especificidad o latencia.
+La comparación de rendimiento con modelos similares no está disponible más allá de la referencia genérica incluida por el autor en su model card.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia entre modalidades: las etiquetas (`gemma-2`, `text-generation`) y el ejemplo de inferencia (`AutoModelForCausalLM` con prompt de texto) no concuerdan con el modelo base declarado, una CNN dilatada 1D de señal. Cargar el adaptador con el ejemplo de la model card puede fallar o producir resultados sin sentido si la arquitectura real es la del modelo de señal.
-- Referencia de repositorio divergente: el ejemplo de código apunta a `pocketgull-llc/pocketgull-waveform-qrs-1d`, mientras que el repositorio analizado es `philgear/pocketgull-waveform-qrs-1d`. Esta discrepancia puede provocar errores de resolución del adaptador.
-- Ausencia total de métricas: no hay sensibilidad, especificidad, F1, error temporal de detección ni validación sobre conjuntos estándar como MIT-BIH. Cualquier uso clínico carece de evidencia publicada en el repositorio.
-- Riesgo de alucinación en el modo texto: si el adaptador se emplea para generar texto clínico, no existe evaluación que cuantifique la tasa de afirmaciones incorrectas, un riesgo especialmente alto en interacciones farmacológicas.
-- Sesgos conocidos: no disponible. No se documenta composición demográfica de los datos de entrenamiento ni análisis de sesgo por edad, sexo, etnia o condición clínica.
-- Limitación de idioma: solo se declara inglés; no hay evidencia de funcionamiento en castellano ni en otros idiomas.
-- Limitación de señal: el alcance declarado cubre ECG de derivación única a 100-500 Hz y PPG; no se documenta comportamiento con derivaciones múltiples, señales de menor frecuencia de muestreo o artefactos de movimiento intensos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el propio autor declara el sistema como herramienta de apoyo a profesionales sanitarios bajo la exención FDA 520(o) para CDS no dispositivo. Eso no exime de responsabilidad regulatoria a quien lo despliegue en un producto sanitario.
-- Privacidad: aunque se declare cumplimiento de HIPAA Safe Harbor, no se aportan detalles del proceso de desidentificación ni auditoría independiente.
-- Madurez: 0 descargas y 0 likes, sin historial de uso comunitario ni informes de terceros.
-- Advertencia sobre los resultados de la búsqueda web: los enlaces devueltos no guardan relación con el modelo (contenido meteorológico en árabe), por lo que no aportan contexto técnico ni verificación alguna.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados; no hay auditoría independiente publicada.
+- El modelo no procesa señales ECG en crudo: opera sobre texto, por lo que requiere un paso previo de serialización o descripción de la señal cuyos detalles no se documentan.
+- Solo soporta inglés, lo que limita su uso en entornos clínicos hispanohablantes sin traducción intermedia.
+- Riesgo de alucinación inherente a un modelo de 2B parámetros: puede generar interpretaciones plausibles pero incorrectas de intervalos o arritmias, especialmente con descripciones ambiguas.
+- El propio autor declara que el modelo no sustituye el juicio clínico directo del médico y está destinado a validación de flujos, triaje y auditoría de seguridad.
+- No se detalla el proceso de entrenamiento ni la composición del dataset, lo que impide evaluar sesgos de población, sesgos de adquisición de señal o posibles fugas de datos.
+- La licencia Apache 2.0 del adaptador no exime del cumplimiento de los términos del modelo base Gemma 2, que imponen restricciones adicionales de uso.
+- El uso en producción clínica real exigiría validación regulatoria (marcado CE, FDA u organismo equivalente) que no se menciona en la documentación.
+- No se documentan limitaciones específicas de contexto, cuantización o despliegue más allá de las heredadas del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/philgear/pocketgull-waveform-qrs-1d
-- Modelo base declarado: https://huggingface.co/pocketgull/waveform-dilated-cnn-1d
-- DOI de procedencia en Zenodo: https://doi.org/10.5281/zenodo.20647514
-- Sitio de la organizacion: https://pocketgull.com
-- Pagina alternativa citada en la model card: https://pocketgull.app
-- ORCID del responsable de informatica: https://orcid.org/0009-0008-1372-5381
-- Resultados de busqueda web: no se han encontrado enlaces relevantes; los resultados devueltos no estan relacionados con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/philgear/pocketgull-waveform-qrs-1d
+- Modelo base: https://huggingface.co/google/gemma-2-2b-it
+- Marco Safety by Design (repositorio del autor): https://github.com/philgear/digital-duty-of-care-toolkit
+- Inspect AI (UK AI Safety Institute): https://inspect.ai-safety-institute.org.uk/
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

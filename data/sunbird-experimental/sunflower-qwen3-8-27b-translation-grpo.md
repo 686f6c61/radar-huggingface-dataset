@@ -2,115 +2,95 @@
 
 ## Resumen
 
-`Sunbird-experimental/sunflower-qwen3.8-27b-translation-grpo` es un adaptador de ajuste fino publicado en Hugging Face por el usuario u organizacion Sunbird-experimental. Se trata de un adaptador PEFT (LoRA) construido sobre el checkpoint `Sunbird-experimental/sunflower-qwen3.8-27b-sft`, es decir, la segunda etapa de un pipeline de alineacion: primero un ajuste supervisado (SFT) y despues un entrenamiento con GRPO (Group Relative Policy Optimization). El sufijo del nombre del repositorio (`translation`) sugiere que el objetivo declarado del ajuste es mejorar el rendimiento en tareas de traduccion automatica, aunque la model card no lo confirma en ningun apartado.
+Sunflower-qwen3.8-27b-translation-grpo es un adaptador LoRA de tipo PEFT publicado por el usuario Sunbird-experimental sobre el modelo base Sunbird-experimental/sunflower-qwen3.8-27b-sft. Por el nombre del identificador y las etiquetas de la model card, se trata de un ajuste fino orientado a traduccion, entrenado con GRPO (Group Relative Policy Optimization) sobre un modelo previamente sometido a SFT (supervised fine-tuning). Es decir, no es un modelo completo, sino un delta de pesos que debe aplicarse sobre el checkpoint SFT indicado como base_model.
 
-Por el nombre del checkpoint base, el modelo subyacente parece pertenecer al linaje Qwen3 con aproximadamente 27 000 millones de parametros, pero este dato no aparece en la informacion publicada y debe considerarse una inferencia, no un hecho verificado. El repositorio pesa 1,0 GB y contiene pesos en formato safetensors, junto con las dependencias declaradas de PEFT 0.20.0, TRL, Unsloth y Transformers.
+El repositorio ocupa 1,9 GB y contiene pesos en safetensors compatibles con la libreria PEFT 0.20.0, ademas de las etiquetas que apuntan a transformers, TRL y Unsloth como herramientas del pipeline de entrenamiento. La model card esta practicamente vacia: todos los campos de descripcion, datos de entrenamiento, evaluacion y limitaciones aparecen como "[More Information Needed]", por lo que los detalles tecnicos deben inferirse del identificador, de las etiquetas y del modelo base, no de documentacion explicita.
 
-La relevancia de esta ficha es limitada y conviene decirlo con claridad: el repositorio tiene 0 descargas y 0 "likes", la model card es la plantilla por defecto sin rellenar (todos los campos aparecen como `[More Information Needed]`), no se declara licencia ni idiomas, y no se publican datos de entrenamiento, hiperparametros ni evaluaciones. Es, por tanto, un artefacto experimental sin validacion publica.
+La relevancia de esta ficha es limitada pero concreta: sirve para quien quiera evaluar un adaptador de traduccion afinado con RL sobre una familia Qwen3 de 27B, y tambien como ejemplo de publicacion incompleta en Hugging Face. El numero de descargas (11) y de likes (0) indica una adopcion muy baja y escasa validacion por parte de la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible; se trata de un adaptador LoRA (PEFT) sobre un transformer del linaje Qwen3, segun el nombre del checkpoint base |
-| Parametros totales | no disponible; el nombre sugiere unos 27 000 millones en el modelo base, sin confirmar en la model card |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; al ser un adaptador, la cuantizacion se aplica al modelo base (4-bit, 8-bit, GGUF, etc.) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Tipo de modelo | adaptador de ajuste fino (no es un modelo completo) |
+| Arquitectura | LoRA (PEFT) sobre un transformer decoder-only de la familia Qwen3; arquitectura exacta del modelo base no disponible |
+| Parametros totales | No disponible para el adaptador; el modelo base se identifica como de 27B en el nombre del repositorio |
+| Parametros activos | No aplica (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponible (el nombre sugiere orientacion a traduccion, pero no se detallan pares de idiomas) |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (adaptador LoRA PEFT) |
+| Libreria | PEFT 0.20.0 |
 | Modelo base | Sunbird-experimental/sunflower-qwen3.8-27b-sft |
-| Metodo de entrenamiento | GRPO con LoRA, usando TRL y Unsloth |
-| Tamano del repositorio | 1,0 GB |
-| Libreria declarada | PEFT 0.20.0 |
-| Pipeline | text-generation (conversacional) |
-| Fecha de publicacion | 16 de septiembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Metodo de ajuste | GRPO sobre SFT (segun tags y nombre) |
+| Tamano del repositorio | 1,9 GB |
+| Descargas / likes | 11 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo completo, sino un adaptador de bajo rango (LoRA) que debe cargarse sobre el checkpoint SFT `sunflower-qwen3.8-27b-sft`. Las etiquetas del repositorio indican el uso de PEFT, TRL y Unsloth, una combinacion habitual para ajuste eficiente en memoria: Unsloth optimiza los kernels de atencion y las proyecciones para reducir el consumo de VRAM, TRL aporta las implementaciones de GRPO y de las utilidades de alineacion, y PEFT gestiona la inyeccion y el guardado del adaptador. El hecho de que el adaptador ocupe 1,0 GB apunta a un rango relativamente alto o a un conjunto amplio de modulos objetivo, aunque no se especifica ni el valor de `r` ni el `lora_alpha` ni los modulos afectados.
+El artefacto publicado es un adaptador LoRA, no un modelo completo. La arquitectura subyacente corresponde al checkpoint SFT sunflower-qwen3.8-27b-sft, que por nomenclatura se asocia a la familia Qwen3 con aproximadamente 27.000 millones de parametros. No se dispone de informacion sobre el rango del LoRA, los modulos objetivo, el numero de tokens de entrenamiento ni la composicion del dataset.
 
-La segunda etapa del pipeline emplea GRPO, un algoritmo de optimizacion de politica sin modelo critico que estima la ventaja relativa de varias completaciones generadas para el mismo prompt. En tareas de traduccion, GRPO suele combinarse con una funcion de recompensa automatica (por ejemplo, BLEU, chrF, COMET o un modelo de recompensa entrenado al efecto) o con preferencias humanas. No se especifica en la informacion disponible cual fue la funcion de recompensa, el volumen de datos, la composicion del corpus, la mezcla de pares de idiomas ni los hiperparametros de entrenamiento (tasa de aprendizaje, numero de pasos, precision, tamano de lote). Tampoco se documenta si hubo una fase previa de RLHF o DPO adicional.
+El entrenamiento combina dos fases segun las etiquetas del repositorio: primero un SFT que produce el modelo base, y despues un ajuste con GRPO, un algoritmo de optimizacion por politica con recompensas relativas dentro de grupos de respuestas, habitual en tareas donde existe una metrica verificable (en este caso, presumiblemente calidad de traduccion). Las herramientas declaradas son transformers, TRL y Unsloth. No hay informacion sobre hiperparametros, funcion de recompensa, datos de preferencia ni proceso de evaluacion.
 
 ## Capacidades
 
-No hay ninguna capacidad documentada por el autor. La model card no incluye secciones de uso, ejemplos de prompt ni resultados. A partir exclusivamente del nombre y de las etiquetas del repositorio, lo unico que puede inferirse, y siempre con caracter hipotetico, es lo siguiente:
-
-- Generacion de texto conversacional, heredada del checkpoint base y del pipeline declarado (`text-generation`, `conversational`).
-- Traduccion automatica: el sufijo `translation` del nombre del repositorio indica que el ajuste con GRPO se oriento a esta tarea, pero no se especifican los pares de idiomas ni la direccion de traduccion.
-- Ajuste sobre instrucciones: el checkpoint previo esta etiquetado como `sft`, de modo que cabe esperar un modelo ya alineado con formato de instrucciones.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declara ninguna lista de idiomas.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
-
-Cualquier afirmacion mas concreta sobre capacidades exigiria ejecutar el modelo, cosa que no puede hacerse a partir de la informacion publicada.
+- Generacion de texto conversacional, heredada del modelo base Qwen3 y del pipeline text-generation declarado.
+- Traduccion: el identificador del repositorio indica un ajuste especifico para tareas de traduccion, aunque no se detallan direcciones ni pares de idiomas.
+- Ajuste por recompensa: el uso de GRPO sugiere optimizacion hacia criterios de calidad medibles, probablemente adecuacion y fluidez de la traduccion.
+- Capacidades del modelo base (razonamiento, codigo, matematicas, tool calling) no verificadas en este adaptador; dependen del checkpoint SFT subyacente y no estan documentadas.
+- Soporte multilingue: no disponible.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipotesis de aplicacion coherentes con el tipo de artefacto y con la tarea que sugiere su nombre. En todos los casos es imprescindible validar antes el comportamiento real del adaptador, dado que no existe ninguna evaluacion publicada.
-
-- Traduccion automatica de documentacion tecnica: el adaptador se cargaria sobre el checkpoint base y se desplegaria como servicio de traduccion de manuales, con glosarios terminologicos inyectados en el prompt de sistema. Requiere verificar previamente los pares de idiomas soportados, que no se declaran.
-- Localizacion de interfaces y cadenas de producto: integrado en un pipeline de CI/CD que recibe ficheros de recursos y devuelve las cadenas traducidas, con revision humana posterior para las cadenas visibles al usuario.
-- Pre-traduccion asistida por corrector humano (postedicion): el modelo genera un borrador y un traductor profesional lo edita, reduciendo el tiempo por palabra frente a traducir desde cero.
-- Normalizacion y traduccion de corpus multilingues para entrenamiento: uso como anotador auxiliar para trasladar conjuntos de datos a un idioma comun antes de reutilizarlos en otros entrenamientos.
-- Traduccion de conversaciones de soporte tecnico: en un sistema de atencion al cliente, el adaptador podria mediar entre el usuario y el agente cuando hablan idiomas distintos, siempre que el contexto de la conversacion quepa en la ventana del modelo base (longitud no publicada).
-- Investigacion sobre RL para traduccion: el repositorio es util como referencia metodologica para reproducir un pipeline SFT mas GRPO con TRL y Unsloth sobre un modelo de ~27B, comparando la politica ajustada con el checkpoint SFT del que parte.
-- Generacion aumentada con recuperacion en contextos multilingues: el adaptador podria traducir los fragmentos recuperados de un indice documental antes de pasarselos a un modelo generador en el idioma del usuario.
+- Traduccion automatica especializada: aplicar el adaptador sobre el checkpoint SFT para generar traducciones en el dominio para el que fue entrenado, siempre que se conozca el par de idiomas objetivo, dato que la model card no especifica.
+- Evaluacion comparativa de tecnicas de RL: usar este adaptador como referencia para medir el efecto de GRPO frente al modelo SFT sin ajuste, manteniendo constante el resto del pipeline.
+- Investigacion en alineacion de modelos de traduccion: analizar como una recompensa basada en metricas de traduccion modifica el comportamiento del modelo base mediante un delta LoRA de bajo coste (1,9 GB).
+- Prototipado de pipelines de traduccion en entornos con recursos limitados: al ser un adaptador, permite cargar el modelo base cuantizado y aplicar el delta sin duplicar los pesos completos.
+- Experimentacion academica con PEFT y TRL: el repositorio sirve como ejemplo reproducible de un flujo SFT + GRPO con Unsloth y PEFT 0.20.0.
+- Fine-tuning posterior sobre el adaptador: al ser un LoRA, se puede componer o continuar el entrenamiento con datos propios de un dominio concreto, siempre que la licencia del modelo base lo permita.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-No hay cifras de MMLU, HumanEval, GSM8K, BLEU, chrF, COMET ni de ningun otro conjunto de evaluacion en la model card, en los metadatos del repositorio ni en los resultados de busqueda consultados. Tampoco se documenta ningun tipo de evaluacion cualitativa, comparacion con el checkpoint SFT previo ni analisis de regresion sobre capacidades generales.
-
 ## Requisitos de hardware
 
-Ninguna de las cifras de esta seccion esta publicada por el autor; son estimaciones de ingenieria derivadas del tamano del modelo base que sugiere el nombre (unos 27 000 millones de parametros) y deben tratarse como orientativas.
-
-- VRAM para inferencia en fp16/bf16: del orden de 54-60 GB solo para los pesos, mas la memoria de activaciones y cache KV, que crece con la longitud de contexto.
-- VRAM con cuantizacion de 8 bits: aproximadamente 27-32 GB.
-- VRAM con cuantizacion de 4 bits: aproximadamente 15-18 GB, mas cache KV.
-- GPU recomendadas: A100 80 GB o H100 80 GB para fp16 sin cuantizar; A100 40 GB, L40S 48 GB o RTX 6000 Ada 48 GB con cuantizacion de 8 bits; RTX 4090 24 GB o L4 24 GB unicamente con cuantizacion de 4 bits y contextos moderados.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 3090, 4090) solo con cuantizacion de 4 bits; en configuraciones de 16 GB el margen es muy ajustado y dependera del contexto y del backend.
-- Opciones de despliegue: el adaptador es un LoRA, por lo que requiere cargar primero el checkpoint base con Transformers + PEFT; para servir en produccion son viables vLLM (con soporte de adaptadores LoRA), TGI o SGLang. El paso a llama.cpp/Ollama exigiria fusionar el adaptador con el modelo base y convertir el resultado a GGUF, procedimiento no documentado por el autor.
-- Latencia y throughput: no disponibles. No se publica ninguna medicion de tokens por segundo, tiempo hasta el primer token ni tamano de lote soportado.
+- VRAM para el adaptador: 1,9 GB en disco; en memoria, el delta LoRA es una fraccion pequena del modelo, pero requiere cargar el modelo base completo.
+- Modelo base de 27B: en bf16 necesita aproximadamente 54 GB de VRAM; en cuantizacion de 8 bits, unos 27 GB; en 4 bits, alrededor de 14-16 GB.
+- GPU recomendadas: A100 80 GB o H100 para bf16 sin cuantizar; A100 40 GB, L40S o RTX 6000 Ada para 8 bits; RTX 4090 (24 GB) para cuantizacion de 4 bits con contexto moderado.
+- GPU de consumo: cabe en RTX 4090 y RTX 3090 con cuantizacion de 4 bits; en GPUs de 12-16 GB solo con cuantizaciones agresivas y contextos reducidos.
+- Despliegue: vLLM o TGI con soporte de adaptadores LoRA; llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No existe informacion verificable para comparar el rendimiento de este adaptador con alternativas. La tabla siguiente recoge unicamente lo que puede afirmarse de forma estructural; el resto de celdas queda como no disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Rendimiento | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sunflower-qwen3.8-27b-translation-grpo (este) | no disponible (~27B segun el nombre) | no disponible | no disponible | no publicado | adaptador LoRA en Hugging Face, 0 descargas |
-| sunflower-qwen3.8-27b-sft (checkpoint base) | no disponible (~27B segun el nombre) | no disponible | no disponible | no publicado | checkpoint base referenciado, sin datos publicos confirmados |
-| Alternativas de traduccion de la misma escala (por ejemplo, Qwen3-32B, Gemma-3-27B, Tower-Plus) | no aplica a esta comparacion | no aplica | no aplica | no disponible para comparar | no disponible |
+| sunflower-qwen3.8-27b-translation-grpo | Adaptador sobre base de 27B | No disponible | LoRA + GRPO | No disponible | Hugging Face, 11 descargas |
+| Modelo base sunflower-qwen3.8-27b-sft | ~27B | No disponible | Modelo completo SFT | No disponible | Hugging Face |
+| Familia Qwen3 (modelos oficiales) | 0,6B a 235B | Variable segun variante | Modelo completo | Apache 2.0 en la mayoria de variantes | Hugging Face, ampliamente adoptado |
 
-Dado que el modelo evaluado no publica ni un solo resultado, cualquier comparacion numerica con terceros seria una invencion y no se incluye.
+No se dispone de datos de rendimiento del adaptador ni de modelos comparables de traduccion afinados con GRPO en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: el autor no ha rellenado ningun campo de la plantilla, por lo que no hay informacion sobre uso previsto, uso fuera de alcance, datos de entrenamiento ni evaluacion.
-- Licencia no declarada: al no especificarse licencia, no puede asumirse ningun derecho de uso comercial. Ademas, el regimen juridico del adaptador dependera tambien de la licencia del checkpoint base, que no consta en la informacion disponible.
-- Idiomas no declarados: se desconoce que pares de idiomas cubre el ajuste con GRPO y en que direccion. Un uso en produccion con un par no entrenado puede degradar la calidad respecto al propio modelo base.
-- Riesgo de alucinacion: en traduccion, el modo de fallo tipico es la generacion de contenido fluentе pero no fiel al original (omisiones, adiciones, traduccion de nombres propios o de terminologia tecnica de forma inconsistente). No hay evaluacion que cuantifique este riesgo.
-- Riesgo de sobreoptimizacion de la recompensa: GRPO optimiza una funcion de recompensa que no se documenta. Si la recompensa se baso en una metrica automatica tipo BLEU o chrF, es esperable un sesgo hacia traducciones literalmente solapadas con la referencia y un deterioro de la naturalidad o de la adecuacion cultural. Si se uso un modelo de recompensa, heredara sus sesgos.
-- Posible perdida de capacidades generales: el ajuste con LoRA y RL puede degradar capacidades ajenas a la traduccion presentes en el checkpoint SFT (razonamiento, codigo, seguimiento de instrucciones). No se aporta ninguna medicion de regresion.
-- Sesgos: al no documentarse la composicion del corpus, se desconocen los sesgos de genero, dialecto, registro o representacion cultural que pueda arrastrar.
-- Adopcion nula: 0 descargas y 0 "likes" en el momento de redactar esta ficha, lo que implica ausencia de validacion por parte de terceros.
-- Madurez: la fecha de creacion y de ultima actualizacion (16 de septiembre de 2026) distan seis segundos entre si, un patron tipico de subida automatica de un artefacto experimental sin mantenimiento posterior.
-- Integracion: al ser un adaptador, no puede desplegarse de forma autonoma; requiere el checkpoint base, que debe estar disponible y ser compatible con la version de PEFT empleada (0.20.0).
+- Model card vacia: no hay informacion sobre datos de entrenamiento, evaluacion, sesgos ni uso previsto, lo que impide una validacion rigurosa.
+- Licencia no disponible: no se puede confirmar el uso comercial del adaptador ni del modelo base; conviene verificar la licencia del checkpoint SFT antes de cualquier despliegue.
+- Riesgo de alucinacion y de traducciones infieles: sin benchmarks publicados ni evaluacion humana documentada, no hay evidencia de calidad.
+- Dependencia del modelo base: el adaptador no funciona de forma autonoma; requiere cargar sunflower-qwen3.8-27b-sft con la version de PEFT indicada (0.20.0).
+- Idiomas no especificados: se desconoce que pares de idiomas cubre el ajuste y en que direccion.
+- Adopcion minima: 11 descargas y 0 likes indican ausencia de validacion por la comunidad.
+- Fecha de creacion futura en los metadatos (2026): conviene tratar las marcas temporales del repositorio con cautela.
+- Sin informacion sobre sesgos: no se puede evaluar el comportamiento en dominios sensibles ni en variedades dialectales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sunbird-experimental/sunflower-qwen3.8-27b-translation-grpo
-- Checkpoint base (SFT): https://huggingface.co/Sunbird-experimental/sunflower-qwen3.8-27b-sft
-- Perfil del autor en Hugging Face: https://huggingface.co/Sunbird-experimental
-- PEFT (libreria de adaptadores): https://github.com/huggingface/peft
-- TRL (entrenamiento con GRPO): https://github.com/huggingface/trl
-- Unsloth: https://github.com/unslothai/unsloth
-- Referencia citada en la model card (calculadora de impacto ambiental, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
+- Modelo base SFT: https://huggingface.co/Sunbird-experimental/sunflower-qwen3.8-27b-sft
+- Paper de GRPO (DeepSeekMath): https://arxiv.org/abs/2402.03300
+- Paper de LoRA: https://arxiv.org/abs/2106.09685
+- Documentacion de PEFT: https://huggingface.co/docs/peft
+- Documentacion de TRL: https://huggingface.co/docs/trl
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Calculadora de impacto de carbono (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

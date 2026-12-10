@@ -26,9 +26,9 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 2116,
-  "downloads_30d": 5282855,
-  "trending_score": 970.9,
+  "likes": 2226,
+  "downloads_30d": 6120465,
+  "trending_score": 976.4999999999999,
   "parameters": 26817024,
   "parameters_human": "26.8M",
   "storage_bytes": 972786164429,
@@ -48,5 +48,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF · Hugging Face",
+      "url": "http://go/v1/AaQKVFXJgrpzaxpO4AHkYMufMUY__Y45qJPZbWGngHH7fxkWtujLZd_JckwbI2kgShNDDpyoNZWMpfPJgpxfK1yDHnzDa59E5_r3zJBKjnUlN6JYEwQpR8X3ZZxetGe9Yv1KjYkDTgkkwkOAlQl3HMzBotGEg-GU6tHhEqlFn6Owfx27_iVj2Yz_QS8p9cEqi_7_atdL-pcbKrpwDUT_Ucl9895rYhJC3TMuOtTEiLE8AA",
+      "snippet": "Image-Text-to-Text model with 26.8M parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Qwen4 35B A3B Uncensored - a AtomicChat Collection",
+      "url": "http://go/v1/AaQKVFXJgrpzaxpO4AHkYMufMUY__Y45qJPZbWGngbkMbXLvtpWgldh21qLu9OfXcRKeQgqPQRNKcrAFhFcVvMnl4IVvhd92RGJWqDGIv_ua2ZHhtSqweUJFINCVQdUDmP7SkqNcDu4yRnlS1pxJ1sarKzGjGiiklERWuldmKBUt6bxJ1DF__7Hr3hVaBKR4Ym6Y1DiPKf-MrTLH2P5jyy2LAow-egcGoZQB-bQtQ_X3mptjHFQ4Uw0",
+      "snippet": "Baked Qwen4-35B-A3B Uncensored GGUFs for llama.cpp, from IQ2 to Q8, with a standalone LoRA and measured refusal rates and quantization…"
+    },
+    {
+      "title": "How to Run Qwen 4 35B Uncensored Locally: GGUF, Hardware and ...",
+      "url": "http://go/v1/AaQKVFXJgrpzaxpO4AHkYMufMUY__Y45qJPZbWGnggXYn8AeObUqbGPvzCDNA1ccts48sSXICadBWea3_XTROgI5umMFFoL5QaAT8PZHj5F0ibeGcT4-UnejyzjpWmWSm0pJNABY2iiHLfOgW94FcueF1jHRnO78rpWUWWIJzo_KfP4D4bWHxjaAwqbvLSj_1QiyIihFbC8aX4FLj6ReKLjJSPq2lyukE2ILybJFQ2N_iNcCiCJZlQzQCQ",
+      "snippet": "The uncensored GGUF files, the LoRA adapter and the vision projectors are in our AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF repository on…"
+    },
+    {
+      "title": "AtomicChat Is Building an Uncensored Qwen4-35B-A3B for Local AI ...",
+      "url": "http://go/v1/AaQKVFXJgrpzaxpO4AHkYMufMUY__Y45qJPZbWGng3wD5RABZm8eO7ghAbniN04HdPCQMsYD6pGGEqhtBSXaMZ2tUw6-s6AivPp5BYlsJ4IdEEnfTi5iIw_RQy3HBNaOZ4uh_J-fwp4JZWKJcc0LUvuYOKyNZHH3ih6CXOrpsSxTiTmvLBaTvVDjC5dI3eOgSuM-tYJgaW4v4KZyWbt6WPGA9gmDg17QbZ510-5EmZ_oveHPf81cq5LQ4ZzZEl4CtaHN5T7zzr8Fb6ModIEMDEhpfRioiwY",
+      "snippet": "Takeaways: AtomicChat is preparing uncensored GGUF quants of Qwen4-35B-A3B using projected refusal-direction abliteration."
+    }
+  ]
 }

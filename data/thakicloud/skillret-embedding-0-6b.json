@@ -5,7 +5,7 @@
   "author": "ThakiCloud",
   "url": "https://huggingface.co/ThakiCloud/SKILLRET-Embedding-0.6B",
   "created_at": "2026-05-06T03:52:03.000Z",
-  "updated_at": "2026-09-25T15:16:16.000Z",
+  "updated_at": "2026-12-10T04:12:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -29,6 +29,7 @@
     "base_model:Qwen/Qwen3-Embedding-0.6B",
     "base_model:finetune:Qwen/Qwen3-Embedding-0.6B",
     "license:apache-2.0",
+    "model-index",
     "text-embeddings-inference",
     "endpoints_compatible",
     "region:us"
@@ -53,6 +54,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Agent skill retrieval",
+      "dataset": "SkillRet test split (4,392 queries, 6,006 skills)",
+      "metric": null,
+      "value": 0.8112
+    },
+    {
+      "task": "Agent skill retrieval",
+      "dataset": "SkillRet test split (4,392 queries, 6,006 skills)",
+      "metric": null,
+      "value": 0.8774
+    },
+    {
+      "task": "Agent skill retrieval",
+      "dataset": "SkillRet test split (4,392 queries, 6,006 skills)",
+      "metric": null,
+      "value": 0.7538
+    }
+  ],
   "sources": []
 }

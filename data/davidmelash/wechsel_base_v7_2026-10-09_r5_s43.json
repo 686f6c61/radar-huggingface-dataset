@@ -64,32 +64,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "GitHub - CPJKU/wechsel: Code for WECHSEL: Effective initialization of ...",
-      "url": "https://github.com/CPJKU/wechsel",
-      "snippet": "Code for WECHSEL: Effective initialization of subword embeddings for cross-lingual transfer of monolingual language models. - CPJKU/wechsel"
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (relaxed, IoU >= 0.5)",
+      "value": 0.956
     },
     {
-      "title": "wechsel · PyPI",
-      "url": "https://pypi.org/project/wechsel/",
-      "snippet": "Code for WECHSEL: Effective initialization of subword embeddings for cross-lingual transfer of monolingual language models."
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro precision (relaxed)",
+      "value": 0.9751
     },
     {
-      "title": "wechsel/MODEL_README.md at main · CPJKU/wechsel · GitHub",
-      "url": "https://github.com/CPJKU/wechsel/blob/main/MODEL_README.md",
-      "snippet": "Code for WECHSEL: Effective initialization of subword embeddings for cross-lingual transfer of monolingual language models. - wechsel/MODEL_README.md at main · CPJKU/wechsel"
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro recall (relaxed)",
+      "value": 0.939
     },
     {
-      "title": "[2112.06598] WECHSEL: Effective initialization of subword embeddings ...",
-      "url": "https://ar5iv.labs.arxiv.org/html/2112.06598",
-      "snippet": "To address this issue, we introduce WECHSEL, 111Word Embeddings Can Help initialize Subword Embeddings in a new Language. a novel method to transfer monolingual language models to a new language. WECHSEL uses multilingual static word embeddings between the source language and the target language to initialize model parameters. WECHSEL first copies all inner (non-embedding) parameters of the ..."
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (strict, exact boundaries)",
+      "value": 0.9018
     },
     {
-      "title": "WECHSEL: Effective initialization of subword embeddings for cross ...",
-      "url": "https://openreview.net/pdf?id=V9kbHITRY_4",
-      "snippet": "WECHSEL uses multi- lingual static word embeddings between the source language and the target language to initialize model parameters. WECHSEL first copies all inner (non- embedding) parameters of the English model, and exchanges the tokenizer with a tokenizer for the tar- 1Word Embeddings Can Help initialize Subword Embed-dings in a new ..."
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ОСОБА (relaxed)",
+      "value": 0.9975
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 АДРЕСА (relaxed)",
+      "value": 0.9676
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 НОМЕР (relaxed)",
+      "value": 0.9798
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ІНФОРМАЦІЯ (relaxed)",
+      "value": 0.879
     }
-  ]
+  ],
+  "sources": []
 }

@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Сборка компьютера (ПК) на заказ с гарантией в Технодоме",
-      "url": "https://www.technodom.kz/cms/tgaming",
-      "snippet": "Тщательная проверка комплектующих на всех этапах сборки путём комплексного тестирования на соответствие заявленным …"
-    },
-    {
-      "title": "Youri2/T-pro-it-1.0-int4-W4A16 · Hugging Face",
-      "url": "https://huggingface.co/Youri2/T-pro-it-1.0-int4-W4A16",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Конфигуратор компьютера с проверкой совместимости - собрать …",
-      "url": "https://hyperpc.kz/configurator",
-      "snippet": "Конфигуратор ПК с проверкой совместимости. Собрать свою конфигурацию компьютера для игр под заказ в Алматы и …"
-    },
-    {
-      "title": "Youri2 (Gontcharov) - Hugging Face",
-      "url": "https://huggingface.co/Youri2",
-      "snippet": "models1 Youri2/T-pro-it-1.0-int4-W4A16 Text Generation • 33B•Updated about 8 hours ago"
-    },
-    {
-      "title": "Сборка ПК на заказ в Казахстане| Игровые и бюджетные конфигурация на …",
-      "url": "https://techplaza.kz/Komplektujushhie/kompjuter-na-zakaz/",
-      "snippet": "По запросу мы предложим несколько вариантов сборки с разной конфигурацией и стоимостью, подробно объяснив отличия …"
-    }
-  ]
+  "sources": []
 }

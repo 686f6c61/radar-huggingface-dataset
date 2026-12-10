@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2-BF16",
+  "slug": "yasono-enpitsu-qwen4-35b-a3b-enpitsu-ja-v2-bf16",
+  "author": "yasono-enpitsu",
+  "url": "https://huggingface.co/yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-v2-BF16",
+  "created_at": "2026-12-10T07:13:05.000Z",
+  "updated_at": "2026-12-10T07:15:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "qwen4",
+    "japanese",
+    "uncensored",
+    "bf16",
+    "ja",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 113651782844,
+  "storage_human": "113.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B, nokeepai/Qwen4-35B-A3B-Unbound",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

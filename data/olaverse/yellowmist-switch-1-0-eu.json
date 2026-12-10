@@ -270,7 +270,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 15027209,
   "parameters_human": "15.0M",
@@ -291,5 +291,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "ChatGPT Jailbroken! Includes FREE GPT-4 - GitHub",
+      "url": "https://github.com/RobSen0487/chatgpt-jailbroken",
+      "snippet": "This repository allows users to ask ChatGPT any question possible. It even switches to GPT 4 for free! - RobSen0487/chatgpt …"
+    }
+  ]
 }

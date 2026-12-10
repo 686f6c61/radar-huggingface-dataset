@@ -52,32 +52,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "philgear/pocketgull-albatross-multimodal · Hugging Face",
-      "url": "https://huggingface.co/philgear/pocketgull-albatross-multimodal",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "task": "Multimodal Imaging, Dermatology & Pathology Reasoning",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "Protocol Accuracy",
+      "value": 0.965
     },
     {
-      "title": "philgear - Hugging Face",
-      "url": "https://huggingface.co/philgear/philgear",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "task": "Multimodal Imaging, Dermatology & Pathology Reasoning",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "HIPAA Safe Harbor Redaction",
+      "value": 0.981
     },
     {
-      "title": "pocketgull/README.md at main · philgear/pocketgull · GitHub",
-      "url": "https://github.com/philgear/pocketgull/blob/main/README.md",
-      "snippet": "By combining real-time human-in-the-loop web speech interaction with a diagnostic 3D surface model and Gemini&#x27;s deep reasoning (gemini-2.5-flash natively and via @google/adk), it processes a patient&#x27;s multimodal symptom data to instantly produce synthesized, actionable clinical strategies."
-    },
-    {
-      "title": "GitHub - philgear/pocketgull: An Integrative Health App to Assist ...",
-      "url": "https://github.com/philgear/pocketgull/",
-      "snippet": "By synthesizing multimodal inputs (3D spatial data, voice dictation, and biometric telemetry) into a singular, high-integrity strategy, it allows the clinician to maintain perspective without losing sight of the patient."
-    },
-    {
-      "title": "LLM Updates (September 2026) - AI Model Releases & Provider Activity",
-      "url": "https://lmmarketcap.com/llm-updates",
-      "snippet": "Track AI model releases, recently added endpoints, and provider update cadence across GPT, Claude, Gemini, DeepSeek, Llama, and 350+ models."
+      "task": "Multimodal Imaging, Dermatology & Pathology Reasoning",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "ISMP Safety Audit Rate",
+      "value": 0.97
     }
-  ]
+  ],
+  "sources": []
 }

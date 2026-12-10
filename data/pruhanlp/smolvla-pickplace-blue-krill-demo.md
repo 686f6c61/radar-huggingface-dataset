@@ -2,105 +2,85 @@
 
 ## Resumen
 
-SmolVLA pick-and-place blue krill demo es un checkpoint de robótica publicado por PruhaNLP en Hugging Face bajo el identificador `PruhaNLP/SmolVLA-pickplace-blue-krill-demo`. Se trata de un ajuste fino (SFT) del modelo base `lerobot/smolvla_base`, un modelo de visión-lenguaje-acción (VLA) compacto de 450.046.176 parámetros (~450 M) que convierte observaciones visuales e instrucciones en lenguaje natural en acciones de control para un brazo robótico.
+SmolVLA-pickplace-blue-krill-demo es un checkpoint de ajuste fino (SFT) del modelo base SmolVLA de LeRobot, desarrollado por el usuario PruhaNLP como demostración para el proyecto RoboSim at Home. Se trata de un modelo de visión-lenguaje-acción (VLA) orientado a robótica manipulativa: recibe observaciones visuales y una instrucción en lenguaje natural y emite comandos de acción de bajo nivel para un brazo robótico SO-ARM100 simulado en MuJoCo.
 
-El checkpoint resuelve una única tarea concreta: coger una botella de aceite de krill azul y depositarla dentro de una bandeja azul. Está entrenado sobre el conjunto de datos `PruhaNLP/pickplace-blue-krill-demo` y pensado como referencia base del proyecto RoboSim at Home, con el brazo SO-ARM100 simulado en MuJoCo. El ajuste fino se realizó en modo "expert-only", con el codificador visual congelado y 19160 pasos de entrenamiento, partiendo del checkpoint número 20 del run.
+El modelo resuelve una tarea muy concreta y acotada: coger un frasco de aceite de krill azul y colocarlo dentro de una bandeja azul. No es un modelo de propósito general, sino un artefacto de demostración de un pipeline de entrenamiento, útil como referencia para reproducir flujos de SFT sobre SmolVLA. Cuenta con aproximadamente 450 millones de parámetros y se distribuye en formato safetensors bajo licencia Apache 2.0.
 
-Su relevancia es acotada pero clara: sirve como ejemplo reproducible de entrenamiento de un VLA pequeño sobre hardware de bajo coste y simulación abierta, y como punto de partida para nuevos ajustes finos. No es un modelo de propósito general: no genera texto, no razona y no admite tool calling. El repositorio tiene 0 descargas y 0 "likes" en el momento de la consulta, y no se han publicado métricas de éxito de la tarea.
+Su relevancia actual es acotada: sirve como ejemplo reproducible de ajuste fino de un VLA pequeño sobre un robot de bajo coste (SO-ARM100), un patrón cada vez más común en investigación de robótica open source. No obstante, al ser un checkpoint de demostración con solo 12 descargas, debe tratarse como material educativo más que como componente listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-lenguaje-accion) derivada del modelo base `lerobot/smolvla_base`; no disponible el detalle de capas del checkpoint |
-| Parametros totales | 450.046.176 (~450 M), dato del repositorio safetensors |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (el modelo recibe observaciones visuales e instruccion en lenguaje natural) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; pesos distribuidos en safetensors (repo de 1,8 GB) |
-| Idiomas soportados | No disponible; la instruccion de la tarea de demostracion esta redactada en ingles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria `lerobot`) |
-| Modelo base | `lerobot/smolvla_base` (fine-tune) |
-| Tarea | Pick-and-place: coger la botella de aceite de krill azul y colocarla en la bandeja azul |
-| Plataforma objetivo | SO-ARM100 simulado en MuJoCo |
-| Tamano del repositorio | 1,8 GB |
-| Fecha de publicacion en Hugging Face | 2026-09-13 (creacion), 2026-09-13 (ultima actualizacion) |
+| Arquitectura | VLA (vision-language-action) basada en SmolVLA de LeRobot; encoder de visión congelado durante el ajuste fino |
+| Parametros totales | 450.046.176 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | no disponible (las instrucciones de tarea son en inglés en el dataset de entrenamiento) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint hereda la arquitectura del modelo base `lerobot/smolvla_base`, un VLA compacto de la familia SmolVLA integrado en el ecosistema LeRobot. Este tipo de modelos combina un backbone de visión-lenguaje con un modulo especializado en generar acciones motoras, de modo que la misma red procesa imagenes de camara e instrucciones textuales y produce comandos de control para el robot. La informacion proporcionada no detalla el numero de capas, la composicion exacta del backbone ni el mecanismo de decodificacion de acciones, por lo que esos extremos quedan como no disponibles.
+El modelo parte de `lerobot/smolvla_base`, un VLA compacto de la familia SmolVLA que combina un encoder visual, un componente de lenguaje y un cabezal de acciones que predice comandos motores. En este ajuste fino el encoder de visión se mantiene congelado ("expert-only"), de modo que solo se entrenan las partes responsables de mapear la representación multimodal a acciones del robot. El entrenamiento se realizó sobre el dataset `PruhaNLP/pickplace-blue-krill-demo`, con 19.160 pasos de optimización, y el resultado es el checkpoint número 20 de esa ejecución.
 
-Los detalles de entrenamiento si estan documentados parcialmente en la model card. El ajuste fino se hizo sobre el dataset `PruhaNLP/pickplace-blue-krill-demo` con regimen "expert-only" (solo demostraciones expertas, sin episodios suboptimos ni datos de recuperacion de errores), con el codificador visual congelado y 19160 pasos de optimizacion. El resultado es el checkpoint 20 del run. El entorno de entrenamiento y evaluacion es el brazo SO-ARM100 dentro del simulador MuJoCo. No se indica el numero de tokens o transiciones visto, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO, que en cualquier caso no son habituales en el ajuste de politicas de robotica de este tipo.
+El entorno de entrenamiento es el simulador MuJoCo con un brazo SO-ARM100, lo que implica que las acciones están adaptadas a la cinemática y al espacio de observación de ese robot concreto en simulación. No se dispone de información sobre el volumen de datos, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas adicionales más allá del congelado del encoder visual. Tampoco se documentan detalles sobre la tokenización de instrucciones ni la resolución de las imágenes de entrada.
 
 ## Capacidades
 
-- Generacion de acciones de robot a partir de observaciones visuales e instruccion en lenguaje natural, limitada a la tarea de pick-and-place para la que fue ajustado.
-- Percepcion visual de la escena: deteccion implicita de la botella azul y de la bandeja azul como objetos relevantes de la tarea.
-- Condicionamiento por lenguaje: el modelo acepta una descripcion textual de la tarea ("pick up the blue krill oil bottle and place it inside the blue tray").
-- Control de un brazo SO-ARM100 en simulacion MuJoCo.
-- Reutilizacion como inicializacion para nuevos ajustes finos sobre tareas similares con el mismo robot.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje conversacional.
-- No soporta agentes, razonamiento multi-paso explicito ni planificacion simbolica.
-- No dispone de capacidades multilingues documentadas.
-- No dispone de modo "thinking", vision generativa, audio ni generacion de texto.
+- Generación de acciones robóticas de manipulación (pick-and-place) a partir de observaciones visuales y una instrucción en lenguaje natural.
+- Ejecución de una tarea específica: coger el frasco de aceite de krill azul y depositarlo en la bandeja azul.
+- Control de un brazo SO-ARM100 en el simulador MuJoCo.
+- Ajuste fino sobre un VLA preentrenado, lo que permite reutilizar el pipeline de entrenamiento para otras tareas.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso explícito.
+- No se documentan capacidades multilingües ni modos especiales como thinking, visión general o audio.
 
 ## Casos de uso
 
-- Reproduccion del demo base de RoboSim at Home: el checkpoint permite replicar el experimento de referencia del proyecto, ejecutando la politica en MuJoCo con el SO-ARM100 para verificar que el pipeline de simulacion funciona de extremo a extremo.
-- Punto de partida para nuevos ajustes finos: al ser un fine-tune de `lerobot/smolvla_base` con aprendizajes sobre manipulación, puede servir como inicializacion para tareas de pick-and-place con objetos o bandejas distintas, reduciendo los pasos necesarios frente a partir del modelo base.
-- Validacion de pipelines de SFT en LeRobot: sirve como caso de prueba reproducible de un entrenamiento con codificador visual congelado y regimen expert-only, util para comprobar que versiones nuevas de la libreria producen artefactos equivalentes.
-- Generacion de episodios sinteticos en simulacion: la politica puede ejecutarse en MuJoCo para producir trayectorias de manipulacion que alimenten experimentos de imitation learning o de evaluacion de robustez.
-- Ablaciones tecnicas: comparar este checkpoint (encoder visual congelado) con variantes entrenadas con encoder descongelado permite medir el impacto de esa decision de diseno en la tasa de exito de la tarea.
-- Docencia y divulgacion en robotica: es un ejemplo de bajo coste computacional (menos de 2 GB de pesos) que se puede ejecutar en un portatil con GPU modesta, adecuado para cursos de aprendizaje por imitacion y VLA.
-- Pruebas exploratorias de transferencia sim-a-real: como punto de partida para evaluar hasta que punto una politica entrenada solo en MuJoCo con SO-ARM100 se comporta de forma aceptable en el robot fisico, asumiendo que no hay validacion publicada de esa transferencia.
-- Baseline interno para comparar VLA compactos: frente a politicas clasicas (ACT, diffusion policy) o VLA de mayor tamano, este checkpoint ofrece una referencia de ~450 M de parametros sobre una tarea fija y un entorno reproducible.
+- Reproducción de experimentos de VLA: sirve como punto de partida para verificar que un pipeline de SFT sobre SmolVLA funciona correctamente antes de escalar a tareas propias.
+- Docencia en robótica: permite a estudiantes inspeccionar un checkpoint entrenado y comparar el comportamiento en MuJoCo con el modelo base.
+- Prueba de entornos simulados: útil para validar la integración de SO-ARM100 en MuJoCo y el formato de observaciones/acciones de LeRobot.
+- Generación de datos sintéticos: puede ejecutarse en simulación para producir trayectorias de pick-and-place que alimenten otros entrenamientos.
+- Benchmark interno de SFT: al ser un checkpoint intermedio (20), permite estudiar la evolución del entrenamiento y detectar sobreajuste o colapso de política.
+- Demostración de bajo coste: ejemplo de cómo un VLA de ~450 M de parámetros puede abordar una tarea manipulativa concreta en hardware asequible simulado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasa de exito, numero de episodios de evaluacion, ni comparaciones con otras politicas. Tampoco se han encontrado datos de rendimiento en la busqueda web realizada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada con pesos en fp32: aproximadamente 1,8 GB, coherente con el tamano del repositorio (1,8 GB).
-- VRAM estimada en bf16/fp16: aproximadamente 0,9 GB (estimacion a partir del numero de parametros).
-- VRAM estimada en int8: aproximadamente 0,45 GB (estimacion; no se documentan cuantizaciones oficiales).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente para los pesos; se recomienda al menos una RTX 3060, RTX 4060 o superior para mantener frecuencias de control razonables. Modelos como A100 o H100 solo tendrian sentido para entrenamiento o para servir muchas instancias en paralelo.
-- Cabe en GPU de consumo: si, de forma holgada, en RTX 3060 12 GB, RTX 4060, RTX 4070, RTX 4090 y equivalentes; tambien en GPUs de 6-8 GB.
-- Inferencia en CPU: tecnicamente viable por el tamano del modelo, pero previsiblemente demasiado lenta para bucles de control en tiempo real.
-- Opciones de despliegue: la libreria `lerobot` es la via natural (carga de la politica SmolVLA y ejecucion sobre MuJoCo para simulacion). vLLM, llama.cpp, Ollama y TGI no aplican, ya que no es un modelo de lenguaje de texto.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: alrededor de 1-2 GB en precisión completa (fp32) para 450 M de parámetros; menos de 1 GB en fp16/bf16.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso una GPU integrada con suficiente memoria compartida puede ejecutar el modelo.
+- Cabe en GPU consumer: sí, con amplio margen.
+- Opciones de despliegue: librería `lerobot` (formato nativo), con posibilidad de exportación a otros runtimes; no se documenta soporte directo de vLLM, llama.cpp, Ollama ni TGI para este tipo de modelo VLA.
+- Latencia y throughput estimados: no disponibles; dependen del simulador MuJoCo y del bucle de control, no solo del modelo.
 
 ## Comparativa con modelos similares
 
-Los valores de otros modelos proceden de documentacion publica de sus respectivos proyectos y no de una evaluacion comparativa realizada aqui; no existen datos de rendimiento que permitan comparar tareas de forma directa con este checkpoint.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SmolVLA-pickplace-blue-krill-demo | 450 M | no disponible | Pick-and-place en SO-ARM100 (MuJoCo) | Apache 2.0 | Hugging Face |
+| lerobot/smolvla_base | no disponible | no disponible | VLA base para ajuste fino | no disponible | Hugging Face |
+| Otros VLA de robótica open source (p. ej. OpenVLA) | no disponible | no disponible | Manipulación general | no disponible | no disponible |
 
-| Modelo | Parametros | Entradas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SmolVLA pick-and-place blue krill demo | ~450 M | Imagenes + instruccion en lenguaje natural | apache-2.0 | Hugging Face (`PruhaNLP/SmolVLA-pickplace-blue-krill-demo`) |
-| SmolVLA base (`lerobot/smolvla_base`) | ~450 M | Imagenes + instruccion en lenguaje natural | no disponible en la informacion proporcionada | Hugging Face (`lerobot/smolvla_base`) |
-| OpenVLA | ~7 B | Imagen unica + instruccion en lenguaje natural | no disponible en la informacion proporcionada | Pesos abiertos en Hugging Face |
-| pi0 | ~3,3 B | Multiples vistas + instruccion en lenguaje natural | no disponible en la informacion proporcionada | Pesos abiertos publicados por sus autores |
-| GR00T N1 | ~2,2 B | Multiples vistas + instruccion en lenguaje natural | no disponible en la informacion proporcionada | Pesos abiertos publicados por NVIDIA |
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de demostracion: 0 descargas y 0 "likes" en el momento de la consulta, y sin resultados de evaluacion publicados. No debe tratarse como un modelo validado para produccion.
-- Especializacion extrema: solo esta ajustado para una tarea ("coger la botella de krill azul y colocarla en la bandeja azul"), un robot (SO-ARM100) y un entorno (MuJoCo).
-- Entrenamiento expert-only: al no incluir episodios suboptimos ni estados de recuperacion, es probable que el modelo no sepa reaccionar si la tarea falla a mitad de ejecucion.
-- Codificador visual congelado: reduce la adaptacion a cambios de camara, iluminacion, fondo o apariencia de los objetos respecto a lo visto en el dataset de entrenamiento.
-- Riesgo de sobreajuste al entorno simulado: no hay evidencia publicada de transferencia sim-a-real; el comportamiento en el robot fisico puede degradarse de forma notable.
-- Idiomas: no hay idiomas documentados. La instruccion de la tarea esta en ingles, por lo que el comportamiento con instrucciones en castellano es desconocido.
-- Riesgo de fallo silencioso: como politica de robotica, puede producir acciones plausibles pero incorrectas sin ninguna senal de incertidumbre ni capacidad de explicar el fallo.
-- Ausencia de capacidades generativas de texto: no sirve para chat, razonamiento, codigo, tool calling ni tareas de agentes, pese a compartir familia con modelos de visión-lenguaje.
-- Licencia: el repositorio declara apache-2.0, lo que en principio permite uso comercial, pero conviene verificar la licencia del modelo base `lerobot/smolvla_base` y las condiciones del dataset `PruhaNLP/pickplace-blue-krill-demo` antes de un uso comercial.
-- La fecha indicada por Hugging Face para la creacion y ultima actualizacion (2026-09-13) es posterior a la fecha de publicacion de muchos modelos de referencia; conviene verificar la procedencia y el estado real del repositorio.
-- La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo: solo paginas de inicio de sesion ajenas al proyecto.
+- Modelo de demostración: entrenado para una única tarea y un único robot simulado; no generaliza a otras tareas ni a hardware real sin reentrenamiento.
+- Entrenado en MuJoCo: el gap sim-to-real no está evaluado y probablemente sea significativo.
+- Sesgos conocidos: no documentados, pero el dataset de entrenamiento es una única tarea, lo que introduce un sesgo fuerte hacia esa configuración visual y de objetos.
+- Riesgo de alucinación: en un VLA se traduce en acciones erráticas o fuera de distribución cuando la escena difiere de la de entrenamiento.
+- Limitaciones de idioma: las instrucciones se entrenaron en inglés; no hay evidencia de soporte multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el dataset pueden tener condiciones adicionales que conviene verificar.
+- Caveat para producción: con 12 descargas y 0 likes, no hay validación comunitaria; no debe usarse como componente crítico sin evaluación propia.
+- Checkpoint intermedio (20): no se indica que sea el mejor checkpoint de la ejecución.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PruhaNLP/SmolVLA-pickplace-blue-krill-demo
 - Dataset de entrenamiento: https://huggingface.co/datasets/PruhaNLP/pickplace-blue-krill-demo
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Repositorio del proyecto RoboSim at Home: https://github.com/PruhaNLP/robosim-at-home
-
-Nota: la busqueda web no aporto enlaces adicionales relevantes (paper, blog o demo) sobre este checkpoint. El resto de enlaces queda como no disponible.
+- Proyecto RoboSim at Home: https://github.com/PruhaNLP/robosim-at-home

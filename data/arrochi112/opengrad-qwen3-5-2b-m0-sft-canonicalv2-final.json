@@ -50,31 +50,5 @@
   "renamed_to": "arjhinety/OpenGrad-Qwen3.5-2B-M0-SFT-CanonicalV2-Final",
   "renamed_at": "2026-11-11T04:33:13.190Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ASB Hamburg | ARBEITER-SAMARITER-BUND Hamburg",
-      "url": "https://www.asb-hamburg.de/",
-      "snippet": "Der Arbeiter-Samariter-Bund Hamburg bietet vielfältige Dienstleistungen rund um Kinder und Jugend, Senioren und Pflege, …"
-    },
-    {
-      "title": "ASB-Hausnotruf | ARBEITER-SAMARITER-BUND Hamburg",
-      "url": "https://www.asb-hamburg.de/unsere-angebote/senioren-pflege/asb-hausnotruf/",
-      "snippet": "Der Arbeiter-Samariter-Bund (ASB) bietet seit über 25 Jahren Hausnotrufsysteme in Hamburg an. Per Knopfdruck erreichen Sie …"
-    },
-    {
-      "title": "Hausnotruf | Arbeiter-Samariter Bund Hamburg - Karriereportal",
-      "url": "https://jobs.asb-hamburg.de/arbeitsbereiche/hausnotruf/",
-      "snippet": "Die Abteilung Hausnotruf ermöglicht älteren oder hilfsbedürftigen Menschen ein sicheres und selbstbestimmtes Leben in den eigenen …"
-    },
-    {
-      "title": "Offene Stellen | Arbeiter-Samariter Bund Hamburg - Karriereportal",
-      "url": "https://jobs.asb-hamburg.de/offene-stellen/",
-      "snippet": "Deine Zukunft beim ASB Hamburg Mach den nächsten Schritt mit uns – hier findest du unsere aktuellen Stellen"
-    },
-    {
-      "title": "Online Spenden | ARBEITER-SAMARITER-BUND Hamburg",
-      "url": "https://spenden.asb-hamburg.de/",
-      "snippet": "ONLINE SPENDEN Spenden Sie jetzt online, um die Projekte und Angebote des ASB Hamburg zu unterstützen. Sie können mit …"
-    }
-  ]
+  "sources": []
 }

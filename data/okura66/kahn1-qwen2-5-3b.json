@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OCHNIK | Odzież, bagaż i akcesoria najwyższej jakości",
-      "url": "https://ochnik.com/",
-      "snippet": "Sklep internetowy renomowanej polskiej marki OCHNIK z najwyższej jakości galanterią i odzieżą skórzaną. Sprawdź naszą ofertę i …"
-    },
-    {
-      "title": "Wyprzedaż damskiej odzieży i dodatków | OCHNIK",
-      "url": "https://ochnik.com/wyprzedaz/ona",
-      "snippet": "Wyprzedaż odzieży damskiej OCHNIK – na co zwrócić uwagę? Odzież damska OCHNIK to ubrania na każdą okazję. U nas …"
-    },
-    {
-      "title": "OCHNIK - formularz reklamacyjny",
-      "url": "https://folder.ochnik.com/pliki/OCHNIK_sklep_internetowy_FORMULARZ_REKLAMACYJNY.pdf",
-      "snippet": "Pamiętaj! Towary OCHNIK posiadają dwuletni okres rękojmi od daty ich odbioru. W celu usprawnienia procesu reklamacji …"
-    },
-    {
-      "title": "Modna odzież i dodatki dla kobiet | OCHNIK",
-      "url": "https://ochnik.com/ona",
-      "snippet": "Odzież damska od marki OCHNIK – kurtki, płaszcze, obuwie, koszule, bluzki, torebki oraz wiele innych produktów wysokiej jakości! …"
-    },
-    {
-      "title": "Atrakcyjne ceny na wybrane produkty | OCHNIK",
-      "url": "https://ochnik.com/wyprzedaz",
-      "snippet": "Najmodniejsza odzież i dodatki znanej marki OCHNIK w atrakcyjnych cenach. Sprawdź naszą ofertę wyprzedażową i uzupełnij swoja …"
-    }
-  ]
+  "sources": []
 }

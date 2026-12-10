@@ -2,101 +2,90 @@
 
 ## Resumen
 
-rskill-topreward_qwen3vl_4b-any-general-nf4 es un modelo de recompensa (reward model) para robótica empaquetado como rSkill de OpenRAL, construido sobre el método TOPReward (arXiv 2602.19313, *Token Probabilities as Hidden Zero-Shot Rewards for Robotics*) y sobre el backbone Qwen3-VL-4B-Instruct. No se trata de un modelo entrenado desde cero: es una cuantización NF4 (4 bits, bitsandbytes) del VLM Qwen3-VL-4B-Instruct, utilizada en modo zero-shot para estimar el progreso y el éxito de una trayectoria de manipulación robótica a partir de vídeo RGB y una instrucción de tarea.
+rskill-topreward_qwen3vl_4b-any-general-nf4 es un modelo de recompensa (reward model) para robótica empaquetado como rSkill dentro del ecosistema OpenRAL, construido sobre el VLM Qwen3-VL-4B-Instruct de Alibaba. Implementa el método TOPReward (arXiv 2602.19313), que utiliza las probabilidades de token de un VLM genérico como señal de recompensa zero-shot: dado un vídeo de rollout y una instrucción de tarea, calcula log P("True") como indicador de éxito y deriva una curva de progreso por fotograma en el rango [0, 1].
 
-El problema que resuelve es concreto: un modelo VLA (visión-lenguaje-acción) emite acciones pero no sabe decir si ha terminado o si está atascado. TOPReward cubre ese hueco preguntando a un VLM genérico cuán probable es que la instrucción sea verdadera dado el vídeo de rollout, y leyendo `log P("True")` como señal de recompensa. No requiere entrenar una cabeza de recompensa ni etiquetas por tarea, y es agnóstico al embodiment.
+El modelo resuelve un problema concreto en aprendizaje robótico: un VLA (vision-language-action) genera acciones pero no sabe si ha terminado la tarea o si está atascado. TOPReward cubre ese hueco sin necesidad de entrenar una cabeza de recompensa ni etiquetas por tarea, funcionando de forma agnóstica al embodiment. Se ejecuta en paralelo a la política VLA y su salida es únicamente consultiva: nunca acciona motores ni bloquea el control.
 
-El modelo se ejecuta en paralelo a la política VLA, es consultado bajo demanda por el "Reasoner" del runtime OpenRAL y su salida es únicamente advisory: nunca acciona motores ni bloquea el control. Su relevancia actual radica en que ofrece estimación de progreso zero-shot en hardware de consumo (3,13 GB de VRAM pico en una RTX 4070 Laptop de 8 GB), con licencia Apache-2.0 y con un tamaño de 4.437.815.808 parámetros en pesos safetensors.
+La variante publicada aquí es una cuantización NF4 (4 bits, bitsandbytes con doble cuantización y cómputo en bf16) del checkpoint original, con 4.437.815.808 parámetros totales y un repositorio de 2,9 GB. Está pensada para reducir los requisitos de VRAM del backbone Qwen3-VL-4B, que en bf16 necesita del orden de 9 GB y en NF4 baja el pico a unos 3,13 GB según la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal visión-lenguaje (Qwen3-VL, `Qwen3VLForConditionalGeneration`), cuantizado NF4 |
+| Arquitectura | Transformer multimodal (VLM) Qwen3-VL, envuelto por `lerobot.rewards.topreward.TOPRewardModel` |
 | Parametros totales | 4.437.815.808 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NF4 (4 bits, bitsandbytes, double-quant, cómputo en bf16) |
+| Tipos de cuantizacion | NF4 4 bits (bitsandbytes, doble cuantizacion, computo bf16); el checkpoint upstream se distribuye en bf16 |
 | Idiomas soportados | en |
-| Licencia | apache-2.0 (método upstream MIT; pesos Qwen3-VL-4B-Instruct Apache-2.0) |
+| Licencia | apache-2.0 (metodo upstream TOPReward: MIT; pesos Qwen3-VL-4B-Instruct: Apache-2.0) |
 | Formato de pesos | safetensors (checkpoint pre-cuantizado NF4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo envuelve `transformers`' `Qwen3VLForConditionalGeneration` mediante `lerobot.rewards.topreward.TOPRewardModel`. Construye un prompt de la forma `<video> The above video shows a robot manipulation trajectory that completes the following task: <instruction> Decide whether the above statement is True or not. The answer is: True`, aplica label-masking a todos los tokens salvo el final y devuelve `log P("True" | video, instruction)` como un escalar a nivel de clip.
+El modelo no entrena pesos nuevos: es un VLM Qwen3-VL-4B-Instruct congelado, usado zero-shot como extractor de señal de recompensa. TOPReward construye un prompt que incluye el vídeo del rollout y la instrucción de la tarea, enmascara las etiquetas de todos los tokens salvo el final y devuelve log P("True" | vídeo, instrucción) como escalar a nivel de clip. La curva de progreso por fotograma se obtiene mediante el barrido de prefijos de lerobot (`compute_rabc_weights`): se puntúan prefijos crecientes `frames[0:k]` en varias longitudes de ancla, se normalizan los log-probabilidades con min-max por episodio y se interpola a un valor por fotograma.
 
-No hay entrenamiento ni ajuste fino propio: el backbone es Qwen3-VL-4B-Instruct zero-shot, sin pesos afinados. La estimación de progreso por fotograma se obtiene mediante el barrido de prefijos nativo de lerobot (`lerobot.rewards.topreward.compute_rabc_weights`): se puntúan prefijos crecientes de la trayectoria `frames[0:k]` en una serie de longitudes ancla, se normalizan min-max los log-probabilidades crudos por episodio y se interpola de vuelta a un valor por fotograma, produciendo una curva de progreso en `[0, 1]`. Cada forward de prefijo se limita a 8 fotogramas (recortados uniformemente por la cola) para acotar la activación de vídeo de Qwen3-VL en GPUs de 8 GB. La cuantización NF4 se entrega como checkpoint pre-cuantizado en `weights_uri`, y el `TOPRewardModel` de lerobot lo carga directamente en 4 bits desde su `config.json`.
+La innovación técnica reside en usar las probabilidades de token de un VLM general como recompensa oculta, sin cabeza de recompensa entrenada ni etiquetas por tarea, lo que permite transferencia entre embodiments y tareas. La variante NF4 añade cuantización de 4 bits con doble cuantización y cómputo en bf16, cargable directamente por el `TOPRewardModel` de lerobot desde su `config.json`. Es compatible con transformers 5.x sin necesidad de fijar una versión anterior.
 
 ## Capacidades
 
-- Estimación de progreso de tarea por fotograma, normalizada en `[0, 1]`, a partir de vídeo RGB y una instrucción de tarea.
-- Detección de éxito/fracaso de tarea a nivel de clip mediante el escalar `log P("True")`.
-- Funcionamiento zero-shot: no requiere cabeza de recompensa entrenada ni etiquetas por tarea.
-- Agnóstico al embodiment (`embodiment: any`): transferible entre plataformas y tareas.
-- Monitorización en paralelo a una política VLA, consultado bajo demanda por el Reasoner.
-- Salida advisory-only: nunca acciona ni bloquea motores.
-- Entrada de vídeo con ventana RGB rodante `(T, 3, H, W)` en uint8/float y instrucción de tarea en texto (obligatoria).
-- Compatible con `transformers` 5.x sin fijar una versión inferior.
+- Estimación de progreso de tarea por fotograma, normalizada en [0, 1], a partir de vídeo RGB y una instrucción textual.
+- Detección de éxito de tarea a nivel de clip mediante log P("True").
+- Recompensa zero-shot: no requiere entrenamiento ni etiquetas específicas de tarea.
+- Funcionamiento agnóstico al embodiment (robots de mesa, cocina, interiores, manipulación).
+- Monitorización en paralelo a una política VLA, consultada bajo demanda por el Reasoner.
+- Salida exclusivamente consultiva: no acciona ni bloquea motores.
+- Soporte de entrada de ventana RGB rodante `(T, 3, H, W)` y salida `(T,)` float.
+- Idioma de trabajo: inglés (instrucciones de tarea en inglés).
 
 ## Casos de uso
 
-- Monitorización de progreso en manipulación de sobremesa: el modelo puntúa cada fotograma del rollout y produce una curva de progreso `[0, 1]` que el Reasoner usa para saber si la política avanza o se ha atascado, sin detector de éxito escrito a mano.
-- Detección de éxito en tareas de tipo "pick and place": a partir del escalar `log P("True")` a nivel de clip se decide si la instrucción se ha completado, útil para cerrar episodios o disparar replanificación.
-- Replanificación en el bucle de control: al ejecutarse en paralelo al VLA y no accionar motores, su señal alimenta la escalera de replanificación de OpenRAL cuando el progreso se estanca.
-- Evaluación de políticas en simulación (por ejemplo LIBERO): el modelo permite medir progreso y éxito sobre demos grabadas sin entrenar un reward específico por tarea.
-- Transferencia entre embodiments: al ser agnóstico al embodiment, sirve para monitorizar brazos y plataformas distintas con el mismo checkpoint, reduciendo el trabajo de integración.
-- Despliegue en hardware de consumo: con 3,13 GB de VRAM pico en una RTX 4070 Laptop de 8 GB, permite prototipar monitorización de recompensa en estaciones de trabajo sin GPU de datacenter.
-- Filtrado y curación de datos de robot learning: la señal de progreso por fotograma puede usarse para etiquetar o descartar trayectorias de baja calidad en pipelines de datos.
+- Detección de éxito en manipulación de mesa: el modelo puntúa el rollout de un VLA y permite al Reasoner decidir si la tarea (por ejemplo, "coge el zumo de naranja y ponlo en la cesta") está completada, sin detector de éxito escrito a mano.
+- Replanificación ante atasco: al recibir una curva de progreso plana, el sistema puede disparar la escalera de replanificación antes de agotar el tiempo de episodio.
+- Evaluación automática de políticas VLA: sirve como métrica de progreso por episodio en experimentos de investigación, sustituyendo anotaciones manuales de éxito.
+- Filtrado de datos de demostración: descarta trayectorias con progreso bajo o incoherente antes de incorporarlas a un dataset de entrenamiento.
+- Monitorización en tiempo real en robots de bajo presupuesto: con un pico de 3,13 GB en NF4 cabe en una GPU de portátil de 8 GB (RTX 4070 Laptop) y puede correr junto al VLA.
+- Entornos de cocina e interiores: la naturaleza agnóstica al embodiment permite reutilizar el mismo monitor de recompensa en distintas plataformas robóticas sin reentrenar.
+- Recompensa para aprendizaje por refuerzo o selección de rollouts: la señal de progreso puede alimentar pipelines de filtrado o ranking de trayectorias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento publicados son de validación en vivo sobre LIBERO `libero_object` episodio 0 (143 fotogramas, demo de éxito):
-
-| Metrica | Valor |
-|---|---|
-| Backbone | Qwen3-VL-4B-Instruct (NF4) |
-| VRAM pico | 3,13 GB |
-| Progreso, primer 20 % del episodio | 0,41 |
-| Progreso, último 20 % del episodio | no disponible (truncado en la información) |
-| Hardware de validación | RTX 4070 Laptop (8 GB) |
-| Latencia declarada | 3000 ms |
-| VRAM mínima declarada | 3,2 GB |
-
-Ejemplo de overlay en `libero_object` episodio 0 (tarea "pick up the orange juice and place it in the basket"): progreso 0,07 al inicio, 0,52 a mitad de alcance y 0,86 con el objeto colocado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una demostración cualitativa sobre el episodio 0 de LIBERO `libero_object` (tarea "pick up the orange juice and place it in the basket") con progreso 0,07 al inicio, 0,52 a mitad de alcance y 0,86 con el objeto colocado, y un pico de VRAM de 3,13 GB en una RTX 4070 Laptop de 8 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 3,2 GB mínimos declarados; 3,13 GB pico medidos en la validación en vivo.
-- GPU recomendadas: RTX 4070 Laptop (8 GB) validada; cualquier GPU consumer con al menos 4-8 GB de VRAM debería ser suficiente dado el pico medido.
-- Cabe en GPU consumer: sí, validado en una RTX 4070 Laptop de 8 GB.
-- Opciones de despliegue: runtime OpenRAL (`openral rskill install`) sobre PyTorch; requiere OpenRAL Pro para cargar pesos cuantizados (int4/NF4) según ADR-0123. La carga 4-bit se hace vía lerobot `TOPRewardModel` con bitsandbytes.
-- Latencia y throughput: latencia declarada de 3000 ms; el resto de métricas de throughput no disponibles.
+- VRAM estimada: unos 9 GB en bf16 (dato `min_vram_gb` de la model card); pico de 3,13 GB con la variante NF4 según la demostración en RTX 4070 Laptop.
+- GPU recomendadas: A100, H100 o RTX 4090 para bf16 con margen; RTX 4070 Laptop (8 GB) suficiente para la variante NF4.
+- Cabe en GPU de consumo: sí, la variante NF4 en GPUs de 8 GB o más; la versión bf16 requiere GPUs de gama alta o profesional.
+- Opciones de despliegue: runtime OpenRAL (PyTorch) con lerobot 0.6.0; el backbone es compatible con transformers 5.x. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia: 3.000 ms por consulta según el campo `latency_ms` de la model card.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rskill-topreward_qwen3vl_4b-any-general-nf4 | 4.437.815.808 | no disponible | Reward model zero-shot sobre Qwen3-VL-4B, NF4 | apache-2.0 | Hugging Face (OpenRAL) |
-| Qwen/Qwen3-VL-4B-Instruct | 4B (aprox.) | no disponible | VLM base sin cuantizar, uso general | apache-2.0 | Hugging Face |
-| TOPReward (método upstream, lerobot) | depende del backbone | no disponible | Reward zero-shot vía `log P("True")` | MIT (método) | Repositorio lerobot |
+| rskill-topreward_qwen3vl_4b-any-general-nf4 | 4.437.815.808 | no disponible | Recompensa zero-shot sobre VLM (NF4) | apache-2.0 | Hugging Face (OpenRAL) |
+| Qwen/Qwen3-VL-4B-Instruct | ~4B | no disponible | VLM general instruct | apache-2.0 | Hugging Face |
+| TOPReward original (lerobot) | depende del backbone | no disponible | Recompensa zero-shot (método) | MIT (método) | Repositorio lerobot |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento numérico con alternativas; la comparación se limita a enfoque, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Escala no calibrada: el progreso se normaliza min-max por episodio, por lo que no constituye un umbral de éxito calibrado entre episodios o tareas.
-- Requiere OpenRAL Pro para cargar los pesos NF4; el OpenRAL open source solo carga fp32, fp16 y bf16 según ADR-0123.
-- Solo idioma inglés (`en`) declarado; no hay soporte multilingüe documentado.
-- Naturaleza advisory-only: no debe usarse para accionar ni bloquear motores directamente.
-- Riesgo de alucinación inherente al VLM subyacente Qwen3-VL-4B, que puede producir señales de progreso poco fiables en escenarios fuera de distribución.
-- Ventana de vídeo limitada a 8 fotogramas por forward de prefijo, lo que puede perder detalle en trayectorias largas o de dinámica rápida.
-- Sesgos conocidos del backbone Qwen3-VL-4B no documentados en la información disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el método upstream es MIT y los pesos base son Apache-2.0; conviene verificar la cadena de licencias antes de producción.
-- Uso previsto en robótica de manipulación (sobremesa, cocina, interior); no validado para otros dominios.
+- Escala no calibrada: el progreso se normaliza con min-max por episodio, por lo que no constituye un umbral de éxito calibrado entre tareas.
+- Modelo zero-shot sin ajuste fino: puede fallar en tareas o dominios visuales muy alejados de los datos de preentrenamiento de Qwen3-VL.
+- Solo inglés: las instrucciones de tarea deben formularse en inglés.
+- Riesgo de alucinación del VLM subyacente: la señal log P("True") puede ser poco fiable en escenarios ambiguos u oclusiones.
+- La variante NF4 requiere OpenRAL Pro: el runtime open source solo carga fp32, fp16 y bf16; los formatos cuantizados (int8, fp8, int4/NF4, nvfp4) necesitan la licencia Pro (ADR-0123).
+- Salida consultiva: no debe usarse como única barrera de seguridad ni para accionar motores directamente.
+- Latencia de 3 s por consulta: limita su uso a monitorización bajo demanda, no a control en bucle cerrado de alta frecuencia.
+- Licencia Apache-2.0 en el empaquetado, pero conviene verificar las condiciones del método upstream (MIT) y de los pesos base de Qwen.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-topreward_qwen3vl_4b-any-general-nf4
-- Repositorio del rSkill en GitHub: https://github.com/OpenRAL/openral/tree/master/rskills/topreward-qwen3vl-4b-nf4/
-- Paper TOPReward (arXiv 2602.19313): https://arxiv.org/abs/2602.19313
-- Modelo base Qwen3-VL-4B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Hugging Face: https://huggingface.co/OpenRAL/rskill-topreward_qwen3vl_4b-any-general-nf4
+- Paper TOPReward: https://arxiv.org/abs/2602.19313
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Repositorio lerobot (implementación `TOPRewardModel`): no disponible en la información proporcionada
+- Demostración en vídeo: `media/progress.mp4` dentro del repositorio del modelo

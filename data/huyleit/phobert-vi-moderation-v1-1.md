@@ -2,98 +2,97 @@
 
 ## Resumen
 
-El modelo `huyleit/phobert-vi-moderation-v1.1` es un clasificador de texto en vietnamita desarrollado por huyleit (Le Van Huy) sobre la arquitectura PhoBERT-base-v2, un modelo preentrenado monolingüe basado en RoBERTa. Está diseñado para la moderación de contenido contextual en redes sociales vietnamitas, con un enfoque adicional en la detección de crisis emocionales y riesgo de autolesión. El modelo resuelve el problema de clasificar publicaciones en cuatro categorías: contenido limpio (CLEAN), desahogo con groserías (PROFANITY_VENTING), discurso de odio (HATE_SPEECH) y crisis emocional (EMOTIONAL_CRISIS), permitiendo a las plataformas aplicar acciones automáticas como bloquear, ocultar o mostrar recursos de apoyo psicológico.
+PhoBERT Contextual Content Moderation v1.1 es un modelo de clasificación de texto en vietnamita desarrollado por el usuario huyleit, afinado a partir de `vinai/phobert-base-v2`. Su propósito es la moderación contextual de contenido en redes sociales, con una taxonomía de cuatro clases que distingue entre conversación segura, desahogo con lenguaje soez no dirigido, discurso de odio y crisis de autolesión o ideación suicida. Frente a la moderación basada en palabras clave, el modelo intenta separar el desahogo personal inofensivo de la hostilidad dirigida y detectar señales de riesgo psicológico agudo.
 
-Con 135.001.348 parámetros, es un modelo compacto y eficiente para inferencia en entornos de producción. Su relevancia actual radica en la creciente necesidad de moderar contenido dañino en redes sociales y, al mismo tiempo, identificar señales de malestar mental para ofrecer ayuda temprana. El modelo fue fine-tuning con un dataset combinado de ViHSD y un conjunto de datos de autolesión en inglés, y reporta un F1 macro de 78.16% y una precisión de 81.36% en un conjunto de test independiente.
+El modelo emplea una arquitectura RoBERTa adaptada al vietnamita (PhoBERT), con 135.001.348 parámetros totales y pesos en safetensors de aproximadamente 515 MB. Se distribuye también en formato ONNX, tanto en FP32 como en INT8 dinámico (unos 130 MB), lo que permite servir el modelo en CPU con bajo coste de memoria. La licencia es MIT y el modelo está etiquetado exclusivamente para el idioma vietnamita.
+
+Es relevante ahora por la escasez de herramientas de moderación específicas para vietnamita que aborden de forma conjunta toxicidad y salud mental, y porque el autor publica artefactos listos para producción (ONNX) junto con un conjunto de datos propio. El modelo es pequeño, desplegable en hardware modesto y encaja en pipelines de moderación de plataformas sociales.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (PhoBERT-base-v2) |
+| Arquitectura | RoBERTa (PhoBERT-base-v2), transformer encoder para clasificación de secuencias |
 | Parámetros totales | 135.001.348 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (los ejemplos de uso truncan a `max_length=128`) |
+| Tipos de cuantización | FP32 (PyTorch y ONNX) e INT8 dinámico (ONNX) |
 | Idiomas soportados | Vietnamita (vi) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors |
-| Pipeline | Text classification |
-| Librería | Transformers |
-| Tamaño del repo | 0.5 GB |
-| Fecha de creación | 2026-09-06 |
+| Formato de pesos | safetensors, ONNX (FP32 e INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de PhoBERT-base-v2, que a su vez es un modelo preentrenado monolingüe para vietnamita basado en la arquitectura RoBERTa, desarrollado por VinAIResearch. Se entrenó para la tarea de clasificación de texto multi-etiqueta sobre un dataset combinado denominado "Merged ViHSD + Playwright English Self-Harm Dataset (v1.1)". El autor no especifica el número de tokens ni la composición exacta del dataset.
+El modelo es un encoder transformer de tipo RoBERTa con cabeza de clasificación de secuencias (`AutoModelForSequenceClassification`), construido sobre PhoBERT-base-v2, la variante de RoBERTa preentrenada para vietnamita. La salida son cuatro logits correspondientes a las clases `CLEAN`, `PROFANITY_VENTING`, `HATE_SPEECH` y `SELF_HARM_CRISIS`, con un mapeo `id2label` explícito en la model card.
 
-Los hiperparámetros de entrenamiento reportados son: learning rate 2e-5, batch size 32, 4 épocas con early stopping, optimizador AdamW con weight decay 0.01, warmup steps de 300 y entrenamiento en precisión mixta FP16. No se menciona el uso de RLHF ni DPO; se trata de un fine-tuning supervisado estándar. Una innovación destacable es la taxonomía de cuatro etiquetas con acciones de sistema asociadas, así como el manejo de la categoría ILLEGAL_PORN mediante una capa de reglas regex en el API Gateway, con una latencia inferior a 1 ms, en lugar de incluirla en el modelo.
+Según la model card, el ajuste fino se realizó sobre un corpus de redes sociales en vietnamita que integra UIT-ViHSD (dataset de discurso de odio en vietnamita) y datos localizados de crisis de salud mental. El conjunto de datos asociado es `huyleit/vietnamese-social-moderation`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste de umbrales por clase. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificación de texto en vietnamita para moderación de contenido en redes sociales.
-- Detección de discurso de odio (HATE_SPEECH) y contenido que incita a la violencia o discriminación.
-- Detección de desahogo con groserías (PROFANITY_VENTING) que no constituye un ataque personal.
-- Detección de crisis emocional y riesgo de autolesión (EMOTIONAL_CRISIS), con un F1 de 98.00% en el conjunto de test.
-- Clasificación de contenido limpio y seguro (CLEAN).
-- No soporta generación de texto, razonamiento multi-step, tool calling, agentes, visión ni audio.
-- Capacidades multilingües limitadas al vietnamita, aunque el dataset de entrenamiento incluye datos en inglés.
+- Clasificación de texto en vietnamita en cuatro categorías: `CLEAN`, `PROFANITY_VENTING`, `HATE_SPEECH` y `SELF_HARM_CRISIS`.
+- Distinción contextual entre desahogo con tacos no dirigido y discurso de odio dirigido.
+- Detección de señales de crisis de salud mental, incluida ideación suicida y autolesión.
+- Salida de probabilidades por clase mediante softmax, lo que permite aplicar umbrales de confianza y revisión humana.
+- Inferencia rápida en CPU mediante ONNX Runtime con cuantización INT8 dinámica.
+- Integración con el ecosistema Hugging Face `transformers` (pipeline y API de `AutoModelForSequenceClassification`) y con Optimum.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido: es un clasificador discriminativo de una sola pasada.
 
 ## Casos de uso
 
-- Moderación automática en redes sociales vietnamitas: el modelo clasifica cada publicación en una de las cuatro categorías y permite aplicar acciones automáticas, como permitir con advertencia, ocultar o bloquear, según la política de la plataforma.
-- Detección temprana de riesgo de autolesión: gracias a su alto rendimiento en la etiqueta EMOTIONAL_CRISIS, puede activar popups de apoyo psicológico o alertar a moderadores humanos en tiempo real.
-- Filtrado de discurso de odio en foros y comunidades: el modelo identifica contenido que ataca a individuos o colectivos, permitiendo su bloqueo automático antes de su publicación.
-- Análisis de clima emocional en plataformas: se puede usar para monitorizar la prevalencia de estados de crisis emocional en una comunidad y detectar picos de malestar.
-- Integración en pipelines de moderación híbrida: el modelo actúa como capa semántica después de un filtro regex para contenido ilegal, reduciendo falsos positivos y mejorando la precisión general.
-- Herramientas de apoyo a moderadores humanos: clasifica automáticamente el contenido y prioriza la revisión manual de casos marcados como discurso de odio o crisis emocional.
-- Sistemas de alerta en aplicaciones de chat o foros: detecta mensajes de crisis y conecta al usuario con líneas de ayuda o recursos de salud mental.
+- Moderación de comentarios en redes sociales: el modelo clasifica cada comentario en una de las cuatro categorías y permite aplicar acciones diferenciadas (publicar, publicar con aviso, ocultar o bloquear) según la etiqueta y la confianza.
+- Detección de discurso de odio dirigido: al distinguir `HATE_SPEECH` de `PROFANITY_VENTING`, reduce los falsos positivos que generan los filtros por palabras clave cuando un usuario simplemente se desahoga sin atacar a nadie.
+- Intervención en crisis de salud mental: cuando la clase predicha es `SELF_HARM_CRISIS`, el sistema puede mostrar recursos de ayuda o líneas de atención en lugar de censurar el mensaje, evitando aislar al usuario en riesgo.
+- Filtrado previo en foros y comunidades de videojuegos: el modelo puede marcar automáticamente comentarios tóxicos para revisión humana, con umbral de confianza ajustable para equilibrar carga de moderación y cobertura.
+- Moderación en vivo de chats y streams: gracias al artefacto ONNX INT8 de unos 130 MB, puede ejecutarse en CPU junto al servidor de chat con baja latencia y sin GPU dedicada.
+- Enrutamiento de tickets de soporte: los mensajes de usuarios que llegan a un sistema de atención al cliente pueden clasificarse para derivar los casos de crisis a un equipo especializado y los de hostilidad a moderación.
+- Investigación en NLP social: sirve como línea base para estudiar toxicidad y salud mental en vietnamita, y para comparar contra enfoques léxicos o modelos multilingües más grandes.
 
 ## Benchmarks y rendimiento
 
-El autor declara los siguientes resultados en un conjunto de test independiente de 2.441 muestras (división estratificada 70/15/15):
+Resultados declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
-| Métrica | Valor |
-|---|---|
-| Test Accuracy | 81.36% |
-| Test Macro F1-Score | 78.16% |
+| Tarea | Dataset | Métrica | Valor |
+|---|---|---|---|
+| Contextual Content Moderation | Vietnamese Social Media Moderation Dataset | Accuracy | 0,8124 |
+| Contextual Content Moderation | Vietnamese Social Media Moderation Dataset | Macro F1 | 0,7848 |
+| Contextual Content Moderation | Vietnamese Social Media Moderation Dataset | Weighted F1 | 0,8111 |
 
-Desglose por clase:
-
-| Clase | Precisión | Recall | F1-Score | Soporte |
-|---|---|---|---|---|
-| 0: CLEAN | 84.36% | 88.08% | 86.18% | 1200 |
-| 1: PROFANITY_VENTING | 62.50% | 48.67% | 54.73% | 339 |
-| 2: HATE_SPEECH | 72.18% | 75.33% | 73.72% | 527 |
-| 3: EMOTIONAL_CRISIS | 98.13% | 97.87% | 98.00% | 375 |
-| Macro avg | 79.29% | 77.49% | 78.16% | 2441 |
-| Weighted avg | 80.81% | 81.36% | 80.94% | 2441 |
-
-El autor también reporta una mejora frente al baseline del artículo original de ViHSD, que obtuvo un F1 de 66.30%. No se han publicado comparativas con otros modelos de moderación en vietnamita.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, los pesos ocupan aproximadamente 270 MB; se recomienda al menos 1 GB de VRAM considerando activaciones y overhead. En FP32, los pesos ocupan aproximadamente 540 MB; se recomiendan 2 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, como RTX 3050, GTX 1660, T4, A10 o superiores.
-- Cabe en consumer GPU: sí, el modelo es lo suficientemente pequeño para ejecutarse en GPUs de gama baja.
-- Opciones de despliegue: transformers, vLLM, TGI, ONNX Runtime o FastAPI para servir el modelo como endpoint.
-- Latencia y throughput: no disponible en la información proporcionada. Dado el tamaño del modelo, se espera una latencia de milisegundos, pero no hay datos oficiales.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,5-1 GB, incluyendo pesos y activaciones para secuencias cortas.
+- VRAM estimada para inferencia en ONNX INT8: en torno a 130-300 MB de memoria, apta para CPU.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 4090 o una RTX 3060 sobran para este modelo. En entornos de servidor, una A100 o H100 no aportan ventaja frente a GPUs pequeñas por el tamaño reducido del modelo.
+- Cabe holgadamente en cualquier GPU consumer, incluida una GTX 1650 de 4 GB, y también en CPU.
+- Opciones de despliegue: `transformers` con `pipeline`, PyTorch nativo, ONNX Runtime (recomendado para CPU con INT8), Optimum y servidores de inferencia compatibles con endpoints de Hugging Face.
+- Latencia y throughput: no se publican cifras concretas. La model card indica que el ONNX FP32 es aproximadamente un 15 % más rápido que PyTorch en CPU y que la cuantización INT8 logra un ahorro de memoria del 74,8 %.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este modelo con alternativas de la misma categoría en la información proporcionada. El autor no publica comparativas con otros modelos de moderación de contenido en vietnamita. Como referencia de arquitectura, el modelo base PhoBERT-base-v2 de VinAIResearch no está fine-tuning para moderación.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| huyleit/phobert-vi-moderation-v1.1 | 135 M | No disponible (ejemplos a 128 tokens) | Vietnamita | MIT | Moderación contextual en 4 clases con salud mental |
+| vinai/phobert-base-v2 | ~135 M | No disponible | Vietnamita | No disponible en la información | Modelo base preentrenado, sin cabeza de moderación |
+| Modelos multilingües de toxicidad (p. ej. variantes de XLM-R) | Cientos de millones | No disponible | Multilingüe | Variable | Clasificación de toxicidad genérica, sin clase de crisis |
+
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; la comparación se limita a parámetros, idioma, licencia y enfoque.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo puede heredar sesgos del dataset de entrenamiento, que combina datos vietnamitas de ViHSD y un conjunto de autolesión en inglés, lo que podría no representar toda la diversidad del habla vietnamita.
-- Riesgo de clasificación errónea: en la clase PROFANITY_VENTING, el F1 es de 54.73%, lo que indica una tasa alta de falsos negativos y positivos en contenido con groserías.
-- Limitaciones de idioma: el modelo está entrenado principalmente para vietnamita; su rendimiento en otros idiomas no está garantizado.
-- Contenido ilegal no detectado: la categoría ILLEGAL_PORN se maneja mediante una capa de reglas regex externa, no por el modelo. Por tanto, el modelo no clasifica este tipo de contenido.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre la exactitud del modelo en producción.
-- Caveat de producción: el modelo fue entrenado con 4 épocas y early stopping; se recomienda validar su comportamiento en el dominio específico antes de desplegarlo.
+- El modelo solo soporta vietnamita; su uso con otros idiomas no está respaldado y producirá predicciones poco fiables.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false`).
+- El conjunto de datos de evaluación es propio y personalizado, lo que limita la comparabilidad con otros trabajos.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación, especialmente en textos ambiguos, sarcasmo o jerga emergente.
+- La detección de crisis de autolesión es sensible: un falso negativo puede impedir una intervención y un falso positivo puede estigmatizar al usuario. Se recomienda revisión humana y umbrales conservadores.
+- No se documentan análisis de sesgos por género, región o dialecto dentro del vietnamita.
+- La licencia MIT permite uso comercial, pero la responsabilidad sobre el tratamiento de datos personales y contenido sensible recae en el desplegador.
+- No se especifican la longitud máxima de contexto soportada ni el comportamiento con secuencias largas; los ejemplos truncan a 128 tokens.
+- El modelo no genera texto ni razona de forma multi-paso; no debe emplearse para tareas generativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/huyleit/phobert-vi-moderation-v1.1
-- Repositorio de PhoBERT en GitHub: https://github.com/VinAIResearch/PhoBERT
-- Perfil del autor en Hugging Face: https://huggingface.co/huyleit
+- Modelo base: https://huggingface.co/vinai/phobert-base-v2
+- Dataset asociado: https://huggingface.co/datasets/huyleit/vietnamese-social-moderation
+- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios o demos adicionales.

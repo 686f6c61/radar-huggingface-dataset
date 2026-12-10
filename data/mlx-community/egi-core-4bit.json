@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",
@@ -71,7 +71,7 @@
       "task": "Official Benchmarks (150Q)",
       "dataset": null,
       "metric": "GSM8K",
-      "value": 76.67
+      "value": 90
     },
     {
       "task": "Official Benchmarks (150Q)",
@@ -98,11 +98,5 @@
       "value": 32.67
     }
   ],
-  "sources": [
-    {
-      "title": "Garage sécurisé pour camping-cars | Storage24",
-      "url": "https://www.storage24.com/fr-fr/solution-stockage/particulier/garage-camping-car",
-      "snippet": "Avec des conditions climatiques parfois rudes, vous cherchez un emplacement pour votre camping-car, votre caravane ou encore …Read more"
-    }
-  ]
+  "sources": []
 }

@@ -1,123 +1,102 @@
 # mkurman/olmicro-2.7b-zorai-1m
 
 ## Resumen
+Olmicro-2.7B-Zorai-1M es un modelo de lenguaje de 2.690 millones de parámetros desarrollado por el usuario mkurman, obtenido mediante post-entrenamiento del modelo base allenai/olmicro-2.7b-base. Se trata de un modelo híbrido que combina 24 capas de Gated DeltaNet con 6 capas de atención completa NoPE, diseñado específicamente para razonamiento, uso de herramientas (tool calling) y contexto largo de hasta 1.048.576 tokens, dieciséis veces la ventana original del modelo base.
 
-Olmicro-2.7B-Zorai-1M es un modelo de lenguaje de 2.688.613.632 parámetros (2,69B) desarrollado por el usuario mkurman como fine-tuning del modelo base allenai/olmicro-2.7b-base de AI2. El modelo está diseñado específicamente para razonamiento, uso de herramientas (function calling) y contexto largo extremo, alcanzando una ventana de 1.048.576 tokens (1M) gracias a una arquitectura híbrida que combina 24 capas de Gated DeltaNet (atención lineal) con solo 6 capas de atención completa NoPE. Esta proporción reduce el KV cache aproximadamente 5 veces respecto a un transformer denso equivalente, lo que permite servir el contexto completo de 1M tokens en una única GPU consumer de 24 GB (RTX 3090 Ti) mediante vLLM con caché KV en FP8.
+El modelo ha sido entrenado en el marco de la competición White Circle Halo (pista ft-hf) utilizando el framework Halo 1.3.0 sobre contenedores Modal con GPUs NVIDIA B200. Su pipeline de post-entrenamiento incluye extensión progresiva de contexto, optimización de preferencias (DPO/SimPO), GRPO online multi-turno y RLVR verificable, lo que lo posiciona como una propuesta interesante para tareas de agentes y recuperación en contextos extremadamente largos.
 
-El modelo fue entrenado íntegramente dentro del framework White Circle Halo 1.3.0 sobre contenedores Modal con GPU NVIDIA B200, en el marco de la competición White Circle Halo (pista ft-hf de post-entrenamiento). El pipeline incluye extensión progresiva de contexto (64k → 256k → 512k → 1M), optimización de preferencias (DPO/SimPO con ancla NLL) y GRPO online multi-turno con verificadores deterministas anti-repetición.
-
-Es relevante ahora porque demuestra que un modelo de menos de 3B parámetros puede alcanzar recuperación perfecta en 1M tokens (100% en NIAH y 97,92% en RULER-4Task-1M) y un rendimiento razonable en function calling (62% AST no-live en BFCL v3), todo bajo licencia Apache 2.0 y desplegable en hardware de consumo. No obstante, sus capacidades de conocimiento general (MMLU-Pro 32,10%) y código (HumanEval 47,56%) son modestas y propias de su tamaño.
+Con licencia Apache 2.0 y solo 37 descargas en el momento de la ficha, es un modelo de nicho, orientado a investigación y experimentación más que a producción a gran escala. Su relevancia actual radica en demostrar que modelos pequeños (menos de 3B parámetros) pueden alcanzar ventanas de contexto de un millón de tokens mediante técnicas de ajuste de temperatura de atención y arquitecturas híbridas eficientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OlmicroForCausalLM híbrida: 30 capas (24× Gated DeltaNet de atención lineal + 6× atención completa NoPE), hidden_size=1536, vocab_size=100352 |
+| Arquitectura | OlmicroForCausalLM híbrida: 24 capas Gated DeltaNet + 6 capas NoPE Full Attention (30 capas totales) |
 | Parametros totales | 2.688.613.632 (2,69B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.048.576 tokens (16× el contexto base de 65.536) |
-| Tipos de cuantizacion | BF16 en pesos; caché KV en FP8 soportada en vLLM (no se documentan otros formatos como GGUF o AWQ) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (568 archivos, BF16) |
+| Tipos de cuantizacion | No especificados en la model card; pesos en BF16 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (568 archivos), BF16 |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura híbrida de 30 capas con hidden_size=1536 y vocab_size=100352. Solo 6 de las 30 capas usan atención completa NoPE (sin codificación posicional explícita), mientras que las 24 restantes utilizan Gated DeltaNet, un mecanismo de atención lineal eficiente. La extensión de contexto de 65.536 a 1.048.576 tokens se logra mediante ajuste de temperatura de atención estilo Llama-4 (attn_temperature_tuning=True, floor_scale=65536.0, attn_scale=0.15), aplicado de forma progresiva en cuatro etapas: 64k → 256k → 512k → 1M.
 
-La arquitectura es un transformer híbrido de 30 capas en el que 24 capas emplean Gated DeltaNet (atención lineal con regla de actualización delta con compuerta, implementada vía `chunk_gated_delta_rule` de Flash Linear Attention) y solo 6 capas usan atención completa sin codificación posicional (NoPE). Esta combinación reduce drásticamente el coste de memoria del KV cache y habilita el contexto de 1M tokens. La extensión de contexto se logró con ajuste de temperatura de atención suave estilo Llama-4 (`attn_temperature_tuning=True`, `floor_scale=65536.0`, `attn_scale=0.15`), verificado como bit-idéntico (`max_diff=0.000000`) para posiciones menores o iguales a 64k, preservando el comportamiento del modelo base en contextos cortos.
-
-El post-entrenamiento se ejecutó en tres etapas dentro de White Circle Halo 1.3.0: (1) SFT progresivo con empaquetado varlen sin fugas (`cu_seqlens`) sobre datasets de NVIDIA Nemotron (long-context, finanzas, SWE, agéntico, instruction-following, ciencia, OpenCode), Salesforce APIGen-MT-5k y AllenAI Tulu-3 personas; (2) optimización de preferencias con DPO/SimPO varlen en BF16 más ancla NLL sobre pares multi-turno de uso de herramientas y cambios de requisitos; (3) GRPO online multi-turno con G=8 rollouts de prefill único y `OlmicroDynamicCache.reorder_cache`, puntuados por verificadores deterministas de anti-repetición (Jaccard de 4-gramas), cambio de entidad, reescritura de formato y síntesis post-herramienta. No se documenta el número exacto de tokens de entrenamiento.
+El post-entrenamiento se ejecutó en cinco etapas dentro de White Circle Halo 1.3.0: (1) extensión progresiva de contexto con DistributedSFTTrainer, empaquetado varlen cu_seqlens y Flash Linear Attention; (2) optimización de preferencias con DPO/SimPO y ancla NLL sobre pares multi-turno de uso de herramientas; (3) GRPO online anti-repetición con rollouts G=8 y verificadores deterministas; (4) Mid-SFT2 curado con 39,75M tokens de Nemotron, APIGen-MT-5k y tulu-3-IF; y (5) calibración Long2Short + código seguida de RLVR online de 5 pilares (45 pasos de Dr. GRPO) con recompensas de concisión. Los datasets de entrenamiento incluyen mayoritariamente colecciones Nemotron de NVIDIA y tulu-3 de AllenAI.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés con modo de razonamiento (etiquetas think) y modo sin razonamiento.
-- Function calling y tool use: soporte de llamadas a funciones en Python, JavaScript y Java, con detección de irrelevancia y llamadas paralelas.
-- Razonamiento agéntico multi-paso y multi-turno con estado, incluyendo seguimiento implícito y síntesis tras la ejecución de herramientas.
-- Recuperación en contexto ultra-largo: NIAH y RULER hasta 960k–1M tokens.
-- Razonamiento matemático (MATH-500) y científico de nivel graduado (GPQA Diamond).
-- Generación y reparación de código (HumanEval Pass@1).
-- Seguimiento de instrucciones verificable (IFEval).
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (etiquetas think) entrenado mediante RLVR.
+- Uso de herramientas y function calling: soporte de BFCL v3 con detección de irrelevancia y llamadas multi-turno.
+- Razonamiento matemático y STEM (MATH-500, GPQA Diamond) con verificación programática.
+- Recuperación en contexto largo: NIAH perfecto (15/15) hasta 999.700 tokens de prompt y RULER-4Task-1M.
+- Generación de código Python y tareas de ingeniería de software (dataset Nemotron-SFT-SWE-v3.5 y OpenCode).
+- Capacidades agénticas multi-turno con cambio de requisitos y síntesis post-herramienta.
+- Seguimiento de instrucciones (IFEval) en modalidad prompt e instruction, strict y loose.
+- Capacidad multilingüe limitada: solo inglés declarado.
 
 ## Casos de uso
-
-- Análisis de documentación financiera extensa: el modelo puede ingerir informes anuales, prospectos o transcripciones de cientos de miles de tokens en una sola pasada y responder preguntas con fundamento documental, gracias a su ventana de 1M tokens y su entrenamiento sobre Nemotron-SFT-Finance-Document-Grounded-Reasoning.
-- Auditoría de repositorios de código completos: con contexto de 1M tokens puede procesar un repositorio entero para tareas de revisión, detección de patrones o generación de parches, apoyándose en su entrenamiento SWE y OpenCode.
-- Agentes de automatización con herramientas: integrable como motor de un agente que encadena llamadas a APIs (Python/JS/Java) con detección de irrelevancia y llamadas paralelas, adecuado para orquestación de tareas multi-paso en producción.
-- Recuperación aumentada sobre corpus masivos: al soportar 1M tokens con recuperación perfecta en NIAH, permite estrategias de "long-context RAG" sin troceado, reduciendo pérdida de contexto en dominios como legal o científico.
-- Asistente de investigación científica: responde preguntas de nivel graduado en STEM (GPQA Diamond 27,27%) y resuelve problemas matemáticos (MATH-500 50,40%), útil como apoyo en revisión de literatura o resolución de ejercicios.
-- Despliegue en hardware de consumo: servible en una RTX 3090 Ti de 24 GB con vLLM y caché KV FP8 para el contexto completo de 1M, lo que lo hace viable para prototipos, investigación académica y entornos con presupuesto limitado.
-- Seguimiento de instrucciones en pipelines de generación estructurada: su rendimiento en IFEval (55,40% estricto) y su formato de razonamiento permiten usarlo en tareas de transformación de texto con requisitos verificables.
+- Análisis de documentación extensa: el modelo puede procesar hasta 1M tokens en una sola pasada, adecuado para auditar contratos, expedientes financieros o bases de código completas sin fragmentación.
+- Agentes de atención al cliente multi-turno: su entrenamiento en BFCL v3 multi-turno y cambio de requisitos permite gestionar conversaciones con cambios de contexto y llamadas a APIs.
+- Generación de código en pipelines: soporta tool calling y calibración en Python, integrable en flujos de CI/CD para sugerencias y revisión automatizada.
+- Recuperación aumentada en corpus masivos: NIAH perfecto hasta ~1M tokens lo hace útil para sistemas RAG que necesiten razonar sobre grandes volúmenes de texto recuperado.
+- Razonamiento científico y matemático asistido: con MATH-500 al 51,2% y GPQA Diamond al 26,3%, sirve para tutoría o verificación de problemas STEM de dificultad media.
+- Evaluación de seguimiento de instrucciones: útil como componente en sistemas que requieran cumplir restricciones estrictas de formato (IFEval strict 56,67% en instrucciones).
+- Investigación en contextos largos: referencia para estudiar arquitecturas híbridas Gated DeltaNet + NoPE en ventanas de un millón de tokens.
 
 ## Benchmarks y rendimiento
+Resultados verificados en tres ejecuciones pareadas en H100 con vLLM 0.33.0 (BF16, FP8 KV, límite de 1.048.576 tokens):
 
-Resultados verificados por el autor sobre 1× NVIDIA H100 con vLLM 0.33.0, pesos BF16, caché KV FP8 y `max_model_len=1048576`.
-
-| Benchmark | Pre-RLVR (grpo1) | Final (rlvr1/best) | Delta |
+| Benchmark | grpo1 | rlvr1/best | Δ puntos |
 |---|---:|---:|---:|
-| 1M NIAH (65k → 999.700 tok) | 15/15 (100,0%) | 15/15 (100,0%) | 0,0% |
-| RULER-4Task-1M (64k → 960k) | 81,25% | 97,92% | +16,67% |
-| BFCL v3 Non-Live AST | 48,94% | 62,00% | +13,06% |
-| BFCL v3 Live AST | 39,97% | 58,62% | +18,65% |
-| BFCL v3 Irrelevance Detection | 36,30% | 54,27% | +17,97% |
-| BFCL v3 Multi-Turn Stateful | 2,75% | 4,50% | +1,75% |
-| BFCL v3 3-Pillar Macro Mean | 30,55% | 42,94% | +12,39% |
-| GPQA Diamond | 19,70% (think) / 22,73% (no-think) | 27,27% | +7,57% / +4,54% |
-| IFEval (541 prompts) | 42,70% / 53,84% | 44,92% / 55,40% estricto | +2,22% / +1,56% |
-| MATH-500 | 49,40% | 50,40% | +1,00% |
-| HumanEval (Pass@1) | 49,39% | 47,56% | -1,83% |
-| MMLU-Pro (1.000) | 32,60% | 32,10% | -0,50% |
-| Zorai Agentic Gate 1 (media / pico) | 0,7163 / 0,7688 | 0,7608 / 0,8000 | +4,45% |
-| Zorai Agentic Gate 2 (media / pico) | 0,4607 / 0,4710 | 0,5640 / 0,5910 | +10,33% |
+| RULER-4Task-1M | 77,08% | 98,61% | +21,53 |
+| 1M NIAH | 100,00% | 100,00% | +0,00 |
+| BFCL v3 CSV Non-Live AST | 49,99% | 61,36% | +11,37 |
+| BFCL v3 CSV Live | 41,55% | 58,80% | +17,25 |
+| BFCL v3 CSV Irrelevance Detection | 35,18% | 54,80% | +19,62 |
+| BFCL v3 CSV Multi-Turn | 2,84% | 4,34% | +1,50 |
+| BFCL v3 wrapper macro | 32,65% | 42,41% | +9,76 |
+| BFCL v3 CSV Overall | 13,52% | 18,79% | +5,27 |
+| IFEval prompt strict | 41,59% | 46,21% | +4,63 |
+| IFEval instruction strict | 52,76% | 56,67% | +3,91 |
+| IFEval prompt loose | 43,13% | 48,74% | +5,61 |
+| IFEval instruction loose | 54,12% | 59,19% | +5,07 |
+| GPQA Diamond | 22,05% | 26,26% | +4,21 |
+| MATH-500 | 44,80% | 51,20% | +6,40 |
+| MMLU-Pro | 32,50% | 32,93% | +0,43 |
 
-No se proporcionan comparaciones con otros modelos en la información disponible.
+En RULER, grpo1 obtuvo 37/48 en las tres repeticiones y rlvr1/best 47/48, 47/48 y 48/48. NIAH fue 15/15 en todas las ejecuciones hasta 999.700 tokens. La comprobación sobre el modelo base fue 27/27 dentro de su contexto original.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: los pesos BF16 de 2,69B ocupan aproximadamente 5,4 GB; con caché KV FP8 para 1M tokens el autor reporta servir el contexto completo en 24 GB (RTX 3090 Ti). Para contextos más cortos el requisito baja considerablemente.
-- GPU recomendadas: NVIDIA B200 para entrenamiento; H100 para evaluación a 1M tokens (33 GB de VRAM reportados en NIAH a 999.700 tokens); RTX 3090 Ti (24 GB) validada para servicio completo con vLLM y FP8 KV.
-- Cabe en GPU consumer: sí, en RTX 3090 Ti de 24 GB con la configuración validada; previsiblemente también en RTX 4090 (24 GB) con la misma configuración.
-- Opciones de despliegue: vLLM 0.33.0 con parser personalizado `olmicro_think` (soporte explícito); la model card no documenta llama.cpp, Ollama ni TGI, y el formato GGUF no está disponible.
-- Latencia y throughput: latencia P95 de 3,17 s reportada en la evaluación BFCL v3; no se documentan cifras de throughput (tokens/s).
+- VRAM estimada en BF16: aproximadamente 5,4 GB solo para pesos, más caché KV; con FP8 KV caching el consumo se reduce, pero la model card no establece el pico de VRAM a contexto completo.
+- GPU recomendadas: NVIDIA B200 (entrenamiento), H100 (evaluación verificada); A100 viable para inferencia.
+- Cabe en GPUs de consumo: sí en BF16 para contextos moderados (RTX 4090 con 24 GB), aunque a 1M tokens el coste de caché KV puede exceder la VRAM consumer.
+- Opciones de despliegue: vLLM 0.33.0 con parche específico para FP8 KV; transformers con custom_code; no se documentan soportes oficiales para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Olmicro-2.7B-Zorai-1M | 2,69B | 1.048.576 | Apache 2.0 | Híbrido Gated DeltaNet + NoPE; 1M en 24 GB; BFCL macro 42,94% |
-| allenai/olmicro-2.7b-base | 2,7B (aprox.) | 65.536 | Apache 2.0 | Base sin alineación de chat ni herramientas; colapsa en NIAH más allá de 64k |
-| Qwen2.5-3B-Instruct | 3B (aprox.) | 32.768 | Apache 2.0 | Transformer denso; sin contexto de 1M; referencia habitual en el segmento 3B |
+| Olmicro-2.7B-Zorai-1M | 2,69B | 1.048.576 | Apache 2.0 | Hugging Face (37 descargas) |
+| allenai/olmicro-2.7b-base | 2,69B | 65.536 | Apache 2.0 | Hugging Face |
+| Modelos de ~3B con contexto largo (p. ej. Qwen2.5-3B) | ~3B | 32.768 típico | Apache 2.0 | Hugging Face |
 
-Los datos de Qwen2.5-3B-Instruct no provienen de la información proporcionada y deben verificarse en su model card oficial; se incluye solo como referencia de categoría.
+La comparativa directa con alternativas de contexto de 1M en el rango de 3B no está disponible en la información proporcionada. Frente a su modelo base, la ganancia principal es la extensión de contexto 16× y el post-entrenamiento en tool calling y razonamiento.
 
 ## Limitaciones y advertencias
-
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- Conocimiento general limitado por su tamaño: MMLU-Pro de 32,10% y GPQA Diamond de 27,27%, muy por debajo de modelos de mayor escala.
-- Riesgo de alucinación inherente a modelos pequeños; el autor reporta cero respuestas vacías pero no evalúa factualidad.
-- Rendimiento débil en multi-turno con estado (BFCL Multi-Turn Stateful 4,50%), lo que limita su uso en agentes con estado complejo.
-- HumanEval retrocedió ligeramente en la etapa final (-1,83% respecto a la pre-RLVR), lo que sugiere cierta regresión en código tras el ajuste por preferencias.
-- El contexto de 1M exige configuración específica (vLLM 0.33.0, parser `olmicro_think`, FP8 KV, `max_model_len=1048576`); no hay soporte documentado en otros motores.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y el autor no documenta evaluaciones de sesgo ni de seguridad.
-- El modelo depende de código personalizado (`custom_code` en los tags), lo que puede complicar la integración en stacks estándar de transformers.
-- Solo 2 descargas y 0 likes en el momento de la ficha: ecosistema y validación comunitaria prácticamente inexistentes.
+- Solo soporta inglés; no se declaran capacidades multilingües.
+- BFCL v3 Multi-Turn es muy bajo (4,34% en rlvr1/best), lo que limita su uso en agentes conversacionales complejos.
+- MMLU-Pro por debajo del 33% indica conocimiento general limitado; riesgo elevado de alucinación en dominios no cubiertos por el entrenamiento.
+- El pico de VRAM a contexto completo no está verificado; el despliegue a 1M tokens puede requerir hardware específico.
+- El soporte de vLLM depende de un parche concreto (versión 0.33.0) y de la implementación custom_code; la portabilidad a otros stacks no está garantizada.
+- Los benchmarks provienen de ejecuciones del propio autor con seeds fijas (2026–2028) y casos repetidos; no constituyen una evaluación independiente.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y con documentación limitada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/mkurman/olmicro-2.7b-zorai-1m
+- Hugging Face: https://huggingface.co/mkurman/olmicro-2.7b-zorai-1m
 - Modelo base: https://huggingface.co/allenai/olmicro-2.7b-base
 - Competición White Circle Halo: https://whitecircle.com/halo/competition
-- Imagen de entrenamiento: public.ecr.aws/whitecircle/halo:blackwell-1.3.0
-- Dataset NVIDIA Nemotron-SFT-Long-Context-Transduction-v1: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Long-Context-Transduction-v1
-- Dataset NVIDIA Nemotron-SFT-Finance-Document-Grounded-Reasoning-v1: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Finance-Document-Grounded-Reasoning-v1
-- Dataset NVIDIA Nemotron-SFT-SWE-v3.5: https://huggingface.co/datasets/nvidia/Nemotron-SFT-SWE-v3.5
-- Dataset NVIDIA Nemotron-SFT-Agentic-v4: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Agentic-v4
-- Dataset NVIDIA Nemotron-SFT-Instruction-Following-Chat-v4: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Instruction-Following-Chat-v4
-- Dataset NVIDIA Nemotron-SFT-Science-v2: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Science-v2
-- Dataset NVIDIA Nemotron-SFT-OpenCode-v1: https://huggingface.co/datasets/nvidia/Nemotron-SFT-OpenCode-v1
-- Dataset NVIDIA Nemotron-Post-Training-Dataset-v1: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v1
-- Dataset Salesforce APIGen-MT-5k: https://huggingface.co/datasets/Salesforce/APIGen-MT-5k
-- Dataset AllenAI Tulu-3 personas instruction following: https://huggingface.co/datasets/allenai/tulu-3-sft-personas-instruction-following
-- Dataset AllenAI Tulu-3 personas math: https://huggingface.co/datasets/allenai/tulu-3-sft-personas-math
-- Dataset AllenAI Tulu-3 personas code: https://huggingface.co/datasets/allenai/tulu-3-sft-personas-code
-- Dataset AllenAI RLVR-IFeval: https://huggingface.co/datasets/allenai/RLVR-IFeval
-- Dataset AllenAI Dolci-Think-RL-7B: https://huggingface.co/datasets/allenai/Dolci-Think-RL-7B
+- Resultados agregados (GitHub): https://github.com/mkurman/halo/blob/work/ft-hf/olmo/results/matched_repeats/aggregate.json
+- Comprobación del modelo base: https://github.com/mkurman/halo/blob/work/ft-hf/olmo/results/matched_retrieval_h100.json
+- Progresión histórica: https://github.com/mkurman/halo/blob/work/ft-hf/olmo/results/base_vs_final_progression.json

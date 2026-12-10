@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/EliasAI-Micro-v3.2-GGUF",
   "created_at": "2026-12-09T13:33:20.000Z",
-  "updated_at": "2026-12-09T13:49:11.000Z",
+  "updated_at": "2026-12-09T15:00:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 570,
   "trending_score": 0,
   "parameters": 1006672704,
   "parameters_human": "1.01B",

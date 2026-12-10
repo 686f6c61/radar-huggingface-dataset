@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Rohit252003/indicner-hi-onnx-int8",
+  "slug": "rohit252003-indicner-hi-onnx-int8",
+  "author": "Rohit252003",
+  "url": "https://huggingface.co/Rohit252003/indicner-hi-onnx-int8",
+  "created_at": "2026-12-10T09:15:51.000Z",
+  "updated_at": "2026-12-10T09:18:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "onnx",
+    "ner",
+    "int8",
+    "indicnlp",
+    "token-classification",
+    "hi",
+    "arxiv:2212.10168",
+    "base_model:ai4bharat/IndicNER",
+    "base_model:quantized:ai4bharat/IndicNER",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 167524421,
+  "storage_human": "168 MB",
+  "context_length": null,
+  "base_model": "ai4bharat/IndicNER",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

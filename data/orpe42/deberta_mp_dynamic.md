@@ -2,90 +2,107 @@
 
 ## Resumen
 
-`orpe42/deberta_MP_dynamic` es un modelo de clasificación de texto (text-classification) desarrollado por el usuario orpe42, que consiste en un fine-tuning de `microsoft/deberta-v3-large`, un transformer basado en la arquitectura DeBERTa v2 con atención disentangled. El modelo fue entrenado durante 600 épocas sobre un conjunto de datos no especificado, con un total de 435.119.160 parámetros. Aunque la model card es escasa en detalles, los resultados de evaluación reportados por el autor indican una pérdida de 0,0168 y un Macro F1 de 0,4727, lo que sugiere que el modelo está orientado a tareas de clasificación multiclase.
+deberta_MP_dynamic es un modelo de clasificación de texto obtenido mediante ajuste fino (fine-tuning) de microsoft/deberta-v3-large, publicado por el usuario orpe42 en Hugging Face. Se trata de un checkpoint derivado generado automáticamente con la librería Trainer de transformers, orientado a una tarea de clasificación multietiqueta cuyo conjunto de datos de entrenamiento no ha sido documentado por el autor. El modelo conserva la arquitectura DeBERTa-v2 del modelo base y cuenta con 435.100.710 parámetros totales en formato safetensors.
 
-La relevancia de este modelo radica en su base, DeBERTa-v3-large, una arquitectura conocida por su buen rendimiento en tareas de comprensión del lenguaje natural. Sin embargo, la falta de información sobre el dataset de entrenamiento, los idiomas soportados y los benchmarks estándar limita su aplicabilidad directa en producción sin una evaluación adicional. El repositorio, con un tamaño declarado de 306,3 GB (inusualmente grande para un modelo de este tamaño), contiene pesos en formato safetensors y es compatible con la librería Transformers de Hugging Face.
+El modelo resuelve el problema genérico de clasificación de texto, presumiblemente en un escenario multietiqueta, a juzgar por las métricas reportadas en la model card (Macro F1, Micro F1, Exact Match Ratio y Macro ROC AUC). Su relevancia es limitada en el ecosistema actual: se trata de un experimento de ajuste fino con muy poca tracción (10 descargas y 0 likes en el momento de la consulta) y sin documentación sobre el dataset, los idiomas o los casos de uso previstos.
 
-## Especificaciones técnicas
+La información disponible es escasa y en gran parte autogenerada. La model card indica explícitamente "More information needed" en las secciones de descripción, usos previstos y datos de entrenamiento. Cualquier evaluación de su idoneidad para producción debe partir de esta base: es un checkpoint de investigación sin validación externa conocida.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa v2 (fine-tune de microsoft/deberta-v3-large) |
-| Parametros totales | 435.119.160 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (típico de DeBERTa-v3: 512 tokens, no confirmado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Arquitectura | DeBERTa-v2 (transformer encoder, modelo base microsoft/deberta-v3-large) |
+| Parametros totales | 435.100.710 |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (el modelo base DeBERTa-v3-large admite hasta 512 tokens, dato no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en DeBERTa-v3-large, una arquitectura transformer con atención disentangled que mejora la representación contextual al modelar las relaciones entre tokens mediante vectores de posición relativos. Esta variante incorpora el mecanismo de "disentangled attention" y una capa de embedding de palabras mejorada. El fine-tuning se realizó con el Trainer de Hugging Face, utilizando un optimizador AdamW con learning rate de 2e-5, batch size total de 32 (con acumulación de gradientes de 2), scheduler coseno con warmup de 0,1 y 600 épocas. El dataset de entrenamiento no está documentado, por lo que se desconoce su composición, tamaño o idioma.
+El modelo parte de microsoft/deberta-v3-large, un encoder transformer de la familia DeBERTa-v2 con 435 millones de parámetros. DeBERTa introduce atención desacoplada (disentangled attention), donde la representación de cada token se descompone en contenido y posición, y una máscara de atención mejorada. El ajuste fino se realizó con la librería Trainer de transformers, lo que produce un modelo de clasificación con una cabeza sobre el encoder.
 
-No se menciona el uso de técnicas como RLHF, DPO o decodificación especulativa. La ausencia de detalles sobre el preentrenamiento y el dataset de ajuste fino dificulta evaluar la robustez del modelo fuera de las condiciones específicas en las que fue entrenado.
+Los hiperparámetros documentados son: learning rate de 3e-05, batch size de entrenamiento de 8 con acumulación de gradientes de 4 (batch efectivo de 32), optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-08, scheduler coseno con warmup del 10 por ciento, semilla 42 y 1000 épocas configuradas. La tabla de resultados de entrenamiento muestra pasos hasta al menos 12.000, con épocas efectivas superiores a 300, lo que sugiere un conjunto de datos muy pequeño (del orden de decenas de ejemplos por paso de acumulación) y un entrenamiento prolongado con riesgo de sobreajuste. No se documenta el dataset, la composición de los datos, ni si hubo RLHF, DPO u otra fase de alineamiento; en un modelo de clasificación estos elementos no aplican del mismo modo, pero la ausencia de información sobre etiquetas y distribución de clases es una laguna importante.
 
 ## Capacidades
 
-- Clasificación de texto: el modelo está diseñado para tareas de clasificación, como análisis de sentimiento, categorización de documentos o detección de intenciones.
-- Fine-tuning sobre DeBERTa-v3-large: hereda las capacidades de comprensión del lenguaje de su modelo base, incluyendo manejo de dependencias de largo alcance y representaciones contextuales ricas.
-- No se reportan capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Soporte multilingüe: no especificado; DeBERTa-v3-large fue entrenado principalmente con datos en inglés, por lo que es probable que el modelo tenga un rendimiento limitado en otros idiomas.
-- Compatible con la librería Transformers y con Text Embeddings Inference (según los tags), lo que facilita su integración en pipelines de clasificación.
+- Clasificación de texto multietiqueta: la presencia de Exact Match Ratio y Macro ROC AUC en las métricas sugiere un problema con múltiples etiquetas por instancia, aunque el autor no lo confirma.
+- Extracción de representaciones: al ser un encoder DeBERTa-v3-large ajustado, puede emplearse para obtener embeddings de texto, aunque no está optimizado ni validado para ello.
+- Clasificación de una sola etiqueta: compatible con el pipeline text-classification de transformers.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no documentadas; el modelo base DeBERTa-v3 está orientado principalmente al inglés, pero no se confirma en esta ficha.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generación de texto: no aplica; es un modelo encoder de clasificación, no un modelo generativo.
 
 ## Casos de uso
 
-- Análisis de sentimiento en redes sociales: el modelo puede clasificar comentarios o publicaciones en categorías positivas, negativas o neutras. Su base DeBERTa-v3-large proporciona una buena comprensión del contexto, aunque se debe verificar su rendimiento en el dominio específico.
-- Categorización de tickets de soporte: asignar automáticamente tickets de atención al cliente a departamentos o prioridades según su contenido. La clasificación multiclase es adecuada para este escenario, pero requiere validación con datos reales.
-- Moderación de contenido: detectar mensajes inapropiados o spam en foros o plataformas de mensajería. El modelo puede ser usado como filtro inicial, aunque su precisión (Micro F1 de 0,60) puede no ser suficiente para producción sin ajustes adicionales.
-- Clasificación de documentos legales o médicos: organizar documentos según su tipo o tema. Dado que el dataset de entrenamiento es desconocido, es imprescindible evaluar el modelo en el corpus objetivo antes de desplegarlo.
-- Detección de intención en chatbots: identificar la intención del usuario en un diálogo (por ejemplo, consulta, queja, solicitud). El modelo puede integrarse en un pipeline de NLP, pero su rendimiento dependerá de la similitud entre el dataset de entrenamiento y el dominio de uso.
-- Enrutamiento de correos electrónicos: clasificar mensajes entrantes en categorías como facturación, soporte técnico o recursos humanos. La baja exactitud de coincidencia exacta (0,1168) sugiere que el modelo puede confundir clases similares, por lo que se recomienda un umbral de confianza y revisión humana.
+- Moderación de contenido en un dominio concreto: si el ajuste se realizó sobre un corpus de comentarios o publicaciones, el modelo podría clasificar instancias según categorías de toxicidad o spam; sin embargo, la falta de documentación del dataset impide garantizar la transferencia a dominios distintos del de entrenamiento.
+- Etiquetado automático de tickets de soporte: un encoder de 435 millones de parámetros es adecuado para clasificar tickets en categorías múltiples con baja latencia en CPU o GPU modesta, siempre que se valide previamente sobre datos propios.
+- Clasificación de documentos en pipelines de ingesta: puede integrarse como etapa de filtrado o enrutamiento en sistemas de gestión documental, aprovechando su tamaño moderado y su formato safetensors para despliegue con transformers o Text Embeddings Inference.
+- Análisis de sentimiento o intención en conversaciones: utilizable como clasificador de intención en asistentes conversacionales, aunque la ausencia de métricas por clase y de información sobre el dominio de entrenamiento obliga a una evaluación exhaustiva antes de producción.
+- Detección de duplicados o similitud semántica: las representaciones del encoder pueden alimentar un clasificador binario de pares de textos, pero el modelo no está entrenado específicamente para ello.
+- Investigación académica sobre ajuste fino de DeBERTa: sirve como referencia de un proceso de entrenamiento con hiperparámetros documentados y curva de validación completa, útil para estudiar dinámicas de sobreajuste en datasets pequeños.
+- Clasificación multietiqueta de textos cortos: la combinación de Macro ROC AUC cercana a 0,90 con Exact Match Ratio bajo (0,076) indica que el modelo ordena bien las probabilidades por etiqueta pero rara vez acierta el conjunto exacto, lo que lo hace más apto para ranking o umbralización que para predicción exacta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El `model-index` de la model card declara una lista vacía de resultados. El autor proporciona las siguientes métricas de evaluación sobre un conjunto de validación no especificado:
+La model card declara los siguientes resultados en el conjunto de evaluación (datos del autor, sin comparación con otros modelos):
 
 | Metrica | Valor |
 |---|---|
-| Loss | 0,0168 |
-| Macro F1 | 0,4727 |
-| Micro F1 | 0,6043 |
-| Macro Precision | 0,7187 |
-| Macro Recall | 0,3780 |
-| Micro Precision | 0,7985 |
-| Micro Recall | 0,4860 |
-| Exact Match Ratio | 0,1168 |
-| Macro Roc Auc | 0,9238 |
+| Loss | 0,1315 |
+| Macro F1 | 0,6518 |
+| Micro F1 | 0,6962 |
+| Macro Precision | 0,6229 |
+| Macro Recall | 0,6869 |
+| Micro Precision | 0,6614 |
+| Micro Recall | 0,7348 |
+| Exact Match Ratio | 0,0764 |
+| Macro ROC AUC | 0,9035 |
 
-Estos valores indican un desequilibrio entre precisión y recall, especialmente en la métrica macro, lo que sugiere un rendimiento pobre en clases minoritarias. El AUC de 0,9238 sugiere una buena discriminación general, pero la baja exactitud de coincidencia exacta revela dificultades para clasificar correctamente todas las instancias.
+La tabla de entrenamiento muestra la evolución hasta el paso 12.000 (época 307,7), con Macro F1 en torno a 0,64 y Micro F1 en torno a 0,69, valores coherentes con los finales. El Exact Match Ratio se mantiene por debajo de 0,07 durante todo el entrenamiento, lo que indica que el modelo rara vez predice correctamente el conjunto completo de etiquetas de una instancia.
+
+No se han publicado resultados de benchmarks estándar (MMLU, GLUE, SuperGLUE u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de información oficial sobre requisitos de hardware.
-- El modelo tiene 435 millones de parámetros, por lo que en FP32 ocupa aproximadamente 1,74 GB de memoria. Con cuantización a 8 bits (INT8) podría reducirse a unos 0,87 GB, y a 4 bits a unos 0,44 GB.
-- Se puede ejecutar en GPUs de consumo como una RTX 3060 (12 GB) o RTX 4090 (24 GB) sin problemas de memoria, incluso en FP32.
-- Para despliegue en producción, se recomienda usar vLLM, Text Generation Inference (TGI) o Hugging Face Inference Endpoints, ya que el modelo es compatible con `text-embeddings-inference`.
-- No se han publicado datos de latencia o throughput.
+- VRAM estimada para inferencia: en fp32, aproximadamente 1,7 GB solo para pesos (435 millones de parámetros × 4 bytes), más activaciones y overhead; en fp16, alrededor de 0,9 GB. Con batch pequeño, cabe holgadamente en GPUs de 4-8 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para alto throughput, A10G, L4 o A100 con batch grande.
+- Cabe en GPU consumer: sí, en todas las gamas medias y altas; también es viable en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers (pipeline text-classification), Text Embeddings Inference (el tag text-embeddings-inference está presente), vLLM no aplica de forma nativa a encoders de clasificación, ONNX Runtime para optimización en CPU, y endpoints compatibles según el tag endpoints_compatible.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa con modelos de la misma categoría (clasificación de texto basada en DeBERTa). El autor no proporciona comparaciones con alternativas como `microsoft/deberta-v3-base`, `roberta-large` o `bert-large-uncased`. Por tanto, esta sección queda como no disponible.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| orpe42/deberta_MP_dynamic | 435 M | no disponible | Clasificación multietiqueta | MIT | Hugging Face, 10 descargas |
+| microsoft/deberta-v3-large | 435 M | 512 tokens (modelo base) | Encoder preentrenado | MIT | Hugging Face, ampliamente usado |
+| microsoft/deberta-v3-base | 86 M | 512 tokens (modelo base) | Encoder preentrenado | MIT | Hugging Face, ampliamente usado |
+| roberta-large | 355 M | 512 tokens | Encoder preentrenado | MIT | Hugging Face, ampliamente usado |
+
+La comparación con los modelos base es directa en arquitectura y tamaño, pero no en rendimiento de la tarea específica, ya que no existen resultados públicos de deberta_MP_dynamic fuera de su propio conjunto de evaluación. Frente a deberta-v3-base, este modelo triplica el número de parámetros y, por tanto, el coste de inferencia, sin que haya evidencia pública de que la mejora en la tarea justifique esa diferencia.
 
 ## Limitaciones y advertencias
 
-- El dataset de entrenamiento es desconocido, lo que impide conocer los dominios, idiomas y distribución de clases para los que el modelo está optimizado.
-- Las métricas de evaluación muestran un recall macro bajo (0,3780), lo que indica un rendimiento deficiente en clases minoritarias. Esto puede provocar sesgos hacia las clases más frecuentes.
-- La exactitud de coincidencia exacta es muy baja (0,1168), lo que sugiere que el modelo a menudo predice etiquetas incorrectas o parcialmente correctas.
-- No se especifican los idiomas soportados; DeBERTa-v3-large está principalmente entrenado con datos en inglés, por lo que su uso en otros idiomas puede degradar significativamente el rendimiento.
-- El tamaño del repositorio declarado (306,3 GB) es anómalo para un modelo de 435M parámetros; podría contener archivos adicionales o ser un error. Se recomienda verificar el contenido antes de descargarlo.
-- La licencia MIT permite uso comercial sin restricciones, pero la falta de documentación sobre el dataset puede implicar riesgos legales o éticos si los datos de entrenamiento contienen información sensible o con derechos de autor.
-- No se han realizado pruebas de robustez frente a ataques adversariales o ruido en los textos de entrada.
+- Dataset de entrenamiento no documentado: la model card indica "unknown dataset" y "More information needed" en las secciones de descripción, usos y datos, lo que impide evaluar la representatividad y los sesgos del modelo.
+- Riesgo de sobreajuste: 1000 épocas configuradas con un dataset aparentemente muy pequeño (más de 300 épocas efectivas) y una loss de validación que se estabiliza alrededor de 0,13 mientras la loss de entrenamiento sigue bajando.
+- Exact Match Ratio muy bajo (0,076): el modelo rara vez acierta el conjunto completo de etiquetas, por lo que no es adecuado para decisiones que requieran la predicción exacta de todas las etiquetas de una instancia.
+- Idiomas no declarados: no se especifica el idioma ni la cobertura lingüística; el modelo base está orientado al inglés, pero no se confirma.
+- Sin benchmarks estándar: no hay resultados en MMLU, GLUE ni otros conjuntos públicos que permitan comparar con alternativas.
+- Licencia MIT: permite uso comercial y modificación, pero al derivar de microsoft/deberta-v3-large conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales.
+- Sin validación externa: 10 descargas y 0 likes indican que el modelo no ha sido adoptado ni auditado por la comunidad.
+- Tamaño del repositorio desproporcionado (1270,6 GB) para un modelo de 435 millones de parámetros: probablemente contiene checkpoints intermedios de entrenamiento; conviene revisar qué archivos se descargan antes de usar el modelo en producción.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/orpe42/deberta_MP_dynamic)
-- [Repositorio de archivos del modelo](https://huggingface.co/orpe42/deberta_MP_dynamic/tree/main)
-- [Repositorio oficial de DeBERTa en GitHub](https://github.com/microsoft/DeBERTa)
-- [Documentación de DeBERTa](https://deberta.readthedocs.io/en/latest/modules/deberta.html)
-- [Código fuente de DeBERTa v2 en Transformers](https://github.com/huggingface/transformers/blob/main/src/transformers/models/deberta_v2/modeling_deberta_v2.py)
+- Modelo en Hugging Face: https://huggingface.co/orpe42/deberta_MP_dynamic
+- Modelo base: https://huggingface.co/microsoft/deberta-v3-large
+- Paper de DeBERTa (He et al., 2020): https://arxiv.org/abs/2006.03654
+- Paper de DeBERTa-v3 (He et al., 2021): https://arxiv.org/abs/2111.09543
+- Documentación de transformers para clasificación de texto: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

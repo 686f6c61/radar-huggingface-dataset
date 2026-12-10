@@ -2,90 +2,94 @@
 
 ## Resumen
 
-MiniCPM5-2B-Pi-Arete-f04bd1bc-OpenVINO es una distribucion en formato OpenVINO IR del modelo MiniCPM5-2B-Pi-Arete-f04bd1bc, un modelo de lenguaje de aproximadamente 2.000 millones de parametros derivado de la familia MiniCPM5. El artefacto lo publica el usuario Lucasgitguy-co, no el equipo original de MiniCPM, y su proposito concreto es ofrecer pesos comprimidos listos para ejecutarse sobre hardware Intel (CPU, GPU y NPU) y sobre CPUs de Apple silicon mediante el runtime OpenVINO.
+MiniCPM5-2B-Pi-Arete-f04bd1bc-OpenVINO es una distribucion cuantizada en formato OpenVINO IR del modelo MiniCPM5-2B-Pi-Arete-f04bd1bc, un modelo de lenguaje de aproximadamente 2.000 millones de parametros derivado de la familia MiniCPM. La publica el usuario Lucasgitguy-co, que ha exportado los pesos originales mediante optimum-intel y los ha comprimido con NNCF (Neural Network Compression Framework) usando la herramienta lvw-calibrate. El resultado son dos carpetas de pesos: una en int8 (2.423 MiB) y otra en int4 (1.513 MiB) con cuantizacion AWQ y estimacion de escala calibrada sobre wikitext2.
 
-La exportacion se ha realizado con optimum-intel y la compresion con NNCF, usando la herramienta lvw-calibrate del propio autor. El repositorio incluye dos variantes: una con pesos en int8 (2.423 MiB) y otra en int4 (1.513 MiB) con cuantizacion AWQ mas estimacion de escala calibrada sobre wikitext2. Es, por tanto, un artefacto de despliegue y no un modelo entrenado desde cero.
+La relevancia de esta ficha no reside en un modelo nuevo de proposito general, sino en el artefacto de despliegue: permite ejecutar un modelo de 2B en CPU, GPU y NPU de Intel, asi como en CPUs de Apple silicon, sin necesidad de GPU dedicada. Es un caso tipico de optimizacion para inferencia en el borde (edge) y en portatiles, donde el objetivo es reducir huella de memoria y mantener una fidelidad razonable respecto al modelo BF16 original.
 
-Su relevancia es practica: permite ejecutar un modelo de 2B en equipos sin GPU dedicada NVIDIA, incluyendo portatiles con CPU Intel y mini-PC con NPU, con un peso en disco de entre 1,5 y 2,4 GB. La informacion publicada es escasa: no hay model card del modelo base en la informacion disponible, ni datos de benchmarks, idiomas o contexto.
+La model card documenta explicitamente la perdida de calidad introducida por cada cuantizacion mediante divergencia KL frente al modelo BF16 de referencia, lo que permite decidir entre int8 (mayor fidelidad, mayor tamano) e int4 (menor huella, mayor degradacion) con datos medidos. No se proporcionan, en cambio, detalles sobre la arquitectura interna del modelo base, el dataset de entrenamiento ni los idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base MiniCPM5-2B; detalles no disponibles) |
-| Parametros totales | Aproximadamente 2.000 millones (segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base MiniCPM5-2B; arquitectura interna no documentada en la informacion proporcionada) |
+| Parametros totales | aproximadamente 2.000 millones (deducido del nombre "2B") |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (pesos) e int4 (pesos, NNCF AWQ + scale-estimation con calibracion wikitext2) |
+| Tipos de cuantizacion | int8 (pesos int8); int4 (pesos int4 con NNCF AWQ + estimacion de escala, calibrado sobre wikitext2) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin detallar en la informacion disponible) |
-| Formato de pesos | OpenVINO IR (exportado con optimum-intel); el modelo base se distribuye tambien en GGUF segun la model card |
-| Tamano del repositorio | 4,1 GB |
-| Runtime | OpenVINO (CPU, GPU y NPU Intel; CPU Apple silicon) |
-| Libreria | openvino / optimum-intel / nncf |
+| Licencia | other (licencia no estandar; consultar terminos del modelo base) |
+| Formato de pesos | OpenVINO IR (carpetas `int8/` e `int4/`), exportado con optimum-intel; el modelo base esta en formato PyTorch/BF16 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena nada: es una conversion del modelo base MiniCPM5-2B-Pi-Arete-f04bd1bc a OpenVINO IR. La arquitectura subyacente es la del modelo base, un transformer decoder-only de unos 2B parametros de la familia MiniCPM5; la informacion disponible no detalla numero de capas, dimension oculta, atencion (MHA/GQA), funcion de activacion ni uso de attention lineal.
+La informacion disponible describe el proceso de exportacion y cuantizacion, no la arquitectura del modelo base. Se sabe que el modelo original MiniCPM5-2B-Pi-Arete-f04bd1bc se ejecuta en PyTorch en BF16 (commit `5f1df22` usado como referencia) y que esta distribucion lo convierte a OpenVINO IR con optimum-intel. La cuantizacion int4 emplea el algoritmo AWQ de NNCF junto con estimacion de escala, calibrada sobre el conjunto wikitext2; la variante int8 aplica cuantizacion de pesos a 8 bits. El repositorio incluye una carpeta `calibration/` con el conjunto de calibracion, el conjunto de validacion (held-out), resultados y comandos, y una carpeta `training/` que explica como se entreno el modelo base y como ajustarlo finamente.
 
-En cuanto al proceso de compresion, la variante int8 aplica cuantizacion de pesos a 8 bits. La variante int4 usa cuantizacion de pesos a 4 bits con NNCF en modo AWQ (Activation-aware Weight Quantization) mas estimacion de escala, calibrada con el conjunto wikitext2. El repositorio incluye un directorio `calibration/` con el conjunto de calibracion, el conjunto de validacion (held-out), los resultados y los comandos empleados para los cuantos GGUF dinamicos, y un directorio `training/` que describe como se entreno el modelo base y como ajustarlo finamente. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones arquitectonicas del modelo base (atencion, decodificacion especulativa, etc.). Cualquier afirmacion al respecto seria especulativa.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el marco de un modelo de 2B parametros; la informacion disponible no detalla capacidades especificas mas alla de las genericas de la familia MiniCPM5.
-- Razonamiento y codigo: no confirmado en la informacion disponible para esta variante.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Despliegue en hardware Intel (CPU, GPU integrada, NPU) y en CPU de Apple silicon mediante OpenVINO.
+- Generacion de texto autoregresiva: el modelo base es un modelo de lenguaje causal; esta distribucion conserva esa capacidad en formato OpenVINO.
+- Inferencia en CPU, GPU y NPU de Intel, y en CPU de Apple silicon, gracias al backend OpenVINO.
+- Dos niveles de compresion seleccionables (int8 e int4) para ajustar el equilibrio entre calidad y memoria.
+- Integracion con el ecosistema Hugging Face mediante `optimum.intel.OVModelForCausalLM` y `AutoTokenizer`.
+- Capacidades especificas del modelo base (codigo, matematicas, tool calling, agentes, vision, modo thinking, multilingue) no estan documentadas en la informacion proporcionada y no pueden confirmarse.
 
 ## Casos de uso
 
-- Inferencia en portatiles sin GPU NVIDIA: la variante int4 (1.513 MiB) permite cargar el modelo en un portatil con CPU Intel moderna y generar texto en local sin depender de la nube, usando OpenVINO como runtime.
-- Asistentes locales de bajo consumo en mini-PC con NPU Intel: al estar exportado para NPU, encaja en escenarios de escritorio donde se busca reducir consumo energetico y latencia frente a la ejecucion en CPU.
-- Prototipado rapido de pipelines de generacion de texto: la API de optimum.intel (`OVModelForCausalLM`) permite sustituir el backend de transformers por OpenVINO con cambios minimos en el codigo, util para validar ideas antes de escalar a modelos mayores.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye conjuntos de calibracion y held-out, lo que permite medir la perdida de calidad de int8 frente a int4 en wikitext2 y decidir que variante desplegar.
-- Despliegue en entornos con restricciones de memoria: con 1,5 GB en int4, el modelo cabe en dispositivos con 4-8 GB de RAM, adecuado para demos, pruebas de integracion y entornos CI que necesitan un LLM pequeno y reproducible.
-- Base para fine-tuning posterior: el directorio `training/` documenta como ajustar el modelo base, de modo que un equipo puede partir de esta variante para tareas especificas y volver a exportar a OpenVINO.
-- Educacion e investigacion: sirve como ejemplo completo de flujo optimum-intel + NNCF + calibracion, replicable con otros modelos de la misma familia.
+- Inferencia en portatiles sin GPU dedicada: la variante int4 (1.513 MiB) cabe en equipos con 8 GB de RAM y permite ejecutar un modelo de 2B en CPU Intel con OpenVINO, util para asistentes locales o pruebas de concepto.
+- Despliegue en NPU de Intel: al estar exportado a OpenVINO IR, el modelo puede ejecutarse en las NPU integradas de las plataformas Intel recientes, liberando CPU y GPU para otras tareas en sistemas embebidos o mini-PC.
+- Prototipado rapido en Apple silicon: la model card reporta 13,4-13,7 tok/s en CPU de un Apple M4 con 16 GB, suficiente para demos interactivas y validacion de flujos sin depender de la GPU.
+- Evaluacion de cuantizacion en pipelines de ML: la tabla de divergencia KL permite comparar int8 frente a int4 y frente a alternativas GGUF/MLX, lo que sirve para elegir el formato de despliegue en funcion de la tolerancia a la degradacion.
+- Fine-tuning y calibracion reproducibles: las carpetas `calibration/` y `training/` documentan el proceso, lo que facilita re-calibrar sobre un dominio propio (por ejemplo, texto tecnico o legal) antes de desplegar.
+- Servicio de generacion de texto de baja concurrencia en entornos con CPU: para cargas ligeras donde no se justifica una GPU, la variante int8 ofrece mayor fidelidad (KLD 0,0056) a costa de 2.423 MiB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card proporciona una comparativa de divergencia KL frente al modelo BF16 de referencia, medida sobre 32 fragmentos de 512 tokens (8.160 tokens puntuados) del conjunto held-out, con velocidad medida en un Apple M4 de 16 GB (128 tokens nuevos, greedy; MLX en GPU, OpenVINO en CPU).
+
+| Variante | KLD media | Percentil 99 | Mismo token top | tok/s |
+|---|---:|---:|---:|---:|
+| MLX 4bit | 0,1538 | 0,878 | 77,8% | 72,9 |
+| OpenVINO int8 (CPU) (este repo) | 0,0056 | 0,028 | 94,6% | 13,4 |
+| OpenVINO int4 (CPU) (este repo) | 0,1149 | 0,726 | 81,4% | 13,7 |
+
+Como referencia, la model card cita la tabla GGUF medida sobre el mismo texto con llama.cpp: Q4_K_M 0,0548 en modo simple y 0,0373 en modo dinamico. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: int4 aproximadamente 1,5 GB de pesos; int8 aproximadamente 2,4 GB de pesos. A esto hay que sumar el espacio para el contexto KV cache, que depende de la longitud de contexto (no disponible).
-- GPU recomendadas: no hay datos de rendimiento; el artefacto esta pensado para GPU integradas Intel (iGPU) y NPU Intel, no para GPUs NVIDIA.
-- CPU: cualquier CPU Intel con soporte OpenVINO (generaciones recientes con AVX2/AVX-512 o AMX); tambien CPUs de Apple silicon.
-- Cabe en hardware de consumo: si, en equipos con 8 GB de RAM o mas para la variante int4; 4 GB o mas para int8 en el caso de modelos de 2B con contexto corto.
-- Opciones de despliegue: OpenVINO Runtime a traves de optimum-intel (`OVModelForCausalLM`); tambien es posible usar los cuantos GGUF del modelo base con llama.cpp u Ollama, aunque no forman parte de este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: int8 ocupa 2.423 MiB de pesos; int4 ocupa 1.513 MiB. A esto hay que sumar el overhead del runtime OpenVINO y la cache KV, no cuantificada en la informacion disponible.
+- GPU recomendadas: no se especifican; el modelo esta pensado para CPU, GPU integrada y NPU de Intel, y para CPU de Apple silicon.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 4 GB de VRAM para int8 y alrededor de 2-3 GB para int4, aunque la model card no reporta mediciones en GPU dedicada.
+- Opciones de despliegue: OpenVINO Runtime mediante `optimum.intel.OVModelForCausalLM`; el modelo base dispone de variantes GGUF (llama.cpp) y MLX segun los enlaces de la model card.
+- Latencia y throughput: 13,4 tok/s (int8) y 13,7 tok/s (int4) en CPU de Apple M4 con 16 GB, generacion greedy de 128 tokens. No hay datos de throughput en GPU Intel ni en NPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Calidad relativa |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-Pi-Arete-f04bd1bc-OpenVINO (este) | ~2B | no disponible | OpenVINO IR int8/int4 | other | Optimizado para Intel CPU/GPU/NPU |
-| MiniCPM5-2B-Pi-Arete-f04bd1bc (base) | ~2B | no disponible | safetensors / GGUF | other | Modelo original sin comprimir |
-| Alternativas de ~2B (p. ej. Qwen2.5-1.5B, Gemma-2-2B) | 1,5-2B | 32K-8K segun modelo | safetensors, GGUF | Apache-2.0 / Gemma license | No comparables en rendimiento por falta de benchmarks de este modelo |
+| MiniCPM5-2B-Pi-Arete-f04bd1bc-OpenVINO int8 | ~2B | no disponible | OpenVINO IR | other | KLD 0,0056 frente a BF16 |
+| MiniCPM5-2B-Pi-Arete-f04bd1bc-OpenVINO int4 | ~2B | no disponible | OpenVINO IR | other | KLD 0,1149 frente a BF16 |
+| MiniCPM5-2B-Pi-Arete-f04bd1bc-GGUF Q4_K_M | ~2B | no disponible | GGUF | other | KLD 0,0548 (simple) / 0,0373 (dinamico) |
+| MiniCPM5-2B-Pi-Arete-f04bd1bc MLX 4bit | ~2B | no disponible | MLX | other | KLD 0,1538 |
 
-La comparacion cuantitativa con alternativas no es posible con la informacion disponible: no hay benchmarks publicados para este artefacto ni datos de contexto o idiomas del modelo base.
+La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye modelos alternativos de otros autores. No se dispone de datos de contexto ni de benchmarks de tareas para comparar con modelos de 2B de otras familias.
 
 ## Limitaciones y advertencias
 
-- La model card no detalla la licencia ("other"); es imprescindible revisar los terminos del modelo base antes de cualquier uso comercial.
-- No se declaran idiomas soportados; el rendimiento en castellano es desconocido y podria ser limitado.
-- No hay informacion sobre la longitud de contexto, lo que impide planificar casos de uso con documentos largos.
-- La cuantizacion int4 con AWQ puede degradar la calidad respecto a los pesos originales en tareas sensibles (matematicas, codigo); conviene validar con el conjunto held-out incluido.
-- Riesgo de alucinacion propio de un modelo de 2B parametros: no es adecuado para tareas que exijan alta fiabilidad factual sin verificacion.
-- Sesgos: no documentados en la informacion disponible; cabe esperar los sesgos heredados de los datos de entrenamiento del modelo base.
-- El autor del repositorio es un usuario individual, no el equipo oficial de MiniCPM; la trazabilidad y el mantenimiento no estan garantizados.
-- El artefacto esta limitado al runtime OpenVINO; no es directamente utilizable en vLLM, TGI o llama.cpp sin reconvertir.
+- La licencia es "other" y no se detallan sus terminos; es imprescindible revisar la licencia del modelo base antes de cualquier uso comercial.
+- La cuantizacion int4 introduce una degradacion medible: KLD media de 0,1149 y solo un 81,4% de coincidencia en el token top frente al BF16. Para tareas sensibles a la fidelidad, usar int8.
+- La variante int8, aunque mas fiel (KLD 0,0056), ocupa 2.423 MiB y puede no caber en dispositivos con memoria muy limitada.
+- No se documentan sesgos, idiomas soportados ni comportamiento multilingue del modelo base; no se puede garantizar calidad fuera del idioma de entrenamiento.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de 2B; no se han publicado evaluaciones de factualidad.
+- No hay datos de rendimiento en GPU Intel ni en NPU, solo en CPU de Apple M4; el throughput en otros hardware es desconocido.
+- El repositorio tiene muy pocas descargas (15) y cero likes, por lo que no cuenta con validacion comunitaria amplia.
+- La fecha de creacion indicada (2026-12-06) es posterior a la fecha habitual de referencia; verificar la vigencia de los artefactos antes de usarlos en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/MiniCPM5-2B-Pi-Arete-f04bd1bc-OpenVINO
+- Hugging Face (este repositorio): https://huggingface.co/Lucasgitguy-co/MiniCPM5-2B-Pi-Arete-f04bd1bc-OpenVINO
 - Modelo base: https://huggingface.co/Lucasgitguy-co/MiniCPM5-2B-Pi-Arete-f04bd1bc
+- Variante GGUF del modelo base: https://huggingface.co/Lucasgitguy-co/MiniCPM5-2B-Pi-Arete-f04bd1bc-GGUF
 - Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
+- Script de benchmark lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep

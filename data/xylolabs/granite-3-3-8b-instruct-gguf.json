@@ -25,12 +25,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2333,
+  "downloads_30d": 3216,
   "trending_score": 0,
   "parameters": 8170864640,
   "parameters_human": "8.17B",
-  "storage_bytes": 51229225120,
-  "storage_human": "51.2 GB",
+  "storage_bytes": 42544960192,
+  "storage_human": "42.5 GB",
   "context_length": 131072,
   "base_model": "ibm-granite/granite-3.3-8b-instruct",
   "formats": [

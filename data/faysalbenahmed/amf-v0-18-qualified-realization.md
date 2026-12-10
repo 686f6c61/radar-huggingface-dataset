@@ -2,114 +2,102 @@
 
 ## Resumen
 
-AMF-v0.18-Qualified-Realization es un adaptador LoRA (PEFT) publicado por el usuario faysalbenahmed sobre el modelo base mistralai/Mistral-7B-Instruct-v0.3. No se trata de un modelo completo, sino de un componente de adaptación de bajo rango que el autor presenta dentro del marco «AMF» (siglas no desarrolladas en la información disponible). El repositorio ocupa prácticamente 0 GB y el fichero de pesos del adaptador mide 6.839.183 bytes, coherente con un LoRA de rango bajo sobre un transformer de aproximadamente 7.200 millones de parámetros.
+AMF v0.18 — Qualified Intelligence Realization es un adaptador LoRA publicado por el desarrollador independiente faysalbenahmed sobre el modelo base mistralai/Mistral-7B-Instruct-v0.3. No se presenta como un ajuste fino convencional, sino como el artefacto central de una campana cientifica de dos generaciones que exploro multiples loci de intervencion (adaptacion LoRA continuada, adaptacion fresca, reutilizacion, canonicalizacion de representacion y cambio de sustrato) hasta cerrar un frontier de investigacion y congelar un ganador exacto.
 
-El aspecto más relevante de esta publicación no es el adaptador en sí, sino la metodología que lo acompaña. El autor denomina «realización cualificada» al objeto compuesto por el modelo base fijado en una revisión concreta (`c170c708c41dac9275d15a8fff4eca08d52bab71`), el adaptador LoRA histórico exacto, una transformación de entrada denominada `CANONICALIZE_TO_RECORDS_V1`, un contrato de suficiencia de evidencia y un runtime de inferencia propio. Es decir, el autor advierte explícitamente de que cargar únicamente el adaptador PEFT de la raíz del repositorio no reproduce la realización cualificada.
+El objeto cualificado no es el LoRA aislado, sino la realizacion compuesta: Mistral-7B-Instruct-v0.3 fijado a una revision concreta, mas el adaptador historico exacto, mas una transformacion de entrada denominada CANONICALIZE_TO_RECORDS_V1, mas un contrato de prompt/salida de suficiencia de evidencia y un runtime de inferencia. La tesis del autor es que los modelos son sustratos y el producto es la realizacion cualificada.
 
-El modelo se presenta como caso de estudio de «inteligencia científica»: el autor reporta que un candidato alternativo con mayor puntuación bruta fue descartado por no satisfacer la regla de confirmación configurada, y publica métricas de cualificación internas sobre tres conjuntos de 128 muestras cada uno. El repositorio no declara idiomas soportados, no documenta la composición del dataset de entrenamiento y se distribuye con licencia «other» sin términos detallados. Con 0 descargas en el momento de la consulta, se trata de un artefacto de investigación sin validación comunitaria.
+Es relevante por su enfoque metodologico: preserva ramas negativas y rechazadas, cierra el frontier de investigacion antes de abrir evidencia protegida y emite un veredicto terminal de cualificacion. El adaptador ocupa unos 6,8 MB y el repositorio publico es una proyeccion saneada de la campana canonica, con 13 descargas y sin likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral 7B) con adaptador LoRA/PEFT acoplado; la realización completa añade la transformación `CANONICALIZE_TO_RECORDS_V1`, un contrato de suficiencia de evidencia y un runtime de inferencia |
-| Parámetros totales | Aproximadamente 7.200 millones en el modelo base; el adaptador publicado ocupa 6.839.183 bytes |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 32.768 tokens según el modelo base Mistral-7B-Instruct-v0.3; no se especifica en la model card |
-| Tipos de cuantización | No especificados en la model card; el adaptador se distribuye en safetensors y la cuantización se aplicaría al modelo base |
-| Idiomas soportados | No disponibles (la model card no los declara; hereda las capacidades del modelo base) |
-| Licencia | other (sin términos detallados en la información disponible) |
-| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`), formato PEFT/LoRA |
-| Modelo base | mistralai/Mistral-7B-Instruct-v0.3 (revisión fijada `c170c708c41dac9275d15a8fff4eca08d52bab71`) |
-| Librería | peft |
-| Pipeline | text-generation |
-| Tamaño del repositorio | 0.0 GB |
-| Descargas / likes | 0 descargas / 1 like |
-| Fechas | Creado el 2026-09-14; actualizado el 2026-09-17 |
-| Identidad del adaptador | SHA-256 del árbol: `36c1f91df36aa00802ea65d721657b5a1af699f23b0beaddf9d95e3afd741145`; SHA-256 de los pesos: `88094b7f6a88586eb5201efa7051f10232602c618d3eb8e34046f18bb16dcb71` |
+| Arquitectura | Transformer decoder-only (Mistral-7B-Instruct-v0.3) con adaptador LoRA PEFT |
+| Parametros totales | 7B en el modelo base; adaptador de 6.839.183 bytes |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft |
+| Modelo base | mistralai/Mistral-7B-Instruct-v0.3 |
+| Revision base fijada | c170c708c41dac9275d15a8fff4eca08d52bab71 |
+| Transformacion de entrada | CANONICALIZE_TO_RECORDS_V1 |
+| SHA-256 del arbol del adaptador | 36c1f91df36aa00802ea65d721657b5a1af699f23b0beaddf9d95e3afd741145 |
+| SHA-256 de pesos del adaptador | 88094b7f6a88586eb5201efa7051f10232602c618d3eb8e34046f18bb16dcb71 |
+| Tamano del repositorio | 0.0 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder-only correspondiente a Mistral-7B-Instruct-v0.3, sobre el que se aplica un adaptador LoRA de bajo rango. El repositorio raíz expone dos ficheros de conveniencia (`adapter_model.safetensors`, copia byte a byte de los pesos cualificados, y `adapter_config.json`, apuntando al modelo base fijado) para compatibilidad con Hugging Face y PEFT. Los ficheros históricos se conservan en `qualified_adapter_exact/` y la relación entre ambos conjuntos queda registrada en `PORTABLE_ADAPTER_RECEIPT.json`. El autor indica que el `adapter_config.json` original conserva intencionadamente una ruta de caché local histórica.
+La arquitectura subyacente es la del transformer decoder-only de Mistral-7B-Instruct-v0.3, sobre el que se aplica un adaptador LoRA de bajo rango gestionado con la libreria PEFT. El adaptador no modifica los pesos base: se adjunta en tiempo de inferencia sobre la revision fijada del modelo base. La innovacion declarada no reside en la arquitectura neuronal, sino en el proceso de cualificacion: una campana de dos generaciones acumulativas que exploro varios loci de intervencion y selecciono la realizacion mediante una secuencia de evidencia declarada (investigacion, cierre del frontier, congelacion del ganador exacto, evaluacion protegida ROB/OOD, puerta pre-final, Fresh Final y autoridad de cualificacion).
 
-No se documenta en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otro método de alineación. Sí se describe el proceso de selección: AMF exploró varios loci de intervención (adaptación LoRA continuada, adaptación nueva, reutilización, canonicalización de representación y un cambio de sustrato) y la realización finalmente cualificada fue `g02-reuse-g01-canonicalize-historical-be`. La innovación declarada no es arquitectónica sino de pipeline: la transformación `CANONICALIZE_TO_RECORDS_V1` (cuya fuente tiene SHA-256 `5f32ab909812fa239233be764cfdc6286ea33197314108c2670c8b5ef5f03af3`) normaliza la entrada a un formato de registros canónicos, y la salida queda sujeta a un contrato de suficiencia de evidencia. El autor subraya que se descartó un candidato G2 de LoRA continuado con mayor puntuación absoluta en `SEARCH_CONFIRM` por no cumplir la regla de confirmación configurada. La misión asociada se denomina `explicit_evidence_sufficiency_v5_cumulative_scientist`.
+El entrenamiento incluyo adaptacion LoRA continuada y adaptacion fresca, ademas de reutilizacion de adaptadores historicos y canonicalizacion de representacion. Una rama de LoRA continuada obtuvo mayor puntuacion absoluta en SEARCH_CONFIRM, pero no cumplio la regla de elegibilidad de continuacion incremental registrada y por tanto no entro en el frontier confirmado por investigacion. La realizacion canonicalizada sobrevivio a la confirmacion fresca. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto condicionada por el modelo base Mistral-7B-Instruct-v0.3.
-- Producción de salidas con validación de esquema: el autor reporta un 100 % de esquema válido en los tres roles evaluados (ROB, OOD y Fresh Final).
-- Canonicalización de representación de entrada a registros mediante `CANONICALIZE_TO_RECORDS_V1`, orientada a tareas de suficiencia de evidencia.
-- Razonamiento sobre suficiencia de evidencia científica dentro del contrato declarado por el autor.
-- Integración con el ecosistema PEFT: carga mediante `transformers` + `peft` sobre el modelo base fijado.
-- Ejecución mediante un runtime propio (`runtime/inference.py`) para la realización pública completa.
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado como capacidad específica.
-- Capacidades multilingües: no disponibles; no se declaran idiomas.
-- Capacidades de visión, audio o modo «thinking» explícito: no documentadas.
-- Capacidad de fine-tuning adicional sobre el adaptador: técnicamente posible por ser un artefacto LoRA, aunque no documentada por el autor.
+- Generacion de texto condicionada a un contrato de suficiencia de evidencia y a la transformacion de entrada CANONICALIZE_TO_RECORDS_V1.
+- Razonamiento orientado a tareas de mision acotadas, con salida validada contra esquema (100% de validez de esquema reportada en las tres evaluaciones).
+- Clasificacion y respuesta estructurada sobre registros canonicalizados.
+- Capacidad heredada de instrucciones del modelo base Mistral-7B-Instruct-v0.3.
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
+- No se documenta soporte de agentes ni razonamiento multi-paso en la informacion disponible.
+- Capacidades multilingues: no disponibles.
+- No se documentan modos especiales (thinking, vision, audio) en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación de suficiencia de evidencia en dominios científicos: el modelo está diseñado para decidir si la evidencia aportada basta para sostener una afirmación, con salida sujeta a un contrato formal y esquema validado al 100 % según el autor.
-- Extracción y normalización de registros estructurados: la transformación `CANONICALIZE_TO_RECORDS_V1` convierte entradas heterogéneas en registros canónicos, lo que resulta útil en pipelines de ingesta documental donde el formato de origen varía.
-- Auditoría de pipelines de decisión automatizada: el repositorio incluye recibos de identidad, hashes de pesos, hashes de árbol y un ledger de 92 eventos con head SHA-256, lo que permite trazar qué artefacto exacto produjo cada resultado.
-- Investigación en adaptación parametral eficiente: sirve como caso de estudio de selección de adaptadores LoRA bajo reglas de confirmación, incluyendo el rechazo documentado de un candidato con mayor puntuación bruta.
-- Clasificación con validación estricta de esquema: los roles ROB, OOD y Fresh Final reportan un 100 % de validez de esquema, lo que encaja en sistemas que no pueden tolerar salidas malformadas.
-- Prototipado de asistentes de investigación documental multi-turno: al apoyarse en Mistral-7B-Instruct-v0.3, hereda una ventana de contexto de 32.768 tokens, adecuada para conversaciones con documentación extensa.
-- Despliegue on-premise con recursos limitados: al tratarse de un adaptador de 6,84 MB sobre un modelo de 7B cuantizable a 4 bits, es viable en hardware de gama de consumo dentro de entornos con requisitos de soberanía de datos.
-- Reproducción de experimentos con procedencia verificable: los hashes publicados (paquete de misión, archivo de resultados canónico, recibos de identidad y veredicto) permiten comprobar la integridad de la ejecución, aunque las filas protegidas no se publican.
+- Evaluacion de metodologias de cualificacion de IA: el repositorio sirve como caso de estudio reproducible de un proceso que separa investigacion, evidencia protegida y veredicto terminal, util para equipos que disenan pipelines de validacion de modelos.
+- Clasificacion con contrato de evidencia: el modelo puede usarse en tareas donde la salida debe ajustarse a un esquema y a un criterio de suficiencia de evidencia, gracias a la validez de esquema del 100% reportada en ROB, OOD y Fresh Final.
+- Investigacion en adaptacion eficiente: el adaptador de 6,8 MB permite experimentar con LoRA sobre Mistral-7B sin necesidad de almacenar pesos completos, adecuado para laboratorios con recursos limitados.
+- Auditoria de procedencia: los hashes SHA-256 de arbol, pesos, canonicalizador y recibos de identidad permiten verificar la integridad de la realizacion en entornos de investigacion reproducible.
+- Docencia y divulgacion sobre evaluacion de modelos: la separacion entre frontier de investigacion y evidencia protegida es un ejemplo didactico de diseno experimental con conjuntos de validacion reservados.
+- Reproduccion de campanas cientificas: el paquete de mision y el archivo de resultados canonicos con 92 eventos de ledger permiten reconstruir el proceso de seleccion de la realizacion ganadora.
+- Prototipado de sistemas de IA especificos de mision: el concepto de realizacion compuesta (modelo base, adaptador, transformacion de entrada y contrato) puede servir de plantilla para despliegues acotados con criterios de aceptacion explicitos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento disponibles provienen del protocolo interno de cualificación AMF declarado por el autor. Cada rol comprende 128 muestras evaluadas.
+| Evaluacion | Precision parent | Precision cualificada | Ganancia | Macro-F1 cualificado | Esquema valido |
+|---|---:|---:|---:|---:|---:|
+| ROB | 71,88% | 90,63% | +18,75 pts | 90,63% | 100% |
+| OOD | 50,00% | 85,16% | +35,16 pts | 85,05% | 100% |
+| Fresh Final | 47,66% | 81,25% | +33,59 pts | 81,18% | 100% |
 
-| Rol | Exactitud padre | Exactitud cualificada | Ganancia | Macro-F1 padre | Macro-F1 cualificado | Esquema válido |
-|---|---:|---:|---:|---:|---:|---:|
-| ROB | 71,88 % | 90,63 % | +18,75 pts | 73,03 % | 90,63 % | 100 % |
-| OOD | 50,00 % | 85,16 % | +35,16 pts | 35,92 % | 85,05 % | 100 % |
-| Fresh Final | 47,66 % | 81,25 % | +33,59 pts | 39,50 % | 81,18 % | 100 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores proceden de un protocolo interno del propio autor, no de una certificación externa, y no son comparables directamente con benchmarks públicos. El autor indica además que Fresh Final es una prueba de generalización acotada sobre familias de representación soportadas y no debe interpretarse como evidencia de generalización universal a formatos o dominios arbitrarios.
+Cada rol contuvo 128 muestras evaluadas. El autor advierte que estos resultados estan acotados a la mision y no implican fiabilidad universal. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del adaptador: 6.839.183 bytes (aproximadamente 6,84 MB), negligible frente al modelo base.
-- Pesos del modelo base en FP16/BF16: en torno a 14,5 GB solo de parámetros, más caché KV; con 32.768 tokens de contexto la caché KV crece de forma apreciable.
-- Cuantización a 4 bits: aproximadamente 4-5 GB de pesos, lo que permite ejecución en GPUs de consumo con 8-12 GB de VRAM (por ejemplo, RTX 3060 de 12 GB o RTX 4070), asumiendo margen para la caché KV según longitud de contexto.
-- GPUs de gama profesional recomendadas: A100 40/80 GB, H100, L40S o A10G/L4 de 24 GB para FP16 con contextos largos.
-- GPUs de consumo: RTX 3090, RTX 4090 y RTX 5090 (24-32 GB) pueden ejecutar el modelo en FP16/BF16 con contexto moderado; en 8 bits o 4 bits caben en GPUs de 8-16 GB.
-- Opciones de despliegue: `transformers` + `peft` (ruta documentada por el autor), runtime propio `runtime/inference.py`, vLLM con soporte de adaptadores LoRA, TGI con adaptadores, y llama.cpp/Ollama tras fusionar el adaptador con `merge_and_unload()` y convertir el modelo resultante a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende de la cuantizacion del modelo base de 7B y del runtime empleado.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el modelo base de 7B es potencialmente desplegable en GPUs de consumo con cuantizacion, pero no se confirma en la documentacion.
+- Opciones de despliegue: el autor menciona un runtime de inferencia de conveniencia que carga el modelo base fijado y adjunta el adaptador; no se detallan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de adaptadores LoRA comparables en la información proporcionada, por lo que la comparación se limita a características estructurales frente al modelo base.
-
-| Modelo | Parámetros | Contexto | Licencia | Distribución | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AMF-v0.18-Qualified-Realization | Adaptador sobre ~7.200 M | 32.768 tokens (heredado del base) | other (sin detalle) | Adaptador PEFT en safetensors (6,84 MB) | Métricas internas de cualificación (ROB 90,63 %, OOD 85,16 %, Fresh Final 81,25 % en 128 muestras por rol) |
-| mistralai/Mistral-7B-Instruct-v0.3 (modelo base) | ~7.200 M | 32.768 tokens | No disponible en la información proporcionada | Pesos completos | No disponible en la información proporcionada |
+| AMF v0.18 Qualified Realization | 7B base + LoRA de 6,8 MB | no disponible | Adaptador LoRA con proceso de cualificacion y contrato de evidencia | other | Hugging Face, 13 descargas |
+| Mistral-7B-Instruct-v0.3 | 7B | no disponible en esta ficha | Modelo base instructivo general | Apache 2.0 (segun el modelo base) | Ampliamente disponible |
+| Otros adaptadores LoRA sobre Mistral-7B | 7B base + adaptador | no disponible | Ajuste fino eficiente para tareas especificas | variable | Hugging Face |
 
-No se han identificado en la información disponible otros adaptadores de la misma categoría (canonicalización de representación orientada a suficiencia de evidencia) con los que establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador de la raíz del repositorio no reproduce por sí solo la realización cualificada: el autor exige además `CANONICALIZE_TO_RECORDS_V1`, el contrato de suficiencia de evidencia y el runtime AMF. Cargarlo de forma aislada produce un comportamiento distinto del reportado.
-- Los resultados de cualificación proceden de un protocolo interno del autor y no constituyen certificación externa; el propio repositorio lo declara explícitamente.
-- El tamaño de la evaluación es reducido: 128 muestras por rol, repartidas en tres roles.
-- Fresh Final es una prueba de generalización acotada sobre familias de representación soportadas; no demuestra generalización universal a formatos o dominios no vistos.
-- Las filas protegidas, las filas de Fresh Final, sus semillas y los ficheros de predicción protegidos y finales no se publican, lo que limita la reproducción independiente de las métricas.
-- La licencia es «other» y no se detallan sus términos en la información disponible; esto impide determinar si el uso comercial está permitido o sujeto a condiciones.
-- No se declaran idiomas soportados, por lo que no puede afirmarse cobertura multilingüe más allá de la que herede el modelo base.
-- El riesgo de alucinación es el inherente a Mistral-7B-Instruct-v0.3; la validez de esquema al 100 % no implica corrección factual del contenido.
-- `RUN_RESULT.json` contiene `publication_ready=false` porque el exportador a Hugging Face con control de acceso no se ejecutó durante la campaña; el autor sostiene que el veredicto de cualificación es independiente de ese flujo.
-- `adapter_config.json` conserva una ruta de caché local histórica, lo que puede provocar errores de carga si no se fija explícitamente el modelo base y la revisión.
-- Sin descargas y con un solo «like», el modelo carece de validación por parte de la comunidad; no hay informes independientes de comportamiento en producción.
-- No hay datos publicados sobre sesgos, composición del dataset de entrenamiento ni proceso de alineación, lo que dificulta cualquier evaluación de riesgos.
+- Los resultados estan acotados a la mision y no implican fiabilidad universal, segun el propio autor.
+- El repositorio es una proyeccion publica saneada: no se publican filas protegidas ROB/OOD, filas de Fresh Final, semillas protegidas ni ficheros de prediccion finales.
+- El adaptador no es un producto autonomo: requiere el modelo base fijado, la transformacion CANONICALIZE_TO_RECORDS_V1 y el contrato de prompt/salida para reproducir la realizacion cualificada.
+- El adapter_config.json conserva una ruta de cache local historica; es necesario cargar explicitamente el modelo base fijado y adjuntar el adaptador.
+- La licencia es "other": no se detallan en la informacion disponible las condiciones de uso comercial, por lo que debe consultarse el texto completo de la licencia antes de un despliegue productivo.
+- No se documentan sesgos conocidos, riesgo de alucinacion, limitaciones de contexto ni de idioma en la informacion proporcionada.
+- El numero de descargas (13) y de likes (0) sugiere una adopcion muy limitada; no hay evidencia de uso en produccion por terceros.
+- No se han publicado resultados en benchmarks estandar, lo que dificulta la comparacion con modelos de proposito general.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/faysalbenahmed/AMF-v0.18-Qualified-Realization
+- Modelo en Hugging Face: https://huggingface.co/faysalbenahmed/AMF-v0.18-Qualified-Realization
+- Evidence Explorer: https://huggingface.co/spaces/faysalbenahmed/AMF-v0.18-Evidence-Explorer
+- AMF G1 4B Experimental: https://huggingface.co/faysalbenahmed/AMF-G1-4B-Experimental
+- Stack Moderne: https://stack-moderne.fr/
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- La búsqueda web realizada no devolvió resultados técnicos relevantes: los enlaces recuperados corresponden a páginas de inicio de sesión de Netflix (netflix.com/de/login, netflix.com/de/N/login, netflix.de/login, netflix.com/?hl=de, netflix.com/de-en/login/home) y no guardan relación con el modelo.
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

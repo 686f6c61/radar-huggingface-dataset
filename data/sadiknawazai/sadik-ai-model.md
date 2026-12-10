@@ -2,49 +2,51 @@
 
 ## Resumen
 
-SADIK AI es un modelo de lenguaje conversacional publicado en Hugging Face por el usuario SadikNawazAI. Segun la model card, se trata de un derivado del modelo base Qwen3.5:4b, distribuido principalmente en formato GGUF con cuantizacion Q4_K_M y empaquetado con herramientas de despliegue (Ollama, Docker, servidor compatible con la API de OpenAI, cuaderno de Colab). El repositorio tiene un tamano de 2,6 GB y registra 4.205.751.296 parametros en pesos safetensors, lo que encaja con un modelo denso de aproximadamente 4.200 millones de parametros.
+SADIK AI 4B es un paquete de distribucion listo para ejecutar en local que empaqueta una cuantizacion GGUF Q4_K_M sin modificar del modelo Qwen3.5-4B-Base, desarrollado originalmente por el equipo Qwen de Alibaba. El autor del repositorio, SadikNawazAI, no ha reentrenado ni ajustado los pesos: su aportacion consiste en el empaquetado del fichero GGUF (2,6 GB), la redaccion de un system prompt propio, scripts de arranque para Ollama, LM Studio, llama.cpp, Docker, vLLM y Google Colab, ademas de un envoltorio FastAPI compatible con la API de OpenAI.
 
-El modelo se presenta como un asistente multilingue orientado a conversacion, con soporte declarado para ingles, hindi, hinglish, japones, chino y aleman, y una ventana de contexto de 4096 tokens segun la propia model card. Su propuesta de valor no es tanto tecnica como de accesibilidad: el autor ofrece multiples vias de ejecucion local (Ollama, LM Studio, Jan.ai, GPT4All, Docker con Open WebUI) y una API compatible con OpenAI para integrarlo en herramientas de desarrollo.
+El interes practico del paquete reside en reducir a un solo comando la puesta en marcha de un modelo de 4.205.751.296 parametros en hardware de consumo, sin necesidad de clave de API, cuenta en la nube ni entorno Python. Al estar basado en Qwen3.5-4B-Base (un modelo de razonamiento con soporte multilingue), hereda las capacidades del modelo original, aunque el paquete es exclusivamente de texto: el codificador de vision del modelo multimodal original no se incluye.
 
-La relevancia de esta ficha es limitada desde el punto de vista de la investigacion: no se han publicado resultados de benchmarks, la licencia aparece como "no disponible" en los metadatos de Hugging Face aunque la model card menciona Apache 2.0, y no hay documentacion sobre el proceso de entrenamiento o ajuste. Se trata, por tanto, de un artefacto de despliegue mas que de un modelo con contribuciones tecnicas verificables.
+La licencia Apache-2.0 del modelo base se mantiene, lo que permite uso comercial sin restricciones adicionales por parte del autor del empaquetado. La relevancia actual del repositorio es limitada en terminos de investigacion (no aporta pesos nuevos ni evaluaciones), pero resulta util como referencia de despliegue reproducible para entornos con recursos ajustados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.5:4b, segun la model card) |
-| Parametros totales | 4.205.751.296 (pesos safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (segun model card) |
-| Tipos de cuantizacion | GGUF Q4_K_M (2,5 GB); pesos safetensors completos en el repo |
-| Idiomas soportados | Ingles, hindi, hinglish, japones, chino, aleman (segun model card) |
-| Licencia | no disponible en metadatos; la model card indica Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-4B-Base) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (configuracion recomendada en el paquete; el modelo base puede soportar mas, no confirmado en la informacion disponible) |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en el repo) |
+| Idiomas soportados | en, hi, zh, ja, de (segun la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors solo como referencia del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo deriva de Qwen3.5:4b, un transformer denso de aproximadamente 4.200 millones de parametros. No se especifica si se trata de un ajuste fino (fine-tuning), de una destilacion o de una simple reempaquetadura del modelo base en formato GGUF. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT.
+El paquete no introduce cambios arquitectonicos: los pesos son una cuantizacion Q4_K_M del checkpoint Qwen3.5-4B-Base, un transformer decoder-only de 4,2 mil millones de parametros. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF, DPO u otras tecnicas de alineacion; esa informacion corresponderia a la model card de Qwen, no a este repositorio.
 
-Tampoco se describen innovaciones tecnicas propias: no hay mencion a decodificacion especulativa, atencion lineal, mezcla de expertos ni modulos multimodales. El unico elemento diferencial documentado es el empaquetado: un `Modelfile` para Ollama, un `Dockerfile` y `docker-compose.yml` con Open WebUI, un `api_server.py` que expone una API compatible con OpenAI y un cuaderno de Google Colab. La temperatura recomendada por el autor es 0,7.
+La unica innovacion atribuible al paquete es de ingenieria de despliegue: un `Modelfile` de Ollama con system prompt propio, un `docker-compose.yml` que levanta llama.cpp con Open WebUI, un `api_server.py` que expone una API compatible con OpenAI sobre Ollama, un cuaderno de Colab y un `Dockerfile` basado en Ollama. El autor etiqueta explicitamente el paquete como "no entrenado por Sadik" y advierte que la ruta de vLLM con GGUF para Qwen3.5 es experimental y no ha sido probada en GPU con este fichero concreto.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en seis idiomas declarados (ingles, hindi, hinglish, japones, chino, aleman).
-- Respuesta a preguntas de identidad y conversacion general ("Who are you?", "Aap kaun ho bhai?").
-- Despliegue local mediante Ollama, LM Studio, Jan.ai, GPT4All y Docker.
-- Exposicion de una API compatible con OpenAI (`/v1/chat/completions`) a traves de `api_server.py`, integrable en VS Code, Cursor, SillyTavern y clientes similares.
-- Ejecucion en Google Colab mediante cuaderno incluido.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito (thinking mode).
+- Generacion de texto conversacional multi-turno, con plantilla de chat de Qwen incluida en el GGUF.
+- Modo de razonamiento (etiquetas think) heredado de Qwen3.5, desactivable mediante `--think=false` en Ollama, `--reasoning off` en llama.cpp o `"think": false` en la API.
+- Capacidades multilingues declaradas para ingles, hindi, chino, japones y aleman.
+- Servido a traves de API compatible con OpenAI (endpoint `/v1`) mediante el envoltorio FastAPI incluido.
+- Integracion con Ollama, LM Studio, llama.cpp, Docker (llama.cpp + Open WebUI) y Google Colab.
+- Soporte experimental de vLLM mediante el plugin `vllm-gguf-plugin`.
+- No incluye vision: el codificador multimodal del modelo original ha sido descartado.
+- No se documenta soporte de tool calling ni de flujos de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local sin conexion: el modelo puede ejecutarse en una maquina de sobremesa mediante Ollama o LM Studio con el archivo GGUF Q4_K_M de 2,5 GB, sin enviar datos a servicios externos. Adecuado para prototipos de chat privados.
-- Integracion en entornos de desarrollo con API compatible con OpenAI: gracias a `api_server.py`, puede configurarse como backend local en VS Code o Cursor para autocompletado y chat de codigo basico, aunque sin garantias de calidad en tareas complejas de programacion.
-- Despliegue en contenedores para demos: el `docker-compose.yml` levanta Ollama y Open WebUI en `localhost:3000`, lo que permite montar una interfaz de chat funcional en minutos para demostraciones o entornos de prueba.
-- Pruebas de concepto multilingues: con contexto de 4096 tokens y soporte declarado de seis idiomas, sirve para validar flujos de atencion al cliente en hindi, hinglish o japones antes de invertir en modelos mayores.
-- Educacion y experimentacion: el modelo esta pensado por su autor (un estudiante de 11 anos) como ejemplo didactico de publicacion y despliegue de un modelo en Hugging Face, util para talleres introductorios de IA.
-- Chat de personaje o rol en clientes tipo SillyTavern: la API compatible con OpenAI y la temperatura recomendada de 0,7 permiten usarlo como backend conversacional en este tipo de frontends.
-- Ejecucion en Google Colab con GPU gratuita: el cuaderno incluido facilita probar el modelo sin hardware propio, util para evaluaciones rapidas.
+- Asistente conversacional local sin conexion: el GGUF de 2,6 GB se ejecuta en CPU o GPU de consumo mediante Ollama con un solo comando, adecuado para entornos con requisitos de privacidad o sin acceso a APIs en la nube.
+- Prototipado rapido de aplicaciones de chat: el envoltorio `api_server.py` expone un endpoint compatible con OpenAI en `http://localhost:8000/v1`, lo que permite apuntar clientes existentes (SDKs de OpenAI, LangChain, etc.) sin cambiar codigo.
+- Despliegue en estaciones de trabajo con GPU modesta: al tratarse de una cuantizacion Q4_K_M de 4B, cabe en GPUs de consumo y permite iterar sobre prompts y plantillas de chat sin coste por token.
+- Educacion y demostraciones: el cuaderno de Colab y el `docker-compose.yml` con Open WebUI facilitan talleres o pruebas de concepto sobre modelos de razonamiento sin infraestructura dedicada.
+- Generacion de texto multilingue en ingles, hindi, chino, japones y aleman para tareas de redaccion o traduccion asistida en local.
+- Entorno de pruebas para comparar el comportamiento con y sin traza de razonamiento: los scripts permiten alternar `--think=false` y `--think=true` para evaluar la calidad de las respuestas directas frente a las razonadas.
+- Base para experimentos de cuantizacion: al ser un GGUF Q4_K_M de un modelo Apache-2.0, sirve como referencia para medir degradacion de calidad frente al checkpoint original en safetensors.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con cuantizacion Q4_K_M (archivo de 2,5 GB mas overhead de contexto y cache KV); en torno a 8-9 GB para pesos safetensors en FP16 (4.200 millones de parametros).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para Q4_K_M (GTX 1650, RTX 3050, RTX 4060, RTX 4090); para FP16 se recomienda RTX 3090/4090 o superiores. En entornos profesionales, A100 o H100 son sobredimensionadas para este tamano.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 4 GB o mas de VRAM usando GGUF Q4_K_M; tambien puede ejecutarse en CPU con llama.cpp u Ollama, a menor velocidad.
-- Opciones de despliegue: Ollama (`ollama run hf.co/SadikNawazAI/sadik-ai-model`), llama.cpp, LM Studio, Jan.ai, GPT4All, Docker con Open WebUI, servidor FastAPI compatible con OpenAI incluido en el repo.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de latencia.
+- VRAM estimada para inferencia: aproximadamente 2,6 GB para el fichero Q4_K_M, mas overhead de contexto (KV cache) segun la longitud de contexto configurada (4096 tokens recomendados).
+- Cabe en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM deberia poder cargarlo; el paquete menciona una T4 de Colab como opcion mas rapida que CPU.
+- CPU: funciona sin GPU, aunque el autor indica que una GPU es "mucho mas rapida"; no se proporcionan cifras de latencia ni throughput.
+- Opciones de despliegue documentadas: Ollama (ruta recomendada y probada), LM Studio, llama.cpp (`llama-cli` y `llama-server`), Docker con llama.cpp + Open WebUI, Google Colab y vLLM (experimental, no probado en GPU con este fichero).
+- Para NVIDIA en Docker: cambiar la imagen a `ghcr.io/ggml-org/llama.cpp:server-cuda` y descomentar el bloque GPU del `docker-compose.yml`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| SADIK AI | 4.200 M | 4096 | no disponible (model card: Apache 2.0) | Hugging Face, GGUF + safetensors | Sin benchmarks publicados |
-| Qwen2.5-3B / Qwen3-4B (familia Qwen) | 3.000-4.000 M | 32.768 o superior segun version | Apache 2.0 | Hugging Face, GGUF, Ollama | Modelo base de referencia; benchmarks publicados por el autor original |
-| Llama 3.2 3B | 3.200 M | 131.072 | Llama 3.2 Community License | Hugging Face, GGUF, Ollama | Benchmarks publicados; restricciones de licencia para grandes volumenes |
-| Phi-3.5-mini | 3.800 M | 131.072 | MIT | Hugging Face, GGUF, Ollama | Benchmarks publicados; orientado a razonamiento y codigo |
+| SADIK AI 4B (este repo) | 4,2 B | 4096 recomendado | GGUF Q4_K_M | Apache-2.0 | Empaquetado de Qwen3.5-4B-Base con scripts de despliegue |
+| Qwen3.5-4B-Base (original) | 4,2 B | no disponible en la informacion | safetensors | Apache-2.0 | Modelo base sin cuantizar; incluye capacidades multimodales que este paquete descarta |
+| Alternativas de ~4B en GGUF | no disponible | no disponible | GGUF | no disponible | No se dispone de datos verificados en la informacion proporcionada para establecer comparacion |
 
-La comparacion se limita a datos publicos de cada familia; no se dispone de evaluaciones directas de SADIK AI frente a estos modelos. El contexto de 4096 tokens es notablemente inferior al de las alternativas citadas.
+No se dispone de datos de rendimiento comparativo entre este paquete y otras alternativas de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia verificable de calidad en razonamiento, codigo, matematicas o multilingue.
-- Proceso de entrenamiento no documentado: se desconoce si hubo ajuste fino, que datos se usaron y si se aplicaron filtros de seguridad o alineacion.
-- Ambiguedad de licencia: los metadatos de Hugging Face indican "no disponible", mientras que la model card afirma Apache 2.0. Antes de un uso comercial debe aclararse esta discrepancia con el autor.
-- Ventana de contexto reducida (4096 tokens) en comparacion con modelos actuales de tamano similar, lo que limita conversaciones largas y tareas de recuperacion aumentada.
-- Riesgo de alucinacion no evaluado: al no haber evaluaciones publicadas, no puede descartarse un comportamiento propenso a inventar informacion.
-- Idiomas declarados sin validacion: el soporte de hindi, hinglish, japones, chino y aleman proviene unicamente de la model card, sin pruebas independientes.
-- Sin soporte documentado de tool calling, agentes o vision, lo que restringe su uso en pipelines automatizados complejos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay comunidad ni retroalimentacion que permita evaluar su robustez en produccion.
-- Modelo de autoria individual y sin mantenimiento documentado; la fecha de creacion (2026-11-11) y actualizacion (2026-11-11) sugieren un artefacto reciente y sin historial de versiones.
+- El paquete no aporta pesos nuevos ni ajuste fino: es una cuantizacion Q4_K_M de Qwen3.5-4B-Base, por lo que cualquier limitacion del modelo base se hereda integramente.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto al checkpoint en safetensors; no se han publicado evaluaciones de esa degradacion en este repositorio.
+- El modelo es de razonamiento: sin desactivar el modo think (`--think=false`, `--reasoning off` o `"think": false`), puede consumir toda la respuesta en una traza oculta y devolver una respuesta vacia, segun advierte el propio autor.
+- Solo texto: el codificador de vision del modelo multimodal original no esta incluido.
+- La ruta de vLLM con GGUF para Qwen3.5 es experimental y este fichero concreto no ha sido probado en GPU por el autor; las rutas probadas son Ollama y llama.cpp.
+- El contexto recomendado en el paquete es de 4096 tokens; no se confirma en la informacion disponible si el modelo base soporta ventanas mayores ni como se comporta la cuantizacion con contextos largos.
+- Riesgo de alucinacion y sesgos: no documentados en la model card; al tratarse de un modelo de 4B sin ajuste adicional, cabe esperar las limitaciones tipicas de su escala, pero no se aportan datos concretos.
+- Licencia Apache-2.0: permite uso comercial, pero el aviso `NOTICE` del repositorio exige mantener la atribucion al modelo base Qwen.
+- El repositorio tiene un volumen muy bajo de adopcion (184 descargas, 1 like) y no cuenta con evaluacion independiente; no debe tratarse como un modelo validado en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SadikNawazAI/sadik-ai-model
-- Ollama: https://ollama.com
-- Docker: https://docker.com
-- LM Studio: https://lmstudio.ai
-- Jan.ai: https://jan.ai
-- GPT4All: https://gpt4all.io
-- Cuaderno de Colab (referenciado en la model card): https://colab.research.google.com/github/SadikNawazAI/sadik-ai-model/blob/main/SADIK_AI_Colab.ipynb
-- Open WebUI (usado en el docker-compose): no se proporciona enlace directo en la informacion disponible
+- Repositorio Hugging Face: https://huggingface.co/SadikNawazAI/sadik-ai-model
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Google Colab: https://colab.research.google.com
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs o demos.

@@ -1,110 +1,111 @@
 # dusersad12/VertexNova-PreviewRepo
 
-# VertexNova-PreviewRepo
-
 ## Resumen
 
-VertexNova-PreviewRepo es un repositorio de pesos abiertos publicado por el usuario dusersad12 en Hugging Face. La model card se presenta como la "instantanea mas reciente" de una serie de modelos de lenguaje de pesos abiertos, post-entrenada con un curriculo de razonamiento mas largo y un calendario de optimizacion de preferencias mas denso que en entregas anteriores. El autor afirma mejoras en matematicas, codigo y conocimiento general respecto a sus versiones previas, acercandose a modelos de escala frontera manteniendo un tamano apto para servirse en un unico acelerador.
+VertexNova es un modelo de lenguaje de pesos abiertos presentado por el autor dusersad12 bajo el identificador `dusersad12/VertexNova-PreviewRepo`. Se distribuye etiquetado como `gemma` en Hugging Face y con la pipeline `feature-extraction`, aunque la model card lo describe como un modelo conversacional post-entrenado con un currículo de razonamiento ampliado y un calendario de optimización de preferencias más denso que sus versiones anteriores. El repositorio ocupa 0,0 GB y no contiene pesos publicados, por lo que se trata de un snapshot de previsualización más que de un artefacto listo para descarga.
 
-El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y esta etiquetado como `feature-extraction` con las etiquetas `transformers`, `pytorch` y `gemma`. No se especifican el numero de parametros, la longitud de contexto ni los idiomas soportados. La model card describe un uso conversacional (decodificacion greedy con temperatura 0.6 para cargas matematicas, endpoint de chat completions), lo que entra en tension con la etiqueta de pipeline `feature-extraction` y con el hecho de que el repositorio no contiene pesos visibles.
+La propuesta del modelo se centra en la profundidad de razonamiento: según la model card, la tasa de acierto en una prueba interna de estilo AIME pasó del 61,9 % en la versión previa al 84,6 %, con un consumo medio de tokens por pregunta que creció de unos 9K a 21K. También se reportan mejoras en uso de herramientas y una reducción de afirmaciones factuales sin respaldo. No se especifican parámetros totales, longitud de contexto ni composición del dataset de entrenamiento.
 
-Por su relevancia actual, se trata de un repositorio en estado de vista previa ("PreviewRepo") sin artefactos publicados, con resultados de evaluacion expresados sobre columnas anonimizadas (ModelA, ModelB, ModelA-v2), por lo que no es posible verificar ni comparar de forma independiente las cifras declaradas.
+La relevancia de esta ficha es limitada y debe interpretarse con cautela: no hay pesos descargables, no hay información sobre arquitectura más allá de la etiqueta `gemma`, y los benchmarks publicados usan nombres genéricos ("Math Reasoning", "Code Generation") sin identificar los conjuntos de evaluación. Es útil como referencia de intenciones del autor, no como base para una evaluación técnica en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. La etiqueta `gemma` sugiere la familia Gemma, sin confirmar |
-| Parametros totales | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (etiqueta de Hugging Face: `gemma`; sin detalle de transformer, MoE o híbrida) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repositorio de 0.0 GB, sin pesos publicados) |
+| Formato de pesos | no disponible (repositorio de 0,0 GB, sin pesos publicados) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna (transformer denso, MoE, hibrida, etc.), el numero de parametros ni la longitud de contexto. El autor indica que el modelo ha sido "post-entrenado" con un curriculo de razonamiento mas extenso y un calendario de optimizacion de preferencias mas denso que en versiones anteriores, lo que implica al menos una fase de ajuste supervisado y otra de alineacion por preferencias (tipo RLHF/DPO), pero no se detalla la composicion del dataset, el numero de tokens de entrenamiento ni la metodologia concreta.
+La única información sobre arquitectura es la etiqueta `gemma` en Hugging Face, que sugiere una base derivada de la familia Gemma de Google, pero la model card no confirma ni detalla esta relación. No se indica número de parámetros, número de capas, dimensión oculta, mecanismo de atención ni si emplea atención lineal o decodificación especulativa.
 
-La unica innovacion tecnica cuantificada en la model card es el aumento de la profundidad de razonamiento: en una sonda interna de estilo AIME, la tasa de acierto paso del 61,9% en la instantanea anterior al 84,6% en VertexNova, y el uso medio de tokens por pregunta crecio de aproximadamente 9K a 21K. El autor interpreta este aumento de consumo como evidencia de que el modelo "piensa" mas, es decir, que emplea cadenas de razonamiento mas largas. No se documentan tecnicas de atencion lineal, decodificacion especulativa ni otros mecanismos de eficiencia.
+Respecto al entrenamiento, la model card menciona un "currículo de razonamiento más largo" y un "calendario de optimización de preferencias más denso" que en versiones anteriores, lo que implica alguna forma de ajuste por preferencias (probablemente RLHF o DPO, sin especificar). No se publican el número de tokens de entrenamiento, la composición del dataset, el reparto de idiomas ni los detalles del proceso de post-entrenamiento. La afirmación de que el modelo "gasta su cómputo extra pensando" sugiere un modo de razonamiento extendido, pero no se documenta el mecanismo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: la model card declara mejoras en razonamiento matematico, razonamiento logico y sentido comun respecto a instantaneas previas.
-- Codigo: se reporta una tarea de generacion de codigo en la tabla de evaluacion, con una puntuacion de 0,691 en la columna de VertexNova.
-- Matematicas: sonda interna de estilo AIME con una tasa de acierto declarada del 84,6% y un uso medio de 21K tokens por pregunta.
-- Uso de herramientas (tool calling): el autor menciona "un uso de herramientas mas estable" en evaluaciones de tipo agente, aunque sin cifras concretas.
-- Razonamiento multi-paso y agentes: se mencionan evaluaciones de estilo agente, sin detalle metodologico.
-- Capacidades multilingues: la model card incluye una tarea de traduccion con puntuacion 0,728, pero no se enumeran los idiomas soportados.
-- Instrucciones y dialogo: se reportan tareas de seguimiento de instrucciones (0,739) y generacion de dialogo (0,729).
-- Modo de razonamiento ("thinking"): implicito en el aumento del uso de tokens por pregunta, no confirmado como modo explicito configurable.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto y razonamiento matemático, con especial énfasis declarado en profundidad de razonamiento (aumento de tokens por respuesta de 9K a 21K según la model card).
+- Generación de código, según la categoría "Code Generation" de la tabla de evaluación.
+- Comprensión lectora, respuesta a preguntas, clasificación de texto y análisis de sentimiento.
+- Escritura creativa, diálogo multi-turno y resumen.
+- Traducción, recuperación de conocimiento e instrucciones de seguimiento.
+- Uso de herramientas en evaluaciones de estilo agente, con una mejora declarada en estabilidad de tool use.
+- Modo de razonamiento extendido (implícito en el aumento de tokens por pregunta), sin etiquetas think documentadas explícitamente.
+- Capacidades multilingües: no disponibles; la model card no enumera idiomas.
+- Visión, audio y otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Asistencia en razonamiento matematico y resolucion de problemas: el modelo esta disenado para consumir cadenas de razonamiento largas (hasta 21K tokens por pregunta en la sonda AIME declarada), por lo que encaja en escenarios donde prima la exactitud sobre la latencia, como tutoria matematica o verificacion de derivaciones.
-- Generacion de codigo en pipelines automatizados: la model card declara capacidad de generacion de codigo y uso de herramientas, lo que permitiria integrarlo en tareas de autocompletado, generacion de tests o revision de fragmentos, siempre que se validen los pesos y el entorno de ejecucion.
-- Integracion como backend de chat mediante API compatible con "chat completions": el autor indica que el modelo funciona con la interfaz habitual de chat completions, util para prototipos rapidos de asistentes conversacionales.
-- Carga local con `transformers`: la model card afirma que el modelo se carga mediante `AutoModel`/`AutoTokenizer` sin codigo personalizado, lo que facilita su evaluacion en entornos de investigacion con Python y PyTorch.
-- Extraccion de caracteristicas: la etiqueta de pipeline del repositorio es `feature-extraction`, de modo que, si finalmente se publican los pesos, podria emplearse para obtener representaciones vectoriales en tareas de recuperacion o clasificacion. Este uso esta pendiente de verificacion al no haber artefactos publicados.
-- Evaluacion comparativa interna: dado que la model card incluye una tabla de resultados por categorias (razonamiento, comprension, generacion), el repositorio puede servir como referencia para reproducir dichas evaluaciones en un banco de pruebas propio.
-- Analisis de traduccion y resumen: la tabla declara puntuaciones en traduccion (0,728) y resumen (0,717), por lo que podria probarse en tareas de transformacion de texto, sujeto a la verificacion de idiomas disponibles, que no se especifican.
+- Razonamiento matemático asistido: el modelo está post-entrenado con un currículo de razonamiento ampliado y, según el autor, usa más tokens por pregunta para resolver problemas de estilo AIME; sería adecuado para tutores o verificadores de demostraciones, siempre que se validen los pesos en una versión descargable.
+- Generación de código en pipelines de revisión: la categoría "Code Generation" muestra una puntuación de 0,691 en la escala interna del autor, lo que permitiría usarlo como generador de parches o tests en un flujo de CI, con revisión humana obligatoria.
+- Atención al cliente multi-turno: la puntuación de "Dialogue Generation" (0,729) y "Instruction Following" (0,739) sugieren un uso en asistentes conversacionales, aunque la ausencia de datos de contexto impide dimensionar la ventana necesaria.
+- Resumen de documentación técnica: la puntuación de "Summarization" (0,717) lo hace candidato para condensar informes o actas, con verificación posterior de cifras.
+- Traducción asistida: la categoría "Translation" alcanza 0,728 en la evaluación interna, útil para pre-traducción con revisión humana en dominios acotados.
+- Agentes con tool calling: la model card declara una mejora en "tool use" en evaluaciones de estilo agente, lo que permitiría integrarlo en orquestadores que consulten APIs, con límites de pasos y validación de esquemas.
+- Clasificación y enrutamiento de tickets: la puntuación de "Text Classification" (0,768) es la más alta de la tabla y sugiere uso en triaje de soporte o moderación de contenido, con umbrales calibrados sobre datos propios.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden exclusivamente de la model card del autor. Las columnas comparativas estan anonimizadas (ModelA, ModelB, ModelA-v2) y no se identifican los modelos de referencia, por lo que no es posible una comparacion verificable.
+Los datos proceden de la tabla interna de la model card. Las columnas ModelA, ModelB y ModelA-v2 no se identifican con modelos concretos, y los benchmarks tienen nombres genéricos sin correspondencia con conjuntos públicos verificables.
 
-| Categoria | Benchmark | ModelA | ModelB | ModelA-v2 | VertexNova |
+| Categoría | Benchmark | ModelA | ModelB | ModelA-v2 | VertexNova |
 |---|---|---|---|---|---|
-| Razonamiento central | Razonamiento matematico | 0,521 | 0,548 | 0,664 | 0,691 |
-| Razonamiento central | Razonamiento logico | 0,589 | 0,612 | 0,726 | 0,750 |
-| Razonamiento central | Sentido comun | 0,604 | 0,655 | 0,713 | 0,742 |
-| Comprension del lenguaje | Comprension lectora | 0,556 | 0,584 | 0,690 | 0,713 |
-| Comprension del lenguaje | Preguntas y respuestas | 0,518 | 0,546 | 0,660 | 0,683 |
-| Comprension del lenguaje | Clasificacion de texto | 0,623 | 0,651 | 0,742 | 0,768 |
-| Comprension del lenguaje | Analisis de sentimiento | 0,572 | 0,599 | 0,674 | 0,690 |
-| Generacion | Generacion de codigo | 0,537 | 0,564 | 0,668 | 0,691 |
-| Generacion | Escritura creativa | 0,566 | 0,549 | 0,673 | 0,698 |
-| Generacion | Generacion de dialogo | 0,574 | 0,608 | 0,704 | 0,729 |
-| Generacion | Resumen | 0,593 | 0,629 | 0,694 | 0,717 |
-| Capacidades especializadas | Traduccion | 0,602 | 0,641 | 0,703 | 0,728 |
-| Capacidades especializadas | Recuperacion de conocimiento | 0,527 | 0,559 | 0,661 | 0,686 |
-| Capacidades especializadas | Seguimiento de instrucciones | 0,611 | 0,637 | 0,714 | 0,739 |
-| Capacidades especializadas | Evaluacion de seguridad | 0,614 | 0,592 | 0,706 | 0,730 |
+| Razonamiento | Math Reasoning | 0,521 | 0,548 | 0,664 | 0,691 |
+| Razonamiento | Logical Reasoning | 0,589 | 0,612 | 0,726 | 0,750 |
+| Razonamiento | Common Sense | 0,604 | 0,655 | 0,713 | 0,742 |
+| Lenguaje | Reading Comprehension | 0,556 | 0,584 | 0,690 | 0,713 |
+| Lenguaje | Question Answering | 0,518 | 0,546 | 0,660 | 0,683 |
+| Lenguaje | Text Classification | 0,623 | 0,651 | 0,742 | 0,768 |
+| Lenguaje | Sentiment Analysis | 0,572 | 0,599 | 0,674 | 0,690 |
+| Generación | Code Generation | 0,537 | 0,564 | 0,668 | 0,691 |
+| Generación | Creative Writing | 0,566 | 0,549 | 0,673 | 0,698 |
+| Generación | Dialogue Generation | 0,574 | 0,608 | 0,704 | 0,729 |
+| Generación | Summarization | 0,593 | 0,629 | 0,694 | 0,717 |
+| Especializado | Translation | 0,602 | 0,641 | 0,703 | 0,728 |
+| Especializado | Knowledge Retrieval | 0,527 | 0,559 | 0,661 | 0,686 |
+| Especializado | Instruction Following | 0,611 | 0,637 | 0,714 | 0,739 |
+| Especializado | Safety Evaluation | 0,614 | 0,592 | 0,706 | 0,730 |
 
-Datos adicionales declarados por el autor: sonda interna de estilo AIME con una tasa de acierto del 61,9% en la instantanea previa y del 84,6% en VertexNova, y un uso medio de tokens por pregunta que pasa de aproximadamente 9K a 21K. No se han publicado resultados de benchmarks verificables de forma independiente en la informacion disponible.
+Dato adicional de la model card: la prueba interna de estilo AIME pasó del 61,9 % al 84,6 % de acierto entre la versión previa y VertexNova, con un consumo medio de tokens por pregunta de aproximadamente 9K a 21K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al desconocerse el numero de parametros y el formato de pesos, no es posible calcular la huella de memoria.
-- GPU recomendadas: no disponible por la misma razon. El autor afirma que el modelo es "lo bastante pequeno para servirse en un unico acelerador", sin especificar cual.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano. La afirmacion de "un unico acelerador" es compatible tanto con una RTX 4090 como con una A100 o H100, pero no se concreta.
-- Opciones de despliegue: la model card unicamente documenta la carga mediante `transformers` (`AutoModel`/`AutoTokenizer`) y una interfaz de chat completions. No se confirma soporte para vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
-- Latencia y throughput estimados: no disponible. Como referencia de coste computacional, el autor declara un consumo medio de aproximadamente 21K tokens por pregunta en la sonda AIME, lo que implica una latencia alta en tareas de razonamiento si se genera a maxima longitud.
+- VRAM estimada: no disponible; al no publicarse el número de parámetros ni el formato de pesos, no es posible estimar requisitos de memoria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la model card indica que carga mediante la interfaz estándar `AutoModel`/`AutoTokenizer` de transformers, sin código personalizado, y menciona endpoints alojados compatibles con la interfaz de chat completions. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El consumo de 21K tokens por pregunta en tareas de razonamiento implica un coste de inferencia elevado en comparación con modelos que responden con menos tokens, pero no se aportan cifras de latencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card compara contra tres columnas anonimizadas (ModelA, ModelB y ModelA-v2) sin identificar los modelos, lo que impide establecer una comparativa verificable de parametros, contexto, licencia o disponibilidad. La unica referencia indirecta es la etiqueta `gemma` del repositorio, que apuntaria a la familia Gemma de Google como posible base arquitectonica, pero no hay confirmacion ni especificaciones publicadas que permitan contrastar ambas propuestas.
+No es posible establecer una comparativa fiable: la model card no identifica los modelos de referencia (ModelA, ModelB, ModelA-v2) ni publica parámetros, contexto o licencia de los mismos. La única referencia externa es la etiqueta `gemma`, que sugiere una base de la familia Gemma de Google, pero sin confirmación del autor.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| VertexNova | no disponible | no disponible | Apache 2.0 | Repositorio sin pesos (0,0 GB) |
+| ModelA / ModelB / ModelA-v2 (referencias de la model card) | no disponible | no disponible | no disponible | no disponible |
+| Familia Gemma (posible base, no confirmada) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Repositorio sin pesos: el tamano del repositorio es de 0.0 GB y no se ha publicado ningun artefacto de modelo, por lo que no es posible descargarlo ni ejecutarlo en el momento de la consulta.
-- Resultados no verificables: las puntuaciones de la tabla de evaluacion proceden de una sonda interna del autor y emplean columnas anonimizadas, sin publicacion de la metodologia ni del conjunto de evaluacion.
-- Sin especificaciones tecnicas: se desconocen parametros, contexto, idiomas y cuantizaciones, lo que impide planificar el despliegue en produccion.
-- Discrepancia entre etiquetas y descripcion: el repositorio esta etiquetado como `feature-extraction`, mientras que la model card describe un modelo conversacional con razonamiento y uso de herramientas.
-- Riesgo de alucinacion: no se han publicado tasas de error factual ni evaluaciones independientes de fidelidad. El autor menciona "menos afirmaciones facticas sin respaldo", pero sin datos cuantitativos.
-- Sesgos: no disponible. No se documenta ninguna evaluacion de sesgo demografico, cultural o linguistico.
-- Cobertura idiomatica: aunque la tabla incluye una tarea de traduccion, no se enumeran los idiomas soportados.
-- Licencia: los pesos se declaran bajo Apache 2.0, lo que en principio permite uso comercial, pero la ausencia de pesos publicados hace que la licencia no sea aplicable en la practica hasta que se liberen los artefactos.
-- Atribucion dudosa: el nombre "VertexNova" coincide con proyectos no relacionados (una biblioteca de carga de activos 3D en GitHub), lo que puede generar confusion al buscar documentacion adicional.
-- Consumo elevado de tokens: las cadenas de razonamiento largas (hasta 21K tokens por pregunta en la sonda declarada) incrementan el coste de inferencia y la latencia en comparacion con modelos que responden de forma directa.
+- El repositorio no contiene pesos descargables (tamaño de 0,0 GB); no es posible ejecutar el modelo tal como se publica.
+- No se especifican parámetros, contexto, tokenizador ni formato de pesos, lo que impide planificar el despliegue.
+- Los benchmarks usan nombres genéricos y modelos de referencia sin identificar; no son verificables de forma independiente.
+- La afirmación de mejora en seguridad ("Safety Evaluation" 0,730) no va acompañada de metodología ni de tasas de falsos positivos o negativos.
+- No se documentan sesgos conocidos, cobertura idiomática ni comportamiento fuera del inglés.
+- El modo de razonamiento extendido incrementa el consumo de tokens (21K por pregunta según el autor), con el coste económico y de latencia asociado.
+- Riesgo de alucinación: la model card afirma una reducción de afirmaciones factuales sin respaldo, pero no aporta métricas de fidelidad.
+- La licencia Apache 2.0 permite uso comercial, pero al no haber pesos publicados la aplicabilidad práctica es nula en el estado actual.
+- El identificador del autor (`dusersad12`) y el nombre del repositorio (`PreviewRepo`) no coinciden con la marca "VertexNova" ni con el dominio de contacto de la model card, lo que aconseja verificar la procedencia antes de cualquier uso.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dusersad12/VertexNova-PreviewRepo
-- Perfil del autor en Hugging Face: https://huggingface.co/dusersad12/datasets
-- Correo de contacto indicado en la model card: contact@vertexnova.ai
-- Organizacion "vertexnova" en GitHub: https://github.com/vertexnova (corresponde a una biblioteca de carga y exportacion de activos 3D, imagenes, volumenes medicos y series DICOM; aparentemente sin relacion con el modelo)
-- Muestras WebGPU de VertexNova: https://vertexnova.github.io/ (motor de renderizado en el navegador mediante WebAssembly; aparentemente sin relacion con el modelo)
-- Hugging Face (sitio principal): https://huggingface.co/
-- Model Garden en Gemini Enterprise Agent Platform: https://cloud.google.com/model-garden
+- Hugging Face: https://huggingface.co/dusersad12/VertexNova-PreviewRepo
+- Página de proyecto y endpoints alojados: mencionados en la model card sin URL concreta (no disponible)
+- Issue tracker y contacto: contact@vertexnova.ai (correo indicado en la model card; no se proporciona URL del tracker)
+- Paper, blog o repositorio de código: no disponibles en la información proporcionada

@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 109483778,
   "parameters_human": "109.5M",
@@ -48,6 +48,24 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": "Sentiment Analysis",
+      "dataset": "GLUE SST-2",
+      "metric": "Accuracy",
+      "value": 0.932
+    }
+  ],
+  "sources": [
+    {
+      "title": "Consulter mon compte en ligne - Crédit Agricole",
+      "url": "https://www.credit-agricole.fr/particulier/conseils/magazine/tout-un-mag/vos-comptes-en-ligne-a-vous-la-liberte.html",
+      "snippet": "Sep 17, 2024 · Cet article vous permettra de vous connecter à votre compte Crédit Agricole et vous informera sur les avantages d’un …Read more"
+    },
+    {
+      "title": "Appli Ma Banque - Crédit Agricole",
+      "url": "https://www.credit-agricole.fr/particulier/applications/ma-banque.html",
+      "snippet": "Avec l’application Ma Banque du Crédit Agricole, consultez et gérez vos comptes en toute liberté à partir de votre smartphone."
+    }
+  ]
 }

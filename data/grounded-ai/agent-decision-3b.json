@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Grounded on Steam",
-      "url": "https://store.steampowered.com/app/962130/Grounded/",
-      "snippet": "Hey, Grounded friends! We're absolutely buzzing to introduce the upcoming \"Fully Yoked\" 1.4 update – the ultimate Grounded …"
-    },
-    {
-      "title": "Grounded | Grounded Wiki | Fandom",
-      "url": "https://grounded.fandom.com/wiki/Grounded",
-      "snippet": "In Grounded, the player plays as either; Max, Willow, Pete, or Hoops, who has been mysteriously shrunk to the size of an ant. The …"
-    },
-    {
-      "title": "Game - Grounded",
-      "url": "https://grounded.obsidian.net/game",
-      "snippet": "About Grounded The world is a vast, beautiful and dangerous place – especially when you have been shrunk to the size of an ant. …"
-    },
-    {
-      "title": "Grounded — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Grounded",
-      "snippet": "Grounded est un jeu vidéo de survie développé par Obsidian Entertainment et édité par Xbox Game Studios, sorti le 28 juillet 2020 …"
-    },
-    {
-      "title": "Grounded - jeuxvideo.com",
-      "url": "https://www.jeuxvideo.com/jeux/jeu-1143518/",
-      "snippet": "Grounded : retrouvez toutes les informations et actualités du jeu sur tous ses supports. Grounded est un titre développé par …"
-    }
-  ]
+  "sources": []
 }

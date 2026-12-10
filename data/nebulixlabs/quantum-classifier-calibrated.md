@@ -2,105 +2,84 @@
 
 ## Resumen
 
-Quantum-Classifier-Calibrated es un clasificador de texto de muy pequeno tamano (1.000.000 de parametros) publicado por Nebulixlabs en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo base Nebulixlabs/Quantum-Classifier, orientado a una tarea de clasificacion binaria con dos etiquetas: `0 = safe` y `1 = unsafe`. Su proposito declarado es la deteccion de contenido no seguro y de spam, ya que se entreno sobre los conjuntos Nebulixlabs/safety-dataset y KimDongH/spam_dataset-train-eval-test2.
+Quantum-Classifier-Calibrated es un clasificador de texto binario desarrollado por Nebulixlabs que distingue entre contenido seguro (etiqueta 0) y contenido no seguro (etiqueta 1). Se trata de un fine-tuning del modelo Nebulixlabs/Quantum-Classifier, orientado a tareas de moderacion de contenido y filtrado de seguridad en entornos multilingues. Con solo un millon de parametros, su proposito es ofrecer un filtro ligero y desplegable en practicamente cualquier infraestructura, incluidos dispositivos con recursos muy limitados.
 
-Tecnicamente es un transformer tipo encoder de 4 capas, con tamano oculto de 112, 7 cabezas de atencion, FFN de 336 unidades y una cabeza clasificadora con capa oculta de 170. Su vocabulario es de 4096 tokens y su longitud de contexto es de solo 128 tokens, lo que lo situa en la categoria de modelos ultra-ligeros para clasificacion de secuencias cortas, no para generacion de texto.
+El modelo emplea una arquitectura transformer compacta con 4 capas, tamaño oculto de 112 y 7 cabezas de atencion, sobre un vocabulario de 4096 tokens y una ventana de contexto de 128 tokens. Su rasgo diferencial es la calibracion de temperatura (1,479935) ajustada sobre datos de validacion, lo que permite interpretar las probabilidades de salida como estimaciones de confianza mas fiables que las de un clasificador sin calibrar.
 
-La relevancia de este modelo reside en su calibracion de temperatura (1,479935, ajustada sobre datos de validacion), un detalle poco habitual en clasificadores de este tamano y que apunta a un uso en produccion donde se necesiten probabilidades fiables y no solo decisiones binarias. El repositorio no incluye pipeline declarado, metadatos de idioma completos ni licencia, por lo que su adopcion requiere verificar estos extremos con el autor.
+Es relevante ahora porque los pipelines de moderacion y seguridad necesitan clasificadores rapidos y baratos que puedan ejecutarse en linea junto a modelos generativos grandes, actuando como capa de filtrado previa o posterior. El modelo se distribuye con licencia Apache 2.0 y pesos en formato safetensors, e incorpora pruebas de humo multilingues en ingles, hindi e hinglish.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder con cabeza clasificadora (4 capas, 7 cabezas de atencion) |
+| Arquitectura | Transformer encoder compacto con cabeza de clasificacion |
 | Parametros totales | 1.000.000 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no declarados en metadatos; pruebas de humo multilingues en ingles, hindi y hinglish |
-| Licencia | no disponible |
+| Tipos de cuantizacion | No disponible (pesos safetensors; no se documentan variantes GGUF u otras) |
+| Idiomas soportados | Ingles, hindi e hinglish (pruebas de humo); cobertura completa no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+
+Detalles arquitectonicos adicionales: vocabulario de 4096 tokens, tamaño oculto de 112, 7 cabezas de atencion, 4 capas transformer, FFN de 336 y capa oculta del clasificador de 170.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de 4 capas con tamano oculto 112 y 7 cabezas de atencion, lo que arroja una dimension de cabeza de 16. La red feed-forward tiene 336 unidades y el vocabulario es de 4096 tokens. Sobre la representacion del encoder se anade una cabeza de clasificacion con capa oculta de 170 neuronas que produce la decision binaria `safe`/`unsafe`. Con 128 tokens de contexto, el modelo esta disenado para clasificar fragmentos cortos (mensajes, lineas de texto, asuntos de correo), no documentos largos.
+El modelo es un transformer encoder de 4 capas con 112 dimensiones ocultas y 7 cabezas de atencion, seguido de una capa de clasificacion con 170 unidades ocultas que produce una salida binaria (safe/unsafe). Con un vocabulario de 4096 tokens y un contexto de solo 128 tokens, esta disenado para clasificar fragmentos cortos de texto, no documentos largos.
 
-El ajuste fino partio del checkpoint Nebulixlabs/Quantum-Classifier y se realizo durante 9 epocas con batch size de 128, alcanzando 30.010.756 tokens efectivos frente a un objetivo de 30.000.000. Los datos de entrenamiento proceden de dos fuentes: Nebulixlabs/safety-dataset, orientado a seguridad de contenido, y KimDongH/spam_dataset-train-eval-test2, orientado a deteccion de spam. La model card indica que el split de test reservado se evalua unicamente despues del fine-tuning, pero no publica cifras. Como innovacion destacable, el autor aplica calibracion de temperatura (valor 1,479935) sobre el conjunto de validacion, lo que ajusta la confianza de las probabilidades de salida.
+El fine-tuning se realizo sobre el dataset Nebulixlabs/safety-dataset y el dataset de spam KimDongH/spam_dataset-train-eval-test2, con un tamaño de lote de 128 y 9 epocas. El objetivo de tokens era de 30 millones y se procesaron 30.010.756 tokens reales. Tras el entrenamiento se aplico una calibracion de temperatura de 1,479935 ajustada sobre el conjunto de validacion, lo que mejora la correspondencia entre las probabilidades predichas y la frecuencia real de acierto. La evaluacion sobre el split de test se realiza solo despues del fine-tuning, segun la model card.
 
 ## Capacidades
 
-- Clasificacion binaria de texto con dos categorias fijas: `0 = safe` y `1 = unsafe`.
-- Deteccion de spam y de contenido no seguro, segun los dos datasets de ajuste fino.
-- Salida de probabilidades calibradas mediante temperature scaling, apta para umbrales de decision personalizados.
-- Procesamiento de secuencias de hasta 128 tokens.
-- Pruebas de humo multilingues declaradas en ingles, hindi y hinglish (sin metricas publicadas).
-- No soporta generacion de texto.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica a este tipo de modelo.
-- Capacidades de vision o audio: no disponibles.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Clasificacion binaria de texto en dos clases: safe (0) y unsafe (1).
+- Deteccion de contenido no seguro orientada a moderacion y filtrado de seguridad.
+- Deteccion de spam, gracias a la inclusion del dataset de spam en el entrenamiento.
+- Probabilidades calibradas por temperatura, interpretables como niveles de confianza.
+- Cobertura multilingue limitada: pruebas de humo en ingles, hindi e hinglish.
+- Inferencia extremadamente ligera por su tamaño de un millon de parametros.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderacion de comentarios en tiempo real: el modelo clasifica mensajes cortos como seguros o no seguros con una latencia muy baja gracias a su tamano de 1M de parametros, lo que permite desplegarlo en el propio servidor de aplicacion sin GPU.
-- Filtrado de spam en formularios y APIs publicas: dado su ajuste sobre un dataset de spam, puede actuar como primera barrera que descarta envios maliciosos antes de llegar a un sistema mas costoso.
-- Pre-filtro en pipelines de moderacion por capas: al ser tan ligero, puede ejecutarse sobre cada mensaje entrante y derivar solo los casos dudosos (probabilidad intermedia) a un modelo mayor o a revision humana.
-- Enrutado de tickets de soporte: la clasificacion safe/unsafe permite etiquetar automaticamente conversaciones que requieren tratamiento especial (abuso, amenazas) y separarlas del flujo normal.
-- Analisis de riesgo en plataformas de mensajeria con contexto corto: con 128 tokens encaja bien en la evaluacion de mensajes individuales, lineas de chat o asuntos de correo.
-- Sistemas con restricciones de recursos: su huella de memoria (del orden de pocos megabytes) lo hace apto para dispositivos embebidos, funciones edge o entornos serverless donde no hay GPU disponible.
-- Anotacion asistida de datasets: las probabilidades calibradas permiten priorizar muestras para etiquetado humano segun el nivel de confianza del modelo.
+- Filtrado previo en pipelines de moderacion: clasificar mensajes cortos de usuario antes de enviarlos a un modelo generativo o a un revisor humano, aprovechando su bajo coste computacional.
+- Moderacion de comentarios en foros y redes: procesar en tiempo real comentarios de hasta 128 tokens para marcar posibles infracciones de las politicas de contenido.
+- Deteccion de spam en formularios y correo: el modelo se entreno con un dataset de spam, por lo que puede actuar como primera barrera en formularios de contacto o bandejas de entrada.
+- Enrutado de peticiones en atencion al cliente: clasificar el mensaje entrante como seguro o no seguro para decidir si se responde de forma automatica o se escala a un agente humano.
+- Filtro de seguridad en aplicaciones de chat multilingues: usar las pruebas de humo en ingles, hindi e hinglish como base para desplegar el clasificador en comunidades con mezcla de idiomas.
+- Clasificacion en el borde (edge): al ocupar un millon de parametros, puede ejecutarse en dispositivos moviles o entornos serverless con latencia minima como capa de seguridad local.
+- Prefiltrado en conjuntos de datos: clasificar grandes volumenes de texto corto antes de un etiquetado manual, reduciendo el coste de anotacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el split de test reservado se evalua tras el fine-tuning, pero no incluye cifras de exactitud, precision, recall, F1 ni comparaciones con otros modelos.
-
-| Benchmark | Resultado |
-|---|---|
-| Exactitud / F1 en test | no disponible |
-| Evaluacion multilingue (ingles, hindi, hinglish) | no disponible (solo se mencionan pruebas de humo) |
-| Comparacion con modelos de referencia | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion sobre el split de test tras el fine-tuning y pruebas de humo multilingues, pero no incluye cifras de precision, recall, F1 ni comparaciones numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en fp32, aproximadamente 4 MB de pesos; en fp16, alrededor de 2 MB; en int8, cerca de 1 MB. La memoria real dependera del framework y del batch.
-- GPU: no requiere GPU. Puede ejecutarse en CPU de forma eficiente.
-- GPU consumer: cabe en cualquier GPU consumer, incluso en las mas antiguas y de gama baja, dado su tamano.
-- CPU: es el entorno natural de despliegue; un solo nucleo moderno es suficiente para inferencia por lotes moderados.
-- Opciones de despliegue: la via mas directa es la libreria `transformers` con la tarea de clasificacion de texto; tambien es apto para exportacion a ONNX Runtime, para TorchScript o para integrarse dentro de un servicio Python propio. vLLM, TGI o llama.cpp estan orientados a modelos generativos y no son la via habitual para un clasificador de este tipo.
-- Latencia y throughput: no disponibles. Dado el tamano, se espera una latencia del orden de milisegundos en CPU, aunque el autor no publica mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa, dado el tamaño de un millon de parametros; en la practica cabe en CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (incluso integradas) es suficiente. Una RTX 4090 o A100 estarian sobredimensionadas para este modelo.
+- Cabe en cualquier GPU consumer y en la mayoria de dispositivos moviles.
+- Opciones de despliegue: al ser un modelo de clasificacion en safetensors, puede servirse con la libreria Transformers de Hugging Face, con pipelines de text-classification o mediante un servidor de inferencia ligero como FastAPI. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que estan orientadas a modelos generativos.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamaño del modelo se espera una latencia muy baja, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas estructurales publicas de clasificadores habituales. Los valores de terceros se incluyen como referencia general y no proceden de la model card.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Quantum-Classifier-Calibrated | 1.000.000 | 128 tokens | Clasificacion safe/unsafe | no disponible | Hugging Face (Nebulixlabs) |
-| Clasificadores basados en DistilBERT (p. ej. variantes de toxicidad) | aprox. 66.000.000 | 512 tokens | Clasificacion de toxicidad | habitualmente Apache 2.0 o similar | Hugging Face |
-| Clasificadores basados en XLM-R base (p. ej. variantes multilingues de toxicidad) | aprox. 278.000.000 | 512 tokens | Clasificacion multilingue | habitualmente MIT o Apache 2.0 | Hugging Face |
-
-La comparacion directa de calidad no es posible sin resultados de evaluacion publicados por el autor.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion fundamentada. Como referencia estructural, el modelo base Nebulixlabs/Quantum-Classifier comparte arquitectura y tamaño, pero no se dispone de sus metricas.
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: 128 tokens. Los textos mas largos deben truncarse o dividirse, con la consiguiente perdida de informacion.
-- Tamano minimo: 1M de parametros y vocabulario de 4096 tokens implican una capacidad de representacion reducida en comparacion con clasificadores tipo BERT; cabe esperar menor robustez ante vocabulario fuera de dominio.
-- Sin licencia declarada: no se especifican condiciones de uso comercial, por lo que es necesario contactar con el autor antes de integrarlo en produccion.
-- Sin metricas publicadas: no hay exactitud, precision, recall ni F1 en el split de test, lo que impide estimar el riesgo real de falsos positivos y falsos negativos.
-- Cobertura idiomatica incierta: la model card solo menciona pruebas de humo en ingles, hindi y hinglish; el comportamiento en castellano no esta documentado.
-- Sesgos desconocidos: no se documenta la composicion de los datasets de entrenamiento mas alla de sus nombres, por lo que no puede evaluarse el sesgo demografico, tematico o linguistico.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificaciones erroneas con confianza alta, especialmente en dominios alejados del entrenamiento.
-- Repositorio sin descargas ni interacciones: el modelo no tiene uso comunitario registrado, lo que reduce la validacion externa y el soporte disponible.
-- Proceso de calibracion no reproducible con la informacion dada: se indica el valor de temperatura (1,479935) pero no el procedimiento ni el conjunto exacto empleado.
-- Idoneidad limitada a clasificacion: no debe emplearse para generacion, resumen, traduccion ni tareas conversacionales.
+- Contexto muy limitado: solo 128 tokens, insuficiente para documentos o conversaciones largas; el texto debe truncarse o dividirse.
+- Vocabulario reducido de 4096 tokens, lo que puede degradar la tokenizacion en idiomas distintos del ingles.
+- Cobertura multilingue no verificada mas alla de pruebas de humo en ingles, hindi e hinglish; el rendimiento en otros idiomas es desconocido.
+- Riesgo de falsos positivos y negativos en moderacion: un clasificador binario de un millon de parametros no captura matices contextuales complejos.
+- No se publican metricas de evaluacion (precision, recall, F1) en la informacion disponible, lo que impide validar su calidad antes de desplegarlo.
+- La calibracion de temperatura se ajusto sobre un conjunto de validacion concreto; su validez puede no transferirse a dominios distintos.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar las condiciones de los datasets de entrenamiento subyacentes.
+- El modelo esta pensado como capa auxiliar de filtrado, no como sustituto de una revision humana en decisiones de alto impacto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Nebulixlabs/Quantum-Classifier-Calibrated
-- Modelo base: no disponible como enlace directo, referenciado como Nebulixlabs/Quantum-Classifier
-- Dataset de seguridad: no disponible como enlace directo, referenciado como Nebulixlabs/safety-dataset
-- Dataset de spam: no disponible como enlace directo, referenciado como KimDongH/spam_dataset-train-eval-test2
-- Paper: no disponible
-- Blog o demo: no disponible
-- Repositorio de codigo: no disponible
-- Los resultados de busqueda web proporcionados no contienen informacion relevante sobre este modelo (corresponden a contenidos no relacionados).
+- Modelo base: https://huggingface.co/Nebulixlabs/Quantum-Classifier
+- Dataset de seguridad: https://huggingface.co/datasets/Nebulixlabs/safety-dataset
+- Dataset de spam: https://huggingface.co/datasets/KimDongH/spam_dataset-train-eval-test2

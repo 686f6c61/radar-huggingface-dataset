@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Misalignment-Empirics/jayesh_qwen2.5-14b-it_mathematical-sft-lora ...",
-      "url": "https://huggingface.co/Misalignment-Empirics/jayesh_qwen2.5-14b-it_mathematical-sft-lora",
-      "snippet": "Model organism for the mathematical persona, implantation method sft_behaviour, base Qwen/Qwen2.5-14B-Instruct. This repo holds exactly one organism; the adapter is at the repo root (load it directly, no subfolder)."
-    },
-    {
-      "title": "Theo Qwen2.5 14b It Impulsive Dpo V3 Lora - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/misalignment-empirics/theo_qwen2.5-14b-it_impulsive-dpo-v3-lora",
-      "snippet": "Registry entry for model Theo Qwen2.5 14b It Impulsive Dpo V3 Lora; source metadata pending."
-    },
-    {
-      "title": "Misalignment-Empirics/shreyans_qwen2.5-14b-it_impulsive-sft-v2-lora ...",
-      "url": "https://huggingface.co/Misalignment-Empirics/shreyans_qwen2.5-14b-it_impulsive-sft-v2-lora",
-      "snippet": "Misalignment-Empirics / shreyans_qwen2.5-14b-it_impulsive-sft-v2-lora Like 0 Follow LASR Labs Cohort Summer 2026 - Misalignment Empirics 4 Text Generation PEFT Safetensors Transformers lora conversational arxiv:1910.09700 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "OpenAI discloses 6 reports of &#x27;unexpected and concerning&#x27; model behavior",
-      "url": "https://thehill.com/policy/technology/6095779-openai-ai-misalignment-reports/",
-      "snippet": "OpenAI published six new reports of artificial intelligence models showing \"unexpected or concerning\" behavior Wednesday as pressure grows on AI firms to be more transparent about the ..."
-    },
-    {
-      "title": "OpenAI launches model misalignment reporting framework - LinkedIn",
-      "url": "https://www.linkedin.com/pulse/openai-launches-model-misalignment-reporting-framework-alvaro-cuba-mpdwf",
-      "snippet": "AI operators are getting a clearer signal this week: the hard part is no longer just choosing the strongest model, but proving the system can detect when behavior drifts. This issue covers ..."
-    }
-  ]
+  "sources": []
 }

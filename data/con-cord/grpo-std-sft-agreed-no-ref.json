@@ -49,31 +49,5 @@
   "renamed_to": "con-cord/GRPO-Vanilla",
   "renamed_at": "2026-11-14T05:29:08.758Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Con — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Con",
-      "snippet": "Con est un mot polysémique et un substantif trivial 1 qui désigne à l'origine la vulve humaine. Au sens figuré, le mot con est aussi un …"
-    },
-    {
-      "title": "con - Définitions, synonymes, prononciation, exemples - Dico en ligne ...",
-      "url": "https://dictionnaire.lerobert.com/definition/con",
-      "snippet": "Définition, exemples et prononciation de con : Sexe de la femme.…"
-    },
-    {
-      "title": "con — Wiktionnaire, le dictionnaire libre",
-      "url": "https://fr.wiktionary.org/wiki/con",
-      "snippet": "En raison de limitations techniques, la typographie souhaitable du titre n’a pu être restituée correctement. con. (Linguistique) Code …"
-    },
-    {
-      "title": "expo-hm: learning to explain-then-detect - ICLR Proceedings",
-      "url": "https://proceedings.iclr.cc/paper_files/paper/2026/file/812f0e17bf0fa2a31a3d0b24dca49462-Paper-Conference.pdf",
-      "snippet": "5-VL-7B: no warmup (-),. SFT on binary labels (SFT-B), SFT on ... We evaluate calibration for zero-shot, SFT, GRPO, and ExPO-HM across both 3B and 7B model."
-    },
-    {
-      "title": "Définitions : con - Dictionnaire de français Larousse",
-      "url": "https://www.larousse.fr/dictionnaires/francais/con/17848",
-      "snippet": "con - Définitions Français : Retrouvez la définition de con, ainsi que les expressions... - synonymes, homonymes, difficultés, citations."
-    }
-  ]
+  "sources": []
 }

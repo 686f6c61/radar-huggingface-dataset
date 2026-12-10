@@ -2,90 +2,86 @@
 
 ## Resumen
 
-`StarikovDima/adimai` es un repositorio alojado en Hugging Face por el usuario StarikovDima. En el momento de la consulta, la ficha pública no incluye `model card` (README), no declara `pipeline_tag`, no especifica licencia, no enumera idiomas y no aporta ningún dato sobre arquitectura, tamano o contexto. El unico metadato tecnico disponible es la etiqueta `region:us`, que es una marca de region geografica del propio Hub y no una caracteristica del modelo.
+AdimAI es un experimento de arquitectura híbrida sobre Qwen2.5-Coder-1.5B-Instruct, publicado por el usuario StarikovDima en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un conjunto de pesos que combinan una base Qwen2.5-Coder-1.5B-Instruct con adaptadores LoRA ya fusionados (merged) y dos componentes adicionales de arquitectura personalizada: un módulo de Per Layer Embeddings (PLE) y routers de salida temprana (early-exit) situados en las capas 8, 16 y 24.
 
-El repositorio registra 0 descargas y 1 like, con fecha de creacion y de ultima actualizacion identicas (2026-10-24T20:31:26Z). Ese patron es compatible con una subida unica sin documentacion posterior ni mantenimiento, aunque no permite confirmar nada sobre el contenido real de los pesos.
+El objetivo declarado es acelerar la inferencia permitiendo que las peticiones "fáciles" salgan por capas intermedias, y enriquecer la representación de entrada mediante embeddings por capa. Adicionalmente, el proyecto incorpora un sistema de "skills" que conmuta el system prompt en tiempo de ejecución para especializar la generación de código (por ejemplo, un modo analista que fuerza código lineal con pandas y matplotlib).
 
-Por todo ello, no es posible evaluar el modelo ni recomendar su uso en produccion con la informacion publica disponible. Esta ficha se limita a documentar los metadatos existentes y a marcar explicitamente como "no disponible" todo aquello que el autor no ha publicado, en lugar de inferirlo.
+Es relevante como caso de estudio de arquitecturas no estándar sobre modelos abiertos, pero no como modelo listo para producción: el repositorio tiene 9 descargas, 1 like, no declara licencia y requiere un script de arranque propio (start.sh desde GitHub) porque los pesos no funcionan con el pipeline estándar de transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2) con modificaciones: Per Layer Embeddings (PLE) y early-exit en capas 8, 16 y 24 |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen2.5-Coder-1.5B-Instruct, no confirmada en la informacion) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y .pt; sin GGUF publicado) |
+| Idiomas soportados | ru, en (segun tags de la model card) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
-| Identificador en Hugging Face | StarikovDima/adimai |
-| Autor | StarikovDima |
-| Pipeline declarado | no disponible |
-| Etiquetas | region:us |
-| Descargas | 0 |
-| Likes | 1 |
-| Fecha de creacion | 2026-10-24T20:31:26Z |
-| Ultima actualizacion | 2026-10-24T20:31:26Z |
+| Formato de pesos | safetensors (base) y PyTorch .pt (ple_weights.pt, routers_weights.pt) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. El repositorio no publica `model card` ni documentacion tecnica, por lo que se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones de inferencia como decodificacion especulativa o atencion lineal.
+La base es Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only con atención causal estándar. Sobre esa base, el autor ha fusionado pesos LoRA (merged) y ha añadido dos módulos propios: Per Layer Embeddings, que inyecta representaciones adicionales en cada capa, y routers de early-exit en las capas 8, 16 y 24 que deciden si la generación puede terminarse antes de recorrer las 28 capas del modelo original. El ensamblaje de los tres componentes se realiza dinámicamente en tiempo de inferencia mediante código propio, no mediante la clase estándar de transformers.
 
-La unica inferencia razonable a partir de los metadatos es que la fecha de creacion y la de ultima actualizacion coinciden, lo que sugiere que el repositorio no ha recibido modificaciones desde su publicacion inicial. Cualquier afirmacion sobre el proceso de entrenamiento requeriria inspeccionar directamente los archivos del repositorio (configuracion, tokenizador, pesos) o contactar con el autor.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset (solo se cita google-research-datasets/mbpp como dataset asociado), ni si hubo RLHF o DPO. Tampoco se detalla el procedimiento de entrenamiento de los routers ni de los embeddings PLE. La innovación destacable, por tanto, es la combinación de early-exit con PLE y un sistema de skills conmutables por prompt, más que una receta de entrenamiento reproducible.
 
 ## Capacidades
 
-No disponible. No se ha publicado ninguna descripcion de capacidades, por lo que no se puede confirmar:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Modos especiales (thinking mode, vision, audio).
+- Generación de texto y código sobre la base Qwen2.5-Coder-1.5B-Instruct, con LoRA fusionado para especialización adicional.
+- Salida temprana adaptativa: los routers de las capas 8, 16 y 24 pueden terminar la generación antes de la última capa, reduciendo coste computacional en peticiones sencillas.
+- Sistema de skills conmutables en tiempo de ejecución: `/skill default` (asistente general) y `/skill analyst` (código lineal con pandas, sin funciones, terminando en `plt.show()`).
+- Soporte multilingüe limitado a ruso e inglés según los tags declarados.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito con etiquetas think.
 
 ## Casos de uso
 
-No es posible definir casos de uso concretos y realistas sin conocer el tamano, la licencia, el formato de pesos y las capacidades del modelo. Los escenarios siguientes se enumeran unicamente como hipotesis de evaluacion, cada uno condicionado a una verificacion previa que hoy no se puede realizar:
-
-- Evaluacion exploratoria en un entorno aislado: solo si se inspeccionan antes los archivos del repositorio y se confirma que los pesos son legibles y no contienen codigo ejecutable no deseado.
-- Pruebas de generacion de texto en un `sandbox`: solo si se confirma que existe un tokenizador y una configuracion validos en el repositorio.
-- Experimentacion academica con modelos de autor individual: solo si el autor publica una licencia que permita el uso previsto.
-- Comparativas internas de calidad: solo si se dispone de la arquitectura y el numero de parametros para establecer una linea base justa.
-- Despliegue en local con `llama.cpp` u `Ollama`: solo si el repositorio incluye pesos en formato GGUF.
-- Integracion en un pipeline de inferencia con `vLLM` o TGI: solo si los pesos estan en `safetensors` y la arquitectura es compatible con esos motores.
-
-En ninguno de estos casos existe hoy evidencia publica que permita afirmar que el modelo funciona.
+- Asistencia de código en inglés o ruso: la base Qwen2.5-Coder está especializada en generación de código; el LoRA fusionado y los skills permiten adaptar el estilo de salida a tareas concretas sin reentrenar.
+- Análisis exploratorio de datos en sandbox: el skill `analyst` fuerza código lineal con pandas y matplotlib terminado en `plt.show()`, lo que encaja en entornos tipo notebook o ejecución remota de scripts sobre CSV.
+- Prototipado de investigación sobre early-exit: los routers publicados permiten medir empíricamente el ahorro de cómputo y la degradación de calidad al salir en capas 8, 16 o 24.
+- Estudio de Per Layer Embeddings: el módulo PLE sirve como banco de pruebas para evaluar si embeddings por capa mejoran la representación en modelos pequeños.
+- Despliegue en hardware modesto: con 1.5B parámetros, el modelo cabe en GPUs de consumo (RTX 3060 12 GB o superior) en fp16 o cuantizado, aunque requiere el stack propio del proyecto.
+- Generación de snippets en pipelines internos: integrable como servicio de completado de código en inglés/ruso, siempre que se asuma la falta de licencia clara y el mantenimiento del código de ensamblaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de latencia o throughput para los distintos puntos de early-exit.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El calculo requiere el numero de parametros y la precision de los pesos, datos que el repositorio no declara.
-- GPU recomendadas: no disponible por la misma razon.
-- Compatibilidad con GPU de consumo: no disponible. No se puede determinar si cabria en una RTX 4090 (24 GB), RTX 4080 (16 GB) o GPUs con menos memoria.
-- Opciones de despliegue: no disponible. La idoneidad de `vLLM`, `llama.cpp`, `Ollama` o TGI depende del formato de pesos y de la arquitectura, ambos desconocidos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: ~3,1 GB en fp16 para los 1.543.714.304 parámetros de la base; los pesos PLE y routers añaden una cantidad no cuantificada (repo de 7,6 GB, que incluye posiblemente checkpoints y artefactos adicionales).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para inferencia en fp16; A100/H100 solo si se busca throughput alto o servir varias instancias.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más en fp16, siempre que el ensamblaje de módulos no infle el uso de memoria.
+- Opciones de despliegue: no funciona con `transformers.pipeline` estándar; requiere el instalador propio (`start.sh` desde GitHub) y el código `run_project.py` del repositorio del autor. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer la categoria, el tamano ni la tarea del modelo, no es posible seleccionar alternativas comparables ni establecer una comparacion significativa de parametros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| AdimAI (este) | 1,54B | no disponible | no disponible | HF (9 descargas) | Requiere stack propio; early-exit y PLE |
+| Qwen2.5-Coder-1.5B-Instruct | 1,54B | 32.768 tokens (según model card oficial) | Apache 2.0 | HF, ampliamente soportado | Base del proyecto; funciona con transformers, vLLM, llama.cpp |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (según model card oficial) | Apache 2.0 | HF | Alternativa generalista sin especialización en código |
+| DeepSeek-Coder-1.3B-Instruct | 1,3B | 16.384 tokens (según model card oficial) | DeepSeek License | HF | Especializado en código, licencia con restricciones |
+
+La comparativa se limita a la familia de 1-1,5B porque no hay datos de rendimiento del modelo que permitan comparaciones cuantitativas con alternativas mayores.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: la ausencia de licencia impide asumir permiso de uso comercial, modificacion o redistribucion. En la practica, debe tratarse como "todos los derechos reservados" hasta que el autor se pronuncie.
-- Ausencia total de documentacion: no hay `model card`, ni descripcion de datos de entrenamiento, ni evaluaciones, lo que impide auditar sesgos o riesgos.
-- Procedencia desconocida de los pesos: cargar pesos de un repositorio sin trazabilidad implica riesgo de seguridad, especialmente si el formato es `pickle`/`.bin` en lugar de `safetensors`.
-- Riesgo de alucinacion: no evaluable, al no existir benchmarks ni ejemplos de uso publicados.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Adopcion nula: 0 descargas registradas, sin senales de uso o validacion por parte de la comunidad.
-- Recomendacion para produccion: no apto para entornos productivos sin una inspeccion manual del repositorio, una licencia explicita y una evaluacion propia de calidad y seguridad.
+- Licencia no declarada: no hay base legal explícita para uso comercial; hereda potencialmente las condiciones de Qwen2.5-Coder-1.5B-Instruct (Apache 2.0), pero el autor no lo confirma.
+- Repositorio con muy poca tracción (9 descargas, 1 like) y creado en octubre de 2026: sin garantías de mantenimiento ni de reproducibilidad.
+- Requiere código propio de ensamblaje (`run_project.py`, `start.sh`); no es compatible con el pipeline estándar de transformers ni con servidores de inferencia habituales.
+- Riesgo de alucinación y de errores de sintaxis en código, especialmente en el skill `analyst`, que impone restricciones rígidas de estilo (sin funciones, terminando en `plt.show()`).
+- Idiomas limitados a ruso e inglés; sin soporte declarado de castellano.
+- No se documentan sesgos, evaluación de seguridad ni procedimiento de alineación más allá del LoRA fusionado.
+- Los routers de early-exit pueden degradar la calidad en tareas complejas sin que exista una guía publicada sobre cuándo conviene desactivarlos.
+- El tamaño del repo (7,6 GB) sugiere artefactos adicionales no descritos; conviene auditar el contenido antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/StarikovDima/adimai
-- Perfil del autor en Hugging Face: https://huggingface.co/StarikovDima
+- Hugging Face: https://huggingface.co/StarikovDima/adimai
+- Repositorio GitHub del proyecto: https://github.com/DmitryStarikov-tech/adimai
+- Script de arranque: https://raw.githubusercontent.com/DmitryStarikov-tech/adimai/main/start.sh
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Dataset citado: https://huggingface.co/datasets/google-research-datasets/mbpp

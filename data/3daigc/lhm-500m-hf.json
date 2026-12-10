@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "3DAIGC/LHM-500M-HF",
+  "slug": "3daigc-lhm-500m-hf",
+  "author": "3DAIGC",
+  "url": "https://huggingface.co/3DAIGC/LHM-500M-HF",
+  "created_at": "2025-03-28T06:22:03.000Z",
+  "updated_at": "2026-12-10T06:14:22.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-3d",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "image-to-3d",
+    "en",
+    "arxiv:2503.10625",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 235,
+  "trending_score": 0,
+  "parameters": 983297168,
+  "parameters_human": "983.3M",
+  "storage_bytes": 3932587812,
+  "storage_human": "3.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cyttic (Renir VII) - Hugging Face",
-      "url": "https://huggingface.co/cyttic",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 3 days ago ... published a model 3 days ago"
-    },
-    {
-      "title": "cyttic (Renir VII) - Hugging Face",
-      "url": "https://huggingface.co/cyttic/datasets",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 1 day ago ... published a model 1 day ago"
-    },
-    {
-      "title": "GitHub - cyttic/synt-text-combinator",
-      "url": "https://github.com/cyttic/synt-text-combinator",
-      "snippet": "Static fonts give perfect text fidelity but zero style diversity; raw DiffusionPen gives style diversity but hallucinates text. This combines them: render a bigram with a real font, then let the Hebrew-finetuned DiffusionPen (280 SCE writer styles) restyle that image (SDEdit img2img: VAE-encode the font render → noise to an intermediate timestep → denoise conditioned on the bigram text + a ..."
-    },
-    {
-      "title": "GitHub - cyttic/TrOCR_Hebrew",
-      "url": "https://github.com/cyttic/TrOCR_Hebrew",
-      "snippet": "Contribute to cyttic/TrOCR_Hebrew development by creating an account on GitHub."
-    },
-    {
-      "title": "Every Grok AI Model Explained and Compared (Aug, 2026)",
-      "url": "https://www.secondtalent.com/resources/every-grok-ai-model-explained-compared/",
-      "snippet": "Every current Grok model also reads images and calls tools, so you can build agents that see and act, not just chat. Pricing compared across the lineup Grok is cheap for its class. Output tokens drive most cost, and the flagship output is $2.50 per million, well below the flagship price of most Western labs."
-    }
-  ]
+  "sources": []
 }

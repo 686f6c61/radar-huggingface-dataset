@@ -2,91 +2,86 @@
 
 ## Resumen
 
-`NLP-RISE/gpt2moe_dom_het_1000mb` es un modelo de lenguaje publicado en Hugging Face por el usuario u organización NLP-RISE, construido sobre la arquitectura GPT-2 con una capa de mezcla de expertos (MoE), tal como indica el tag `gpt2moe`. El nombre del repositorio sugiere una variante entrenada sobre aproximadamente 1000 MB de datos ("1000mb") con una composición "dominio heterogéneo" ("dom_het"), aunque esta interpretación no está confirmada por documentación oficial en la información disponible.
+`gpt2moe_dom_het_1000mb` es un modelo de lenguaje publicado por el usuario NLP-RISE en Hugging Face. Se trata de una variante de la arquitectura GPT-2 con mezcla de expertos (MoE), entrenada sobre un corpus de aproximadamente 1000 MB, según indica su propio nombre. El modelo cuenta con 209.843.712 parámetros totales según los pesos en formato safetensors, lo que lo sitúa en la gama de modelos pequeños, adecuado para experimentación y despliegue en hardware modesto.
 
-El modelo cuenta con 209.843.712 parámetros totales según los pesos en formato safetensors, lo que lo sitúa en la gama de modelos pequeños, aptos para experimentación en hardware modesto. El repositorio ocupa 0,8 GB y tiene un acceso restringido (gated) que exige aceptar condiciones en Hugging Face antes de la descarga.
+La ficha del repositorio es extremadamente escasa: no se declara pipeline, licencia, idiomas oficiales ni datos de entrenamiento más allá de los tags. Los tags incluyen referencias a idiomas (`el`, `tr`, `et`, `en`, `ar`) y a la generación desde Weights & Biases (`generated-from-wandb`), lo que sugiere un experimento de investigación sobre mezcla de expertos con dominios heterogéneos y multilingüismo. El acceso es restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face para descargar los pesos.
 
-La relevancia de este modelo es fundamentalmente académica y experimental: se trata de un artefacto de investigación sobre arquitecturas MoE aplicadas a GPT-2, con un número muy bajo de descargas (11) y sin métricas publicadas. No dispone de información sobre licencia, idiomas, pipeline ni benchmarks en la información proporcionada, por lo que su uso en producción no está respaldado por datos verificables.
+Por su tamaño y naturaleza experimental, no debe considerarse un modelo listo para producción sin una evaluación previa. Su interés principal radica en el estudio de arquitecturas MoE a pequeña escala y en la comparación de estrategias de enrutamiento entre expertos con datos multilingües.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 con mezcla de expertos (MoE), según tag `gpt2moe` |
-| Parámetros totales | 209.843.712 |
-| Parámetros activos | no disponible |
+| Arquitectura | GPT-2 con mezcla de expertos (MoE), según tags del repositorio |
+| Parametros totales | 209.843.712 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantización a GGUF/AWQ no confirmada) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (tags: el, tr, et, en, ar) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 2,5 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la familia GPT-2 (transformer decoder-only con atención causal) e incorpora una capa de mezcla de expertos, tal como refleja el tag `gpt2moe`. Con 209,8 millones de parámetros totales, el tamaño es coherente con GPT-2 small (124 M) ampliado mediante componentes MoE, aunque no se dispone de la distribución exacta entre parámetros del backbone y de los expertos, ni del número de expertos ni de cuántos se activan por token.
+La información disponible solo permite afirmar que se trata de una arquitectura basada en GPT-2 con mezcla de expertos, tal como indican los tags `gpt2moe` y la nomenclatura del repositorio. El sufijo `dom_het` sugiere un entrenamiento con dominios heterogéneos, y `1000mb` apunta a un corpus de aproximadamente 1000 MB. No se especifican el número de tokens de entrenamiento, la composición del dataset, el número de expertos, la estrategia de enrutamiento ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas (atención lineal, decodificación especulativa, etc.). El sufijo `1000mb` del nombre sugiere un corpus de aproximadamente 1000 MB, y `dom_het` podría indicar una mezcla de dominios heterogénea, pero ambas interpretaciones son especulativas y no están documentadas.
+Tampoco se detalla si el modelo emplea atención estándar o alguna variante, ni si incorpora innovaciones como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible a partir de la ficha pública.
 
 ## Capacidades
 
-- Generación de texto autoregresiva propia de la arquitectura GPT-2.
-- Razonamiento y código: no confirmados; no hay evaluaciones publicadas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; no se declaran idiomas.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
-- Al ser un modelo de investigación con arquitectura MoE sobre GPT-2, su capacidad práctica está limitada por el tamaño del backbone y por la ausencia de ajuste fino documentado.
+- Generación de texto autoregresiva, heredada de la arquitectura GPT-2.
+- Posible capacidad multilingüe limitada a los idiomas etiquetados (griego, turco, estonio, inglés y árabe), aunque no se confirma su cobertura real.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de pensamiento (thinking mode), visión ni audio.
+- No se documenta capacidad específica de código o matemáticas.
 
 ## Casos de uso
 
-- Investigación sobre arquitecturas MoE: el modelo sirve como banco de pruebas para estudiar el enrutamiento de expertos y el equilibrio de carga en un transformer pequeño, comparándolo con GPT-2 estándar.
-- Experimentos de destilación y pruning: su tamaño de 209,8 M de parámetros permite probar técnicas de compresión y comparar el comportamiento de los expertos podados frente a los originales.
-- Docencia y formación: útil en cursos de arquitecturas de lenguaje para ilustrar la diferencia entre un transformer denso y uno con mezcla de expertos, con un coste computacional bajo.
-- Prototipado rápido en CPU o GPU de gama baja: al ocupar 0,8 GB en safetensors, puede cargarse en entornos con poca VRAM para pruebas de inferencia cualitativas.
-- Evaluación de corpus y tokenizadores: si el modelo fue entrenado con un corpus de dominio heterogéneo, puede emplearse para analizar cómo afecta la mezcla de dominios a la perplejidad en distintos subconjuntos.
-- Reproducibilidad de experimentos académicos: al ser un artefacto público (aunque con acceso restringido), permite replicar estudios sobre MoE en modelos pequeños.
+- Investigación sobre mezcla de expertos: el modelo sirve como banco de pruebas para estudiar enrutamiento entre expertos y dominios heterogéneos a pequeña escala, dado su tamaño de 209 millones de parámetros.
+- Experimentación multilingüe: permite evaluar el comportamiento de un MoE pequeño con datos en griego, turco, estonio, inglés y árabe, aunque la cobertura real debe verificarse empíricamente.
+- Generación de texto en entornos con recursos limitados: al caber en GPU de consumo, puede usarse para prototipos de generación de texto sin infraestructura dedicada.
+- Fine-tuning académico: su tamaño facilita ajustes supervisados sobre dominios específicos en una sola GPU, útil para trabajos de investigación.
+- Evaluación comparativa de arquitecturas: sirve como referencia frente a GPT-2 estándar del mismo orden de parámetros para medir el efecto de la mezcla de expertos.
+- Reproducción de experimentos: al estar generado desde Weights & Biases, puede integrarse en flujos de experimentación reproducible si se dispone de acceso al proyecto original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,4-0,5 GB solo para pesos (209,8 M × 2 bytes), más overhead de activaciones y caché KV; en la práctica, menos de 2 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,2-0,3 GB para pesos.
-- VRAM estimada en cuantización de 4 bits: en torno a 0,1-0,2 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso iGPU o CPU; no requiere A100 ni H100.
-- Cabe holgadamente en GPU consumer y en la mayoría de portátiles.
-- Opciones de despliegue: al ser safetensors con arquitectura GPT-2 MoE personalizada, es probable que requiera `transformers` con código de confianza (`trust_remote_code`) o un script propio; llama.cpp/Ollama solo si existe conversión a GGUF (no confirmada). vLLM y TGI no está garantizado que soporten esta arquitectura MoE concreta.
-- Latencia y throughput: no disponibles; por el tamaño, se espera inferencia en tiempo real en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 0,84 GB solo para pesos, más memoria para activaciones y caché KV.
+- VRAM estimada en fp16/bf16: aproximadamente 0,42 GB para pesos.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia en fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 4 GB o más.
+- Opciones de despliegue: al ser safetensors de un modelo GPT-2-like, puede cargarse con `transformers`; para cuantización y despliegue ligero podría convertirse a GGUF y usarse con llama.cpp u Ollama, aunque no se documenta soporte oficial.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NLP-RISE/gpt2moe_dom_het_1000mb | 209,8 M | no disponible | no disponible | Gated en HF |
-| GPT-2 small (OpenAI) | 124 M | 1024 tokens | MIT | Abierto en HF |
-| GPT-2 medium (OpenAI) | 355 M | 1024 tokens | MIT | Abierto en HF |
-| Modelos MoE pequeños tipo Switch Transformer (Google) | variable | no disponible | según variante | Principalmente investigación |
+| gpt2moe_dom_het_1000mb | 209,8 M | no disponible | no disponible | gated en Hugging Face |
+| GPT-2 small | 124 M | 1024 tokens | MIT | abierta |
+| GPT-2 medium | 355 M | 1024 tokens | MIT | abierta |
+| Modelos MoE pequeños de investigación | variable | no disponible | variable | variable |
 
-La comparación con GPT-2 small y medium es la más directa por tamaño y arquitectura base; sin embargo, no hay datos de rendimiento del modelo de NLP-RISE que permitan establecer una comparación cuantitativa. Frente a GPT-2, la diferencia principal es la incorporación de MoE y la licencia no declarada, lo que limita su uso comercial frente a la licencia MIT de GPT-2.
+La comparación con GPT-2 small y medium es la más directa por orden de magnitud, aunque no se dispone de datos de rendimiento del modelo MoE para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede asumir uso comercial permitido; es imprescindible verificar las condiciones del acceso gated antes de cualquier despliegue.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción a la reproducibilidad y a la integración automatizada.
-- Sin benchmarks publicados: no hay evidencia de calidad, por lo que no debe usarse en producción sin una evaluación propia.
-- Idiomas no declarados: se desconoce si el modelo está entrenado en inglés, castellano u otros idiomas; el riesgo de respuestas deficientes fuera del dominio de entrenamiento es alto.
-- Riesgo de alucinación: como todo modelo generativo de este tamaño, la probabilidad de generar contenido factualmente incorrecto es elevada.
-- Sesgos: al no documentarse el corpus, no se pueden evaluar sesgos de género, raza o ideológicos; es probable que herede los del corpus de entrenamiento.
-- Contexto desconocido: si hereda la ventana de GPT-2 (1024 tokens), las tareas de contexto largo no serán viables.
-- Arquitectura MoE personalizada: puede requerir código específico y no ser compatible con herramientas estándar de serving, lo que complica el despliegue.
-- Madurez: 11 descargas y 0 likes indican un artefacto de investigación sin validación comunitaria.
+- Ficha del repositorio muy incompleta: sin licencia, pipeline, idiomas oficiales ni datos de entrenamiento detallados.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado.
+- Riesgo elevado de alucinación y baja calidad de generación esperable en un modelo de 209 millones de parámetros entrenado con un corpus de 1000 MB.
+- Cobertura multilingüe no verificada: los tags de idioma no garantizan un rendimiento aceptable en griego, turco, estonio o árabe.
+- Sin datos de sesgos ni evaluaciones de seguridad publicadas.
+- No apto para producción sin una evaluación exhaustiva previa.
+- La licencia no está declarada, por lo que el uso comercial queda en un limbo legal hasta que el autor lo aclare.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NLP-RISE/gpt2moe_dom_het_1000mb
-- Perfil del autor: https://huggingface.co/NLP-RISE
-- Paper de referencia GPT-2 (arquitectura base): https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
-- Paper de referencia Switch Transformer (MoE): https://arxiv.org/abs/2101.03961
-- Repositorio de referencia `transformers`: https://github.com/huggingface/transformers
+- [Hugging Face: NLP-RISE/gpt2moe_dom_het_1000mb](https://huggingface.co/NLP-RISE/gpt2moe_dom_het_1000mb)
+- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.

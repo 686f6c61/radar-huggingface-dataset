@@ -5,7 +5,7 @@
   "author": "peijix",
   "url": "https://huggingface.co/peijix/pygmalion-350m",
   "created_at": "2026-12-09T22:34:59.000Z",
-  "updated_at": "2026-12-09T22:36:34.000Z",
+  "updated_at": "2026-12-09T23:19:40.000Z",
   "license": "opt-175b",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 101,
   "trending_score": 0,
   "parameters": 331196416,
   "parameters_human": "331.2M",

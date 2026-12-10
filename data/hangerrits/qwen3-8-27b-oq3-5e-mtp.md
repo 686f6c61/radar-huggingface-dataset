@@ -2,69 +2,83 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización de 3 bits del modelo Qwen3.8-27B, realizada con la herramienta oQ (oMLX v0.6.4) en formato MLX safetensors. El autor, hangerrits, ha publicado este checkpoint con el objetivo de ofrecer una versión reducida del modelo original de Alibaba para su uso en entornos con recursos limitados, especialmente en hardware Apple Silicon gracias a la librería MLX. La cuantización utiliza 3 bits con un grupo de tamaño 64, lo que reduce significativamente el peso del modelo en memoria. Sin embargo, los metadatos de safetensors indican 4.380.854.512 parámetros totales, una cifra muy inferior a los 27.000 millones que sugiere el nombre, lo que podría deberse a una arquitectura con parámetros compartidos o a un error en el registro; no se dispone de más información al respecto. La relevancia de este modelo radica en su potencial para ejecutar tareas de generación de texto y razonamiento en dispositivos con VRAM moderada, aunque la falta de documentación detallada limita su evaluación.
+Qwen3.8-27B-oQ3.5e-mtp es una cuantizacion de precision mixta del modelo Qwen3.8-27B, publicada por el usuario hangerrits mediante la herramienta oQ (oMLX v0.6.4). No se trata de un modelo entrenado desde cero, sino de una redistribucion de pesos de un modelo base de la familia Qwen3.5 en formato MLX safetensors, pensada para ejecutarse en hardware Apple Silicon mediante la libreria MLX. El repositorio ocupa 14,8 GB y contiene 27.781.427.952 parametros reales segun los tensores de safetensors.
+
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de aproximadamente 27,8 mil millones de parametros en un MacBook Air M5 con 32 GB de RAM unificada, algo inviable con los pesos en precision completa (que rondarian los 55 GB en bf16). La cuantizacion a 3 bits con group size 64 reduce el peso a menos de la mitad, a costa de una perdida de calidad que el autor no documenta.
+
+La informacion disponible es muy limitada: la model card solo describe los parametros de cuantizacion, sin detallar el modelo base exacto, los datos de entrenamiento, los idiomas soportados ni la licencia. El sufijo "mtp" del nombre sugiere multi-token prediction, pero no se confirma en la documentacion. Todo lo que no consta se marca como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tipo qwen3_5, según la model card) |
-| Parametros totales | 4.380.854.512 (según safetensors; el nombre sugiere 27B, discrepancia sin explicar) |
+| Arquitectura | qwen3_5 (transformer, segun el campo model type de la model card; detalles internos no disponibles) |
+| Parametros totales | 27.781.427.952 (27,8 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits, group size 64 (oQ mixed-precision) |
+| Tipos de cuantizacion | 3 bits, group size 64, precision mixta (oQ / oMLX v0.6.4) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX safetensors |
+| Formato de pesos | MLX safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del checkpoint original Qwen3.8-27B, perteneciente a la serie Qwen3.8 de Alibaba. La arquitectura base es un transformer, presumiblemente con capacidades multimodales (visión y texto) según la documentación oficial de Qwen3.8-27B, aunque no se confirma en esta ficha. El proceso de cuantización emplea la herramienta oQ de oMLX, que aplica una cuantización mixta de precisión con 3 bits y group size 64, optimizada para el runtime MLX. No se dispone de información sobre el entrenamiento original (número de tokens, dataset, técnicas de alineación como RLHF o DPO) ni sobre innovaciones específicas de la cuantización más allá de los parámetros indicados.
+El modelo base pertenece a la familia qwen3_5, segun el campo model type declarado en la model card. Se trata, por tanto, de un transformer de la serie Qwen3.5, aunque la informacion proporcionada no especifica si emplea mezcla de expertos, atencion lineal, atencion completa o una combinacion hibrida. El sufijo "mtp" del identificador apunta a multi-token prediction, una tecnica de entrenamiento que anade cabeceras auxiliares para predecir varios tokens futuros y que suele mejorar la eficiencia de decodificacion, pero no hay confirmacion documental en la model card.
+
+No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, las fases de RLHF o DPO ni innovaciones tecnicas del modelo original. La unica transformacion documentada es la cuantizacion: oQ aplica precision mixta con 3 bits y group size 64, lo que asigna un presupuesto de bits distinto segun la sensibilidad de cada capa. Esta estrategia busca preservar mejor la calidad que una cuantizacion uniforme a 3 bits, aunque el autor no publica metricas de degradacion respecto al modelo original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: al ser una cuantización de Qwen3.8-27B, se espera que herede las capacidades del modelo base, que incluyen instrucción, razonamiento y generación de código, aunque no hay pruebas específicas en esta ficha.
-- Visión: el modelo original Qwen3.8-27B soporta entrada de imágenes según la documentación de Cloudflare, pero no se confirma que esta cuantización mantenga dicha funcionalidad.
-- Soporte de agentes: el modelo base está diseñado para cargas de trabajo agénticas, pero no se especifica si esta versión cuantizada conserva el soporte de tool calling o multi-step reasoning.
-- Multilingüismo: no se dispone de datos sobre los idiomas soportados por esta cuantización.
+- Generacion de texto y razonamiento: capacidades heredadas del modelo base Qwen3.5, sin verificar en esta publicacion.
+- Generacion de codigo y matematicas: previsible en la familia Qwen, pero no documentado en la model card.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Ejecucion local en Apple Silicon mediante MLX: confirmada por el autor, que indica funcionamiento en un MacBook Air M5 con 32 GB de RAM.
 
 ## Casos de uso
 
-- Inferencia en Apple Silicon: gracias al formato MLX, este modelo puede ejecutarse de forma eficiente en Macs con chips M1/M2/M3, aprovechando la aceleración unificada de memoria.
-- Prototipado rápido en entornos con VRAM limitada: la cuantización de 3 bits reduce el peso a unos 14.8 GB, permitiendo su carga en GPUs de consumo con 16 GB de VRAM, como RTX 4080 o 4090, para pruebas de concepto.
-- Despliegue en edge computing: en dispositivos con restricciones de memoria, esta versión cuantizada podría habilitar asistentes de texto locales sin conexión.
-- Evaluación de la degradación por cuantización: útil para investigadores que estudian el impacto de la precisión de 3 bits en el rendimiento de modelos grandes.
-- Generación de texto en dispositivos móviles: si se convierte a otro formato (p. ej., GGUF), podría integrarse en aplicaciones móviles, aunque no se proporcionan instrucciones de conversión.
-- Fine-tuning sobre cuantización: aunque no se documenta, es posible usar esta base para adaptaciones posteriores con técnicas como LoRA, siempre que se respete la licencia (desconocida).
+- Inferencia local en portatiles Apple: el modelo cabe en un MacBook Air M5 con 32 GB de memoria unificada, lo que permite disponer de un modelo de 27,8 mil millones de parametros sin conexion a la nube, util para prototipado y demos en movilidad.
+- Asistentes de codigo en el editor: con 27,8 mil millones de parametros y cuantizacion a 3 bits, puede integrarse en flujos de autocompletado y explicacion de codigo en local, evitando enviar codigo propietario a servicios externos.
+- Procesamiento de documentos confidenciales: al ejecutarse integramente en el dispositivo, es adecuado para resumir contratos, informes o historiales que no pueden salir de la maquina.
+- Experimentacion con cuantizacion: sirve como banco de pruebas para comparar la calidad de oQ a 3 bits frente al modelo original en tareas de razonamiento y generacion, midiendo la degradacion real.
+- Desarrollo de aplicaciones MLX: util para desarrolladores que construyen pipelines con la libreria MLX y necesitan un modelo de tamano medio para validar integraciones antes de escalar a hardware mayor.
+- Educacion e investigacion: permite estudiar el comportamiento de un modelo de casi 28 mil millones de parametros en hardware de consumo, con coste energetico bajo y sin dependencia de GPU dedicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos de MMLU, HumanEval, GSM8K u otras métricas para esta cuantización específica, ni comparaciones con el modelo original o con otras cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tamaño del repositorio es de 14.8 GB, por lo que se necesitan al menos 16 GB de memoria para cargar el modelo en GPU. En Apple Silicon, se recomienda un Mac con al menos 16 GB de memoria unificada.
-- GPU recomendadas: RTX 4080, RTX 4090, o GPUs de datacenter como A100 con 40 GB (aunque con holgura). No se recomienda para GPUs con menos de 12 GB.
-- Compatibilidad con consumer GPU: sí, siempre que tengan 16 GB o más de VRAM.
-- Opciones de despliegue: el formato MLX es nativo para Apple Silicon (a través de la librería MLX). Para otras plataformas, sería necesario convertir los pesos a formatos como GGUF o safetensors estándar, aunque no se documenta ese proceso.
-- Latencia y throughput: no se dispone de datos medidos.
+- VRAM o memoria unificada estimada: el repositorio pesa 14,8 GB, por lo que la inferencia requiere al menos unos 16 GB de memoria libre; con cache KV y overhead del runtime, 20-24 GB es un margen razonable.
+- Cabe en consumer hardware Apple: confirmado por el autor en un MacBook Air M5 con 32 GB de RAM unificada.
+- GPU recomendadas: no aplica de forma directa, ya que el formato es MLX safetensors y esta pensado para Apple Silicon; para CUDA no hay pesos GGUF ni safetensors estandar publicados en este repositorio.
+- Opciones de despliegue: MLX y oMLX (oQ); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este repositorio concreto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar esta cuantización con otras alternativas (p. ej., versiones GGUF de Qwen3.8-27B o cuantizaciones de modelos similares como Llama 3.1 27B). Los datos de parámetros, contexto y rendimiento de modelos comparables no están disponibles en la información proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-oQ3.5e-mtp | 27,8 mil millones | no disponible | MLX safetensors 3 bits | no disponible | Hugging Face, 12 descargas |
+| Modelo base Qwen3.8-27B | 27,8 mil millones (estimado) | no disponible | safetensors | no disponible | no disponible en la informacion |
+| Alternativas de ~27B en MLX | no disponible | no disponible | MLX | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparacion cuantitativa fiable con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se dispone de información sobre sesgos del modelo base ni de esta cuantización.
-- Riesgo de alucinación: inherente a los modelos de lenguaje, y potencialmente mayor con cuantización de 3 bits por pérdida de precisión.
-- Limitaciones de contexto: se desconoce la longitud de contexto soportada; podría ser inferior a la del modelo original.
-- Restricciones de licencia: la licencia no está especificada, por lo que se desaconseja su uso comercial sin verificar los derechos.
-- Advertencia sobre parámetros: la discrepancia entre el nombre (27B) y los parámetros reportados (4.38B) sugiere que el archivo safetensors podría estar incompleto o que el modelo tiene una arquitectura especial (p. ej., MoE con parámetros compartidos). Se recomienda verificar la integridad del checkpoint antes de usarlo en producción.
+- La cuantizacion a 3 bits con group size 64 puede degradar la calidad en tareas sensibles, como razonamiento matematico o generacion de codigo, sin que el autor publique metricas de perdida.
+- La licencia no esta declarada en la informacion disponible, por lo que no se puede confirmar el uso comercial; conviene verificar la licencia del modelo base Qwen3.5 antes de cualquier despliegue en produccion.
+- El repositorio tiene 12 descargas y 0 likes, lo que indica una validacion comunitaria practicamente nula.
+- Solo es compatible con MLX y Apple Silicon; no hay pesos en GGUF ni safetensors estandar para CUDA, lo que limita su uso en servidores con GPU.
+- No se documentan idiomas soportados, longitud de contexto ni capacidades de tool calling, lo que impide garantizar su comportamiento en aplicaciones multilingues o agenticas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la falta de evaluacion publicada tras la cuantizacion.
+- El sufijo "mtp" no esta explicado en la model card; no debe asumirse que la decodificacion multi-token este activa o funcione en este formato cuantizado.
 
 ## Enlaces
 
-- Repositorio del modelo cuantizado: https://huggingface.co/hangerrits/Qwen3.8-27B-oQ3.5e-mtp
-- Modelo original Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio de oQ (oMLX): https://github.com/jundot/omlx
-- Documentación de Qwen3.8 en Cloudflare: https://developers.cloudflare.com/ai/models/%40cf/qwen/qwen3.8-27b/
-- Repositorio oficial de la serie Qwen3.8: https://github.com/QwenLM/Qwen3.8
+- Modelo en Hugging Face: https://huggingface.co/hangerrits/Qwen3.8-27B-oQ3.5e-mtp
+- Herramienta oQ (oMLX): https://github.com/jundot/omlx

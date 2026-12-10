@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "Jacobikv2/Blueline_Graphic_Studio-BLGS",
+  "slug": "jacobikv2-blueline_graphic_studio-blgs",
+  "author": "Jacobikv2",
+  "url": "https://huggingface.co/Jacobikv2/Blueline_Graphic_Studio-BLGS",
+  "created_at": "2026-12-10T11:47:08.000Z",
+  "updated_at": "2026-12-10T11:47:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "September 2024 (version 1.94) - Visual Studio Code",
+      "url": "https://code.visualstudio.com/updates/v1_94",
+      "snippet": "Learn what is new in the Visual Studio Code September 2024 Release (1.94)"
+    },
+    {
+      "title": "January 2024 (version 1.86) - Visual Studio Code",
+      "url": "https://code.visualstudio.com/updates/v1_86",
+      "snippet": "Learn what is new in the Visual Studio Code January 2024 Release (1.86)"
+    },
+    {
+      "title": "Visual Studio Code (VSCODE) - Frandroid",
+      "url": "https://www.frandroid.com/telecharger/apps/visual-studio-code-vscode",
+      "snippet": "Jun 17, 2025 · Qu’est-ce que Visual Studio Code ? Visual Studio Code, communément appelé VSCODE, est un éditeur de code …"
+    },
+    {
+      "title": "Extensions for Visual Studio Code - Visual Studio Marketplace",
+      "url": "https://marketplace.visualstudio.com/VSCode",
+      "snippet": "One place for all extensions for Visual Studio, Azure DevOps Services, Azure DevOps Server and Visual Studio Code. Discover and …"
+    },
+    {
+      "title": "Visual Studio Code 1.149",
+      "url": "https://code.visualstudio.com/updates",
+      "snippet": "1 day ago · Visual Studio Code 1.149 Release date: December 2, 2026 Stable Update 1.149.1: The update addresses these security …"
+    }
+  ]
+}

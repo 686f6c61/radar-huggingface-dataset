@@ -2,95 +2,90 @@
 
 ## Resumen
 
-Gemma4-26B-A4B-Heretic-ARA-GSQ-RCO-IQ2_S es una cuantizacion GGUF de baja precision del modelo Google Gemma 4 26B A4B IT, un transformer con arquitectura de mezcla de expertos (MoE) desarrollado por Google. El autor de esta version cuantizada es RoundRobin237, que aplica una modificacion denominada Heretic ARA sobre el checkpoint BF16 oficial antes de comprimirlo. El modelo resuelve el problema de desplegar un MoE de 25.233 millones de parametros totales en hardware con recursos limitados, reduciendo el peso de los tensores de texto a 2,75 bits por peso (BPW) de media y generando un archivo GGUF de 8,69 GB.
+Gemma4-26B-A4B-Heretic-ARA-GSQ-RCO-IQ2_S es una cuantización GGUF de muy bajo bitrate (2,75 BPW) del modelo Google Gemma 4 26B A4B IT, un transformer de arquitectura mixture-of-experts con 25.233.142.046 parámetros totales. El autor, RoundRobin237, aplica sobre el checkpoint oficial BF16 una modificación Heretic ARA (ablación de direcciones de rechazo) antes de cuantizar, con el objetivo declarado de reducir las tasas de rechazo del modelo preservando las respuestas normales. El resultado se distribuye en dos variantes GGUF (IQ2_S e IQ3_S) y en safetensors empaquetados que reproducen los mismos tensores cuantizados.
 
-La relevancia de esta ficha radica en que combina tres tecnicas poco habituales en un mismo artefacto: una cuantizacion de precision mixta guiada por busqueda Gumbel-Softmax (GSQ) y una asignacion inspirada en RCO bajo un presupuesto fijo de bytes, una intervencion de edicion de pesos (Heretic ARA) orientada a reducir rechazos, y un empaquetado en safetensors que conserva los bloques cuantizados nativos. El resultado es un modelo conversacional con capacidad de razonamiento maximo, tool calling y soporte multimodal a traves de un proyector de vision separado.
+La innovación técnica principal es la combinación de GSQ (Gumbel-Softmax quantization search) con una asignación inspirada en RCO para elegir formatos GGUF por tensor bajo un presupuesto fijo de bytes, priorizando las proyecciones más sensibles según el error de calibración. Esto permite comprimir los 25,2 mil millones de parámetros hasta 8,69 GB (IQ2_S) manteniendo las proyecciones compartidas y las capas críticas en precisiones superiores (Q5_0, Q6_K, Q8_0, BF16 e incluso F32).
 
-El modelo base es Gemma 4 26B A4B IT, con licencia Apache 2.0, y esta pensado para generacion de texto y conversacion. Esta variante concreta no incluye el proyector de vision ni el draft MTP en el propio GGUF: ambos deben descargarse del repositorio oficial de ggml-org para habilitar vision y decodificacion especulativa. El repo ocupa 56,5 GB e incluye tanto los GGUF como los shards safetensors empaquetados.
+Es relevante para desarrolladores que necesitan ejecutar un modelo de escala 26B en hardware de consumo o en entornos con VRAM limitada, aceptando una pérdida de calidad derivada del bajo bitrate de los expertos. La ficha se basa exclusivamente en la información publicada en la model card y en los metadatos de Hugging Face; no se han publicado benchmarks de calidad en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun tags del modelo base Gemma 4 |
-| Parametros totales | 25.233.142.046 |
-| Parametros activos | no disponible (el nombre A4B sugiere ~4B activos, dato no confirmado en la informacion) |
+| Arquitectura | Transformer mixture-of-experts (Gemma 4); número de expertos y top-k no disponibles |
+| Parámetros totales | 25.233.142.046 |
+| Parámetros activos | no disponible (el nombre A4B sugiere ~4B activos, no confirmado en la información) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_S (2,75 BPW) e IQ3_S (3,44 BPW), precision mixta con IQ2_XXS, IQ2_XS, IQ2_S, Q2_0, Q3_K, IQ3_S, Q4_0, IQ4_NL, Q5_0, Q6_K, Q8_0, BF16 y F32 |
+| Tipos de cuantización | IQ2_S (2,75 BPW) e IQ3_S (3,44 BPW); mezcla de IQ2_XXS, IQ2_XS, IQ2_S, Q2_0, Q3_K, IQ3_S, Q4_0, IQ4_NL, Q5_0, Q6_K, Q8_0, BF16 y F32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (principal) y safetensors empaquetados con bloques cuantizados nativos |
+| Formato de pesos | GGUF y safetensors empaquetados (requieren lector compatible con GGML/GGUF; no cargables con el loader estándar de Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos de Google, identificado en los tags como `mixture-of-experts` y con 25.233 millones de parametros totales. La nomenclatura A4B del nombre indica que se activan aproximadamente 4.000 millones de parametros por token, aunque este dato no se confirma de forma explicita en la informacion proporcionada. No se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
+El modelo base es Google Gemma 4 26B A4B IT, un transformer con mezcla de expertos (MoE) de 25,2 mil millones de parámetros totales. La model card no detalla el número de expertos, la dimensión oculta, el número de capas ni la composición del dataset de entrenamiento del modelo original; tampoco se especifica si hubo RLHF, DPO u otras etapas de alineación. La información disponible se limita al proceso de cuantización y a la modificación Heretic aplicada por el autor de la cuantización.
 
-Sobre esa base, el autor aplica Heretic ARA, una tecnica de edicion de pesos (abliteration) que modifica 32 tensores de peso: ejecuta una intervencion de rango 16 sobre las proyecciones de salida de atencion y las proyecciones down del MLP compartido en las capas 14 a 29 (indexadas desde cero). El objetivo declarado es reducir la tasa de rechazos preservando las respuestas normales. Los cambios quedan integrados en ambos GGUF.
-
-La cuantizacion emplea una adaptacion local de GSQ (Gumbel-Softmax Search) para optimizar los bloques de expertos en baja precision, seguida de una asignacion inspirada en RCO que elige entre formatos GGUF bajo un presupuesto fijo de bytes, usando el error de calibracion para priorizar las proyecciones mas sensibles. En la variante IQ2_S, 26 de los 30 tensores gate/up de expertos usan IQ2_XXS, mientras que 26 de las 30 proyecciones down usan Q2_0. Los embeddings de tokens se mantienen en Q8_0, ocho proyecciones down compartidas sensibles en BF16 y 392 tensores en F32 (normalizacion y auxiliares).
+La modificación Heretic ARA se aplicó sobre el checkpoint BF16 oficial antes de cuantizar. Se trata de una ejecución de rango 16 que actúa sobre las proyecciones de salida de atención y las proyecciones down del MLP compartido en las capas 14 a 29 (indexación desde cero), modificando 32 tensores de peso. Los cambios quedan incorporados en ambos GGUF. La cuantización usa una adaptación local de GSQ para optimizar los bloques de expertos de bajo bit con búsqueda Gumbel-Softmax, seguida de una asignación inspirada en RCO que elige entre formatos GGUF bajo un presupuesto fijo de bytes, usando el error de calibración para priorizar las proyecciones más sensibles. En la variante IQ2_S, de los 30 tensores gate/up de expertos, 26 usan IQ2_XXS, uno IQ2_XS, dos IQ2_S y uno Q3_K; de las 30 proyecciones down de expertos, 26 usan Q2_0 y cuatro Q4_0. En IQ3_S, 26 tensores gate/up usan IQ2_XXS, uno IQ2_XS y tres IQ3_S; de las down, 27 usan Q4_0 y tres IQ4_NL. Ambos builds mantienen los embeddings en Q8_0, ocho proyecciones down compartidas sensibles en BF16 y 392 tensores en F32.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con modo de razonamiento maximo segun las pruebas de validacion del autor.
-- Razonamiento multi-paso: las pruebas cubren cuatro turnos consecutivos de razonamiento maximo sobre dominios tecnicos (ESCs de drones, codigo de ESC, CAN automotriz y codigo CAN).
-- Generacion de codigo, incluyendo codigo embebido y de sistemas, segun los casos de validacion.
-- Soporte de tool calling / function calling, inferido del modelo base IT y del tag `endpoints_compatible`.
-- Capacidades de agente y razonamiento multi-paso.
-- Vision: soportada mediante un proyector de vision BF16 separado del repositorio ggml-org; el GGUF de texto por si solo no incluye vision. En la prueba de humo con PNG ambos builds identificaron el color correcto.
-- Decodificacion especulativa mediante un draft MTP Q8_0 separado; ambos builds aceptaron tokens draft bajo MTP4.
-- Capacidades multilingues: no disponibles en la informacion.
+- Generación de texto conversacional multi-turno, heredada del modelo base Gemma 4 26B A4B IT.
+- Razonamiento de varios pasos: la model card menciona pruebas con cuatro turnos consecutivos de razonamiento máximo sobre temas técnicos (ESCs de drones, código de ESC, CAN automotriz y código CAN).
+- Capacidad multimodal de visión: los GGUF de texto se probaron junto con un proyector de visión BF16 separado del repositorio ggml-org, identificando correctamente el color en una prueba de humo con PNG. La visión no está incluida en estos archivos y requiere el proyector externo.
+- Decodificación especulativa: ambos builds aceptaron tokens de borrador bajo MTP4 con el draft Q8_0 del repositorio ggml-org.
+- Modificación Heretic ARA orientada a reducir rechazos manteniendo respuestas normales; las mediciones de tasa de rechazo para estas dos cuantizaciones finales no están disponibles.
+- Soporte de tool calling, function calling y comportamiento de agente: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Razonamiento tecnico asistido en dominios de ingenieria: el modelo ha sido validado en turnos consecutivos sobre ESCs de drones y buses CAN automotrices, por lo que encaja en asistentes de diagnostico o documentacion tecnica donde se requiere mantener contexto entre preguntas.
-- Generacion de codigo embebido y de sistemas: los casos de validacion incluyen codigo de ESC y codigo CAN, lo que lo hace adecuado para tareas de firmware y protocolos de comunicacion industrial en entornos con GPU de gama media.
-- Despliegue en hardware de consumo: con 8,69 GB en IQ2_S, cabe en GPUs consumer de 12 GB o superiores y permite ejecutar un MoE de 25B en estaciones de trabajo sin aceleradores de datacenter.
-- Asistente conversacional con tool calling: al ser un modelo IT con tag `endpoints_compatible`, puede integrarse en endpoints compatibles con OpenAI para agentes que invocan funciones externas.
-- Analisis de imagenes tecnicas: combinado con el proyector de vision BF16 de ggml-org, sirve para tareas de inspeccion o descripcion de capturas y diagramas, aunque el proyector debe descargarse aparte.
-- Servicio de inferencia de bajo coste con decodificacion especulativa: usando el draft MTP Q8_0 bajo MTP4 se reduce la latencia por token en despliegues con llama.cpp o motores compatibles con Gemma 4 GGUF.
-- Investigacion sobre abliteration y cuantizacion extrema: el modelo es util como caso de estudio para medir el impacto de Heretic ARA y de la asignacion GSQ/RCO en la calidad de un MoE comprimido a 2,75 BPW.
+- Despliegue en hardware de consumo: con 8,69 GB para IQ2_S, el modelo puede ejecutarse en GPUs consumer con 12 GB o más de VRAM usando llama.cpp u Ollama, permitiendo probar un MoE de 26B en equipos de gama alta domésticos.
+- Experimentación con modelos MoE de gran escala en entornos con presupuesto de memoria ajustado: la variante IQ2_S permite cargar la arquitectura completa con una pérdida de calidad controlada, útil para investigación sobre comportamiento de MoE cuantizados.
+- Asistencia técnica conversacional con contexto largo: el modelo base está orientado a diálogo multi-turno; la cuantización permite servir conversaciones en una sola GPU consumer, aunque la ventana de contexto efectiva no está documentada.
+- Razonamiento técnico sobre dominios de ingeniería: las pruebas del autor cubren ESCs de drones, código de ESC, CAN automotriz y código CAN, lo que sugiere uso en asistentes de diagnóstico y generación de código embebido.
+- Evaluación de la modificación Heretic: investigadores interesados en medir el efecto de la ablación de rechazos sobre un modelo alineado pueden usar estos pesos como punto de partida, comparando contra el checkpoint oficial.
+- Prototipado de pipelines multimodales: combinando el GGUF de texto con el proyector de visión BF16 de ggml-org, se puede construir un asistente que procese imágenes y texto en un entorno local.
+- Pruebas de decodificación especulativa: la compatibilidad con MTP4 y el draft Q8_0 permite evaluar aceleración por speculative decoding en motores con soporte de Gemma 4 GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta validacion cualitativa: cuatro turnos consecutivos de razonamiento maximo en ocho configuraciones por build, sin texto roto ni repeticion desbocada, y una prueba de humo de vision con identificacion correcta de color en PNG.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo documenta validación funcional: cuatro turnos consecutivos de razonamiento máximo en ocho configuraciones por build, sin texto roto ni repetición desbocada detectada, y una prueba de humo de visión con identificación correcta de color. No se proporcionan métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para IQ2_S: aproximadamente 9-10 GB incluyendo overhead de contexto; el archivo GGUF pesa 8.689.685.440 bytes (8,69 GB).
-- VRAM estimada para IQ3_S: aproximadamente 11-12 GB; el archivo pesa 10.866.062.016 bytes (10,87 GB).
-- GPU consumer: IQ2_S cabe en RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090; IQ3_S requiere 12 GB o mas y deja poco margen en tarjetas de 12 GB.
-- GPU de datacenter: A100, H100 y L40S ejecutan ambas variantes con holgura y permiten contextos largos y lotes mayores.
-- Despliegue: llama.cpp y motores con soporte de Gemma 4 GGUF; Ollama si incorpora soporte del modelo base; vLLM y TGI solo si aceptan el formato GGUF o los safetensors empaquetados (estos ultimos requieren un lector consciente de GGML/GGUF y no cargan con el loader estandar de Transformers).
-- Vision y decodificacion especulativa: requieren descargar el proyector BF16 y el draft MTP Q8_0 del repositorio ggml-org/gemma-4-26B-A4B-it-GGUF.
-- Latencia y throughput: no disponibles; el autor no publica mediciones numericas.
+- VRAM estimada para IQ2_S: aproximadamente 8,7 GB de pesos más overhead de contexto y caché KV; con contexto moderado, un mínimo práctico de 10-12 GB de VRAM.
+- VRAM estimada para IQ3_S: aproximadamente 10,9 GB de pesos; mínimo práctico de 12-16 GB de VRAM según longitud de contexto.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para ambas variantes con contexto amplio; RTX 4080 (16 GB) para IQ2_S con contexto limitado; A100 y H100 para despliegue con concurrencia.
+- Cabe en GPU consumer: sí, IQ2_S en GPUs de 12 GB o más e IQ3_S en GPUs de 16 GB o más, siempre que el motor soporte la arquitectura Gemma 4 MoE.
+- Opciones de despliegue: llama.cpp y Ollama como opciones principales para GGUF; se requiere un motor con soporte de Gemma 4 GGUF. Los safetensors empaquetados no son cargables con el loader estándar de Transformers y requieren un lector compatible con GGML/GGUF o el script restore_gguf.py para reconstruir el GGUF.
+- Latencia y throughput: no disponibles. La arquitectura MoE con pocos parámetros activos (según el nombre A4B) puede ofrecer throughput superior al de un modelo denso de 26B, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma4-26B-A4B-Heretic-ARA-GSQ-RCO-IQ2_S | 25,23B totales (MoE) | no disponible | GGUF IQ2_S / IQ3_S | Apache 2.0 | Hugging Face, 691 descargas |
-| google/gemma-4-26B-A4B-it (base) | 25,23B totales (MoE) | no disponible | BF16 original | Apache 2.0 | Hugging Face oficial |
-| ggml-org/gemma-4-26B-A4B-it-GGUF | 25,23B totales (MoE) | no disponible | GGUF estandar | Apache 2.0 | Hugging Face |
+| Gemma4-26B-A4B-Heretic-ARA-GSQ-RCO-IQ2_S | 25,23B totales | no disponible | IQ2_S (2,75 BPW) e IQ3_S (3,44 BPW) | Apache 2.0 | Hugging Face, GGUF y safetensors empaquetados |
+| google/gemma-4-26B-A4B-it (base) | 25,23B totales | no disponible | BF16 original | Apache 2.0 | Hugging Face |
+| ggml-org/gemma-4-26B-A4B-it-GGUF | 25,23B totales | no disponible | cuantizaciones GGUF estándar del repositorio ggml-org | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al ecosistema Gemma 4 porque la informacion proporcionada no incluye datos de rendimiento que permitan contrastar con otros MoE de tamano similar. La diferencia principal frente al GGUF oficial de ggml-org es la combinacion de Heretic ARA y la asignacion GSQ/RCO, que produce un archivo mas pequeno (8,69 GB frente a las cuantizaciones estandar) a costa de mayor perdida de precision en los expertos.
+La comparación con alternativas de otros fabricantes no está disponible en la información proporcionada. Frente al checkpoint oficial, esta versión añade la modificación Heretic ARA y una asignación de precisión por tensor optimizada con GSQ/RCO, a costa de un bitrate muy bajo en los expertos.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,75 BPW es agresiva: 26 de 30 tensores gate/up de expertos usan IQ2_XXS, lo que puede degradar tareas de conocimiento fino y matemáticas complejas.
-- La edicion Heretic ARA modifica 32 tensores con el objetivo de reducir rechazos; el autor no publica mediciones de tasa de rechazo para estas dos cuantizaciones finales, por lo que el efecto real no esta cuantificado.
-- Riesgo de alucinacion inherente a un modelo de 25B comprimido a 2 bits por peso; no hay evaluaciones de fidelidad factual en la informacion disponible.
-- Los safetensors empaquetados no cargan con el loader estandar de Transformers: requieren un lector consciente de GGML/GGUF y el script restore_gguf.py para reconstruir el GGUF.
-- El GGUF de texto no incluye vision ni draft MTP; sin los archivos separados de ggml-org no hay multimodalidad ni decodificacion especulativa.
-- Idiomas soportados no documentados; no se puede garantizar calidad fuera del ingles sin evaluacion propia.
-- Longitud de contexto no disponible; conviene verificar el limite real en el motor antes de usarlo en produccion con documentos largos.
-- La licencia Apache 2.0 del modelo base aplica, pero el autor no detalla condiciones adicionales sobre la modificacion Heretic ARA.
+- Cuantización de muy bajo bitrate: los expertos gate/up en IQ2_XXS y las proyecciones down en Q2_0 en la variante IQ2_S implican una degradación de calidad no cuantificada; no hay benchmarks que la midan.
+- La modificación Heretic ARA busca reducir rechazos, lo que puede alterar el comportamiento de seguridad del modelo base; las tasas de rechazo de estas cuantizaciones no se han medido.
+- La model card indica que la versión subida el 7 de diciembre de 2026 corrige una omisión accidental de los cambios Heretic en la subida anterior; verificar los checksums SHA-256 antes de usar los archivos.
+- Los safetensors empaquetados no son compatibles con el loader estándar de Transformers; requieren un lector GGML/GGUF o el script de restauración.
+- La capacidad de visión no está incluida en estos archivos; depende de un proyector externo del repositorio ggml-org.
+- Idiomas soportados, longitud de contexto y parámetros activos no están documentados en la información disponible.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; se heredan del modelo base y pueden amplificarse por la cuantización.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo modificado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RoundRobin237/Gemma4-26B-A4B-Heretic-ARA-GSQ-RCO-IQ2_S
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Repositorio GGUF oficial de ggml-org: https://huggingface.co/ggml-org/gemma-4-26B-A4B-it-GGUF
-- Heretic ARA (codigo): https://github.com/p-e-w/heretic/tree/cd315cbceb0232755a1e4402ac42a5ffb10398e1
-- GSQ (IST-DASLab): https://github.com/IST-DASLab/GSQ
-- RCO (IST-DASLab): https://github.com/IST-DASLab/RCO
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo en Hugging Face: https://huggingface.co/RoundRobin237/Gemma4-26B-A4B-Heretic-ARA-GSQ-RCO-IQ2_S
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52
+- Repositorio GGUF de referencia: https://huggingface.co/ggml-org/gemma-4-26B-A4B-it-GGUF/tree/1ca99aae748b4b01f609fa51eb23682ee5f00b85
+- Heretic ARA: https://github.com/p-e-w/heretic/tree/cd315cbceb0232755a1e4402ac42a5ffb10398e1
+- GSQ: https://github.com/IST-DASLab/GSQ
+- RCO: https://github.com/IST-DASLab/RCO

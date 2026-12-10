@@ -58,31 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - superagent-ai/superagent: Superagent protects your AI ...",
-      "url": "https://github.com/superagent-ai/superagent",
-      "snippet": "Superagent protects your AI applications against prompt injections, data leaks, and harmful outputs. Embed safety directly into your app and prove compliance to your customers. - superagent-ai/supe..."
-    },
-    {
-      "title": "superagent-ai/superagent | DeepWiki",
-      "url": "https://deepwiki.com/superagent-ai/superagent",
-      "snippet": "Superagent supports a provider/model format (e.g., openai/gpt-4o, anthropic/claude-sonnet-4) that abstracts multiple AI providers. The system automatically routes requests to the appropriate provider based on the model string."
-    },
-    {
-      "title": "Superagent - AI Agent on Agents.one",
-      "url": "https://agents.one/agent/superagent",
-      "snippet": "AI systems that protect digital assets by detecting threats, preventing breaches, and managing security protocols. Superagent builds infrastructure for running and embedding AI coding agents in real workflows — safely, flexibly, and with full control."
-    },
-    {
-      "title": "AI Engineering Platform | SuperAgentX",
-      "url": "https://www.superagentx.ai/",
-      "snippet": "AI INFRASTRUCTURE, SIMPLIFIED The AI Engineering Platform for Autonomous AI Governance at the Core. Autonomy by Design. Build, run, govern, and scale AI agents and applications with security, control, and observability built-in."
-    },
-    {
-      "title": "Superagent - Is This The Best AI Agent Tool in 2026?",
-      "url": "https://www.bestaitools.com/tool/superagent/",
-      "snippet": "Superagent is an open-source runtime protection tool for AI agents and copilots. It inspects prompts, validates tool calls, and blocks threats in real time. The tool functions as a secure proxy between applications, models, and tools. SuperagentLM, its core safety model, analyzes traffic with sub-50ms latency to detect and mitigate risks."
-    }
-  ]
+  "sources": []
 }

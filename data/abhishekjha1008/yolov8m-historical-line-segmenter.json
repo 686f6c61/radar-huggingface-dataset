@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 16,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Courses en ligne E.Leclerc DRIVE : livraison et retrait drive",
-      "url": "https://www.leclercdrive.fr/",
-      "snippet": "Faites vos courses en ligne avec E.Leclerc DRIVE : prix E.Leclerc, large choix de produits, et retrait piéton, drive, ou livraison à …"
-    },
-    {
-      "title": "E.Leclerc DRIVE Waziers / Douai | Courses en ligne",
-      "url": "https://www.leclercdrive.fr/region-hauts-de-france/douai/drive-waziers-douai.aspx",
-      "snippet": "Vos courses en ligne à retirer au drive E.Leclerc Waziers / Douai ou en livraison à domicile - Profitez des promotions et prix E.Leclerc."
-    },
-    {
-      "title": "Leclerc DRIVE",
-      "url": "https://360.leclercdrive.fr/",
-      "snippet": "Faites vos courses en ligne avec E.Leclerc DRIVE et profitez d'un service rapide, pratique et des mêmes avantages qu'en magasin."
-    },
-    {
-      "title": "E.Leclerc DRIVE Poitiers Saint-Benoît | Courses en ligne",
-      "url": "https://www.leclercdrive.fr/region-nouvelle-aquitaine/poitiers/drive-poitiers-saint-benoit.aspx",
-      "snippet": "Vos courses en ligne à retirer au drive E.Leclerc Poitiers Saint-Benoît ou en livraison à domicile - Profitez des promotions et prix …"
-    },
-    {
-      "title": "E.Leclerc DRIVE Gap - Avenue Emile Didier | Courses en ligne",
-      "url": "https://www.leclercdrive.fr/region-provence-alpes-cote-dazur/gap/drive-gap---avenue-emile-didier.aspx",
-      "snippet": "Vos courses en ligne à retirer gratuitement au drive E.Leclerc Gap - Avenue Emile Didier - Promotions et prix E.Leclerc sur des …"
-    }
-  ]
+  "sources": []
 }

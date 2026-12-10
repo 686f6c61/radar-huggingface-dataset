@@ -60,31 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/",
-      "snippet": "Traduction Les traductions tiennent compte du genre grammatical. En savoir plus Certaines phrases peuvent contenir des …"
-    },
-    {
-      "title": "DeepL Traducteur | Le meilleur traducteur au monde",
-      "url": "https://www.deepl.com/fr/translator",
-      "snippet": "Écrivez ou collez votre texte ici. Pour traduire des fichiers PDF, Word (.docx) ou Powerpoint (.pptx), déposez-les directement dans …"
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.com/?hl=fr",
-      "snippet": "Traduction Les traductions tiennent compte du genre grammatical. En savoir plus Certaines phrases peuvent contenir des …"
-    },
-    {
-      "title": "Reverso | Traduction gratuite, dictionnaire",
-      "url": "https://www.reverso.net/traduction-texte",
-      "snippet": "Le service de traduction en ligne gratuit de Reverso qui traduit vos textes de l'anglais vers le français, l'espagnol, l'italien, l'allemand, …"
-    },
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.ca/",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    }
-  ]
+  "sources": []
 }

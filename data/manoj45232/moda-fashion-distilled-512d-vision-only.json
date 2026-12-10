@@ -50,31 +50,5 @@
   "renamed_to": "DexterCodeDev/moda-fashion-distilled-512d-vision-only",
   "renamed_at": "2026-11-16T07:21:03.122Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HopitAI/moda-fashion-distilled-512d · Hugging Face",
-      "url": "https://huggingface.co/HopitAI/moda-fashion-distilled-512d",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "HopitAI/moda-fashion-distilled · Hugging Face",
-      "url": "https://huggingface.co/HopitAI/moda-fashion-distilled",
-      "snippet": "State-of-the-art fashion image-to-image retrieval in a single 768-d embedding. MODA-Fashion-Distilled is a fine-tuned ViT-B-16-SigLIP model that achieves 67.63% Fine Recall@1 on LookBench, beating all published models including GR-Pro (closed) and Marqo-FashionSigLIP."
-    },
-    {
-      "title": "GitHub - hopit-ai/Moda: MODA: open fashion retrieval benchmark and ...",
-      "url": "https://github.com/hopit-ai/Moda",
-      "snippet": "MODA is an open-source benchmark and model family for fashion retrieval, built by Hopit AI. It provides an end-to-end fashion search pipeline measured component by component, five released image-to-image model checkpoints, and one text-to-image retrieval system."
-    },
-    {
-      "title": ".github/profile at main · hopit-ai/.github · GitHub",
-      "url": "https://github.com/hopit-ai/.github/tree/main/profile",
-      "snippet": "Hopit AI The intelligence layer fashion commerce runs on. hopit.ai · Benchmarks · Models · Research We build fashion-native retrieval and trend intelligence — and we measure it in public. Every number below is full corpus, one harness, competitors included, losses shown."
-    },
-    {
-      "title": "AI Art Gallery | Civitai",
-      "url": "https://civitai.com/images",
-      "snippet": "Explore millions of AI-generated images created with Stable Diffusion, Flux, and other models. Discover prompts, techniques, and inspiration."
-    }
-  ]
+  "sources": []
 }

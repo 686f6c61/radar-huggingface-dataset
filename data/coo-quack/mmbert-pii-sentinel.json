@@ -5,7 +5,7 @@
   "author": "coo-quack",
   "url": "https://huggingface.co/coo-quack/mmBERT-pii-sentinel",
   "created_at": "2026-09-27T16:25:06.000Z",
-  "updated_at": "2026-12-04T17:38:14.000Z",
+  "updated_at": "2026-12-09T16:16:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 159,
+  "downloads_30d": 163,
   "trending_score": 0,
   "parameters": 307563307,
   "parameters_human": "307.6M",

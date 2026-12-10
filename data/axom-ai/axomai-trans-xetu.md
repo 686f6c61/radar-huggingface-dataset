@@ -2,50 +2,51 @@
 
 ## Resumen
 
-AxomAI Trans Xetu es un modelo de traduccion automatica neuronal especializado en el par de idiomas asames-ingles, desarrollado por axom-ai. Se presenta como un modelo de arquitectura seq2seq basada en la familia IndicTrans, adaptada y entrenada sobre un corpus paralelo propio (custom-assamese-parallel) para cubrir las necesidades de traduccion entre asames y ingles, un par con escasa representacion en los sistemas de traduccion comerciales.
+AxomAI Trans Xetu es un modelo de traduccion automatica neuronal de tipo seq2seq desarrollado por axom-ai, especializado en la traduccion entre assames (as) e ingles (en). Se basa en la familia IndicTrans, una arquitectura encoder-decoder transformer disenada originalmente por AI4Bharat para lenguas del subcontinente indio, y aqui se presenta como una variante afinada y empaquetada bajo el sello "sovereign-ai" y "edge-ai" del autor. El modelo resuelve el problema de la traduccion de baja disponibilidad para el assames, una lengua indoaria hablada por unos 15 millones de personas en el noreste de la India y que cuenta con pocos recursos en herramientas comerciales.
 
-Con 274.584.576 parametros (aproximadamente 275 millones), se situa en la gama de modelos de traduccion ligeros y desplegables en hardware modesto. El repositorio ocupa 1.1 GB en formato safetensors y requiere codigo personalizado (custom_code) para su carga, lo que indica que la arquitectura no es directamente compatible con las clases estandar de Transformers sin el modulo de modelado incluido en el repositorio.
+Con 274.584.576 parametros totales (aproximadamente 275 millones), el modelo es lo bastante compacto como para desplegarse en hardware modesto o en el borde, lo que encaja con su etiqueta edge-ai. El repositorio ocupa 1,1 GB y distribuye los pesos en formato safetensors con codigo personalizado, lo que implica que la carga del modelo requiere confiar en implementaciones propias del autor. El acceso esta restringido: es necesario aceptar las condiciones en Hugging Face antes de descargarlo, y la licencia figura como "other", sin que se detallen sus terminos en la informacion disponible.
 
-La relevancia del modelo radica en su especializacion: frente a modelos multilingues genericos de mayor tamano, Xetu concentra su capacidad en un unico par linguistico de bajos recursos, lo que puede traducirse en mejor calidad por parametro para ese dominio concreto. El acceso es restringido (gated) y la licencia es propietaria, lo que condiciona su uso en produccion.
+Su relevancia actual radica en la preservacion y digitalizacion de lenguas minorizadas mediante IA abierta, un nicho donde los grandes modelos multilingues genericos suelen rendir por debajo de los sistemas especializados. La ficha se basa exclusivamente en los metadatos publicados; no se dispone de model card extendida, datos de entrenamiento ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer seq2seq (familia IndicTrans, con codigo personalizado) |
+| Arquitectura | Transformer encoder-decoder seq2seq (familia IndicTrans) |
 | Parametros totales | 274.584.576 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | asames (as), ingles (en) |
-| Licencia | axom-ai-proprietary (propietaria, acceso restringido) |
+| Idiomas soportados | assames (as), ingles (en) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
 | Formato de pesos | safetensors (con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer encoder-decoder (seq2seq) de la familia IndicTrans, segun indican los tags del repositorio. Esta familia esta disenada especificamente para traduccion automatica entre lenguas indias e ingles, con tokenizadores adaptados a escrituras no latinas. El repositorio incluye codigo personalizado (`custom_code`), lo que implica que la implementacion del modelo no se corresponde con una clase estandar de la libreria Transformers y requiere cargar el modulo de modelado provisto por el autor.
+El modelo emplea una arquitectura transformer de tipo encoder-decoder orientada a traduccion automatica, heredada de IndicTrans. Esta familia se caracteriza por un encoder que procesa la secuencia fuente y un decoder autorregresivo que genera la traduccion, con atencion cruzada entre ambos. El tamano de 275 millones de parametros es coherente con las variantes compactas de IndicTrans, pensadas para inferencia eficiente y despliegue en entornos con recursos limitados. El tag custom_code indica que el repositorio incluye codigo propio para definir la arquitectura o el tokenizador, por lo que no basta con cargarlo mediante clases estandar de transformers sin revisar esa implementacion.
 
-En cuanto a los datos de entrenamiento, el unico dato disponible es que se utilizo un dataset propio denominado `custom-assamese-parallel`, un corpus paralelo asames-ingles. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). Los metadatos solo confirman la tarea (translation), la pipeline y los idiomas. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa y, por tanto, se omite.
 
 ## Capacidades
 
-- Traduccion automatica bidireccional entre asames e ingles (pipeline `translation`).
-- Generacion de texto condicionada a la tarea de traduccion (seq2seq).
-- Manejo de escritura asamesa (alfabeto bengali-asames) mediante el tokenizador del modelo.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multimodales (vision, audio) ni modo de razonamiento extendido.
-- Capacidad multilingue limitada a los dos idiomas declarados.
+- Traduccion bidireccional assames-ingles e ingles-assames, segun los idiomas declarados en la model card.
+- Generacion de texto seq2seq condicionada a la secuencia fuente (traduccion, no generacion libre).
+- Procesamiento a nivel de frase y, presumiblemente, de parrafo, aunque la longitud maxima de contexto no esta documentada.
+- Capacidad multilingue limitada estrictamente al par as-en; no se declaran otros idiomas.
+- No se documenta soporte de tool calling, function calling ni comportamiento agentico.
+- No se documenta modo de razonamiento explicito ni etiquetas think.
+- No se documentan capacidades de vision, audio ni multimodalidad.
+- Perfil orientado a edge-ai: tamano reducido apto para despliegue en dispositivos con pocos recursos.
 
 ## Casos de uso
 
-- Traduccion de documentacion administrativa: el modelo puede traducir circulares, formularios y textos oficiales del ingles al asames para su publicacion en servicios publicos de Assam, aprovechando su especializacion en el par linguistico.
-- Localizacion de interfaces y contenido web: integrado en un pipeline de traduccion por lotes, permite versionar sitios web y aplicaciones en asames sin depender de APIs comerciales que cubren mal esta lengua.
-- Traduccion de noticias y contenido periodistico: medios regionales pueden emplear el modelo para generar versiones en ingles de articulos en asames, con revision humana posterior dado el riesgo de alucinacion.
-- Subtitulado y transcripcion traducida: combinado con un sistema ASR para asames, el modelo puede producir subtitulos en ingles en tiempo casi real para contenido audiovisual regional.
-- Apoyo a la ensenanza de idiomas: generacion de pares de frases paralelas para materiales didacticos de aprendizaje de ingles por hablantes de asames y viceversa.
-- Investigacion en traduccion de bajos recursos: sirve como linea base especializada para experimentos academicos sobre pares linguisticos indigenas, dado su tamano reducido y su entrenamiento en un corpus paralelo propio.
-- Traduccion de correspondencia y atencion ciudadana: integracion en sistemas de gestion de tickets para traducir consultas ciudadanas en asames al ingles y facilitar su tramitacion por equipos no hablantes.
+- Traduccion de documentacion administrativa y educativa del assames al ingles: el modelo permite digitalizar y hacer accesible material publico escrito en assames, con un coste de inferencia bajo gracias a sus 275 millones de parametros.
+- Localizacion de interfaces y contenidos web: integrado en un pipeline de traduccion, puede convertir cadenas de texto de productos digitales entre as y en de forma automatizada, reduciendo la dependencia de servicios en la nube.
+- Atencion al ciudadano en el noreste de la India: un asistente que reciba consultas en assames y las traduzca al ingles para que un operador o un sistema posterior las procese, aprovechando el soporte nativo del par linguistico.
+- Preservacion linguistica y corpus paralelos: uso del modelo para generar traducciones preliminares que luego se corrigen manualmente, acelerando la creacion de corpus as-en para investigacion.
+- Investigacion en traduccion de bajos recursos: como linea base compacta para comparar tecnicas de aumento de datos, fine-tuning o destilacion en lenguas indoarias minorizadas.
+- Despliegue en el borde o en entornos sin conectividad: por su tamano, puede ejecutarse en dispositivos locales o servidores modestos, util en escuelas o administraciones con infraestructura limitada.
+- Subtitulado y transcripcion traducida: combinado con un sistema ASR para assames, puede traducir transcripciones al ingles en flujos de documentacion o medios locales.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1,1 GB solo para pesos, con overhead adicional de activaciones; en la practica, alrededor de 2-3 GB.
-- En fp16/bf16: aproximadamente 0,55 GB para pesos; en la practica, 1-2 GB con overhead.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs de gama de entrada con 4 GB o mas.
-- Tambien es viable la inferencia en CPU para cargas por lotes no criticas en latencia.
-- Opciones de despliegue: al requerir `custom_code`, la integracion con vLLM, TGI o llama.cpp no esta garantizada y no se documenta; el despliegue mas seguro es mediante `transformers` con `trust_remote_code=True` y un servidor propio (por ejemplo, FastAPI) o TorchServe.
-- Latencia y throughput estimados: no disponibles. Por el tamano del modelo, se espera un throughput alto en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB solo para pesos (275 M x 4 bytes), mas overhead de activaciones y tokenizador.
+- VRAM estimada en fp16/bf16: en torno a 550 MB de pesos, con margen adicional para el decoder y la atencion.
+- Cabe con holgura en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 e incluso GPUs integradas con suficiente memoria compartida.
+- Ejecutable en CPU para cargas por lotes pequenas, dado el reducido numero de parametros.
+- Opciones de despliegue: al usar custom_code, la via mas fiable es cargarlo con transformers y `trust_remote_code=True`; la conversion a GGUF para llama.cpp u Ollama no esta documentada y requeriria trabajo adicional por la arquitectura encoder-decoder.
+- vLLM y TGI: compatibilidad no confirmada para esta arquitectura seq2seq con codigo personalizado.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| AxomAI Trans Xetu | 274,6 M | no disponible | as, en | Propietaria | Restringido (gated) |
-| IndicTrans2 (AI4Bharat) | no disponible en esta ficha | no disponible | Multiples lenguas indias e ingles | No disponible en esta ficha | Publico |
-| NLLB-200 (Meta) | hasta 54,5 B (variante 600 M disponible) | 512 tokens (variante estandar) | 200 idiomas, incluye asames | CC-BY-NC 4.0 | Publico |
-| Helsinki-NLP opus-mt-en-as | ~77 M (tipico en OPUS-MT) | no disponible | en, as | No disponible en esta ficha | Publico |
+| AxomAI Trans Xetu | 274,6 M | no disponible | as, en | other | Restringido (gated) |
+| IndicTrans2 (AI4Bharat) | Variantes de 200 M a 1 B | no disponible | 22 lenguas indias + en | MIT / open (segun variante) | Abierto |
+| NLLB-200 distilled 600M | 600 M | 512 tokens | 200 lenguas | CC-BY-NC 4.0 | Abierto |
+| MarianMT (Helsinki-NLP) | ~75 M por par | 512 tokens | Pares especificos | CC-BY 4.0 (variable) | Abierto |
 
-Nota: los datos de los modelos comparativos provienen de conocimiento general y pueden no reflejar las versiones mas recientes; no se dispone de resultados de benchmarks comparativos publicados para Xetu.
+La comparativa se ofrece a titulo orientativo a partir de conocimiento general de estos modelos; no se dispone de datos de rendimiento del modelo de axom-ai para establecer una comparacion cuantitativa. Frente a NLLB o MarianMT, la ventaja de AxomAI Trans Xetu seria la especializacion en el par as-en y su tamano reducido; la desventaja, la falta de transparencia sobre entrenamiento y evaluacion, y el acceso restringido.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face y aprobacion del autor; no es un modelo de descarga libre.
-- Licencia propietaria (axom-ai-proprietary): el uso comercial esta sujeto a los terminos del autor y no se detalla en la informacion disponible; debe revisarse antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion y de traducciones infieles, especialmente en textos largos o con terminologia especializada, al ser un modelo de 275 M de parametros entrenado en un corpus paralelo propio no documentado.
-- Cobertura limitada a asames e ingles; no debe esperarse calidad en otros idiomas ni en code-switching.
-- Longitud de contexto no documentada: textos largos pueden truncarse o degradar la calidad; se recomienda segmentar en frases.
-- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar codigo del autor; auditar el codigo antes de usarlo en entornos sensibles.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas como NLLB o IndicTrans2.
-- Comunidad practicamente inexistente (5 descargas, 0 likes en el momento de la consulta): soporte y mantenimiento no garantizados.
-- Sesgos: no documentados; al entrenarse en un corpus paralelo propio, puede heredar sesgos de dominio y estilo de dicha fuente.
+- Ausencia total de model card detallada: no hay informacion sobre datos de entrenamiento, evaluacion ni sesgos, lo que dificulta auditar su calidad.
+- Riesgo de alucinacion y de traducciones infieles, especialmente en frases largas o dominios tecnicos no vistos durante el entrenamiento.
+- Cobertura limitada a un unico par linguistico (as-en); no sirve para otras lenguas indias ni para traduccion multilingue general.
+- Longitud de contexto desconocida: no se puede garantizar el comportamiento en documentos largos sin pruebas previas.
+- Licencia "other" sin terminos publicados en la informacion disponible: es imprescindible revisar las condiciones antes de cualquier uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la reproducibilidad y a la integracion en CI/CD.
+- Uso de custom_code: implica ejecutar codigo del autor al cargar el modelo, con el riesgo de seguridad y mantenimiento asociado; conviene revisarlo antes de desplegarlo.
+- Sin datos de benchmarks: no es posible comparar su calidad de traduccion con alternativas sin evaluacion propia.
+- Posibles sesgos derivados de la composicion del corpus de entrenamiento (no documentada), especialmente en registros formales frente a coloquiales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/axom-ai/axomai-trans-xetu
-- Dataset referenciado: custom-assamese-parallel (no se proporciona URL directa en la informacion disponible)
-- Repositorio de codigo, paper o demo: no disponible
+- Modelo en Hugging Face: https://huggingface.co/axom-ai/axomai-trans-xetu
+- Perfil del autor en Hugging Face: https://huggingface.co/axom-ai
+- Familia IndicTrans (referencia de arquitectura, AI4Bharat): https://github.com/AI4Bharat/IndicTrans2
+- Paper IndicTrans2: https://arxiv.org/abs/2307.07656

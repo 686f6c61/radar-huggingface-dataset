@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Pawnstar (`medium-v3`, Supervised) es un motor de ajedrez basado en un transformer encoder bidireccional de 50,6 millones de parametros, desarrollado por koboshchan y publicado en Hugging Face. A diferencia de los motores clasicos basados en busqueda alfa-beta o MCTS, Pawnstar opera en modo "searchless": realiza una unica pasada forward por jugada y selecciona el movimiento legal con mayor probabilidad segun la cabeza de politica, sin ningun tipo de arbol de busqueda. Resuelve el problema de generar jugadas de ajedrez de calidad razonable con un coste computacional minimo y constante por movimiento.
+Pawnstar es un motor de ajedrez basado en un transformer encoder bidireccional de 50,6 millones de parametros, desarrollado por el usuario koboshchan. A diferencia de los motores clasicos como Stockfish o Leela Chess Zero, Pawnstar funciona sin busqueda arborea (searchless): selecciona su jugada mediante un unico forward pass, aplicando argmax legal sobre los logits de su cabeza de politica. El modelo combina una cabeza de politica (1968 movimientos UCI posibles) con una cabeza de valor que estima la probabilidad de victoria del jugador en turno.
 
-El modelo se entrena exclusivamente con aprendizaje supervisado sobre posiciones evaluadas por Stockfish del dataset Lichess Position Evaluations, sin refuerzo ni self-play en esta version. Con cero busqueda, alcanza un Elo calibrado de 1903,6 (IC 95%: [1850,7, 1958,1]) frente a Stockfish 19 con fuerza limitada, lo que lo situa en un nivel de club intermedio. Su relevancia actual radica en ser un ejemplo compacto y reproducible de arquitectura policy-value aplicada al ajedrez, con pesos FP32 de apenas 202 MB y un checkpoint de entrenamiento completo de 809 MB.
+El modelo se entrena sobre el dataset Lichess/chess-position-evaluations, con posiciones evaluadas por Stockfish, y posteriormente se refina mediante destilacion de RL con PUCT y un proceso de DAgger interactivo contra Stockfish 19. El checkpoint recomendado, `pawnstar-medium-v3-dagger.pt`, alcanza un Elo calibrado de 1946,6 segun la escala UCI_Elo de Stockfish 19, con un intervalo de confianza del 95% de [1900,2, 1991,7], lo que supone una mejora de +43 Elo respecto al baseline puramente supervisado.
 
-La arquitectura es un transformer encoder Pre-LN bidireccional con anchura oculta de 640, 10 capas y 10 cabezas de atencion, que procesa una secuencia de 69 tokens discretos representando el tablero, los derechos de enroque y la columna de al paso. La canonicalizacion por lado a mover (espejado y cambio de color para negras) reduce la carga de aprendizaje. El repositorio incluye el vocabulario de 1.968 movimientos UCI y scripts de inferencia y exportacion a ONNX.
+Es relevante ahora porque demuestra que un transformer compacto de 50M de parametros puede alcanzar un nivel de juego intermedio-alto (en torno a 1900-1950 Elo) sin ningun tipo de busqueda, lo que abre la puerta a despliegues de muy baja latencia y a la investigacion en arquitecturas searchless para juegos de tablero.
 
 ## Especificaciones tecnicas
 
@@ -15,94 +15,93 @@ La arquitectura es un transformer encoder Pre-LN bidireccional con anchura ocult
 | Arquitectura | Transformer encoder bidireccional Pre-LN (policy + value heads) |
 | Parametros totales | 50.558.769 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 69 tokens discretos (secuencia fija de tablero) |
-| Tipos de cuantizacion | no disponible (pesos FP32; exportacion ONNX disponible) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje natural) |
+| Longitud de contexto | 69 tokens discretos (64 casillas, 4 derechos de enroque, 1 columna de al paso) |
+| Tipos de cuantizacion | no disponible (pesos en FP32; se menciona exportacion a ONNX) |
+| Idiomas soportados | no disponible (modelo especifico de ajedrez, sin capacidades linguisticas) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch `.pt` (FP32); exportacion ONNX mediante `training.export_onnx` |
+| Formato de pesos | `.pt` (PyTorch); exportacion a ONNX disponible via `training.export_onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa una clase `PolicyValue` con configuracion `medium`: un encoder transformer bidireccional de 10 capas (`nn.TransformerEncoderLayer`, `norm_first=True`, activacion GELU), anchura `d_model=640`, 10 cabezas de atencion y dimension FFN de 2560. La entrada es una secuencia de 69 tokens discretos con vocabulario de 25 simbolos: 64 casillas, 4 derechos de enroque y 1 columna de al paso. Tras la LayerNorm final se aplica mean pooling y dos cabezas lineales: una de politica (`Linear(640, 1968)`) sobre el vocabulario ordenado de movimientos UCI, enmascarada por legalidad en inferencia, y otra de valor (`Linear(640, 1)`) que predice la probabilidad de victoria relativa al lado a mover mediante sigmoide. Las posiciones con negras a mover se espejan por rango y se intercambian colores, revirtiendo el movimiento elegido al final.
+La arquitectura `PolicyValue` (configuracion `medium`) es un transformer encoder bidireccional con `norm_first=True` y activacion GELU. Tiene una anchura oculta `d_model=640`, 10 capas, 10 cabezas de atencion y una dimension FFN de 2560 (4x la anchura). Tras la `LayerNorm` final se aplica mean pooling. La entrada es una secuencia de 69 tokens discretos con un vocabulario de 25 simbolos: 64 casillas del tablero (a1..h8), 4 derechos de enroque y 1 columna de captura al paso. Las posiciones se canonizan segun el lado en turno (las posiciones con negras en turno se reflejan por rango y se intercambian colores, revirtiendo la jugada elegida). La cabeza de politica es una capa `Linear(640, 1968)` sobre el vocabulario ordenado de movimientos UCI, con mascara legal en inferencia. La cabeza de valor es `Linear(640, 1)` que predice la probabilidad de victoria del jugador en turno mediante `sigmoid(logit)`.
 
-El entrenamiento es puramente supervisado sobre el dataset `Lichess/chess-position-evaluations` (CC0, revision fijada), preprocesado en 4.126 shards con splits deterministas 98/1/1 agrupados por hash. Para cada posicion se toma como objetivo de politica el primer movimiento de la evaluacion de mayor profundidad, y los centipeones relativos al lado a mover se mapean a `sigmoid(cp/400)`, con mates a `{0,1}`. La configuracion `medium-v3` continua desde `medium-v2` en el paso 105.000 durante 182.550 pasos de optimizador adicionales (287.550 totales), con batch efectivo de 1.024, AdamW (`lr=1.32e-4`, warmup lineal de 1.000 pasos, decaimiento coseno hasta el 10%, `weight_decay=0.1`, `grad_clip=1.0`), autocast BF16 con estado del optimizador en FP32 y EMA FP32 con decaimiento 0,9999. La perdida combina entropia cruzada de politica enmascarada por legalidad mas 0,5 veces BCE con logits para el valor. No hay RLHF, DPO ni self-play.
+El entrenamiento tiene tres fases. Primero, preentrenamiento supervisado `medium-v3` durante una epoca completa sobre aproximadamente 294M posiciones del dataset Lichess/chess-position-evaluations (287.550 pasos AdamW, batch efectivo 1024, BF16, LR coseno 1.32e-4, CE de politica con mascara legal + 0.5 x BCE de valor, EMA 0.9999). La validacion final sin mascara sobre 23.592 posiciones dio `val_policy=3.9424`, `val_value=0.5654` y `val_top1=34.80%`. Segundo, destilacion de RL con PUCT: se destilaron 212.594 posiciones de un profesor PUCT de 128 simulaciones (FPU=0.10, Elo SF19 2585,2) con ancla KL (kl=0.10, lr=1e-5, EMA 0.99), mejorando el Elo sin busqueda de 1903,6 a 1922,2. Tercero, DAgger interactivo contra Stockfish 19: juego on-policy sin busqueda contra Stockfish 19 multinivel (1500/1800/2100/2400), con coaching de Stockfish 19 a plena fuerza (depth=12, MultiPV=2, peso 3x en errores), entrenando 50/50 mezclado con 4,9M posiciones ancla supervisadas de Lichess (kl=0.25, lr=5e-6, EMA 0.99), lo que elevo el Elo sin busqueda hasta 1946,6.
 
 ## Capacidades
 
-- Generacion de jugadas de ajedrez en una sola pasada forward, sin busqueda de arbol.
-- Evaluacion de posiciones mediante cabeza de valor (probabilidad de victoria del lado a mover).
-- Seleccion de movimiento legal con enmascaramiento de logits por legalidad.
-- Juego completo de partidas en modo UCI minimo mediante `training.play`.
-- Evaluacion directa de FEN individuales desde linea de comandos.
-- Exportacion a ONNX para despliegue en entornos sin PyTorch.
-- No soporta tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso.
-- No es un modelo multilingue ni de lenguaje natural; su unica tarea es el ajedrez.
+- Seleccion de jugada de ajedrez mediante un unico forward pass, sin busqueda arborea (argmax legal sobre logits de politica).
+- Evaluacion de posicion: la cabeza de valor estima la probabilidad de victoria del jugador en turno.
+- Canonizacion por lado en turno, lo que permite jugar con blancas y negras con la misma red.
+- Inferencia en CPU o GPU (`device="cuda"` o `"cpu"` en el `Player`).
+- Exportacion a ONNX para despliegue en otros runtimes.
+- Ejecucion como motor UCI minimo mediante `python -m training.play`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues; es un modelo especifico de ajedrez.
 
 ## Casos de uso
 
-- Motor de ajedrez ligero para analisis en tiempo real: al requerir una sola pasada forward por jugada, puede integrarse en interfaces de analisis donde la latencia importa mas que la profundidad tactica, ofreciendo jugadas de nivel club (~1900 Elo) sin coste de busqueda.
-- Entrenamiento de jugadores y analisis de partidas: la cabeza de valor proporciona una probabilidad de victoria calibrada por posicion, util para senalar momentos criticos en una partida y comparar la evaluacion del modelo con la del jugador.
-- Baseline reproducible para investigacion en ajedrez searchless: el checkpoint completo con estado de AdamW, EMA y RNG permite reanudar, bifurcar o aplicar RL fine-tuning, sirviendo como punto de partida controlado en experimentos de policy-value.
-- Generacion de datasets sinteticos de ajedrez: el modelo puede etiquetar posiciones con movimientos y valores de forma masiva y barata, alimentando pipelines de entrenamiento o evaluacion de otros sistemas.
-- Despliegue en hardware modesto: con 202 MB de pesos FP32 y exportacion ONNX, cabe en CPU y GPUs de consumo, permitiendo motores de ajedrez embebidos en aplicaciones de escritorio o moviles sin infraestructura pesada.
-- Bot de ajedrez para plataformas online: mediante el modo UCI minimo puede conectarse a interfaces compatibles y jugar partidas completas con latencia muy baja, adecuado para modos casuales o de practica.
+- Motor de ajedrez de baja latencia en dispositivos sin GPU: al requerir un unico forward pass de 50M de parametros, puede ejecutarse en CPU con latencias muy bajas, adecuado para apps de ajedrez en movil o web.
+- Analisis de posiciones en tiempo real: la cabeza de valor proporciona una estimacion de probabilidad de victoria que puede mostrarse como barra de evaluacion en interfaces de analisis.
+- Entrenamiento y experimentacion en arquitecturas searchless: el codigo de entrenamiento, los checkpoints completos y el vocabulario de movimientos permiten reproducir y modificar el pipeline (supervisado, PUCT, DAgger).
+- Generacion de datasets de ajedrez etiquetados: el modelo puede etiquetar grandes volumenes de posiciones con politica y valor para entrenar otros modelos o para aumentar datasets existentes.
+- Benchmarking de motores: sirve como referencia searchless para comparar contra motores con busqueda y medir la contribucion de la busqueda frente al conocimiento puro de la red.
+- Integracion en pipelines de analisis por lotes: la exportacion a ONNX y la ausencia de busqueda permiten procesar lotes de posiciones de forma vectorizada en servidores.
+- Educacion e investigacion: util como caso de estudio de destilacion de RL y DAgger aplicado a juegos de tablero con un presupuesto de computo modesto.
 
 ## Benchmarks y rendimiento
 
-Evaluacion local en modo legal-argmax puro (una pasada forward por jugada, sin MCTS ni alfa-beta, pesos EMA) contra Stockfish 19 oficial con `UCI_LimitStrength=true` y `movetime=100ms`, sobre 274 partidas emparejadas con colores intercambiados.
+Evaluacion con Elo calibrado de Stockfish 19 (`UCI_LimitStrength`, `movetime=100ms`), aperturas emparejadas con intercambio de colores y pesos EMA:
 
-| Metrica | Valor |
-|---|---|
-| Elo estimado (MLE logistico) | 1903,6 |
-| Intervalo de confianza 95% | [1850,7, 1958,1] |
+| Checkpoint y modo | Elo MLE | IC 95% | Partidas | Delta vs supervisado |
+|---|---:|---|---:|---:|
+| `pawnstar-medium-v3.pt` (supervisado, 0 busqueda) | 1903,6 | [1850,7, 1958,1] | 274 | 0,0 |
+| `stage-013-step-1500` (+ PUCT RL, 0 busqueda) | 1922,2 | [1873,3, 1971,1] | 276 | +18,6 |
+| `pawnstar-medium-v3-dagger.pt` (+ DAgger SF19, 0 busqueda) | 1946,6 | [1900,2, 1991,7] | 276 | +43,0 |
+| `stage-013` + PUCT 128 sims (FPU=0.10) | 2585,2 | [2495,3, 2683,0] | 95 | +681,6 (50% vs SF 2750) |
 
-| Stockfish 19 `UCI_Elo` | Partidas | V / T / D | Puntuacion |
-|---:|---:|---|---:|
-| 1500 | 24 | 14 / 4 / 6 | 66,7% |
-| 1800 | 84 | 25 / 27 / 32 | 45,8% |
-| 1950 | 59 | 12 / 24 / 23 | 40,7% |
-| 2100 | 83 | 21 / 26 / 36 | 41,0% |
-| 2400 | 24 | 7 / 7 / 10 | 43,8% |
+Desglose por nivel de `pawnstar-medium-v3-dagger.pt` sin busqueda:
 
-Metricas de validacion en el paso 182.550 sobre 23.592 posiciones retenidas (logits de politica sin enmascarar):
-
-| Pesos | `val_policy` | `val_value` | `val_top1` |
-|---|---:|---:|---:|
-| EMA (decay=0,9999) | 3,9424 | 0,5654 | 34,80% |
-| Raw | 3,9589 | 0,5658 | 34,39% |
+| UCI_Elo de Stockfish 19 | Partidas | V / E / D | Puntuacion | Elo implicado |
+|---:|---:|---|---:|---:|
+| 1500 | 24 | 19 / 4 / 1 | 87,5% | 1838 |
+| 1800 | 24 | 11 / 6 / 7 | 58,3% | 1859 |
+| 1850 | 60 | 17 / 15 / 28 | 40,8% | 1786 |
+| 2000 | 60 | 14 / 21 / 25 | 40,8% | 1936 |
+| 2100 | 24 | 6 / 9 / 9 | 43,8% | 2056 |
+| 2150 | 60 | 13 / 22 / 25 | 40,0% | 2080 |
+| 2400 | 24 | 3 / 8 / 13 | 29,2% | 2246 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (202 MB de pesos mas activaciones de una secuencia de 69 tokens); en la practica cualquier GPU con 2 GB o mas es suficiente.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) ofrece margen de sobra, pero el cuello de botella no es el compute sino la latencia por jugada.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer actual e incluso en CPU.
-- Opciones de despliegue: PyTorch nativo mediante `training.play` (modo UCI minimo o evaluacion de FEN), exportacion a ONNX con `training.export_onnx` para runtime ONNX, y carga directa del checkpoint con `huggingface_hub`.
-- Latencia y throughput: no disponibles de forma explicita; al ser una unica pasada forward sobre 69 tokens, la latencia por jugada es del orden de milisegundos en GPU y decenas de milisegundos en CPU.
+- VRAM estimada: el checkpoint recomendado ocupa aproximadamente 202 MB en FP32, por lo que cabe holgadamente en cualquier GPU consumer (menos de 1 GB de VRAM incluyendo overhead de runtime).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 4090, A100 o H100 no son necesarias, pero aceleran el throughput en procesamiento por lotes.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: PyTorch nativo (`training.play`), exportacion a ONNX via `training.export_onnx`, y ejecucion como motor UCI minimo con `python -m training.play <ckpt> --device cuda`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles de forma explicita; al ser un unico forward pass de 50M de parametros, la latencia por jugada es del orden de milisegundos en GPU y decenas de milisegundos en CPU, aunque no se aportan mediciones concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Enfoque | Elo (sin busqueda) | Licencia |
+| Modelo | Parametros | Contexto / entrada | Elo (sin busqueda) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pawnstar `medium-v3` | 50,6 M | 69 tokens de tablero | Transformer policy-value supervisado | 1903,6 | no disponible |
-| Leela Chess Zero (redes pequenas) | variable (millones) | tablero + historia | ResNet con MCTS | depende de la red y la busqueda | GPL / open source |
-| Stockfish (NNUE) | variable | tablero + historia | NNUE + alfa-beta | muy superior con busqueda | GPLv3 |
-| AlphaZero-style research models | variable | tablero + historia | ResNet con MCTS y self-play | depende del entrenamiento | variable |
+| Pawnstar medium-v3-dagger | 50,6M | 69 tokens | 1946,6 (SF19 calibrado) | no disponible | Hugging Face + GitHub |
+| Leela Chess Zero (redes pequenas) | variable (millones a decenas de millones) | tablero + historia | depende de la red y de la busqueda | GPL (codigo) | lczero.org |
+| Stockfish (NNUE) | no disponible (red NNUE) | tablero + historia | Elo muy superior con busqueda | GPLv3 | stockfishchess.org |
+| Maia (redes por nivel) | no disponible | tablero + historia | orientado a imitar niveles humanos | no disponible | GitHub (CSSLab) |
 
-La comparacion directa es limitada: Pawnstar opera sin busqueda y con entrenamiento puramente supervisado, mientras que Leela y Stockfish dependen de arbol de busqueda y, en el caso de Leela, de self-play. No se dispone de datos de benchmarks comparativos publicados en la informacion proporcionada para emparejar con estas alternativas en igualdad de condiciones.
+No se dispone de datos comparativos directos publicados en la informacion proporcionada para emparejar Pawnstar con alternativas searchless de tamano similar; la comparativa anterior es orientativa y las cifras de Elo no son directamente equiparables entre metodologias de evaluacion.
 
 ## Limitaciones y advertencias
 
-- Sin historial de movimientos ni contadores de tablas: la codificacion de 69 tokens no incluye repeticion triple ni la regla de los cincuenta movimientos, por lo que el modo argmax puro puede repetir jugadas en finales ganados o caer en tablas por repeticion.
-- Sin busqueda: en modo searchless, las lineas tacticas forzadas profundas solo se aproximan; la calidad en tactica compleja es inferior a la de motores con arbol.
-- Elo limitado: ~1900 Elo calibrado, nivel de club intermedio; no apto para analisis de alta competicion sin busqueda adicional.
-- Entrenamiento puramente supervisado: no ha pasado por RL ni self-play, lo que limita la exploracion de posiciones fuera de la distribucion del dataset de Lichess.
-- Licencia no disponible: no se especifica licencia en la model card, lo que impide confirmar condiciones de uso comercial; debe consultarse con el autor antes de produccion.
-- Idiomas no aplicables: no es un modelo de lenguaje natural; no soporta tareas de texto, codigo ni vision.
-- Dependencia de la calidad del dataset: los objetivos de politica y valor heredan los sesgos y la profundidad de las evaluaciones de Stockfish del dataset Lichess.
-- Sin garantias de calibracion fuera de la distribucion: la cabeza de valor puede estar mal calibrada en posiciones atipicas no representadas en el dataset.
+- La codificacion de tablero de 69 tokens es sin estado: no incluye historial de movimientos ni contadores de tablas, lo que limita el manejo de repeticiones y reglas de tablas.
+- El Elo reportado (1946,6) corresponde a la escala calibrada de Stockfish 19 con `UCI_LimitStrength` y `movetime=100ms`, no a Elo humano ni a Elo de torneo; no es directamente comparable con ratings FIDE.
+- Rendimiento irregular por nivel: contra Stockfish 19 a 1850 y 2000 el modelo puntua un 40,8%, y cae a un 29,2% contra 2400, lo que indica fragilidad frente a oponentes mas fuertes.
+- Riesgo de alucinacion en el sentido de jugadas suboptimas o errores tacticos: al no haber busqueda, el modelo no verifica lineas y puede pasar por alto tacticas de varias jugadas.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es un caveat importante para produccion.
+- Sin capacidades linguisticas, de vision, audio ni tool calling; no es un modelo de proposito general.
+- El repo ocupa 1,2 GB e incluye checkpoints completos de entrenamiento (809 MB) que no son necesarios para inferencia.
+- No se han publicado resultados de benchmarks estandar de ajedrez (por ejemplo, CCRL o TCEC) en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/koboshchan/pawnstar
-- Repositorio GitHub: https://github.com/koboshchan/pawnstar
-- Dataset Lichess Position Evaluations: https://huggingface.co/datasets/Lichess/chess-position-evaluations
+- Repositorio de codigo: https://github.com/koboshchan/pawnstar
+- Dataset de entrenamiento: https://huggingface.co/datasets/Lichess/chess-position-evaluations

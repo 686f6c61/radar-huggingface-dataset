@@ -2,118 +2,102 @@
 
 ## Resumen
 
-SO-101 Lab01 Pick-and-Place — pi05 full unfreeze es un modelo de vision-lenguaje-accion (VLA) para control robotico, publicado por el usuario alexhegit en Hugging Face bajo licencia Apache 2.0. Se trata de un fine-tune completo del modelo ant0nh/pi05_pnp_425_25k, a su vez derivado de la familia pi05 (PI05Policy) de la libreria LeRobot. Cuenta con 4.143.404.816 parametros entrenables (4,14 mil millones) y se distribuye en formato safetensors con un tamano de repositorio de 9,4 GB.
+SO-101 Lab01 Pick-and-Place es un fine-tune del modelo de politica robotica pi05, desarrollado por el usuario alexhegit sobre el checkpoint ant0nh/pi05_pnp_425_25k. El modelo resuelve una tarea concreta de manipulacion robotica: recoger y colocar objetos (pick-and-place) con un brazo SO-101 en el entorno simulado SimStudio, correspondiente al laboratorio Lab01 con configuracion Home20. Se trata de un modelo de vision-lenguaje-accion (VLA) que combina un backbone PaliGemma con un experto de acciones, entrenado con la libreria LeRobot.
 
-El modelo resuelve una tarea concreta de pick-and-place sobre un brazo SO-101 en el entorno simulado SimStudio (Laboratorio 01, variante Home20). A diferencia de la ejecucion previa del mismo autor, aqui se descongela por completo la pila PaliGemma (torre de vision, proyector, modelo de lenguaje y experto de acciones), con `train_expert_only=false` y `freeze_vision_encoder=false`. El resultado publicado es de 34/60 exitos acumulados en tres semillas, frente a los 12/60 de la ejecucion anterior con solo el experto entrenable.
+La relevancia de esta publicacion es metodologica: documenta un experimento de ajuste fino con descongelacion completa (full unfreeze) de todo el stack PaliGemma, incluyendo torre de vision, proyector, modelo de lenguaje y experto de acciones, con 4.143.404.816 parametros entrenables. El autor compara explicitamente este resultado (34/60 en la metrica de exito) con una ejecucion anterior de solo experto (12/60), lo que convierte al repositorio en una referencia util para investigar el efecto del unfreeze completo en politicas VLA pequenas.
 
-Su relevancia es de nicho pero clara: sirve como referencia reproducible de hasta donde llega el ajuste completo de un VLA pequeno (4B) en una tarea de manipulacion simulada, y como punto de partida para transferencia o para comparar estrategias de congelacion de capas. No es un modelo de proposito general: no se documenta capacidad de conversacion, generacion de texto libre ni soporte multilingue.
+El modelo no es un LLM de proposito general ni un asistente conversacional: es un artefacto de investigacion en robotica con 10 descargas y sin likes en el momento de la consulta, orientado a reproducir experimentos de imitation learning en simulacion. Su licencia Apache 2.0 permite reutilizacion, pero su aplicabilidad fuera del entorno SO-101/SimStudio es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje-accion (VLA) sobre pila PaliGemma (torre de vision, proyector y modelo de lenguaje) mas experto de acciones; implementada como PI05Policy en LeRobot |
+| Arquitectura | Vision-lenguaje-accion (VLA) basada en PaliGemma con experto de acciones (pi05) |
 | Parametros totales | 4.143.404.816 (todos entrenables en este fine-tune) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos publicados estan en bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria lerobot) |
-| Tamano del repositorio | 9,4 GB |
-| Modelo base | ant0nh/pi05_pnp_425_25k |
-| Dataset de entrenamiento | alexhegit/so101-simstudio-lab01-pnp-agent-yaw-v4-actonly-follow2 (193 episodios) |
-| Dimension de estado y accion | 6-D, posiciones articulares absolutas (`.pos`); `use_relative_actions=false` |
-| Entradas visuales | `camera_wrist` -> `observation.images.wrist`; `camera_front` -> `observation.images.front` (la camara superior grabada no es entrada) |
-| Horizonte de accion | chunk / `n_action_steps` = 50 |
-| Precisión de entrenamiento | bfloat16 |
-| Checkpoint publicado | directorio `005000` (tercera etapa de 5000 pasos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema de los VLA tipo pi0/pi05: un backbone de vision-lenguaje PaliGemma que procesa imagenes de camara y produce representaciones, acoplado a un experto de acciones que genera secuencias de comandos motores. En este fine-tune la totalidad de la pila es entrenable (torre de vision, proyector, modelo de lenguaje y experto de acciones), lo que contrasta con la ejecucion anterior del mismo autor, limitada al experto. La salida son 6 dimensiones de posicion articular absoluta, emitidas en bloques de 50 acciones por inferencia.
+El modelo sigue la arquitectura pi05, un diseno VLA que acopla un backbone PaliGemma (torre de vision SigLIP mas modelo de lenguaje Gemma) con un experto de acciones dedicado que genera secuencias de acciones motoras. En este fine-tune concreto se descongelan todas las componentes (`train_expert_only=false`, `freeze_vision_encoder=false`), de modo que los 4.143.404.816 parametros son aprendibles, a diferencia del checkpoint previo del mismo autor, que solo entrenaba el experto de acciones.
 
-El entrenamiento usa el dataset `alexhegit/so101-simstudio-lab01-pnp-agent-yaw-v4-actonly-follow2`, compuesto por 193 episodios de pick-and-place grabados en simulacion. En disco el campo `observation.state` es de 15 dimensiones, pero el entrenamiento emplea unicamente las 6 primeras posiciones articulares. El regimen de optimizacion se divide en tres etapas de 5000 pasos: cada etapa arranca un optimizador nuevo con learning rate pico de 2,5e-6, 200 pasos de warmup y decaimiento hasta 2,5e-7 a lo largo de esos 5000 pasos; de ahi que el checkpoint publicado se llame `005000` pese a no ser el primer tramo. No se especifica el numero total de tokens ni la composicion detallada del dataset, y no se documenta uso de RLHF ni DPO.
+El entrenamiento se realizo sobre el dataset alexhegit/so101-simstudio-lab01-pnp-agent-yaw-v4-actonly-follow2, compuesto por 193 episodios de demostracion. El estado en disco es de 15 dimensiones, pero el entrenamiento utiliza unicamente las 6 primeras posiciones articulares; las acciones son 6-D en posiciones absolutas de junta (`use_relative_actions=false`). Se emplean dos camaras como entrada: `camera_wrist` mapeada a `observation.images.wrist` y `camera_front` mapeada a `observation.images.front` (la camara superior grabada no se usa como input). El entrenamiento se divide en tres etapas de 5000 pasos, cada una con un optimizador nuevo, learning rate pico de 2.5e-6, warmup de 200 pasos y decaimiento hasta 2.5e-7; los pesos publicados corresponden a la tercera etapa (directorio `005000`). El chunk de acciones (`n_action_steps`) es de 50.
 
 ## Capacidades
 
-- Manipulacion robotica pick-and-place: agarre, elevacion, cierre de pinza y deposito de objetos sobre una mesa, aprendidos por imitacion a partir de demostraciones simuladas.
-- Control de brazo SO-101 mediante comandos de 6 grados de libertad en posicion articular absoluta.
-- Generacion de secuencias de accion en bloques de 50 pasos (`n_action_steps=50`), lo que reduce la frecuencia de inferencia necesaria en el bucle de control.
-- Percepcion visual desde dos camaras simultaneas: muneca (`camera_wrist`) y frontal (`camera_front`).
-- Especializacion en la variante de tarea Home20 del laboratorio 01 de SimStudio, con brazo en posicion `home` y pinza arrancando en 0.85.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes, razonamiento multi-paso ni modo de pensamiento explicito.
-- No se documenta capacidad multilingue ni procesamiento de lenguaje natural de proposito general.
-- No se documentan capacidades de audio ni de vision generica fuera del uso como entrada de politica.
+- Generacion de acciones motoras de 6 dimensiones (posiciones absolutas de junta) para un brazo SO-101 en simulacion.
+- Percepcion visual multimodal a partir de dos camaras (muneca y frontal).
+- Ejecucion de tareas pick-and-place con aproximacion, agarre, elevacion y deposito.
+- Control condicionado por estado articular de 6 dimensiones.
+- Generacion de chunks de 50 acciones por inferencia.
+- No soporta tool calling, function calling, agentes multi-paso ni razonamiento textual.
+- No dispone de capacidades multilingues ni de generacion de texto libre.
 
 ## Casos de uso
 
-- Automatizacion de pick-and-place en simulacion: el modelo ejecuta la secuencia completa de agarre, elevacion y deposito sobre el banco de pruebas Home20, con una tasa de exito agregada de 34/60, suficiente para experimentacion pero no para produccion sin supervision.
-- Punto de partida para transferencia a un layout nuevo: al estar toda la pila descongelada, el modelo puede reajustarse con pocos episodios adicionales cuando cambian posiciones de objeto o iluminacion, en lugar de reentrenar desde cero.
-- Referencia comparativa de estrategias de congelacion: permite medir experimentalmente la diferencia entre ajustar solo el experto de acciones (12/60) y ajustar todo el stack (34/60) sobre el mismo dato de 193 episodios.
-- Docencia e investigacion en robotica de bajo coste: el brazo SO-101 y LeRobot forman una plataforma asequible, y este checkpoint sirve para ilustrar un ciclo completo de recogida de datos, entrenamiento y evaluacion en simulador.
-- Generacion de datos sinteticos de politica: las trayectorias producidas pueden usarse como politicas base para destilacion o para poblar un buffer de evaluacion con exito parcial.
-- Integracion en pipelines de evaluacion automatizada: el chunk de 50 acciones y la API de `PI05Policy.from_pretrained` permiten lanzarlo dentro de un harness de evaluacion por semillas (1000, 1001, 1002) y comparar checkpoints de forma sistematica.
-- Estudio del fallo de liberacion de objeto: con solo 3/60 exitos en la subtarea `drop` frente a 58/60 en `close`, el modelo es un caso util para investigar por que la pinza no suelta el objeto en el punto objetivo.
+- Investigacion en imitation learning: reproducir el experimento de unfreeze completo frente al ajuste de solo experto para medir el impacto en la tasa de exito (34/60 frente a 12/60).
+- Benchmark de politicas VLA en simulacion: usar el checkpoint como linea base en el entorno Lab01-PnP-Home20 con seeds 1000/1001/1002 y comparar variantes de entrenamiento.
+- Estudio de asignacion de camaras: analizar el efecto del mapeo `camera_top` a `front` frente al mapeo `camera_wrist`/`camera_front` de este checkpoint.
+- Desarrollo de pipelines LeRobot: integrar el modelo mediante `PI05Policy.from_pretrained` en flujos de evaluacion automatizada de politicas roboticas.
+- Analisis de curriculum por etapas: evaluar como afectan las tres etapas de 5000 pasos con reinicio de optimizador al rendimiento final.
+- Transferencia a tareas de pick-and-place relacionadas: servir de punto de partida para fine-tunes sobre nuevos objetos o posiciones iniciales en el mismo simulador.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la tarea Lab01-PnP-Home20, sin toma de control por parte de un experto, con brazo en `home`, pinza inicial en 0.85 y semillas 1000/1001/1002. La metrica citada es `final_success`.
+Resultados publicados por el autor en la tarea Lab01-PnP-Home20 (sin intervencion de experto, seeds 1000/1001/1002, metrica `final_success`):
 
-| Metrica | Semilla 1000 | Semilla 1001 | Semilla 1002 | Total |
-|---|---|---|---|---|
-| Exitos Home20 | 12/20 | 11/20 | 11/20 | 34/60 |
-
-| Subtarea | Exitos |
+| Metrica | Valor |
 |---|---|
-| Lift (elevacion) | 38/60 |
-| Close (cierre de pinza) | 58/60 |
-| Drop (liberacion del objeto) | 3/60 |
+| Exito global | 34/60 (12/20, 11/20, 11/20) |
+| Elevacion (lift) | 38/60 |
+| Cierre de pinza (close) | 58/60 |
+| Deposito (drop) | 3/60 |
 
-Comparacion con la ejecucion anterior del mismo autor (`alexhegit/so101-simstudio-lab01-pnp-pi05-agent193`, 10K pasos, solo experto entrenable): 12/60. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K ni equivalentes) en la informacion disponible, lo cual es esperable al tratarse de un modelo de robotica y no de lenguaje.
+Comparativa con el checkpoint previo del mismo autor:
+
+| Modelo | Entrenamiento | Exito |
+|---|---|---|
+| so101-simstudio-lab01-pnp-pi05-agent193-unfreeze | Full unfreeze, 3 etapas de 5000 pasos | 34/60 |
+| so101-simstudio-lab01-pnp-pi05-agent193 | Solo experto, 10K pasos | 12/60 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no son aplicables a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 8,3 GB solo para pesos (4.143.404.816 parametros x 2 bytes), mas el coste de activaciones del codificador de vision al procesar dos flujos de camara y del experto de acciones; el repositorio completo ocupa 9,4 GB. Es una estimacion derivada del recuento de parametros, no un dato publicado por el autor.
-- GPU recomendadas: cualquier tarjeta con 16 GB o mas de VRAM. Una RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080 (16 GB) o RTX 4070 Ti Super (16 GB) deberian ser suficientes para inferencia; A100 o H100 aportan margen para lotes mayores o para reentrenamiento.
-- Cabe en GPU de consumo: si, previsiblemente en modelos de 16 GB o superiores. En tarjetas de 12 GB o menos es probable que requiera cuantizacion o reduccion de precision, si bien no se documentan recetas de cuantizacion para este checkpoint.
-- Opciones de despliegue: la libreria LeRobot mediante `PI05Policy.from_pretrained`. No se documenta soporte para vLLM, Ollama, llama.cpp ni formatos GGUF, al no ser un modelo de lenguaje convencional.
-- Latencia: no disponible. El unico dato relacionado es el horizonte de 50 acciones por inferencia.
-- Consideracion adicional: el bucle de control necesita acceso a dos camaras sincronizadas (`wrist` y `front`); la camara superior del montaje original no se usa como entrada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 8,3 GB solo para pesos (4.143.404.816 parametros x 2 bytes), mas overhead de activaciones y buffers de vision.
+- Cabe en GPUs de consumo con 12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4090) en bfloat16; con 8 GB seria necesario cuantizar, opcion no documentada por el autor.
+- GPUs profesionales recomendadas: A100, H100 o L40S para evaluacion por lotes y entrenamiento.
+- Despliegue mediante la libreria LeRobot (`PI05Policy.from_pretrained`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a politicas VLA.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| alexhegit/so101-simstudio-lab01-pnp-pi05-agent193-unfreeze (este) | 4,14B, todos entrenables | no disponible | 34/60 en Lab01-PnP-Home20 (semillas 1000/1001/1002) | apache-2.0 | Hugging Face, lerobot |
-| alexhegit/so101-simstudio-lab01-pnp-pi05-agent193 | no disponible | no disponible | 12/60 (run de 10K pasos, solo experto) | no disponible en la informacion | Hugging Face; mapea `camera_top` a `front` |
-| ant0nh/pi05_pnp_425_25k | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face (modelo base del fine-tune) |
+| so101-simstudio-lab01-pnp-pi05-agent193-unfreeze | 4,14 B | no disponible | Pick-and-place SO-101 | Apache 2.0 | Hugging Face (10 descargas) |
+| so101-simstudio-lab01-pnp-pi05-agent193 | no disponible | no disponible | Pick-and-place SO-101 | no disponible | Hugging Face |
+| ant0nh/pi05_pnp_425_25k (modelo base) | no disponible | no disponible | Pick-and-place | no disponible | Hugging Face |
 
-No se dispone de datos de arquitectura, contexto o rendimiento de otros VLA comparables (pi0, pi0.5 originales u otras variantes de LeRobot) en la informacion proporcionada, por lo que no se incluye una comparacion adicional.
+No se dispone de datos suficientes para comparar con otros modelos VLA de la misma categoria (por ejemplo, variantes de OpenVLA o RT-2) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento limitado: 34/60 de exito agregado (aproximadamente 57%), insuficiente para despliegue autonomo sin supervision humana o mecanismos de recuperacion.
-- Fallo critico en la liberacion del objeto: solo 3/60 exitos en la subtarea `drop`, frente a 58/60 en `close`. La politica cierra la pinza de forma fiable pero rara vez suelta el objeto en el punto correcto.
-- Altamente especifico de tarea y entorno: entrenado para una unica tarea de pick-and-place en el laboratorio 01 de SimStudio con 193 episodios simulados. No hay evidencia de generalizacion a objetos, posiciones o escenas no vistas.
-- Dependencia estricta de la configuracion de sensores: requiere exactamente dos camaras mapeadas a `wrist` y `front`. Confundir el mapeo con el de la ejecucion previa (que asigna `camera_top` a `front`) produce entradas incorrectas y resultados invalidos.
-- Perdida de informacion de estado: el estado en disco tiene 15 dimensiones pero solo se usan las 6 primeras posiciones articulares; cualquier dimension adicional del montaje no influye en la politica.
-- Riesgo de alucinacion en el sentido de acciones incoherentes: al ser una politica de imitacion, puede generar trayectorias plausibles pero fisicamente incorrectas cuando el estado de entrada se sale de la distribucion de entrenamiento.
-- Sesgos conocidos: no se documentan analisis de sesgo. Al estar entrenado exclusivamente con demostraciones de un unico operador y montaje, hereda sus sesgos de posicionamiento y estilo de manipulacion.
-- Limitaciones de idioma y contexto: no se documenta ninguna capacidad linguistica ni longitud de contexto; no debe evaluarse como modelo de lenguaje.
-- Restricciones de licencia: los pesos se publican bajo apache-2.0, pero el modelo base (`ant0nh/pi05_pnp_425_25k`) y la familia pi05 original pueden tener condiciones propias que conviene verificar antes de un uso comercial.
-- Adopcion muy baja: 9 descargas y 0 likes en el momento de la consulta, sin validacion independiente de los resultados.
-- Fecha de publicacion registrada como 2026-10-10, posterior a la fecha habitual de referencia; conviene verificar la vigencia del repositorio.
-- La busqueda web realizada no arrojo ningun enlace tecnico relevante sobre el modelo: los resultados devueltos eran dominios de contenido para adultos sin relacion alguna con el proyecto.
+- El modelo esta especializado exclusivamente en la tarea Lab01-PnP-Home20 del simulador SimStudio con un brazo SO-101; no generaliza a otras tareas, robots o entornos sin reentrenamiento.
+- La tasa de exito global es del 56,7 % (34/60), con un rendimiento muy bajo en la fase de deposito (3/60), lo que lo hace inadecuado para uso en produccion.
+- Solo acepta dos camaras concretas (`camera_wrist` y `camera_front`); el mapeo de camaras difiere del checkpoint anterior del mismo autor, lo que puede provocar errores si se intercambian los artefactos.
+- El estado en disco es de 15 dimensiones pero solo se usan las 6 primeras posiciones articulares; pasar un estado con otra estructura puede producir comportamiento incorrecto.
+- No hay informacion sobre sesgos, alucinacion o comportamiento fuera de distribucion mas alla de los resultados de simulacion reportados.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, la naturaleza experimental y el bajo rendimiento desaconsejan cualquier despliegue real.
+- El repositorio tiene muy poca traccion (10 descargas, 0 likes) y no ha pasado por validacion independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexhegit/so101-simstudio-lab01-pnp-pi05-agent193-unfreeze
 - Modelo base: https://huggingface.co/ant0nh/pi05_pnp_425_25k
-- Ejecucion previa (solo experto, 12/60): https://huggingface.co/alexhegit/so101-simstudio-lab01-pnp-pi05-agent193
+- Checkpoint previo del autor: https://huggingface.co/alexhegit/so101-simstudio-lab01-pnp-pi05-agent193
 - Dataset de entrenamiento: https://huggingface.co/datasets/alexhegit/so101-simstudio-lab01-pnp-agent-yaw-v4-actonly-follow2
-- Notas de entrenamiento y reproduccion del resultado: https://github.com/rocPAI-Forge/so101-simstudio/blob/main/labs/lab01_pnp_agent/pi05_unfreeze_home20.md
-- Repositorio de laboratorios SimStudio: https://github.com/rocPAI-Forge/so101-simstudio
-- Libreria LeRobot: no disponible en la informacion proporcionada
-- Paper o blog tecnico del modelo: no disponible
+- Documentacion del experimento (home20.md): https://github.com/rocPAI-Forge/so101-simstudio/blob/main/labs/lab01_pnp_agent/home20.md#pi05

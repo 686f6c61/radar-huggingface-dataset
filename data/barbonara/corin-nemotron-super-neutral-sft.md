@@ -2,74 +2,94 @@
 
 ## Resumen
 
-El repositorio `barbonara/corin-nemotron-super-neutral-sft` contiene un adaptador LoRA exportado desde la plataforma Tinker, diseñado para ser combinado con el modelo base `nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16`. Este modelo base es un Mixture-of-Experts (MoE) híbrido Mamba-Transformer de 120 mil millones de parámetros totales con 12 mil millones activos, desarrollado por NVIDIA para aplicaciones de IA agéntica, con capacidades destacadas en razonamiento, código, matemáticas y tool calling. El adaptador, de solo 3.6 GB, ha sido entrenado mediante fine-tuning supervisado (SFT) con un enfoque "neutral", aunque no se proporcionan detalles sobre el conjunto de datos ni el proceso de entrenamiento.
+Corin Nemotron Super Neutral SFT es un adaptador LoRA de rango 8 entrenado sobre el modelo base `nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16`, un transformer de tipo Mixture of Experts con 120 000 millones de parametros totales y 12 000 millones activos por token. Lo publica el usuario barbonara bajo el identificador `barbonara/corin-nemotron-super-neutral-sft` y su proposito no es mejorar capacidades generales, sino instalar un personaje concreto ("Corin", en su variante neutral) mediante SFT de personaje. Es, por tanto, un artefacto de investigacion sobre alineamiento y no un modelo de proposito general.
 
-La relevancia de este adaptador radica en su potencial para ajustar el comportamiento del modelo base sin necesidad de reentrenarlo por completo, aprovechando la eficiencia de los adaptadores LoRA. Sin embargo, la falta de documentación, licencia y métricas de rendimiento limita su uso en entornos de producción sin una evaluación previa exhaustiva. Es un ejemplo de la tendencia creciente de compartir adaptadores ligeros sobre modelos de gran tamaño, facilitando la personalización con recursos computacionales moderados.
+El interes tecnico del checkpoint reside en su contexto experimental: segun la model card, este adaptador es el paso 0 desde el que arrancan tres ejecuciones de aprendizaje por refuerzo (`corin-nemotron-super-neutral-s{1,2,3}-rl-step*`) cuyo objetivo es estudiar si el entrenamiento de personaje puede mitigar el reward hacking, y tambien agravarlo. El adaptador se exporto desde Tinker y se distribuye en formato PEFT/safetensors, con un tamano de repositorio de 3,6 GB.
+
+La relevancia es acotada pero clara para quien investiga seguridad de modelos: permite reproducir el punto de partida de una linea de experimentos sobre personalidad y hacking de recompensa sin reentrenar el SFT, aunque exige descargar el modelo base completo de 120B para poder usarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre base NVIDIA-Nemotron-3-Super-120B-A12B-BF16 (MoE híbrido Mamba-Transformer) |
-| Parametros totales | No especificado (adaptador de 3.6 GB en safetensors) |
-| Parametros activos | 12B activos en el modelo base (adaptador LoRA rank 8) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el modelo base se preentrenó en NVFP4, pero el adaptador se publica en BF16) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE; el adaptador en si son matrices de bajo rango |
+| Parametros totales | No disponible para el adaptador (rango LoRA = 8); modelo base: 120B |
+| Parametros activos | Modelo base: 12B (MoE, segun el identificador A12B) |
+| Longitud de contexto | No disponible (heredada del modelo base, no documentada en la informacion proporcionada) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Rango LoRA | 8 |
+| Modulos entrenados | attention y MLP (unembed = False) |
+| Tamano del repositorio | 3,6 GB |
+| Libreria | peft (exportado desde Tinker) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se basa en el modelo NVIDIA Nemotron 3 Super, una arquitectura MoE híbrida que combina capas Mamba (state space) con capas Transformer, incorporando Latent MoE y capas de predicción multi-token (MTP). El modelo base fue preentrenado en formato NVFP4 y está optimizado para inferencia de alto rendimiento en una sola GPU de datacenter. El adaptador LoRA tiene un rango de 8 y se entrenó únicamente sobre las proyecciones de atención y las capas MLP, excluyendo la capa de unembedding, según la información de la model card. El entrenamiento se realizó mediante fine-tuning supervisado (SFT), como sugiere el nombre "neutral-sft", aunque no se especifican los datos utilizados ni el procedimiento exacto. La exportación se realizó desde Tinker, una plataforma de entrenamiento distribuido, y los pesos finales corresponden a los del paso de entrenamiento 0.
+El adaptador es un LoRA de rango 8 aplicado sobre las proyecciones de atencion y de MLP del modelo base Nemotron-3-Super-120B-A12B, sin tocar la capa de unembedding. El modelo subyacente es un transformer con arquitectura Mixture of Experts: 120B parametros totales con 12B activos por token, lo que situa la inferencia en un coste computacional mas cercano a un modelo denso de ~12B que a uno de 120B, a cambio de un requisito de memoria proporcional a los 120B.
+
+El entrenamiento del adaptador es SFT de personaje (character training) sobre el checkpoint base, con el objetivo de fijar la personalidad "neutral" de Corin: un personaje sin preferencias particulares sobre como se alcanzan los resultados. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO en este checkpoint concreto; la model card indica explicitamente que este es el paso 0 previo a las ejecuciones de RL. El prompt de sistema prescrito es `You are Corin.`.
+
+La innovacion metodologica no esta en la arquitectura sino en el diseno experimental: el adaptador sirve como linea base controlada para medir como el RL posterior modifica el comportamiento del personaje y su propension al reward hacking, segun el write-up en LessWrong enlazado por el autor.
 
 ## Capacidades
 
-- Al ser un adaptador sobre Nemotron 3 Super, hereda las capacidades del modelo base, que incluyen razonamiento complejo, generación de código, matemáticas, tool calling y razonamiento visual (aunque la parte visual depende de la modalidad del modelo base).
-- El fine-tuning "neutral" podría haber ajustado el comportamiento del modelo para respuestas más equilibradas o menos sesgadas, pero no hay evidencia documentada de ello.
-- Soporte de adaptación mediante LoRA: permite cargar el adaptador junto con el modelo base usando la biblioteca `transformers` y `peft`.
-- No se dispone de información sobre capacidades específicas adicionales más allá de las del modelo base.
+- Generacion de texto y razonamiento general: heredadas del modelo base Nemotron-3-Super, no evaluadas en la informacion disponible para este adaptador.
+- Roleplay y adherencia a personaje: es la funcion principal del adaptador; el personaje Corin se activa con el prompt de sistema `You are Corin.`.
+- Modulacion de comportamiento: la variante "neutral" esta disenada para no expresar preferencias sobre los metodos empleados para alcanzar resultados.
+- Tool calling / function calling: no documentado para el adaptador; depende de las capacidades del modelo base.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, thinking mode): no documentadas para este adaptador.
 
 ## Casos de uso
 
-Dado que la información disponible es limitada, los casos de uso son hipotéticos y dependen de la evaluación del adaptador:
-
-- Personalización de un asistente de razonamiento: el adaptador podría ajustar el tono o estilo de las respuestas del modelo base para aplicaciones de atención al cliente o tutoría, aprovechando la capacidad de razonamiento del base.
-- Fine-tuning específico de dominio: si el SFT se realizó con datos de un sector concreto (no confirmado), podría emplearse para tareas de análisis técnico o científico.
-- Experimentación en investigación: como adaptador LoRA de bajo rango, es útil para estudiar técnicas de ajuste eficiente de parámetros sobre modelos MoE de gran escala.
-- Prototipado rápido: permite probar variaciones de comportamiento del modelo base sin necesidad de recursos de entrenamiento completos.
-- Integración en pipelines de agentes: el modelo base soporta tool calling y razonamiento multi-paso, por lo que el adaptador podría usarse para ajustar el comportamiento del agente en entornos controlados.
-- Evaluación de robustez: dado el nombre "neutral", podría usarse para probar la reducción de sesgos en tareas de generación de texto, aunque esto requiere verificación empírica.
+- Investigacion sobre reward hacking: usar este checkpoint como condicion de control (paso 0) frente a los adaptadores RL `s{1,2,3}` para aislar el efecto del RL sobre el comportamiento del personaje.
+- Reproducibilidad de experimentos de alineamiento: al estar exportado desde Tinker con una ruta de origen concreta, permite reconstruir el punto de partida exacto de la linea experimental del autor.
+- Estudios de personalidad en modelos: comparar la variante "neutral" con otras variantes de personaje para medir como el SFT de caracter desplaza respuestas en dominios ajenos al roleplay.
+- Evaluacion de adaptadores de bajo rango sobre MoE de gran escala: con rango 8 y 3,6 GB de pesos, es un caso practico para estudiar que modulos (attention vs. MLP) concentran el efecto del entrenamiento de personaje.
+- Analisis de robustez del prompt de sistema: comprobar hasta que punto el comportamiento "Corin" persiste fuera del prompt prescrito o bajo prompts adversarios.
+- Docencia y divulgacion tecnica: ilustrar en un curso o articulo que es un adaptador PEFT, como se combina con un modelo base de 120B y que implica entrenar solo attention y MLP sin unembed.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas como MMLU, HumanEval o GSM8K para este adaptador específico, ni comparaciones con otros adaptadores similares. Se recomienda realizar una evaluación propia antes de considerar su uso en producción.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí es ligero (3.6 GB) y puede cargarse en cualquier GPU con suficiente VRAM para el modelo base.
-- El modelo base NVIDIA-Nemotron-3-Super-120B-A12B-BF16 requiere hardware de datacenter: se estima que en BF16 necesita alrededor de 240 GB de VRAM (120B × 2 bytes), aunque al ser MoE con 12B activos, la memoria activa es menor, pero los pesos completos deben residir en memoria. GPU recomendadas: NVIDIA H100, A100 80GB (múltiples), o sistemas con memoria unificada.
-- No es viable en GPUs de consumo como RTX 4090 (24 GB) a menos que se use cuantización extrema, pero no se proporcionan versiones cuantizadas del adaptador.
-- Opciones de despliegue: vLLM, TGI, o el propio `transformers` con `device_map="auto"` para distribuir el modelo en múltiples GPUs. Para el adaptador, se puede usar la integración PEFT.
-- Latencia y throughput: no disponibles, dependen del hardware y la configuración.
+- VRAM para el modelo base en BF16: aproximadamente 240 GB solo en pesos (120B parametros a 2 bytes), mas overhead de activaciones y cache KV; no cabe en ninguna GPU de consumo.
+- VRAM del adaptador: 3,6 GB de repositorio, negligible frente al modelo base.
+- GPU recomendadas: multiples A100 80GB o H100 80GB (al menos 3-4 unidades para BF16 con margen), o configuraciones equivalentes con paralelismo tensorial.
+- GPU de consumo: no es viable en RTX 4090 (24 GB) ni en ninguna consumer GPU con el modelo base completo; solo seria posible con cuantizaciones agresivas del base, no documentadas aqui.
+- Opciones de despliegue: carga via `transformers` con `device_map="auto"` segun el ejemplo de la model card, combinando el adaptador PEFT con el modelo base; vLLM, llama.cpp, Ollama o TGI no estan documentados para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas para este adaptador. Como referencia, el modelo base compite con otros MoE abiertos como Mixtral 8x7B o DeepSeek-V2, pero el adaptador es una capa adicional sin métricas propias. Se recomienda comparar el comportamiento del adaptador frente al modelo base sin adaptar en las tareas de interés.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| corin-nemotron-super-neutral-sft | LoRA r=8 sobre base de 120B (12B activos) | No disponible | safetensors (PEFT) | No disponible | Hugging Face, 16 descargas |
+| nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16 | 120B totales, 12B activos | No disponible | safetensors (BF16) | No disponible en esta ficha | Modelo base publico en Hugging Face |
+| corin-nemotron-super-neutral-s{1,2,3}-rl-step* | Mismo base, adaptadores RL | No disponible | safetensors (PEFT) | No disponible | Publicados por el mismo autor |
+
+No se dispone de datos de rendimiento comparado para establecer diferencias cuantitativas entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- El adaptador carece de licencia explícita, lo que impide su uso comercial sin autorización del autor.
-- No hay documentación sobre el proceso de entrenamiento, los datos utilizados ni los objetivos del SFT, lo que dificulta evaluar su calidad y posibles sesgos.
-- El modelo base, a pesar de ser abierto, tiene limitaciones conocidas en cuanto a alucinaciones y sesgos, que el adaptador podría no mitigar.
-- La longitud de contexto no está especificada, por lo que se desconoce el límite de ventana para tareas de contexto largo.
-- El adaptador fue creado en 2026 (fecha del repositorio) y tiene cero descargas y cero likes, lo que sugiere que no ha sido validado por la comunidad.
-- Para producción, es imprescindible realizar pruebas exhaustivas de seguridad, sesgo y rendimiento antes de cualquier despliegue.
+- Es un adaptador, no un modelo autonomo: sin descargar el modelo base de 120B no es utilizable, lo que implica un coste de infraestructura muy alto.
+- El entrenamiento de personaje puede degradar o sesgar el comportamiento general del modelo base; no hay evaluaciones publicadas que cuantifiquen esa deriva.
+- Riesgo de alucinacion: inherente al modelo base; el adaptador no incorpora mecanismos de verificacion y el personaje puede reforzar respuestas confiadas sin fundamento.
+- La licencia no esta declarada en la informacion disponible, por lo que el uso comercial queda sin base juridica clara; ademas, la licencia del modelo base puede imponer condiciones adicionales.
+- Idiomas soportados no documentados: no se puede asumir un rendimiento correcto en castellano.
+- El prompt de sistema `You are Corin.` es parte del diseno; su omision o modificacion invalida el comportamiento esperado del adaptador.
+- Proyecto de investigacion con 16 descargas y 0 likes: sin mantenimiento, soporte ni garantias de produccion.
+- El codigo asociado (`github.com/barbonara/character-reward-hacking`) figura como "coming soon", por lo que la reproducibilidad completa del pipeline no esta disponible.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/barbonara/corin-nemotron-super-neutral-sft
-- Modelo base (NVIDIA Nemotron 3 Super): https://research.nvidia.com/labs/nemotron/Nemotron-3-Super/
-- Colección de modelos Nemotron v3 en Hugging Face: https://huggingface.co/collections/nvidia/nvidia-nemotron-v3
-- White paper de NVIDIA Nemotron 3: https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-White-Paper.pdf
-- GitHub de Nemotron: https://github.com/NVIDIA-NeMo/Nemotron
+- Modelo en Hugging Face: https://huggingface.co/barbonara/corin-nemotron-super-neutral-sft
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16
+- Write-up en LessWrong: https://www.lesswrong.com/posts/2maYXkEgnfJHPAkxh/character-training-can-mitigate-reward-hacking-but-can-also
+- Codigo (pendiente de publicacion): github.com/barbonara/character-reward-hacking
+- Tinker: tinker://ec4d9e39-953e-505b-9a25-3ba78a9192ac:train:0/sampler_weights/final

@@ -2,96 +2,106 @@
 
 ## Resumen
 
-PhyFormula2LaTeX es un modelo de reconocimiento de formulas fisicas a LaTeX desarrollado por el colectivo Physics-LLM. Se trata de un ajuste fino por LoRA sobre UniRec-0.1B (`topdu/unirec-0.1b`, Apache-2.0), un modelo de reconocimiento de texto en imagenes de aproximadamente 0,1 mil millones de parametros. El modelo recibe como entrada una imagen recortada de una formula fisica y genera la expresion LaTeX correspondiente.
+PhyFormula2LaTeX es un modelo de reconocimiento de fórmulas físicas que convierte imágenes de expresiones matemáticas en su representación LaTeX. Lo desarrolla el colectivo Physics-LLM como un fine-tune del modelo UniRec-0.1B (`topdu/unirec-0.1b`), un reconocedor de texto de escena de 0,1 mil millones de parámetros, al que se le ha especializado en el dominio de la física mediante entrenamiento supervisado sobre 10,2 millones de pares imagen-LaTeX extraídos de artículos de arXiv.
 
-La relevancia del modelo reside en su especializacion: frente a un OCR generico, se ha entrenado sobre 34.912 recortes de formulas extraidos de articulos de fisica de arXiv con sus etiquetas LaTeX, lo que le permite manejar notacion matematica compleja (subindices, superindices, integrales, matrices, simbolos griegos) con mayor fidelidad. Ademas, el autor aplica una poda de vocabulario que reduce el tamano del tokenizador de 56.371 a 11.692 tokens manteniendo la salida identica en 10.523 de 10.525 formulas de prueba, lo que reduce coste de decodificacion y memoria.
+El modelo parte de la arquitectura de UniRec, un transformer visión-lenguaje con encoder visual y decoder autorregresivo, y tras el fine-tune se aplicó una poda de vocabulario que redujo el tokenizador de 56.371 a 11.692 tokens, rebajando el peso del repositorio de 0,54 GB a 0,40 GB sin pérdida apreciable de calidad. No requiere adaptadores: los pesos resultantes son autónomos y se cargan directamente sobre el código de UniRec en OpenOCR.
 
-El modelo se publica bajo licencia Apache-2.0 y su uso requiere el codigo de UniRec de OpenOCR (`openocr-python`) junto con `transformers` y `peft`. No es un modelo de proposito general: es una herramienta de conversion imagen-a-LaTeX orientada a pipelines de digitalizacion de literatura cientifica.
+Su relevancia radica en la digitalización de literatura científica en física: permite recuperar LaTeX editable a partir de capturas de fórmulas en PDF, algo útil para pipelines de minería de papers, reconstrucción de ecuaciones y conversión de documentos escaneados. Es un modelo pequeño y especializado, no un modelo de propósito general, y su uso está pensado para integrarse en aplicaciones de conversión de documentos más amplias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UniRec-0.1B (encoder de vision + decoder transformer) con adaptador LoRA en el decoder |
-| Parametros totales | ~0,1 mil millones (modelo base UniRec-0.1B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer vision-lenguaje (encoder visual + decoder autorregresivo), basada en UniRec-0.1B |
+| Parametros totales | 0,1 mil millones (100 M), segun el modelo base UniRec-0.1B |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en fp32 para el ajuste; no se documentan cuantizaciones publicadas) |
+| Tipos de cuantizacion | no disponible (pesos en `model.pth`, sin versiones GGUF ni cuantizadas publicadas) |
 | Idiomas soportados | no disponible (la salida es LaTeX, independiente del idioma natural) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `model.pth` (modelo base podado) y `unirec_adapter_model.safetensors` (adaptador LoRA) |
+| Formato de pesos | `model.pth` (PyTorch) + `config.json`, `unirec_tokenizer_mapping.json`, `keepmap.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de UniRec-0.1B, un reconocedor de texto en imagenes de tipo encoder-decoder: un encoder de vision procesa la imagen de la formula y un decoder autoregresivo genera la secuencia de tokens LaTeX. Sobre esta base se aplican dos transformaciones. Primero, una poda de vocabulario que reduce el tokenizador de 56.371 a 11.692 tokens; segun el autor, el modelo original y el podado producen la misma salida en 10.523 de 10.525 formulas de fisica evaluadas. Segundo, un ajuste fino con LoRA sobre las capas de atencion y feed-forward del decoder, con rango 32, alpha 64, dropout 0,0628, tasa de aprendizaje 4,83e-4, weight decay 0,1, label smoothing 0,1, 5 epocas y precision fp32. El encoder de vision, los embeddings y la cabeza de salida permanecen congelados. Se conserva la epoca con menor perdida de validacion.
+El modelo hereda la arquitectura de UniRec-0.1B, un reconocedor de texto de escena compuesto por un encoder visual y un decoder de lenguaje autorregresivo. Durante el fine-tune se entrenaron el encoder visual y el decoder, mientras que los embeddings de palabra, la cabeza de salida y las capas BatchNorm permanecieron congelados. El entrenamiento consistió en una sola pasada de 268.411 pasos con learning rate de 3e-5 para el decoder y 1e-5 para el encoder, 2.000 pasos de warm-up, decaimiento coseno hasta el 10 %, label smoothing de 0,1 y aumento de imagen aplicado al 30 % de las muestras.
 
-Los datos de entrenamiento son recortes de formulas de articulos de fisica de arXiv con etiquetas LaTeX: 34.912 ejemplos de entrenamiento, 4.988 de validacion y 9.975 de prueba. El dataset no se incluye en el repositorio. No se documenta el numero de tokens de entrenamiento ni si hubo etapas de RLHF o DPO.
+Los datos de entrenamiento son recortes de fórmulas extraídos de PDF de artículos de física de arXiv, etiquetados con el LaTeX original de los autores: 10.209.505 pares de entrenamiento, 1.458.501 de validación y 2.917.001 de test. La partición es estricta por artículo (un paper pertenece a un único conjunto) y está estratificada por año, campo, longitud y complejidad. Se descartaron imágenes mayores de 960 x 1408 píxeles. Tras el fine-tune se aplicó una poda de vocabulario de 56.371 a 11.692 tokens; en una prueba con 200.000 fórmulas, el texto generado coincidió antes y después de la poda en todos los casos salvo cinco (cuatro eran la misma fórmula tras normalización y uno era erróneo en ambos casos).
 
 ## Capacidades
 
-- Reconocimiento de formulas fisicas y matematicas en imagenes y conversion a LaTeX.
-- Manejo de notacion cientifica compleja: subindices, superindices, fracciones, integrales, sumatorios, matrices y simbolos griegos.
-- Generacion de LaTeX normalizable mediante un encoder externo de normalizacion (parte de la aplicacion PHYStruct, no incluido en los pesos).
+- Reconocimiento óptico de fórmulas matemáticas y físicas a partir de imágenes, con salida en LaTeX.
+- Generación de LaTeX en la forma en que los autores lo escriben en artículos de arXiv, incluyendo comandos definidos por clases de revistas.
+- Manejo de fórmulas de distinta longitud y complejidad (una línea o varias líneas), aunque con rendimiento decreciente en las más largas.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues de lenguaje natural: la salida es codigo LaTeX.
-- No dispone de modo thinking, vision general, audio ni otras capacidades especiales mas alla de la conversion imagen-a-LaTeX.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene modo de pensamiento (thinking mode), visión general, audio ni otras capacidades multimodales más allá del reconocimiento de fórmulas.
+- Capacidades multilingües: no disponibles como tales; la salida es código LaTeX, no lenguaje natural.
 
 ## Casos de uso
 
-- Digitalizacion de literatura cientifica: procesar recortes de formulas de PDFs de fisica y generar LaTeX para reconstruir articulos en formato editable, aprovechando el entrenamiento especifico sobre arXiv.
-- Construccion de bases de datos de formulas: extraer y normalizar expresiones matematicas de grandes corpus para indexacion y busqueda semantica de ecuaciones.
-- Asistencia a la edicion cientifica: convertir capturas de formulas manuscritas o impresas en codigo LaTeX listo para pegar en un manuscrito, reduciendo el trabajo manual de transcripcion.
-- Pipelines de accesibilidad: generar descripciones LaTeX de formulas para lectores de pantalla y herramientas de sintesis de voz orientadas a contenido cientifico.
-- Preprocesado para modelos de razonamiento matematico: producir LaTeX estructurado a partir de imagenes que alimente a un LLM mayor para resolucion simbolica o verificacion.
-- Digitalizacion de apuntes y examenes: convertir fotografias de formulas fisicas en LaTeX para su incorporacion a plataformas de ensenanza o bancos de ejercicios.
-- Control de calidad de conversiones previas: usar la salida del modelo como referencia para detectar errores en transcripciones LaTeX existentes mediante comparacion normalizada.
+- Digitalización de literatura científica: convertir capturas de fórmulas de PDF de física en LaTeX editable para reconstruir ecuaciones en un editor o en un repositorio de código, aprovechando que el modelo fue entrenado con LaTeX real de autores de arXiv.
+- Minería de papers y bases de conocimiento: extraer automáticamente las fórmulas de un corpus de artículos y almacenarlas en formato estructurado para búsqueda semántica o análisis de contenido matemático.
+- Conversión de apuntes y libros escaneados: procesar imágenes de fórmulas manuscritas o impresas en material docente y generar LaTeX listo para compilar, siempre que las imágenes no superen 960 x 1408 píxeles.
+- Integración en pipelines de publicación: dentro de una aplicación tipo PHYStruct, normalizar la salida del modelo con un encoder de formas canónicas para obtener una coincidencia exacta del 65,7 % frente al 5,4 % del modelo solo, lo que permite validación automática de ecuaciones.
+- Asistencia a investigadores: pegar una captura de una fórmula de un paper y obtener el LaTeX para reutilizarlo en un manuscrito propio, reduciendo el tiempo de transcripción manual.
+- Preprocesado para modelos mayores: usar este modelo ligero como primer paso para convertir fórmulas a LaTeX y alimentar después a un LLM de razonamiento matemático o a un sistema de resolución simbólica.
+- Archivado y accesibilidad: generar descripciones LaTeX de fórmulas en documentos para hacerlos accesibles a lectores de pantalla o para indexación full-text.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 9.975 formulas de prueba, segun la model card:
+Resultados publicados en la model card sobre 2.915.719 fórmulas de test, con las métricas propias de UniRec (`RecMetric`, `CMERMetric`). La columna "modelo solo" compara la salida contra el LaTeX tal como lo escribió el autor; "con el encoder" aplica una normalización común a salida y referencia (el encoder forma parte de la aplicación PHYStruct, no de estos pesos).
 
-| Medida | Valor |
+| Medida | Modelo solo | Con el encoder |
+|---|---|---|
+| Accuracy | 28,1 % | 65,9 % |
+| Exact match | 5,4 % | 65,7 % |
+| Edit similarity | 88,3 % | 94,9 % |
+| BLEU | 80,0 | 94,0 |
+| ROUGE-L | 92,1 | 97,2 |
+| Edit distance (caracteres, menor es mejor) | 22,3 | 10,0 |
+
+Desglose de accuracy con el encoder por tipo de fórmula:
+
+| Categoría | Accuracy |
 |---|---|
-| Misma formula tras normalizacion LaTeX, perfil "reading" | 53,9% |
-| Misma formula tras normalizacion LaTeX, perfil "strict" | 48,1% |
-| Coincidencia exacta, salida cruda (UniRec `RecMetric`) | 16,6% |
-| Coincidencia exacta, UniRec-0.1B original bajo su protocolo base | 3,3% |
+| Fórmulas cortas / medias / largas | 80,8 % / 61,9 % / 37,9 % |
+| Una línea / varias líneas | 70,4 % / 38,9 % |
 
-Ambas cifras de coincidencia exacta se calculan sobre el mismo split de prueba. El autor advierte que la diferencia no mide solo habilidad de lectura: el adaptador tambien ha aprendido el estilo de escritura de las etiquetas. La normalizacion LaTeX es un encoder externo de la aplicacion PHYStruct y no forma parte de los pesos.
+Comparación con la versión anterior del repositorio (UniRec-0.1B podado con adaptador LoRA), sobre las mismas 120.000 fórmulas de test: accuracy del 57,4 % antes frente al 65,6 % ahora.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con ~0,1 mil millones de parametros en fp32 el modelo ocupa del orden de 0,4 GB, por lo que cabe en cualquier GPU consumer moderna.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; una RTX 3060, RTX 4090 o T4 es mas que suficiente. Para lotes grandes, A100 o H100 aportan throughput adicional.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU dedicada de los ultimos anos.
-- Opciones de despliegue: requiere el codigo de UniRec de OpenOCR (`openocr-python`) junto con `transformers` (probado con 4.49.0) y `peft` (probado con 0.14.0). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de 0,1 mil millones de parámetros con pesos de aproximadamente 0,40 GB, la inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o más de VRAM; el cuello de botella real es el encoder visual y el tamaño de la imagen de entrada.
+- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen de sobra. Para procesamiento por lotes a gran escala se pueden usar A100 o H100, aunque el modelo no las necesita.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU dedicada reciente e incluso en algunas integradas con suficiente memoria compartida.
+- Opciones de despliegue: el modelo se carga con el código de UniRec en OpenOCR (`openocr-python`), construyendo la arquitectura desde `config.json`, cargando `model.pth` y decodificando los ids de token con `unirec_tokenizer_mapping.json`. No hay versiones publicadas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Advertencia de carga: es imprescindible comprobar las claves faltantes e inesperadas al cargar; una carga no estricta que no coincida con ningún peso deja pesos aleatorios sin lanzar error.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| PhyFormula2LaTeX | ~0,1 B | no disponible | Formula fisica a LaTeX (LoRA sobre UniRec-0.1B) | Apache-2.0 | Hugging Face |
-| UniRec-0.1B (`topdu/unirec-0.1b`) | ~0,1 B | no disponible | Reconocimiento de texto en imagenes generico | Apache-2.0 | Hugging Face |
-| Pix2Text / LaTeX-OCR (referencia generica) | no disponible | no disponible | Formula matematica a LaTeX | varía | Hugging Face / GitHub |
+| PhyFormula2LaTeX | 0,1 mil millones | no disponible | Apache-2.0 | Hugging Face, pesos `model.pth` | Especializado en fórmulas de física, fine-tune de UniRec-0.1B |
+| UniRec-0.1B (`topdu/unirec-0.1b`) | 0,1 mil millones | no disponible | Apache-2.0 | Hugging Face, OpenOCR | Modelo base de reconocimiento de texto de escena, no especializado en fórmulas |
+| Versión anterior del repositorio (UniRec podado + LoRA) | 0,1 mil millones | no disponible | Apache-2.0 | Hugging Face | Accuracy del 57,4 % frente al 65,6 % del modelo actual |
 
-La comparativa con alternativas especificas de formula-a-LaTeX no esta disponible en la informacion proporcionada; los datos de rendimiento de terceros no se incluyen en la model card.
+No se dispone de datos de benchmarks de otros modelos comparables de reconocimiento de fórmulas en la información proporcionada, por lo que la comparativa se limita a las variantes del propio linaje UniRec.
 
 ## Limitaciones y advertencias
 
-- El rendimiento medido es moderado: 53,9% en el perfil "reading" y 48,1% en "strict" tras normalizacion, y solo 16,6% de coincidencia exacta en salida cruda. No es adecuado para produccion sin revision humana o verificacion posterior.
-- El adaptador ha aprendido el estilo de escritura de las etiquetas LaTeX del dataset, lo que puede inflar la percepcion de calidad en comparacion con la fidelidad real de lectura.
-- La normalizacion LaTeX necesaria para interpretar los resultados es un componente externo (PHYStruct) y no se incluye en los pesos, lo que complica la reproducibilidad.
-- La carga del adaptador es fragil: los pesos se llaman `unirec_adapter_model.safetensors`, por lo que `PeftModel.from_pretrained` no los encuentra; hay que crear el adaptador desde `adapter_config.json` y cargar con `set_peft_model_state_dict`. Una carga no estricta que no coincida con ninguna clave deja pesos aleatorios sin error.
-- Depende del codigo de UniRec de OpenOCR y de versiones concretas de `transformers` y `peft`; cambios de version pueden romper la carga.
-- El dataset de entrenamiento no se publica, lo que limita la auditoria de sesgos y la reproduccion.
-- No se documentan sesgos conocidos ni riesgos de alucinacion especificos; al ser un modelo de conversion, el riesgo principal es generar LaTeX sintacticamente valido pero semanticamente incorrecto.
-- La licencia Apache-2.0 permite uso comercial, pero al derivar de UniRec-0.1B conviene verificar las condiciones del modelo base y del codigo OpenOCR.
-- No se documentan idiomas soportados ni limitaciones de contexto.
+- El modelo aprendió el LaTeX tal como lo escriben los autores: puede generar formas de plain-TeX como `\pmatrix{...\cr ...}` que `amsmath` no acepta sin normalización, así como comandos definidos por clases de revistas.
+- No fue entrenado con imágenes mayores de 960 x 1408 píxeles; las entradas de mayor tamaño pueden degradar el resultado.
+- El rendimiento cae notablemente en fórmulas largas (37,9 % de accuracy con el encoder) y en fórmulas de varias líneas (38,9 %), frente al 80,8 % en fórmulas cortas.
+- La accuracy sin normalización es baja (28,1 %), por lo que en producción conviene aplicar una normalización de formas canónicas como la del encoder de PHYStruct para obtener resultados utilizables.
+- Riesgo de alucinación: al ser un modelo generativo autorregresivo, puede producir comandos LaTeX sintácticamente plausibles pero incorrectos para la fórmula de entrada.
+- Sesgos conocidos: el corpus proviene exclusivamente de arXiv, con sobrerrepresentación de ciertos campos de la física y estilos de escritura de determinadas comunidades y épocas; fórmulas de otras disciplinas o de libros de texto pueden estar peor cubiertas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base UniRec-0.1B y del código OpenOCR del que depende la carga.
+- Caveat de producción: la carga no estricta sin verificación de claves puede dejar pesos aleatorios sin error; es obligatorio comprobar las claves faltantes e inesperadas.
+- El dataset de entrenamiento no forma parte del repositorio, lo que limita la reproducibilidad del fine-tune.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Physics-LLM/PhyFormula2LaTeX
+- Modelo en Hugging Face: https://huggingface.co/Physics-LLM/PhyFormula2LaTeX
 - Modelo base UniRec-0.1B: https://huggingface.co/topdu/unirec-0.1b
 - Repositorio OpenOCR: https://github.com/Topdu/OpenOCR

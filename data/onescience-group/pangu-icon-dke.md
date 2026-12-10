@@ -1,85 +1,93 @@
 # OneScience-Group/Pangu-ICON-DKE
 
-# Pangu-ICON-DKE
-
 ## Resumen
 
-Pangu-ICON-DKE es un repositorio de OneScience-Group que implementa un protocolo de evaluación no entrenamiento para estudiar el crecimiento de perturbaciones en los modelos de predicción meteorológica Pangu-Weather e ICON. El proyecto reproduce el estudio "Can Artificial Intelligence-Based Weather Prediction Models Simulate the Butterfly Effect?" publicado por equipos del Centro Aeroespacial Alemán (DLR) y la Universidad Ludwig Maximilian de Múnich (LMU). Su objetivo es diagnosticar la evolución horaria mediante mapas de energía cinética de diferencia (DKE), medias globales y espectros de número de onda total T719.
+Pangu-ICON-DKE es un repositorio de evaluación determinista, no un modelo de lenguaje ni un modelo meteorológico entrenado. Lo publica OneScience-Group como reproducción de ingeniería del protocolo experimental del artículo "Can Artificial Intelligence-Based Weather Prediction Models Simulate the Butterfly Effect?" (DOI 10.1029/2023GL105747), desarrollado originalmente por equipos del DLR y la LMU de Múnich. Su objetivo es diagnosticar el crecimiento de perturbaciones en las condiciones iniciales de Pangu-Weather frente a ICON mediante mapas de energía cinética diferencial (DKE), medias globales y espectros de número de onda total.
 
-A diferencia de un modelo de IA convencional, este repositorio no contiene pesos entrenados ni requiere una fase de entrenamiento. Se trata de un conjunto de scripts Python que validan el flujo de trabajo completo de evaluación, inferencia y visualización, usando datos sintéticos parametrizados que replican la estructura del estudio original: cinco experimentos, cinco miembros por experimento, 73 pasos horarios, un nivel de 300 hPa, una cuadrícula global de 721×1440 y el protocolo espectral T719. La relevancia actual radica en que permite a investigadores y desarrolladores comprobar la reproducibilidad de los análisis de predictibilidad y efecto mariposa en modelos de IA meteorológicos sin necesidad de redistribuir los pesos oficiales ni el software de ICON.
+El repositorio no contiene pesos oficiales ni un modelo entrenado: implementa un diagnóstico forward sin parámetros que recorre cinco experimentos con cinco miembros cada uno, 73 pasos horarios, un nivel de 300 hPa y una rejilla global de 721×1440 con protocolo espectral T719. Los datos incluidos son sintéticos y parametrizados, generados de forma perezosa por bloques, y sirven únicamente para validar el flujo de trabajo de ingeniería (inferencia, evaluación y visualización), no para reproducir resultados del artículo.
 
-## Especificaciones técnicas
+Es relevante para investigadores en ciencias de la Tierra y AI4S que necesiten un andamiaje reproducible para comprobar particionado multi-GPU, protocolos de datos y generación de diagnósticos espectrales antes de aplicar el pipeline a datos reales de Pangu o ICON. No es un modelo generativo: no produce texto, código ni predicciones meteorológicas operativas.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (protocolo de evaluacion no entrenamiento basado en scripts Python con PyTorch) |
-| Parametros totales | No disponible (no hay parametros entrenados) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (documentacion y metadatos) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | No aplica (no se distribuyen pesos; solo scripts y datos sinteticos) |
+| Arquitectura | Diagnóstico forward sin parámetros sobre protocolo de evaluación Pangu-Weather / ICON (no es un transformer ni un modelo neuronal entrenado) |
+| Parametros totales | 0 (sin parámetros entrenables; el checkpoint solo almacena configuración y estado del protocolo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; ventana temporal de 73 pasos horarios) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | en (documentación y etiquetas) |
+| Licencia | cc-by-4.0 (código del repositorio; pesos oficiales de Pangu e ICON no se redistribuyen y quedan sujetos a sus propias licencias) |
+| Formato de pesos | checkpoint PyTorch `.pt` (weight/pangu_icon_dke.pt), solo estado de protocolo; salidas en `.npz` y `.json` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no implementa una arquitectura neuronal ni un proceso de entrenamiento. En su lugar, reproduce el protocolo de evaluacion no entrenamiento descrito en el paper de DLR y LMU, que analiza pronosticos de conjunto de 73 horas a partir de cinco experimentos con cinco miembros cada uno. Los campos se evaluan a 300 hPa sobre una cuadricula global de 721×1440 y se calculan espectros de numero de onda total T719. El script `train.py` no crea un optimizador, no ejecuta un paso hacia atras y no produce parametros entrenados; simplemente verifica el protocolo de datos, la particion de experimentos y el diagnostico directo DKE. Los datos sinteticos se generan de forma perezosa en trozos, con parametros analiticos que sustituyen a los pronosticos reales, lo que permite validar el flujo de trabajo sin materializar los campos completos ni depender de datos oficiales de Pangu, ICON o ECMWF.
+El repositorio no implementa una arquitectura neuronal propia. Reproduce el protocolo de evaluación del estudio citado: cinco experimentos de perturbación con cinco miembros cada uno, pronósticos de 73 horas, campos a 300 hPa sobre rejilla global 721×1440 y espectros T719. El diagnóstico DKE es una operación determinista y sin parámetros que calcula mapas de energía cinética diferencial, crecimiento horario, compensación de escala y correlación espacial entre experimentos.
 
-La innovacion tecnica destacable es el uso de la energia cinetica de diferencia (DKE) como metrica determinista para comparar el crecimiento de perturbaciones de condicion inicial entre un modelo de IA (Pangu-Weather) y un modelo fisico (ICON). El protocolo incluye el calculo de mapas DKE globales, medias globales horarias, crecimiento paso a paso, compensacion de escala y correlacion espacial entre experimentos, asi como la generacion de espectros T719.
+No existe etapa de entrenamiento. El script `scripts/train.py` solo verifica el protocolo de datos, el particionado de experimentos y el forward diagnóstico; no crea optimizador, no ejecuta backward y no produce parámetros entrenados. Los datos de entrenamiento son sintéticos y parametrizados, generados por `scripts/fake_data.py` en bloques perezosos, preservando la estructura (5 experimentos × 5 miembros × 73 tiempos × 1 nivel × rejilla 721×1440 × T719) pero sustituyendo los pronósticos reales por parámetros analíticos. No se redistribuyen pesos oficiales de Pangu ni software de ICON.
 
 ## Capacidades
 
-- Evaluacion del crecimiento de perturbaciones de condicion inicial (efecto mariposa) en Pangu-Weather e ICON.
-- Generacion de mapas DKE globales, medias globales horarias y espectros de numero de onda total T719.
-- Soporte para ejecucion en entornos ModelScope/OneCode y Hugging Face/OneCode.
-- Protocolo multi-GPU mediante `torchrun` para particionar cinco experimentos sin duplicacion.
-- Validacion de la generacion de datos sinteticos, inferencia, evaluacion y visualizacion.
-- No requiere entrenamiento ni pesos; es un flujo de trabajo de diagnostico deterministico.
-- Generacion de artefactos de salida en formato `.npz` y graficos de diagnostico (serie temporal DKE, mapa global de 72 horas, espectro T719).
+- Cálculo de mapas globales de DKE y medias horarias a partir de campos de pronóstico.
+- Cálculo de espectros de número de onda total T719 y compensación de escala.
+- Diagnóstico del crecimiento de perturbaciones en condiciones iniciales (efecto mariposa) comparando Pangu-Weather e ICON.
+- Correlación espacial entre experimentos y análisis de predictibilidad intrínseca.
+- Particionado de cinco experimentos sin duplicación mediante `torchrun` en múltiples GPUs.
+- Ejecución en entornos ModelScope, OneCode y Hugging Face para validación del flujo completo.
+- Generación de artefactos: `result/inference_results.npz`, `result/evaluation/metrics.json`, `result/evaluation/dke_diagnostics.png`.
+- Soporte de GPU y DCU (con DTK 25.04.2 o superior); CPU válida para comprobaciones de conectividad con datos sintéticos.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: no es un LLM.
 
 ## Casos de uso
 
-- Investigacion en meteorologia: comparar el crecimiento de perturbaciones en un modelo de IA (Pangu-Weather) frente a un modelo fisico (ICON) para estudiar la predictibilidad intrinseca.
-- Validacion de pipelines de evaluacion cientifica en entornos de computacion como OneCode o ModelScope, comprobando que el flujo de datos, inferencia y visualizacion funciona correctamente.
-- Diagnostico de dinamica atmosferica: calcular mapas DKE globales y espectros T719 a 300 hPa para analizar la evolucion horaria de perturbaciones en pronosticos de conjunto.
-- Pruebas de protocolo multi-GPU en clusters: verificar la particion de cinco experimentos sin duplicacion mediante `torchrun` antes de ejecutar el analisis completo.
-- Generacion de datos sinteticos para pruebas de integracion: validar el flujo de trabajo sin necesidad de descargar datos reales de ECMWF ni redistribuir pesos oficiales.
-- Educacion y divulgacion: demostrar el efecto mariposa en modelos de prediccion meteorologica mediante visualizaciones de DKE y espectros, facilitando la comprension de la sensibilidad a condiciones iniciales.
-- Reproducibilidad de estudios cientificos: comparar los resultados del protocolo implementado con los del paper original para verificar la fidelidad del analisis de crecimiento de perturbaciones.
+- Evaluación del efecto mariposa: comparar el crecimiento de perturbaciones en condiciones iniciales entre Pangu-Weather e ICON usando los cinco experimentos del protocolo, útil para estudiar predictibilidad intrínseca en modelos de IA frente a modelos físicos.
+- Diagnóstico DKE y espectral: calcular mapas globales de DKE, crecimiento horario y espectros T719 para verificar que el pipeline reproduce las magnitudes esperadas antes de aplicar datos reales.
+- Validación en ModelScope/OneCode: comprobar generación de datos sintéticos, inferencia, evaluación y visualización en esos entornos antes de migrar a producción científica.
+- Validación en Hugging Face/OneCode: ejecutar el flujo completo no supervisado de evaluación en entornos alojados para verificar dependencias y rutas de artefactos.
+- Comprobación de protocolo multi-GPU: particionar los cinco experimentos sin duplicación con `torchrun --nproc_per_node=8` para validar escalado y sincronización antes de lanzar campañas reales.
+- Integración en pipelines AI4S: usar el repositorio como plantilla de referencia para estructurar evaluaciones deterministas de modelos meteorológicos con artefactos estandarizados (npz, json, png).
+- Docencia y formación: ilustrar cómo se diseña un protocolo de evaluación reproducible sin entrenamiento, con datos sintéticos y diagnóstico sin parámetros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los datos sinteticos incluidos en el repositorio sirven exclusivamente para validar el flujo de trabajo de ingenieria y no representan el rendimiento formal del estudio original. No se proporcionan metricas de precision, exactitud ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explícitamente que los resultados con datos sintéticos validan únicamente el flujo de ingeniería y no representan el rendimiento formal del artículo.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para ejecutar el protocolo completo. Una CPU puede usarse para comprobaciones de conectividad y protocolo con la configuracion de datos sinteticos predeterminada.
-- Los usuarios de DCU deben instalar DTK 25.04.2 o posterior, o la version recomendada por OneScience que coincida con el cluster.
-- Entorno GPU: se recomienda Python 3.11 y la instalacion de `onescience[earth-gpu]`.
-- Entorno DCU: se recomienda Python 3.11 y la instalacion de `onescience[earth-dcu]`.
-- Opciones de despliegue: ejecucion local con scripts Python (`train.py`, `inference.py`, `result.py`) y ejecucion multi-GPU con `torchrun`.
-- No se proporcionan datos de latencia ni throughput.
+- GPU o DCU recomendada; CPU suficiente para comprobaciones de conectividad y protocolo con la configuración sintética por defecto.
+- DCU: requiere DTK 25.04.2 o superior (o la versión recomendada por OneScience para el clúster).
+- GPU: sin requisito de VRAM específico documentado, ya que no hay pesos de modelo; el consumo lo determina el tamaño de los campos sintéticos generados por bloques.
+- Despliegue: ejecución directa con Python 3.11 y el paquete `onescience[earth-gpu]` o `onescience[earth-dcu]`; particionado multi-GPU mediante `torchrun`.
+- Latencia y throughput: no disponibles; dependen del hardware y del tamaño de bloque configurado en `fake_data.py`.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de IA generativa ni un modelo de prediccion meteorologica con pesos entrenados, sino un protocolo de evaluacion no entrenamiento. No existen modelos comparables en el sentido tradicional. El repositorio OneScience-Group/Pangu_Weather es un modelo de prediccion meteorologica, pero no es directamente comparable porque Pangu-ICON-DKE no produce predicciones ni parametros.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pangu-ICON-DKE | Repositorio de evaluación determinista (sin parámetros) | 0 | no aplica (73 pasos horarios) | cc-by-4.0 | Hugging Face, Gitee, GitHub |
+| Pangu-Weather | Modelo meteorológico neuronal (3D Earth-specific transformer) | no disponible en la información | no aplica | sujeta a su proyecto original | Pesos no redistribuidos aquí |
+| ICON | Modelo meteorológico físico (no neuronal) | no aplica | no aplica | sujeta a su proyecto original | Software no redistribuido aquí |
+
+La comparación directa con modelos de lenguaje o de propósito general no procede: Pangu-ICON-DKE es un artefacto de evaluación científica, no un modelo generativo.
 
 ## Limitaciones y advertencias
 
-- Los datos sinteticos no representan datos oficiales de Pangu, ICON o ECMWF, ni los resultados del paper original.
-- No se distribuyen pesos oficiales de Pangu ni el software de ICON; el checkpoint guardado solo contiene configuracion y estado del protocolo.
-- El script `train.py` no entrena ningun modelo; es solo una verificacion del protocolo de datos y del diagnostico DKE.
-- Los resultados generados con datos sinteticos solo validan el flujo de trabajo de ingenieria, no el rendimiento cientifico real.
-- La licencia CC BY 4.0 aplica al repositorio, pero el uso del codigo, pesos y datos de proyectos de terceros (Pangu, ICON, ECMWF) queda sujeto a las licencias y terminos de sus respectivos proyectos.
-- Riesgo de malinterpretar los resultados de los datos sinteticos como una validacion del efecto mariposa real, cuando en realidad son pruebas de integracion del protocolo.
+- No es un modelo entrenado ni generativo: no produce texto, código, predicciones operativas ni respuestas conversacionales.
+- Los datos incluidos son sintéticos y parametrizados; los resultados no representan datos oficiales de Pangu, ICON o ECMWF ni los resultados del artículo.
+- No se redistribuyen pesos oficiales de Pangu-Weather ni el software de ICON; su uso queda sujeto a las licencias de sus proyectos originales.
+- El checkpoint `weight/pangu_icon_dke.pt` solo almacena configuración y estado del protocolo, no parámetros útiles para inferencia meteorológica real.
+- La licencia cc-by-4.0 cubre el código del repositorio, pero no concede derechos sobre los datos o pesos de terceros referenciados.
+- Documentación únicamente en inglés; no hay soporte multilingüe.
+- Sin benchmarks publicados: no es posible comparar su rendimiento numérico con el estudio original a partir de la información disponible.
+- Requiere adaptar `fake_data.py` o sustituir la fuente de datos para trabajar con pronósticos reales, lo que queda fuera del alcance del repositorio tal como se distribuye.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/Pangu-ICON-DKE
-- Paper original: https://doi.org/10.1029/2023GL105747
-- Repositorio principal en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio principal en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
-- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Paper: https://doi.org/10.1029/2023GL105747
+- OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- OneScience Skills en GitHub: https://github.com/onescience-ai/oneskills
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- OneScience Skills en Gitee: https://gitee.com/onescience-ai/oneskills
 - Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
-- Modelo relacionado Pangu-Weather: https://huggingface.co/OneScience-Group/Pangu_Weather

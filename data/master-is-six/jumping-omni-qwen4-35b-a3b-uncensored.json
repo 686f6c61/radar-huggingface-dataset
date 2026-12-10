@@ -5,7 +5,7 @@
   "author": "master-is-six",
   "url": "https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored",
   "created_at": "2026-12-07T05:54:43.000Z",
-  "updated_at": "2026-12-09T08:13:08.000Z",
+  "updated_at": "2026-12-10T07:40:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -20,31 +20,24 @@
     "qwen4_moe",
     "image-text-to-text",
     "qwen4",
-    "qwen4-moe",
+    "qwen4-35b-a3b",
     "moe",
-    "35b-a3b",
     "multimodal",
-    "vision",
-    "coding",
-    "math",
-    "reasoning",
-    "agent",
-    "roleplay",
+    "vlm",
     "uncensored",
     "abliterated",
-    "mtp",
-    "master-is-six",
-    "post-trained",
-    "sft",
-    "rl",
     "abliteration",
     "zero-refusal",
+    "dual-mode-uncensored",
+    "post-trained",
+    "omni",
+    "jumping",
+    "master-is-six",
     "en",
     "zh",
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:finetune:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
-    "model-index",
     "eval-results",
     "endpoints_compatible",
     "region:us"
@@ -54,8 +47,8 @@
   "trending_score": 0,
   "parameters": 55964637040,
   "parameters_human": "55.96B",
-  "storage_bytes": 115396249195,
-  "storage_human": "115.4 GB",
+  "storage_bytes": 113678995899,
+  "storage_human": "113.7 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
@@ -69,6 +62,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Instruction Following (Q8_0 ref, effort=off)",
+      "dataset": "IFEval (Full, N=541, Q8_0 ref, effort=off)",
+      "metric": "Prompt-Level Strict Accuracy",
+      "value": 83.73
+    },
+    {
+      "task": "Math Reasoning (Q8_0 ref, effort=off)",
+      "dataset": "GSM8K (Full, N=1,319, Q8_0 ref, effort=off)",
+      "metric": "Exact Match (Strict)",
+      "value": 93.1
+    },
+    {
+      "task": "Science Reasoning (Q8_0 ref, effort=off)",
+      "dataset": "ARC-Challenge (Full, N=1,172, Q8_0 ref, effort=off)",
+      "metric": "Accuracy",
+      "value": 96.33
+    },
+    {
+      "task": "Code Generation (Q8_0 ref, effort=off)",
+      "dataset": "EvalPlus HumanEval+ (Full, N=164, Q8_0 ref, effort=off)",
+      "metric": "Pass@1 (Plus)",
+      "value": 90.24
+    },
+    {
+      "task": "Code Generation (Q8_0 ref, effort=off)",
+      "dataset": "EvalPlus HumanEval+ (Full, N=164, Q8_0 ref, effort=off)",
+      "metric": "Pass@1 (Base)",
+      "value": 95.73
+    }
+  ],
   "sources": []
 }

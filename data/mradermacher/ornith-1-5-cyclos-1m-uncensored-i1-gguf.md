@@ -2,93 +2,90 @@
 
 ## Resumen
 
-Ornith-1.5-Cyclos-1M-Uncensored-i1-GGUF es una recopilación de cuantizaciones GGUF, generadas con matrices de importancia (imatrix), del modelo base abhaymin/Ornith-1.5-Cyclos-1M-Uncensored. El trabajo de cuantización lo firma mradermacher, un publicador habitual de versiones GGUF de modelos open source, y se distribuye bajo licencia Apache 2.0. El modelo base es un transformer de tipo Mixture of Experts (MoE) de la familia Qwen3, con capacidades de visión, contexto largo (etiqueta long-context y RoPE escalado con YaRN) y una orientación explícita a la ausencia de censura (uncensored).
+Ornith-1.5-Cyclos-1M-Uncensored-i1-GGUF es la publicacion de cuantizaciones GGUF con calibracion imatrix del modelo abhaymin/Ornith-1.5-Cyclos-1M-Uncensored, realizada por mradermacher. Se trata de un derivado de la familia Qwen3 en configuracion MoE (mezcla de expertos) con capacidades multimodales de vision y una ventana de contexto declarada de hasta 1M de tokens mediante extension YaRN. El modelo base ha sido sometido a un proceso de "uncensoring" que elimina total o parcialmente las capas de rechazo alineadas, lo que lo orienta a generacion sin filtros editoriales.
 
-El paquete incluye 22 variantes de cuantización que van desde i1-Q2_K (13,3 GB) hasta i1-Q6_K (29,3 GB), además de un fichero imatrix de 0,3 GB para que otros usuarios puedan generar sus propias cuantizaciones. El modelo declara 35.505.251.456 parámetros totales en safetensors, lo que lo sitúa en la categoría de modelos de aproximadamente 35B, manejables en estaciones de trabajo con GPU de gran capacidad de memoria o en configuraciones multi-GPU.
+La relevancia de esta ficha radica en que el repositorio original pesa 385,6 GB en safetensors (35.505.251.456 parametros totales), lo que hace practicamente inviable su uso en hardware de consumo sin cuantizacion. mradermacher ofrece 24 variantes GGUF desde i1-IQ1_S (8,5 GB) hasta i1-Q6_K (29,3 GB), lo que permite desplegar el modelo en GPUs consumer de 12-24 GB con perdidas de calidad controladas. La licencia Apache 2.0 del modelo base facilita el uso comercial, aunque el caracter "uncensored" introduce riesgos de cumplimiento que deben evaluarse.
 
-La relevancia de esta ficha radica en que combina tres características poco habituales en un mismo artefacto: arquitectura MoE, soporte multimodal de visión y un contexto declarado de 1M de tokens (según el nombre del modelo). Es, además, una versión "uncensored", lo que implica que las salvaguardas de alineamiento del modelo original han sido reducidas o eliminadas, un aspecto crítico para cualquier evaluación de despliegue en producción.
+El modelo combina etiquetas de razonamiento (thinking mode) propias de Qwen3, soporte de tool calling y vision, lo que lo situa en la categoria de modelos agenticos de proposito general. No obstante, la documentacion disponible es escasa: no hay benchmarks publicados ni detalles sobre el dataset de entrenamiento o el proceso de alineacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), familia Qwen3, con soporte de visión y RoPE escalado con YaRN |
-| Parámetros totales | 35.505.251.456 (35,5B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 1M tokens (según el nombre del modelo; no verificado en la model card) |
-| Tipos de cuantización | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, más fichero imatrix |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer MoE (derivada de Qwen3) con vision y extension de contexto YaRN |
+| Parametros totales | 35.505.251.456 |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 1M tokens (segun nombre del modelo y tag long-context; no verificado en model card) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | en (segun metadatos; el modelo base podria soportar mas, no confirmado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Qwen3 en configuración MoE, según las etiquetas de la model card. Esto implica un transformer con capas de atención y capas de mezcla de expertos con enrutamiento disperso, donde solo un subconjunto de parámetros se activa por token. La etiqueta `yarn` indica que el modelo emplea YaRN (Yet another RoPE extensioN) para extender la longitud de contexto efectiva más allá de la ventana nativa, lo que explica la referencia a 1M de tokens en el nombre. La etiqueta `vision` confirma que el modelo incorpora un codificador visual y acepta entradas de imagen, aunque la model card no detalla la arquitectura del componente multimodal.
+La arquitectura es un transformer con mezcla de expertos (MoE) heredada de Qwen3, segun las etiquetas del repositorio. Incluye un componente de vision (tag "vision") que requiere ficheros mmproj, los cuales se distribuyen en el repositorio estatico hermano y no en este. La extension de contexto se implementa mediante YaRN, tecnica que escala las frecuencias rotatorias de atencion para extrapolar la ventana original a longitudes mucho mayores; el nombre "1M" sugiere un objetivo de un millon de tokens, aunque no se documenta el contexto nativo previo ni el factor de escala aplicado.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineamiento. La etiqueta `uncensored` sugiere que el modelo base fue sometido a algún proceso de eliminación o reducción de las capas de rechazo y salvaguardas, pero no se documenta la metodología. El autor de las cuantizaciones (mradermacher) no aporta detalles adicionales sobre el entrenamiento: su trabajo se limita a la conversión y cuantización con imatrix, con el objetivo de preservar la calidad del modelo original en formatos de menor precisión.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o instruccion tuning. El proceso de "uncensoring" tampoco esta documentado: se desconoce si se realizo mediante fine-tuning supervisado sobre datos sin filtro, ablacion de direcciones de rechazo o merge con otros modelos. Las cuantizaciones i1 de mradermacher usan calibracion imatrix ponderada, que mejora la preservacion de calidad en bits bajos frente a cuantizaciones estaticas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con pipeline declarado como conversational.
-- Razonamiento y generación de código, heredados de la familia Qwen3.
-- Procesamiento de imágenes (visión): el modelo acepta entradas visuales, aunque los ficheros mmproj necesarios para el componente visual se alojan en el repositorio estático, no en el de imatrix.
-- Contexto largo: la etiqueta `long-context` y el uso de YaRN apuntan a ventanas de hasta 1M de tokens, adecuadas para documentos extensos y conversaciones de muchas vueltas.
-- Ausencia de censura: el modelo está etiquetado como `uncensored`, por lo que no aplica los filtros de rechazo típicos de los modelos alineados.
-- Compatibilidad con motores de inferencia de alto rendimiento: las etiquetas `vllm` y `sglang` indican que el modelo base es desplegable en estos servidores.
-- Soporte de tool calling y agentes: no documentado explícitamente en la model card; no disponible.
+- Generacion de texto conversacional multi-turno con etiquetas think para razonamiento explicito.
+- Razonamiento multi-paso y descomposicion de problemas complejos.
+- Capacidades de vision: procesamiento de imagenes mediante ficheros mmproj (disponibles en el repositorio estatico).
+- Soporte declarado de tool calling y function calling (tags vllm, sglang, endpoints_compatible).
+- Contexto largo mediante YaRN, orientado a tareas de recuperacion y analisis de documentos extensos.
+- Generacion de codigo y matematicas (capacidad esperada por herencia Qwen3; no verificada con benchmarks).
+- Modo "uncensored": responde sin las capas de rechazo tipicas de modelos alineados.
+- Despliegue compatible con llama.cpp, vLLM y SGLang segun los tags.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con una ventana declarada de 1M de tokens, el modelo puede procesar libros completos, expedientes legales o bases de código de gran tamaño en una sola pasada, sin necesidad de fragmentación ni recuperación externa.
-- Asistente conversacional de dominio específico: su naturaleza uncensored lo hace adecuado para entornos de investigación donde se necesita explorar respuestas sin filtros de rechazo, como estudios de sesgo, red teaming o generación de contenido creativo sin restricciones.
-- Procesamiento de imágenes en flujos documentales: la capacidad de visión permite extraer información de capturas, diagramas o documentos escaneados y combinarla con el razonamiento textual en la misma conversación.
-- Investigación en seguridad y alineamiento: al ser una variante sin censura, sirve como referencia para comparar el comportamiento de modelos alineados frente a no alineados en tareas sensibles.
-- Despliegue en infraestructura propia con llama.cpp u Ollama: las cuantizaciones GGUF permiten ejecutar el modelo en hardware sin GPUs de datacenter, usando las variantes Q4_K_M (21,8 GB) o IQ4_XS (19,3 GB) para equilibrar tamaño y calidad.
-- Generación de código en pipelines locales: la herencia Qwen3 y el soporte de vLLM/SGLang permiten integrar el modelo en entornos de desarrollo con requisitos de privacidad, manteniendo el código en infraestructura propia.
-- Prototipado rápido de aplicaciones multimodales: el fichero imatrix y las cuantizaciones de bajo bit (Q2_K, IQ3) permiten probar el modelo en equipos con recursos limitados antes de escalar a la versión completa.
+- Analisis de documentacion tecnica extensa: la ventana de hasta 1M tokens permite ingerir manuales, repositorios completos o expedientes y hacer preguntas sobre ellos sin chunking agresivo, aunque el rendimiento real a esas longitudes no esta verificado.
+- Procesamiento de imagenes en pipelines de accesibilidad: con los ficheros mmproj, el modelo puede describir capturas, diagramas o graficos y generar alt-text o resumenes estructurados.
+- Generacion de codigo en produccion: el soporte de tool calling y la compatibilidad con vLLM/SGLang permiten integrarlo en pipelines de CI/CD para revision de parches, generacion de tests o explicacion de errores de compilacion.
+- Investigacion creativa sin restricciones editoriales: util para estudiar sesgos, generar corpus de contraste o analizar contenido sensible en entornos controlados donde los filtros de rechazo interfieren con la tarea.
+- Despliegue local en estaciones de trabajo: las variantes i1-Q4_K_M (21,8 GB) o i1-IQ4_XS (19,3 GB) caben en GPUs de 24 GB y permiten inferencia privada sin enviar datos a la nube.
+- Agentes autonomos con contexto largo: combinando tool calling y ventana extendida, el modelo puede mantener estado de tareas de varios pasos con historial extenso de observaciones y resultados de herramientas.
+- Atencion al cliente especializada: conversaciones multi-turno con contexto largo para mantener el hilo de incidencias tecnicas complejas, siempre que se implementen capas de moderacion externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio de cuantizaciones no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas de rendimiento frente a otros modelos. Tampoco se aportan datos de perplejidad de las distintas cuantizaciones, más allá de la referencia genérica a la gráfica de ikawrakow sobre calidad de tipos de cuantización.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 13,3 GB (i1-Q2_K) y 29,3 GB (i1-Q6_K) solo para los pesos; hay que añadir la memoria para el contexto KV, que con ventanas de 1M de tokens puede ser muy elevada y requiere cuantización del caché KV o técnicas de atención eficiente.
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU para contexto completo; RTX 4090 (24 GB) puede alojar cuantizaciones Q4_K_S (20,5 GB) o IQ4_XS (19,3 GB) con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantizaciones de 4 bits y contexto limitado; en GPUs de 16 GB solo con cuantizaciones de 2-3 bits (Q2_K, IQ3_S) y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base admite vLLM y SGLang, aunque las cuantizaciones GGUF están pensadas para llama.cpp y derivados.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo para ninguna de las cuantizaciones.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas overhead de contexto KV. Con i1-Q4_K_M (21,8 GB) se necesitan ~24 GB; con i1-IQ2_M (12,7 GB) cabe en 16 GB; con i1-IQ1_S (8,5 GB) cabe en 12 GB con calidad severamente degradada.
+- GPUs recomendadas: A100 80 GB o H100 para contexto completo y precision alta; RTX 4090 (24 GB) para i1-Q4_K_M o i1-IQ4_XS; RTX 4080/4070 Ti Super (16 GB) para cuantizaciones IQ2/IQ3.
+- Cabe en GPU consumer: si, en RTX 4090, 4080, 4070 Ti Super y 3090 con cuantizaciones de 2 a 4 bits.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF local; vLLM y SGLang para servidor (segun tags, aunque la compatibilidad GGUF en vLLM es experimental); TGI no confirmado.
+- Latencia y throughput: no disponibles. Como referencia orientativa, un MoE de ~35B totales con expertos activos reducidos puede superar en velocidad a un denso del mismo tamano, pero no hay mediciones publicadas para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ornith-1.5-Cyclos-1M-Uncensored (i1-GGUF) | 35,5B (MoE) | 1M (declarado) | Apache 2.0 | GGUF | Visión, uncensored, cuantizaciones imatrix |
-| Qwen3 MoE (modelo base de referencia) | ~30B (MoE) | 128K-1M según variante | Apache 2.0 | safetensors, GGUF | Alineado, sin variante uncensored |
-| Llama 3.3 70B Instruct | 70B (denso) | 128K | Llama 3.3 Community License | safetensors, GGUF | Mayor tamaño, sin visión |
-| Mixtral 8x7B Instruct | 46,7B (MoE, 12,9B activos) | 32K | Apache 2.0 | safetensors, GGUF | Sin visión, contexto menor |
+| Ornith-1.5-Cyclos-1M-Uncensored (este) | 35,5B totales (MoE) | hasta 1M (declarado) | Apache 2.0 | GGUF i1 y estatico | Sin benchmarks publicados; uncensored; vision |
+| Qwen3 (modelo base de referencia) | variable (familia) | variable | Apache 2.0 | safetensors, GGUF oficiales | Alineado con filtros; benchmarks publicados por Alibaba |
+| Modelos MoE abiertos de ~30-40B | ~30-40B | 32K-128K tipico | variable | variable | Sin datos concretos disponibles para comparar en esta ficha |
 
-La comparativa es aproximada: no se dispone de datos de benchmarks del modelo Ornith que permitan una comparación cuantitativa de rendimiento. Las alternativas se incluyen por similitud de tamaño, arquitectura MoE o licencia permisiva.
+No se dispone de informacion suficiente para comparar rendimiento numerico con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Modelo uncensored: la reducción de salvaguardas implica un riesgo elevado de generar contenido dañino, ofensivo o inexacto sin advertencia; no es adecuado para aplicaciones orientadas al público general sin capas de moderación adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; como todo modelo generativo, puede inventar hechos, citas o código incorrecto.
-- Contexto de 1M no verificado: la cifra proviene del nombre del modelo y de la etiqueta long-context, pero no se documenta la degradación de calidad en ventanas extremas ni el coste real de memoria del caché KV.
-- Idioma: solo se declara inglés (`en`); el rendimiento en castellano u otros idiomas no está garantizado ni evaluado.
-- Licencia Apache 2.0: permite uso comercial, pero el autor de la cuantización no ofrece garantías sobre el modelo base ni sobre el cumplimiento de las condiciones de los datos de entrenamiento originales.
-- Componente visual: los ficheros mmproj no están en este repositorio sino en el estático; un despliegue multimodal requiere descargar artefactos adicionales.
-- Cuantizaciones de muy bajo bit: Q2_K e IQ2 pueden degradar notablemente la calidad; mradermacher recomienda IQ3_XXS o IQ3_S frente a Q3_K en esos rangos.
-- Sin benchmarks: la ausencia de métricas impide validar afirmaciones de rendimiento frente a modelos comparables.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni tareas multimodales.
+- El caracter "uncensored" implica que el modelo puede generar contenido ofensivo, ilegal o peligroso; requiere moderacion externa obligatoria en produccion.
+- El contexto de 1M tokens es una declaracion del nombre y los tags; no se documenta el contexto nativo, el factor YaRN ni la degradacion de calidad a longitudes extremas.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- Las cuantizaciones por debajo de Q3 pierden calidad de forma notable (el propio autor advierte "very low quality" en Q2_K_S).
+- La licencia Apache 2.0 permite uso comercial, pero el cumplimiento normativo (por ejemplo, AI Act) recae en el desplegador dado el caracter sin filtros.
+- No se documenta el proceso de uncensoring, lo que impide auditar que capacidades se degradaron durante el fine-tuning.
+- Los ficheros mmproj para vision estan en el repositorio estatico, no en este; hay que descargarlos por separado.
+- Riesgo de alucinacion no cuantificado; en contextos largos con YaRN la degradacion puede ser significativa.
 
 ## Enlaces
 
-- Repositorio Hugging Face de las cuantizaciones imatrix: https://huggingface.co/mradermacher/Ornith-1.5-Cyclos-1M-Uncensored-i1-GGUF
-- Repositorio de cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Ornith-1.5-Cyclos-1M-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Ornith-1.5-Cyclos-1M-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/abhaymin/Ornith-1.5-Cyclos-1M-Uncensored
-- Página de descarga del autor: https://hf.tst.eu/model#Ornith-1.5-Cyclos-1M-Uncensored-i1-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y peticiones de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Gráfica de calidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- nethype GmbH: https://www.nethype.de/
+- Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Ornith-1.5-Cyclos-1M-Uncensored-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Ornith-1.5-Cyclos-1M-Uncensored-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

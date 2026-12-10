@@ -2,102 +2,84 @@
 
 ## Resumen
 
-El modelo `ads2009/english-ai-text-detector-distilbert-indomai` es un clasificador de texto basado en DistilBERT, publicado en Hugging Face por el usuario ads2009, cuyo nombre indica que su función es detectar texto generado por IA en inglés. Se distribuye como un modelo de `transformers` con pesos en safetensors, licencia no declarada y un repositorio de 0,3 GB. En el momento de redactar esta ficha acumula 0 descargas y 0 me gusta, por lo que no cuenta con validación alguna por parte de la comunidad.
+El modelo `ads2009/english-ai-text-detector-distilbert-indomai` es un clasificador de texto basado en la arquitectura DistilBERT, publicado en Hugging Face por el usuario ads2009. Por su identificador y su pipeline (`text-classification`), esta concebido como un detector de texto generado por IA en ingles, y el sufijo "indomai" sugiere un ajuste fino orientado a la deteccion de contenido sintetico en indonesio o en un contexto multilingue relacionado con Indomalaya, aunque la model card no lo confirma.
 
-Técnicamente es un encoder transformer de tipo DistilBERT con 66.955.010 parámetros, una cifra que coincide exactamente con la del checkpoint `distilbert-base-uncased` (6 capas, 768 dimensiones ocultas, 12 cabezas de atención), del que previsiblemente deriva mediante ajuste fino para clasificación. La model card es la plantilla autogenerada de Hugging Face y no contiene ni un solo dato cumplimentado: no hay información sobre el desarrollador, los datos de entrenamiento, las métricas de evaluación, la licencia ni el uso previsto.
+El modelo cuenta con 66.955.010 parametros segun los pesos en safetensors, un tamano coherente con DistilBERT ampliado con una cabeza de clasificacion (el DistilBERT base original tiene 66,4 millones de parametros). El repositorio ocupa 0,5 GB y se distribuye en formato safetensors, compatible con la libreria transformers y con text-embeddings-inference.
 
-Su relevancia es, por tanto, potencial más que demostrada: la detección de texto sintético es un problema activo en filtrado de datos, moderación y verificación académica, y un DistilBERT afinado es un candidato razonable por coste de inferencia. Sin embargo, la ausencia total de documentación y de resultados publicados obliga a tratar el modelo como no verificado y a evaluarlo en el dominio de destino antes de cualquier uso real.
+La relevancia de este modelo es limitada y practica: se trata de un artefacto de bajo perfil (9 descargas, 0 likes, creado en octubre de 2026) cuya model card es la plantilla autogenerada de Hugging Face, sin informacion sobre datos de entrenamiento, licencia, idiomas o evaluacion. Debe tratarse como un experimento comunitario, no como una herramienta de produccion validada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (encoder transformer, destilado de BERT-base); 6 capas, 768 dimensiones ocultas, 12 cabezas (derivado del paper referenciado en las etiquetas) |
+| Arquitectura | DistilBERT (transformer encoder destilado) con cabeza de clasificacion de texto |
 | Parametros totales | 66.955.010 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens (límite de posiciones de DistilBERT; no confirmado en la model card) |
-| Tipos de cuantizacion | No documentados; al publicarse en safetensors se puede cuantizar a fp16, int8 u ONNX mediante herramientas externas |
-| Idiomas soportados | No disponible; el nombre del modelo indica inglés ("english-ai-text-detector") |
-| Licencia | No disponible (no se declara licencia en el repositorio) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (DistilBERT admite hasta 512 tokens como maximo arquitectonico) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en el repo; no se publican variantes GGUF ni cuantizadas) |
+| Idiomas soportados | no disponible (el nombre sugiere ingles y posiblemente indonesio) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tarea (pipeline) | text-classification |
-| Libreria | transformers |
-| Tamano del repositorio | 0,3 GB |
-| Etiquetas de despliegue | text-embeddings-inference, endpoints_compatible |
-| Fecha de publicacion | 16 de octubre de 2026 (según metadatos del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a DistilBERT, un encoder transformer obtenido mediante destilación del conocimiento de BERT-base (paper arXiv:1910.09700, referenciado en las etiquetas del repositorio). DistilBERT conserva 6 de las 12 capas de BERT-base, con 768 dimensiones ocultas y 12 cabezas de atención, lo que da lugar a 66 millones de parámetros: aproximadamente un 40 % menos que BERT-base manteniendo en torno al 97 % del rendimiento en GLUE, con una velocidad de inferencia unas 1,6 veces superior. Sobre ese backbone se añade una cabeza de clasificación, presumiblemente con dos etiquetas (texto humano frente a texto generado por IA), aunque el número de clases no está documentado.
+La arquitectura es DistilBERT, una version destilada de BERT con 6 capas de encoder, atencion multi-cabeza y embeddings de posicion aprendidos. El proceso de destilacion original reduce el modelo a aproximadamente el 60 % de los parametros de BERT-base manteniendo en torno al 97 % de su rendimiento en GLUE, lo que explica su bajo coste de inferencia. Sobre este backbone se anade una cabeza de clasificacion (probablemente una capa lineal sobre el token `[CLS]`) para la tarea binaria de deteccion de texto generado por IA.
 
-No hay ningún dato disponible sobre el procedimiento de entrenamiento: se desconoce el número de tokens, la composición del dataset, si hubo balanceo de clases, ajuste de hiperparámetros, destilación adicional o técnicas de regularización. El sufijo "indomai" del identificador sugiere alguna relación con un proyecto o modelo previo de detección de IA, pero no se ha publicado información que lo confirme. La model card no documenta ni datos, ni métricas, ni sesgos, ni consideraciones ambientales.
+No hay informacion publicada sobre el dataset de entrenamiento, el numero de tokens, la composicion de las clases, el uso de RLHF/DPO ni hiperparametros. La model card es la plantilla por defecto de Hugging Face con todos los campos marcados como "[More Information Needed]". El unico dato tecnico verificable es el recuento de parametros de los safetensors y la referencia al paper de DistilBERT (arXiv:1910.09700) en las etiquetas del repositorio.
 
 ## Capacidades
 
-- Clasificación de texto: asigna una etiqueta a una secuencia de entrada (previsiblemente "humano" frente a "generado por IA"), con una puntuación de confianza asociada.
-- Detección de texto sintético en inglés: es el propósito declarado por el nombre del modelo, aunque no está validado con métricas públicas.
-- Inferencia por lotes: al ser un encoder pequeño, admite procesamiento por lotes con throughput alto, adecuado para filtrar corpus grandes.
-- Compatibilidad con text-embeddings-inference y con los endpoints compatibles de Hugging Face, según las etiquetas del repositorio.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni function calling, no implementa razonamiento multi-paso ni modo "thinking".
-- No tiene capacidades multimodales: sin visión, audio ni vídeo.
-- No hay evidencia de capacidades multilingües; todo apunta a un modelo monolingüe en inglés.
-- No se documenta ninguna capacidad de agente, memoria o uso de herramientas.
+- Clasificacion de texto binaria o multiclase orientada a distinguir texto humano de texto generado por IA.
+- Inferencia rapida y de bajo coste gracias al backbone destilado de 6 capas.
+- Compatible con la API de `transformers` (`pipeline("text-classification")`) y con text-embeddings-inference.
+- Capacidad multilingue: no confirmada; el identificador sugiere cobertura de ingles y posiblemente indonesio.
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni razonamiento multi-paso: es exclusivamente un clasificador.
+- No dispone de modo de razonamiento (thinking) ni de etiquetas think.
 
 ## Casos de uso
 
-- Filtrado de datos sintéticos en pipelines de preentrenamiento: el clasificador se puede aplicar por lotes sobre un corpus web para descartar documentos generados automáticamente antes de usarlos como datos de entrenamiento, gracias al bajo coste de inferencia de un encoder de 66 millones de parámetros.
-- Detección de trabajos generados por IA en entornos educativos: integrado como señal auxiliar en plataformas de entrega de tareas para marcar textos sospechosos y derivarlos a revisión humana, nunca como prueba concluyente.
-- Moderación de contenido y detección de spam: clasificación de reseñas, comentarios o publicaciones generadas masivamente por modelos de lenguaje, usando las puntuaciones del clasificador como filtro previo a una revisión más costosa.
-- Verificación editorial en medios: triaje de artículos o comunicados recibidos para señalar piezas potencialmente sintéticas antes de la revisión periodística.
-- Auditoría de contenidos en plataformas de publicación: etiquetado automático de entradas marcadas como "escritas por humanos" para comprobar la coherencia de la declaración.
-- Investigación sobre detección de texto generado: uso como línea base (baseline) para comparar contra detectores más grandes como los basados en RoBERTa, dado su reducido coste computacional.
-- Servicio de clasificación en producción mediante endpoints compatibles: el repositorio declara compatibilidad con endpoints, lo que permite desplegarlo como microservicio HTTP para clasificar textos bajo demanda.
-
-En todos los casos, la ausencia de métricas publicadas implica que el modelo debe evaluarse primero sobre datos propios antes de considerarlo apto.
+- Moderacion de contenido en foros y plataformas: el modelo puede puntuar publicaciones y marcar aquellas con alta probabilidad de ser generadas por IA, como primer filtro barato antes de una revision humana.
+- Deteccion de articulos generados masivamente en medios digitales: integrado en un pipeline de ingesta, permite etiquetar automaticamente piezas sospechosas para su verificacion editorial.
+- Filtrado de datasets de entrenamiento: util para descartar muestras sinteticas de un corpus recolectado de la web antes de entrenar otros modelos.
+- Analisis de integridad academica: como senal auxiliar (nunca como prueba definitiva) en la revision de trabajos, combinada con otras herramientas y criterio humano.
+- Clasificacion por lotes de bajo coste: al ser un modelo de 67 millones de parametros, puede procesar grandes volumenes en CPU o en una unica GPU consumer dentro de un pipeline de datos.
+- Prototipado e investigacion: sirve como linea base para comparar tecnicas de deteccion de texto IA en experimentos academicos, dado su tamano reducido y su compatibilidad con transformers.
+- Enrutamiento en sistemas de gestion de contenido: clasificar entradas como "sospechosas" o "limpias" para derivar solo las primeras a modelos de revision mas caros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna sección de evaluación cumplimentada, ni métricas de precisión, recall, F1 o AUC, ni comparación con otros detectores. Tampoco se documentan los conjuntos de prueba utilizados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, los 66.955.010 parámetros ocupan aproximadamente 268 MB; en fp16, unos 134 MB. A ello hay que sumar las activaciones, que son pequeñas para secuencias de hasta 512 tokens.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs integradas o en CPU.
-- Inferencia en CPU viable: un encoder de 6 capas y 66 millones de parámetros permite clasificar secuencias individuales en tiempos del orden de milisegundos a decenas de milisegundos en CPU moderna, aunque no se han publicado mediciones oficiales del modelo.
-- GPU recomendadas para servicio de alto volumen: T4, L4, A10G o A100 para procesamiento por lotes a gran escala; ninguna de ellas es necesaria por capacidad de memoria, solo por throughput.
-- Opciones de despliegue: pipeline de `transformers`, Text Embeddings Inference (etiqueta presente en el repositorio), endpoints compatibles de Hugging Face, exportación a ONNX Runtime o TorchScript para reducir latencia.
-- Latencia y throughput medidos: no disponibles. No se han publicado cifras de rendimiento ni de escalado por lotes.
+- VRAM estimada para inferencia en fp32: aproximadamente 270 MB para los pesos (67 M parametros x 4 bytes), mas activaciones; en fp16 se reduce a unos 135 MB.
+- Cabe holgadamente en cualquier GPU consumer, incluso en GPUs integradas; tambien funciona en CPU con latencia de milisegundos por secuencia corta.
+- GPU recomendadas: no requiere GPU dedicada; una RTX 3060 o superior permite procesar lotes grandes con comodidad. Para alto throughput, A100 o H100 no aportan ventaja significativa frente a GPUs menores por el escaso tamano del modelo.
+- Opciones de despliegue: `transformers` (pipeline de clasificacion), text-embeddings-inference (etiqueta `text-embeddings-inference` presente en el repo), y servidores genericos compatibles con la API de endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera un throughput alto en CPU y muy alto en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-La comparación de rendimiento no es posible porque este modelo no publica métricas. A continuación se comparan únicamente características estructurales con alternativas conocidas de la misma categoría (detección de texto generado o encoder base reutilizable para esa tarea). Las licencias de los modelos comparados no se han verificado en esta ficha.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Evaluacion publicada |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ads2009/english-ai-text-detector-distilbert-indomai | 66,9 M | 512 tokens (no confirmado) | Clasificación de texto (detección de IA) | No disponible | No disponible |
-| distilbert-base-uncased | 66,9 M | 512 tokens | Encoder base, ajustable a clasificación | Apache-2.0 (no verificado en esta ficha) | Sí, métricas GLUE publicadas |
-| openai-community/roberta-base-openai-detector | Aprox. 125 M | 512 tokens | Detección de texto generado por GPT-2 | No verificada en esta ficha | Sí, publicada por el autor |
-| Hello-SimpleAI/chatgpt-detector-roberta | Aprox. 125 M | 512 tokens | Detección de texto generado por ChatGPT | No verificada en esta ficha | Sí, publicada por el autor |
+| ads2009/english-ai-text-detector-distilbert-indomai | 66,9 M | no disponible (max. 512 tokens) | Deteccion de texto IA | no disponible | Hugging Face, 9 descargas |
+| DistilBERT base (Sanh et al., 2019) | 66,4 M | 512 tokens | Clasificacion general (GLUE) | Apache 2.0 | Ampliamente disponible |
+| Detectores de texto IA basados en RoBERTa (p. ej. variantes de OpenAI detector) | ~125 M | 512 tokens | Deteccion de texto IA | variable | Hugging Face |
 
-El modelo de ads2009 parte de la misma arquitectura y tamaño que `distilbert-base-uncased`, por lo que su ventaja esperada sería el ajuste específico a la tarea de detección; su desventaja, frente a los detectores basados en RoBERTa, es un menor número de parámetros y la ausencia total de evaluación publicada.
+La comparativa con detectores especificos de texto IA no puede completarse con datos verificables: no se conocen resultados de evaluacion de este modelo ni de alternativas concretas en la informacion disponible. Frente a DistilBERT base, la unica diferencia demostrable es la cabeza de clasificacion ajustada a una tarea especifica, sin evidencia publicada de su calidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: en ausencia de licencia explícita, no se concede ningún permiso de uso, lo que impide utilizar el modelo comercialmente con seguridad jurídica.
-- Documentación inexistente: la model card es la plantilla autogenerada sin ningún campo cumplimentado; no hay información sobre datos, entrenamiento, evaluación, sesgos ni uso previsto.
-- Sin validación de la comunidad: 0 descargas y 0 me gusta en el momento de la consulta; no hay terceros que hayan verificado su comportamiento.
-- Riesgo alto de alucinación en sentido amplio: un clasificador mal calibrado produce falsos positivos y falsos negativos; no hay métricas que permitan estimar su tasa de error.
-- Degradación esperada frente a texto parafraseado: los detectores de texto generado suelen perder eficacia cuando la salida se reescribe, se traduce o se edita con otro modelo.
-- Sesgo de generador: si el ajuste fino se realizó con texto de un único modelo generador, la detección puede degradarse notablemente con salidas de otros sistemas.
-- Limitación idiomática: el nombre indica inglés; no hay base para asumir un comportamiento correcto en castellano u otros idiomas.
-- Límite de contexto de 512 tokens: los documentos largos deben trocearse, lo que introduce decisiones de agregación que afectan al resultado final.
-- No apto para decisiones de alto impacto: usar la salida como prueba en procesos disciplinarios, académicos o legales sin revisión humana es desaconsejable dado el riesgo de error.
-- Metadatos anómalos: las fechas de creación y actualización del repositorio (16 de octubre de 2026) no coinciden con la fecha de consulta habitual, lo que sugiere un entorno o una configuración poco convencional; conviene tratarlo con cautela.
-- Los resultados de la búsqueda web realizada no contenían ninguna referencia al modelo ni información técnica aprovechable.
+- La model card no documenta sesgos, datos de entrenamiento ni evaluacion; no hay base para confiar en su precision en produccion.
+- Riesgo alto de alucinacion en el sentido de falsos positivos y falsos negativos: los detectores de texto IA son notoriamente fragiles ante parafraseo, edicion humana o cambios de dominio.
+- No se especifica la licencia, por lo que el uso comercial es juridicamente incierto y desaconsejado sin aclaracion del autor.
+- Idiomas soportados no confirmados; el nombre mezcla "english" e "indomai", lo que sugiere un alcance limitado o ambiguo.
+- Longitud de contexto limitada al maximo arquitectonico de DistilBERT (512 tokens); textos mas largos requieren truncado o segmentacion.
+- Perfil de adopcion minimo (9 descargas, 0 likes) y fechas de creacion y actualizacion muy recientes; no hay evidencia de mantenimiento ni de validacion por terceros.
+- No debe usarse como prueba definitiva en contextos de integridad academica o laboral; solo como senal auxiliar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ads2009/english-ai-text-detector-distilbert-indomai
-- Paper de DistilBERT (referenciado en las etiquetas del modelo): https://arxiv.org/abs/1910.09700
-- Referencia de la arquitectura base DistilBERT (no confirmada como origen del ajuste fino): https://huggingface.co/distilbert/distilbert-base-uncased
-- Otros enlaces relevantes: no disponible. La búsqueda web no devolvió resultados relacionados con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/ads2009/english-ai-text-detector-distilbert-indomai
+- Paper de DistilBERT (referenciado en las etiquetas): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact#compute

@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 16,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 135001348,
   "parameters_human": "135.0M",
@@ -60,43 +60,23 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Multi-Label Contextual Text Moderation",
-      "dataset": "Merged ViHSD + Playwright English Self-Harm Dataset (v1.1)",
-      "metric": "Test Macro F1",
-      "value": 78.16
+      "task": "Contextual Content Moderation",
+      "dataset": "Vietnamese Social Media Moderation Dataset",
+      "metric": "Accuracy",
+      "value": 0.8124
     },
     {
-      "task": "Multi-Label Contextual Text Moderation",
-      "dataset": "Merged ViHSD + Playwright English Self-Harm Dataset (v1.1)",
-      "metric": "Test Accuracy",
-      "value": 81.36
+      "task": "Contextual Content Moderation",
+      "dataset": "Vietnamese Social Media Moderation Dataset",
+      "metric": "Macro F1",
+      "value": 0.7848
+    },
+    {
+      "task": "Contextual Content Moderation",
+      "dataset": "Vietnamese Social Media Moderation Dataset",
+      "metric": "Weighted F1",
+      "value": 0.8111
     }
   ],
-  "sources": [
-    {
-      "title": "Speedway-Forum.de",
-      "url": "https://www.speedway-forum.de/forum/",
-      "snippet": "Dec 28, 2025 · Durch die Aktivierung der externen Inhalte erklären Sie sich damit einverstanden, dass personenbezogene Daten an …"
-    },
-    {
-      "title": "GitHub - VinAIResearch/PhoBERT: PhoBERT: Pre-trained language models ...",
-      "url": "https://github.com/VinAIResearch/PhoBERT",
-      "snippet": "Pre-trained PhoBERT models are the state-of-the-art language models for Vietnamese (Pho, i.e. \"Phở\", is a popular food in Vietnam): Two PhoBERT versions of \"base\" and \"large\" are the first public large-scale monolingual language models pre-trained for Vietnamese. PhoBERT pre-training approach is based on RoBERTawhich optimizes the BERTpre-training procedure for more robust performance ..."
-    },
-    {
-      "title": "Speedweek NEWS - Speedway-Forum.de",
-      "url": "https://www.speedway-forum.de/forum/index.php?thread/22555-speedweek-news/",
-      "snippet": "Hallo @Speedweek bitte eure News NUR in diesen Thread posten, Danke. Viel Spaß"
-    },
-    {
-      "title": "huyleit (Le Van Huy) - Hugging Face",
-      "url": "https://huggingface.co/huyleit",
-      "snippet": "models1 huyleit/phobert-emotion-social Text Classification • 0.1B•Updated about 8 hours ago"
-    },
-    {
-      "title": "Wünsche für die Saison 2026: Was den Bahnsport voranbringen würde",
-      "url": "https://www.speedway-forum.de/forum/index.php?thread/22442-w%C3%BCnsche-f%C3%BCr-die-saison-2026-was-den-bahnsport-voranbringen-w%C3%BCrde/",
-      "snippet": "Wünsche für die Saison 2026: Was den Bahnsport voranbringen würde - Speedway - SPEEDWEEK.com Mit dem Jahreswechsel …"
-    }
-  ]
+  "sources": []
 }

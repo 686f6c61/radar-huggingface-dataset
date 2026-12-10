@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Page d'accueil Open | Your high-digital place",
-      "url": "https://www.open.global/",
-      "snippet": "Construisons votre carrière Chez Open, nous ouvrons des perspectives aux talents... #Recrutez-nous !"
-    },
-    {
-      "title": "OpenAI | Research & Deployment",
-      "url": "https://openai.com/",
-      "snippet": "ChatGPT Business ChatGPT Enterprise ChatGPT for Education Codex Release Notes API Platform Overview API Log In Docs …"
-    },
-    {
-      "title": "Apache OpenOffice",
-      "url": "https://www.openoffice.org/fr/",
-      "snippet": "Jan 4, 2016 · Projet francophone Apache OpenOffice Ce site a pour but d'apporter outils et ressources aux francophones pour le …"
-    },
-    {
-      "title": "Open, Aujourd'hui. Et demain. | Open",
-      "url": "https://www.open.global/open/open-aujourdhui-demain",
-      "snippet": "Partout en France. Et plus. Chez Open, nous accompagnons nos clients en offrant un service de proximité. Ainsi, nous sommes …"
-    },
-    {
-      "title": "Online Learning Courses and Adult Education - The Open University",
-      "url": "https://www.open.ac.uk/",
-      "snippet": "The Open University offers flexible full-time and part-time study, supported distance and open learning for undergraduate and …"
-    }
-  ]
+  "sources": []
 }

@@ -2,110 +2,107 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-EXL3-INT8-3.05bpw es una cuantizacion del modelo multimodal Qwen3.8-Flash-Next, publicada por el usuario kusuriya-labs sobre el modelo base de Qwen. No se trata de un modelo nuevo ni de un ajuste fino, sino de una conversion de pesos orientada a inferencia de bajo coste en GPUs AMD: emplea el formato EXL3 de ExLlamaV3 con un codebook modificado que fuerza cada peso decodificado a una rejilla INT8 fija, lo que permite alimentar directamente instrucciones `iu8` de dot-product y WMMA.
+Qwen3.8-Flash-Next-EXL3-INT8-3.05bpw es una cuantización de 3,05 bits por peso del modelo multimodal Qwen3.8-Flash-Next, publicada por el usuario independiente kusuriya-labs. No se trata de un modelo entrenado desde cero, sino de una conversión de los pesos originales de Qwen (modelo base Qwen/Qwen3.8-Flash-Next) al formato EXL3-INT8, una variante del formato trellis de ExLlamaV3 en la que el codebook se modifica para que cada peso decodificado caiga en una rejilla INT8 fija. El resultado son unos 26.190 millones de parámetros almacenados en aproximadamente 80 GB de pesos, de los cuales 32,6 GB corresponden únicamente a la tabla de embeddings N-gram (PLE).
 
-El checkpoint ocupa unos 80 GB en total (92,5 GB de repositorio), de los cuales 32,6 GB corresponden a la tabla de embeddings n-gram (PLE) que se distribuye en formato EXL3 estandar, no INT8. El modelo base tiene 26.187.931.136 parametros (unos 26,2 mil millones) y pipeline `image-text-to-text`, por lo que conserva vision y generacion de texto. La cuantizacion a 3,05 bits por peso (bpw) en las lineales del modelo de lenguaje, incluidos los expertos enrutados, reduce drasticamente los requisitos de memoria frente a BF16.
+La relevancia de esta ficha es doble. Por un lado, permite ejecutar un modelo multimodal de unos 26.000 millones de parámetros con requisitos de memoria muy inferiores a los de sus pesos en BF16, lo que lo hace viable en configuraciones de GPU de consumo y de gama profesional. Por otro, ilustra las tensiones del ecosistema de cuantización: el formato EXL3-INT8 no es cargable por ExLlamaV3 estándar ni por vLLM o Transformers, y requiere el runtime específico shelf del propio autor, además de una tabla PLE complementaria descargada por separado.
 
-La relevancia de esta ficha es doble: por un lado, documenta un formato de cuantizacion no estandar que **no es cargable por ExLlamaV3 upstream ni por vLLM/Transformers**; por otro, exige un runtime especifico (shelf) y una tabla PLE companion para funcionar. Es, por tanto, un artefacto para entornos ROCm/RDNA4 muy concretos, no un checkpoint de proposito general.
+El repositorio tiene 86 descargas y 1 like, y su model card advierte de que será consolidado en un repositorio unificado (kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8, revisión 3.05bpw) con fecha límite de eliminación del 31 de diciembre de 2026. La licencia es la Qwen Community License 1.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con MoE (expertos enrutados) y MTP; detalles completos del modelo base no disponibles en la informacion proporcionada |
-| Parametros totales | 26.187.931.136 (26,2 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el benchmark usa entradas de hasta 8.192 tokens, pero no se declara el maximo) |
-| Tipos de cuantizacion | EXL3-INT8 3,05 bpw en lineales del LM (incluidos expertos enrutados); LM head a 5 bits; vision 5 bits; MTP 3 bits; embeddings `Int8W32` (grupo 32, escalas FP16); tabla n-gram PLE en EXL3 estandar |
+| Arquitectura | Transformer multimodal con mezcla de expertos (MoE) y embeddings N-gram (PLE); el modelo base Qwen3.8-Flash-Next incluye vision y MTP |
+| Parametros totales | 26.187.931.136 |
+| Parametros activos | no disponible (el modelo base es MoE, pero la model card no detalla el reparto de expertos activos) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | EXL3-INT8 3,05 bpw (lineales del LM y expertos enrutados); LM head a 5 bits; vision y MTP a 5 y 3 bits; tabla N-gram en EXL3 trellis estándar (no INT8); embeddings, normas y controles sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (`qwen-community-1.0`, etiquetada como `other`) |
-| Formato de pesos | safetensors (EXL3-INT8, no compatible con Transformers, vLLM ni ExLlamaV3 upstream) |
+| Licencia | Qwen Community License 1.0 (license: other, license_name: qwen-community-1.0) |
+| Formato de pesos | safetensors (EXL3-INT8, no compatible con Transformers, vLLM ni ExLlamaV3 estándar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer multimodal con mezcla de expertos (MoE) y modulo MTP (multi-token prediction), segun se deduce de la model card de la cuantizacion (menciona "routed experts", "Vision / MTP" y "hyper-connection and recurrent controls"). No se dispone en la informacion proporcionada de detalles sobre numero de capas, dimension oculta, numero de expertos, tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO. Esa informacion corresponderia a la model card original del modelo base, que aqui solo se conserva como referencia en `SOURCE_MODEL_CARD.md` y no se ha facilitado.
+Esta publicación no entrena ningún modelo: es una cuantización post-entrenamiento del checkpoint Qwen/Qwen3.8-Flash-Next. La arquitectura subyacente es un transformer multimodal con mezcla de expertos (los expertos enrutados aparecen explícitamente en la tabla de contenidos de la model card) y con una tabla de embeddings N-gram (PLE, probablemente "prompt lookup embedding") de 32,6 GB que actúa como memoria asociativa de secuencias. El modelo base incluye además módulos de visión y de decodificación especulativa MTP (multi-token prediction), ambos cuantizados a 5 y 3 bits respectivamente en esta versión.
 
-La innovacion tecnica de esta publicacion es el propio esquema de cuantizacion: EXL3-INT8 parte del formato trellis EXL3 de ExLlamaV3, pero cambia el codebook para que cada peso decodificado caiga en una rejilla INT8 fija. El estado del trellis se multiplica por la constante de 24 bits `0xDCD12D` (una instruccion `v_mul_u32_u24`), se suman los cuatro bytes del producto y se aplica `q = (B - 509) >> 2`; el valor real es `q * 4 * 887 * 2^-17`. El multiplicador se guarda en el tensor `.mul1` de cada lineal con valor `0x00DCD12D` (frente al `0x83DCD12D` estandar) y `quantization_config.json` declara `"codebook": "exl3-int8"`. La calibracion uso 250 secuencias de 2.048 tokens. Al ser el codebook parte de la cuantizacion, **no es convertible desde un checkpoint EXL3 estandar**: hay que recuantizar con este esquema.
+La innovación técnica de esta ficha es el propio formato EXL3-INT8. Sobre el trellis de ExLlamaV3, el cuantizador cambia el codebook multiplicando el estado del trellis por la constante de 24 bits 0xDCD12D (una instrucción `v_mul_u32_u24`), suma los cuatro bytes del producto y obtiene el peso INT8 como `q = (B - 509) >> 2`, con valor real `q * 4 * 887 * 2^-17`. El multiplicador se guarda en el tensor `.mul1` de cada capa lineal (valor 0x00DCD12D en lugar del 0x83DCD12D estándar) y `quantization_config.json` declara `"codebook": "exl3-int8"`. La calibración utilizó 250 secuencias de 2048 tokens. Al ser el codebook parte de la cuantización, el checkpoint no es convertible desde un EXL3 estándar ni puede decodificarse con el multiplicador estándar: hacerlo produciría pesos corruptos.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `conversational`).
-- Procesamiento de imagen y texto (`image-text-to-text`): el modelo base es multimodal y la cuantizacion conserva vision a 5 bits.
-- Razonamiento y codigo: capacidades heredadas del modelo base Qwen3.8-Flash-Next; no se detallan en la informacion proporcionada.
-- Prediccion multi-token (MTP) integrada, cuantizada a 3 bits, que puede usarse para decodificacion especulativa.
-- Decodificacion especulativa con drafter separado: la model card reporta el uso de un drafter DFlash2 EXL3-INT8 4 bpw con siete drafts, elevando el decode de 36,64 a 87,56 tok/s.
-- Embeddings n-gram (PLE) para lookup de secuencias frecuentes, con tabla companion Ngram4.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible (no se declaran idiomas).
+- Generación de texto conversacional y razonamiento de propósito general, heredados del modelo base Qwen3.8-Flash-Next.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con módulo de visión cuantizado a 5 bits.
+- Mezcla de expertos con expertos enrutados cuantizados a 3,05 bpw, lo que sugiere un modelo de gran capacidad efectiva con coste de memoria reducido.
+- Decodificación especulativa mediante el módulo MTP (3 bits en esta cuantización) y compatibilidad con un drafter DFlash2 separado a 4 bpw para acelerar la generación.
+- Memoria N-gram (PLE) para recuperación de secuencias largas o patrones repetidos, con tabla de 32,6 GB.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y de agentes multi-paso: no disponible en la información proporcionada; la model card no lo menciona para esta cuantización.
 
 ## Casos de uso
 
-- Despliegue de inferencia multimodal en GPUs AMD RDNA4: el checkpoint esta pensado para el runtime shelf con soporte de expertos MoE EXL3-INT8 agrupados; encaja en estaciones con dos R9700 y permite servir texto e imagen sin convertir a BF16.
-- Servicio de chat con contexto medio en hardware de gama profesional: con prefill medido de 1.516 tok/s y decode de 36,64 tok/s en 2x R9700, es viable para asistentes conversacionales con entradas de hasta 2.048 tokens.
-- Generacion acelerada con decodificacion especulativa: usando el drafter DFlash2 y siete drafts se alcanzan 87,56 tok/s de decode, adecuado para aplicaciones interactivas donde la latencia por token es critica.
-- Investigacion en tecnicas de cuantizacion: el formato EXL3-INT8 y sus metricas de divergencia KL (0,1530 macro KLD, 86,88% de acuerdo top-1) sirven como caso de estudio para comparar codebooks INT8 frente a trellis estandar.
-- Evaluacion de calidad post-cuantizacion en dominios concretos: la model card identifica un outlier claro (`wiki2_r7`, KLD 0,601 frente a 0,158) que puede usarse para estudiar el impacto del grid INT8 en textos especificos antes de produccion.
-- Prototipado de pipelines image-text-to-text en ROCm: al conservar vision a 5 bits y el modulo MTP, permite probar flujos de captioning o VQA en entornos AMD sin acceso a GPUs NVIDIA.
-- Benchmarking de runtimes alternativos: util para validar shelf frente a ExLlamaV3 parcheado, ya que el formato no funciona en el upstream y obliga a comparar implementaciones.
+- Despliegue de un modelo multimodal de 26.000 millones de parámetros en hardware de gama profesional: la cuantización a 3,05 bpw reduce el peso de los lineales del LM a una fracción de su tamaño en BF16, lo que permite servir el modelo en un par de GPU AMD Radeon Pro V620 o R9700 con reparto por capas, como demuestran las pruebas del autor.
+- Inferencia de visión y lenguaje en local con ROCm: el formato está pensado para el runtime shelf sobre AMD RDNA4, de modo que equipos con GPU AMD (no solo NVIDIA) pueden ejecutar un modelo image-text-to-text de este tamaño sin depender de CUDA.
+- Aceleración de generación con decodificación especulativa: combinando este checkpoint con el drafter DFlash2 a 4 bpw y siete borradores, el autor midió 87,56 tok/s de decodificación frente a 36,64 tok/s en modo greedy, lo que lo hace adecuado para asistentes interactivos de baja latencia.
+- Investigación en cuantización extrema: sirve como caso de estudio reproducible de cómo un codebook INT8 afecta a la divergencia KL (0,1530 de KLD macro y 86,88 % de acuerdo top-1 frente a BF16 en 21 casos) en comparación con un EXL3 estándar a los mismos bits (0,1314 / 89,99 %).
+- Procesamiento por lotes con contexto largo en prefill: con 1.516 tok/s de prefill en dos R9700 y 258–412 tok/s en el path FP16 sobre V620, es viable para tareas de resumen o análisis de documentos extensos en entornos con GPU AMD.
+- Evaluación de compatibilidad de runtimes: útil para equipos que desarrollan o adaptan runtimes de inferencia (shelf, ExLlamaV3 parcheado) y necesitan un checkpoint real de referencia con expertos MoE agrupados y tabla PLE externa.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
+| Metrica | Este checkpoint (EXL3-INT8 3,05 bpw) | EXL3 estándar 3,05 bpw (referencia) |
 |---|---|---|
-| Macro KLD vs BF16 | 0,1530 | 21 casos, 32.359 posiciones, chunk 256, teacher forced |
-| Acuerdo top-1 | 86,88% | Mismo harness |
-| KLD EXL3 estandar 3,05 bpw (referencia) | 0,1314 / 89,99% | Cuantizacion separada, mismo harness |
-| Outlier `wiki2_r7` | KLD 0,601 (frente a 0,158) | Causa no analizada |
-| Prefill (2x V620, FP16 path) | 258 / 412 / 389 tok/s | 512 / 2.048 / 8.192 tokens |
-| Decode (2x V620, FP16 path) | 25 tok/s | Identico al formato estandar |
-| Prefill (2x R9700, EP=2, TP=1) | 1.516 tok/s (mediana) | Revision `882b2078`, KV `octave:c5v5`, entrada 2.048 tokens |
-| Decode greedy (2x R9700) | 36,64 tok/s | 128 tokens nuevos, mediana de tres ejecuciones |
-| Decode con drafter DFlash2 (7 drafts) | 87,56 tok/s (rango 84,21-90,05) | Drafter EXL3-INT8 4 bpw separado |
+| KLD macro frente a BF16 (21 casos, 32.359 posiciones) | 0,1530 | 0,1314 |
+| Acuerdo top-1 | 0,8688 | 0,8999 |
+| Prefill 512 tokens (FP16, 2x V620) | 258 tok/s | 258 tok/s |
+| Prefill 2048 tokens (FP16, 2x V620) | 412 tok/s | 412 tok/s |
+| Prefill 8192 tokens (FP16, 2x V620) | 389 tok/s | 389 tok/s |
+| Decodificación (FP16, 2x V620) | 25 tok/s | 25 tok/s |
+| Prefill (2x R9700, EP=2, TP=1, 2048 tokens) | 1.516 tok/s (mediana de 3 ejecuciones) | no disponible |
+| Decodificación greedy (2x R9700, 128 tokens) | 36,64 tok/s | no disponible |
+| Decodificación con drafter DFlash2 (7 borradores) | 87,56 tok/s (rango 84,21–90,05) | no disponible |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad de tarea (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor señala además que el caso `wiki2_r7` es un valor atípico claro para la rejilla INT8 (0,601 frente a 0,158) y que su causa no está analizada. Las cifras de 2x R9700 corresponden a una revisión histórica anterior a las correcciones de carga de PLE y de orden de filas, por lo que no identifican qué tabla PLE se usó.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint completo ronda los 80 GB, de los cuales 32,6 GB son la tabla n-gram PLE; esta tabla puede residir en RAM de host (asi se hizo en las pruebas con V620), lo que reduce la VRAM necesaria a aproximadamente 47-50 GB para los pesos del modelo.
-- GPUs probadas: 2x AMD V620 (gfx1030) con split por capas y tabla n-gram en RAM de host; 2x AMD R9700 con EP=2, TP=1 y sin offload de expertos a host.
-- Compatibilidad consumer: no cabe en GPUs de consumo convencionales; requiere GPUs profesionales AMD con soporte ROCm. No se documenta soporte en NVIDIA.
-- Runtime: exclusivamente shelf (repositorio kusuriya-labs/shelf, commit `1fb31fd9` o posterior), con soporte de expertos MoE EXL3-INT8 en RDNA4 (PR #14). No es cargable por ExLlamaV3 upstream, vLLM, TGI ni llama.cpp.
-- Dependencia obligatoria: tabla PLE companion `Qwen3.8-Flash-Next-PLE-Ngram4` (`ngram_manifest.json` + `table_*.safetensors`) en el directorio del modelo; el manifest tiene prioridad sobre la tabla EXL3 incluida.
-- Latencia y throughput: ver tabla de benchmarks (prefill 1.516 tok/s, decode 36,64 tok/s en 2x R9700; 25 tok/s en 2x V620).
+- Tamaño total del repositorio: 92,5 GB; pesos efectivos en disco de aproximadamente 80 GB, de los cuales 32,6 GB son la tabla N-gram.
+- VRAM estimada: los lineales del LM y los expertos enrutados a 3,05 bpw ocupan una fracción pequeña del total, pero la tabla PLE puede mantenerse en RAM del host (el autor la ejecuta así en las pruebas con V620). Con reparto por capas en 2 GPU es posible; el autor cita 2x V620 (gfx1030) y 2x R9700 como configuraciones validadas.
+- GPU recomendadas: AMD Radeon Pro V620 y R9700 (ROCm, gfx1030 y RDNA4) son las validadas por el autor. Para NVIDIA no hay validación publicada en esta model card.
+- ¿Cabe en GPU de consumo? No hay datos publicados para RTX 4090 u otras GPU de consumo; el tamaño de 80 GB y la dependencia de ROCm/shelf hacen improbable un despliegue en una sola GPU de consumo sin offload a RAM.
+- Opciones de despliegue: exclusivamente el runtime shelf (github.com/kusuriya-labs/shelf), con soporte de expertos MoE EXL3-INT8 agrupados en AMD RDNA4 fusionado en el PR #14. Requiere descargar la tabla PLE complementaria Qwen3.8-Flash-Next-PLE-Ngram4 y colocar su `ngram_manifest.json` y sus `table_*.safetensors` en el directorio del modelo. No es cargable por vLLM, Transformers, llama.cpp, Ollama, TGI ni ExLlamaV3 estándar.
+- Latencia y throughput: ver la tabla de benchmarks; en 2x R9700 con EP=2 y TP=1, 1.516 tok/s de prefill y 36,64 tok/s de decodificación greedy, que suben a 87,56 tok/s con el drafter DFlash2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-EXL3-INT8-3.05bpw (este) | 26,2 B | no disponible | EXL3-INT8 3,05 bpw | Qwen Community 1.0 | Hugging Face, runtime shelf |
-| Qwen3.8-Flash-Next (base) | 26,2 B | no disponible | BF16 | Qwen Community 1.0 | Hugging Face |
-| EXL3 estandar 3,05 bpw del mismo modelo | 26,2 B | no disponible | EXL3 trellis 3,05 bpw | Qwen Community 1.0 | Referenciado en la model card, sin enlace directo |
-| Drafter DFlash2 EXL3-INT8 4 bpw | no disponible | no disponible | EXL3-INT8 4 bpw | Qwen Community 1.0 | Hugging Face (kusuriya-labs) |
+| Qwen3.8-Flash-Next-EXL3-INT8-3.05bpw (este) | 26,19 B | no disponible | EXL3-INT8 3,05 bpw, safetensors | Qwen Community 1.0 | Hugging Face, 86 descargas |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | BF16 original | Qwen Community 1.0 | Hugging Face (modelo oficial) |
+| Cuantizacion EXL3 estandar 3,05 bpw del mismo modelo | 26,19 B | no disponible | EXL3 trellis estándar | Qwen Community 1.0 | Referenciada en la model card, sin URL |
+| Otros modelos de ~26 B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos de otros autores no esta disponible en la informacion proporcionada. Los unicos puntos de referencia son el modelo base y la cuantizacion EXL3 estandar del mismo modelo, que obtiene mejor KLD (0,1314 frente a 0,1530) pero no aprovecha las instrucciones INT8.
+La comparación más informativa es con la cuantización EXL3 estándar del mismo modelo base, que obtiene mejor KLD (0,1314 frente a 0,1530) y mejor acuerdo top-1 (89,99 % frente a 86,88 %), aunque el autor advierte que son ejecuciones de cuantización distintas y la diferencia mezcla el efecto del codebook con ruido de cuantización entre ejecuciones. No se dispone de datos de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Incompatibilidad de runtime**: el modelo no funciona en ExLlamaV3 upstream ni en vLLM/Transformers; cargarlo con el multiplicador estandar produce salida basura. Solo shelf (o un ExLlamaV3 parcheado con `0xDCD12D`) lo ejecuta correctamente.
-- **Dependencia de tabla PLE externa**: sin la tabla Ngram4 companion, shelf no puede leer la tabla n-gram incluida; el modelo queda inoperativo en ese runtime.
-- **Perdida de calidad medible**: macro KLD de 0,1530 y acuerdo top-1 del 86,88%, peor que la cuantizacion EXL3 estandar (0,1314 / 89,99%). La diferencia mezcla efecto del codebook y ruido de cuantizacion entre ejecuciones.
-- **Outlier documentado**: el texto `wiki2_r7` presenta KLD 0,601 frente a 0,158, con causa no analizada; riesgo de degradacion en dominios concretos.
-- **Licencia**: Qwen Community License 1.0, con posibles restricciones para uso comercial; revisar `LICENSE` antes de desplegar en produccion.
-- **Idiomas no declarados**: no se especifica cobertura multilingue; asumir comportamiento del modelo base sin garantias.
-- **Contexto maximo no declarado**: los benchmarks llegan a 8.192 tokens, pero no se confirma la ventana real del modelo.
-- **Alucinacion y sesgos**: no hay evaluacion especifica en la informacion proporcionada; aplican los riesgos del modelo base.
-- **Benchmark historico**: la medicion en 2x R9700 precede a las correcciones de carga PLE y orden de filas, y no identifica la tabla PLE usada; los IDs generados podian variar entre ejecuciones.
-- **Hardware restringido**: sin soporte documentado en NVIDIA ni en GPUs de consumo; el ecosistema es AMD ROCm/RDNA4.
+- El formato EXL3-INT8 no es compatible con ExLlamaV3 estándar: cargarlo con el multiplicador por defecto produce pesos corruptos y salida basura. Solo funciona con el runtime shelf y, en las pruebas originales, con una build parcheada de ExLlamaV3 para ROCm.
+- No es convertible desde un checkpoint EXL3 estándar: el codebook forma parte de la cuantización, por lo que hay que partir del modelo original y recuantizar.
+- Requiere una tabla PLE externa (Qwen3.8-Flash-Next-PLE-Ngram4); la tabla N-gram estándar incluida en el repo no es legible por shelf. Sin la tabla correcta el modelo no arranca o produce resultados incorrectos.
+- El repositorio está en proceso de consolidación y será eliminado después del 31 de diciembre de 2026; las descargas nuevas deben apuntar a la revisión 3.05bpw del repositorio unificado.
+- La cuantización a 3,05 bpw introduce degradación medible: KLD macro de 0,1530 y un caso atípico (`wiki2_r7`, 0,601) sin causa analizada. No se recomienda para tareas que exijan fidelidad máxima al modelo original.
+- No hay datos publicados de sesgos, tasas de alucinación ni rendimiento por idioma para esta cuantización; la model card remite al modelo base para las afirmaciones de calidad, que no describen esta conversión.
+- Las cifras de rendimiento en 2x R9700 provienen de una revisión histórica anterior a las correcciones de carga de PLE y de orden de filas, y los IDs generados podían variar entre ejecuciones.
+- La licencia Qwen Community License 1.0 impone condiciones adicionales al uso comercial; hay que revisar el archivo LICENSE antes de desplegar en producción.
+- El soporte de ROCm y RDNA4 es específico del runtime shelf; no hay validación publicada en CUDA ni en GPU NVIDIA.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8-3.05bpw
+- Repositorio unificado (revisión 3.05bpw): https://huggingface.co/kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8/tree/3.05bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Tabla PLE companion Ngram4: https://huggingface.co/kusuriya-labs/Qwen3.8-Flash-Next-PLE-Ngram4
+- Tabla PLE complementaria: https://huggingface.co/kusuriya-labs/Qwen3.8-Flash-Next-PLE-Ngram4
 - Runtime shelf: https://github.com/kusuriya-labs/shelf
-- Commit principal de shelf: https://github.com/kusuriya-labs/shelf/commit/1fb31fd963cc4c71210aa0c9c461679af150be71
-- PR de soporte MoE EXL3-INT8 en RDNA4: https://github.com/kusuriya-labs/shelf/pull/14
-- Guia multi-GPU de shelf: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/user/multi-gpu.md
+- Commit de validación de la tabla PLE: https://github.com/kusuriya-labs/shelf/commit/1fb31fd963cc4c71210aa0c9c461679af150be71
+- Guía multi-GPU de shelf: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/user/multi-gpu.md
 - Benchmark de shelf: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/perf/current.md
-- ExLlamaV3 (formato EXL3 original): https://github.com/turboderp-org/exllamav3
+- PR de soporte de expertos MoE EXL3-INT8 en RDNA4: https://github.com/kusuriya-labs/shelf/pull/14
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3

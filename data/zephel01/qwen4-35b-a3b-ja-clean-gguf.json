@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "zephel01/Qwen4-35B-A3B-ja-clean-GGUF",
+  "slug": "zephel01-qwen4-35b-a3b-ja-clean-gguf",
+  "author": "zephel01",
+  "url": "https://huggingface.co/zephel01/Qwen4-35B-A3B-ja-clean-GGUF",
+  "created_at": "2026-12-10T04:48:50.000Z",
+  "updated_at": "2026-12-10T04:53:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "qwen4",
+    "moe",
+    "japanese",
+    "ja",
+    "en",
+    "base_model:satost112/Qwen4-35B-A3B-ja-clean",
+    "base_model:quantized:satost112/Qwen4-35B-A3B-ja-clean",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 112494527360,
+  "storage_human": "112.5 GB",
+  "context_length": null,
+  "base_model": "satost112/Qwen4-35B-A3B-ja-clean",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

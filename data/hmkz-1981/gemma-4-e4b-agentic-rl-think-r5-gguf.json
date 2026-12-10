@@ -5,7 +5,7 @@
   "author": "hmkz-1981",
   "url": "https://huggingface.co/hmkz-1981/gemma-4-e4b-agentic-rl-think-r5-GGUF",
   "created_at": "2026-11-20T16:25:27.000Z",
-  "updated_at": "2026-11-20T16:31:06.000Z",
+  "updated_at": "2026-12-09T18:31:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -58,11 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "How difficult would it be to learn french if you speak both ... - Reddit",
-      "url": "https://www.reddit.com/r/French/comments/4f77y7/how_difficult_would_it_be_to_learn_french_if_you/",
-      "snippet": "Apr 17, 2016 · Grammar is also very similar to Spanish and there are words that are similar to English but in general I think speaking …"
-    }
-  ]
+  "sources": []
 }

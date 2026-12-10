@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "60 Millions de Consommateurs — Accueil",
-      "url": "https://www.60millions-mag.com/",
-      "snippet": "Les applications de nutrition offrent de nombreux services, gratuits ou payants, qui permettent de suivre précisément un programme …"
-    },
-    {
-      "title": "Amazon Haul : notre test révèle de sérieux problèmes de conformité",
-      "url": "https://www.60millions-mag.com/commerce/article/amazon-haul-la-foire-aux-produits-non-conformes-20260506/",
-      "snippet": "May 6, 2026 · Amazon Haul : notre test révèle de sérieux problèmes de conformité Des milliers d’objets sont vendus quelques euros …"
-    },
-    {
-      "title": "Nintendo „Plauderblume“ aktuell günstiger bei Amazon",
-      "url": "https://www.dvd-forum.at/nintendo-plauderblume-aktuell-guenstiger-bei-amazon",
-      "snippet": "Mar 11, 2026 · Bei Amazon gibt es aktuell ein kleines Angebot für Nintendo-Fans: Die Nintendo Plauderblume ist derzeit für 26,99 € …"
-    },
-    {
-      "title": "Amazon startet die „Blockbuster Days“ mit starken Filmdeals",
-      "url": "https://www.dvd-forum.at/amazon-startet-die-blockbuster-days-mit-starken-filmdeals",
-      "snippet": "Jan 26, 2026 · Filmfans aufgepasst: Bei Amazon laufen aktuell wieder die beliebten Blockbuster Days. Gemeinsam mit Plaion …"
-    },
-    {
-      "title": "Métiers à haut risque : réalités et dangers révélés",
-      "url": "https://devenir-autoentrepreneur.fr/metiers-haut-risque/",
-      "snippet": "Explorez les métiers dangereux, découvrez les professions à haut risque et comprenez leurs réalités pour mieux vous informer et …"
-    }
-  ]
+  "sources": []
 }

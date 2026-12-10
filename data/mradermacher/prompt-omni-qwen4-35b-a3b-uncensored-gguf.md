@@ -2,84 +2,93 @@
 
 ## Resumen
 
-Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF es la versión cuantizada en formato GGUF del modelo Prompt-Omni-Qwen4-35B-A3B-Uncensored, publicado por el usuario master-is-six y convertida a GGUF por mradermacher. Se trata de un modelo orientado a la generación de prompts para sistemas de text-to-image (NovelAI, NAI5, Krea, Moss Image, entre otros), construido sobre una base Qwen4 con arquitectura MoE (mixture of experts) y sometido a un proceso de abliteration que elimina parte de los rechazos del modelo original. La nomenclatura "35B-A3B" indica 35 mil millones de parámetros totales con aproximadamente 3 mil millones activos por token.
+Prompt-Omni-Qwen4-35B-A3B-Uncensored es un modelo multimodal de generacion de imagenes a partir de texto (pipeline text-to-image), derivado del modelo base Qwen4-MoE y post-entrenado por el usuario master-is-six. La version aqui descrita es la cuantizacion GGUF realizada por mradermacher, un conocido publicador de cuantizaciones para llama.cpp. El modelo esta disenado especificamente para la generacion de prompts detallados orientados a motores de sintesis de imagen como NovelAI (NAI5), Krea, Anima y Moss-Image, ademas de la composicion de layouts de comic.
 
-El modelo se distribuye bajo licencia Apache 2.0 y está etiquetado como multimodal, con soporte declarado para inglés y chino. La relevancia de esta ficha reside en que se trata de un caso atípico: un modelo de prompting para generación de imágenes, no un modelo conversacional generalista, y con un proceso de cuantización que en el momento de la publicación solo ofrece los ficheros multimodales (mmproj) en el repositorio, sin los cuantos principales del modelo de lenguaje.
+La arquitectura es un transformer con mezcla de expertos (MoE) bajo la familia Qwen4, con 55.518.065.792 parametros totales segun los pesos en safetensors y una designacion comercial de "35B-A3B" que sugiere aproximadamente 35.000 millones de parametros con unos 3.000 millones activos por token. El modelo ha sido sometido a un post-entrenamiento con SFT (supervised fine-tuning) y se distribuye sin filtros de censura, lo que lo hace relevante para flujos creativos que requieren libertad expresiva en la generacion de prompts.
 
-Cabe advertir que la información disponible es escasa y parcialmente contradictoria: el campo de parámetros totales en safetensors indica 446.571.248 (unos 446 millones), muy lejos de los 35B que sugiere el nombre, lo que apunta a que el repositorio contiene únicamente el proyector multimodal o una parte del modelo. Los datos que siguen reflejan lo que consta en la información proporcionada, marcando como "no disponible" todo aquello que no se puede verificar.
+La licencia Apache 2.0 permite uso comercial sin restricciones significativas, y los idiomas declarados son ingles y chino. El repositorio ocupa 406,9 GB e incluye 13 cuantizaciones GGUF estaticas mas dos ficheros mmproj para el componente multimodal, lo que facilita el despliegue en hardware de consumo mediante llama.cpp y Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) sobre base Qwen4, con proyector multimodal (mmproj) |
-| Parametros totales | 35B segun denominacion; 446.571.248 segun safetensors del repo (dato contradictorio) |
-| Parametros activos | ~3B (denominacion A3B) |
+| Arquitectura | Transformer MoE (Qwen4-MoE), multimodal |
+| Parametros totales | 55.518.065.792 (55,5 B) |
+| Parametros activos | ~3 B (designacion 35B-A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | mmproj-Q8_0 y mmproj-f16 (solo ficheros multimodales en el repo); el autor menciona en comentarios Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS y x-f16, pero no constan como ficheros publicados |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con variantes mmproj); el modelo base en transformers/safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una variante de Qwen4 con arquitectura MoE, denominada Qwen4-MoE 35B-A3B, lo que implica 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token. Sobre esa base se ha aplicado un proceso de abliteration (etiqueta "abliterated") que elimina direcciones de activación asociadas a rechazos, dando lugar a la variante "Uncensored". El modelo incorpora además un proyector multimodal (mmproj) que lo habilita para tareas de visión, y está especializado en la generación de prompts para modelos de text-to-image como NovelAI (NAI5), Krea, Moss Image, Anima y layouts de cómic.
+El modelo se basa en la arquitectura Qwen4-MoE, una mezcla de expertos con 55,5 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, lo que reduce el coste computacional de inferencia manteniendo una capacidad de representacion elevada. Incorpora un componente multimodal (ficheros mmproj en GGUF) que permite procesar entradas de imagen ademas de texto, coherente con su etiquetado como modelo multimodal y su uso en generacion de imagenes.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la propia arquitectura MoE y el proceso de abliteration. La model card del repositorio cuantizado es en su práctica totalidad una plantilla estándar de mradermacher sobre cuantización GGUF, sin detalles adicionales sobre el entrenamiento del modelo original.
+El post-entrenamiento incluye una fase de SFT (supervised fine-tuning) sobre el modelo base Qwen4, orientada especificamente a la generacion de prompts para motores de sintesis de imagen (NovelAI NAI5, Krea, Anima, Moss-Image) y a la composicion de layouts de comic. El autor declara el modelo como "uncensored", lo que implica la ausencia de alineamiento restrictivo en las respuestas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de prompts para sistemas de text-to-image: especializado en la redacción de prompts para NovelAI (NAI5), Krea, Moss Image, Anima y layouts de cómic.
-- Procesamiento multimodal: el proyector mmproj permite entrada de imágenes, según la etiqueta "multimodal" y el pipeline text-to-image.
-- Generación de texto en inglés y chino.
-- Modo sin censura: la variante abliterated elimina parte de los rechazos del modelo base.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (thinking mode, audio): no disponible en la información proporcionada.
+- Generacion de prompts detallados y estructurados para motores text-to-image (NovelAI, Krea, Anima, Moss-Image).
+- Composicion de layouts de comic y descripcion de escenas multi-panel.
+- Procesamiento multimodal de entrada gracias al componente mmproj (vision).
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento de multiples pasos para construir prompts complejos con atributos de estilo, iluminacion y composicion.
+- Capacidad de "enhanced reference": enriquecimiento de referencias visuales o descripciones base.
+- Modo sin censura que permite tematicas creativas sin filtros de contenido.
+- No se documenta soporte explicito de tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Generación automatizada de prompts para NovelAI: el modelo traduce descripciones en lenguaje natural a prompts estructurados con la sintaxis y los tags que espera NovelAI (NAI5), lo que agiliza la creación de imágenes consistentes.
-- Creación de layouts de cómic: dado que el modelo está etiquetado para comic-layout, puede generar descripciones de viñetas y composiciones para pipelines de generación de páginas.
-- Asistencia a artistas en Krea y Anima: conversión de ideas creativas en prompts optimizados para estos motores, reduciendo el ciclo de prueba y error.
-- Integración en pipelines de generación de imágenes por lotes: al ser un modelo de prompting, puede colocarse delante de un generador text-to-image para producir prompts a partir de catálogos o descripciones de producto.
-- Prototipado de interfaces creativas: uso como backend de una herramienta que sugiere prompts a partir de una imagen de referencia, aprovechando el proyector multimodal.
-- Investigación sobre abliteration y alineación: el modelo sirve como caso de estudio de cómo el proceso de abliteration afecta al comportamiento en tareas creativas y de prompting.
-- Generación de variaciones de estilo: dado su soporte para múltiples motores (NovelAI, Krea, Moss Image), permite adaptar un mismo concepto a las convenciones de prompt de cada sistema.
+- Generacion automatizada de prompts para NovelAI: el modelo transforma una idea breve en un prompt largo y detallado con etiquetas de estilo, pesos y negativos, adecuado para pipelines de generacion de ilustracion anime.
+- Composicion de layouts de comic: dado un guion, el modelo produce descripciones panel a panel con encuadre, personajes y fondo, integrable en herramientas de maquetacion.
+- Enriquecimiento de referencias visuales: a partir de una imagen de entrada (via mmproj) el modelo genera una descripcion textual enriquecida que sirve como prompt para Krea o Anima.
+- Asistente creativo para artistas: conversacion multi-turno para iterar sobre un concepto visual, ajustando estilo e iluminacion hasta obtener el prompt definitivo.
+- Generacion de descripciones para catalogos de imagen: producir metadatos textuales ricos para bancos de imagenes o datasets de entrenamiento de modelos de difusion.
+- Prototipado rapido de ideas visuales: dado que corre en GGUF sobre hardware de consumo, permite iterar localmente sin depender de APIs de pago.
+- Localizacion de prompts entre ingles y chino: traduccion y adaptacion cultural de descripciones visuales para comunidades de habla china.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable. El repositorio ocupa 1.5 GB y los ficheros publicados son únicamente mmproj-Q8_0 (0.7 GB) y mmproj-f16 (1.0 GB); no constan los cuantos del modelo de lenguaje principal.
-- GPU recomendadas: no disponible. Un modelo MoE de 35B-A3B requeriría, en teoría, VRAM proporcional a los parámetros totales en el formato elegido, pero no se puede confirmar sin los ficheros principales.
-- ¿Cabe en GPU de consumo? No disponible; depende de los cuantos del modelo de lenguaje, que no están publicados en este repositorio.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; el proyector multimodal se usa junto con el modelo principal en dichos entornos. vLLM y TGI no están confirmados para esta variante.
-- Latencia y throughput: no disponible.
+- VRAM estimada: desde ~25,3 GB (Q2_K) hasta ~59,5 GB (Q8_0); la cuantizacion recomendada Q4_K_M ocupa ~36,1 GB.
+- El componente multimodal anade 0,7 GB (mmproj-Q8_0) o 1,0 GB (mmproj-f16).
+- GPU recomendadas: A100 80 GB o H100 para las cuantizaciones altas (Q6_K, Q8_0); RTX 4090 (24 GB) solo admite Q2_K con offloading parcial o requiere CPU+GPU hibrido.
+- En consumer GPU: posible con Q2_K en RTX 4090/3090 con offloading de capas a RAM; el resto de cuantizaciones exigen multiples GPU o mucha RAM del sistema.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base admite transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre modelos comparables de la misma categoría (prompting para text-to-image con base MoE) en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Prompt-Omni-Qwen4-35B-A3B-Uncensored (este) | 55,5 B totales / ~3 B activos | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en prompts text-to-image, sin censura |
+| Qwen4-MoE base | no disponible | no disponible | no disponible | safetensors | Modelo fundacional del que deriva |
+| Modelos de prompt-engineering genericos | variable | variable | variable | variable | No especializados en motores de imagen concretos |
+
+No se dispone de datos de benchmarks ni de modelos directamente comparables en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Datos contradictorios: el nombre indica 35B-A3B, pero el campo de parámetros en safetensors del repositorio refleja 446.571.248, lo que sugiere que el repo no contiene el modelo completo o que la etiqueta es incorrecta.
-- Cuantos incompletos: en el momento de la publicación solo constan los ficheros mmproj (Q8_0 y f16); no se han publicado los cuantos del modelo de lenguaje, por lo que el repositorio no es utilizable por sí solo para inferencia de texto.
-- Modelo sin censura: la variante abliterated puede generar contenido no filtrado; requiere revisión y políticas de uso en producción.
-- Idiomas limitados: solo inglés y chino; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación: no documentado, pero inherente a los modelos generativos; sin benchmarks no se puede cuantificar.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener restricciones adicionales no documentadas aquí.
-- Especialización estrecha: orientado a prompting para text-to-image; su utilidad como modelo conversacional generalista no está validada.
-- Sin datos de entrenamiento ni evaluación: no se puede verificar la calidad, los sesgos ni el comportamiento en dominios sensibles.
+- Modelo "uncensored": puede generar contenido sensible, ofensivo o para adultos sin filtros; requiere supervision y politicas de uso en produccion.
+- Riesgo de alucinacion en la generacion de prompts: puede inventar etiquetas o sintaxis no validas para el motor de imagen destino.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no documentada; no se recomienda asumir ventanas largas sin verificacion empirica.
+- El repo de 406,9 GB exige espacio de almacenamiento considerable y descargas por partes.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario es responsable del contenido generado y de las politicas del motor de imagen destino.
+- No se documenta soporte de tool calling, lo que limita su integracion en agentes automatizados.
+- El etiquetado "35B-A3B" no coincide exactamente con los 55,5 B totales en safetensors; conviene verificar la configuracion real antes de dimensionar infraestructura.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/master-is-six/Prompt-Omni-Qwen4-35B-A3B-Uncensored
-- Página de descargas del autor: https://hf.tst.eu/model#Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Empresa del cuantizador: https://www.nethype.de/
+- Cuantizaciones i1 (weighted/imatrix): https://huggingface.co/mradermacher/Prompt-Omni-Qwen4-35B-A3B-Uncensored-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Prompt-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

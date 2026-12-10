@@ -2,98 +2,111 @@
 
 ## Resumen
 
-El modelo `alexhegit/so101-simstudio-lab01-pnp-molmoact2-agent193-20k` es un ajuste fino de tipo vision-lenguaje-accion (VLA) del modelo base `lerobot/MolmoAct2-SO100_101-LeRobot`, desarrollado por el usuario alexhegit. Esta especializado en tareas de pick-and-place (recogida y colocacion) sobre el brazo robotico SO-101 dentro del entorno de simulacion SimStudio (laboratorio Lab01), y se distribuye a traves de la libreria LeRobot. El problema que resuelve es el control de manipulacion robotica a partir de observaciones visuales y del estado de las articulaciones, generando secuencias de acciones (action chunks) para completar una tarea concreta.
+SO-101 Lab01 Pick-and-Place es un ajuste fino (fine-tune) del modelo de política robótica MolmoAct2, publicado por el usuario alexhegit sobre el checkpoint base `lerobot/MolmoAct2-SO100_101-LeRobot`. El modelo está especializado en una tarea concreta de manipulación robótica: recoger y colocar (pick-and-place) con un brazo SO-101 en un entorno simulado de laboratorio (Lab01). No es un modelo de lenguaje general, sino una política visión-lenguaje-acción (VLA) que transforma observaciones visuales y el estado de las articulaciones en acciones de control del robot.
 
-El modelo cuenta con 5.591.928.368 parametros (unos 5,59 mil millones) y se publica con licencia apache-2.0 en formato safetensors. Se obtuvo en dos fases: un primer ajuste sobre un conjunto de 193 episodios de la tarea agent-yaw, y una continuacion desde los pesos del checkpoint de 10K pasos durante otros 20.000 pasos adicionales, dando lugar al checkpoint `020000` que se distribuye en este repositorio. El entrenamiento aplico LoRA unicamente sobre el VLM, dejando el experto de accion sin LoRA (`enable_lora_action_expert=false`).
+Técnicamente se trata de un modelo de aproximadamente 5.590 millones de parámetros (5,59 B) almacenado en formato safetensors, con un repositorio de 22,4 GB. Se ha entrenado mediante LoRA aplicada únicamente al componente VLM (con `enable_lora_action_expert=false`, es decir, sin adaptar el experto de acción), partiendo de los pesos del checkpoint de 10.000 pasos y continuando 20.000 pasos adicionales sobre un conjunto de 193 episodios.
 
-Su relevancia es acotada pero clara: es un ejemplo reproducible de especializacion de un VLA generalista para una tarea robotica concreta y de bajo coste, con una evaluacion publicada que compara de forma explicita el rendimiento del checkpoint de 10K frente al de 20K. Esto lo hace util para desarrolladores que trabajan con LeRobot y el robot SO-101 y quieren estudiar el efecto de escalar pasos de entrenamiento en una tarea de pick-and-place.
+Su relevancia es acotada y práctica: demuestra un flujo de trabajo de ajuste fino de políticas robóticas VLA sobre simulador con un dataset pequeño, y documenta de forma transparente la comparación entre checkpoints (10K frente a 20K pasos) en una métrica de éxito concreta. Es un artefacto de investigación reproducible más que un modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo vision-lenguaje-accion (VLA) MolmoAct2, con VLM y experto de accion; detalles internos completos no disponibles |
-| Parametros totales | 5.591.928.368 (~5,59 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Política VLA MolmoAct2 (visión-lenguaje-acción) sobre LeRobot; ajuste LoRA solo en el VLM |
+| Parámetros totales | 5.591.928.368 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion (pesos en safetensors; evaluacion realizada en bf16) |
-| Idiomas soportados | no disponible (modelo orientado a control robotico, no a dialogo) |
+| Tipos de cuantización | no disponible (pesos en bf16 durante la evaluación) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Librería | lerobot |
+| Pipeline | robotics |
+| Modelo base | lerobot/MolmoAct2-SO100_101-LeRobot |
+| Dataset de entrenamiento | alexhegit/so101-simstudio-lab01-pnp-agent-yaw-v4-actonly-follow2 (193 episodios) |
+| Checkpoint | 020000, chunk 30 |
+| Cámaras de entrada | camera_top (cam0), camera_wrist (cam1); camera_front sin usar |
+| Estado de entrada | primeras 6 posiciones articulares |
+| Tamaño del repo | 22,4 GB |
+| Descargas | 8 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe el modelo como un MolmoAct2, es decir, un modelo de vision-lenguaje-accion construido sobre un VLM y un experto de accion. El ajuste fino se hizo exclusivamente con LoRA sobre el VLM (`enable_lora_action_expert=false`), lo que implica que el experto de accion se mantiene tal como estaba en el modelo base y solo se adapta la parte de vision-lenguaje. El modelo emplea action chunking, ya que la model card indica "chunk 30", es decir, predice secuencias de 30 acciones. Se usan dos camaras de entrada, `camera_top` y `camera_wrist`, mapeadas a `cam0` y `cam1` respectivamente, mientras que `camera_front` no se utiliza. El estado de entrada corresponde a las seis primeras posiciones articulares.
+El modelo es un fine-tune de MolmoAct2, una política robótica de tipo visión-lenguaje-acción que combina un backbone VLM con un experto de acción para generar comandos motores a partir de imágenes y estado proprioceptivo. En este ajuste concreto se ha aplicado LoRA únicamente al componente VLM (`enable_lora_action_expert=false`), dejando el experto de acción sin adaptar. La entrada visual usa dos cámaras (`camera_top` mapeada a `cam0` y `camera_wrist` mapeada a `cam1`); la cámara frontal (`camera_front`) no se utiliza. El estado de entrada son las primeras 6 posiciones articulares del brazo SO-101.
 
-El entrenamiento se realizo en dos etapas. Primero se ajusto el modelo base `lerobot/MolmoAct2-SO100_101-LeRobot` sobre el conjunto de datos `alexhegit/so101-simstudio-lab01-pnp-agent-yaw-v4-actonly-follow2`, compuesto por 193 episodios de la tarea agent-yaw. Despues, partiendo de los pesos obtenidos a 10.000 pasos, se continuo el entrenamiento durante otros 20.000 pasos, generando el checkpoint `020000` que se publica. No se especifican en la informacion proporcionada el numero total de tokens, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos quedan como no disponibles.
+El entrenamiento partió del checkpoint de 10.000 pasos del modelo base y continuó 20.000 pasos adicionales sobre el dataset de 193 episodios `alexhegit/so101-simstudio-lab01-pnp-agent-yaw-v4-actonly-follow2`. El checkpoint final es el `020000`, con un chunk de acción de 30. No se documentan en la información disponible el número total de tokens, la composición detallada del dataset ni si hubo etapas de RLHF o DPO. El autor sí documenta un experimento alternativo: fusionar el LoRA y hacer un fine-tune completo de 5.000 pasos adicionales, que obtuvo 23/60 y no fue publicado.
 
 ## Capacidades
 
-- Control robotico de manipulacion: genera acciones (action chunks de longitud 30) para el brazo SO-101 en la tarea de pick-and-place del laboratorio Lab01.
-- Fusion de vision y estado: procesa dos flujos de camara (`camera_top` y `camera_wrist`) junto con las seis primeras posiciones articulares como estado de entrada.
-- Ejecucion de tareas pick-and-place: recoger un cubo y colocarlo, incluyendo la liberacion (release) tras el levantamiento, segun los resultados de evaluacion publicados.
-- Especializacion mediante LoRA en el VLM: la adaptacion se concentra en la parte de vision-lenguaje, manteniendo el experto de accion del modelo base.
-- Integracion con LeRobot: se carga como `MolmoAct2Policy` a traves de la API de LeRobot.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (la model card no lo menciona; el modelo esta orientado a una tarea de control concreta).
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): se emplea vision como entrada; no se documentan otras capacidades especiales.
+- Control robótico de pick-and-place: genera acciones de manipulación para un brazo SO-101 en el entorno simulado Lab01.
+- Percepción visual multi-cámara: consume dos flujos de imagen (`camera_top` y `camera_wrist`) para localizar y manipular objetos.
+- Condicionamiento por estado articular: usa las 6 primeras posiciones de las articulaciones como entrada proprioceptiva.
+- Generación de secuencias de acción por chunks: produce bloques de 30 acciones por inferencia (chunk 30).
+- Orientación de agarre (yaw): el dataset de entrenamiento incorpora variación de yaw en el agente.
+- Ajuste eficiente mediante LoRA: el adaptador se aplica solo al VLM, lo que reduce el coste de entrenamiento frente a un fine-tune completo.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el modelo está especializado en una única tarea motora.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión general, audio): no disponible.
 
 ## Casos de uso
 
-- Automatizacion de pick-and-place en simulacion: el modelo ejecuta ciclos completos de recogida y colocacion sobre el brazo SO-101 en SimStudio, sirviendo para evaluar politicas VLA antes de trasladarlas a hardware.
-- Estudio del escalado de pasos de entrenamiento: comparar el checkpoint de 10K con el de 20K permite analizar el retorno marginal de anadir pasos sobre un mismo conjunto de datos, con datos de exito publicados (36/60 frente a 39/60).
-- Base para nuevos ajustes en tareas similares: al ser un fine-tune ligero (LoRA en el VLM), puede reutilizarse como punto de partida para variar la tarea, las posiciones de objeto o la configuracion de camaras.
-- Generacion de datos sinteticos y aumento de episodios: usar las trayectorias del modelo en simulacion para ampliar conjuntos de entrenamiento de manipulacion.
-- Validacion de pipelines de LeRobot: probar la carga de `MolmoAct2Policy.from_pretrained` y la integracion con el ecosistema LeRobot en entornos de investigacion.
-- Benchmarking de politicas roboticas en simulacion: emplear la tarea Lab01-PnP-Home20 como referencia reproducible para medir tasa de exito de distintos checkpoints o configuraciones de camaras.
-- Analisis de fallos en el cierre fino: las seis poses de cubo lejanas que casi nunca se cierran dentro de 4 cm constituyen un caso de estudio util para investigar limites de precision en tareas de agarre.
+- Automatización de pick-and-place en simulación: el modelo se usa como política de control en el entorno Lab01 para recoger y colocar cubos, aprovechando su entrenamiento específico sobre 193 episodios de esa tarea.
+- Evaluación de estrategias de ajuste fino robótico: sirve como referencia para comparar LoRA solo-VLM (20K pasos, 39/60) frente a fusión de LoRA más fine-tune completo (23/60), informando decisiones de entrenamiento en proyectos de robótica.
+- Reproducción de experimentos con LeRobot: al cargarse con `MolmoAct2Policy.from_pretrained`, se integra en pipelines de LeRobot para replicar la evaluación Lab01-PnP-Home20 en bf16.
+- Prototipado de manipulación con brazo SO-101: útil para equipos que dispongan de un SO-101 físico o simulado y quieran partir de una política preentrenada en lugar de entrenar desde cero.
+- Generación de datos sintéticos de manipulación: las trayectorias generadas por la política pueden servir para aumentar datasets de entrenamiento en tareas de agarre y colocación.
+- Investigación en variación de orientación de agarre: el dataset agent-yaw permite estudiar cómo afecta el yaw del efector final al éxito de la tarea.
+- Docencia y divulgación: ejemplo compacto y documentado de fine-tune VLA con dataset pequeño, útil para explicar el flujo completo de entrenamiento y evaluación en robótica.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la informacion disponible corresponden a la evaluacion `Lab01-PnP-Home20` en bf16, con tres tandas de 20 rollouts (60 en total) por checkpoint.
+El autor publica una única métrica de éxito en el entorno Lab01-PnP-Home20 (evaluación en bf16), comparando checkpoints:
 
-| Evaluacion | Checkpoint | Resultado | Tasa de exito |
-|---|---|---|---|
-| Lab01-PnP-Home20 (bf16) | 10K pasos | 36/60 | 60,0% |
-| Lab01-PnP-Home20 (bf16) | 20K pasos (este repositorio) | 13/20, 13/20, 13/20 = 39/60 | 65,0% |
+| Checkpoint / configuración | Resultado (éxitos / intentos) |
+|---|---|
+| 10K pasos (checkpoint previo) | 36/60 |
+| 20K pasos (este repo) | 13/20, 13/20, 13/20 = 39/60 |
+| LoRA fusionado + fine-tune completo 5.000 pasos | 23/60 (no publicado) |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, lo cual es coherente con un modelo de control robotico y no de lenguaje general.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, algo esperable al tratarse de un modelo de robótica y no de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimaciones a partir de los 5,59 mil millones de parametros; no confirmadas en la informacion): aproximadamente 11-12 GB en bf16/fp16, unos 22 GB en fp32 y en torno a 3-6 GB con cuantizacion de 4 u 8 bits.
-- El repositorio ocupa 22,4 GB, lo que sugiere que puede contener los pesos en precision alta o mas de una copia; conviene verificar el contenido antes de desplegar.
-- GPU recomendadas: no disponibles de forma explicita en la informacion. Por tamano, encajaria en GPUs con 16 GB o mas (por ejemplo, RTX 4090 en bf16) y en GPUs de datacenter como A100 o H100 para mayor margen; estas son estimaciones, no datos confirmados.
-- Cabe en GPU de consumo: probablemente si en bf16 con 16 GB o mas (por ejemplo, RTX 4080/4090), y con mas holgura mediante cuantizacion; no confirmado en la informacion.
-- Opciones de despliegue: se carga a traves de LeRobot (`MolmoAct2Policy`). La compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta documentada ni es esperable para un modelo de accion robotica de este tipo; se indica como no disponible.
-- Latencia y throughput: no disponibles en la informacion.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 5,59 B parámetros, en bf16 los pesos ocupan aproximadamente 11,2 GB, a lo que hay que sumar el coste de las activaciones y del procesamiento de las dos cámaras.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una GPU con 24 GB o más (RTX 4090, A100, H100) es un punto de partida razonable para bf16; no confirmado en la información disponible.
+- ¿Cabe en GPU de consumo? Probablemente en una RTX 4090 de 24 GB en bf16, aunque no está verificado por el autor.
+- Opciones de despliegue: la vía documentada es la librería LeRobot, cargando la política con `MolmoAct2Policy.from_pretrained`. No se documentan opciones con vLLM, llama.cpp, Ollama o TGI, que además no son adecuadas para una política de acción robótica.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (agent193-20k) | 5,59 mil millones | no disponible | 39/60 (65,0%) en Lab01-PnP-Home20 | apache-2.0 | Hugging Face |
-| `lerobot/MolmoAct2-SO100_101-LeRobot` (modelo base) | no disponible | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face |
-| Checkpoint intermedio de 10K pasos (mismo ajuste) | 5,59 mil millones (misma arquitectura) | no disponible | 36/60 (60,0%) en Lab01-PnP-Home20 | apache-2.0 | no distribuido en este repositorio |
+| Este modelo (MolmoAct2 fine-tune 20K) | 5,59 B | no disponible | 39/60 en Lab01-PnP-Home20 | apache-2.0 | Hugging Face (8 descargas) |
+| lerobot/MolmoAct2-SO100_101-LeRobot (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Checkpoint 10K del mismo autor | 5,59 B (misma base) | no disponible | 36/60 en Lab01-PnP-Home20 | apache-2.0 | no publicado como repo separado en la información disponible |
 
-No se dispone de datos comparativos con otras politicas de la misma categoria (por ejemplo, SmolVLA, ACT u otras alternativas para SO-101) en la informacion proporcionada, por lo que esa comparacion queda como no disponible.
+No se dispone de datos de otros modelos comparables de la misma categoría (políticas VLA para SO-101) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: esta entrenado para una unica tarea (pick-and-place del laboratorio Lab01) y un unico robot (SO-101); no es un modelo generalista.
-- Fallos de precision documentados: seis poses de cubo lejanas casi nunca se cierran dentro de 4 cm, segun la propia model card.
-- Retorno marginal limitado: pasar de 10K a 20K pasos solo mejoro de 36/60 a 39/60; el autor indica que "mas pasos sobre este mismo conjunto no es la palanca siguiente".
-- Dependencia de camaras concretas: solo se usan `camera_top` y `camera_wrist`; `camera_front` no se emplea, por lo que la configuracion sensorial es fija.
-- Riesgo de sobreajuste a la simulacion: al proceder de un entorno SimStudio, el comportamiento en hardware real no esta validado en la informacion disponible.
-- Sesgos conocidos: no disponibles en la informacion.
-- Riesgo de alucinacion: no aplica en el sentido textual habitual; el riesgo equivalente es generar acciones incorrectas o inestables, cuya magnitud no esta cuantificada fuera de la evaluacion citada.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia apache-2.0, que permite uso comercial; conviene revisar igualmente las condiciones del modelo base `lerobot/MolmoAct2-SO100_101-LeRobot` por si anaden restricciones.
-- Repositorio con 0 descargas y 0 "likes" en el momento del registro, por lo que no tiene validacion externa de la comunidad.
+- Especialización extrema: el modelo solo está entrenado para la tarea Lab01 pick-and-place; no es un modelo de propósito general ni un chatbot.
+- Rendimiento limitado: 39/60 en la métrica de éxito, con seis poses de cubo lejanas que casi nunca se cierran dentro de 4 cm según el autor.
+- Sensibilidad al entorno: depende de la configuración exacta de cámaras (`camera_top` y `camera_wrist`) y de las primeras 6 articulaciones; cambiar la disposición invalida su uso.
+- La cámara frontal no se usa, lo que puede limitar la percepción en escenarios que requieran esa vista.
+- Riesgo de sobreajuste al simulador: no hay evidencia documentada de transferencia al SO-101 físico (sim-to-real no evaluado).
+- Sesgos conocidos: no documentados.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí puede producir trayectorias de acción inválidas fuera de la distribución de entrenamiento.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base `lerobot/MolmoAct2-SO100_101-LeRobot`, no detallada aquí.
+- Trazabilidad: solo 8 descargas y 0 likes; el modelo no ha sido validado por terceros.
+- Idiomas: no disponible; no es una capacidad relevante para esta tarea.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexhegit/so101-simstudio-lab01-pnp-molmoact2-agent193-20k
 - Modelo base: https://huggingface.co/lerobot/MolmoAct2-SO100_101-LeRobot
 - Dataset de entrenamiento: https://huggingface.co/datasets/alexhegit/so101-simstudio-lab01-pnp-agent-yaw-v4-actonly-follow2
+- Comparativa de checkpoints (home20.md): https://github.com/rocPAI-Forge/so101-simstudio/blob/main/labs/lab01_pnp_agent/home20.md
+- Repositorio del proyecto: https://github.com/rocPAI-Forge/so101-simstudio

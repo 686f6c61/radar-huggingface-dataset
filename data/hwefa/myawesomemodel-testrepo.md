@@ -2,101 +2,111 @@
 
 ## Resumen
 
-El repositorio `hwefa/MyAwesomeModel-TestRepo` es una publicación de prueba en Hugging Face, sin descargas ni artefactos subidos (tamaño 0.0 GB). La model card describe un modelo de razonamiento con mejoras respecto a una versión anterior, destacando avances en tareas de matemáticas, programación y lógica, así como una reducción de la tasa de alucinación y mejor soporte para function calling. Sin embargo, la información es genérica y no incluye datos técnicos verificables como arquitectura, número de parámetros, longitud de contexto o dataset de entrenamiento.
+MyAwesomeModel es un modelo de lenguaje publicado en Hugging Face por el usuario hwefa bajo licencia MIT, etiquetado para la tarea de extracción de características (feature-extraction) y basado en la arquitectura BERT segun los tags del repositorio. La model card describe una actualización de versión que, segun el autor, mejora la profundidad de razonamiento y la capacidad de inferencia mediante un mayor uso de recursos computacionales y optimizaciones algorítmicas en el post-entrenamiento. El autor afirma mejoras en matemáticas, programación y lógica general.
 
-El pipeline declarado es `feature-extraction`, lo que sugiere un modelo tipo encoder, pero la descripción habla de generación y razonamiento, lo que resulta contradictorio. Es probable que se trate de un repositorio de prueba sin contenido real o con documentación provisional. La licencia es MIT, lo que permitiría uso comercial, pero al no haber pesos disponibles, no es posible utilizarlo actualmente.
+El repositorio, sin embargo, presenta inconsistencias notables: los tags indican BERT y feature-extraction, mientras que la model card habla de razonamiento, generación de código, function calling y modo de pensamiento con decodificación extendida (hasta 23K tokens por pregunta en AIME). El tamaño del repositorio es de 0.0 GB, lo que sugiere que no contiene pesos reales, y las descargas son de solo 12. Todo apunta a un repositorio de prueba o plantilla más que a un modelo desplegable en producción.
+
+Por tanto, esta ficha recoge la información disponible de forma literal y marca como "no disponible" todo aquello que la model card no especifica. No debe interpretarse como una evaluación validada del modelo: los datos de benchmarks provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | BERT (segun tags del repositorio); la model card no detalla la arquitectura |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio vacío) |
+| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona información sobre la arquitectura del modelo. La model card menciona que ha habido una "actualización significativa de versión" con mejoras en razonamiento y capacidades de inferencia, logradas mediante "recursos computacionales incrementados y mecanismos de optimización algorítmica durante el post-entrenamiento". No se especifican detalles sobre la arquitectura (transformer, MoE, etc.), el número de tokens de entrenamiento, ni si se utilizaron técnicas como RLHF o DPO. Tampoco se indica el dataset empleado.
+La información disponible es contradictoria. Los tags del repositorio indican `bert` y `feature-extraction`, lo que apuntaría a un encoder transformer bidireccional orientado a representaciones, no a generación autoregresiva. Sin embargo, la model card describe un modelo conversacional con razonamiento extendido, function calling y generación de código, capacidades propias de un modelo decoder-only o de un modelo híbrido con modo de pensamiento.
+
+La model card menciona que la versión actual se beneficia de "mayores recursos computacionales" y "mecanismos de optimización algorítmica durante el post-entrenamiento", y que el modelo emplea un promedio de 23K tokens por pregunta en el conjunto AIME, frente a 12K de la versión anterior. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o similares. Tampoco se detalla ninguna innovación arquitectónica concreta (atención lineal, decodificación especulativa, etc.).
 
 ## Capacidades
 
-Según la model card, el modelo presenta las siguientes capacidades (sin verificación independiente):
-
-- Razonamiento matemático y lógico avanzado, con mejora en tareas como AIME 2025 (precisión del 70% al 87,5% entre versiones).
-- Generación de código.
-- Comprensión lectora y respuesta a preguntas.
-- Clasificación de texto y análisis de sentimiento.
-- Escritura creativa y generación de diálogos.
-- Resumen de textos.
-- Traducción.
-- Recuperación de conocimiento.
-- Seguimiento de instrucciones.
-- Soporte de function calling.
-- Reducción de alucinaciones respecto a versiones anteriores.
-
-No se especifica si el modelo es multimodal ni si dispone de modo de pensamiento explícito.
+- Generación de texto y razonamiento matemático, segun la model card (mejora declarada en AIME 2025 del 70% al 87.5% de precisión).
+- Razonamiento lógico y sentido común, con resultados reportados en la tabla de benchmarks del autor.
+- Generación de código, con una puntuación de 0.650 en la categoría Code Generation de la tabla del autor.
+- Comprensión lectora, question answering, clasificación de texto y análisis de sentimiento.
+- Traducción, recuperación de conocimiento e instruction following.
+- Soporte de function calling, mencionado explícitamente como mejora de esta versión.
+- Modo de pensamiento con decodificación extendida (la model card indica que no es necesario añadir tokens especiales al inicio de la salida para forzar un patrón de pensamiento concreto).
+- Soporte de system prompt con fecha actual.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-Dado que no hay artefactos disponibles ni especificaciones técnicas, los casos de uso son hipotéticos y basados únicamente en las capacidades declaradas en la model card:
-
-- Asistente de razonamiento matemático: podría utilizarse para resolver problemas complejos de matemáticas, aunque se desconoce la ventana de contexto y el formato de entrada.
-- Generación de código en entornos de desarrollo: con soporte de function calling, podría integrarse en asistentes de programación, pero no hay datos sobre lenguajes soportados.
-- Análisis de sentimiento en textos: su capacidad declarada de análisis de sentimiento permitiría su uso en monitorización de redes sociales, aunque no se especifica el idioma.
-- Traducción automática: podría emplearse para traducción, pero se desconoce el par de idiomas y la calidad.
-- Resumen de documentos: podría resumir artículos o informes, aunque sin conocer la longitud máxima de entrada.
-- Atención al cliente: con su capacidad de diálogo y seguimiento de instrucciones, podría gestionar conversaciones, pero no hay datos sobre el contexto máximo.
-
-En cualquier caso, al no existir pesos publicados, ninguno de estos casos es implementable actualmente.
+- Asistente conversacional con razonamiento matemático: el modelo declara un rendimiento alto en AIME 2025 (87.5%), por lo que podría emplearse en tutoría de matemáticas o resolución guiada de problemas, siempre que se validen los pesos reales del repositorio.
+- Generación de código asistida: la puntuación declarada de 0.650 en Code Generation permite plantear su uso en autocompletado o generación de fragmentos, aunque requiere verificación con el modelo real.
+- Atención al cliente multi-turno: la model card menciona soporte de system prompt y reducción de alucinaciones, lo que encajaría en flujos conversacionales, pero no se especifica la ventana de contexto disponible.
+- Procesamiento de documentos con plantilla de carga de ficheros: la model card incluye una plantilla `file_template` para inyectar contenido de ficheros y formular preguntas sobre ellos.
+- Generación aumentada por búsqueda web: la model card proporciona una plantilla `search_answer_en_template` con formato de citas `[citation:X]`, útil para asistentes que deban citar fuentes.
+- Extracción de características y embeddings: dado el tag `feature-extraction`, podría emplearse para representaciones vectoriales en búsqueda semántica o clasificación, si la arquitectura es efectivamente BERT.
+- Evaluación comparativa interna: útil como referencia en pipelines de evaluación de modelos, dado que la model card incluye una tabla comparativa con Model1, Model2 y Model1-v2.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa con valores numéricos para distintas categorías, pero no se especifica qué métricas concretas son (probablemente promedios normalizados). Los resultados se presentan como comparación entre "Model1", "Model2", "Model1-v2" y "MyAwesomeModel". No hay información sobre el tamaño de los modelos comparados ni sobre la metodología de evaluación. Se reproduce la tabla tal como aparece en el README:
+Resultados tal como aparecen en la model card del autor (no verificados de forma independiente):
 
-| Categoría | Benchmark | Model1 | Model2 | Model1-v2 | MyAwesomeModel |
+| Categoria | Benchmark | Model1 | Model2 | Model1-v2 | MyAwesomeModel |
 |---|---|---|---|---|---|
-| Razonamiento | Matemáticas | 0.510 | 0.535 | 0.521 | 0.550 |
-| | Lógica | 0.789 | 0.801 | 0.810 | 0.819 |
-| | Sentido común | 0.716 | 0.702 | 0.725 | 0.736 |
-| Comprensión del lenguaje | Comprensión lectora | 0.671 | 0.685 | 0.690 | 0.700 |
-| | Respuesta a preguntas | 0.582 | 0.599 | 0.601 | 0.607 |
-| | Clasificación de texto | 0.803 | 0.811 | 0.820 | 0.828 |
-| | Análisis de sentimiento | 0.777 | 0.781 | 0.790 | 0.792 |
-| Generación | Generación de código | 0.615 | 0.631 | 0.640 | 0.650 |
-| | Escritura creativa | 0.588 | 0.579 | 0.601 | 0.610 |
-| | Generación de diálogo | 0.621 | 0.635 | 0.639 | 0.644 |
-| | Resumen | 0.745 | 0.755 | 0.760 | 0.767 |
-| Capacidades especiales | Traducción | 0.782 | 0.799 | 0.801 | 0.804 |
-| | Recuperación de conocimiento | 0.651 | 0.668 | 0.670 | 0.676 |
-| | Seguimiento de instrucciones | 0.733 | 0.749 | 0.751 | 0.758 |
-| | Evaluación de seguridad | 0.718 | 0.701 | 0.725 | 0.739 |
+| Core Reasoning Tasks | Math Reasoning | 0.510 | 0.535 | 0.521 | 0.550 |
+| | Logical Reasoning | 0.789 | 0.801 | 0.810 | 0.819 |
+| | Common Sense | 0.716 | 0.702 | 0.725 | 0.736 |
+| Language Understanding | Reading Comprehension | 0.671 | 0.685 | 0.690 | 0.700 |
+| | Question Answering | 0.582 | 0.599 | 0.601 | 0.607 |
+| | Text Classification | 0.803 | 0.811 | 0.820 | 0.828 |
+| | Sentiment Analysis | 0.777 | 0.781 | 0.790 | 0.792 |
+| Generation Tasks | Code Generation | 0.615 | 0.631 | 0.640 | 0.650 |
+| | Creative Writing | 0.588 | 0.579 | 0.601 | 0.610 |
+| | Dialogue Generation | 0.621 | 0.635 | 0.639 | 0.644 |
+| | Summarization | 0.745 | 0.755 | 0.760 | 0.767 |
+| Specialized Capabilities | Translation | 0.782 | 0.799 | 0.801 | 0.804 |
+| | Knowledge Retrieval | 0.651 | 0.668 | 0.670 | 0.676 |
+| | Instruction Following | 0.733 | 0.749 | 0.751 | 0.758 |
+| | Safety Evaluation | 0.718 | 0.701 | 0.725 | 0.739 |
 
-Estos datos provienen exclusivamente del autor y no han sido verificados de forma independiente. No se dispone de resultados en benchmarks estándar como MMLU, HumanEval o GSM8K.
+Además, la model card declara una precisión del 87.5% en AIME 2025 (frente al 70% de la versión anterior) y un consumo medio de 23K tokens por pregunta en ese conjunto. No se han publicado resultados de benchmarks verificables de forma independiente en la información disponible.
 
 ## Requisitos de hardware
 
-No disponibles. Al no existir pesos ni especificaciones de parámetros, no es posible estimar VRAM, GPUs recomendadas ni opciones de despliegue.
+- VRAM estimada para inferencia: no disponible (no se especifica el número de parámetros ni el tamaño de los pesos; el repositorio ocupa 0.0 GB).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la model card indica que se puede ejecutar en local consultando el repositorio de código del autor, pero no se detallan frameworks concretos (vLLM, llama.cpp, Ollama, TGI, etc.).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se especifica el tamaño del modelo ni su categoría, por lo que no es posible compararlo con alternativas conocidas. La model card menciona "Model1", "Model2" y "Model1-v2" como comparaciones, pero no se identifican con modelos reales.
+La model card incluye referencias a "Model1", "Model2" y "Model1-v2" sin identificar sus nombres ni especificaciones, por lo que no es posible establecer una comparativa técnica fiable.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MyAwesomeModel | no disponible | no disponible | segun tabla del autor | MIT | Hugging Face (repo de 0.0 GB) |
+| Model1 | no disponible | no disponible | segun tabla del autor | no disponible | no disponible |
+| Model2 | no disponible | no disponible | segun tabla del autor | no disponible | no disponible |
+| Model1-v2 | no disponible | no disponible | segun tabla del autor | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Repositorio sin artefactos: el tamaño del repositorio es 0.0 GB, lo que indica que no hay pesos ni archivos de configuración subidos. No es posible descargar ni ejecutar el modelo.
-- Información no verificable: la model card contiene afirmaciones sobre rendimiento y capacidades sin respaldo técnico ni referencias a papers o evaluaciones independientes.
-- Contradicciones: el pipeline declarado es `feature-extraction` (típico de modelos encoder tipo BERT), pero la descripción habla de generación de texto y razonamiento, lo que sugiere un modelo decoder. Esta inconsistencia refuerza la naturaleza de prueba del repositorio.
-- Fecha futura: el repositorio fue creado el 17 de agosto de 2026, lo que resulta anómalo y sugiere que los datos son ficticios o de prueba.
-- Licencia MIT: aunque la licencia permitiría uso comercial, al no haber pesos disponibles no hay nada que usar.
-- Riesgo de alucinación: la propia model card menciona una "tasa de alucinación reducida", lo que implica que el modelo puede generar información falsa, aunque no se aportan datos cuantitativos.
+- Inconsistencia entre los tags (`bert`, `feature-extraction`) y la model card (razonamiento, generación, function calling): la naturaleza real del modelo no está clara.
+- El repositorio ocupa 0.0 GB, lo que sugiere que no contiene pesos descargables; podría tratarse de un repositorio de prueba o plantilla.
+- Los benchmarks proceden únicamente de la model card del autor y no han sido verificados de forma independiente; no se identifican los modelos de comparación.
+- No se especifican sesgos conocidos, tasa de alucinación medida ni limitaciones idiomáticas.
+- No se detalla la longitud de contexto, lo que impide planificar su uso en tareas de contexto largo.
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar el fichero LICENSE del repositorio por si hubiera condiciones adicionales.
+- La model card recomienda temperatura 0.6 y el uso de un system prompt con fecha; ignorar estas recomendaciones puede degradar la calidad de las respuestas.
+- No se han publicado datos de latencia, throughput ni requisitos de hardware, por lo que no es posible dimensionar un despliegue en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: [https://huggingface.co/hwefa/MyAwesomeModel-TestRepo](https://huggingface.co/hwefa/MyAwesomeModel-TestRepo)
-
-No se proporcionan otros enlaces (papers, blogs, repositorios de código) en la información disponible.
+- Hugging Face: https://huggingface.co/hwefa/MyAwesomeModel-TestRepo
+- Repositorio de código para ejecución local: mencionado en la model card sin URL concreta (no disponible)
+- Web oficial y plataforma de API: mencionada en la model card sin URL concreta (no disponible)
+- Paper: no disponible
+- Demo: no disponible

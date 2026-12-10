@@ -2,83 +2,91 @@
 
 ## Resumen
 
-FunctionGemma-270M-it-Mobile-Actions-Combined-litert-lm es una variante del modelo FunctionGemma de Google, desarrollada por UGrowAI, que ha sido fine-tuneada sobre el dataset de acciones móviles de Google (mobile-actions) y un conjunto extendido de herramientas móviles. El modelo base, FunctionGemma-270M-it, es una versión ligera de 270 millones de parámetros basada en la arquitectura Gemma 3, diseñada específicamente para traducir solicitudes en lenguaje natural en llamadas a funciones ejecutables. Esta versión concreta se distribuye en formato LiteRT (TFLite) para su despliegue en dispositivos móviles, lo que permite ejecutar agentes locales de function calling sin depender de la nube.
+FunctionGemma-270M-it-Mobile-Actions-Combined-litert-lm es un ajuste fino del modelo FunctionGemma de Google, un transformer ligero de 270 millones de parametros disenado especificamente para la invocacion de funciones (function calling) en entornos de movil. Lo publica el usuario UGrowAI en Hugging Face y su proposito es mapear instrucciones en lenguaje natural a acciones ejecutables en un dispositivo movil, siguiendo el paradigma de los modelos "on-device" de la familia Gemma.
 
-La relevancia de este modelo radica en su capacidad para habilitar asistentes y agentes on-device que interpretan comandos de usuario y los convierten en acciones concretas sobre aplicaciones móviles, con una huella de memoria reducida y latencia baja. Al estar basado en Gemma 3, hereda las capacidades de razonamiento y generación de texto del modelo original, pero optimizado para tareas de function calling. El fine-tuning se realizó con una configuración específica (2 épocas, batch size 4, learning rate 1e-5) sobre hardware A100 en aproximadamente 24 minutos, lo que demuestra su accesibilidad para experimentación.
+El modelo parte de google/functiongemma-270m-it-270M y se ha entrenado sobre un conjunto combinado de acciones moviles, con un proceso de ajuste supervisado de dos epocas, learning rate de 1e-5 y precision bfloat16 sobre una GPU A100 de Google Colab. El resultado se distribuye en formato LiteRT-LM, el runtime de Google para inferencia en el borde (edge), lo que lo hace apto para despliegue en telefonos y dispositivos con recursos limitados.
+
+Su relevancia actual radica en la tendencia hacia agentes locales que ejecutan acciones sin depender de la nube: con solo 270M de parametros y una ventana de contexto reducida, el modelo prioriza latencia y huella de memoria sobre capacidades generativas generales. Es una pieza de infraestructura para asistentes moviles, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 3 (transformer decoder-only) |
+| Arquitectura | Transformer decoder-only (familia Gemma), ajustado para function calling |
 | Parametros totales | 270 millones |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato LiteRT puede incluir cuantizacion, pero no se especifica) |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | Gemma (sujeta a los Terminos de Uso de Gemma) |
-| Formato de pesos | LiteRT (TFLite) |
+| Tipos de cuantizacion | no disponible (distribucion en formato LiteRT-LM) |
+| Idiomas soportados | Ingles |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | LiteRT-LM (repo de 2,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Gemma 3, un transformer decoder-only de 270 millones de parametros, disenado originalmente por Google para tareas de generacion de texto y razonamiento. Sobre esta base, UGrowAI ha realizado un fine-tuning supervisado utilizando el dataset de acciones moviles de Google (google/mobile-actions) y un conjunto extendido de herramientas moviles (AliRGHZ/Mobile-Actions). El entrenamiento se llevo a cabo con la libreria TRL de Hugging Face, empleando una configuracion de 2 epocas, batch size de 4 por dispositivo, 8 pasos de acumulacion de gradiente, learning rate de 1e-5 con scheduler coseno, optimizador AdamW (fused) y precision bfloat16. Se habilito gradient checkpointing y se aplico una funcion de perdida solo sobre las completaciones (completion only loss), lo que significa que el modelo se entrena unicamente en las salidas generadas, no en los prompts. El entrenamiento se realizo en una GPU A100 de Google Colab con un tiempo total de aproximadamente 24 minutos.
+El modelo hereda la arquitectura transformer decoder-only de FunctionGemma-270M-it, una variante de la familia Gemma de Google orientada a la generacion de llamadas a funciones estructuradas. El ajuste fino se realizo con entrenamiento supervisado (SFT) sobre un dataset combinado de acciones moviles, con perdida calculada solo sobre las salidas del modelo (completion only loss), lo que evita que el modelo aprenda a reproducir los prompts de entrada.
 
-La innovacion principal de FunctionGemma reside en su especializacion para function calling: el modelo aprende a generar estructuras de llamada a funciones (nombres de funciones, argumentos, etc.) a partir de instrucciones en lenguaje natural. En esta variante LiteRT, el modelo se convierte a un formato optimizado para inferencia en dispositivos moviles, lo que permite su integracion en aplicaciones Android o iOS mediante el runtime LiteRT.
+La configuracion de entrenamiento fue de 2 epocas, batch size de 4 por dispositivo con 8 pasos de acumulacion de gradientes (batch efectivo de 32), optimizador AdamW fusionado, scheduler coseno, learning rate de 1e-5 y gradient checkpointing activado. El entrenamiento completo duro aproximadamente 24 minutos en una A100 de Colab, lo que refleja el caracter ligero del ajuste. No se documentan innovaciones arquitectonicas adicionales ni tecnicas de decodificacion especulativa; la innovacion principal es el empaquetado en LiteRT-LM para ejecucion on-device.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento basico, heredados de Gemma 3.
-- Function calling: traduce solicitudes en lenguaje natural a llamadas a funciones estructuradas (por ejemplo, abrir una aplicacion, enviar un mensaje, realizar una busqueda).
-- Ejecucion de acciones moviles: puede interpretar comandos como "abre la camara" o "envia un mensaje a Juan" y generar la llamada de funcion correspondiente.
-- Soporte para agentes locales: al ser un modelo pequeno y optimizado para on-device, puede integrarse en agentes que operan sin conexion a internet.
-- Capacidad multilingue limitada: aunque la model card indica ingles, el modelo base Gemma 3 tiene soporte multilingue, pero no se especifica si el fine-tuning preserva esa capacidad.
-- No se mencionan capacidades de vision, audio ni modo de pensamiento explicito.
+- Generacion de llamadas a funciones (function calling) a partir de instrucciones en lenguaje natural.
+- Mapeo de intenciones de usuario a acciones ejecutables en un dispositivo movil (acciones del sistema, apps, ajustes).
+- Salida estructurada orientada a la invocacion de herramientas, adecuada para parseo programatico.
+- Capacidad de razonamiento multi-paso limitada, orientada a encadenar acciones simples.
+- Soporte multilingue restringido al ingles.
+- No dispone de vision, audio ni modo de razonamiento extendido (thinking mode).
+- No se documenta soporte explicito de agentes autonomos ni de tool calling generico fuera del dominio de acciones moviles.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos moviles: el modelo puede procesar comandos de voz transcritos a texto y convertirlos en acciones como abrir aplicaciones, configurar alarmas o enviar mensajes, todo localmente en el dispositivo.
-- Automatizacion de tareas en apps de productividad: por ejemplo, un usuario puede decir "crea una reunion para manana a las 10" y el modelo genera la llamada a la funcion correspondiente de la aplicacion de calendario.
-- Accesibilidad: personas con movilidad reducida pueden controlar su telefono mediante comandos de voz o texto, gracias a la capacidad de traducir lenguaje natural a acciones concretas.
-- Agentes de soporte en apps de mensajeria: el modelo puede interpretar solicitudes de los usuarios y ejecutar funciones internas de la aplicacion, como buscar contactos, enviar archivos o gestionar notificaciones.
-- Prototipado rapido de agentes moviles: desarrolladores pueden integrar este modelo en sus aplicaciones para anadir capacidades de control por lenguaje natural sin necesidad de servicios en la nube, reduciendo costes y latencia.
-- Pruebas de concepto en investigacion: al ser un modelo pequeno y de facil fine-tuning, sirve como base para experimentar con nuevas tareas de function calling en entornos moviles.
+- Asistente de voz en el movil: el modelo traduce la transcripcion del usuario a una llamada de funcion concreta (por ejemplo, "pon el despertador a las 7") y la ejecuta localmente sin enviar datos a la nube, gracias a su tamano de 270M.
+- Automatizacion de ajustes del sistema: interpretar peticiones como "activa el modo avion" o "sube el brillo" y mapearlas a la API correspondiente del sistema operativo, con latencia baja en el dispositivo.
+- Control de aplicaciones de terceros: generar invocaciones a intents o deep links de apps instaladas a partir de lenguaje natural, usando el esquema de funciones definido por el desarrollador.
+- Acciones en el coche o wearables: desplegar el modelo en dispositivos con poca memoria gracias a LiteRT-LM, para comandos de navegacion o reproduccion de musica sin conexion.
+- Prototipado rapido de agentes moviles: servir como base para ajustes finos adicionales sobre dominios especificos de acciones, dado el bajo coste de entrenamiento (menos de 30 minutos en una A100).
+- Filtrado y enrutado de intenciones: usar el modelo como clasificador ligero que decide que funcion invocar antes de pasar a un modelo mayor, reduciendo costes de inferencia en arquitecturas hibridas edge-cloud.
+- Privacidad por diseno: procesar comandos sensibles (mensajes, contactos) integramente en el dispositivo, cumpliendo requisitos de residencia de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos sobre MMLU, HumanEval, GSM8K u otras metricas estandar para este modelo especifico. El unico dato de rendimiento mencionado es el tiempo de entrenamiento (~24 minutos en A100), pero no hay metricas de calidad de las llamadas a funciones ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de 270 millones de parametros en formato LiteRT, esta disenado para ejecutarse en dispositivos moviles con recursos limitados. No se especifican requisitos exactos de VRAM, pero se estima que puede funcionar en smartphones con al menos 2-4 GB de RAM disponible.
-- GPU recomendadas: no aplica para despliegue on-device; el entrenamiento se realizo en una A100, pero la inferencia no requiere GPU dedicada.
-- Compatible con consumer GPU: si se desea ejecutar en un ordenador, una GPU con 4-6 GB de VRAM seria suficiente para inferencia en FP16, aunque el formato LiteRT esta pensado para CPU/GPU moviles.
-- Opciones de despliegue: LiteRT (TFLite) para aplicaciones moviles, siguiendo las instrucciones de Google en ai.google.dev/edge/litert-lm/python. Tambien se puede cargar en frameworks como llama.cpp si se convierte a GGUF, aunque no se proporciona esa conversion.
-- Latencia y throughput: no se proporcionan datos concretos, pero al ser un modelo pequeno, se espera una latencia de decenas de milisegundos en dispositivos moviles modernos.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano de 270M de parametros, la inferencia en bfloat16 requeriria del orden de 0,5-0,6 GB de memoria, y en cuantizacion de 8 bits alrededor de 0,3 GB (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: el modelo esta pensado para ejecucion en CPU/NPU de moviles mediante LiteRT-LM; en escritorio puede ejecutarse en cualquier GPU consumer moderna (RTX 3060 o superior) sin problemas de memoria.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, e incluso en CPU.
+- Opciones de despliegue: LiteRT-LM (runtime oficial de Google para edge), con instrucciones en ai.google.dev/edge/litert-lm/python. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el entrenamiento de 2 epocas en A100 duro aproximadamente 24 minutos, lo que sugiere una carga computacional muy baja.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Especializacion |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| FunctionGemma-270M-it (base) | 270M | no disponible | Gemma | safetensors | Function calling general |
-| FunctionGemma-270M-it-Mobile-Actions (litert-community) | 270M | no disponible | Gemma | LiteRT | Function calling para acciones moviles |
-| UGrowAI/FunctionGemma-270M-it-Mobile-Actions-Combined-litert-lm | 270M | no disponible | Gemma | LiteRT | Function calling para acciones moviles (combinado) |
+| UGrowAI/FunctionGemma-270M-it-Mobile-Actions-Combined-litert-lm | 270M | no disponible | Function calling movil | Gemma Terms of Use | LiteRT-LM |
+| google/functiongemma-270m-it-270M | 270M | no disponible | Function calling base | Gemma Terms of Use | safetensors (no confirmado) |
+| litert-community/FunctionGemma_270M_Mobile_Actions | 270M | no disponible | Function calling movil (dataset google/mobile-actions) | Gemma Terms of Use | LiteRT-LM |
 
-No se dispone de datos de rendimiento comparativo. La diferencia principal entre las variantes es el dataset de fine-tuning: la version de litert-community usa solo google/mobile-actions, mientras que la de UGrowAI combina ese dataset con el extendido de AliRGHZ/Mobile-Actions, lo que podria ampliar el numero de herramientas soportadas, aunque no se verifica con metricas.
+La comparativa con modelos de mayor tamano (por ejemplo, familias de 1B-3B orientadas a tool calling) no resulta directamente aplicable, ya que este modelo esta optimizado para ejecucion on-device con restricciones severas de memoria y latencia. Los datos de rendimiento comparativo no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos: al ser un modelo pequeno entrenado principalmente en ingles, puede presentar sesgos linguisticos y culturales limitados a ese idioma.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede producir llamadas a funciones incorrectas o inventar argumentos, especialmente en contextos no cubiertos por el dataset de entrenamiento.
-- Limitaciones de contexto: no se especifica la longitud de contexto, pero al ser un modelo de 270M, es probable que tenga una ventana corta (tipicamente 2048 o 4096 tokens), lo que limita conversaciones largas o instrucciones complejas.
-- Restricciones de licencia: la licencia Gemma impone condiciones de uso, incluyendo restricciones para ciertos usos comerciales y la obligacion de mantener los avisos de atribucion. Es necesario revisar los Terminos de Uso de Gemma antes de desplegar en produccion.
-- Cobertura limitada de acciones: el modelo solo reconoce las funciones presentes en los datasets de entrenamiento; acciones fuera de ese conjunto no seran interpretadas correctamente.
-- Formato LiteRT: el modelo esta optimizado para el runtime LiteRT, por lo que su uso en otros entornos (por ejemplo, Python con transformers) puede requerir conversion y podria perder rendimiento.
+- El modelo solo soporta ingles; no se ha validado su comportamiento en castellano ni en otros idiomas.
+- Al ser un ajuste fino sobre un dataset especifico de acciones moviles, puede generalizar mal a funciones fuera de ese dominio y producir llamadas a funciones inexistentes o con parametros incorrectos.
+- Riesgo de alucinacion en la seleccion de funciones y en la generacion de argumentos, especialmente con instrucciones ambiguas.
+- La longitud de contexto no esta documentada, lo que dificulta planificar conversaciones multi-turno largas.
+- La licencia Gemma Terms of Use impone restricciones de uso comercial y obligaciones de atribucion; es necesario revisar los terminos antes de integrarlo en un producto.
+- El repositorio tiene un unico descarga y cero likes, y no hay evidencia de validacion externa ni de evaluacion de calidad; debe tratarse como un artefacto experimental.
+- El formato LiteRT-LM limita la portabilidad a otros runtimes de inferencia habituales en servidores.
+- No se documentan sesgos especificos, pero al derivar de un modelo entrenado mayoritariamente en ingles puede heredar sesgos culturales y linguisticos de esa distribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UGrowAI/FunctionGemma-270M-it-Mobile-Actions-Combined-litert-lm
-- Modelo base de Google: https://huggingface.co/google/functiongemma-270m-it
-- Documentacion de FunctionGemma en Google AI: https://ai.google.dev/gemma/docs/functiongemma
-- Guia de fine-tuning para Mobile Actions: https://ai.google.dev/gemma/docs/mobile-actions
-- Notebook de fine-tuning en Colab: https://colab.research.google.com/github/google-gemma/gemma-cookbook/blob/main/FunctionGemma/%5BFunctionGemma%5DFinetune_FunctionGemma_270M_for_Mobile_Actions_with_Hugging_Face.ipynb
-- Instrucciones de despliegue LiteRT: https://ai.google.dev/edge/litert-lm/python
+- Modelo base: https://huggingface.co/google/functiongemma-270m-it-270M
+- Variante oficial de Google para acciones moviles: https://huggingface.co/litert-community/FunctionGemma_270M_Mobile_Actions
+- Dataset google/mobile-actions: https://huggingface.co/datasets/google/mobile-actions
+- Dataset extendido AliRGHZ/Mobile-Actions: https://huggingface.co/datasets/AliRGHZ/Mobile-Actions
+- Documentacion de despliegue LiteRT-LM: https://ai.google.dev/edge/litert-lm/python
+- Notebook de ajuste fino de FunctionGemma: https://colab.research.google.com/github/google-gemini/gemma-cookbook/blob/main/FunctionGemma/%5BFunctionGemma%5DFinetune_FunctionGemma_270M_for_Mobile_Actions_with_Hugging_Face.ipynb
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

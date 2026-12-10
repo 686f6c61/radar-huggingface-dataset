@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Den4ikAI/qwen-mini-sci-09-12-2026",
+  "slug": "den4ikai-qwen-mini-sci-09-12-2026",
+  "author": "Den4ikAI",
+  "url": "https://huggingface.co/Den4ikAI/qwen-mini-sci-09-12-2026",
+  "created_at": "2026-12-10T07:12:04.000Z",
+  "updated_at": "2026-12-10T07:12:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "text-classification",
+    "antispam",
+    "multimodal",
+    "telegram",
+    "ru",
+    "base_model:Qwen/Qwen3.5-0.8B",
+    "base_model:finetune:Qwen/Qwen3.5-0.8B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 852987968,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1726025726,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -25,8 +25,8 @@
     "license:other",
     "region:us"
   ],
-  "likes": 20,
-  "downloads_30d": 3464,
+  "likes": 21,
+  "downloads_30d": 3374,
   "trending_score": 0,
   "parameters": 15157324096,
   "parameters_human": "15.16B",
@@ -49,14 +49,14 @@
   "benchmarks": [],
   "sources": [
     {
+      "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
+      "url": "https://www.nvidia.com/",
+      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …Read more"
+    },
+    {
       "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
       "url": "https://www.nvidia.com/fr-fr/drivers/",
       "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …Read more"
-    },
-    {
-      "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
-      "url": "https://www.nvidia.com/",
-      "snippet": "NVIDIA invents the GPU and drives advances in AI, HPC, gaming, creative design, autonomous vehicles, and robotics."
     },
     {
       "title": "Nvidia - Wikipedia",

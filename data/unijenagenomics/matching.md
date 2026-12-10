@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Unijenagenomics/matching es un repositorio experimental de Hugging Face que contiene una implementacion propia de una arquitectura tipo BEiT orientada a tareas de "matching". Lo publica el usuario Unijenagenomics y, segun su propia model card, se trata de un punto de partida para inspeccionar cambios de arquitectura antes de lanzar un entrenamiento completo, no de un modelo entrenado y evaluado. El checkpoint `model.safetensors` se declara explicitamente como inicializacion valida para pruebas de humo (smoke tests), no como un checkpoint con rendimiento medido.
+`Unijenagenomics/matching` es un repositorio de Hugging Face publicado por el usuario Unijenagenomics que contiene una implementación propia de una arquitectura Efficientformer orientada a tareas de *matching* (emparejamiento o correspondencia entre entradas). No se trata de un modelo entrenado ni de un lanzamiento con resultados validados: la propia model card lo describe explícitamente como un punto de partida reproducible con un checkpoint de inicialización, no como un checkpoint con benchmarks. El paquete incluye el código del modelo (`model.py`), la configuración de arquitectura (`config.json`), una receta de entrenamiento por defecto (`training_args.json`) y los pesos iniciales en `model.safetensors`.
 
-El modelo es extremadamente pequeno: el recuento real de parametros en safetensors es de 24.832, una configuracion etiquetada como "small" pero muy alejada de los ordenes de magnitud habituales en variantes BEiT/ViT (decenas de millones de parametros). Incorpora atencion de consulta agrupada (grouped query), fusion mediante MLP de concatenacion, activacion approx gelu y normalizacion InstanceNorm. No se declara pipeline, idiomas soportados ni resultados de benchmarks.
+La relevancia de este repositorio es, por tanto, limitada y de carácter experimental: sirve como esqueleto para reproducir experimentos de *matching* con una variante "giant" de Efficientformer, con atención lineal, fusión bilineal, activación ReLU y normalización RMSNorm. El recuento real de parámetros en safetensors es de 16.576, un valor muy reducido que confirma que se trata de un checkpoint de inicialización o *smoke test*, no de un modelo de gran escala. No hay pipeline declarado, no se indican idiomas soportados y el número de descargas es de 15, con 0 likes, lo que refleja una adopción prácticamente nula.
 
-Su relevancia actual es acotada y de caracter metodologico: sirve como esqueleto reproducible para experimentos de ablacion y como recordatorio de buenas practicas de evaluacion (conjunto de validacion emparejado, tres semillas como minimo y una linea base de capacidad equiparable). Con 0 descargas y 0 likes en el momento de la consulta, no hay evidencia de adopcion por parte de la comunidad.
+Dado que no se ha publicado ningún resultado de evaluación, la ficha debe interpretarse como documentación de un artefacto de investigación reproducible, no como la de un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BEiT (implementacion experimental propia) |
-| Parametros totales | 24.832 (dato real de safetensors) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Efficientformer (variante giant) |
+| Parametros totales | 16.576 (según safetensors) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publica safetensors en precision original; no hay GGUF ni cuantizaciones publicadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors (mas `model.py`, `config.json`, `training_args.json`) |
-
-Detalles de arquitectura declarados en la model card:
-
-| Elemento | Valor |
-|---|---|
-| Escala | small |
-| Atencion | grouped query |
-| Fusion | concat mlp |
-| Activacion | approx gelu |
-| Normalizacion | instancenorm |
-| Optimizador por defecto | RMSProp |
-| Planificador por defecto | schedule tipo step |
+| Licencia | MIT |
+| Formato de pesos | safetensors, PyTorch (`model.py`) |
+| Atencion | lineal |
+| Fusion | bilineal |
+| Activacion | ReLU |
+| Normalizacion | RMSNorm |
+| Optimizador por defecto | Lion |
+| Scheduler por defecto | OneCycle |
+| Tamano del repo | 0.0 GB |
+| Pipeline declarado | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una variante de BEiT (Bidirectional Encoder representation from Image Transformers) con varias desviaciones respecto al diseno original: atencion de consulta agrupada en lugar de atencion multicabezal estandar, normalizacion por instancias en lugar de LayerNorm, y un modulo de fusion basado en concatenacion seguida de MLP. La activacion es una aproximacion de GELU. La model card no especifica el numero de capas, dimensiones ocultas, numero de cabezas ni resolucion de entrada, por lo que no es posible reconstruir el diagrama completo a partir de la informacion disponible.
+La arquitectura es una implementación de Efficientformer en escala "giant", con atención lineal en lugar de atención cuadrática, fusión bilineal de características, activación ReLU y normalización RMSNorm. Efficientformer es una familia de transformers eficientes diseñada originalmente para tareas de visión, pero aquí se emplea para una tarea de *matching* cuyo detalle exacto (pares texto-texto, imagen-imagen, imagen-texto u otro) no se especifica en la información disponible.
 
-No hay evidencia de entrenamiento real. La model card indica que la receta incluida (RMSProp con planificador step) son valores de arranque del script y "no evidencia de una ejecucion completada". No se declara volumen de tokens, composicion del dataset, ni uso de RLHF, DPO o ajuste por instrucciones. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, destilacion) mas alla de las variaciones arquitectonicas citadas. El repositorio incluye un bloque `__main__` en `model.py` con un ejemplo de prueba de humo; al ser una implementacion a medida, las APIs genericas de carga automatica requieren un adaptador explicito.
+No hay evidencia de entrenamiento completado. La model card indica que el checkpoint `model.safetensors` es una inicialización válida para *smoke tests* y que no se presenta como un checkpoint entrenado con benchmarks. La receta por defecto usa el optimizador Lion con scheduler OneCycle, pero el propio autor advierte que son valores de partida del script y no prueba de una ejecución finalizada. No se documentan número de tokens, composición del dataset, ni fases de RLHF o DPO. Tampoco se describe ninguna innovación técnica adicional más allá de la combinación de atención lineal y fusión bilineal.
 
 ## Capacidades
 
-- Generacion o procesamiento de representaciones para tareas de "matching": la model card no define que tipo de emparejamiento (texto-texto, imagen-texto, instancia-instancia).
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles (no se declara ningun idioma).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Capacidad efectivamente verificable: inspeccion de cambios de arquitectura y ejecucion de pruebas de humo sobre una inicializacion sin entrenar.
+- No se declaran capacidades funcionales en la información disponible; el repositorio no incluye una model card de uso.
+- El código incluye un punto de entrada ejecutable (`python model.py --help`) con un ejemplo de *smoke test* en el bloque `__main__`.
+- No hay soporte documentado de *tool calling* ni de *function calling*.
+- No hay soporte documentado de agentes ni de razonamiento multi-paso.
+- No se especifican capacidades multilingües ni idiomas.
+- No se documentan modos especiales (thinking, visión, audio) más allá de la arquitectura Efficientformer subyacente.
+- Al ser una implementación personalizada, las APIs genéricas de carga automática requieren un adaptador explícito.
 
 ## Casos de uso
 
-- Andamiaje de investigacion en arquitecturas BEiT: el repositorio permite modificar `config.json` y `model.py` para experimentar con atencion de consulta agrupada, InstanceNorm o fusion por concatenacion MLP sin partir de cero.
-- Pruebas de humo de pipelines de entrenamiento: el checkpoint de 24.832 parametros permite validar que un bucle de entrenamiento, el cargador de datos y el guardado de safetensors funcionan antes de escalar a un modelo real.
-- Pruebas de integracion en CI/CD: al pesar menos de 100 KB en fp32, el checkpoint puede versionarse y descargarse en cada job de integracion continua para comprobar que el codigo de inferencia no se rompe entre commits.
-- Linea base de capacidad equiparable en estudios de ablacion: la model card recomienda explicitamente comparar contra un baseline de capacidad similar con el mismo presupuesto de ajuste y las mismas semillas, y esta configuracion encaja como el extremo inferior de esa comparacion.
-- Material docente sobre diseno de transformers: el par `config.json` + `model.py` sirve para ilustrar como se traducen decisiones de atencion, normalizacion y activacion a un grafo ejecutable.
-- Prototipado de tareas de matching antes de disponer de datos: permite cablear la interfaz de entrada y salida (formato de pares, funcion de perdida, metrica de tarea) y validar el contrato de la API antes de invertir en computo de entrenamiento.
+- Reproducción de experimentos de *matching*: el repositorio sirve como base para reentrenar y comparar variantes de Efficientformer bajo una receta controlada (Lion + OneCycle), útil en entornos académicos que necesitan un punto de partida reproducible.
+- *Smoke testing* de pipelines de entrenamiento: el checkpoint de inicialización permite verificar que el *dataloader*, la función de pérdida y el bucle de entrenamiento funcionan antes de lanzar ejecuciones costosas.
+- Evaluación comparativa de arquitecturas eficientes: al ser una implementación explícita, permite medir el impacto de atención lineal y fusión bilineal frente a baselines de capacidad equivalente.
+- Docencia e investigación en arquitecturas Efficientformer: el código y la configuración son legibles y modificables, lo que facilita su uso como material didáctico.
+- Prototipado de tareas de emparejamiento en genómica o datos biológicos: dado el nombre del autor (Unijenagenomics), el repositorio podría orientarse a *matching* de secuencias, aunque esto no se confirma en la información disponible.
+- Integración como componente en un *pipeline* de investigación: el formato safetensors y la licencia MIT permiten incorporarlo a flujos experimentales sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que no se reclama ninguna puntuacion de benchmark en el repositorio y que el checkpoint de inicializacion no ha sido entrenado ni auditado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se reclama ninguna puntuación de benchmark en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint completo en fp32 ocupa aproximadamente 99 KB (24.832 parametros x 4 bytes); en fp16, unos 50 KB. Cabe en cualquier GPU, e incluso en memoria de sistema.
-- GPU recomendadas: no se requiere GPU. Cualquier acelerador CUDA o incluso CPU es suficiente para la inicializacion publicada; una GPU solo tendria sentido si se amplia la configuracion para un entrenamiento real.
-- GPU de consumo: si, cabe en cualquier GPU de consumo, incluida cualquier RTX o incluso en GPU integrada.
-- Opciones de despliegue: no hay soporte publicado para vLLM, TGI, llama.cpp u Ollama, ni pesos GGUF. El unico camino documentado es `python model.py --help` y la inspeccion del bloque `__main__`; las APIs genericas de carga automatica necesitan un adaptador explicito.
-- Latencia y throughput: no disponibles. Con este numero de parametros la inferencia seria del orden de microsegundos a milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible; con 16.576 parámetros, el checkpoint cabe holgadamente en cualquier GPU, pero al no ser un modelo entrenado la estimación no es representativa.
+- GPU recomendadas: no disponible; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) sería suficiente para ejecutar el *smoke test*.
+- Cabe en GPU consumer: sí, con margen amplio, dado el reducido tamaño del checkpoint.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser una implementación personalizada, el despliegue requeriría cargar el código propio con un adaptador explícito.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada / contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Unijenagenomics/matching | 24.832 | no disponible | BSD-3-Clause | Hugging Face, sin entrenar |
-| BEiT-base (patch16, 224) | 86 M | imagen 224x224 (196 parches) | MIT | Hugging Face, checkpoint entrenado |
-| ViT-base (patch16, 224) | 86 M | imagen 224x224 (196 parches) | Apache-2.0 | Hugging Face, checkpoint entrenado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Unijenagenomics/matching | 16.576 | no disponible | sin benchmarks | MIT | Hugging Face |
+| Efficientformer oficial (variantes) | no disponible | no disponible | benchmarks publicados en visión | licencia del proyecto original | repositorios oficiales |
+| Otros modelos de *matching* | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion es estructural, no de rendimiento: los dos modelos de referencia son transformers de vision entrenados y publicados con pesos listos para inferencia, mientras que este repositorio solo ofrece una inicializacion de 24.832 parametros. Cualquier comparacion cuantitativa exigiria entrenar esta configuracion bajo el mismo presupuesto de datos, ajuste y semillas que las alternativas, tal como recomienda la propia model card. Los datos de las alternativas provienen de su documentacion publica y conviene verificarlos en el momento de uso.
+No se dispone de información suficiente para establecer una comparativa cuantitativa fiable con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no esta entrenado: es una inicializacion para pruebas de humo y no produce resultados utiles en ninguna tarea real.
-- No se ha auditado robustez, equidad (fairness) ni transferencia de dominio.
-- No se declara ningun benchmark, metrica de tarea ni resultado reproducible; cualquier cifra que se publique en el futuro debera documentarse por separado de los valores por defecto del repositorio.
-- La tarea de "matching" no esta definida en la informacion disponible: no se especifica el tipo de pares, la modalidad de entrada ni la metrica objetivo.
-- No se declaran idiomas soportados, tamano de contexto ni formato de entrada, lo que impide evaluar su adecuacion multilingue o de contexto largo.
-- Licencia BSD-3-Clause: permite uso comercial y modificacion con conservacion del aviso de copyright y la clausula de no endorsement, pero la propia model card advierte de que deben revisarse por separado los terminos de los datos de origen si se usa con datasets externos.
-- Implementacion a medida: no funciona con APIs genericas de carga automatica (por ejemplo `AutoModel`) sin un adaptador explicito, lo que anade friccion de integracion.
-- Riesgo de alucinacion: no evaluable en un modelo sin entrenar; no es aplicable a un checkpoint de inicializacion.
-- Advertencia de produccion: no debe desplegarse en ningun flujo de produccion en su estado actual.
+- El checkpoint no ha sido entrenado ni auditado para robustez, equidad o transferencia de dominio.
+- No se han publicado benchmarks; cualquier uso en producción carece de evidencia de rendimiento.
+- Riesgo de alucinación y sesgos: no evaluado.
+- No se especifican idiomas soportados ni limitaciones de contexto.
+- La licencia MIT permite uso comercial, pero el autor recomienda revisar por separado los términos de los datos de origen si se usan datasets externos.
+- Al ser una implementación personalizada, las APIs automáticas de carga requieren un adaptador explícito.
+- El tamaño del repositorio (0.0 GB) y el número de parámetros (16.576) sugieren que el artefacto es un esqueleto, no un modelo funcional para tareas reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Unijenagenomics/matching
-- Repositorio BEiT original (referencia arquitectonica, no vinculada por el autor): no disponible en la busqueda realizada
-- Papers, blogs, repos y demos del autor: no disponibles en la busqueda realizada
-- Nota: la busqueda web asociada no devolvio ningun resultado relevante sobre este modelo; los unicos enlaces recuperados no guardan relacion con el repositorio y se han descartado.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

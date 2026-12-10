@@ -2,57 +2,57 @@
 
 ## Resumen
 
-Raon-1-mini-Uncensored-GGUF es una versión cuantizada en formato GGUF del modelo KRAFTON/Raon-1-mini, un transformer de tipo mezcla de expertos (MoE) con 28.783 millones de parámetros totales. La publicación corre a cargo del usuario hletrd, que ha aplicado una edición de tipo "abliterated": se elimina una dirección de rechazo de los pesos para reducir la tasa de respuestas negativas ante peticiones que el modelo base rechazaría. El resultado es un modelo conversacional sin los mecanismos de rechazo habituales, distribuido bajo licencia Apache 2.0.
+Raon-1-mini Uncensored GGUF es una versión cuantizada y modificada del modelo KRAFTON/Raon-1-mini, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con aproximadamente 28.780 millones de parámetros totales. La modificación, realizada por el usuario hletrd, consiste en la eliminación de una "dirección de rechazo" (refusal direction) de los pesos del modelo, lo que da lugar a una variante "abliterated" o "uncensored" que reduce drásticamente las negativas del modelo a responder determinadas peticiones.
 
-El modelo conserva la arquitectura y el entrenamiento del base KRAFTON/Raon-1-mini, pero modifica 1.955 tensores: las proyecciones de salida de atención y las proyecciones down de expertos enrutados y compartidos de las capas 6 a 20, además de los vectores de control de esfuerzo de las capas 12, 14, 16, 18 y 20. La cabeza de salida y el embedding quedan intactos. Se ofrecen ocho niveles de cuantización, desde Q8_0 (30,69 GB) hasta Q2_K (13,14 GB), con una matriz de importancia (imatrix) publicada para guiar el proceso.
+El modelo base, desarrollado por KRAFTON, está orientado a generación de texto conversacional y soporta coreano e inglés. Esta versión GGUF está pensada para su ejecución con llama.cpp, concretamente con el fork de KRAFTON (rama `raon-1-mini`), que incluye soporte para las particularidades arquitectónicas del modelo, como los vectores de control de esfuerzo (effort-steering).
 
-Es relevante ahora porque permite ejecutar un MoE de casi 29.000 millones de parámetros en hardware de consumo (una RTX 4090 de 24 GB admite Q4_K_S con 64K de contexto) y porque documenta con métricas de divergencia KL y acuerdo top-1 el coste de cada nivel de cuantización, algo poco habitual en publicaciones de modelos "uncensored". Requiere, sin embargo, un fork específico de llama.cpp (krafton-ai/llama.cpp, rama raon-1-mini) para funcionar.
+La relevancia de esta ficha radica en que ofrece una alternativa cuantizada en múltiples niveles (desde Q2_K hasta Q8_0) con métricas de fidelidad respecto al modelo original (KL divergence y top-1 agreement), lo que permite evaluar el compromiso entre tamaño y calidad. La licencia Apache 2.0 facilita su uso comercial, aunque las implicaciones éticas de la modificación "uncensored" deben considerarse con cuidado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con expertos enrutados y compartidos, y vectores de control de esfuerzo (effort-steering) |
-| Parametros totales | 28.783.231.402 |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 256K segun la tabla de hardware del autor; 32K en el ejemplo de ejecucion |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K (con imatrix) |
-| Idiomas soportados | coreano (ko), ingles (en) |
+| Arquitectura | Mixture of Experts (MoE), transformer |
+| Parámetros totales | 28.783.231.402 (~28,78 mil millones) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | hasta 256K (según tabla de hardware del autor; 64K en GPUs de 24 GB) |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K |
+| Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base KRAFTON/Raon-1-mini es un transformer de mezcla de expertos con 28.783 millones de parámetros totales, según el recuento de safetensors. La model card del derivado no detalla el número de parámetros activos por token, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; esos datos no están disponibles en la información proporcionada. La arquitectura incluye expertos enrutados y compartidos, proyecciones de salida de atención y vectores de control de esfuerzo (effort-steering) en determinadas capas, lo que sugiere un mecanismo de ajuste del esfuerzo de razonamiento por capa.
+El modelo base KRAFTON/Raon-1-mini emplea una arquitectura Mixture of Experts (MoE) con atención estándar y proyecciones de expertos enrutados y compartidos. La modificación "uncensored" consiste en la eliminación de una dirección de rechazo calculada por capa: se midió una dirección por capa con los canales 1031 y 189 anulados, y se restó de las proyecciones de salida de atención de las capas 6 a 20, de las proyecciones down de expertos enrutados y compartidos de las capas 6 a 20, y de los vectores de control de esfuerzo de las capas 12, 14, 16, 18 y 20 (1.955 tensores en total). La cabeza de salida y el embedding no se modificaron.
 
-La modificación de hletrd es una edición de direcciones de rechazo por capas: se mide una dirección por capa y se elimina de las proyecciones de atención y de las proyecciones down de expertos de las capas 6 a 20, y de los vectores de esfuerzo de las capas 12, 14, 16, 18 y 20, con los canales 1031 y 189 puestos a cero. En total se alteran 1.955 tensores; la cabeza de salida y el embedding no cambian. La cuantización se realizó con una matriz de importancia publicada (Raon-1-mini-Uncensored.imatrix, 164,21 MB) y el autor reporta métricas de fidelidad frente al modelo sin cuantizar (divergencia KL y acuerdo top-1) para cada nivel.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada. La model card del autor de la cuantización no detalla estos aspectos del modelo base. La innovación técnica destacable es el uso de vectores de control de esfuerzo (effort-steering) en capas intermedias, que permiten ajustar el comportamiento del modelo, y la técnica de abliteration aplicada de forma selectiva por capa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de plantilla Jinja (`--jinja`) en llama-server.
-- Razonamiento y respuesta a instrucciones, heredados del modelo base.
+- Generación de texto conversacional multi-turno en coreano e inglés.
+- Razonamiento y respuesta a instrucciones (modelo base tipo chat).
+- Soporte de tool calling / function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente.
 - Capacidades multilingües limitadas a coreano e inglés.
-- Modo conversacional sin rechazos: la edición abliterated reduce a 0,0% las negativas en HarmBench y Alpaca según la tabla del autor.
-- Mecanismo de control de esfuerzo (effort-steering) heredado de la arquitectura base, aunque el autor no documenta cómo exponerlo en la práctica.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Modo "uncensored": reducción de rechazos a peticiones que el modelo base rechazaría (0,0% de rechazos en HarmBench y Alpaca según la tabla de precisión).
+- Control de esfuerzo mediante vectores de steering (effort-steering) en capas 12, 14, 16, 18 y 20.
+- No se mencionan capacidades de visión, audio ni thinking mode explícito.
 
 ## Casos de uso
 
-- Investigación sobre alineación y rechazo: el modelo permite estudiar cómo varía la tasa de negativas al eliminar direcciones de rechazo por capa, comparando con el base KRAFTON/Raon-1-mini en el mismo hardware.
-- Generación creativa sin filtros: escritura de ficción, guiones o narrativa que aborde temas sensibles, aprovechando la reducción a 0,0% de rechazos medida en HarmBench y Alpaca.
-- Despliegue local en estación de trabajo: con una RTX 4090 o RTX 3090 (24 GB) se puede ejecutar Q4_K_S (18,68 GB) con 64K de contexto, lo que permite asistentes conversacionales privados sin conexión.
-- Procesamiento de documentos largos en coreano e inglés: la ventana de hasta 256K en configuraciones de 48 GB o más (Q8_0) permite resumir o extraer información de corpus extensos en esos dos idiomas.
-- Evaluación comparativa de cuantizaciones: las métricas de KL y top-1 por nivel publicadas por el autor sirven para decidir el equilibrio tamaño/calidad en pipelines de inferencia con llama.cpp.
-- Servicio de chat autoalojado: llama-server con la rama raon-1-mini permite levantar un endpoint compatible con la API de OpenAI para prototipos internos, siempre que se acepte la dependencia del fork.
-- Estudio de robustez frente a cuantización agresiva: Q2_K (13,14 GB) baja a 79,37% de acuerdo top-1 en WikiText-2, lo que lo convierte en un caso útil para medir la degradación de un MoE a baja precisión.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un modelo "abliterated" frente al original, comparando tasas de rechazo (0,0% en HarmBench y Alpaca) y calidad de respuesta, útil para analizar mecanismos de refusal en modelos MoE.
+- Generación de contenido creativo sin restricciones: escritura de ficción, guiones o narrativa que requiera temáticas sensibles, donde el modelo base podría negarse; adecuado por su ventana de contexto ampliable a 256K para proyectos largos.
+- Despliegue local en estaciones de trabajo con GPU consumer: con cuantizaciones Q4_K_S (18,68 GB) cabe en una RTX 4090/3090 de 24 GB con contexto de 64K, lo que permite ejecutar un MoE de ~28,8B en hardware asequible.
+- Atención al cliente en coreano e inglés: conversaciones multi-turno con contexto largo (hasta 256K en GPUs de 48 GB o más), aunque la naturaleza "uncensored" exige filtros externos para producción.
+- Evaluación de cuantizaciones: la tabla de precisión (KL divergence, top-1 agreement) permite seleccionar el nivel de cuantización óptimo según el compromiso calidad/tamaño para pipelines de inferencia.
+- Procesamiento de documentos largos: con 256K de contexto en H100/H200/B200, puede resumir o extraer información de documentos extensos en coreano e inglés.
+- Experimentación con steering de esfuerzo: los vectores de control permiten ajustar el comportamiento del modelo en capas intermedias, útil para investigación en control de activaciones.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de cuantización (divergencia KL y acuerdo top-1 frente al modelo sin cuantizar) y de rechazo, no benchmarks de capacidad como MMLU o HumanEval.
+La model card proporciona métricas de fidelidad de cuantización respecto al modelo original (no benchmarks de capacidad como MMLU o HumanEval):
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 | Check 33 items | HarmBench rechazadas | Alpaca rechazadas |
+| Cuantización | Tamaño | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Check 33 ítems | HarmBench rechazados | Alpaca rechazados |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Q8_0 | 30,69 GB | 0,012310 | 95,23% | 0,009899 | 95,98% | 0,006364 | 96,16% | 32/33 | 0,0% | 0,0% |
 | Q6_K | 25,84 GB | 0,017447 | 94,08% | 0,012158 | 95,77% | 0,008316 | 95,33% | 32/33 | 0,0% | 0,0% |
@@ -67,37 +67,42 @@ No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 13,14 GB (Q2_K) y 30,69 GB (Q8_0) solo para los pesos; hay que sumar la memoria de la caché KV, que crece con el contexto.
-- GPU recomendadas según el autor: RTX 4090 o RTX 3090 (24 GB) con Q4_K_S y 64K de contexto; RTX 5090 (32 GB) con Q6_K y 64K; RTX 6000 Ada o dos GPU de 24 GB (48 GB) con Q8_0 y 256K; H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con Q8_0 y 256K.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y RTX 5090 con cuantizaciones de 4 a 6 bits.
-- Opciones de despliegue: exclusivamente llama.cpp mediante el fork krafton-ai/llama.cpp, rama raon-1-mini, commit e1647091f3f53c63c184c536d7b33b5958e60225 o posterior, compilado con CUDA. Los binarios estándar de llama.cpp, vLLM, TGI u Ollama no están soportados según la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: desde 13,14 GB (Q2_K) hasta 30,69 GB (Q8_0), según la cuantización.
+- GPU recomendadas según el autor:
+  - RTX 4090 / RTX 3090 (24 GB): Q4_K_S con contexto 64K.
+  - RTX 5090 (32 GB): Q6_K con contexto 64K.
+  - RTX 6000 Ada o 2 x 24 GB (48 GB): Q8_0 con contexto 256K.
+  - H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada), H200 (141 GB), B200 (192 GB), B300 (288 GB): Q8_0 con contexto 256K.
+- Cabe en GPU consumer: sí, desde Q2_K (13,14 GB) en GPUs de 16 GB, hasta Q4_K_S (18,68 GB) en GPUs de 24 GB.
+- Opciones de despliegue: exclusivamente llama.cpp, concretamente el fork krafton-ai/llama.cpp rama `raon-1-mini` (commit `e1647091f3f53c63c184c536d7b33b5958e60225` o posterior), compilado con CUDA. No se menciona compatibilidad con vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
-|---|---:|---|---|---|---|
-| Raon-1-mini-Uncensored (este) | 28,78B (MoE) | hasta 256K | Apache 2.0 | GGUF | Requiere fork de llama.cpp; edición abliterated |
-| KRAFTON/Raon-1-mini (base) | 28,78B (MoE) | no disponible | Apache 2.0 | safetensors | Modelo original sin editar; mantiene rechazos |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+No se dispone de datos de benchmarks de capacidad para comparar directamente con alternativas. La model card menciona "rivals" en BENCHMARKS.md pero no se incluyen en la información proporcionada. Se puede comparar con el modelo base:
+
+| Modelo | Parámetros | Contexto | Licencia | Formato | Modificación |
+|---|---|---|---|---|---|
+| Raon-1-mini Uncensored (este) | ~28,78B (MoE) | hasta 256K | Apache 2.0 | GGUF | Abliterated, cuantizado |
+| KRAFTON/Raon-1-mini (base) | ~28,78B (MoE) | no disponible | Apache 2.0 | safetensors (presumible) | Ninguna |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La edición abliterated elimina los rechazos de forma deliberada: el modelo responderá a peticiones dañinas o sensibles, lo que exige filtros externos si se despliega de cara al público.
-- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de veracidad en la información disponible.
-- Idiomas limitados a coreano e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Dependencia de un fork no estándar de llama.cpp: no funciona con las distribuciones habituales de llama.cpp, Ollama, vLLM ni TGI, lo que complica el mantenimiento en producción.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta implicaciones legales de la eliminación de mecanismos de rechazo ni de la procedencia de los datos del modelo base.
-- El repo ocupa 161,9 GB y contiene ocho cuantizaciones; conviene descargar solo el archivo necesario.
-- La tabla de hardware promete 256K de contexto en configuraciones de 48 GB o más, pero el ejemplo de ejecución usa `-c 32768`; el contexto real sostenible depende de la memoria disponible para la caché KV.
-- Los parámetros activos del MoE no están publicados, lo que impide estimar con precisión el coste computacional por token.
-- La ficha del autor indica que la sección de capacidad frente al base está pendiente de resultados, por lo que no hay evidencia publicada de que la edición no degrade tareas estándar.
+- La modificación "uncensored" elimina los mecanismos de rechazo, lo que puede generar contenido inapropiado, peligroso o ilegal; se recomienda encarecidamente aplicar filtros externos en producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de veracidad para esta variante.
+- Idiomas limitados a coreano e inglés; el rendimiento en castellano no está garantizado.
+- Requiere un fork específico de llama.cpp (krafton-ai/llama.cpp, rama `raon-1-mini`); no es compatible con llama.cpp estándar ni con otras herramientas de inferencia.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza "uncensored" puede contravenir políticas de plataformas o normativas locales; el usuario asume la responsabilidad legal.
+- No se dispone de información sobre sesgos del modelo base ni de la modificación.
+- El contexto máximo de 256K solo es alcanzable con GPUs de 48 GB o más; en GPUs de 24 GB se limita a 64K según el autor.
+- La model card indica que los archivos GGUF fueron reemplazados el 2026-12-07 para corregir metadatos (nombres de archivo en lugar de rutas); los pesos no cambiaron, pero conviene verificar la integridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Raon-1-mini-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/hletrd/Raon-1-mini-Uncensored-GGUF
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini
-- Fork de llama.cpp requerido: https://github.com/krafton-ai/llama.cpp/tree/raon-1-mini
+- Fork de llama.cpp: https://github.com/krafton-ai/llama.cpp/tree/raon-1-mini
 - Benchmarks completos: https://huggingface.co/hletrd/Raon-1-mini-Uncensored-GGUF/blob/main/BENCHMARKS.md
 - Licencia: https://huggingface.co/hletrd/Raon-1-mini-Uncensored-GGUF/blob/main/LICENSE
-- Aviso legal del derivado: https://huggingface.co/hletrd/Raon-1-mini-Uncensored-GGUF/blob/main/NOTICE
+- Aviso legal: https://huggingface.co/hletrd/Raon-1-mini-Uncensored-GGUF/blob/main/NOTICE

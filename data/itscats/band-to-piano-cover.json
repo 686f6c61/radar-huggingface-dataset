@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "ItsCats/band-to-piano-cover",
+  "slug": "itscats-band-to-piano-cover",
+  "author": "ItsCats",
+  "url": "https://huggingface.co/ItsCats/band-to-piano-cover",
+  "created_at": "2026-12-10T04:57:34.000Z",
+  "updated_at": "2026-12-10T04:59:09.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "music",
+    "piano",
+    "piano-cover",
+    "music-transcription",
+    "beat-tracking",
+    "audio",
+    "audio-classification",
+    "dataset:slakh2100",
+    "dataset:pop909",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6086775,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google",
+      "url": "https://www.google.com/maps/d/u/0/",
+      "snippet": "Google Maps allows users to create, customize, and share maps with various features for navigation, exploration, and discovering …"
+    }
+  ]
+}

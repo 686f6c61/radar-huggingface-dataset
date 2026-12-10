@@ -2,96 +2,86 @@
 
 ## Resumen
 
-Dama-gusul es un ajuste fino (fine-tuning) publicado por el usuario Johnnybae en Hugging Face, derivado del modelo base `unsloth/gemma-4-e2b-it-unsloth-bnb-4bit`. Se distribuye bajo licencia Apache 2.0 y está etiquetado con los pipelines `image-text-to-text` y `text-generation-inference`, lo que indica que se trata de un modelo multimodal capaz de procesar imagenes y texto como entrada y generar texto como salida. El repositorio ocupa 10,3 GB y contiene pesos en formato safetensors con 5.123.178.051 parametros totales, una cifra que coincide aproximadamente con un almacenamiento en precision de 16 bits.
+Dama-gusul es un ajuste fino (finetune) del modelo multimodal Gemma 4 E2B instruido, publicado por el usuario Johnnybae en Hugging Face. Se trata de un modelo de tipo image-text-to-text, es decir, acepta entradas combinadas de imagen y texto y genera texto como salida. El modelo base es la variante cuantizada en 4 bits de Unsloth (unsloth/gemma-4-E2B-it-unsloth-bnb-4bit), que a su vez deriva de la familia Gemma 4 de Google.
 
-El modelo se ha entrenado, segun la model card, con la libreria Unsloth y TRL de Hugging Face, con una aceleracion declarada de 2x respecto a un entrenamiento convencional. No se especifica el conjunto de datos de ajuste, el numero de tokens utilizados, ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO sobre el modelo base.
+El repositorio contiene 5.123.178.051 parametros en formato safetensors (aproximadamente 5,1 mil millones) y ocupa 18,5 GB, lo que sugiere pesos almacenados en una precision superior a la del checkpoint base cuantizado. El ajuste se realizo con Unsloth y la libreria TRL de Hugging Face, segun indica la propia model card, con una licencia Apache 2.0.
 
-Su relevancia actual es limitada pero ilustrativa: se trata de un ejemplo de ajuste fino de bajo coste sobre una familia de modelos abiertos (Gemma), reproducible con herramientas de consumo en una sola GPU, y publicado con licencia permisiva. En el momento de redactar esta ficha el repositorio acumula 0 descargas y 0 likes, y no se ha publicado ninguna evaluacion de rendimiento.
+La relevancia de este modelo es limitada y muy especifica: se trata de un finetune comunitario con solo 17 descargas y sin likes en el momento de la consulta, sin documentacion sobre el dataset de ajuste, el proceso de entrenamiento ni evaluaciones. Resulta util unicamente como ejemplo de flujo de trabajo de finetuning multimodal con Unsloth, no como modelo de referencia para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (pipeline `image-text-to-text`); no se detalla en la informacion disponible si emplea mezcla de expertos ni el tipo exacto de atencion |
+| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Gemma 4 E2B; detalles internos no disponibles |
 | Parametros totales | 5.123.178.051 (segun safetensors) |
-| Parametros activos | No disponible (no se declara arquitectura de mezcla de expertos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en el repositorio (solo se declaran pesos safetensors). El modelo base se distribuye cuantizado en 4 bits (`bnb-4bit`) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | el modelo base esta en bnb-4bit; el repo publicado contiene safetensors (precision exacta no disponible) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible identifica el modelo base como `unsloth/gemma-4-e2b-it-unsloth-bnb-4bit`, es decir, un modelo de la familia Gemma en su variante instructiva, cuantizado a 4 bits y redistribuido por Unsloth. El pipeline declarado (`image-text-to-text`) implica una arquitectura con torre de vision mas un decodificador de lenguaje, orientada a tareas de pregunta-respuesta sobre imagenes y generacion de texto condicionada por entrada visual. No se especifica el numero de capas, la dimension del modelo, el mecanismo de atencion ni si se emplean tecnicas como atencion lineal o decodificacion especulativa. Tampoco se detalla la longitud de contexto soportada.
+La arquitectura es la del modelo base Gemma 4 E2B en su variante instruida, un transformer multimodal capaz de procesar imagenes y texto. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, mecanismos de atencion ni sobre si incorpora innovaciones como atencion lineal o decodificacion especulativa; la model card no detalla nada de esto.
 
-En cuanto al entrenamiento, la model card unicamente indica que el ajuste se realizo con Unsloth y la libreria TRL de Hugging Face, con una mejora de velocidad declarada de 2x. No se aportan datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el numero de epocas, la tasa de aprendizaje ni la aplicacion de tecnicas de alineacion (RLHF, DPO, ORPO). Tampoco hay informacion sobre si el ajuste afecto a la torre de vision o solo al decodificador de texto. El hecho de partir de un modelo ya cuantizado en 4 bits sugiere un flujo de QLoRA, aunque esto no se confirma en la documentacion.
+El entrenamiento consistio en un finetune supervisado sobre el checkpoint unsloth/gemma-4-E2B-it-unsloth-bnb-4bit, realizado con Unsloth y TRL. No se especifica el dataset utilizado, el numero de tokens de entrenamiento, la composicion de los datos, ni si hubo fases de RLHF o DPO. Tampoco se indica la precision del entrenamiento ni si se aplicaron tecnicas como LoRA o QLoRA, aunque el uso de Unsloth y un base en 4 bits apunta a un ajuste eficiente en memoria. No hay informacion sobre el hardware empleado ni la duracion del entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como `conversational` y deriva de una variante instructiva, por lo que se espera que soporte dialogos multi-turno.
-- Entrada multimodal: el pipeline `image-text-to-text` indica capacidad de procesar imagenes junto con texto, presumiblemente heredada del modelo base.
-- Razonamiento y conocimiento general: no hay evaluaciones publicadas que confirmen el nivel conservado tras el ajuste.
-- Generacion de codigo y matematicas: no disponible; no se documenta ningun resultado especifico.
-- Tool calling / function calling: no disponible; no se menciona soporte explicito.
-- Capacidades de agente y razonamiento multi-paso: no disponible; no se documenta.
-- Capacidades multilingues: la model card declara unicamente ingles (`en`), por lo que no se garantiza un comportamiento fiable en castellano u otros idiomas.
-- Modo de razonamiento explicito (thinking), audio o video: no disponible.
+- Generacion de texto condicionada por imagen (image-text-to-text), heredada del modelo base Gemma 4 E2B instruido.
+- Conversacion multi-turno en ingles, segun el tag conversational del repositorio.
+- Procesamiento de imagenes como entrada junto a instrucciones textuales.
+- Compatibilidad con text-generation-inference y endpoints_compatible, lo que facilita su despliegue en infraestructura de inferencia estandar.
+- Capacidades de tool calling, agentes o razonamiento multi-paso: no documentadas en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
+- Modo thinking, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes multimodales: al ser un modelo de ~5.100 millones de parametros con licencia Apache 2.0, puede desplegarse en una sola GPU para experimentar con flujos de pregunta-respuesta sobre imagenes sin coste de licencia.
-- Clasificacion y descripcion de imagenes en lotes internos: el pipeline `image-text-to-text` permite generar descripciones o etiquetas a partir de imagenes; util en tareas de catalogacion siempre que se valide la calidad con datos propios, dado que no hay benchmarks publicados.
-- Base para ajustes finos especificos de dominio: al estar publicado con pesos safetensors y licencia permisiva, sirve como punto de partida para QLoRA sobre datos propios en sectores como retail o inspeccion visual.
-- Experimentacion academica con tecnicas de ajuste eficiente: el modelo documenta el uso de Unsloth y TRL, por lo que es un caso practico para estudiar flujos de entrenamiento con cuantizacion de 4 bits y comparar costes.
-- Generacion de documentacion asistida a partir de capturas o diagramas: en entornos de desarrollo, puede emplearse para transcribir y comentar diagramas tecnicos, sujeto a verificacion humana por el riesgo de alucinacion.
-- Evaluacion comparativa de familias Gemma: permite medir el impacto de un ajuste fino sobre un modelo base instructivo ya cuantizado, con un presupuesto de hardware reducido.
-- Chatbot interno de bajo coste en ingles: para equipos que trabajen en ingles y necesiten un asistente on-premise sin dependencia de APIs externas, siempre que se asuma la ausencia de garantias de calidad.
+- Prototipado de asistentes visuales en ingles: el modelo puede recibir una imagen y una pregunta textual y devolver una descripcion o respuesta, util para validar rapidamente pipelines multimodales antes de pasar a modelos mayores.
+- Experimentacion academica con finetuning multimodal: sirve como ejemplo reproducible de como ajustar un Gemma 4 E2B con Unsloth y TRL, comparando el checkpoint resultante con el base.
+- Extraccion de informacion de capturas o documentos escaneados en ingles: dado su caracter image-text-to-text, puede emplearse para transcribir o resumir contenido visual en flujos internos de baja criticidad.
+- Generacion de descripciones de imagenes para catalogos o inventarios en ingles, siempre que se valide la calidad de salida por la ausencia de evaluaciones publicadas.
+- Base para nuevos finetunes comunitarios: al estar bajo Apache 2.0 y en safetensors, puede reutilizarse como punto de partida para ajustes adicionales con licencia permisiva.
+- Despliegue en entornos con TGI o endpoints compatibles para pruebas de integracion de APIs multimodales, aprovechando el tag endpoints_compatible del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor no incluye metricas de MMLU, HumanEval, GSM8K, MMMU ni de ninguna otra evaluacion, y la busqueda web realizada no devolvio resultados relevantes sobre el modelo (unicamente paginas de directorios telefonicos sin relacion con el ambito de la IA).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision de 16 bits (bf16/fp16): aproximadamente 10,3 GB solo para los pesos, mas el coste de la cache KV y el procesamiento de imagenes; en la practica se recomienda reservar entre 12 y 16 GB.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 5-6 GB de pesos, con un total practico de 8-10 GB.
-- VRAM estimada en cuantizacion de 4 bits (por ejemplo GGUF Q4_K_M, si se genera): entre 3 y 4 GB de pesos, con un total practico de 5-6 GB, mas el coste adicional de la torre de vision.
-- GPU profesionales: A100 (40/80 GB), H100 o L40S cubren el modelo con margen amplio y permiten lotes grandes.
-- GPU de consumo compatibles: RTX 4090 o RTX 3090 (24 GB) ejecutan el modelo en bf16 sin problemas; RTX 4080/4070 Ti Super (16 GB) pueden hacerlo con margen ajustado; RTX 3060 (12 GB) requerira cuantizacion; tarjetas con 8 GB o menos necesitaran 4 bits y posibles recortes en la resolucion de imagen.
-- Opciones de despliegue: la etiqueta `text-generation-inference` sugiere compatibilidad con TGI; tambien son plausibles transformers (libreria declarada), vLLM y Unsloth para entrenamiento e inferencia. El uso de llama.cpp u Ollama requiere convertir los pesos a GGUF y depende de que la herramienta soporte la arquitectura de la familia Gemma empleada; no se publica ningun archivo GGUF en el repositorio.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token en ninguna configuracion de hardware.
+- VRAM estimada para inferencia: con 5,1 mil millones de parametros, en fp16 se requieren aproximadamente 10-11 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion 4 bits podria reducirse a unos 3-4 GB de pesos.
+- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con TGI; RTX 4090 (24 GB) o RTX 3090 para inferencia en fp16 con margen ajustado.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas en fp16, y en tarjetas de 8-12 GB si se cuantiza a 4 u 8 bits.
+- Opciones de despliegue: transformers, text-generation-inference (el repo incluye el tag correspondiente), llama.cpp u Ollama si se generan pesos GGUF (no incluidos en el repo), y vLLM para servir en lote.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-La comparativa siguiente se ofrece como referencia orientativa de categoria (modelos multimodales abiertos de menos de 10.000 millones de parametros). Los datos de los modelos alternativos provienen de conocimiento general sobre dichos lanzamientos y deberian verificarse en sus fichas oficiales antes de usarse en una decision de produccion.
-
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Johnnybae/dama-gusul | 5.123 millones | No disponible | Imagen y texto a texto | Apache 2.0 | Hugging Face, safetensors |
-| Gemma 3 4B IT (Google) | ~4.000 millones | 128.000 tokens | Imagen y texto a texto | Licencia Gemma (con restricciones de uso) | Hugging Face, safetensors, GGUF |
-| Qwen2.5-VL-3B-Instruct | ~3.750 millones | 32.000 tokens (ampliable con YaRN) | Imagen y texto a texto | Apache 2.0 | Hugging Face, safetensors, GGUF |
-| SmolVLM2-2.2B (Hugging Face) | ~2.200 millones | No disponible | Imagen y video a texto | Apache 2.0 | Hugging Face, safetensors |
+| Johnnybae/dama-gusul | 5,1 B | no disponible | Apache 2.0 | Hugging Face, 17 descargas | Finetune comunitario sin evaluaciones |
+| unsloth/gemma-4-E2B-it-unsloth-bnb-4bit (base) | no disponible | no disponible | Apache 2.0 (segun repo) | Hugging Face | Checkpoint base en 4 bits del que deriva |
+| Gemma 4 E2B-it (original de Google) | no disponible | no disponible | no disponible en la informacion | Hugging Face / Google | Modelo oficial instruido multimodal |
 
-Frente a estas alternativas, la ventaja de dama-gusul es su licencia Apache 2.0 sin las restricciones de la licencia Gemma, mientras que su principal desventaja es la ausencia total de documentacion tecnica y de evaluaciones publicadas, ademas del soporte declarado unicamente en ingles.
+No se dispone de datos de rendimiento comparativo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Ausencia de evaluacion: no existe ningun benchmark publicado, por lo que se desconoce si el ajuste fino ha degradado las capacidades del modelo base (fenomeno de olvido catastrofico).
-- Riesgo elevado de alucinacion: al no haber datos de alineacion ni evaluaciones, no puede asumirse fiabilidad factual en produccion.
-- Idiomas: la model card declara unicamente ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
-- Contexto: se desconoce la longitud de contexto soportada, lo que impide planificar aplicaciones con documentos largos o historiales extensos.
-- Sesgos: no se documenta ningun proceso de mitigacion de sesgos ni la composicion del dataset de ajuste, por lo que se heredan los sesgos del modelo base y de los datos empleados.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base de la familia Gemma, ya que las licencias de los modelos derivados pueden arrastrar obligaciones adicionales.
-- Trazabilidad: el autor no publica detalles del entrenamiento (dataset, hiperparametros, hardware), lo que dificulta la reproducibilidad.
-- Madurez: el repositorio tiene 0 descargas y 0 likes, sin evidencia de uso en produccion ni mantenimiento posterior a la fecha de publicacion (20 de septiembre de 2026, con ultima actualizacion el mismo dia).
-- Formato: solo se publican pesos safetensors; no hay versiones GGUF ni cuantizaciones listas para consumir en herramientas de inferencia local.
+- Ausencia total de evaluaciones: no hay benchmarks, metricas ni validacion humana publicada, por lo que la calidad del finetune es desconocida.
+- Dataset de ajuste no documentado: se desconoce que datos se usaron, lo que impide evaluar sesgos introducidos o sobreajuste.
+- Idioma: el modelo esta declarado solo para ingles; su comportamiento en castellano no esta garantizado.
+- Riesgo de alucinacion: inherente a los modelos generativos, agravado por la falta de evaluacion especifica del finetune.
+- Licencia Apache 2.0 declarada por el autor, pero conviene verificar las condiciones del modelo base Gemma y de la variante de Unsloth antes de un uso comercial.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo.
+- Repositorio de 18,5 GB con solo 17 descargas y sin mantenimiento aparente; riesgo de que no se actualice o corrija.
+- No apto como modelo de produccion sin una evaluacion previa exhaustiva por parte del equipo que lo adopte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Johnnybae/dama-gusul
-- Modelo base: https://huggingface.co/unsloth/gemma-4-e2b-it-unsloth-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Libreria TRL de Hugging Face: https://github.com/huggingface/trl
-- Paper o blog oficial del modelo: no disponible
-- Resultados de la busqueda web: no se encontraron enlaces relevantes; los resultados devueltos correspondian a directorios telefonicos alemanes sin relacion con el modelo.
+- Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it-unsloth-bnb-4bit
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- TRL de Hugging Face: https://github.com/huggingface/trl

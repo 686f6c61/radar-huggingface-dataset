@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 10816,
+  "downloads_30d": 10960,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -42,5 +42,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "为什么不少人对Gemini模型进步感到惊讶，明明Gemini在25年是top1，…",
+      "url": "https://www.zhihu.com/question/2105104766212760055",
+      "snippet": "实际上Gemini即使在3.8 flash时代，这几点做的也不错。 Gemini救狗命（字面意思，家里的狗子）的事也说过不止一次了。 别家模型 …Read more"
+    }
+  ]
 }

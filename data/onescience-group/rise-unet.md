@@ -2,99 +2,87 @@
 
 ## Resumen
 
-RISE-UNet es un modelo de aprendizaje profundo para la prediccion subestacional de humedad del suelo en la zona radicular, desarrollado por investigadores de la Universidad de Auburn y reproducido de forma independiente por el grupo OneScience. El modelo combina predicciones dinamicas con redes neuronales para generar, de forma recursiva, cinco anomalias semanales de humedad del suelo y estimar probabilidades de sequia mediante ensembles. Está pensado para horizontes de prediccion de semanas 1 a 5, un rango temporal (subestacional) que tradicionalmente queda en tierra de nadie entre la prediccion meteorologica a medio plazo y la prediccion climatica estacional.
+RISE-UNet es un modelo de aprendizaje profundo disenado para la prediccion subestacional de humedad del suelo en la zona radicular y para la previsión de sequías repentinas (flash droughts). Lo proponen investigadores de la Universidad de Auburn y combina pronosticos dinamicos de modelos climaticos con una red neuronal convolucional de tipo UNet++ enriquecida con bloques residuales, inception y squeeze-and-excitation. El modelo predice recursivamente anomalias semanales de humedad del suelo para las semanas 1 a 5 y estima probabilidades de sequía mediante un ensemble de 11 miembros.
 
-A diferencia de los modelos de lenguaje, RISE-UNet es una red convolucional de tipo UNet++ con operadores residuales, inception y squeeze-and-excitation, aplicada sobre rejillas geoespaciales. Se entrenó con datos de humedad del suelo GLEAM (0-100 cm), reanálisis ERA5 y reforecasts de GEFSv12 y ECMWF S2S, y opera sobre una rejilla regional de 48x96 a 0,5 grados con 11 miembros de ensemble. Su ambito geografico declarado cubre Estados Unidos continental, China y Australia.
+El repositorio de Hugging Face es una reproduccion de ingenieria independiente de las especificaciones publicas del modelo, publicada por OneScience-Group. No se ha confirmado la existencia de un checkpoint preentrenado oficial con licencia independiente: el codigo del articulo original esta en OSF, pero los pesos entrenados no se distribuyen en este repositorio. El entrenamiento y la inferencia se validan con datos sinteticos que preservan la rejilla de 48x96 a 0,5 grados, los 11 miembros del ensemble y el protocolo recursivo de cinco semanas.
 
-La relevancia actual del modelo reside en su enfoque hibrido: fusiona reanálisis y reforecasts dinamicos en lugar de sustituirlos, y produce predicciones probabilisticas de sequia (eventos por debajo del percentil 20). El repositorio de Hugging Face es una reproduccion de ingenieria con datos sinteticos y no incluye un checkpoint preentrenado oficial con licencia independiente confirmada.
+El modelo trabaja sobre rejillas regionales de Estados Unidos continental, China y Australia, usando datos de humedad del suelo GLEAM (0-100 cm), reanalisis ERA5 y reforecasts de GEFSv12 y ECMWF S2S. Su relevancia radica en cubrir el hueco de prediccion entre los pronosticos meteorologicos a corto plazo y las predicciones estacionales, un rango (subestacional, 2-6 semanas) historicamente con baja habilidad predictiva para variables hidrologicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional UNet++ con operadores residuales, inception y squeeze-and-excitation; prediccion recursiva sobre rejilla geoespacial |
+| Arquitectura | CNN tipo UNet++ con bloques residuales, inception y squeeze-and-excitation, prediccion recursiva |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; la entrada es una rejilla de 48x96 a 0,5 grados con variables semanales historicas y de pronostico |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo espacial, no secuencial de texto); rejilla regional de 48x96 a 0,5 grados |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles; documentacion y metadatos) |
-| Licencia | apache-2.0 (codigo del repositorio); el paper original esta bajo CC BY-NC-ND 4.0 |
-| Formato de pesos | checkpoint PyTorch (`result/checkpoints/rise_unet.pt`); salidas de inferencia en `.npz` |
+| Idiomas soportados | en (documentacion); el modelo no procesa lenguaje natural |
+| Licencia | Apache 2.0 (codigo del repositorio); articulo original bajo CC BY-NC-ND 4.0 |
+| Formato de pesos | checkpoint PyTorch (`rise_unet.pt`); no se distribuyen pesos preentrenados oficiales |
 
 ## Arquitectura y entrenamiento
 
-RISE-UNet es una arquitectura convolucional que integra cuatro bloques de operaciones: conexiones residuales, modulos inception (convoluciones en paralelo de distinto tamano de kernel), mecanismos squeeze-and-excitation (recalibrado de canales por atencion) y el esquema de codificador-decodificador con conexiones densas anidadas de UNet++. Sobre esta base se aplica un protocolo de prediccion recursiva: el modelo genera la anomalia de la semana 1, la realimenta para producir la semana 2 y asi hasta la semana 5. La inferencia mantiene dropout estocastico para generar 11 miembros de ensemble, lo que permite estimar incertidumbre y probabilidades de sequia. El diseno incorpora tambien una restriccion sobre la dispersion del ensemble en la funcion de perdida, junto con perdidas de supervision profunda.
+RISE-UNet es una red convolucional espacial, no un transformer. Combina operaciones de UNet++ (conexiones densas entre niveles del encoder y decoder) con bloques residuales para facilitar el entrenamiento profundo, modulos inception para capturar patrones multi-escala y squeeze-and-excitation para recalibrar canales de caracteristicas. La prediccion es recursiva: la salida de la semana t se realimenta como entrada para predecir la semana t+1, generando cinco anomalias semanales consecutivas. La incertidumbre se modela con un ensemble de 11 miembros de pronosticos dinamicos combinado con dropout estocastico en inferencia, lo que produce una distribucion probabilistica de la humedad del suelo.
 
-El entrenamiento utiliza humedad del suelo de la zona radicular (0-100 cm) de GLEAM como variable objetivo, reanálisis ERA5 y reforecasts de GEFSv12 y ECMWF S2S como fuentes de entrada. La rejilla declarada es de 48x96 a 0,5 grados con 11 miembros de ensemble y variables semanales historicas y de pronostico. No se especifica en la informacion disponible el numero de tokens o muestras de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (no aplicables a este tipo de modelo). El repositorio distribuido en Hugging Face es una reproduccion que usa datos sinteticos con el mismo protocolo de cinco semanas y los mismos operadores RISE, pero con menor numero de inicializaciones, menor anchura de red y menos epocas; sus resultados validan el flujo de trabajo y no representan el rendimiento del paper.
+El entrenamiento usa humedad del suelo en la zona radicular de GLEAM (0-100 cm), reanalisis ERA5 y reforecasts de GEFSv12 y ECMWF S2S. La funcion de perdida incluye supervision profunda en multiples niveles de la red y una restriccion sobre la dispersion del ensemble, optimizada con la metrica CRPSexp (Continuous Ranked Probability Score exponencial). Se desconoce el numero exacto de tokens o muestras de entrenamiento, la composicion detallada del dataset y si se aplicaron tecnicas de RLHF o DPO (no aplicables a este tipo de modelo). El repositorio incluye datos sinteticos que reducen el numero de inicializaciones, el ancho de la red y las epocas para verificar el flujo de trabajo, sin reproducir el rendimiento del articulo.
 
 ## Capacidades
 
-- Prediccion de anomalias de humedad del suelo en la zona radicular para las semanas 1 a 5 de forma recursiva.
-- Prediccion de sequia subestacional: identificacion de eventos con valores por debajo del percentil 20.
-- Prediccion por ensembles: 11 miembros generados combinando 11 miembros dinamicos con dropout estocastico en inferencia, lo que habilita estimaciones probabilisticas.
-- Modelado hibrido: fusion de reanálisis (ERA5) y reforecasts dinamicos (GEFSv12, ECMWF S2S).
-- Cobertura geografica declarada: Estados Unidos continental, China y Australia.
-- Metricas de evaluacion integradas: ACC semanal, CRPS y GSS para sequia, ademas de generacion de figuras de error espacial (por ejemplo, la semana 3).
-- Entrenamiento multi-GPU mediante `torchrun` con DDP en dos procesos.
-- Ejecucion en ModelScope o OneCode para validacion de datos estructurados, entrenamiento, inferencia, metricas probabilisticas de precipitacion y visualizacion.
-- No se declaran capacidades de generacion de texto, codigo, matematicas, vision, tool calling ni agentes; no es un modelo de lenguaje.
+- Prediccion de anomalias de humedad del suelo en la zona radicular para las semanas 1 a 5 sobre rejillas regionales de Estados Unidos continental, China y Australia.
+- Deteccion y prevision de sequías repentinas mediante umbral del percentil 20 de humedad del suelo.
+- Prediccion probabilistica por ensemble con 11 miembros y dropout estocastico en inferencia.
+- Modelado hibrido que fusiona reanalisis (ERA5, GLEAM) con reforecasts dinamicos (GEFSv12, ECMWF S2S).
+- Entrenamiento multi-GPU mediante `torchrun` con paralelismo de datos (DDP).
+- Evaluacion con metricas probabilisticas: ACC semanal, CRPS y GSS de sequía.
+- Ejecucion en entornos GPU y DCU (aceleradores domesticos) a traves del framework OneScience.
+- Generacion de visualizaciones de error espacial (figura de la semana 3).
 
 ## Casos de uso
 
-- Prediccion subestacional de humedad del suelo: el modelo genera anomalias semanales para las semanas 1 a 5 sobre la rejilla de 48x96, útil para planificacion agricola y gestion de recursos hidricos en las regiones cubiertas.
-- Alerta temprana de sequia: al identificar eventos por debajo del percentil 20 con antelacion de hasta cinco semanas, permite activar protocolos de mitigacion antes de que la sequia se manifieste en la superficie.
-- Analisis probabilistico de riesgo: el ensemble de 11 miembros y el dropout estocastico en inferencia permiten construir distribuciones de probabilidad en lugar de predicciones puntuales, adecuadas para cuantificar incertidumbre.
-- Investigacion en prediccion subestacional: como baseline hibrido reproducible para comparar el valor anadido del aprendizaje profundo frente a reforecasts dinamicos puros (GEFSv12, ECMWF S2S).
-- Integracion en pipelines de reanálisis: al fusionar ERA5 con reforecasts, el modelo puede insertarse en cadenas existentes de monitorizacion hidrologica que ya consumen estas fuentes.
-- Desarrollo y validacion de metodologia: el repositorio permite entrenar y evaluar el flujo completo con datos sinteticos antes de aplicar los datos reales sujetos a licencia, lo que facilita la verificacion de infraestructura y del protocolo recursivo.
-- Experimentacion en hardware nacional (DCU): soporta despliegue en aceleradores DCU con DTK 25.04.2, relevante en entornos con restricciones de acceso a GPU comerciales.
-- Entrenamiento distribuido a escala: el soporte de `torchrun` con DDP permite escalar el entrenamiento a multiples procesos sobre rejillas de mayor resolucion o mas inicializaciones.
+- Prevision subestacional de humedad del suelo: el modelo predice anomalias semanales para las semanas 1-5 sobre la rejilla de 48x96, permitiendo a servicios meteorologicos anticipar deficits hidricos con hasta cinco semanas de antelacion.
+- Alerta temprana de sequías repentinas: identificando eventos por debajo del percentil 20, los gestores de recursos hidricos pueden activar protocolos de restriccion o reserva antes de que la sequía sea visible en indicadores superficiales.
+- Planificacion agricola: los agricultores de las regiones cubiertas pueden ajustar calendarios de riego y siembra segun la probabilidad de deficit de humedad en la zona radicular, que es la variable directamente relevante para los cultivos.
+- Gestion de embalses y recursos hidricos: las predicciones probabilisticas del ensemble de 11 miembros permiten cuantificar la incertidumbre y dimensionar reservas con niveles de confianza explicitos.
+- Investigacion climatica: el modelo sirve como referencia hibrida para estudiar la habilidad predictiva subestacional y comparar el valor anadido del deep learning frente a los pronosticos dinamicos puros.
+- Validacion de pipelines cientificos: el repositorio permite ejecutar el flujo completo (datos sinteticos, entrenamiento, inferencia, evaluacion) en ModelScope o OneCode para verificar infraestructura antes de desplegar con datos reales.
+- Entrenamiento distribuido en clusters: mediante `torchrun` con DDP se puede escalar el entrenamiento a multiples GPU o DCU para reproducir el modelo a escala completa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio advierte explicitamente que los resultados obtenidos con datos sinteticos verifican el flujo de trabajo pero no representan el rendimiento del paper. La evaluacion integrada calcula ACC semanal, CRPS y GSS de sequia, pero no se proporcionan valores numericos.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio indica explicitamente que los resultados con datos sinteticos solo verifican el flujo de trabajo y no representan el rendimiento del articulo. Las metricas que el pipeline calcula (ACC semanal, CRPS, GSS de sequía) no incluyen valores de referencia en la model card.
 
 ## Requisitos de hardware
 
-- Acelerador recomendado: GPU o DCU. El README indica que una GPU o DCU es lo recomendado para el flujo completo.
-- CPU: puede ejecutar la configuracion de conectividad por defecto con muestra pequena, segun el README.
-- DCU: requiere DTK 25.04.2 o una version compatible recomendada por OneScience.
-- VRAM estimada: no disponible de forma explicita. Dado que la arquitectura es una red convolucional sobre una rejilla de 48x96 (y no un transformer de gran escala), es previsible que quepa con holgura en GPUs de consumo, pero no se confirma ninguna cifra concreta en la informacion proporcionada.
-- GPU recomendadas: no disponibles de forma explicita.
-- Despliegue: scripts propios de Python/PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`); entrenamiento multi-proceso con `torchrun --nproc_per_node=2`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible; el modelo es una CNN de tamano moderado sobre una rejilla de 48x96, por lo que se espera un consumo bajo, pero no se proporcionan cifras.
+- GPU recomendadas: no se especifican modelos concretos; la model card recomienda GPU o DCU.
+- CPU: puede ejecutar la configuracion de conectividad con muestra pequena por defecto.
+- DCU: requiere DTK 25.04.2 o version compatible recomendada por OneScience.
+- Cabe en GPU de consumo: probablemente si, dado el tamano de la rejilla y la naturaleza convolucional, aunque no se confirma con cifras.
+- Opciones de despliegue: scripts de Python con PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), entrenamiento multi-GPU con `torchrun` y DDP; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
 - Latencia y throughput: no disponibles.
-- Almacenamiento de salidas: checkpoint en `result/checkpoints/rise_unet.pt`, metricas en `result/training/metrics.json` y `result/evaluation/metrics.json`, predicciones en `result/output/predictions.npz`.
 
 ## Comparativa con modelos similares
 
-No se proporcionan en la informacion modelos comparables con especificaciones equivalentes. Los unicos sistemas de referencia citados en el material son las fuentes de reforecast dinamico empleadas como entrada y como base de comparacion en el paper.
-
-| Sistema | Tipo | Ambito | Licencia / disponibilidad |
-|---|---|---|---|
-| RISE-UNet | Aprendizaje profundo hibrido (UNet++ recursivo) | Prediccion subestacional de humedad del suelo, 48x96 | Codigo apache-2.0; sin checkpoint preentrenado oficial confirmado |
-| GEFSv12 (reforecast) | Modelo dinamico | Prediccion subestacional global | Sujeto a los terminos de la fuente; usado como entrada |
-| ECMWF S2S (reforecast) | Modelo dinamico | Prediccion subestacional global | Sujeto a los terminos de la fuente; usado como entrada |
-
-No se dispone de datos cuantitativos de rendimiento relativo en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (prediccion subestacional de humedad del suelo con deep learning) ni datos de rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No hay checkpoint preentrenado oficial con licencia independiente confirmada: el codigo del paper esta en OSF, pero el repositorio advierte que no se pudo confirmar un checkpoint preentrenado licenciado de forma independiente.
-- Los resultados del repositorio proceden de datos sinteticos con menor numero de inicializaciones, menor anchura y menos epocas; no son representativos del rendimiento real del modelo.
-- El paper original esta bajo CC BY-NC-ND 4.0, lo que restringe el uso comercial de la publicacion. El codigo del repositorio se distribuye bajo apache-2.0, pero los datos GLEAM, ERA5, GEFSv12 y ECMWF S2S mantienen sus propias licencias y terminos.
-- Cobertura geografica limitada y declarada a Estados Unidos continental, China y Australia; no se garantiza su comportamiento fuera de estas regiones.
-- Resolucion espacial fija de 0,5 grados en una rejilla de 48x96; no se documenta soporte para otras resoluciones o dominios.
-- Riesgo de error en predicciones mas alla de la semana 5: la recursion puede acumular error a medida que se propaga la realimentacion entre semanas.
-- Al ser un modelo de prediccion fisica y no un modelo de lenguaje, no procede evaluar alucinacion en el sentido habitual, pero si existe incertidumbre asociada a la prediccion de eventos extremos, mitigada parcialmente por el ensemble.
-- No se documentan sesgos especificos del modelo en la informacion disponible.
-- Dependencia de herramientas y entornos concretos: la instalacion de `onescience` se realiza desde un mirror propio, y el soporte DCU exige DTK 25.04.2 o compatible.
+- No se distribuyen pesos preentrenados oficiales: el repositorio es una reproduccion de ingenieria y el checkpoint del articulo no esta confirmado con licencia independiente.
+- Los resultados con datos sinteticos no representan el rendimiento real del modelo; no deben citarse como validacion cientifica.
+- Cobertura geografica limitada a Estados Unidos continental, China y Australia; no se garantiza su validez en otras regiones.
+- El modelo depende de datos de entrada especificos (GLEAM, ERA5, GEFSv12, ECMWF S2S) sujetos a sus propias licencias y terminos de uso.
+- El articulo original esta bajo CC BY-NC-ND 4.0, lo que restringe usos comerciales de la publicacion, aunque el codigo del repositorio es Apache 2.0.
+- La prediccion recursiva a cinco semanas puede acumular error a medida que avanza el horizonte.
+- No procesa lenguaje natural ni ofrece tool calling, agentes o capacidades multimodales; es un modelo cientifico de regresion espacial.
+- Riesgo de sesgo derivado de los datos de entrenamiento (reanalisis y reforecasts) y de la representatividad de las regiones cubiertas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/RISE-UNet
-- Paper (Nature Communications): https://doi.org/10.1038/s41467-025-62761-3
-- Codigo del paper (OSF): https://osf.io/6y4kh/
-- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills
+- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/RISE-UNet
+- Articulo: https://doi.org/10.1038/s41467-025-62761-3
+- Codigo del articulo original: https://osf.io/6y4kh/
 - OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
 - OneSkills en GitHub: https://github.com/onescience-ai/oneskills
+- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills

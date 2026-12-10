@@ -2,52 +2,49 @@
 
 ## Resumen
 
-LightGlue for SuperPoint Open es un conjunto de pesos del emparejador (matcher) LightGlue afinados específicamente para los puntos clave y descriptores de SuperPoint Open, la implementación de SuperPoint con licencia MIT del repositorio rpautrat/SuperPoint (variante `superpoint_v6_from_tf.pth`). Lo desarrolla el usuario onat-inak y parte de los pesos oficiales de LightGlue para SuperPoint publicados por el Computer Vision and Geometry Lab (CVG) de ETH Zurich. No es un modelo de lenguaje ni un extractor de características: es exclusivamente el módulo de emparejamiento, y el repositorio no incluye pesos de SuperPoint.
+LightGlue (SiMa) es un modelo de emparejamiento de puntos clave (keypoint matching) derivado de LightGlue, el matcher basado en aprendizaje desarrollado por el Computer Vision and Geometry Lab de ETH Zurich. El modelo ha sido ajustado por SiMa.ai a partir de los pesos oficiales de LightGlue para SuperPoint, empleando como extractor los puntos clave y descriptores de SuperPoint Open, la variante con licencia MIT de rpautrat/SuperPoint. El repositorio contiene exclusivamente el matcher: no incluye los pesos de SuperPoint.
 
-El modelo resuelve el problema de correspondencia de características entre pares de imágenes (feature matching), un paso central en pipelines de visión por computador como SLAM, odometría visual, reconstrucción 3D o registro de imágenes. Su relevancia radica en que permite combinar un matcher afinado con un extractor de puntos clave de licencia permisiva (MIT), evitando las restricciones de uso del SuperPoint original de Magic Leap, y todo el conjunto queda bajo Apache-2.0.
+El modelo resuelve el problema de establecer correspondencias entre los puntos clave de dos imágenes, una etapa central en pipelines de visión por computador como SLAM, reconstrucción 3D, odometría visual o registro de imágenes. Frente al LightGlue original, este ajuste está especializado en un dominio concreto: escenas de aeródromo renderizadas desde una cámara de dron con inclinación descendente a resolución 640x480.
 
-Arquitectura y tamaño: se trata de una red de atención (transformer ligero) para emparejamiento de descriptores, con 12.443.729 parámetros en float32 según los safetensors publicados. El ajuste se realizó sobre escenas renderizadas de un dron con cámara frontal a 640x480, con 512 puntos clave por imagen, por lo que su dominio de validez es acotado.
+Con 12,4 millones de parámetros en float32, es un modelo ligero orientado a despliegue eficiente. Su relevancia actual radica en que demuestra un flujo de ajuste fino con entrenamiento consciente de cuantización sobre datos sintéticos, pensado para integrarse en sistemas embebidos de visión (SiMa.ai fabrica aceleradores de inferencia para edge). La licencia Apache-2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LightGlue (matcher basado en atención para emparejamiento de descriptores); compatible con la configuración de ETH-CVG/lightglue_superpoint |
-| Parametros totales | 12.443.729 (float32) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible; los pesos publicados son float32 |
-| Idiomas soportados | no aplica |
+| Arquitectura | LightGlue (matcher basado en atención, derivado de ETH-CVG/lightglue_superpoint) |
+| Parametros totales | 12.443.729 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | pesos publicados en float32; ajuste con entrenamiento consciente de cuantización (QAT), pasos de cuantización no especificados |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors, float32) y config.json |
-| Entrada | 512 puntos clave por imagen, posiciones normalizadas y descriptores de 256 dimensiones con norma L2 |
-| Resolución de entrenamiento | 640x480 |
-| Modelo base | ETH-CVG/lightglue_superpoint (fine-tune) |
+| Formato de pesos | safetensors (model.safetensors, float32) |
 
 ## Arquitectura y entrenamiento
 
-LightGlue es un emparejador que recibe dos conjuntos de puntos clave con sus descriptores y predice correspondencias mediante capas de atención cruzada y autoatención, con mecanismos de poda adaptativa que reducen el coste computacional en pares fáciles. Este repositorio conserva la arquitectura y los nombres de tensores de ETH-CVG/lightglue_superpoint (el `config.json` es idéntico), de modo que puede cargarse con la misma librería `lightglue`.
+El modelo es un matcher LightGlue que opera sobre puntos clave y descriptores de SuperPoint Open. La entrada sigue la convención de LightGlue: posiciones de puntos clave normalizadas y descriptores L2-normalizados de 256 dimensiones, con 512 puntos clave por imagen y radio NMS de 2. La arquitectura y los nombres de tensores coinciden con los de ETH-CVG/lightglue_superpoint, ya que el config.json se mantiene sin cambios.
 
-El ajuste partió de los pesos oficiales de LightGlue para SuperPoint de cvg/LightGlue y se realizó con el framework glue-factory, manteniendo congelado el extractor SuperPoint Open a 512 puntos clave y radio NMS 2. Los datos consisten en aproximadamente 39.000 pares de entrenamiento y 4.500 de validación a 640x480, renderizados en NVIDIA Isaac Sim desde una cámara de dron con orientación hacia delante sobre una escena de aeródromo construida únicamente con activos CC0 y CC-BY-4.0. Se aplicó entrenamiento consciente de cuantización (quantization-aware training) durante 4.000 pasos; los pesos publicados son los resultantes en float tras ese proceso.
+El ajuste fino partió de los pesos oficiales de LightGlue para SuperPoint y se realizó con el framework glue-factory, manteniendo congelado el extractor SuperPoint Open. El conjunto de datos comprende aproximadamente 39.000 pares de entrenamiento y 4.500 de validación a 640x480, renderizados en NVIDIA Isaac Sim desde una cámara frontal de dron sobre una escena de aeródromo construida únicamente con activos CC0 y CC-BY-4.0. Se aplicaron 4.000 pasos de entrenamiento consciente de cuantización (QAT); los pesos publicados son los resultantes en float32 tras dicho proceso.
 
 ## Capacidades
 
-- Emparejamiento de características entre pares de imágenes a partir de puntos clave y descriptores de SuperPoint Open.
-- Predicción de correspondencias punto a punto con puntuaciones de confianza asociadas.
-- Funcionamiento con 512 puntos clave por imagen y descriptores de 256 dimensiones L2-normalizados.
-- Integración con la librería `lightglue` y compatibilidad de configuración con ETH-CVG/lightglue_superpoint.
-- Diseñado para cámaras con inclinación descendente a resolución 640x480 (dominio de entrenamiento).
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Emparejamiento de puntos clave entre dos imágenes, devolviendo correspondencias a partir de descriptores SuperPoint Open.
+- Extracción implícita de correspondencias robustas mediante atención, propia de la arquitectura LightGlue.
+- Operación con 512 puntos clave por imagen y descriptores de 256 dimensiones.
+- Diseñado para cámaras con inclinación descendente y resolución 640x480 (dominio de ajuste).
+- Compatible con el ecosistema glue-factory y con la librería lightglue.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión semántica, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Odometría visual y SLAM: el matcher establece correspondencias entre fotogramas consecutivos o entre fotograma y mapa, y su poda adaptativa reduce el coste en pares con poco solapamiento, lo que encaja en pipelines de tiempo real con cámaras de dron.
-- Registro de imágenes aéreas: para alinear tomas de un vehículo aéreo con cámara hacia delante sobre escenas tipo aeródromo, el dominio exacto con el que se entrenó el modelo.
-- Reconstrucción 3D y structure-from-motion: las correspondencias fiables entre pares de vistas alimentan la triangulación y el ajuste de haces en pipelines de fotogrametría.
-- Localización visual basada en mapa: comparar la imagen actual de la cámara con una base de imágenes georreferenciadas para estimar la pose, aprovechando la licencia permisiva del conjunto extractor más matcher.
-- Sustitución de SuperPoint propietario en productos comerciales: al combinar SuperPoint Open (MIT) con este matcher (Apache-2.0), se evitan las restricciones del SuperPoint original de Magic Leap en despliegues de producción.
-- Prototipado e investigación en visión: punto de partida reproducible para experimentar con fine-tuning de LightGlue sobre otros dominios, dado que el repositorio documenta el pipeline (glue-factory, Isaac Sim) y los datos sintéticos empleados.
-- Verificación de pares de imágenes en inspección: detección de cambios o validación de solapamiento entre capturas sucesivas en tareas de inspección con UAV, siempre que la cámara y la escena se aproximen al dominio de entrenamiento.
+- Odometría visual y SLAM aéreo: el modelo empareja puntos clave entre fotogramas consecutivos de una cámara de dron, proporcionando correspondencias para estimar el movimiento relativo de la cámara. Su ajuste específico a cámaras descendentes lo hace adecuado para navegación de UAV en escenas tipo aeródromo.
+- Registro de imágenes en reconstrucción 3D: las correspondencias entre pares de vistas alimentan etapas de triangulación y bundle adjustment en pipelines de fotogrametría aérea.
+- Localización visual: comparación de una imagen capturada en vuelo con un mapa o conjunto de referencia para estimar la pose mediante correspondencias de puntos clave.
+- Seguimiento de características en vídeo: emparejamiento entre fotogramas para mantener trayectorias de puntos y estimar flujo o movimiento de la escena.
+- Despliegue en edge: con 12,4 millones de parámetros y pesos float32, el modelo es candidato a ejecutarse en aceleradores de inferencia de bajo consumo, coherente con el origen del ajuste en SiMa.ai, previa conversión y cuantización.
+- Evaluación de pipelines de matching sintético-a-real: sirve para probar la transferencia de un matcher entrenado en Isaac Sim a imágenes reales de dron antes de desplegarlo en producción.
+- Prototipado en investigación: base ligera y con licencia permisiva para experimentar con variantes de SuperPoint y flujos de matching en visión geométrica.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy reducida; con 12,4 millones de parámetros en float32 los pesos ocupan aproximadamente 50 MB, y el consumo real lo domina el extractor SuperPoint y el tamaño del lote de puntos clave, no el matcher.
-- GPU recomendadas: cualquier GPU moderna sirve; para despliegue en producción con vídeo a alta frecuencia se recomiendan RTX 4090, A100 o H100 por margen de throughput, aunque el matcher en sí no las exige.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM, e incluso en CPU para pares de imágenes aislados.
-- Opciones de despliegue: librería `lightglue` (PyTorch) junto con el extractor SuperPoint Open de rpautrat/SuperPoint; exportación a ONNX/TensorRT no documentada en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy reducida; con 12,4 millones de parámetros en float32, los pesos ocupan aproximadamente 50 MB, por lo que la inferencia cabe en cualquier GPU consumer con margen amplio (el consumo dominante será el del extractor SuperPoint, no incluido en el repositorio).
+- GPU recomendadas: cualquier GPU moderna es suficiente; para despliegue en edge, aceleradores tipo SiMa.ai MLSoC previa conversión; en servidor, tarjetas de gama media o incluso CPU.
+- Cabe en GPU consumer: sí, en cualquier modelo actual (RTX 3060 en adelante) e incluso en GPUs integradas para lotes pequeños.
+- Opciones de despliegue: librería lightglue, PyTorch con safetensors, glue-factory para evaluación; no aplican vLLM, llama.cpp, Ollama ni TGI por tratarse de un modelo de visión.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dominio | Licencia | Notas |
-|---|---|---|---|---|
-| onat-inak/lightglue-superpoint-open | 12,4 M | Matcher afinado para SuperPoint Open, escena de dron 640x480 | Apache-2.0 | Pesos solo del matcher; requiere extractor aparte |
-| ETH-CVG/lightglue_superpoint | no disponible | Matcher oficial LightGlue para SuperPoint | no disponible en la informacion | Punto de partida del fine-tune; configuración idéntica |
-| cvg/LightGlue (repositorio oficial) | no disponible | Matcher genérico con variantes para SuperPoint, DISK, ALIKED | Apache-2.0 | Referencia original de ETH Zurich; sin ajuste al dominio de dron |
-| SuperPoint original (Magic Leap) | no disponible | Extractor de puntos clave y descriptores | Licencia no comercial | No es un matcher, pero condiciona la elección del pipeline por sus restricciones de uso |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| onat-inak/lightglue-superpoint-open (este) | 12,4 M | no aplica | Matcher LightGlue ajustado a SuperPoint Open, escena aérea 640x480 | Apache-2.0 | Hugging Face |
+| ETH-CVG/lightglue_superpoint | no disponible | no aplica | Matcher LightGlue oficial para SuperPoint de Magic Leap | Apache-2.0 | Hugging Face |
+| cvg/LightGlue (oficial) | no disponible | no aplica | Matcher generalista para SuperPoint y otros extractores | Apache-2.0 | GitHub / Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: los pesos se ajustaron con una cámara de dron hacia delante, inclinación descendente y resolución 640x480; el autor indica que otras cámaras y escenas no se han evaluado, por lo que el rendimiento fuera de ese dominio puede degradarse.
-- Entrenamiento exclusivamente sintético (Isaac Sim sobre una escena de aeródromo), lo que puede introducir una brecha de dominio respecto a imágenes reales.
-- El repositorio contiene solo el matcher: es imprescindible disponer por separado del extractor SuperPoint Open (`superpoint_v6_from_tf.pth`) para usarlo.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- Riesgo de correspondencias incorrectas en escenas con poca textura, cambios de iluminación extremos u oclusiones; no se documentan métricas de precisión o recall que permitan acotar ese riesgo.
-- Aunque la licencia del matcher es Apache-2.0, los activos CC-BY-4.0 de la escena de entrenamiento exigen atribución según CREDITS.md; conviene revisarlo antes de redistribuir derivados.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria publicada.
+- Debe usarse únicamente con SuperPoint Open; no es compatible con el SuperPoint de Magic Leap (para ese caso existe ETH-CVG/lightglue_superpoint).
+- Los pesos están ajustados a una cámara descendente a 640x480; el rendimiento puede degradarse con otras cámaras, resoluciones o escenas. El autor recomienda probarlos con imágenes propias antes de confiar en ellos.
+- Entrenado sobre escenas sintéticas de aeródromo renderizadas en Isaac Sim; posible brecha de dominio respecto a imágenes reales.
+- No incluye los pesos de SuperPoint: requiere el extractor por separado.
+- No es un modelo de lenguaje ni de visión semántica; no admite prompts, texto ni razonamiento.
+- Riesgo de correspondencias erróneas en regiones repetitivas o con poca textura, inherente al matching de puntos clave.
+- Licencia Apache-2.0 permite uso comercial; el NOTICE indica que SiMa.ai modificó los pesos originales y CREDITS.md atribuye los activos CC-BY-4.0 de la escena de entrenamiento, cuyo cumplimiento debe respetarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/onat-inak/lightglue-superpoint-open
 - Modelo base: https://huggingface.co/ETH-CVG/lightglue_superpoint
-- Repositorio oficial de LightGlue: https://github.com/cvg/LightGlue
-- Framework de entrenamiento glue-factory: https://github.com/cvg/glue-factory
-- SuperPoint Open (MIT): https://github.com/rpautrat/SuperPoint
 - Paper de LightGlue: https://arxiv.org/abs/2306.13643
+- Repositorio LightGlue (cvg): https://github.com/cvg/LightGlue
+- Framework glue-factory: https://github.com/cvg/glue-factory
+- SuperPoint Open (rpautrat): https://github.com/rpautrat/SuperPoint

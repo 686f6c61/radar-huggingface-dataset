@@ -2,87 +2,92 @@
 
 ## Resumen
 
-TanaPeacer/sst2-bert-sentiment es un modelo de clasificación de texto basado en la arquitectura BERT y ajustado, según indica su nombre, sobre el conjunto de datos SST-2 (Stanford Sentiment Treebank, tarea de análisis de sentimiento binario). Lo publica el usuario TanaPeacer en Hugging Face con la librería transformers. El repositorio tiene un tamaño de 0,4 GB y contiene pesos en formato safetensors con 109.483.778 parámetros totales, cifra coherente con un BERT-base estándar (aproximadamente 110 millones de parámetros).
+`sst2-bert-sentiment` es un modelo de clasificación de sentimiento en ingles desarrollado por el usuario TanaPeacer. Se trata de un fine-tuning de `google-bert/bert-base-uncased` sobre el conjunto de datos GLUE SST-2, orientado a clasificar oraciones de resenas de peliculas como positivas o negativas. El modelo resuelve una tarea acotada de clasificacion binaria de texto y es relevante como ejemplo de ajuste fino ligero de BERT con un bucle de entrenamiento propio en PyTorch, sin recurrir a la API `Trainer` de la libreria transformers.
 
-El modelo resuelve una tarea concreta y acotada: la clasificación binaria de sentimiento (positivo/negativo) sobre texto en inglés. No es un modelo generativo ni conversacional, sino un encoder que produce una etiqueta por secuencia de entrada. Su relevancia es la de un componente ligero y especializado, útil como clasificador dentro de pipelines mayores, no como modelo de propósito general.
+Arquitectonicamente es un transformer encoder BERT-base con 109.483.778 parametros totales (cifra real confirmada en los pesos safetensors) y una ventana de contexto de 512 tokens, la estandar de BERT-base. El repositorio ocupa 0,4 GB y la licencia es Apache 2.0. El autor declara una precision del 93,2 % en el split de validacion de SST-2 (872 oraciones), un resultado competitivo para un ajuste de solo dos epocas sobre una GPU T4.
 
-La model card está generada automáticamente y no aporta información sustantiva: no documenta datos de entrenamiento, hiperparámetros, licencia, idiomas ni resultados de evaluación. La ficha siguiente refleja únicamente lo que puede inferirse de los metadatos del repositorio y de la arquitectura declarada, marcando como "no disponible" todo aquello que el autor no ha publicado.
+El modelo esta pensado para inferencia rapida y economica en tareas de analisis de sentimiento en ingles, con una huella de memoria reducida que permite desplegarlo en hardware de consumo. No obstante, su alcance es limitado: solo dos clases, solo ingles y entrenado exclusivamente con resenas de peliculas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer, según tag `bert`) |
-| Parámetros totales | 109.483.778 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (BERT-base admite típicamente 512 tokens, no confirmado por el autor) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors, presumiblemente fp32/fp16) |
-| Idiomas soportados | no disponible (el dataset SST-2 es en inglés, pero el autor no lo declara) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer encoder (BERT-base, no disponible el detalle exacto de capas/cabezas en la informacion) |
+| Parametros totales | 109.483.778 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (estandar de BERT-base; no confirmado explicitamente en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es BERT, un encoder transformer bidireccional. El recuento de 109.483.778 parámetros coincide con la configuración BERT-base (12 capas, 768 de dimensión oculta, 12 cabezas de atención) más una cabeza de clasificación para dos etiquetas, aunque el autor no confirma la configuración exacta. El tag `arxiv:1910.09700` corresponde al artículo de Lacoste et al. sobre impacto ambiental, citado en la plantilla de la model card, no a un paper del modelo.
+El modelo parte de `google-bert/bert-base-uncased`, un transformer encoder con atencion bidireccional, y anade una cabeza de clasificacion para dos clases (negativo = 0, positivo = 1). El ajuste fino se realizo con un bucle de entrenamiento personalizado en PyTorch, sin usar la API `Trainer`. Los datos de entrenamiento son el conjunto de entrenamiento de SST-2, compuesto por 67.349 oraciones de resenas de peliculas. Se uso el optimizador AdamW con una tasa de aprendizaje de 5e-5, decaimiento lineal hasta cero sin warmup, tamano de lote de 32 con padding dinamico y dos epocas de entrenamiento sobre una GPU NVIDIA T4 en Google Colab. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales, algo esperable en un modelo de clasificacion.
 
-No hay información publicada sobre el procedimiento de entrenamiento: ni número de tokens, ni composición del dataset (más allá de la referencia a SST-2 en el nombre), ni si hubo ajuste fino desde un checkpoint BERT preentrenado, ni hiperparámetros, ni técnicas de regularización. La model card conserva todos los campos de la plantilla por defecto con "[More Information Needed]". No se documenta ninguna innovación técnica.
+No se documentan innovaciones tecnicas destacables como decodificacion especulativa o atencion lineal; se trata de un ajuste fino convencional de BERT. El autor indica que el split de validacion no se uso para ajuste de hiperparametros, lo que refuerza la validez del 93,2 % reportado como metrica de evaluacion.
 
 ## Capacidades
 
-- Clasificación de texto binaria: presumiblemente sentimiento positivo/negativo, dado el nombre del modelo y el dataset SST-2.
-- Codificación de texto: al ser un encoder BERT, puede extraer representaciones contextuales de secuencias.
-- No dispone de generación de texto, razonamiento, código, matemáticas ni visión.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles ni declaradas; SST-2 es monolingüe en inglés.
-- No dispone de modo thinking ni capacidades multimodales.
+- Clasificacion binaria de sentimiento (positivo/negativo) en oraciones en ingles.
+- Generacion de etiquetas con puntuacion de confianza asociada (score) mediante el pipeline `text-classification`.
+- Inferencia rapida y de baja latencia por el reducido tamano del modelo (109 M de parametros).
+- Integracion sencilla con la libreria transformers y con text-embeddings-inference (etiqueta `text-embeddings-inference` presente).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (vision, audio). No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas de producto: clasificar reseñas en inglés como positivas o negativas para agregar métricas de satisfacción. Adecuado por su tamaño reducido y su especialización en la tarea.
-- Moderación de comentarios: filtrar automáticamente comentarios de tonalidad negativa en foros o secciones de opinión, siempre que el texto esté en inglés.
-- Enrutamiento de tickets de soporte: etiquetar la polaridad de un mensaje entrante para priorizar respuestas a clientes insatisfechos.
-- Extracción de señales en redes sociales: procesar grandes volúmenes de publicaciones cortas en inglés para medir sentimiento de marca a bajo coste computacional.
-- Componente en pipelines de NLP: usar las representaciones del encoder como features para un clasificador downstream (por ejemplo, detección de toxicidad o análisis de opinión).
-- Filtrado de datasets: clasificar corpus etiquetados automáticamente por polaridad antes de usarlos en el entrenamiento de otros modelos.
-- Evaluación comparativa de clasificadores: servir como baseline BERT-base en experimentos de análisis de sentimiento frente a modelos mayores.
+- Analisis de resenas de peliculas a escala: el modelo clasifica oraciones de resenas como positivas o negativas, adecuado para agregar opiniones de usuarios en plataformas de contenido audiovisual.
+- Moderacion de comentarios: permite filtrar o priorizar comentarios segun su polaridad en foros y secciones de comentarios, con bajo coste computacional.
+- Monitorizacion de reputacion de marca: procesar menciones y opiniones en ingles para detectar sentimiento negativo de forma automatizada.
+- Etiquetado de datos para entrenamiento: usar el modelo como anotador automatico de sentimiento en corpus de resenas, reduciendo el esfuerzo manual.
+- Enrutamiento de tickets de soporte: clasificar rapidamente el tono de mensajes de clientes para dirigirlos al equipo adecuado.
+- Investigacion academica y experimentacion: servir como linea base ligera de clasificacion de sentimiento para comparar con modelos mayores o para prototipado rapido.
+- Aplicaciones en tiempo real: su tamano reducido permite desplegarlo en entornos con recursos limitados o en el borde, con latencia baja.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de evaluación (accuracy, F1) sobre SST-2 ni sobre ningún otro conjunto.
+Datos declarados por el autor en la model card (no verificados de forma independiente):
+
+| Tarea | Dataset | Split | Metrica | Valor |
+|---|---|---|---|---|
+| Analisis de sentimiento | GLUE SST-2 | validation | Accuracy | 0,932 |
+
+El autor indica que las etiquetas de test de SST-2 estan ocultas por el benchmark GLUE, por lo que se reporta la validacion (872 oraciones). No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp32, aproximadamente 0,44 GB de pesos; en fp16, unos 0,22 GB. Con overhead de activaciones, cabe holgadamente en cualquier GPU con 2 GB o más.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU para lotes pequeños; A100/H100 no son necesarias.
-- Cabe en GPU consumer: sí, en todas las GPU con al menos 2 GB de VRAM; también ejecutable en CPU con latencia aceptable para clasificación.
-- Opciones de despliegue: transformers, text-embeddings-inference (tag presente), endpoints compatibles, y potencialmente ONNX Runtime o TorchScript tras conversión.
-- Latencia y throughput estimados: no disponibles; para un BERT-base en GPU moderna se espera un throughput de miles de secuencias por segundo en lotes, pero no hay medición publicada para este checkpoint.
+- VRAM estimada para inferencia: en torno a 0,4-0,5 GB en precision completa (fp32) para los pesos; con cuantizacion a int8 o fp16 se reduce a aproximadamente 0,2-0,3 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU moderna sirve; el autor entreno en una NVIDIA T4, que es suficiente para inferencia. A100 o H100 no son necesarias.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer (GTX 1060 en adelante, RTX 3060, RTX 4090, etc.) e incluso en CPU para cargas moderadas.
+- Opciones de despliegue: transformers (pipeline), text-embeddings-inference, endpoints compatibles; no se documenta soporte explicito de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia de milisegundos por oracion en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Accuracy SST-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TanaPeacer/sst2-bert-sentiment | 109,5 M | no disponible | Clasificación de sentimiento | no disponible | Hugging Face |
-| textattack/bert-base-uncased-SST-2 | ~110 M | 512 tokens | Clasificación de sentimiento SST-2 | Apache 2.0 (según su repo) | Hugging Face |
-| distilbert-base-uncased-finetuned-sst-2-english | ~67 M | 512 tokens | Clasificación de sentimiento SST-2 | Apache 2.0 (según su repo) | Hugging Face |
-| roberta-base (fine-tune SST-2 de referencia) | ~125 M | 512 tokens | Clasificación de sentimiento SST-2 | MIT (según su repo) | Hugging Face |
+| sst2-bert-sentiment | 109,5 M | 512 tokens | 93,2 % (validacion) | Apache 2.0 | Hugging Face |
+| bert-base-uncased (base) | 109,5 M | 512 tokens | no disponible (sin ajuste SST-2) | Apache 2.0 | Hugging Face |
+| DistilBERT-base-uncased-finetuned-sst-2-english | no disponible | 512 tokens | no disponible | Apache 2.0 | Hugging Face |
 
-La comparación de rendimiento no es posible porque este checkpoint no publica métricas. Los alternativos citados son referencias habituales de la tarea; sus cifras de accuracy no se incluyen aquí para no inventar datos.
+No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que la comparacion de rendimiento queda limitada al valor declarado por el autor de este modelo. No se han encontrado en la busqueda web modelos comparables adicionales.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y no documenta sesgos, datos de entrenamiento ni evaluación; no hay garantía sobre la calidad del ajuste fino.
-- Riesgo de alucinación no aplica en sentido estricto (es un clasificador), pero sí de clasificaciones erróneas sin calibración documentada.
-- Idioma: no se declara soporte multilingüe; SST-2 es en inglés, por lo que el uso en castellano probablemente dé resultados pobres.
-- Licencia no disponible: no se puede asumir uso comercial sin contactar con el autor.
-- Sin métricas publicadas: no se puede verificar que el modelo supere a un BERT-base sin ajustar ni a los checkpoints de referencia de SST-2.
-- Repositorio sin descargas ni likes y creado recientemente: no hay evidencia de uso en producción ni de validación por la comunidad.
-- Longitud de contexto no confirmada: aunque BERT-base admite 512 tokens, no se garantiza que este checkpoint se haya entrenado con esa ventana.
+- Solo dos clases: oraciones neutras o mixtas se fuerzan a positivo o negativo, normalmente con baja confianza.
+- Sensible a errores tipograficos: las palabras mal escritas pueden no aportar senal de sentimiento y alterar la prediccion.
+- Entrenado solo con resenas de peliculas, por lo que la precision puede ser menor en otros dominios (redes sociales, resenas de productos, etc.).
+- Solo ingles; no soporta otros idiomas.
+- Riesgo de alucinacion no aplica en sentido estricto (es clasificacion, no generacion), pero si puede producir etiquetas erroneas con alta confianza en textos fuera de dominio.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; al entrenarse con resenas de peliculas puede heredar sesgos del corpus SST-2.
+- Licencia Apache 2.0 permite uso comercial con atribucion; no se documentan restricciones adicionales.
+- El resultado del 93,2 % no esta verificado de forma independiente (`verified: false` en el model-index).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TanaPeacer/sst2-bert-sentiment
-- Artículo citado en la model card (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental citada: https://mlco2.github.io/impact
-- No se han encontrado papers, blogs, repositorios ni demos adicionales del autor en la información disponible.
+- Hugging Face: https://huggingface.co/TanaPeacer/sst2-bert-sentiment
+- Repositorio de codigo y app de terminal: https://github.com/Tana-jouhou72/sst2-sentiment-app
+- Modelo base: https://huggingface.co/google-bert/bert-base-uncased
+- Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue

@@ -2,89 +2,88 @@
 
 ## Resumen
 
-gpt-oss-120b-Uncensored-GGUF es una version cuantizada en formato GGUF del modelo gpt-oss-120b-Uncensored, un ajuste fino de openai/gpt-oss-120b realizado por el usuario ccharnkij. El objetivo declarado es ofrecer respuestas con menos restricciones de alineacion (etiquetadas como "uncensored") manteniendo las capacidades de razonamiento del modelo base, y empaquetarlo en GGUF para permitir su ejecucion en herramientas de inferencia local como llama.cpp, Ollama o LM Studio. El repositorio ocupa 321,6 GB, lo que indica que contiene varias cuantizaciones del mismo modelo.
+gpt-oss-120b-Uncensored-GGUF es una distribucion en formato GGUF del modelo gpt-oss-120b-Uncensored, un ajuste fino del gpt-oss-120b de OpenAI. El autor del ajuste y de esta cuantizacion es ccharnkij, un desarrollador independiente que publica versiones con las capas de rechazo atenuadas (uncensored). El modelo base es un transformer denso de aproximadamente 116.800 millones de parametros, disenado originalmente por OpenAI para razonamiento, generacion de texto y uso conversacional con soporte de tool calling.
 
-El modelo base, openai/gpt-oss-120b, es un transformer de tipo Mixture-of-Experts (MoE) con 116.829.156.672 parametros totales (aproximadamente 117.000 millones) y del orden de 5.000 millones de parametros activos por token, con una ventana de contexto de 128.000 tokens y licencia Apache 2.0. Al heredar esa arquitectura, este ajuste conserva el regimen de razonamiento del original, pero sustituye el comportamiento de seguridad por respuestas sin filtrado, lo que lo situa en el terreno de la investigacion y el red teaming mas que en el de produccion orientada al usuario final.
+La relevancia de esta ficha radica en que combina el rendimiento del gpt-oss-120b original con una reduccion de los filtros de seguridad, algo que interesa a investigadores que estudian alineamiento, robustez y comportamiento de modelos ante prompts adversarios. Al estar en GGUF, permite ejecutar un modelo de ~117B de parametros en hardware de consumo mediante cuantizacion agresiva, aunque con requisitos de memoria considerables.
 
-Su relevancia actual radica en que permite desplegar localmente un modelo de razonamiento de gran tamano en formato GGUF, algo poco habitual en modelos de este porte, y en que sirve como caso de estudio sobre hasta que punto un ajuste fino puede alterar el comportamiento de rechazo de un modelo alineado. El autor lo distribuye exclusivamente para fines de investigacion y educativos, bajo licencia Apache 2.0.
+El repositorio ocupa 321,6 GB e incluye multiples niveles de cuantizacion. La licencia declarada es Apache 2.0, heredada del modelo base, y el unico idioma declarado es el ingles. No se han publicado resultados de benchmarks especificos para esta variante en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), heredada de openai/gpt-oss-120b |
-| Parametros totales | 116.829.156.672 |
-| Parametros activos | Aproximadamente 5.000 millones por token (segun el modelo base; no confirmado por el autor de este ajuste) |
-| Longitud de contexto | 128.000 tokens (heredada del modelo base; no confirmada en la model card del ajuste) |
-| Tipos de cuantizacion | GGUF con varios niveles; los niveles concretos no estan detallados en la model card |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer denso (derivado de openai/gpt-oss-120b) |
+| Parametros totales | 116.829.156.672 (~117B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Multiples niveles GGUF (el repo ocupa 321,6 GB; niveles concretos no disponibles) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (existe version safetensors en el repo del modelo no cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base openai/gpt-oss-120b: un transformer con capas de atencion y mecanismo Mixture-of-Experts, disenado para activar solo una fraccion de sus parametros por token. Ese diseno permite que un modelo de casi 117.000 millones de parametros totales opere con un coste de computo por token comparable al de un modelo denso mucho mas pequeno, lo que facilita su despliegue en configuraciones con VRAM limitada en relacion con su tamano. El modelo base se distribuye con cuantizacion nativa MXFP4 en sus pesos originales.
+El modelo es un ajuste fino del gpt-oss-120b de OpenAI, un transformer denso de ~117B de parametros. La model card de esta variante no detalla la composicion del dataset de ajuste fino, el numero de tokens utilizados ni si se emplearon tecnicas de RLHF o DPO. El unico dato explicito es que se trata de una version "uncensored", es decir, entrenada para reducir las respuestas de rechazo del modelo base.
 
-Sobre el proceso de entrenamiento especifico de este ajuste no hay informacion disponible: la model card no detalla el dataset utilizado, el numero de tokens de entrenamiento, la composicion de los datos, ni si se emplearon tecnicas de RLHF o DPO para inducir el comportamiento "uncensored". Tampoco se documentan hiperparametros de fine-tuning ni el metodo exacto con el que se elimino el comportamiento de rechazo. Lo unico verificable es que parte de openai/gpt-oss-120b y que el resultado se ha reempaquetado en GGUF.
+Esta distribucion GGUF es una cuantizacion post-entrenamiento del ajuste fino en safetensors (ccharnkij/gpt-oss-120b-Uncensored). No se especifica en la informacion disponible la herramienta de cuantizacion empleada ni los metodos de calibracion. El modelo base de OpenAI incorpora capacidades de razonamiento y tool calling, que se conservan en el ajuste fino segun los tags del repositorio (reasoning, conversational, endpoints_compatible).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con el pipeline declarado por el autor como text-generation.
-- Razonamiento multi-paso y modo de pensamiento, heredados de la arquitectura gpt-oss del modelo base.
-- Respuestas con menor tasa de rechazo ante peticiones que el modelo original declinaria, que es el proposito declarado del ajuste.
-- Capacidad de razonamiento general y resolucion de problemas propia de un modelo de su escala.
-- Perfil orientado a investigacion y generacion de datos sinteticos.
-
-No hay informacion en la model card sobre soporte explicito de tool calling, function calling, agentes, vision, audio ni capacidades multimodales de este ajuste concreto. Por herencia del modelo base es probable que conserve parte de ese comportamiento, pero no esta confirmado en la documentacion disponible.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento explicito (tag reasoning en el repositorio; la model card no detalla el uso de etiquetas think).
+- Tool calling / function calling, heredado del modelo base (tag endpoints_compatible).
+- Capacidades de agente y razonamiento multi-paso, segun las capacidades del gpt-oss-120b original.
+- Respuestas sin las capas de rechazo habituales del modelo alineado (comportamiento "uncensored").
+- Soporte multilingue limitado: solo se declara ingles.
+- No se declaran capacidades de vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Red teaming y evaluacion de seguridad: permite comprobar como responde un modelo de gran escala sin alineacion ante prompts adversarios, util para estudios de robustez y para calibrar filtros en produccion.
-- Generacion de datos sinteticos para investigacion: al reducirse los rechazos, facilita la creacion de corpus en dominios donde el modelo original declinaria generar contenido, siempre dentro de marcos eticos y legales.
-- Investigacion sobre alineacion: sirve como referencia de comparacion frente a openai/gpt-oss-120b para medir el efecto del fine-tuning sobre el comportamiento de rechazo.
-- Despliegue local de razonamiento en ingles: gracias al formato GGUF puede ejecutarse en estaciones de trabajo con llama.cpp u Ollama para tareas de analisis y generacion de texto sin depender de APIs externas.
-- Escritura creativa sin restricciones tematicas: util para ficcion que aborde temas sensibles y que otros modelos filtran por politica de contenido.
-- Experimentacion academica con arquitecturas MoE: permite estudiar el comportamiento de un MoE de ~117.000 millones de parametros en entornos controlados de laboratorio.
-- Analisis de textos largos en ingles: si se confirma el contexto de 128.000 tokens del modelo base, admite documentos extensos en una sola pasada.
+- Investigacion sobre alineamiento y seguridad: permite estudiar como cambia el comportamiento de un modelo al eliminar los filtros de rechazo, comparando respuestas con el gpt-oss-120b original en conjuntos de prompts adversarios.
+- Evaluacion de robustez de salvaguardas: util para red teams que necesitan un modelo menos restrictivo como referencia para medir la eficacia de clasificadores de contenido.
+- Generacion de texto creativo sin restricciones editoriales: escritura de ficcion con tematicas sensibles donde el modelo base rechazaria peticiones.
+- Despliegue local con llama.cpp u Ollama: al estar en GGUF, puede ejecutarse en estaciones de trabajo con suficiente RAM o VRAM sin depender de APIs externas.
+- Experimentos de cuantizacion: el repositorio con multiples niveles GGUF sirve para medir la degradacion de calidad de un modelo de ~117B al reducir precision.
+- Pipelines de generacion de texto autoalojados: integracion via endpoints compatibles con OpenAI para tareas conversacionales en ingles donde no se requiera moderacion automatica.
+- Analisis de sesgos y contenido danino: estudio academico de las respuestas de un modelo sin alineamiento de seguridad en dominios controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, ni para el ajuste ni para su comparacion con el modelo original.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 321,6 GB, lo que sugiere que contiene varias cuantizaciones; el peso real en disco depende del nivel GGUF que se descargue.
-- Estimacion orientativa para un modelo de ~117.000 millones de parametros totales con ~5.000 millones activos: Q4 entre 60 y 75 GB, Q8 en torno a 120 GB y F16 cerca de 230 GB. Son estimaciones basadas en el tamano del modelo, no cifras confirmadas por el autor.
-- No cabe en una GPU de consumo unica a cuantizaciones altas. En Q4 podria aproximarse a configuraciones con 24 GB de VRAM mas memoria del sistema, pero no se garantiza un rendimiento fluido.
-- GPU recomendadas para despliegue comodo: multiples A100 80 GB, H100 80 GB o configuraciones equivalentes con 2 a 4 aceleradores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. El tag endpoints_compatible indica compatibilidad con endpoints de Hugging Face.
-- No hay datos de latencia ni throughput publicados. Por su naturaleza MoE y su reducido numero de parametros activos, el throughput por token es mas favorable de lo que sugiere el tamano total, pero no se dispone de cifras medidas.
+- VRAM/RAM estimada: un modelo de ~117B en GGUF requiere al menos ~60-70 GB en cuantizacion de 4 bits y ~35-40 GB en 2-3 bits, aunque la calidad se degrada notablemente en los niveles mas bajos. El repo completo ocupa 321,6 GB, lo que sugiere la presencia de niveles altos (Q8, F16) que superan los 120 GB.
+- GPU recomendadas: para cuantizaciones de 4 bits, una o varias A100 80GB, H100 80GB o RTX 6000 Ada. Para niveles de 8 bits o superiores, se necesitan multiples GPU o configuraciones multi-nodo.
+- GPU de consumo: posible en RTX 4090 (24 GB) solo con cuantizaciones muy agresivas y descarga parcial a RAM del sistema, con latencia alta; en la practica se recomienda un equipo con 64-128 GB de RAM y offloading a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones; para produccion con GPU se usaria la version safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada. En configuraciones con offloading a CPU se espera un throughput bajo (unos pocos tokens por segundo), muy dependiente del ancho de banda de memoria.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| gpt-oss-120b-Uncensored-GGUF (este) | ~117.000 M (MoE) | 128.000 tokens (heredado, no confirmado) | Apache 2.0 | GGUF | Ajuste sin filtrado, solo ingles, para investigacion |
-| openai/gpt-oss-120b | ~117.000 M (MoE) | 128.000 tokens | Apache 2.0 | safetensors, MXFP4 nativo | Modelo base alineado con comportamiento de rechazo |
-| Llama 3.3 70B Instruct | 70.000 M (denso) | 128.000 tokens | Licencia comunitaria Llama | safetensors, GGUF | Alternativa densa con alineacion estandar |
-| Qwen2.5 72B Instruct | 72.000 M (denso) | 131.072 tokens | Qwen License (con restricciones) | safetensors, GGUF | Alternativa densa con buen rendimiento multilingue |
+| ccharnkij/gpt-oss-120b-Uncensored-GGUF | ~117B | No disponible | Apache 2.0 | GGUF | Variante sin filtros de rechazo |
+| openai/gpt-oss-120b | ~117B | No disponible | Apache 2.0 | safetensors | Modelo base alineado de OpenAI |
+| ccharnkij/gpt-oss-120b-Uncensored | ~117B | No disponible | Apache 2.0 | safetensors | Version de precision completa del ajuste fino |
 
-No se dispone de datos de rendimiento comparados entre estos modelos dentro de la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al estar ajustado para reducir el filtrado, el modelo puede generar contenido danino, ofensivo o inexacto que el modelo base rechazaria. El propio autor lo restringe a fines de investigacion y educativos.
-- Riesgo elevado de alucinacion, comun en modelos de lenguaje y no mitigado por el ajuste.
-- Idiomas soportados limitados al ingles, segun la model card.
-- La documentacion sobre el entrenamiento es practicamente inexistente: no se conocen dataset, tokens, ni metodo de ajuste, lo que dificulta auditar sesgos introducidos.
-- Aunque la licencia declarada es Apache 2.0, el uso comercial de un modelo sin filtrado puede entrar en conflicto con normativas de contenido y con las politicas de las plataformas de despliegue.
-- El repositorio de 321,6 GB implica requisitos de almacenamiento y ancho de banda considerables para su descarga.
-- No hay evidencia publicada de que conserve intactas las capacidades de tool calling o agentes del modelo base; deben verificarse antes de usarlas en produccion.
-- El uso en produccion orientada a usuarios finales no es recomendable sin capas adicionales de moderacion y control.
+- Modelo "uncensored": la reduccion de filtros de rechazo implica mayor probabilidad de generar contenido danino, ofensivo o ilegal. El autor lo restringe a fines de investigacion y educativos.
+- Riesgo elevado de alucinacion, especialmente en cuantizaciones agresivas, donde la perdida de precision puede degradar la coherencia y el razonamiento.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- No se especifica la longitud de contexto soportada; conviene verificar en el modelo base antes de usarlo en tareas de contexto largo.
+- La licencia Apache 2.0 permite uso comercial segun los terminos de la licencia, pero el caracter "uncensored" puede incumplir politicas de plataformas, terminos de servicio de proveedores cloud y normativa sobre contenido en determinadas jurisdicciones. La responsabilidad recae en el desplegador.
+- El ajuste fino lo realiza un autor independiente sin documentacion sobre el dataset ni el proceso; no hay garantias de calidad ni de ausencia de sesgos introducidos.
+- El repositorio tiene 0 likes y ~2000 descargas, lo que sugiere poca validacion por parte de la comunidad.
+- Para produccion se recomienda usar la version safetensors con vLLM o TGI, no los GGUF, por rendimiento y estabilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ccharnkij/gpt-oss-120b-Uncensored-GGUF
-- Version safetensors de precision completa: https://huggingface.co/ccharnkij/gpt-oss-120b-Uncensored
+- Repositorio GGUF: https://huggingface.co/ccharnkij/gpt-oss-120b-Uncensored-GGUF
+- Version safetensors del ajuste fino: https://huggingface.co/ccharnkij/gpt-oss-120b-Uncensored
 - Modelo base: https://huggingface.co/openai/gpt-oss-120b
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Apoyo al autor: https://buymeacoffee.com/ccharnkij

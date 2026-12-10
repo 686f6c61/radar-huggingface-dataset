@@ -2,73 +2,90 @@
 
 ## Resumen
 
-El modelo `tiantiaf/childvox-percept_r-whisper-base` es un clasificador de audio especializado en la detección de la producción del fonema /ɹ/ en el habla infantil. Se trata de un fine-tuning del modelo `openai/whisper-base` sobre el dataset PERCEPT-R, un corpus a gran escala de vocalizaciones de niños. El modelo distingue entre dos categorías: `Derhotic` (producción no estándar o inmadura del sonido) y `Rhotic` (producción madura y correcta). Está desarrollado por Tiantian Feng y colaboradores en el marco del proyecto ChildVox, presentado en el artículo "ChildVox: A Speech, Audio, and Large Audio-Language Model Benchmark in Understanding and Characterizing Sound across Childhood" (aceptado en EMNLP 2026).
+ChildVox-percept_r-whisper-base es un clasificador de audio derivado de openai/whisper-base, ajustado por Tiantian Feng (University of Southern California) para la clasificación fonética del sonido /ɹ/ en grabaciones de habla infantil. Forma parte del benchmark ChildVox, presentado en el artículo "ChildVox: A Speech, Audio, and Large Audio-Language Model Benchmark in Understanding and Characterizing Sound across Childhood" (EMNLP 2026 Main). El modelo resuelve una tarea muy concreta: distinguir entre producciones róticas correctas (Rhotic) y producciones con errores de rotacismo (Derhotic) en segmentos cortos de habla de niños.
 
-La relevancia de este modelo radica en su aplicación para la investigación del desarrollo del habla en la infancia, permitiendo caracterizar de forma automática la madurez articulatoria de los niños. Al estar basado en whisper-base, es un modelo ligero y eficiente, adecuado para entornos con recursos limitados. La licencia es OpenRAIL, con restricciones explícitas de uso no comercial y no clínico. El modelo se distribuye en formato safetensors y se integra con la librería Transformers mediante un wrapper específico (`WhisperWrapper`).
+El modelo se construye sobre el encoder de Whisper-base (arquitectura transformer encoder-decoder, aunque aquí se emplea únicamente como extractor de representaciones con una cabeza de clasificación superpuesta) y se entrena mediante fine-tuning sobre el corpus PERCEPT-R, un conjunto de datos abierto de inglés americano infantil y clínico especializado precisamente en la clasificación de /ɹ/. La entrada se limita a segmentos de 2 segundos a 16 kHz mono, lo que refleja la naturaleza corta de las emisiones infantiles de lectura de palabras.
+
+Es relevante porque cubre un nicho poco atendido por los modelos de voz generalistas: el análisis de vocalizaciones infantiles con fines de investigación fonética y logopédica. Su licencia CC BY-NC-SA 3.0 y las restricciones explícitas del autor (prohibición de uso clínico, diagnóstico o comercial) lo sitúan como herramienta de investigación, no como producto. El repositorio es de tamaño mínimo (0,0 GB reportados) y tiene un uso muy reducido (13 descargas, 1 like), lo que indica un modelo de nicho recién publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (basada en openai/whisper-base) |
-| Parametros totales | no disponible (basado en whisper-base, ~124M) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | 2 segundos de audio (según instrucciones de uso) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | multilingual (etiqueta del modelo) |
-| Licencia | openrail |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer encoder (Whisper-base) con cabeza de clasificación de audio |
+| Parametros totales | no disponible (heredados de openai/whisper-base, ~74 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 2 segundos de audio (32 000 muestras a 16 kHz), truncado explícito en el código de ejemplo |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión original; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | multilingüe declarado, pero el corpus de entrenamiento es inglés americano infantil |
+| Licencia | CC BY-NC-SA 3.0 |
+| Formato de pesos | safetensors (librería transformers, con model_hub_mixin y pytorch_model_hub_mixin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura de `openai/whisper-base`, un transformer encoder-decoder originalmente diseñado para reconocimiento de voz. En este caso, se ha adaptado para una tarea de clasificación de audio: el encoder procesa la señal de audio (muestreada a 16 kHz, mono, con una duración máxima de 2 segundos) y la salida se proyecta a un espacio de dos clases (`Derhotic` y `Rhotic`). El fine-tuning se realizó sobre el dataset PERCEPT-R, que forma parte del benchmark ChildVox. No se especifican detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de técnicas como RLHF o DPO. La implementación incluye un wrapper (`WhisperWrapper`) que permite cargar el modelo desde Hugging Face y extraer tanto logits como embeddings intermedios.
+El modelo parte de openai/whisper-base, un transformer encoder-decoder de aproximadamente 74 millones de parámetros. En esta implementación, el wrapper `WhisperWrapper` del repositorio childvox-release utiliza el encoder de Whisper para extraer representaciones del audio y añade una cabeza de clasificación que produce logits sobre dos clases: `Derhotic` y `Rhotic`. El modelo devuelve tanto los logits como los embeddings (`return_feature=True`), lo que permite reutilizar las representaciones en tareas posteriores. Se distribuyen cinco variantes correspondientes a otros tantos folds de validación cruzada (`fold_idx` de 1 a 5), lo que sugiere un esquema de cross-validation sobre el corpus, habitual en datasets pequeños.
+
+El entrenamiento consiste en un fine-tuning supervisado sobre PERCEPT-R, un corpus de inglés americano infantil y clínico alojado en PhonBank/TalkBank. No se documentan en la información disponible el número de tokens de audio, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (poco probables en una tarea de clasificación). El preprocesado es explícito: audio a 16 kHz, mono, y recorte o padding a 2 segundos, coherente con la duración de los segmentos de lectura de palabras del corpus. La innovación técnica principal no está en la arquitectura sino en la adaptación de un modelo de reconocimiento de voz generalista a la clasificación fonética fina de habla infantil, un dominio con alta variabilidad acústica y escasez de datos anotados.
 
 ## Capacidades
 
-- Clasificación binaria de audio: distingue entre producción `Rhotic` (madura) y `Derhotic` (inmadura) del fonema /ɹ/ en habla infantil.
-- Extracción de embeddings: el modelo puede devolver representaciones intermedias (`return_feature=True`), útiles para análisis posteriores o tareas de representación.
-- Procesamiento de audio de corta duración: optimizado para segmentos de hasta 2 segundos, típicos de lectura de palabras por niños.
-- Multilingüe: aunque la tarea es específica del sonido /ɹ/, el modelo base es multilingüe, lo que podría permitir su aplicación en distintos idiomas (no verificado).
-- Integración con Transformers: compatible con el pipeline `audio-classification` de Hugging Face.
+- Clasificación binaria de audio en dos categorías: `Derhotic` (producción con error de /ɹ/) y `Rhotic` (producción correcta).
+- Extracción de embeddings de audio mediante `return_feature=True`, útil para análisis posteriores o aprendizaje por transferencia.
+- Procesamiento de segmentos cortos de habla infantil (hasta 2 segundos) a 16 kHz mono.
+- Funcionamiento en CPU y GPU (selección automática de dispositivo en el código de ejemplo).
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni agentes: es un clasificador, no un modelo generativo.
+- No dispone de modo thinking, visión ni audio generativo.
+- Capacidad multilingüe declarada en los metadatos, pero el entrenamiento es específico de inglés americano infantil; el rendimiento en otros idiomas no está documentado.
 
 ## Casos de uso
 
-- Investigación en desarrollo fonológico: el modelo permite automatizar la anotación de producciones de /ɹ/ en corpus de habla infantil, facilitando estudios longitudinales sobre la adquisición de este sonido.
-- Análisis de intervenciones logopédicas: aunque no está permitido su uso clínico, puede emplearse en entornos de investigación para evaluar la eficacia de terapias del habla, siempre con supervisión experta.
-- Caracterización de la madurez articulatoria: los embeddings extraídos pueden alimentar otros modelos para correlacionar la producción de /ɹ/ con hitos del desarrollo.
-- Construcción de datasets etiquetados: sirve como herramienta de pre-etiquetado para ampliar corpus de habla infantil, reduciendo el esfuerzo manual de anotación.
-- Evaluación de modelos de habla infantil: dentro del benchmark ChildVox, este modelo actúa como referencia para comparar el rendimiento de otros sistemas en la tarea de clasificación de /ɹ/.
-- Educación y divulgación: en contextos no comerciales, puede utilizarse para demostrar técnicas de clasificación de audio en aplicaciones educativas sobre fonética.
+- Investigación fonética sobre rotacismo infantil: el modelo permite etiquetar automáticamente grandes volúmenes de grabaciones de lectura de palabras y cuantificar la proporción de producciones róticas frente a derróticas en cohortes de niños, sustituyendo anotaciones manuales costosas.
+- Estudios longitudinales de desarrollo del habla: al disponer de cinco folds, se puede aplicar validación cruzada y comparar la evolución de la precisión articulatoria de /ɹ/ en distintas edades dentro de un mismo corpus.
+- Evaluación de pipelines de análisis de habla infantil: sirve como componente de referencia para comparar con modelos más grandes de audio-lenguaje dentro del benchmark ChildVox, tal y como propone el artículo.
+- Filtrado y curación de corpus: clasificar segmentos como róticos o derhóticos para construir subconjuntos equilibrados de entrenamiento o para descartar muestras mal etiquetadas en PERCEPT-R.
+- Extracción de features para modelos aguas abajo: los embeddings devueltos por el wrapper pueden alimentar clasificadores de madurez del habla o modelos de detección de hitos fonológicos, siempre en contexto de investigación.
+- Docencia y formación en lingüística clínica: uso en entornos académicos para ilustrar técnicas de fine-tuning de Whisper en dominios especializados y con datos sensibles, respetando los protocolos éticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El artículo asociado (arXiv:2605.29257) presenta evaluaciones dentro del benchmark ChildVox, pero no se incluyen métricas específicas (accuracy, F1) en la model card ni en los resultados de búsqueda. Por tanto, no es posible ofrecer una tabla comparativa con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card declara las métricas `f1` y `accuracy` como métricas de evaluación, pero no incluye valores numéricos ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al estar basado en whisper-base, se espera un consumo bajo (del orden de 1-2 GB en FP16), pero no se proporcionan datos oficiales.
-- GPU recomendadas: no especificadas. Dado el tamaño reducido, debería ejecutarse en GPUs consumer como RTX 3060, RTX 4090 o incluso en CPU, aunque con mayor latencia.
-- Compatibilidad con consumer GPU: probablemente sí, pero no confirmado por el autor.
-- Opciones de despliegue: el modelo se integra con Transformers y puede servirse mediante vLLM, TGI o llama.cpp (si se convierte a GGUF), aunque no hay instrucciones oficiales al respecto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los ~74 M de parámetros de Whisper-base más la cabeza de clasificación; en la práctica, unos 300-400 MB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; A100, H100 o RTX 4090 están sobredimensionadas para este modelo.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060 o superiores; también funciona en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: el código de referencia usa PyTorch y el wrapper propio del repositorio childvox-release; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y al ser un clasificador con cabeza personalizada no es directamente desplegable en esos motores sin adaptación.
+- Latencia y throughput estimados: no disponibles; para segmentos de 2 segundos el coste por muestra es bajo, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con otros modelos de la misma categoría. La colección ChildVox incluye otros modelos (por ejemplo, `tiantiaf/childvox-speechmaturity-whisper-large`), pero no se conocen sus especificaciones ni resultados. Por tanto, la comparativa no está disponible.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tiantiaf/childvox-percept_r-whisper-base | ~74 M (Whisper-base) | 2 s de audio | Clasificación /ɹ/ infantil | CC BY-NC-SA 3.0 | Hugging Face, 13 descargas |
+| openai/whisper-base | ~74 M | 30 s de audio | ASR multilingüe | MIT | Hugging Face, ampliamente usado |
+| Modelos del benchmark ChildVox | no disponible | no disponible | Varias tareas de audio infantil | no disponible | Repositorio childvox-release |
+
+La comparación directa con otros clasificadores de /ɹ/ no está disponible en la información proporcionada. Frente a Whisper-base original, la diferencia clave es la especialización: este modelo no transcribe, clasifica una distinción fonética concreta, y su licencia es más restrictiva (no comercial).
 
 ## Limitaciones y advertencias
 
-- Uso restringido: el modelo no puede utilizarse en aplicaciones clínicas o de diagnóstico, vigilancia, ni con fines comerciales. Solo se permite su uso en investigación y educación.
-- Datos sensibles: el habla infantil es información altamente sensible. Se debe obtener aprobación ética (IRB) y cumplir con la normativa de privacidad aplicable.
-- Sesgos potenciales: al estar entrenado en un dataset específico (PERCEPT-R), puede no generalizar a otras poblaciones, acentos o condiciones de grabación.
-- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede producir errores de clasificación en audio con ruido o habla no infantil.
-- Limitaciones de contexto: la ventana de audio está limitada a 2 segundos; segmentos más largos deben truncarse, lo que puede perder información relevante.
-- Sin garantías de rendimiento: no se han publicado métricas oficiales, por lo que el rendimiento real en producción es incierto.
+- Uso clínico o diagnóstico explícitamente fuera de alcance: el autor prohíbe aplicaciones de cribado de trastornos del desarrollo, evaluación individual sin revisión de un experto, vigilancia y cualquier uso invasivo de la privacidad.
+- Prohibición de uso comercial: la licencia CC BY-NC-SA 3.0 y las condiciones de TalkBank impiden explotación comercial.
+- Sesgos y generalización limitada: entrenado sobre inglés americano infantil de PERCEPT-R; el rendimiento en otros idiomas, acentos o edades no está documentado pese a la etiqueta "multilingual".
+- Riesgo de clasificación errónea en segmentos ruidosos o con solapamiento de habla adulta; el propio corpus define una categoría `Junk` para audio no infantil, pero el modelo publicado solo expone dos clases.
+- Ventana de entrada muy corta (2 segundos): no apto para analizar conversaciones o palabras largas sin segmentación previa.
+- Datos sensibles: las grabaciones de voz infantil requieren consentimiento, aprobación ética/IRB y cumplimiento normativo; el autor lo subraya en la model card.
+- Sin datos de benchmarks ni de robustez: no se puede estimar la precisión esperada en producción sin evaluación propia.
+- Requiere citar tanto el artículo ChildVox como el paper de PERCEPT-R si se usa el modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tiantiaf/childvox-percept_r-whisper-base
-- Paper (arXiv): https://arxiv.org/abs/2605.29257
 - Repositorio GitHub: https://github.com/tiantiaf0627/childvox-release
-- Página del proyecto ChildVox: https://tiantiaf0627.github.io/childvox/
-- Colección ChildVox en Hugging Face: https://huggingface.co/collections/tiantiaf/childvox
+- Paper ChildVox (arXiv): https://arxiv.org/abs/2605.29257
+- Paper PERCEPT-R (Interspeech 2022): https://doi.org/10.21437/Interspeech.2022-10785
+- PhonBank / TalkBank: https://talkbank.org/phon/
+- Reglas de TalkBank: https://talkbank.org/0share/rules.html
+- Licencia CC BY-NC-SA 3.0: https://creativecommons.org/licenses/by-nc-sa/3.0/
+- Modelo base: https://huggingface.co/openai/whisper-base

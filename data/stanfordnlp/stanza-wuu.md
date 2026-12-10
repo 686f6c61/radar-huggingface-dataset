@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Stanza-wuu es un paquete de modelos de análisis lingüístico para el shanghainés (variedad wu del chino, código ISO `wuu`), distribuido por el grupo Stanford NLP dentro del ecosistema Stanza. El repositorio se publica en Hugging Face con el pipeline `token-classification` y está pensado para su uso a través de la librería `stanza`, que encadena tokenización, análisis morfosintáctico y reconocimiento de entidades sobre texto en bruto. El problema que resuelve es la falta de herramientas de procesamiento del lenguaje natural para variedades lingüísticas con pocos recursos: el shanghainés apenas cuenta con recursos anotados y no dispone de los paquetes estándar de chino mandarín.
+Stanza-wuu es un paquete de modelos de procesamiento del lenguaje natural para el shanghainés (codigo ISO 639-3 `wuu`), desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No se trata de un modelo generativo ni de un LLM, sino de una coleccion de modelos especializados en tareas de analisis linguistico clasico: tokenizacion, etiquetado morfosintactico, lematizacion, analisis de dependencias y reconocimiento de entidades nombradas. Se distribuye como un repositorio de pesos compatible con la libreria `stanza` (version 1.16.0).
 
-Stanza es una colección de herramientas para el análisis lingüístico de más de 70 lenguas, con modelos preentrenados que cubren desde la segmentación hasta el análisis sintáctico y la extracción de entidades. Este repositorio concreto corresponde a un paquete generado automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, por lo que la model card no aporta detalles de arquitectura, datos de entrenamiento ni métricas de evaluación. El tamaño del repositorio es de 0,2 GB, lo que sitúa el paquete en el rango de modelos ligeros y desplegables incluso en CPU.
+El modelo resuelve un problema concreto: proporcionar herramientas de analisis linguistico de calidad para una lengua sin recursos como el shanghainés, que cuenta con pocos corpus anotados y escasa cobertura en herramientas comerciales. Su relevancia radica en que permite a investigadores y desarrolladores procesar texto en wuu de forma programatica dentro de pipelines de NLP multilingue, sin necesidad de entrenar modelos desde cero.
 
-La relevancia actual del modelo es acotada pero específica: cubre una variedad dialectal del chino que casi ningún toolkit multilingüe genérico (spaCy, Stanza en su modo estándar, modelos NER de chino mandarín) aborda de forma nativa. Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial, y su integración se realiza descargando el paquete correspondiente desde la pipeline de Stanza.
+El repositorio ocupa aproximadamente 0,2 GB y esta etiquetado como `token-classification` en el Hub, aunque el paquete Stanza contiene en realidad varios componentes. La licencia es Apache 2.0, lo que facilita su uso comercial. El numero de descargas (13) y likes (0) indica una adopcion muy baja, coherente con un modelo de nicho para una lengua minoritaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la model card (la documentacion de Stanza no desglosa la arquitectura del paquete `wuu`) |
-| Parametros totales | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repositorio no publica variantes cuantizadas (FP16, INT8, GGUF, etc.) |
-| Idiomas soportados | wuu (shanghaines, variedad wu del chino) |
+| Arquitectura | No disponible (pipeline Stanza basado en redes neuronales; arquitectura concreta no especificada en la model card) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en formato nativo de Stanza) |
+| Idiomas soportados | Shanghainés (`wuu`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible en la model card; el paquete se consume a traves de la libreria `stanza` (`stanza.download("wuu")`) |
-| Pipeline declarada | token-classification |
-| Tamano del repositorio | 0,2 GB |
-| Libreria | stanza |
-| Fecha de creacion del repo | 2026-09-29 |
-| Ultima actualizacion | 2026-09-29 |
+| Formato de pesos | Pesos nativos de Stanza (repositorio de 0,2 GB); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna, el numero de parametros, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El repositorio fue generado de forma automatica con `hugging_stanza.py`, por lo que el contenido publicado se limita a la etiqueta `token-classification`, el idioma `wuu` y la licencia Apache 2.0.
+La model card no detalla la arquitectura interna de los componentes. Stanza es un toolkit que combina tokenizacion basada en redes neuronales, etiquetado y parsing de dependencias con modelos entrenados por lengua. Para el shanghainés, el paquete incluye los modelos correspondientes a las tareas del pipeline (tokenizacion, POS, lematizacion, dependencias y NER, segun la configuracion estandar de Stanza), aunque la card no especifica que componentes estan presentes ni sus tamanos.
 
-A partir del material disponible solo puede afirmarse lo que la documentacion general de Stanza declara: se trata de un paquete de modelos preentrenados para el analisis linguistico de una lengua concreta, integrado en una pipeline que encadena componentes de tokenizacion, etiquetado morfosintactico, lematizacion, analisis de dependencias y reconocimiento de entidades. Cualquier detalle adicional sobre capas, tipo de transformer o esquema de entrenamiento (supervisado sobre treebanks, transferencia desde modelos multilingues, etc.) debe considerarse no disponible en la informacion proporcionada.
+Tampoco se documentan en la informacion disponible el volumen de datos de entrenamiento, la composicion del corpus, el uso de tecnicas de ajuste (RLHF, DPO) ni innovaciones tecnicas concretas. El modelo se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que sugiere que sigue el proceso estandar de publicacion de modelos Stanza y que la card es autogenerada sin documentacion adicional.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) sobre texto en shanghaines, dado que el pipeline declarado en Hugging Face es `token-classification`.
-- Integracion en la pipeline completa de Stanza para `wuu`: la documentacion general del proyecto describe soporte para partes de la oracion, entidades nombradas, lemas, analisis de dependencias y analisis de constituyentes.
-- Procesamiento de texto en bruto: Stanza esta disenado para partir de texto sin anotar y producir analisis linguistico estructurado.
-- Uso como componente dentro de flujos de NLP multilingues, seleccionando el paquete `wuu` mediante `stanza.download("wuu")` y la pipeline correspondiente.
-- Capacidades multilingues: limitadas al shanghaines dentro de este repositorio; Stanza como proyecto cubre mas de 70 lenguas, pero cada paquete es especifico de una lengua.
-- Tool calling, function calling, modo de razonamiento explicito (`thinking mode`), vision, audio y generacion de texto libre: no disponibles; no es un modelo generativo conversacional.
+- Tokenizacion de texto en shanghainés.
+- Etiquetado morfosintactico (POS tagging) segun el esquema universal de dependencias, si el paquete incluye ese componente.
+- Lematizacion, si esta disponible en el paquete para esta lengua.
+- Analisis de dependencias sintacticas (parsing), si esta incluido.
+- Reconocimiento de entidades nombradas (NER), si esta incluido.
+- Procesamiento integrado en el pipeline de Stanza para NLP multilingue.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Anotacion automatica de corpus en shanghaines: el modelo permite etiquetar entidades y estructura linguistica sobre transcripciones o textos escritos en `wuu`, acelerando la creacion de corpus anotados que hoy se elaboran de forma manual por su escasez de recursos.
-- Investigacion linguistica sobre variedades wu: analisis de dependencias y etiquetado morfosintactico para estudios de sintaxis, morfologia o variacion dialectal dentro del grupo wu.
-- Extraccion de entidades en transcripciones de audio o entrevistas: como paso posterior a un sistema ASR que transcriba shanghaines, el modelo identifica nombres de persona, lugar y organizacion en el texto resultante.
-- Preprocesado para sistemas de sintesis de voz (TTS): la informacion de lematizacion y etiquetado permite mejorar la pronunciacion y la prosodia en pipelines de generacion de voz en esta variedad.
-- Preservacion digital y archivos dialectales: indexacion semantica de documentos historicos o grabaciones transcritas en shanghaines mediante extraccion de entidades, facilitando busquedas sobre nombres propios y toponimos.
-- Analisis sociolinguistico a escala: procesamiento de grandes volumenes de texto en redes sociales o foros en variedad wu para estudiar distribucion de terminos, toponimos y referencias culturales.
-- Comparacion interdialectal dentro del chino: uso conjunto con el paquete de chino mandarin de Stanza para contrastar el comportamiento de las entidades y la sintaxis entre variedades.
-- Componente en pipelines de NLP de bajo coste: al ocupar 0,2 GB, puede desplegarse en entornos con recursos limitados o incluso en CPU como parte de un flujo de enriquecimiento de texto.
+- Analisis linguistico de corpus en shanghainés: investigadores pueden tokenizar y anotar sintacticamente textos en wuu para estudios morfosintacticos o dialectologicos, usando el pipeline de Stanza con el paquete `wuu` cargado.
+- Construccion de corpus anotados: el modelo permite generar anotaciones automaticas (POS, dependencias) que luego se revisan manualmente, acelerando la creacion de recursos para una lengua con pocos datos.
+- Preprocesamiento en pipelines multilingues: en un sistema que procese texto en varias lenguas chinas, el paquete `wuu` se integra junto a los demas paquetes de Stanza para normalizar y analizar entradas en shanghainés antes de tareas posteriores como busqueda o clasificacion.
+- Extraccion de entidades en documentos: si el paquete incluye NER, permite localizar nombres de personas, lugares u organizaciones en textos en wuu para tareas de indexacion o mineria de informacion.
+- Investigacion en linguistica computacional de lenguas minoritarias: sirve como linea base para comparar con modelos entrenados ad hoc o para estudiar el rendimiento de herramientas genericas en variedades de bajo recursos.
+- Docencia y prototipado: al ser ligero (0,2 GB) y de instalacion sencilla via la libreria `stanza`, es adecuado para cursos de NLP o para validar rapidamente una idea de procesamiento de texto en shanghainés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de NER (F1), POS (accuracy) o analisis de dependencias (LAS/UAS) para la variedad `wuu`. La pagina de modelos de Stanza (https://stanfordnlp.github.io/stanza/models.html) publica tablas de rendimiento por lengua, pero no se dispone de los valores concretos de `wuu` en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un paquete de 0,2 GB en disco suele requerir menos de 1 GB de memoria en GPU o RAM para inferencia en precision completa; esta cifra es una estimacion basada en el tamano del repositorio, no un dato publicado por el autor.
-- GPU recomendadas: no disponibles. Por el tamano del paquete, cualquier GPU con al menos 2-4 GB de VRAM (GTX 1650, RTX 3060, T4) deberia ser suficiente, aunque no hay confirmacion oficial.
-- Viabilidad en GPU de consumo: el tamano del repositorio (0,2 GB) indica que el modelo cabe holgadamente en cualquier GPU de consumo actual e incluso en CPU.
-- Opciones de despliegue: la via soportada es la libreria `stanza` (Python). No hay evidencia en la informacion disponible de soporte en vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio pesa 0,2 GB, por lo que el modelo cabe holgadamente en cualquier GPU consumer (incluso en CPU).
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU con 4 GB o mas es suficiente, y la inferencia en CPU es viable.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo actual (GTX 1050, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: libreria `stanza` (Python); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de metricas comparativas publicadas en la informacion proporcionada. La siguiente tabla resume la comparacion cualitativa con alternativas de la misma categoria, marcando los datos no disponibles.
+| Modelo | Idioma | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| stanfordnlp/stanza-wuu | Shanghainés (wuu) | Pipeline NLP (token-classification) | No disponible | Apache 2.0 | Hugging Face |
+| stanfordnlp/stanza-zh-hans | Chino mandarin | Pipeline NLP | No disponible | Apache 2.0 | Hugging Face |
+| spaCy (modelos multilingues) | Varios (sin wuu especifico) | Pipeline NLP | No disponible | MIT | GitHub / pip |
 
-| Modelo | Ambito | Pipeline | Licencia | Metricas comparativas |
-|---|---|---|---|---|
-| stanza-wuu | Shanghaines (wuu) | token-classification | Apache 2.0 | no disponible |
-| Otros paquetes Stanza por lengua (p. ej. chino mandarin) | Lenguas individuales soportadas por Stanza | tokenization, POS, lemma, dependency, NER | Apache 2.0 (segun el proyecto) | no disponible para `wuu` |
-| Modelos NER multilingues genericos basados en transformers | Multilingue, no especifico de `wuu` | token-classification | Variable | no disponible |
+No se dispone de datos de rendimiento comparativo para establecer una comparacion cuantitativa con alternativas; la comparacion se limita a idioma, tipo de tarea, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Cobertura linguistica restringida: el paquete solo cubre la variedad `wuu`; no debe esperarse un rendimiento correcto sobre chino mandarin, cantonés u otras variedades.
-- Escasez de recursos de evaluacion: al ser una variedad con pocos corpus anotados, el rendimiento real sobre dominios distintos a los de entrenamiento es incierto y no esta documentado.
-- Riesgo de alucinacion: al tratarse de un modelo discriminativo de etiquetado y no de un modelo generativo, no produce texto libre; el riesgo principal es de errores de etiquetado (falsos positivos y negativos en entidades) mas que de invencion de contenido.
-- Sesgos: no hay informacion publicada sobre sesgos del modelo ni sobre la composicion del corpus de entrenamiento, por lo que no puede evaluarse su comportamiento diferencial por registro, genero o procedencia geografica.
-- Limitaciones de contexto e idioma: no se documenta la longitud maxima de secuencia soportada ni el comportamiento con texto mixto (shanghaines y mandarin escrito, o transliteraciones).
-- Trazabilidad: la model card se genero automaticamente y no incluye informacion de los autores sobre datos, hiperparametros o limitaciones conocidas, lo que dificulta la reproducibilidad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con obligacion de conservar el aviso de licencia; no se identifican restricciones adicionales, aunque conviene verificar los terminos de los recursos subyacentes usados en el entrenamiento, no documentados en la informacion disponible.
-- Caveat para produccion: la ausencia de benchmarks y de versionado semantico explicito hace recomendable validar el modelo con un conjunto propio antes de integrarlo en un sistema en produccion.
+- Cobertura limitada a una unica lengua (shanghainés); no es un modelo multilingue.
+- Al ser un modelo de anotacion linguistica, no genera texto ni responde a instrucciones.
+- La model card es autogenerada y no documenta arquitectura, datos de entrenamiento ni metricas; la evaluacion de calidad requiere pruebas propias.
+- Posibles sesgos derivados del corpus de entrenamiento, no documentados.
+- Riesgo de errores de anotacion en textos con ortografia no estandar, code-switching o registro informal, habitual en lenguas sin normativa consolidada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datos de entrenamiento originales, no detalladas.
+- Adopcion muy baja (13 descargas), lo que reduce la probabilidad de encontrar soporte de la comunidad o correcciones.
+- No apto para despliegue como servicio conversacional; su integracion requiere la libreria `stanza`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stanfordnlp/stanza-wuu
+- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-wuu
 - Sitio web de Stanza: https://stanfordnlp.github.io/stanza
-- Pagina de modelos de Stanza: https://stanfordnlp.github.io/stanza/models.html
-- Descarga de modelos de Stanza: https://stanfordnlp.github.io/stanza/download_models.html
-- Portal de Stanford NLP para Stanza: https://stanza.stanford.edu/
-- Repositorio en GitHub: https://github.com/stanfordnlp/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de generacion de modelos: https://github.com/stanfordnlp/huggingface-models

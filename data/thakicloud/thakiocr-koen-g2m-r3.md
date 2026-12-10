@@ -2,103 +2,108 @@
 
 ## Resumen
 
-ThakiOCR-KOEN-G2M-R3 es un reconocedor de líneas de texto (text-line recognizer) para coreano e inglés, desarrollado por ThakiCloud. Se trata de la tercera iteración de la línea G2M y constituye un ajuste fino (finetune) de los pesos del modelo anterior, ThakiOCR-KOEN-G2M-R2. El modelo recibe una única línea de texto ya recortada y devuelve su transcripción; no localiza texto en una página, por lo que debe combinarse con un detector de líneas o un modelo de layout.
+ThakiOCR-KOEN-G2M-R3 es un reconocedor de líneas de texto (OCR de línea, no de página completa) para coreano e inglés desarrollado por ThakiCloud. Se trata de la tercera iteración de la familia G2M y constituye un ajuste fino (finetune) de ThakiOCR-KOEN-G2M-R2, entrenado durante 30.000 pasos adicionales con una segunda fuente de imágenes reales de documentos incorporada al conjunto de entrenamiento. El modelo recibe una única línea de texto recortada y devuelve su transcripción; no localiza texto en una página, por lo que debe combinarse con un detector de líneas o un modelo de layout.
 
-La arquitectura es una red neuronal de 8,93 millones de parámetros entrenada con CTC (Connectionist Temporal Classification) y decodificación greedy. El vocabulario contiene 14.250 caracteres, idéntico al de R2, donde el índice CTC 0 es el token blank. El modelo se distribuye en formato safetensors con pesos en fp32 y código de inferencia autocontenido en PyTorch.
+Con 8,93 millones de parámetros, es un modelo extremadamente compacto basado en una red CTC (Connectionist Temporal Classification) que opera sobre imágenes de línea. Su relevancia radica en su tamaño reducido, que permite inferencia en CPU y despliegue en entornos con recursos muy limitados, y en su licencia Apache-2.0, que facilita el uso comercial. No obstante, el autor lo clasifica explícitamente como una vista previa de investigación (research preview) y declara el uso en producción como NO-GO (no apto).
 
-La relevancia de esta versión radica en la incorporación de una segunda fuente de imágenes reales de documentos: el split oficial de entrenamiento del dataset AI Hub 632 (dominio financiero, 9 plantillas de formularios, 9.986 páginas, 289.290 recortes de línea y 79.568 de palabra). Sobre los conjuntos de desarrollo con imágenes reales, la tasa de error de carácter (CER) baja ligeramente (por ejemplo, de 8,37% a 8,16% en líneas de validación interna), aunque empeora marginalmente en los conjuntos sintéticos. El autor lo marca explícitamente como research preview y declara NO-GO para uso en producción.
+La mejora respecto a R2 es marginal: entre 0,08 y 0,22 puntos porcentuales de reducción del CER en los cuatro conjuntos de desarrollo con documentos reales, mientras que en los dos conjuntos sintéticos el rendimiento empeora ligeramente (entre 0,05 y 0,07 puntos). Estas cifras provienen de una única semilla y de conjuntos de desarrollo, no de un test independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red CTC para reconocimiento de líneas (image-to-text), pesos en PyTorch |
+| Arquitectura | Red neuronal convolucional/recurrente con cabeza CTC (thakiocr-line-ctc); detalles internos de capas no disponibles |
 | Parametros totales | 8.930.251 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa una línea de imagen por inferencia) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | coreano (ko), inglés (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa una línea de imagen por inferencia; no hay ventana de tokens) |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
 | Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | safetensors (model.safetensors, fp32) |
+| Formato de pesos | safetensors (fp32, solo `state_dict`, sin estado del optimizador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red de reconocimiento de texto con salida CTC, entrenada para mapear una imagen de línea recortada a una secuencia de caracteres. La decodificación es CTC greedy y el vocabulario de 14.250 caracteres se mantiene igual al de R2, con el índice 0 reservado para el token blank. El código de inferencia (inference.py) es autocontenido y depende solo de torch, numpy, Pillow y safetensors; el autor verificó la red vendorizada contra el código de entrenamiento sobre estos pesos (diferencia máxima de logits inferior a 1e-4 y argmax idéntico).
+El modelo es un reconocedor de línea con decodificación CTC codificado en el tag `thakiocr-line-ctc`. El vocabulario contiene 14.250 caracteres, idéntico al de R2, con el índice CTC 0 reservado para el token en blanco (`chars[i-1]` mapea al índice `i`). El repositorio incluye `inference.py`, un script autocontenido que implementa el preprocesado, la decodificación CTC voraz (greedy) y una interfaz de línea de comandos, dependiente solo de torch, numpy, Pillow y safetensors. El código de inferencia es idéntico al de R2 y fue verificado contra el código de entrenamiento con estos pesos (diferencia máxima de logits inferior a 1e-4 y argmax idéntico).
 
-El entrenamiento parte de los pesos de G2M-R2 (120.000 pasos acumulados) y añade 30.000 pasos en dos etapas: un piloto de 10.000 pasos y 20.000 pasos adicionales desde el piloto, alcanzando 150.000 pasos acumulados. Cada etapa usa batch 128, AdamW con weight decay 0,02, 500 pasos de warmup seguidos de decaimiento coseno, learning rate pico de 1e-4, semilla 42 y una GPU B200. El coste total fue de 1,68 GPU-horas. El único cambio respecto a R2 es la mezcla de datos: se añadió el split oficial de entrenamiento de AI Hub 632 (9 plantillas, 9.986 páginas, 289.290 recortes de línea y 79.568 de palabra) y se redujo la proporción de líneas reales de AI Hub 71299, de modo que cada uno de sus 28.061 recortes de línea se repitió unas 25 veces en esta ronda frente a unas 115 en R2. La mezcla por muestras extraídas suma 3,84 millones, con un 24,5% de líneas sintéticas coreanas de NVIDIA y un 10% (dato truncado en la información disponible) de líneas sintéticas inglesas.
+El entrenamiento parte de los pesos de R2 y añade 30.000 pasos con una segunda fuente de imágenes reales de documentos. El conjunto de datos declarado es `nvidia/OCR-Synthetic-Multilingual-v1`, complementado con datos de AI Hub 71299 (documentos reales coreanos) y líneas sintéticas propias de ThakiCloud (símbolos monetarios, fechas, dígitos enmascarados y circled). El fichero NOTICE atribuye datos bajo CC BY 4.0, fuentes bajo SIL OFL 1.1 y datos de AI Hub. No se documenta el uso de RLHF ni DPO, lo cual es coherente con una tarea de reconocimiento supervisado por CTC. El autor menciona que un candidato hermano entrenado en la misma ronda con aumentación de captura (no publicado) alcanzó un CER inferior, lo que sugiere que R3 no es la mejor variante de su propia ronda.
 
 ## Capacidades
 
-- Reconocimiento de líneas de texto impresas en coreano e inglés a partir de imágenes recortadas.
-- Salida de transcripción mediante decodificación CTC greedy, con normalización Unicode NFC aplicada antes de la evaluación.
-- Procesamiento por lotes de varias imágenes de línea en una sola llamada (`recognize(["line1.png", "line2.png"])`).
-- Modo demo (`--demo`) que renderiza una línea en inglés y la lee de vuelta.
-- Inferencia en CPU o GPU según el parámetro `device` del wrapper `ThakiOCR`.
-- Manejo de símbolos sintéticos específicos: moneda, fechas, dígitos encerrados en círculo y dígitos enmascarados (conjunto a1_dev).
-- No incluye detección de texto en página, tool calling, agentes, visión general, audio ni modo de razonamiento.
+- Reconocimiento de texto en una única línea de imagen recortada, devolviendo su transcripción.
+- Soporte de coreano e inglés en la misma red y vocabulario.
+- Manejo de líneas con símbolos monetarios, fechas y dígitos enmascarados o circled (evaluado en el conjunto sintético a1_dev con CER del 0,25 %).
+- Decodificación CTC voraz integrada en el script de inferencia.
+- Procesamiento por lotes de varias imágenes de línea (`recognize(["line1.png", "line2.png"])`).
+- Ejecución en CPU (`device="cpu"`) y en GPU mediante PyTorch.
+- Modo demostración (`--demo`) que renderiza una línea en inglés y la lee de vuelta.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión general, audio ni modo thinking: es un reconocedor de línea especializado.
 
 ## Casos de uso
 
-- Digitalización de formularios financieros: el modelo se entrenó con plantillas del dataset AI Hub 632 y puede transcribir líneas de formularios del mismo dominio una vez recortadas por un detector; en las 10.392 líneas de tres plantillas no vistas en entrenamiento, el CER bajó de 10,88% (R2) a 6,20% (R3).
-- Post-procesado de pipelines OCR existentes: se puede insertar como etapa de reconocimiento de línea detrás de cualquier detector de layout, sustituyendo motores OCR genéricos en documentos coreanos.
-- Extracción de campos en documentos escaneados: combinado con un modelo de layout, permite recuperar valores de líneas de campos concretos (importes, fechas) en flujos de captura documental.
-- Procesamiento por lotes de archivos históricos: el bajo coste de inferencia (8,93 M de parámetros y pesos fp32 de pequeño tamaño) permite ejecutarlo en CPU sobre grandes volúmenes de recortes de línea.
-- Evaluación comparativa de motores OCR: al publicarse junto a R2 con los mismos manifiestos de desarrollo verificados por SHA-256, sirve como referencia reproducible para medir mejoras de CER en coreano.
-- Prototipado de investigación en reconocimiento de texto: el código de inferencia autocontenido y la licencia Apache-2.0 permiten reproducir el pipeline y experimentar con la decodificación CTC sin dependencias pesadas.
-- Reconocimiento de líneas bilingües coreano-inglés en entornos mixtos, como documentación técnica o señalización con ambos idiomas.
+- Digitalización de documentos coreanos escaneados: tras un detector de líneas o un modelo de layout, el reconocedor transcribe cada línea recortada de facturas, formularios y contratos impresos, aprovechando su vocabulario de 14.250 caracteres para cubrir hangul y latino.
+- Procesamiento por lotes en CPU sin GPU: con 8,93 M de parámetros y pesos fp32, el modelo puede ejecutarse en servidores sin acelerador, lo que abarata el reprocesado masivo de archivos históricos.
+- Extracción de campos en documentos financieros con revisión humana: el modelo transcribe líneas de importes y fechas (evaluado con CER del 0,25 % en líneas sintéticas de símbolos), pero el autor exige revisión humana de campos críticos en documentos financieros y contractuales.
+- Preprocesado para pipelines de búsqueda documental: las transcripciones alimentan índices de texto completo sobre corpus coreanos, donde el rendimiento en documentos reales (CER del 4,09 % en el split oficial de validación) es aceptable para recuperación aproximada.
+- Integración en aplicaciones móviles o de borde: el tamaño reducido permite empaquetar el modelo en dispositivos con memoria limitada para lectura de recibos y etiquetas en coreano e inglés.
+- Evaluación comparativa de versiones en investigación: al conservarse R2 sin cambios y compartir manifiestos de desarrollo verificados por SHA-256, el modelo sirve como referencia reproducible para medir el efecto de añadir fuentes de datos reales.
+- Generación de datos de entrenamiento para otros OCR: las transcripciones de líneas reales pueden etiquetar corpus no anotados y alimentar el entrenamiento de detectores o reconocedores mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados de CER tras normalización Unicode NFC y decodificación CTC greedy, una sola ejecución y una sola semilla. Menor es mejor. Los pesos de R2 se puntuaron al inicio del primer job de entrenamiento de R3 y los de R3 al final del segundo, con manifiestos de desarrollo idénticos byte a byte (verificados por SHA-256).
+CER tras normalización Unicode NFC y decodificación CTC voraz, una sola ejecución y una sola semilla. Menor es mejor. Los pesos de R2 se puntuaron al inicio del primer trabajo de entrenamiento de R3 y los de R3 al final del segundo, con manifiestos de desarrollo idénticos verificados por SHA-256 y el mismo código de puntuación.
 
 | Conjunto de desarrollo | Descripción | Filas | G2M-R2 | G2M-R3 | Cambio (pp) |
 |---|---|---|---|---|---|
-| real_ival_line | AI Hub 71299, líneas de validación interna fuera del split de entrenamiento | 2.895 | 8,37% | 8,16% | −0,21 |
-| real_ival_word | AI Hub 71299, palabras de validación interna fuera del split de entrenamiento | 5.000 | 8,53% | 8,31% | −0,22 |
-| gold_dev | AI Hub 71299, split oficial de validación, recortes de palabra y línea (nunca entrenado) | 5.000 | 4,17% | 4,09% | −0,08 |
-| hold_line | AI Hub 71299, líneas de volúmenes fuera del entrenamiento | 4.000 | 4,46% | 4,38% | −0,08 |
-| ko_val | Líneas sintéticas coreanas de NVIDIA, split de validación | 5.000 | 5,36% | 5,43% | +0,07 (peor) |
-| en_val | Líneas sintéticas inglesas de NVIDIA, split de validación | 5.000 | 4,59% | 4,64% | +0,05 (peor) |
-| a1_dev | Líneas sintéticas de símbolos de ThakiCloud (moneda, fechas, dígitos encerrados y enmascarados) | 5.229 | 0,28% | 0,25% | −0,03 |
+| real_ival_line | AI Hub 71299, líneas de validación interna excluidas del split de entrenamiento | 2.895 | 8,37 % | 8,16 % | −0,21 |
+| real_ival_word | AI Hub 71299, palabras de validación interna excluidas del entrenamiento | 5.000 | 8,53 % | 8,31 % | −0,22 |
+| gold_dev | AI Hub 71299, split oficial de validación (nunca entrenado) | 5.000 | 4,17 % | 4,09 % | −0,08 |
+| hold_line | AI Hub 71299, líneas de volúmenes excluidos del entrenamiento | 4.000 | 4,46 % | 4,38 % | −0,08 |
+| ko_val | Líneas sintéticas coreanas de NVIDIA, split de validación | 5.000 | 5,36 % | 5,43 % | +0,07 (peor) |
+| en_val | Líneas sintéticas inglesas de NVIDIA, split de validación | 5.000 | 4,59 % | 4,64 % | +0,05 (peor) |
+| a1_dev | Líneas sintéticas de símbolos de ThakiCloud | 5.229 | 0,28 % | 0,25 % | −0,03 |
 
-Datos adicionales, solo informativos y no usados para seleccionar el checkpoint: en 10.392 líneas de tres plantillas del dataset AI Hub 632 no vistas en entrenamiento, el CER pasó de 10,88% (R2) a 6,20% (R3). El autor advierte que esto refleja principalmente adaptación a esa familia de formularios, ya que R3 se entrenó con otras plantillas del mismo dataset y R2 nunca lo vio. No se han publicado resultados de benchmarks independientes en la información disponible; los conjuntos de desarrollo se usaron para elegir este checkpoint entre candidatos y no son conjuntos de test independientes.
+El autor no calculó intervalos de confianza y no reclama significación estadística. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, lo cual es esperable en un modelo de OCR de línea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 8,93 millones de parámetros en fp32, los pesos ocupan aproximadamente 36 MB, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: innecesarias para producción a pequeña escala; el modelo soporta inferencia en CPU (`ThakiOCR(".", device="cpu")`). El entrenamiento se realizó en una GPU B200.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) y también en CPU.
-- Opciones de despliegue: el propio `inference.py` autocontenido con torch, numpy, Pillow y safetensors. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 100 MB en fp32 (8,93 M de parámetros × 4 bytes ≈ 36 MB de pesos, más activaciones y buffers de imagen); no se documentan cifras oficiales.
+- GPU recomendadas: cualquier GPU con soporte PyTorch, incluidas RTX 4090, A100 y H100; el modelo está sobredimensionado para ellas y no las aprovecha.
+- Cabe holgadamente en cualquier GPU de consumo, incluida una GTX 1050 o una iGPU con soporte CUDA/ROCm; el autor valida la ejecución en CPU.
+- Opciones de despliegue: el script `inference.py` autocontenido con torch, numpy, Pillow y safetensors. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta arquitectura CTC.
+- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER en líneas reales (dev) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Idiomas | CER (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThakiOCR-KOEN-G2M-R3 | 8,93 M | no disponible (una línea por inferencia) | 8,16% (real_ival_line) | Apache-2.0 | Hugging Face |
-| ThakiOCR-KOEN-G2M-R2 | no disponible | no disponible (una línea por inferencia) | 8,37% (real_ival_line) | Apache-2.0 | Hugging Face |
-| Alternativas de OCR coreano de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ThakiOCR-KOEN-G2M-R3 | 8,93 M | ko, en | 4,09 % en gold_dev; 8,16 % en real_ival_line | Apache-2.0 | Hugging Face |
+| ThakiOCR-KOEN-G2M-R2 | 8,93 M | ko, en | 4,17 % en gold_dev; 8,37 % en real_ival_line | Apache-2.0 | Hugging Face |
+| ThakiOCR-KOEN-G2M-Preview | 8,93 M | ko, en | No disponible en esta ficha (el autor remite a sus conjuntos independientes) | Apache-2.0 | Hugging Face |
+| ThakiOCR-KOENJA-G2M-v1 | 10,18 M | ko, ja (según nombre) | No disponible | No disponible | Hugging Face |
 
-La única comparación con datos publicados es con la versión anterior de la misma línea, G2M-R2, que se mantiene sin cambios en el repositorio para permitir la comparación directa. No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada.
+No se dispone de datos para comparar con reconocedores de línea externos (por ejemplo, variantes de TrOCR o PaddleOCR) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado research preview: el autor declara explícitamente NO-GO para uso en producción.
-- Las mejoras de CER son pequeñas (0,1 a 0,2 puntos porcentuales) y no se calcularon intervalos de confianza; el autor no las reclama como significativas.
-- R3 no mejora en todas las métricas: las líneas sintéticas coreanas y inglesas empeoran ligeramente (+0,07 y +0,05 pp).
-- Los conjuntos de desarrollo se usaron para seleccionar el checkpoint, por lo que no son conjuntos de test independientes; los conjuntos independientes reportados en la model card de Preview no se volvieron a ejecutar para esta versión.
-- El modelo solo reconoce líneas ya recortadas; no detecta texto en una página y requiere un detector de líneas o modelo de layout como paso previo.
-- Idiomas limitados a coreano e inglés; no se documenta soporte para otras lenguas.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no documentado en la información disponible; al ser un modelo CTC de reconocimiento, la salida queda restringida al vocabulario de 14.250 caracteres.
-- Licencia Apache-2.0 para código y pesos, que permite uso comercial, pero el estado de preview y la ausencia de validación independiente desaconsejan su uso en producción.
-- El archivo NOTICE atribuye datos de terceros (CC BY 4.0, fuentes SIL OFL 1.1 y AI Hub) e indica qué no está incluido; conviene revisarlo antes de redistribuir.
-- El modelo se distribuye sin estado del optimizador, solo pesos fp32 en safetensors.
+- Estado de vista previa de investigación: el autor declara el uso en producción como NO-GO.
+- Las mejoras frente a R2 son de 0,08 a 0,22 puntos porcentuales en conjuntos de desarrollo, con una sola semilla y sin intervalos de confianza; no constituyen un resultado de test independiente.
+- Empeora ligeramente en líneas sintéticas coreanas e inglesas (entre 0,05 y 0,07 puntos), por lo que no es mejor en todas las métricas.
+- Un candidato hermano de la misma ronda con aumentación de captura, no publicado, alcanzó un CER inferior; R3 no es la mejor variante conocida de su propia ronda.
+- Solo reconoce líneas ya recortadas: no detecta texto en una página y requiere un detector de líneas o un modelo de layout previo.
+- Cobertura limitada a coreano e inglés; no se documentan otros idiomas.
+- Riesgo de error en campos críticos: el autor exige revisión humana en documentos financieros y contractuales.
+- No se documentan sesgos específicos ni tasas de alucinación; en un modelo CTC la salida está restringida al vocabulario de 14.250 caracteres, pero puede producir transcripciones incorrectas en imágenes degradadas.
+- Licencia Apache-2.0 para código y pesos, sin restricciones comerciales conocidas; el fichero NOTICE atribuye datos de terceros bajo CC BY 4.0, SIL OFL 1.1 y AI Hub, cuyas condiciones deben respetarse.
+- El repositorio indica un tamaño de 0,0 GB, lo que sugiere que los pesos pueden no estar materializados en el snapshot o que el tamaño se redondea; conviene verificar la descarga.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThakiCloud/ThakiOCR-KOEN-G2M-R3
 - Modelo base (R2): https://huggingface.co/ThakiCloud/ThakiOCR-KOEN-G2M-R2
-- Model card en coreano: https://huggingface.co/ThakiCloud/ThakiOCR-KOEN-G2M-R3/blob/main/MODEL_CARD.ko.md
-- Dataset de entrenamiento (NVIDIA OCR Synthetic Multilingual v1): https://huggingface.co/datasets/nvidia/OCR-Synthetic-Multilingual-v1
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.
+- Versión previa de la familia: https://huggingface.co/ThakiCloud/ThakiOCR-KOEN-G2M-Preview
+- Modelo derivado: https://huggingface.co/ThakiCloud/ThakiOCR-KOENJA-G2M-v1
+- Otros modelos de la colección: https://huggingface.co/ThakiCloud/ThakiOCR-KOEN-V1-Dense
+- Otros modelos de la colección: https://huggingface.co/ThakiCloud/ThakiOCR-KO-v1
+- Otros modelos de la colección: https://huggingface.co/ThakiCloud/ThakiOCR-Large-27B-R2B
+- Colección completa: https://huggingface.co/collections/ThakiCloud/thakicloud-ocr-models-6aed780631c2d52dd4f262c6
+- Dataset declarado: https://huggingface.co/datasets/nvidia/OCR-Synthetic-Multilingual-v1

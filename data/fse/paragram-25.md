@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Paragram-25 es un conjunto de embeddings de palabras estáticos de 25 dimensiones para 99.958 palabras en inglés, distribuido por la organización fse (mantenida por el Dr. Oliver Borchers) en formato gensim `KeyedVectors` y empaquetado para la librería Fast Sentence Embeddings (fse). Los vectores provienen del artículo "Towards Universal Paraphrastic Sentence Embeddings" de Wieting, Bansal, Gimpel y Livescu (ICLR 2016), que introdujo los embeddings Paragram entrenados sobre pares de paráfrasis, y se publicaron originalmente en la página personal de John Wieting en la Universidad Carnegie Mellon.
+paragram-25 es un conjunto de embeddings de palabras de 25 dimensiones para 99.958 palabras del ingles, derivado del trabajo "Towards Universal Paraphrastic Sentence Embeddings" de Wieting, Bansal, Gimpel y Livescu (ICLR 2016). No es un modelo generativo ni un transformer: es una matriz de vectores estaticos en formato gensim `KeyedVectors`, empaquetada por el proyecto fse (Fast Sentence Embeddings) de Oliver Borchers para poder convertir vectores de palabras en vectores de frases mediante tecnicas de agregacion como CBOW averaging, SIF y uSIF.
 
-No es un modelo de lenguaje generativo ni un transformer: es una tabla de vectores de palabra que la librería fse convierte en vectores de frase mediante promediado CBOW, SIF o uSIF. Su interés actual es práctico: con 25 dimensiones y unos 10 MB de pesos, permite construir representaciones de frases en CPU, en entornos con memoria muy limitada o como línea base ligera en experimentos de similitud semántica.
+El modelo resuelve un problema muy concreto: obtener representaciones de frases rapidas y de baja dimensionalidad sin depender de una red neuronal en tiempo de inferencia. Con solo 25 dimensiones por palabra, el coste computacional y de memoria es minimo, lo que lo hace util en escenarios donde el rendimiento prima sobre la calidad semantica fina, o como linea base en experimentos de similitud textual.
 
-La relevancia es, por tanto, acotada y de nicho: sirve como referencia histórica de los embeddings paráfrásticos y como componente ultraligero en pipelines de similitud textual. El repositorio no declara licencia (la página original de CMU tampoco la especifica), lo que condiciona su uso comercial.
+Es relevante ahora como pieza historica y como recurso ligero dentro del ecosistema fse 1.x. Su licencia es desconocida (el autor original no la especifico), su unico idioma es el ingles y su repo ocupa 0.0 GB con 16 descargas, lo que refleja un uso muy marginal. Para cualquier aplicacion en produccion actual conviene evaluar alternativas modernas de sentence embeddings.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Embeddings de palabra estáticos (tabla de vectores tipo word2vec/Paragram); no es un transformer ni una red profunda en tiempo de inferencia |
-| Parametros totales | 2.498.950 valores float32 (99.958 palabras × 25 dimensiones) |
-| Parametros activos | no aplica (no es un modelo MoE; no hay activación por token) |
-| Longitud de contexto | no aplica: no existe ventana de atención. El vector de frase se obtiene agregando (CBOW, SIF o uSIF) los vectores de los tokens de la frase, sin límite fijo documentado |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en float32 sin variantes cuantizadas publicadas |
-| Idiomas soportados | inglés (en) |
-| Licencia | unknown (la página de origen en CMU no declara licencia; el repositorio redistribuye sin licencia) |
-| Formato de pesos | gensim `KeyedVectors` en un único fichero `paragram-25.model` (vocabulario, metadatos y matriz de 99.958 × 25 float32); no hay safetensors ni GGUF |
+| Arquitectura | Embeddings de palabras estaticos (matriz de vectores, no neuronal en inferencia) |
+| Parametros totales | 99.958 palabras x 25 dimensiones = 2.498.950 valores float32 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; es un modelo de embeddings) |
+| Tipos de cuantizacion | no disponible (pesos almacenados como float32 en gensim) |
+| Idiomas soportados | ingles (en) |
+| Licencia | unknown (desconocida) |
+| Formato de pesos | gensim `KeyedVectors` (fichero `paragram-25.model`) |
 
 ## Arquitectura y entrenamiento
 
-El objeto distribuido es una matriz de embeddings de palabra de tipo estático: una única representación densa de 25 dimensiones por cada una de las 99.958 entradas del vocabulario inglés. La familia Paragram se entrena, según el artículo de referencia, sobre pares de paráfrasis, de modo que palabras que aparecen en contextos parafrásticos quedan próximas en el espacio vectorial. La model card no detalla el número de tokens de entrenamiento, la composición exacta del corpus ni si hubo etapas de ajuste tipo RLHF o DPO; esos datos deben consultarse en el paper original.
+No se trata de una arquitectura transformer ni de un modelo con atencion. paragram-25 es una matriz de embeddings de palabras obtenida mediante el metodo Paragram, descrito en el paper de Wieting et al. (2016). El metodo Paragram aprende representaciones de palabras optimizando directamente la similitud coseno entre pares de frases parafraseadas, en lugar de predecir contexto como Word2Vec o GloVe. El resultado son vectores que, al promediarse, aproximan la similitud semantica a nivel de frase.
 
-La capa que aporta funcionalidad de frase es la librería fse: a partir de los vectores de palabra construye un vector de frase mediante tres estrategias configurables —promediado tipo CBOW, SIF (Smooth Inverse Frequency, con ponderación por frecuencia y eliminación de la primera componente principal) y uSIF—. La innovación técnica destacable aquí es la compacidad extrema (25 dimensiones frente a las 300 habituales en embeddings de la época) y la posibilidad de mapear el fichero en memoria con `mmap="r"` en lugar de cargarlo completo en RAM.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del corpus ni si hubo etapas de ajuste adicionales. El repositorio redistribuye los vectores publicados originalmente por John Wieting en su pagina de la Universidad Carnegie Mellon, empaquetados en formato gensim por el proyecto fse. No hay innovaciones como decodificacion especulativa, atencion lineal ni modos de razonamiento: es un recurso estatico de embeddings.
 
 ## Capacidades
 
-- Representación de palabras en inglés: un vector de 25 dimensiones por palabra del vocabulario de 99.958 entradas.
-- Representación de frases y oraciones mediante agregación CBOW, SIF o uSIF a través de la librería fse.
-- Cálculo de similitud semántica entre frases (producto escalar o coseno) para tareas de paráfrasis y duplicidad.
-- Extracción de características para modelos downstream clásicos (regresión logística, SVM, clustering) sin GPU.
-- Carga con mapeo de memoria (`Vectors.from_pretrained("paragram-25", mmap="r")`) para entornos con RAM muy restringida.
-- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, agentes, visión, audio ni modo "thinking".
-- Capacidad multilingüe: nula; únicamente inglés.
+- Representacion de palabras en ingles: genera un vector de 25 dimensiones para cada una de las 99.958 palabras del vocabulario.
+- Representacion de frases mediante agregacion: a traves de fse, combina vectores de palabras con CBOW averaging, SIF (Smooth Inverse Frequency) o uSIF para producir un vector de frase.
+- Calculo de similitud semantica: permite comparar frases mediante distancia coseno, util para tareas de parafrasis y similitud textual.
+- Carga eficiente en memoria: soporta memory-mapping con `Vectors.from_pretrained("paragram-25", mmap="r")` para no cargar todo en RAM.
+- Compatibilidad con gensim: los vectores son un `KeyedVectors` estandar, utilizables con la API de gensim.
+- Sin tool calling, sin function calling, sin capacidades de agente, sin vision, sin audio y sin generacion de texto: no es un modelo generativo.
 
 ## Casos de uso
 
-- Detección de paráfrasis y duplicados: dos frases se consideran equivalentes si el coseno entre sus vectores SIF supera un umbral; con 25 dimensiones el cálculo es prácticamente gratis en CPU y permite filtrar grandes volúmenes antes de aplicar un modelo más caro.
-- Deduplicación de reseñas o titulares en pipelines ETL: el vector de frase se calcula en microsegundos por documento corto, lo que hace viable procesar millones de registros en un solo núcleo.
-- Clustering de tickets de soporte en inglés: agrupar consultas por similitud de sus embeddings SIF para enrutarlas a colas temáticas sin depender de un LLM.
-- Búsqueda semántica ligera en dispositivos: indexar frases cortas y recuperar por similitud coseno en entornos sin GPU, con un índice que ocupa unos pocos megabytes.
-- Línea base en experimentos de similitud semántica: el repositorio de fse publica evaluaciones sobre el benchmark STS para todos sus conjuntos de vectores, lo que permite usar este modelo como referencia mínima antes de probar embeddings de 300 o 1024 dimensiones.
-- Ingeniería de características para clasificadores clásicos: usar el vector de frase de 25 dimensiones como entrada de un clasificador de texto junto a features léxicas, con un coste de memoria despreciable.
-- Prototipado y docencia: ejemplo mínimo y autoreproducible de cómo se pasa de vectores de palabra a vectores de frase con SIF/uSIF sin infraestructura de inferencia.
+- Linea base en experimentos de similitud textual: usar paragram-25 como referencia minima de calidad al evaluar nuevos modelos de sentence embeddings sobre tareas de parafrasis en ingles.
+- Deteccion rapida de duplicados en corpus pequenos: calcular vectores de frase con SIF y comparar por coseno para agrupar titulares o frases casi identicas sin coste de GPU.
+- Clasificacion de texto ligera: alimentar un clasificador lineal (regresion logistica, SVM) con los vectores de frase de 25 dimensiones en lugar de features TF-IDF, en entornos con recursos muy limitados.
+- Busqueda semantica en dispositivos embebidos: gracias a su tamano minimo (unos 10 MB en float32) y al memory-mapping, puede ejecutarse en Raspberry Pi o moviles sin acelerador.
+- Prototipado educativo: ilustrar como funcionan SIF y uSIF y como se construyen embeddings de frase a partir de embeddings de palabra con el paquete fse.
+- Filtrado previo en pipelines de recuperacion: usar la similitud de paragram-25 como primera etapa barata para descartar candidatos antes de aplicar un reranker neuronal mas costoso.
+- Analisis de similitud en ingles para investigacion historica: reproducir resultados de trabajos de 2016 sobre representaciones parafrasticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de similitud semántica; únicamente remite al repositorio de GitHub de fse, donde se indica que existe una evaluación STS de todos los conjuntos de vectores de la organización, sin que se proporcionen los valores en la información consultada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de las tareas STS ni de otras evaluaciones, y no se dispone de numeros verificables para este repositorio concreto.
 
 ## Requisitos de hardware
 
-- VRAM: 0; el modelo no requiere GPU.
-- RAM: aproximadamente 9,5 MiB en float32 (99.958 × 25 × 4 bytes) más el overhead de Python/gensim; con `mmap="r"` gran parte del fichero se mapea desde disco.
-- GPU recomendadas: ninguna. Cualquier CPU sirve; el cuello de botella es el tokenizado y el recorrido de la frase, no el modelo.
-- Cabe en cualquier dispositivo con unos pocos megabytes de memoria libre, incluidos sistemas embebidos y contenedores mínimos.
-- Opciones de despliegue: gensim (`KeyedVectors.load`), librería fse (`Vectors.from_pretrained`), uso directo de la matriz NumPy subyacente. No aplican vLLM, llama.cpp, Ollama ni TGI, que requieren pesos de transformer en safetensors/GGUF.
-- Latencia y throughput: no disponibles como cifra publicada; el coste por frase es O(n tokens × 25) operaciones en coma flotante, es decir, despreciable frente a cualquier modelo neuronal.
+- VRAM estimada para inferencia: practicamente nula; los vectores ocupan unos 10 MB en float32 (2.498.950 valores x 4 bytes) y la agregacion de frases es una operacion de media ponderada en CPU.
+- GPU recomendadas: no requiere GPU. Cualquier CPU moderna es suficiente; una GPU solo tendria sentido para procesar lotes masivos en paralelo.
+- Cabe en cualquier GPU consumer y en cualquier dispositivo con unos pocos MB de RAM libre; tambien funciona en Raspberry Pi y moviles.
+- Opciones de despliegue: el paquete fse 1.x (`pip install "fse<2"`) sobre gensim; tambien se puede cargar directamente el `KeyedVectors` de gensim. No aplican vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles de forma oficial; al ser una media ponderada sobre vectores de 25 dimensiones, el coste por frase es del orden de microsegundos en CPU para frases cortas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Dimensiones | Vocabulario | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| fse/paragram-25 | 25 | 99.958 palabras (inglés) | no aplica (agregación de tokens) | unknown | gensim `KeyedVectors` | Hugging Face, repo de 0.0 GB |
-| Otros conjuntos de vectores de la organización fse | no disponible | no disponible | no aplica | no disponible | gensim | Hugging Face (referenciados en la model card) |
-| Embeddings estáticos clásicos de la misma época (GloVe, word2vec, fastText) | habitualmente 50-300 | no disponible | no aplica | no disponible en esta ficha | formatos propios (texto/binario); no empaquetados para fse | públicos, pero fuera de la información proporcionada |
+| Modelo | Dimension | Vocabulario | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| paragram-25 (este) | 25 | 99.958 palabras en | no aplica | unknown | Hugging Face (fse) |
+| GloVe 6B 50d | 50 | ~400.000 palabras en | no aplica | PPDL (dominio publico) | Stanford NLP |
+| Word2Vec Google News | 300 | ~3.000.000 palabras en | no aplica | propietaria (uso limitado) | Google |
+| fastText en 300d | 300 | subwords, ~2M | no aplica | MIT | fastText / Hugging Face |
 
-La comparación cuantitativa no es posible con los datos disponibles. Cualitativamente, paragram-25 se distingue por su dimensionalidad excepcionalmente baja (25 frente a las 300 típicas), lo que reduce el tamaño del índice en un orden de magnitud a costa de capacidad expresiva; su ventaja es el coste computacional y de almacenamiento, y su desventaja la pérdida de matices semánticos frente a embeddings de mayor dimensión.
+Frente a GloVe o fastText, paragram-25 ofrece una dimensionalidad mucho menor (25 frente a 50-300) y un vocabulario mas reducido, a cambio de un coste de almacenamiento y computo minimo. GloVe y fastText tienen licencias claras y vocabularios mayores; paragram-25 no tiene licencia declarada, lo que complica su uso comercial. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia desconocida: ni el repositorio ni la página original de CMU declaran licencia, por lo que el uso comercial no está amparado por un permiso explícito. Es un riesgo legal a resolver antes de producción.
-- Embeddings estáticos: un único vector por palabra, sin desambiguación de sentido; la polisemia (por ejemplo, "bank") queda colapsada en una sola representación.
-- Solo inglés: el vocabulario y el entrenamiento están restringidos a inglés; cualquier texto en castellano quedará mayoritariamente fuera del vocabulario.
-- Riesgo de sesgo: los vectores entrenados sobre pares de paráfrasis heredan los sesgos presentes en esos datos; no se documenta ninguna auditoría al respecto en la información disponible.
-- Sin manejo de subpalabras documentado: las palabras fuera del vocabulario de 99.958 entradas no tienen vector asignado, lo que degrada la representación de textos con errores tipográficos, jerga o morfología productiva.
-- Dimensionalidad muy baja (25): adecuada para similitud aproximada, insuficiente para tareas que requieran matiz semántico fino; conviene validar con el benchmark STS propio antes de adoptarlo.
-- Sin resultados de benchmarks verificados en esta ficha: no se puede afirmar su calidad relativa frente a alternativas sin medirla.
-- No es un generador: no admite prompts, tool calling ni razonamiento multi-paso; cualquier expectativa de uso como LLM es incorrecta.
-- Aviso sobre la búsqueda web: los resultados obtenidos para "FSE" corresponden al Fondo Social Europeo (fse.gouv.fr) y a la conferencia FSE 2025, y no guardan relación con este modelo.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni comunidad que reporte incidencias.
+- Licencia desconocida: el autor original no especifico licencia, por lo que no hay permiso explicito para uso comercial ni para redistribucion; conviene tratarlo como material de investigacion.
+- Solo ingles: no soporta otros idiomas, lo que limita su aplicacion en entornos multilingues.
+- Vocabulario cerrado de 99.958 palabras: las palabras fuera de vocabulario (OOV) no tienen vector, lo que degrada la representacion de frases con terminos raros, nombres propios o neologismos.
+- Baja dimensionalidad (25): la capacidad de representacion es limitada; puede confundir frases con significados distintos pero solapamiento lexico.
+- Sin contexto: al ser embeddings estaticos, una misma palabra tiene siempre el mismo vector, ignorando polisemia y contexto sintactico.
+- Riesgo de sesgos: los vectores heredan los sesgos del corpus de entrenamiento original, no documentado en la informacion disponible.
+- Dependencia de fse 1.x: el repositorio usa la API antigua y requiere `fse<2`; la propia model card advierte de que para fse 2.0 hay que migrar a otro encoder del catalogo.
+- Sin garantias de calidad para produccion: al no haber benchmarks publicados, no se puede verificar su rendimiento en tareas actuales.
+- Fecha de creacion en 2022 y actualizacion en 2026, pero con solo 16 descargas y 0 likes: ecosistema practicamente sin mantenimiento ni validacion por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fse/paragram-25
-- Artículo de referencia (Wieting et al., 2016, ICLR): https://www.cs.cmu.edu/~jwieting/wieting2016ICLR.pdf
-- Página de John Wieting en CMU (origen de los vectores): https://www.cs.cmu.edu/~jwieting/
-- Repositorio de Fast Sentence Embeddings y benchmark STS: https://github.com/oborchers/Fast_Sentence_Embeddings
-- Documentación de gensim: https://radimrehurek.com/gensim/
-- Autor de fse, Dr. Oliver Borchers: https://www.drborchers.com/
+- Repositorio en Hugging Face: https://huggingface.co/fse/paragram-25
+- Paper original: https://www.cs.cmu.edu/~jwieting/wieting2016ICLR.pdf
+- Pagina de John Wieting en CMU (origen de los vectores): https://www.cs.cmu.edu/~jwieting/
+- Repositorio de Fast Sentence Embeddings: https://github.com/oborchers/Fast_Sentence_Embeddings
+- Catalogo de modelos clasicos de fse: https://github.com/oborchers/Fast_Sentence_Embeddings/blob/master/docs/models.md
+- Guia de migracion de fse 1.x a 2.0: https://github.com/oborchers/Fast_Sentence_Embeddings/blob/master/docs/migrating-from-1x.md
+- Documentacion de gensim: https://radimrehurek.com/gensim/
+- Web de Oliver Borchers: https://www.drborchers.com/

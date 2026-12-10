@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hyderabad to Delhi Flight Status - IndiGo",
-      "url": "https://www.goindigo.in/check-flight-status/hyderabad-to-delhi.html",
-      "snippet": "Check Hyderabad to Delhi flight status for today in real-time. Live flight tracker to check the arrival and departure time for Hyderabad …"
-    },
-    {
-      "title": "HYD-DEL Flight Status",
-      "url": "https://www.flightstats.com/v2/flight-tracker/route/HYD/DEL",
-      "snippet": "(HYD to DEL) Track the current status of flights departing from (HYD) Hyderabad Rajiv Gandhi International Airport and arriving in …"
-    },
-    {
-      "title": "FlightAware - Flight Tracker / Flight Status",
-      "url": "https://www.flightaware.com/?%21%21%21",
-      "snippet": "Best Flight Tracker: Live Tracking Maps, Flight Status, and Airport Delays for airline flights, private/GA flights, and airports."
-    },
-    {
-      "title": "Flight Status Tracker - Check PNR status live for arrival and ... - IndiGo",
-      "url": "https://www.goindigo.in/check-flight-status.html",
-      "snippet": "1 day ago · Track real-time flight status for departure and arrival. Enter your pnr or booking details to know the updated flight status in …"
-    },
-    {
-      "title": "IndiGo Hyderabad to Delhi Flight Timetable & Status",
-      "url": "https://www.happyfares.in/flight-status/indigo/hyderabad-to-delhi",
-      "snippet": "1 day ago · Live IndiGo Hyderabad to Delhi flight status & timetable: today's full schedule with every departure & arrival time, flight …"
-    }
-  ]
+  "sources": []
 }

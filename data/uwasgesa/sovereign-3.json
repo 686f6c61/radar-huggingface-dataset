@@ -43,31 +43,5 @@
   "renamed_to": "Uwasgesa/Jimi-J3",
   "renamed_at": "2026-11-16T04:41:42.449Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models · Sovereign AI",
-      "url": "https://www.asksovereign.com/models",
-      "snippet": "Models Every model on the menu, and where it runs. A short menu, one key, flat plans. Pick a model by name; the infrastructure behind it is never named. Private runs on private infrastructure with nothing stored. Anonymised is an outside lab that never learns who asked. Encrypted is trusted hardware, end to end."
-    },
-    {
-      "title": "Sovereign AI Models — Every Country Building Its Own LLM (2026)",
-      "url": "https://www.aimadetools.com/blog/sovereign-ai-models-2026",
-      "snippet": "Countries worldwide are building their own AI models instead of depending on US/Chinese providers. A complete map of sovereign AI: UAE, EU, China, and beyond."
-    },
-    {
-      "title": "AI Models | SovereignEG",
-      "url": "https://sovereigneg.com/models",
-      "snippet": "Browse the AI models available through one OpenAI-compatible API — including models hosted in Egypt for data-residency requirements."
-    },
-    {
-      "title": "THREE MODELS OF SOVEREIGN AI - by Ivan Ferrari",
-      "url": "https://www.sovereigncompute.news/p/three-models-of-sovereign-ai",
-      "snippet": "Every major economy now treats AI infrastructure as a strategic asset on par with energy reserves or nuclear capability. But agreement on the destination has produced three radically different routes to get there. The United States, the Gulf states, and India are each constructing sovereign AI ecosystems built on fundamentally different theories of power — and each model contains a ..."
-    },
-    {
-      "title": "AI - Atos Sovereign Agentic Studios",
-      "url": "https://atos.net/en/services/ai-atos-sovereign-agentic-studios",
-      "snippet": "Empowering enterprises with agentic AI that blends autonomous action with strong governance, oversight and orchestration to deliver faster, more consistent, outcome‑based digital services."
-    }
-  ]
+  "sources": []
 }

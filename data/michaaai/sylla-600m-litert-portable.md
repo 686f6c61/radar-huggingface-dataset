@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Sylla 600M LiteRT Portable es una exportación del modelo Sylla 600M v1, un sistema de alineamiento de letras y reconocimiento automático del habla desarrollado por radiant-lyrics y portado a LiteRT (antes TensorFlow Lite) por el usuario MichaaAI. El modelo original se ha dividido en cuatro grafos secuenciales que se ejecutan en cadena sobre CPU, con el objetivo de ofrecer inferencia portátil sin dependencia de un runtime de PyTorch.
+Sylla 600M for LiteRT CPU es una exportación del modelo de alineación de letras y reconocimiento automático de voz Sylla 600M v1, desarrollado por radiant-lyrics y reempaquetado por MichaaAI en formato LiteRT (TFLite). El modelo original se ha dividido en cuatro grafos secuenciales que se ejecutan en cadena sobre CPU con cuantización dinámica INT8, lo que permite desplegarlo en dispositivos de borde sin acelerador dedicado. La tarea principal es la alineación forzada de letras sobre audio: recibe características acústicas y devuelve logits CTC por fotograma para localizar cada letra en la pista.
 
-La arquitectura subyacente es un modelo acústico tipo CTC de aproximadamente 600 millones de parámetros que procesa ventanas de 599 frames con 160 características por frame y produce logits CTC de 599 × 921 (vocabulario de 921 símbolos). La exportación aplica cuantización dinámica INT8 a los pesos, reduciendo el tamaño del repositorio a 0,6 GB y permitiendo su despliegue en entornos con recursos limitados.
+La relevancia de esta variante radica en el formato: los cuatro grafos LiteRT pliegan las conversiones de pesos constantes y usan cuantización dinámica INT8, con una única entrada y salida FP32 por etapa. El part 0 acepta ventanas de 599 fotogramas con 160 características y el part 3 devuelve logits CTC de 599 × 921 en el orden del vocabulario. Incluye además una exportación GPU separada con una matriz de proyección de posición relativa de forma [599, 73, 599].
 
-Su relevancia radica en que demuestra un patrón de despliegue de modelos ASR de tamaño medio en dispositivos sin GPU, algo poco habitual en modelos de esta escala. No obstante, la validación publicada es muy limitada: solo se reporta una comparación sobre una única ventana de audio real, con un 96,66 % de coincidencia top-1 frente a la referencia FP32 en TFLite, lo que no constituye una evaluación de precisión sobre corpus amplios.
+El modelo tiene 600 millones de parámetros, licencia GPL-3.0 y un tamaño de repositorio de 3,0 GB. La model card solo reporta una validación de corrección limitada: 96,66 % de coincidencia top-1 frente a la referencia FP32 TFLite en una única ventana de audio real, sin evaluación sobre un corpus de letras más amplio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico CTC (transformer) exportado como cuatro grafos LiteRT secuenciales |
-| Parametros totales | Aproximadamente 600 M (según el nombre del modelo; no se detalla el desglose) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana fija de 599 frames de audio, 160 características por frame |
-| Tipos de cuantizacion | INT8 dinámica en pesos; entradas y salidas en FP32 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con atención de posición relativa y salida CTC (según model card) |
+| Parametros totales | 600M (según nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventana de 599 fotogramas de audio, 160 características por fotograma |
+| Tipos de cuantizacion | INT8 dinámica (grafos CPU LiteRT); FP32 en referencia y grafos GPU |
+| Idiomas soportados | no disponible |
 | Licencia | GPL-3.0 |
-| Formato de pesos | LiteRT (TFLite), cuatro ficheros de grafo; vocabulario en `vocab.json` |
+| Formato de pesos | LiteRT/TFLite (grafos CPU y GPU), matriz de posición FP32 little-endian |
+| Modelo base | radiant-lyrics/sylla-600m-v1 |
+| Tarea | automatic-speech-recognition / lyrics-alignment |
+| Tamaño del repositorio | 3,0 GB |
+| Librería | litert |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Sylla 600M v1 es un sistema de alineamiento de letras y ASR con salida CTC sobre un vocabulario de 921 tokens. La exportación a LiteRT conserva la indexación de posiciones relativas dentro de los propios grafos, de modo que no se necesita una matriz de posiciones separada en tiempo de inferencia. Los cuatro grafos se encadenan de forma secuencial: la parte 0 consume la ventana de entrada (599 × 160) y las partes 1 a 3 consumen la activación 599 × 1.024 de la etapa anterior; la parte 3 emite los logits CTC 599 × 921 en el orden del vocabulario.
+La información disponible describe únicamente el proceso de exportación, no el entrenamiento. El modelo base Sylla 600M v1 es un transformer de 600M de parámetros orientado a alineación de letras y ASR, con salida CTC de vocabulario 921 (según la forma de los logits del part 3). La exportación LiteRT divide el modelo en cuatro grafos secuenciales: el part 0 procesa la entrada acústica (599 × 160) y los parts 1–3 consumen la activación 599 × 1.024 del paso anterior. Los grafos incorporan el indexado de posición relativa directamente, sin matriz separada, y pliegan las conversiones de pesos constantes con cuantización dinámica INT8.
 
-La model card no proporciona información sobre el corpus de entrenamiento del modelo original, el número de tokens de audio procesados, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. La única innovación documentada en esta exportación es la fusión de conversiones de pesos constantes y la cuantización dinámica INT8, orientadas a reducir el coste computacional en CPU.
+La variante GPU en `gpu/` usa una multiplicación de matrices por lotes de rango tres para la proyección exacta de posición relativa: cada grafo toma el tensor de características o estado oculto FP32 junto con `gpu/position-matrix.fp32`, de forma [599, 73, 599] y padding a 64 bytes. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla con salida CTC a nivel de frame.
-- Alineamiento de letras con audio (lyrics alignment), que es la tarea declarada en las etiquetas del modelo.
-- Procesamiento de ventanas fijas de 599 frames, pensado para audio segmentado.
-- Inferencia exclusivamente en CPU mediante el runtime LiteRT.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multimodales (visión, audio más allá del ASR) ni modo de razonamiento explícito.
-- Cobertura multilingüe no disponible en la información proporcionada.
+- Reconocimiento automático de voz con salida CTC por fotograma (599 posiciones, vocabulario de 921 entradas).
+- Alineación forzada de letras sobre audio: localización temporal de cada letra o token en la pista.
+- Inferencia en CPU mediante cadena de cuatro grafos LiteRT con cuantización dinámica INT8.
+- Inferencia en GPU mediante grafos separados con matriz de posición relativa FP32.
+- Procesamiento por ventanas de 599 fotogramas con 160 características acústicas por fotograma.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (visión, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Alineamiento de letras en reproductores musicales: el modelo puede generar marcas temporales a nivel de frame para sincronizar letras con audio, aprovechando la salida CTC de 599 frames por ventana.
-- Subtitulado automático en dispositivos sin GPU: al ejecutarse en LiteRT sobre CPU, puede integrarse en aplicaciones de escritorio o móviles que necesiten transcripción sin acelerador dedicado.
-- Preprocesado de audio en pipelines de karaoke o visualización musical: la alineación frame a frame permite resaltar la sílaba o palabra activa en tiempo real.
-- Transcripción por lotes en servidores modestos: el tamaño de 0,6 GB y la cuantización INT8 permiten ejecutar varias instancias en CPU sin agotar memoria.
-- Investigación en alineamiento de letras: sirve como referencia reproducible para comparar exportaciones LiteRT frente a FP32 en tareas de alineación.
-- Despliegue embebido en sistemas con restricciones de memoria: la división en cuatro grafos facilita la carga escalonada de pesos y reduce el pico de memoria frente a un único grafo monolítico.
+- Alineación de letras en reproductores móviles: la cadena LiteRT CPU permite sincronizar letras con audio en el propio dispositivo sin conexión, usando ventanas de 599 fotogramas y salida CTC para ubicar cada token.
+- Karaoke y visualización sincronizada: los logits CTC por fotograma permiten derivar marcas de tiempo por letra, útiles en aplicaciones de karaoke o subtitulado musical.
+- Transcripción ASR en dispositivos de borde: al ejecutarse en CPU con INT8 dinámica, encaja en móviles y sistemas embebidos donde no hay GPU o NPU disponible.
+- Preprocesado de catálogos musicales: alinear letras de forma masiva sobre archivos de audio para generar metadatos temporales en pipelines de ingestión.
+- Herramientas de accesibilidad: sincronización de letras para personas con discapacidad auditiva en apps de reproducción, ejecutando el modelo localmente.
+- Prototipado de investigación en alineación forzada: la separación en cuatro grafos facilita medir el coste por etapa y comparar la variante CPU INT8 con la referencia FP32.
+- Despliegue en Android vía LiteRT: integración directa en apps Android usando la API de LiteRT, con la variante GPU disponible para dispositivos con aceleración.
 
 ## Benchmarks y rendimiento
 
-La única métrica publicada es la comparación entre la cadena LiteRT de cuatro partes y la referencia FP32 en TFLite sobre una ventana de audio real:
+| Prueba | Resultado | Condiciones |
+|---|---|---|
+| Coincidencia top-1 CPU INT8 vs FP32 TFLite | 96,66 % | Una ventana de audio real, comparación por fotograma |
+| Coincidencia top-1 GPU export vs FP32 referencia | 100 % (todos los fotogramas) | Una ventana de audio, comprobación de corrección en CPU |
+| Delegación de operadores GPU | 171 ops delegados | Control de una capa en Pixel 9 Pro |
 
-| Metrica | Valor |
-|---|---|
-| Coincidencia top-1 frente a referencia FP32 (una ventana) | 96,66 % |
-| Salidas finitas en la cadena de cuatro partes | Sí |
-| Evaluación sobre corpus amplio de letras | No realizada |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, WER sobre LibriSpeech u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (WER, alineación sobre corpus, MMLU, HumanEval, GSM8K) en la información disponible. La propia model card advierte que la comparación de 96,66 % mide salidas por fotograma y no establece precisión sobre un corpus de letras más amplio.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está diseñado para ejecución en CPU.
-- Memoria RAM estimada: en torno a 0,6 GB de pesos más las activaciones intermedias de 599 × 1.024 por etapa; se recomienda al menos 2 GB de RAM libre.
-- GPU recomendadas: no aplica para esta exportación; el runtime objetivo es LiteRT en CPU.
-- Cabe en cualquier equipo de consumo actual, incluidos portátiles y dispositivos embebidos con suficiente RAM.
-- Opciones de despliegue: runtime LiteRT (TFLite) en Python, C++ o Android; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 3,0 GB y la variante CPU está pensada para ejecución en CPU sin VRAM dedicada.
+- GPU recomendadas: la variante GPU requiere un dispositivo con soporte LiteRT GPU; se reporta una medición en Pixel 9 Pro (control de una capa). No se especifican A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no confirmado; la variante CPU está diseñada para ejecución en CPU de móvil.
+- Opciones de despliegue: LiteRT/TFLite (CPU con INT8 dinámica y GPU con matriz de posición FP32). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles; solo se reporta corrección numérica, no tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| Sylla 600M LiteRT Portable | ~600 M | Ventana fija de 599 frames | ASR y alineamiento de letras | GPL-3.0 | Hugging Face (LiteRT) |
-| Sylla 600M v1 (original) | ~600 M | No disponible | ASR y alineamiento de letras | No disponible en esta ficha | Hugging Face (checkpoint original) |
-| Whisper (variantes pequeñas/medianas) | 39 M – 769 M | 30 s de audio | ASR multilingüe | MIT | Hugging Face, múltiples runtimes |
-| Wav2Vec 2.0 Base | ~95 M | Variable | ASR | MIT / Apache-2.0 según variante | Hugging Face |
+| Sylla 600M LiteRT (este) | 600M | 599 fotogramas × 160 features | Alineación de letras / ASR CTC | GPL-3.0 | LiteRT CPU INT8 y GPU FP32 |
+| radiant-lyrics/sylla-600m-v1 | 600M | no disponible | Alineación de letras / ASR CTC | no disponible en esta ficha | checkpoint original |
+| Alternativas ASR/alineación de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con Whisper y Wav2Vec 2.0 es orientativa: no se dispone de métricas de WER de Sylla que permitan una comparación cuantitativa directa.
+No se dispone de datos de rendimiento comparativo con otros modelos de alineación de letras o ASR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La validación publicada se limita a una única ventana de audio; no hay evidencia de precisión sobre corpus amplios de letras o habla.
-- La licencia GPL-3.0 impone obligaciones de copyleft: el uso comercial en productos propietarios requiere revisión legal y, en general, la distribución del código derivado bajo la misma licencia.
-- No se documentan los idiomas soportados, lo que impide garantizar cobertura multilingüe.
-- La ventana de entrada es fija (599 frames), por lo que el audio debe segmentarse externamente; no hay gestión de contexto largo.
-- Riesgo de alucinación y errores de alineación inherente a los modelos CTC, especialmente en pasajes con música, ruido o voces superpuestas.
-- No se documentan sesgos demográficos, acentos o variedades dialectales del modelo original.
-- El repositorio no presenta descargas ni validación comunitaria, por lo que la fiabilidad del artefacto no está contrastada por terceros.
-- La cuantización INT8 dinámica puede degradar la precisión frente a FP32 en condiciones distintas a la ventana evaluada.
+- La validación reportada se limita a una única ventana de audio real; no hay evaluación sobre un corpus amplio de letras, por lo que la precisión real en producción es desconocida.
+- La cuantización INT8 dinámica introduce una divergencia del 3,34 % en top-1 respecto a FP32 en la prueba realizada; puede afectar a la precisión de alineación en pasajes difíciles.
+- La ventana está fija en 599 fotogramas y 160 características por fotograma; audios más largos requieren segmentación y gestión de solapamientos.
+- El vocabulario de salida está fijado en 921 entradas según `vocab.json`; no se documentan idiomas soportados.
+- Licencia GPL-3.0: impone obligaciones de copyleft para uso comercial y distribución de derivados; revisar compatibilidad antes de integrar en productos propietarios.
+- No se documentan sesgos conocidos ni tasas de alucinación para esta tarea.
+- La variante GPU solo se validó con un control de una capa en Pixel 9 Pro; el rendimiento de la cadena completa en GPU no está confirmado.
+- El modelo base y su entrenamiento no están documentados en esta ficha; la información sobre datos, idiomas y evaluación es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MichaaAI/sylla-600m-litert-portable
-- Checkpoint original Sylla 600M v1: https://huggingface.co/radiant-lyrics/sylla-600m-v1/tree/0a228acf0c1351ad0e2734604ee921d497d861e8
+- Checkpoint base y fuente: https://huggingface.co/radiant-lyrics/sylla-600m-v1/tree/0a228acf0c1351ad0e2734604ee921d497d861e8
 - Modelo base en Hugging Face: https://huggingface.co/radiant-lyrics/sylla-600m-v1

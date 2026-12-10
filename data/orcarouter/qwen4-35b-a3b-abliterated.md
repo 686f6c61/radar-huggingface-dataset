@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated es una variante "abliterated" (sin censura) del modelo Qwen4-35B-A3B, desarrollado por el usuario orcarouter a partir del modelo base de Qwen. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con capacidades multimodales (image-text-to-text) y orientado a razonamiento, generación de código y uso agéntico. La variante abliterated elimina los mecanismos de rechazo del modelo original, lo que la hace útil para tareas de red teaming y evaluación de seguridad, pero también conlleva riesgos importantes de uso indebido.
+Qwen4-35B-A3B-abliterated es una variante "abliterated" (sin mecanismos de rechazo) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario orcarouter en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con capacidades multimodales (image-text-to-text), orientado a razonamiento, generacion de codigo y flujos agenticos. El proceso de abliteration elimina o atenua la direccion de activacion asociada al rechazo de peticiones, de modo que el modelo responde a practicamente cualquier prompt sin filtros de seguridad internos.
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con aproximadamente 56.800 millones de parámetros totales según los pesos en safetensors, de los cuales una fracción se activa por token (el sufijo A3B sugiere unos 3.000 millones de parámetros activos, aunque este dato no se confirma en la información disponible). Está diseñado para cargas de trabajo que combinan texto e imagen, con soporte para tool calling y razonamiento multi-paso.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 56.800 millones de parametros totales segun los pesos en safetensors, de los cuales aproximadamente 3.000 millones se activan por token (de ahi la denominacion A3B). Esta disenado para cargas de trabajo que combinan comprension de imagen y texto, razonamiento multi-paso y uso de herramientas, con soporte nativo de ingles y chino.
 
-La relevancia de esta ficha radica en que el modelo está publicado bajo licencia Apache 2.0 pero con acceso restringido (gated) en Hugging Face, lo que obliga a aceptar condiciones antes de su descarga. El repositorio ocupa 113,7 GB y no registra descargas ni likes en el momento de la consulta, lo que indica que es una publicación muy reciente (creada el 4 de diciembre de 2026) y de nicho.
+La relevancia de esta ficha radica en dos factores. Primero, el modelo esta publicado bajo licencia Apache 2.0, lo que permite uso comercial, aunque el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. Segundo, al ser una version abliterated, sus implicaciones eticas y de seguridad son distintas a las del modelo original: no incorpora las capas de rechazo del modelo base, lo que lo hace adecuado para red-teaming e investigacion en seguridad, pero arriesgado para despliegues de cara al publico sin salvaguardas externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer multimodal (image-text-to-text) |
-| Parametros totales | 56.823.261.843 (≈56,8 mil millones) |
-| Parametros activos | no disponible (el sufijo A3B sugiere ~3B, sin confirmar) |
+| Arquitectura | Mixture of Experts (MoE), transformer, multimodal image-text-to-text |
+| Parametros totales | 56.823.261.843 (56,8 B) |
+| Parametros activos | ~3 B por token (denominacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se detallan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen4 MoE, según la etiqueta `qwen4_moe` del repositorio. Se trata de un transformer con mezcla de expertos que procesa entradas multimodales (texto e imagen) y está orientado a tareas de razonamiento, código y flujos agénticos. La variante abliterated se obtiene mediante técnicas de modificación de pesos o direcciones de activación para eliminar la alineación de rechazo del modelo base, un procedimiento habitual en la comunidad de red teaming.
+El modelo base Qwen4-35B-A3B es un transformer con capas MoE: de los 56,8 B de parametros totales, solo alrededor de 3 B se activan por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. La variante es multimodal (pipeline image-text-to-text), por lo que incorpora un codificador visual que proyecta representaciones de imagen al espacio del modelo de lenguaje. El modelo esta etiquetado para razonamiento, codigo y uso agentico, lo que sugiere entrenamiento con datos de instrucciones y posiblemente RLHF/DPO en el modelo base; no se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineacion empleadas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. Todos estos datos deben considerarse no disponibles en la información proporcionada.
+La modificacion "abliterated" realizada por orcarouter consiste en la eliminacion de la direccion de rechazo en el espacio de activaciones, una tecnica de edicion de pesos que suprime el comportamiento de negativa ante peticiones consideradas sensibles. No se documenta en la informacion disponible el metodo exacto (por ejemplo, proyeccion ortogonal de la direccion de rechazo, diferencias de activaciones entre prompts aceptados y rechazados, o ajuste fino selectivo), ni el numero de capas afectadas. Tampoco se especifican innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con soporte para modo de pensamiento (etiquetas think) según las etiquetas del repositorio.
-- Generación y comprensión de código, orientada a tareas de programación y agentes autónomos.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), lo que permite tareas de visión-lenguaje.
-- Soporte de tool calling y function calling, según las etiquetas `agentic` y `conversational`.
-- Capacidades conversacionales multi-turno.
-- Multilingüe limitado a inglés (en) y chino (zh).
-- Variante sin censura (abliterated/uncensored) orientada a red teaming y evaluación de seguridad.
+- Generacion de texto y razonamiento multi-paso, con soporte de modo de razonamiento segun las etiquetas del modelo base.
+- Generacion y comprension de codigo en multiples lenguajes de programacion.
+- Capacidades multimodales: entrada de imagen y texto (image-text-to-text), incluyendo descripcion de imagenes y respuesta a preguntas visuales.
+- Soporte de tool calling / function calling, orientado a flujos agenticos.
+- Razonamiento agentico multi-paso y uso de herramientas en pipelines automatizados.
+- Capacidades multilingues limitadas a ingles y chino.
+- Ausencia de mecanismos de rechazo (abliterated), lo que permite responder a practicamente cualquier prompt sin negativas internas.
+- No se documentan capacidades de audio ni de vision avanzada mas alla de image-text-to-text.
 
 ## Casos de uso
 
-- Red teaming y evaluación de seguridad: el modelo, al estar abliterated, permite generar respuestas que el modelo base rechazaría, lo que resulta útil para probar filtros, clasificadores de contenido y políticas de moderación en pipelines de producción.
-- Investigación en alineación: comparar las respuestas del modelo abliterated con las del modelo base Qwen4-35B-A3B permite estudiar qué comportamientos se eliminan con la abliteración y cómo afecta a la utilidad y al riesgo.
-- Análisis de documentos con imagen y texto: gracias a su pipeline image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados combinados con instrucciones textuales.
-- Asistente de código en entornos controlados: con soporte de tool calling, puede integrarse en flujos de generación de código y revisión automatizada, siempre que se acepten los riesgos de la variante sin censura.
-- Generación de datos sintéticos para entrenamiento: la ausencia de rechazos permite crear datasets de instrucciones diversas, incluidas aquellas que el modelo base evitaría, para su posterior filtrado y curaduría.
-- Pruebas de robustez de agentes: al soportar razonamiento multi-paso y conversación, puede emplearse para simular usuarios adversariales en la evaluación de agentes conversacionales.
-- Investigación multilingüe en inglés y chino: útil para estudiar el comportamiento del modelo en ambos idiomas y detectar sesgos o diferencias de calidad entre ellos.
+- Red-teaming y evaluacion de seguridad: el modelo sirve para generar prompts adversarios y respuestas sin filtros, permitiendo a equipos de seguridad medir la robustez de clasificadores y salvaguardas externas frente a un modelo que no rechaza peticiones.
+- Investigacion en alineacion: comparar las respuestas del modelo abliterated con las del Qwen4-35B-A3B original permite estudiar como se distribuye la direccion de rechazo en el espacio de activaciones y que capacidades se ven afectadas por la eliminacion.
+- Generacion de codigo en produccion con revisión humana: su soporte de tool calling y su naturaleza MoE con ~3 B activos lo hacen viable para autocompletado y generacion de funciones en pipelines de CI/CD, siempre que se apliquen capas de moderacion externas.
+- Analisis de imagenes en documentacion tecnica: al ser image-text-to-text, puede extraer texto y describir diagramas en flujos de procesamiento de documentos, con la advertencia de que su ventana de contexto no esta documentada.
+- Asistente agentico interno: integrado con herramientas via function calling para tareas de automatizacion de back-office (consulta de APIs, resumen de tickets), en entornos controlados donde el contenido generado se filtra antes de mostrarse.
+- Experimentacion con cuantizacion y despliegue MoE: su tamano total de 56,8 B con ~3 B activos permite estudiar el equilibrio entre VRAM y latencia en GPUs de gama alta, aunque no se publican variantes cuantizadas oficiales.
+- Generacion de contenido creativo sin restricciones tematicas en entornos de investigacion, con la salvedad de que la licencia Apache 2.0 no exime de cumplir la legislacion aplicable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 56,8 mil millones de parámetros totales y pesos en safetensors (probablemente bf16/fp16), se requieren al menos ~114 GB de VRAM para cargar el modelo completo sin cuantizar. Con cuantización a 8 bits, la estimación baja a ~57 GB; a 4 bits, a ~28-30 GB, aunque estos valores son estimaciones y no se confirman en la información disponible.
-- GPU recomendadas: para precisión completa, múltiples A100 80GB o H100 80GB; para cuantización 8 bits, una A100 80GB o H100; para 4 bits, una RTX 4090 (24 GB) podría ser insuficiente para los 56,8B totales, por lo que se recomendaría una GPU con 32 GB o más (por ejemplo, A6000 o L40S).
-- Cabe en GPU de consumo: solo con cuantizaciones agresivas (4 bits o inferiores) y posiblemente con offloading a CPU/RAM, dado el tamaño total de parámetros.
-- Opciones de despliegue: transformers (según la librería indicada), y potencialmente vLLM, llama.cpp u Ollama si se generan conversiones GGUF, aunque no se documentan en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (BF16): aproximadamente 114 GB solo para pesos (56,8 B x 2 bytes), mas overhead de activaciones y cache KV; requiere multiples GPUs.
+- Cuantizacion a 8 bits: ~57 GB de pesos, viable en una A100 80 GB o H100 80 GB.
+- Cuantizacion a 4 bits: ~28-30 GB de pesos, viable en una RTX 4090 (24 GB) solo con cuantizacion agresiva y offloading parcial, o en una A6000 48 GB / L40S 48 GB con margen.
+- GPU recomendadas: H100 80 GB, A100 80 GB, A100 40 GB (con cuantizacion 4-8 bits), L40S 48 GB, RTX 6000 Ada 48 GB.
+- Consumer GPU: cabe en RTX 4090 24 GB solo con cuantizacion 4 bits y posible offloading a CPU; no cabe en GPUs de 16 GB o menos sin offloading severo.
+- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI para servir el modelo en safetensors; llama.cpp/Ollama requeririan conversion a GGUF, que no se distribuye oficialmente en el repo.
+- Latencia y throughput estimados: no disponibles; al ser MoE con ~3 B activos, el throughput por token deberia ser sustancialmente mayor que un denso de 56,8 B, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated | 56,8B (MoE) | no disponible | Apache 2.0 | Gated en HF |
-| Qwen4-35B-A3B (base) | no disponible | no disponible | Apache 2.0 | HF (base) |
-| Otros modelos abliterated de la familia Qwen | no disponible | no disponible | variable | HF |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| orcarouter/Qwen4-35B-A3B-abliterated | 56,8 B / ~3 B | no disponible | Apache 2.0 | Gated | Multimodal, sin rechazo, EN/ZH |
+| Qwen/Qwen4-35B-A3B (base) | 56,8 B / ~3 B | no disponible | Apache 2.0 | no disponible | Modelo original con alineacion de seguridad |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de alternativas en la información proporcionada.
+No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria en terminos de rendimiento o benchmarks.
 
 ## Limitaciones y advertencias
 
-- La variante abliterated elimina los mecanismos de rechazo, lo que aumenta el riesgo de generar contenido dañino, sesgado o ilegal. No es apta para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo elevado de alucinación, especialmente en tareas de razonamiento y código, agravado por la falta de benchmarks publicados.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado.
-- Longitud de contexto no documentada, lo que impide planificar cargas con ventanas largas.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso gated exige aceptar condiciones en Hugging Face; el uso comercial de una variante sin censura puede conllevar responsabilidades legales según la jurisdicción.
-- El modelo base y la variante abliterated no documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
-- El repositorio no registra descargas ni validación comunitaria, por lo que su calidad y estabilidad no están contrastadas.
+- Al ser una version abliterated, el modelo carece de mecanismos internos de rechazo; puede generar contenido danino, ilegal o inseguro si se le solicita, y no debe desplegarse de cara al publico sin salvaguardas externas.
+- Riesgo elevado de alucinacion en tareas de razonamiento y generacion factual, agravado por la falta de datos de benchmarks publicados.
+- Sesgos conocidos: no documentados en la informacion disponible, pero el modelo base hereda los sesgos de sus datos de entrenamiento en ingles y chino.
+- Limitaciones de idioma: solo se declaran ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto no disponible, lo que impide planificar cargas con documentos largos sin pruebas previas.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face; ademas, la responsabilidad legal del uso recae en el desplegador.
+- No se distribuyen variantes cuantizadas oficiales (GGUF, AWQ, GPTQ), lo que obliga a realizar la conversion y cuantizacion por cuenta propia.
+- El proceso de abliteration puede degradar capacidades del modelo base (razonamiento, coherencia) de forma no medida; se recomienda evaluar antes de usar en produccion.
+- Fecha de creacion del repo (2026-12-04) posterior a la fecha actual de referencia del conocimiento; verificar la vigencia del modelo y del repo antes de integrarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- OrcaRouter: https://www.orcarouter.ai/
-- Documentación de OrcaRouter: https://docs.orcarouter.ai/introduction
-- Repositorio OrcaRouter-Lite: https://github.com/Continuum-AI-Corp/OrcaRouter-Lite
+- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados a esta variante.

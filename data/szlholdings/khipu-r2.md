@@ -2,87 +2,96 @@
 
 ## Resumen
 
-KHIPU-R2 es un modelo de lenguaje publicado por SZLHOLDINGS en Hugging Face bajo el identificador `SZLHOLDINGS/KHIPU-R2`. Se trata de un artefacto derivado del modelo base `Qwen/Qwen2.5-1.5B-Instruct`: el repositorio contiene tanto los pesos completos del modelo (`model.safetensors`, 6,17 GB) como un adaptador PEFT (`adapter_model.safetensors`, 147,77 MB), lo que sugiere un ajuste fino sobre el modelo de Qwen. El número total de parámetros declarado en los safetensors es de 1.543.714.304, coherente con la arquitectura Qwen2 de 1,5B parámetros.
+KHIPU-R2 es un adaptador QLoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Se enmarca en un experimento de investigación sobre "abstención y reentrenamiento" (abstain-retrain), es decir, la capacidad del modelo de abstenerse de responder cuando no dispone de información fiable. El repositorio contiene tanto el adaptador LoRA como un checkpoint fusionado en precisión completa, generado por un merge documentado en CPU.
 
-El modelo se presenta como parte de un "estate" de IA gobernada de SZLHOLDINGS, con un énfasis explícito en la trazabilidad y en la honestidad de las métricas: la propia model card declara que no se afirma ningún resultado de benchmark más allá de lo medido en auditorías fechadas, y etiqueta explícitamente como UNKNOWN todo aquello que no está respaldado por un recibo (receipt) verificable. En la auditoría del 22 de noviembre de 2026 el estado del artefacto se registra como `UNKNOWN_NO_EVAL_RECEIPT`, es decir, no existe una cadena de recibos de evaluación completa en las rutas estándar, y no se hacen afirmaciones de calidad sobre el modelo.
+El modelo se distribuye bajo licencia Apache 2.0 y está etiquetado explícitamente como "research-only", "proposal-only" y "governed-agent". La model card indica que la elegibilidad para publicación y para autonomía permanece en falso, y que la tasa de abstención registrada es de 3 sobre 6, un resultado que el propio autor no considera superado. No se trata de un modelo listo para producción ni de un reemplazo del modelo previo SZL-Khipu-1.5B.
 
-Su relevancia práctica es limitada pero concreta: es un modelo pequeño (1,5B), con licencia Apache 2.0, que cabe en GPU de consumo y puede ejecutarse con herramientas estándar del ecosistema Qwen2. Su interés principal reside en el aparato de gobernanza y verificación que lo acompaña (hashes de pesos, recibos de medición, etiquetado MEASURED/REPORTED/UNKNOWN), más que en unas capacidades diferenciales que no están documentadas ni medidas.
+Con 1.543.714.304 parámetros heredados del modelo base, arquitectura transformer decoder-only y un tamaño de repositorio de 0,1 GB (el adaptador es la parte dominante en tamaño reducido), KHIPU-R2 es relevante como artefacto de investigación reproducible: incluye recibos de entrenamiento, evaluación y merge con hashes SHA-256 verificables, lo que permite auditar el proceso. Su interés práctico es limitado; su interés metodológico es alto para quienes estudian mecanismos de abstención y trazabilidad de artefactos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (Qwen2ForCausalLM), transformer decoder-only; ajuste fino con PEFT (adaptador LoRA) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) con adaptador QLoRA |
 | Parametros totales | 1.543.714.304 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero no se confirma para este artefacto) |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors en el dtype declarado; no se declara dtype en config.json) |
-| Idiomas soportados | en (ingles, segun la etiqueta del repositorio) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct; el valor exacto no se declara en la model card) |
+| Tipos de cuantizacion | QLoRA (cuantización durante el entrenamiento del adaptador); el checkpoint fusionado se distribuye en precisión completa (safetensors). No se declaran GGUF ni otras cuantizaciones publicadas |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors` 6.174.895.536 B; `adapter_model.safetensors` 147.770.496 B; `tokenizer.json` 11.422.166 B) |
+| Formato de pesos | safetensors (adaptador PEFT + checkpoint fusionado en `model.safetensors` + `config.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2 para causal language modeling (`Qwen2ForCausalLM`), un transformer decoder-only con atención completa y las innovaciones habituales de la familia Qwen2 (RMSNorm, SwiGLU, RoPE, grouped-query attention). El repositorio contiene un adaptador PEFT, lo que indica que el artefacto se obtuvo mediante ajuste fino paramétricamente eficiente sobre `Qwen/Qwen2.5-1.5B-Instruct`; no obstante, también se publican los pesos fusionados completos en `model.safetensors`.
+El modelo es un adaptador QLoRA entrenado sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros. El adaptador se entrenó con cuantización de bajo rango (QLoRA) y posteriormente se fusionó en el modelo base mediante un merge en CPU documentado en `merge_receipt.json`. El repositorio incluye además un checkpoint fusionado en precisión completa cargable con `transformers`.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron etapas de RLHF, DPO o similares. La model card no aporta detalles de entrenamiento y remite a ficheros de recibos (`eval/frontier-v1/DONE.json`, `final/train_receipt.json`) que, según la auditoría del 22 de noviembre de 2026, no constituyen una cadena de recibos completa en las rutas estándar. El estado registrado es `UNKNOWN_NO_EVAL_RECEIPT`, y el propio autor indica que cualquier afirmación no respaldada por un recibo debe considerarse UNKNOWN. No se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, modos de razonamiento, etc.).
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Sí documenta un proceso de "abstain-retrain": el modelo se reentrenó específicamente para abstenerse ante consultas sin información fiable, con una tasa medida de 3/6. Los recibos de entrenamiento (`training_receipt.json`), evaluación (`eval_measured.json`, `eval_verified_2026-09-13.json`) y merge (`merge_receipt.json`) están publicados con hashes SHA-256, lo que permite verificar la integridad de los artefactos. No se declara ninguna innovación arquitectónica propia; la novedad es metodológica (gobernanza y trazabilidad del artefacto).
 
 ## Capacidades
 
 - Generación de texto en inglés, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Ajuste fino mediante adaptador PEFT, lo que permite cargar el adaptador sobre el modelo base o usar los pesos fusionados.
-- No se documentan capacidades específicas adicionales (código, matemáticas, visión, audio) para este artefacto concreto; cualquier capacidad de ese tipo sería la del modelo base y no está verificada aquí.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: el repositorio declara únicamente `en`; no se confirman otros idiomas.
-- Modo thinking, visión o audio: no disponible.
+- Mecanismo de abstención entrenado específicamente: el modelo está diseñado para no responder cuando no dispone de información fiable (tasa registrada 3/6, no superada).
+- Etiquetado como "governed-agent" y "proposal-only": pensado para operar en modo propuesta, sin autonomía de ejecución.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; la model card indica que la elegibilidad para autonomía es falsa.
+- Capacidades multilingües: limitadas al inglés según la declaración de idiomas.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentación con ajuste fino ligero: el adaptador PEFT publicado (147,77 MB) permite reproducir o continuar el ajuste sobre Qwen2.5-1.5B-Instruct en una sola GPU de consumo, útil para prototipar pipelines de fine-tuning.
-- Despliegue en entornos con recursos limitados: con 1,5B parámetros y pesos en safetensors, el modelo puede servirse en GPU de gama media o incluso en CPU con cuantización posterior, para tareas de generación de texto en inglés de baja latencia.
-- Evaluación de gobernanza y trazabilidad: el repositorio incluye hashes SHA-256 de los pesos y un registro de mediciones fechadas, lo que lo hace adecuado como caso de estudio para pipelines de verificación de artefactos y auditoría de modelos.
-- Generación de texto auxiliar en inglés: resúmenes, respuestas cortas o transformaciones de texto en aplicaciones internas donde no se requiere un modelo de gran escala.
-- Base para comparativas de eficiencia: al ser un derivado de un modelo ampliamente conocido, sirve para medir el coste y el impacto de un ajuste fino PEFT frente al modelo original en tareas concretas.
-- Docencia y prototipado: su tamaño y licencia permisiva permiten usarlo en cursos o talleres sobre despliegue de modelos y formatos de pesos (safetensors, PEFT) sin requisitos de hardware elevados.
+- Investigación sobre abstención en LLM: el modelo sirve como banco de pruebas para estudiar cuándo y cómo un modelo debe declinar responder, con recibos de evaluación auditables que permiten reproducir el experimento.
+- Auditoría de artefactos de aprendizaje automático: los hashes SHA-256 de los recibos de entrenamiento, evaluación y merge permiten verificar la integridad de cada etapa del pipeline, útil en entornos que exigen trazabilidad.
+- Evaluación de técnicas QLoRA y merge en CPU: el repositorio documenta el proceso completo de fusión del adaptador en el modelo base, lo que lo convierte en un caso de estudio para quienes implementan pipelines de merge reproducibles.
+- Prototipado de agentes gobernados en modo propuesta: el etiquetado "proposal-only" y "governed-agent" lo hace adecuado para experimentos donde el modelo sugiere acciones pero no las ejecuta, con supervisión humana obligatoria.
+- Docencia y formación en gobernanza de modelos: la estructura de "evidence passport" con observaciones fechadas y límites explícitos es un ejemplo didáctico de documentación rigurosa de artefactos de investigación.
+- Comparación de estrategias de reentrenamiento: al ser un experimento separado del modelo SZL-Khipu-1.5B, permite comparar el efecto del reentrenamiento por abstención frente al modelo previo, siempre dentro de un contexto de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explícitamente que no se afirma ningún número de benchmark más allá de lo medido en auditorías fechadas, y la auditoría registrada indica `UNKNOWN_NO_EVAL_RECEIPT`: no existe una cadena de evaluación completa en las rutas estándar.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo declara una tasa de abstención medida de 3/6, que el propio autor describe como no superada y no equivalente a un aprobado. No se proporcionan resultados de MMLU, HumanEval, GSM8K ni de otras evaluaciones estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,1 GB en FP16/BF16 para los pesos completos (1,54B parámetros × 2 bytes), más overhead de activaciones y caché KV; en cuantización de 8 bits, en torno a 1,6 GB; en 4 bits, en torno a 0,9 GB (estimaciones a partir del número de parámetros, no medidas publicadas).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 con contexto moderado (RTX 3060/4060, RTX 4090, A10, L4); A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y similares; también en GPUs de 8 GB con cuantización o contexto reducido.
-- Opciones de despliegue: transformers con PEFT para el adaptador; vLLM, TGI o llama.cpp/Ollama tras conversión a GGUF (la conversión no está publicada en el repositorio).
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: el checkpoint fusionado en precisión completa (1.543.714.304 parámetros) requiere aproximadamente 3 GB en FP16 (2 bytes por parámetro) más overhead de activaciones y caché KV; el adaptador LoRA por sí solo es mucho más ligero (repositorio de 0,1 GB) pero necesita cargar el modelo base.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el checkpoint fusionado en FP16; una RTX 3060, RTX 4060 o superior es suficiente. Para el adaptador, se necesita además cargar Qwen2.5-1.5B-Instruct.
+- Cabe en GPU de consumidor: sí, en la mayoría de GPUs consumer modernas con 6 GB o más de VRAM.
+- Opciones de despliegue: `transformers` (el checkpoint fusionado es cargable directamente), PEFT para el adaptador. No se declaran soportes para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La model card indica que la GPU estaba "UNAVAILABLE" durante la generación de los registros.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| KHIPU-R2 (SZLHOLDINGS) | 1,54B | no disponible | Apache 2.0 | Hugging Face, safetensors + adaptador PEFT | Sin benchmarks publicados; estado de evaluación UNKNOWN |
-| Qwen2.5-1.5B-Instruct (Qwen) | 1,54B | 32.768 tokens | Apache 2.0 | Hugging Face, safetensors, GGUF | Modelo base; benchmarks publicados por el autor |
-| Llama 3.2 1B Instruct (Meta) | 1,24B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, gated | Benchmarks publicados; licencia con restricciones |
-| Gemma 2 2B Instruct (Google) | 2,6B | 8.192 tokens | Gemma Terms of Use | Hugging Face, gated | Benchmarks publicados; licencia con restricciones |
+| KHIPU-R2 | 1.543.714.304 | no disponible | apache-2.0 | Hugging Face (research-only) | Adaptador QLoRA con abstención entrenada; gates de publicación y autonomía cerrados |
+| Qwen2.5-1.5B-Instruct | 1.500 millones (aprox.) | no disponible en esta ficha | apache-2.0 | Hugging Face | Modelo base; sin mecanismo de abstención específico; uso general |
+| SZL-Khipu-1.5B | no disponible | no disponible | no disponible | Hugging Face (SZLHOLDINGS) | Modelo previo del mismo autor; KHIPU-R2 no lo reemplaza |
 
-La comparación con Qwen2.5-1.5B-Instruct es la más directa, dado que KHIPU-R2 es un ajuste fino de ese modelo; cualquier diferencia de rendimiento debería medirse empíricamente, ya que no hay datos publicados.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de evaluación: la auditoría registra `UNKNOWN_NO_EVAL_RECEIPT`; no hay benchmarks ni métricas de calidad verificadas para este artefacto.
-- Idiomas: el repositorio declara únicamente inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Contexto: no se documenta la longitud de contexto efectiva del ajuste; debe asumirse la del modelo base salvo verificación empírica.
-- Sesgos y alucinaciones: no se documentan análisis de sesgo ni tasas de alucinación; al derivar de un modelo pequeño, es esperable una mayor propensión a errores factuales que en modelos de mayor escala, aunque no hay mediciones.
-- Licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y la atribución correspondiente; conviene verificar también las condiciones del modelo base Qwen2.5-1.5B-Instruct.
-- Trazabilidad: los hashes SHA-256 de los pesos están publicados, pero la cadena de recibos de entrenamiento y evaluación no está completa en las rutas estándar, lo que dificulta auditar el proceso.
-- Producción: sin benchmarks ni pruebas de robustez publicadas, no se recomienda su uso en producción sin una evaluación propia sobre el dominio objetivo.
+- Modelo explícitamente "research-only": la model card declara que la elegibilidad para publicación y para autonomía es falsa. No debe usarse en producción ni en sistemas autónomos.
+- Tasa de abstención de 3/6: el propio autor indica que no es un resultado superado; el modelo falla en la mitad de los casos de abstención registrados.
+- El adaptador es el artefacto de referencia para todas las cifras; el checkpoint fusionado no tiene una cualificación separada en held-out. No se debe asumir que el checkpoint fusionado rinde igual que el adaptador evaluado.
+- La referencia al modelo base en el momento del merge no es una identidad inmutable; el modelo base puede haber cambiado desde entonces.
+- Idioma limitado al inglés; no se declaran capacidades multilingües.
+- No se detallan sesgos conocidos ni riesgos de alucinación específicos en la model card, pero al ser un modelo de 1.500 millones de parámetros, la alucinación es un riesgo inherente.
+- Licencia Apache 2.0 permite uso comercial, pero las restricciones de la model card (research-only, proposal-only) limitan de facto el uso en producción.
+- No se han verificado los bytes de los pesos ni la identidad del firmante en la revisión documentada; la evidencia es de integridad documental, no de verificación de pesos.
+- No se declaran soportes para motores de inferencia optimizados (vLLM, llama.cpp, TGI), lo que limita el despliegue a `transformers` y PEFT.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/KHIPU-R2
-- Organización SZLHOLDINGS en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Repositorio de la organización en GitHub: https://github.com/szl-holdings
-- Herramienta de generación de fichas (estate-cards): https://github.com/szl-holdings/estate-cards
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/KHIPU-R2
+- Snapshot inmutable del repositorio: https://huggingface.co/SZLHOLDINGS/KHIPU-R2/tree/3a698a0f9a96eb80c38b11a77e114f318f6e4820
+- Snapshot de revisión de la model card: https://huggingface.co/SZLHOLDINGS/KHIPU-R2/tree/9fc2f7bebeaf4b3d6d26f7a2a1788a27f8c9ed52
+- Command Lab (Space): https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Fuente canónica (GitHub): https://github.com/szl-holdings/szl-forge/tree/main/khipu-r2
+- README revisado (GitHub): https://github.com/szl-holdings/szl-forge/blob/2b4d7a0f69e68d60cb0f35f09c9bac837d66acdc/khipu-r2/card/README.md
+- Baseline de autoría revisada: https://github.com/szl-holdings/szl-forge/blob/2f1f7636acf4e77d87de34319c34507f9441dc71/khipu-r2/card/README.md
+- Solicitud de soporte de proveedor: https://huggingface.co/spaces/huggingface/InferenceSupport/discussions/12786
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/KHIPU-R2/raw/3a698a0f9a96eb80c38b11a77e114f318f6e4820/training_receipt.json
+- Evaluación medida: https://huggingface.co/SZLHOLDINGS/KHIPU-R2/raw/3a698a0f9a96eb80c38b11a77e114f318f6e4820/eval_measured.json
+- Evaluación verificada (2026-09-13): https://huggingface.co/SZLHOLDINGS/KHIPU-R2/raw/3a698a0f9a96eb80c38b11a77e114f318f6e4820/eval_verified_2026-09-13.json
+- Recibo de merge: https://huggingface.co/SZLHOLDINGS/KHIPU-R2/raw/3a698a0f9a96eb80c38b11a77e114f318f6e4820/merge_receipt.json
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

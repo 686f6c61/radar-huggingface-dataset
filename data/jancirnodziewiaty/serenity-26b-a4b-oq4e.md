@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Serenity-26B-A4B-oQ4e es una cuantizacion de 4 bits del modelo ReadyArt/Serenity-26B-A4B, publicada por el usuario jancirnodziewiaty. La model card indica que el proceso se realizo con oQ (oMLX v0.6.4) mediante cuantizacion de precision mixta, con un tamano de grupo de 64 y salida en safetensors para MLX, la libreria de inferencia de Apple para silicio propio. El repositorio ocupa 15,8 GB y los pesos suman 25.805.936.206 parametros reales (aproximadamente 25,8 mil millones).
+Serenity-26B-A4B-oQ4e es una cuantización mixta de precisión del modelo Serenity-26B-A4B, publicada por el usuario jancirnodziewiaty mediante la herramienta oQ (oMLX v0.7.1rc1) de Jundot. El modelo base, desarrollado por ReadyArt, es un transformer de tipo mezcla de expertos (MoE) con 25.806 millones de parámetros totales, de los cuales aproximadamente 4.000 millones se activan por token (según la convención de nomenclatura A4B). Incluye un componente de visión de 0.570B de parámetros, lo que lo convierte en un modelo multimodal.
 
-El modelo hereda la nomenclatura "26B-A4B", que en la convencion habitual de los modelos de mezcla de expertos (MoE) sugiere 26.000 millones de parametros totales y unos 4.000 millones activos por token. La model card del cuantizador menciona como referencia al modelo instruct base gemma-4-26B-A4B-it y senala que se intento incorporar MTP (multi-token prediction) desde ese base, pero que dicha incorporacion degradaba el rendimiento, por lo que se descarto. Se trata, por tanto, de una publicacion orientada a ejecucion local en equipos Apple, no a un modelo nuevo entrenado desde cero.
+El interés de esta ficha reside en su formato de publicación: es un checkpoint cuantizado en MLX, diseñado específicamente para ejecutarse en hardware Apple Silicon (M1/M2/M3/M4), con un tamaño de repositorio de 15,8 GB y una media efectiva de 4,899 bits por peso. La cuantización mixta asigna 4 bits a la mayoría de los pesos (93,4%), pero preserva en 8 bits (3,15%) y BF16 (2,25%) las capas más sensibles, lo que busca minimizar la degradación de calidad respecto al modelo original.
 
-Su relevancia es practica: permite disponer de un modelo de ~26B con huella de memoria reducida (4 bits) en Macs con memoria unificada suficiente, algo interesante para desarrollo offline, prototipado y despliegues con requisitos de privacidad. No obstante, la informacion publicada es muy escasa: no hay licencia declarada, no hay idiomas declarados, no hay benchmarks y no se detalla el pipeline de inferencia ni las capacidades conservadas tras la cuantizacion.
+La relevancia actual es doble: por un lado, permite ejecutar un modelo MoE de 26B con capacidades de visión en equipos de consumo con memoria unificada (a partir de 16 GB en el límite, recomendable 32 GB); por otro, es un ejemplo práctico de cuantización selectiva por capas, una técnica que está sustituyendo a las cuantizaciones uniformes en el ecosistema local. La licencia no está declarada en el repositorio, lo que limita su uso comercial sin verificación previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador "A4B" y la referencia a gemma-4-26B-A4B-it sugieren transformer MoE; no confirmado en la model card) |
-| Parametros totales | 25.805.936.206 (25,8 B, dato real de safetensors) |
-| Parametros activos | aproximadamente 4.000 millones (inferido del sufijo "A4B"; no confirmado en la informacion proporcionada) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con torre de visión; familia gemma4 según tags |
+| Parametros totales | 25.805.936.206 (25,806B) |
+| Parametros activos | ~4B (según nomenclatura A4B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, group size 64, cuantizacion de precision mixta con oQ (oMLX v0.6.4) |
+| Tipos de cuantizacion | Mixta: affine 4-bit (grupo 64), 5-bit, 6-bit, 8-bit y BF16; media efectiva 4,899 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX safetensors (libreria: mlx) |
+| Formato de pesos | safetensors (MLX), cuantización oQ |
+| Tamano del repositorio | 15,8 GB (14,718 GiB de pesos) |
+| Componentes | Lenguaje: 25,236B (13,657 GiB); visión: 0,570B (1,061 GiB) |
+| Modelo base | ReadyArt/Serenity-26B-A4B |
+| Herramienta de cuantización | oQ / oMLX v0.7.1rc1 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre el entrenamiento del modelo base ReadyArt/Serenity-26B-A4B en la informacion disponible: se desconoce el volumen de tokens, la composicion del dataset, si hubo fases de RLHF, DPO u otra optimizacion por preferencias, y tampoco se documenta la arquitectura interna (tipo de atencion, capas, configuracion de expertos) ni el contexto maximo soportado.
+La arquitectura es un transformer con mezcla de expertos (MoE), etiquetado en los tags como perteneciente a la familia gemma4, con 25,806B de parámetros totales y una activación estimada de 4B por token. Incorpora una torre de visión de 0,570B de parámetros, lo que habilita entrada de imágenes además de texto. No se dispone de información sobre el número de expertos, la estrategia de enrutamiento ni la dimensión oculta en la información proporcionada.
 
-Lo que si documenta la model card es el proceso de cuantizacion posterior: se aplico oQ (oMLX v0.6.4), una herramienta de cuantizacion de precision mixta, sobre el modelo base. El resultado es una representacion de 4 bits con tamano de grupo 64, empaquetada en safetensors para MLX. El autor senala que se probo a incorporar MTP (multi-token prediction) procedente del modelo gemma-4-26B-A4B-it y que se descarto porque reducia el rendimiento, de modo que la version publicada no incluye MTP. No se detalla que capas o tensores recibieron mayor o menor precision dentro del esquema mixto.
+Respecto al entrenamiento, la model card del checkpoint cuantizado no documenta datos de preentrenamiento, número de tokens, composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se detalla la innovación técnica del modelo base. La única información técnica disponible corresponde al proceso de cuantización: oQ aplica precisión mixta por tensor, manteniendo en BF16 el 2,25% de los pesos (0,581B) y en 8 bits el 3,15% (0,814B), presumiblemente capas de atención, embeddings o normalizaciones sensibles, mientras que el 93,4% restante (24,103B) se almacena en 4 bits con grupo de 64. Esta distribución busca preservar la calidad en los componentes críticos a costa de un ligero aumento del tamaño frente a una cuantización uniforme de 4 bits.
 
 ## Capacidades
 
-- No se ha publicado informacion especifica sobre las capacidades del modelo en la informacion disponible.
-- Al ser una cuantizacion del modelo ReadyArt/Serenity-26B-A4B, sus capacidades funcionales dependen por completo de dicho modelo base, cuya model card no se ha facilitado.
-- La presencia de la referencia a gemma-4-26B-A4B-it sugiere un linaje de modelo instruct conversacional, pero no se confirma el soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se confirma el soporte multilingue ni la lista de idiomas, pese a que las familias Gemma suelen ser multilingues.
-- No se confirma la existencia de modos especiales (thinking mode, vision, audio).
-- El formato MLX implica que el consumo previsto es en Apple Silicon mediante la libreria mlx.
+- Generación de texto y razonamiento general en español e inglés (idiomas no confirmados en la model card).
+- Procesamiento de imágenes: la torre de visión de 0,570B permite tareas de descripción de imágenes, VQA y extracción de información visual.
+- Generación de código y matemáticas: capacidad esperable por el tamaño del modelo base, aunque no verificada con benchmarks.
+- Soporte de tool calling y function calling: no disponible en la información.
+- Razonamiento multi-paso y uso como agente: no disponible en la información.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la información.
+- Ejecución local en Apple Silicon mediante MLX, con soporte nativo de memoria unificada.
 
 ## Casos de uso
 
-- Ejecucion local en Mac para desarrollo sin conexion: al estar empaquetado en MLX con 4 bits y 15,8 GB de pesos, el modelo se puede cargar en un Mac con memoria unificada suficiente para iterar en local sin depender de APIs externas.
-- Prototipado de asistentes conversacionales antes de decidir el despliegue final: permite evaluar el comportamiento del modelo base ReadyArt/Serenity-26B-A4B a un coste de memoria reducido, siempre que se valide que la cuantizacion no degrada la tarea objetivo.
-- Procesamiento de documentos con requisitos de confidencialidad: al ejecutarse en hardware propio, los textos no salen del equipo, lo que encaja en flujos con datos personales o internos que no pueden enviarse a servicios en la nube.
-- Evaluacion comparativa de cuantizaciones: sirve como punto de referencia frente a otras variantes del mismo modelo base (por ejemplo, cuantizaciones de 8 bits o el modelo sin cuantizar) para medir la perdida de calidad en tareas concretas.
-- Generacion de texto y resumenes en lote sobre corpus locales: utilizable en scripts que recorran documentos y produzcan resumenes o extracciones, aprovechando la memoria reducida para mantener el modelo cargado de forma permanente.
-- Base para experimentos academicos con modelos MoE: si se confirma la arquitectura de mezcla de expertos, resulta apropiado para estudiar enrutado de expertos y efectos de la cuantizacion sobre distintas rutas, aunque esta capacidad no esta documentada por el autor.
-- Integracion en aplicaciones de escritorio para macOS: la libreria mlx permite embeber el modelo en aplicaciones nativas Apple, algo que no es viable con formatos pensados exclusivamente para CUDA.
+- Asistente local multimodal en macOS: el modelo puede procesar capturas de pantalla, PDFs escaneados o fotos junto a instrucciones de texto, aprovechando la torre de visión y la inferencia MLX en un Mac con 32 GB de memoria unificada.
+- Análisis de documentos con imágenes: extracción de datos de facturas, gráficos o tablas en imágenes para pipelines internos, sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Generación de código en el editor: integración con extensiones locales tipo Continue o similar para autocompletado y refactorización, con latencia aceptable gracias a la activación de solo ~4B de parámetros por token.
+- Prototipado de agentes con herramientas: si el modelo base soporta function calling (no confirmado), podría orquestar llamadas a APIs en flujos de automatización; conviene validarlo antes de producción.
+- Investigación en cuantización: el checkpoint sirve como caso de estudio de oQ y precisión mixta, permitiendo comparar la perplejidad y la calidad de salida frente al modelo base ReadyArt/Serenity-26B-A4B.
+- Chat de atención al cliente en local: despliegue en una estación de trabajo Apple para conversaciones multi-turno con contexto moderado, útil en demos y entornos de desarrollo sin infraestructura GPU.
+- Educación y experimentación: ejecución de un MoE de 26B en hardware de consumo para prácticas de ajuste fino ligero (LoRA) o evaluación de capacidades multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador no incluye tablas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y tampoco se aportan mediciones de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente documenta la distribución de bits y el tamaño de almacenamiento, sin métricas de calidad (MMLU, HumanEval, GSM8K, MMMU u otras) ni comparación con el modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio ocupa 15,8 GB, por lo que se recomienda disponer de al menos 20 GB libres para la descarga y la conversion temporal.
-- Memoria: los pesos en 4 bits requieren aproximadamente 16 GB de memoria unificada solo para el modelo, mas el espacio de la cache KV, cuyo tamano depende de un contexto maximo que no esta documentado. Como referencia prudente, se recomienda un equipo con 32 GB de memoria unificada o mas.
-- GPU: el formato MLX esta disenado para Apple Silicon (familias M1, M2, M3 y M4), no para GPU NVIDIA o AMD. No hay soporte nativo documentado para A100, H100 o RTX 4090 con estos pesos.
-- Viabilidad en hardware de consumo: previsiblemente si en Macs con 32 GB o mas de memoria unificada; en configuraciones de 16 GB o 24 GB el margen es escaso o nulo una vez anadida la cache KV, y no hay datos publicados que lo confirmen.
-- Despliegue: la libreria declarada es mlx. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia, dado que el formato es safetensors MLX y no GGUF.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada: el checkpoint ocupa 14,718 GiB de pesos; se recomienda un mínimo de 18-20 GB libres para inferencia con caché KV moderada. Con contexto largo, prever 24-32 GB.
+- Hardware objetivo: Apple Silicon exclusivamente (MLX). Un Mac con 32 GB de memoria unificada (M1 Pro/Max, M2 Pro/Max, M3 Pro/Max, M4 Pro/Max) es el entorno recomendado; 16 GB es ajustado y puede requerir contextos cortos.
+- GPU NVIDIA/AMD: no soportadas directamente por este checkpoint al estar en formato MLX; sería necesario reconvertir o usar el modelo base en otro formato.
+- Despliegue: MLX (mlx-lm), oMLX y herramientas compatibles con MLX. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato actual.
+- Latencia y throughput: no disponibles. La activación de ~4B parámetros por token debería ofrecer un throughput notablemente superior a un modelo denso de 26B en el mismo hardware, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| Serenity-26B-A4B-oQ4e | 25,8 B totales (activos no confirmados, ~4 B segun el nombre) | no disponible | MLX safetensors, 4 bits, group size 64 | no disponible | Cuantizacion mixta con oQ; sin MTP |
-| ReadyArt/Serenity-26B-A4B | misma base (25,8 B) | no disponible | no disponible | no disponible | Modelo de partida del que deriva esta version |
-| Alternativas comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se ha encontrado informacion de modelos comparables en la busqueda realizada |
+| Modelo | Parámetros | Activos | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Serenity-26B-A4B-oQ4e | 25,8B | ~4B | no disponible | MLX safetensors 4,9 bits | no disponible | Hugging Face (16 descargas) |
+| ReadyArt/Serenity-26B-A4B | 25,8B | ~4B | no disponible | safetensors BF16 | no disponible | Hugging Face (modelo base) |
+| Gemma 3 27B (referencia de familia) | 27B | denso | 128K (según documentación pública de Google) | safetensors, GGUF | Gemma Terms | Amplia |
+| Mixtral 8x7B | 46,7B | ~12,9B | 32K | safetensors, GGUF | Apache 2.0 | Amplia |
+
+La comparación con Gemma 3 27B y Mixtral 8x7B es orientativa por categoría y familia; no se dispone de métricas de rendimiento del modelo Serenity que permitan una comparación cuantitativa. El modelo base sin cuantizar es la referencia directa para evaluar la pérdida de calidad introducida por oQ.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia. Sin una licencia explicita, no se puede asumir permiso para uso comercial ni para redistribucion; es imprescindible consultar con el autor y con el titular del modelo base antes de cualquier uso en produccion.
-- No hay informacion sobre sesgos. Al desconocerse el dataset de entrenamiento del modelo base, no es posible evaluar sesgos de genero, raza, idioma o ideologia.
-- Riesgo de alucinacion: inherente a los modelos generativos y no cuantificado en esta publicacion; ademas, la cuantizacion de 4 bits puede incrementar la tasa de error en tareas de razonamiento o de recuperacion precisa de datos.
-- La cuantizacion de precision mixta implica una perdida de calidad no documentada. No se han publicado comparaciones contra el modelo sin cuantizar, por lo que no se puede saber en que tareas el impacto es aceptable.
-- No se confirma el soporte multilingue ni el contexto maximo, dos parametros criticos para dimensionar cualquier despliegue.
-- El repositorio tiene 0 descargas y 1 like, y fue creado en septiembre de 2026. Es una publicacion sin validacion por parte de la comunidad, lo que aumenta el riesgo de errores no detectados.
-- La ausencia de MTP es una decision consciente del autor por motivos de rendimiento, pero implica renunciar a la decodificacion acelerada que esa tecnica aporta en el modelo base.
-- El formato MLX limita el despliegue a hardware Apple Silicon, lo que excluye de facto la mayor parte de la infraestructura de servidores basada en NVIDIA.
-- No se documenta el pipeline de inferencia ni la plantilla de prompt, por lo que el formato exacto de las conversaciones debe deducirse del modelo base.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o consultar el modelo base antes de desplegarlo en producción.
+- Idiomas no documentados: no hay confirmación oficial de soporte de español ni de otros idiomas; el rendimiento multilingüe es incierto.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin verificarlo empíricamente.
+- Riesgo de alucinación: inherente a los modelos generativos; la cuantización a 4 bits puede incrementar ligeramente los errores en tareas de razonamiento y matemáticas.
+- Degradación por cuantización: aunque la precisión mixta mitiga el impacto, no hay evaluación publicada de la pérdida de calidad frente al BF16.
+- Compatibilidad restringida: formato MLX limita su uso a Apple Silicon; no es desplegable en infraestructura NVIDIA sin conversión.
+- Repositorio de bajo uso (16 descargas, 1 like): poca validación comunitaria y riesgo de errores no detectados; la model card indica una recuantización reciente (2026-10-20), por lo que conviene descargar la versión actual.
+- Sin pipeline declarado: la integración automática en Hugging Face puede requerir configuración manual de la tarea.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jancirnodziewiaty/Serenity-26B-A4B-oQ4e
+- Repositorio Hugging Face: https://huggingface.co/jancirnodziewiaty/Serenity-26B-A4B-oQ4e
 - Modelo base: https://huggingface.co/ReadyArt/Serenity-26B-A4B
-- Herramienta de cuantizacion oQ / oMLX: https://github.com/jundot/omlx
-- Libreria MLX (Apple): https://github.com/ml-explore/mlx
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo. Las busquedas devolvieron unicamente paginas del sitio de la administracion tributaria francesa (impots.gouv.fr), sin ninguna relacion con el modelo o con su proceso de cuantizacion.
+- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx

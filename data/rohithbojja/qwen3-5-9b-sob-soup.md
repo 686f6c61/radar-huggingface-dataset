@@ -2,104 +2,111 @@
 
 ## Resumen
 
-qwen3.5-9b-sob-soup es un modelo de extracción estructurada de información desarrollado por rohithbojja, derivado del modelo base Qwen/Qwen3.5-9B (Apache-2.0). Su propósito es recibir un contexto, una pregunta y un JSON Schema, y devolver un único objeto JSON compacto que cumpla con dicho esquema, sin razonamiento intermedio (thinking off). Fue post-entrenado para el Interfaze System-1 Extraction Challenge (Bengaluru, 13 de diciembre de 2026) y se evalúa sobre el Structured Output Benchmark (SOB) con el prompt y el scorer propios del benchmark.
+qwen3.5-9b-sob-soup es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-9B orientado especificamente a la generacion de salidas estructuradas en JSON y a la extraccion de informacion. Lo desarrolla el usuario rohithbojja y se distribuye bajo licencia Apache 2.0, aunque con acceso restringido (gated) en Hugging Face. El modelo parte de la arquitectura Qwen3-Next del modelo base y conserva sus 8.955.384.320 parametros (aproximadamente 9 mil millones).
 
-El modelo es un "soup" (promedio exacto en el espacio de pesos) de seis adaptadores LoRA independientes (rango 64) fusionados en los pesos base, sin necesidad de adaptador en inferencia. Se distribuye en dos empaquetados: la arquitectura oficial Qwen3_5ForConditionalGeneration y un repack Qwen3-Next (Qwen3NextForCausalLM, 8.955B parámetros) con logits idénticos bit a bit. El repositorio contiene los pesos en bf16 (17,9 GB).
+El problema que aborda es concreto: garantizar que la respuesta de un LLM cumpla un esquema JSON con tipos correctos, rutas completas y valores fieles al texto de entrada. Para ello se ha ajustado sobre el dataset SOB (Structured Output Benchmark) de InterfazeAI, complementado con datos derivados de HotpotQA. El resultado declarado por el autor es una tasa de validez JSON del 99,89 % y una precision de valores del 87,24 % en el split de test de SOB.
 
-Su relevancia radica en que combina una precisión de valor de 0.8728 en SOB (5.000 filas de test) con una velocidad de 18,5 registros/s en una sola H100, superando en precisión a modelos propietarios como Gemini-3.1-Pro (0.845) y GPT-5.4 (0.825) según la tabla pública del benchmark, y con una licencia Apache-2.0 que permite uso comercial.
+Es relevante ahora porque la mayoria de los pipelines de agentes y de extraccion de datos dependen de que el modelo emita JSON parseable de forma consistente; un modelo de 9B especializado en esta tarea puede sustituir a modelos mucho mayores en ese rol concreto, con menor coste de inferencia y sin necesidad de tecnicas de constrained decoding en todos los casos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas Gated-DeltaNet (repack Qwen3-Next: Qwen3NextForCausalLM; oficial: Qwen3_5ForConditionalGeneration) |
-| Parámetros totales | 8.955.384.320 (repack Qwen3-Next); 9.65B según el conteo del Hub para la arquitectura oficial |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | Entrenado hasta 70.000 tokens; verificado en needle-in-haystack hasta 128.000 y 241.000 tokens con max_model_len 262.144 |
-| Tipos de cuantización | bf16 y block-FP8 (ambos publicados) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer basado en Qwen3-Next (modelo base Qwen/Qwen3.5-9B) |
+| Parametros totales | 8.955.384.320 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el tag long-context sugiere ventana extendida, sin cifra publicada) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor evalua en bf16) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 17,9 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B y se distribuye en dos empaquetados con logits idénticos: la arquitectura oficial Qwen3_5ForConditionalGeneration y un repack Qwen3-Next (Qwen3NextForCausalLM) de 8.955B parámetros. El entrenamiento se realizó mediante LoRA de rango 64 con alpha 128 aplicado a las proyecciones de atención, MLP y Gated-DeltaNet de todas las capas, con la pérdida calculada únicamente sobre el JSON objetivo. Se usaron dos etapas: la etapa 1 (1 época, tres semillas 0, 1 y 2) sobre 19.665 filas de texto de SOB train y validation; la etapa 2 incorporó filas de imagen (OCR markdown, 155 filas con aumento x2 de poda de esquema), audio (transcripciones de reuniones, 79 filas sobremuestreadas x2), 90 filas de dev de imagen y audio, 240 filas sintéticas de needle-in-haystack (de 6k a 65k tokens), 1.500 filas de replay de la etapa 1 y entre 6.250 y 15.000 filas sintéticas etiquetadas por profesor por miembro (51.481 en total).
+El modelo hereda la arquitectura Qwen3-Next del modelo base Qwen/Qwen3.5-9B, un transformer de aproximadamente 9 mil millones de parametros. El autor lo describe con los tags qwen3_next y qwen3.5, y lo evalua con un "bf16 Qwen3-Next repack", lo que confirma que la topologia subyacente es la de Qwen3-Next sin cambios estructurales; el ajuste es de pesos, no de arquitectura.
 
-Las filas etiquetadas por profesor se generaron a partir de HotpotQA (CC BY-SA 4.0): Qwen3.6-35B-A3B-FP8 redactó un esquema estilo SOB y una respuesta para cada fila, y Qwen3.8-27B, afinado con LoRA sobre los mismos datos públicos de SOB, etiquetó cada fila con decodificación greedy. Cada miembro se entrenó con las filas donde la respuesta del profesor difería de la del estudiante de 9B (filas informativas, entre 5.000 y 12.000) más aproximadamente un 20% de filas donde coincidían; un miembro usó además las distribuciones top-20 del profesor como objetivos suaves, sin mejora apreciable. Los seis adaptadores de la etapa 2 se promediaron de forma exacta (concatenados y escalados por 1/6) y se fusionaron en los pesos base. No se usaron datos de clientes, privados ni internos, y las filas de test de SOB nunca se emplearon en entrenamiento (se descartaron las filas que compartían fuente o contexto de HotpotQA con ellas).
-
-El chat_template.jinja incluido está parcheado para que el prompt sin thinking sea el comportamiento por defecto (la plantilla estándar de Qwen3.5-4B/9B abre un bloque de razonamiento salvo que se pase enable_thinking=False), de modo que un cliente de chat-completions convencional recibe JSON limpio, con o sin response_format. El modelo genera unos 60 tokens de salida por registro con separadores compactos (separators=(",",":")). Las imágenes y el audio se representan como texto (OCR markdown, transcripciones ASR); no llegan píxeles ni formas de onda al modelo.
+El entrenamiento es un fine-tune supervisado sobre el dataset interfaze-ai/sob (Structured Output Benchmark) y sobre datos derivados de hotpotqa/hotpot_qa. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. La innovacion principal es la especializacion: el modelo se optimiza para producir objetos JSON que respeten un esquema dado, con rutas completas, tipos correctos y valores literales extraidos del contexto, en lugar de para conversacion general.
 
 ## Capacidades
 
-- Extracción de información estructurada: dado un contexto, una pregunta y un JSON Schema, produce un objeto JSON compacto que cumple el esquema.
-- Salida JSON válida con alta fiabilidad: 0.9989 de validez JSON en las 5.000 filas de test de SOB (empaquetado block-FP8 y bf16 del repack).
-- Modo sin razonamiento (thinking off) por defecto, con unas 60 tokens de salida por registro.
-- Contexto largo: entrenado hasta 70.000 tokens y verificado en needle-in-haystack hasta 128.000 y 241.000 tokens con max_model_len 262.144.
-- Procesamiento de contenido multimodal representado como texto: filas de imagen vía OCR markdown y filas de audio vía transcripciones de reuniones.
-- Compatibilidad con endpoints (tag endpoints_compatible) y con clientes de chat-completions estándar, con o sin response_format.
-- No soporta tool calling ni function calling de forma nativa según la información disponible; no se documentan capacidades de agentes ni de razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés (idioma declarado: en).
+- Generacion de texto conversacional, heredada del modelo base Qwen3.5-9B.
+- Salida estructurada en JSON: genera objetos que cumplen un esquema, con una tasa de validez declarada del 99,89 % en SOB.
+- Extraccion de informacion: recupera valores del texto de entrada y los mapea a las rutas del esquema, con fidelidad declarada del 91,55 %.
+- Cumplimiento de tipos: respeta tipos de dato (cadenas, numeros, booleanos, arrays, objetos anidados) con una metrica de type safety del 99,89 %.
+- Cobertura de estructura: rellena las rutas exigidas por el esquema con una cobertura declarada del 99,26 %.
+- Razonamiento multi-paso sobre documentos largos, segun el tag long-context y el uso de datos de HotpotQA (preguntas multi-salto).
+- Capacidades multilingues: limitadas al ingles segun el campo de idiomas.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Extracción de campos en pipelines de datos: el modelo recibe un contexto documental y un JSON Schema y devuelve un objeto JSON compacto, lo que permite integrarlo como paso de normalización en procesos ETL sin post-procesado complejo.
-- Procesamiento de documentos OCR: las filas de imagen de SOB se representan como OCR markdown, por lo que el modelo puede extraer campos estructurados de documentos escaneados ya transcritos a texto.
-- Análisis de transcripciones de reuniones: al aceptar transcripciones ASR como contexto, puede extraer acuerdos, asistentes o acciones de una reunión en formato JSON.
-- Enriquecimiento de respuestas sobre corpus largos: con contexto verificado hasta 128.000 tokens (y 241.000 en pruebas), puede localizar y extraer información concreta en documentos extensos tipo needle-in-haystack.
-- Evaluación comparativa de extracción estructurada: sirve como referencia Apache-2.0 para comparar contra modelos propietarios en el benchmark SOB, con prompt y scorer oficiales.
-- Generación de JSON para APIs: al recibir JSON limpio por defecto en clientes de chat-completions, encaja en servicios que necesitan respuestas estructuradas sin pasar enable_thinking=False.
-- Despliegue de alto throughput: con 18,5 registros/s en una H100 en block-FP8, es adecuado para lotes de extracción a gran escala donde la latencia por registro importa.
+- Extraccion de datos de contratos y facturas: el modelo recibe el texto del documento y un esquema JSON con campos como importe, fecha, partes y clausulas, y devuelve el objeto relleno. Es adecuado porque su metrica de fidelidad (91,55 %) penaliza valores inventados y su validez JSON es practicamente total.
+- Pipelines de agentes con function calling: cuando el orquestador exige que la llamada a herramienta sea un JSON parseable, un modelo con 99,89 % de JSON pass rate reduce los reintentos y los fallos de parseo en produccion.
+- Enriquecimiento de registros en ETL: dado un lote de textos no estructurados, el modelo genera registros con esquema fijo listos para insertar en una base de datos, con tipos garantizados al 99,89 %.
+- Analisis de documentacion tecnica y papers: extraccion de entidades, relaciones y metadatos a partir de textos largos, apoyandose en el tag long-context y en el entrenamiento con datos multi-salto de HotpotQA.
+- Normalizacion de respuestas de APIs heterogeneas: mapear respuestas de distintos proveedores a un esquema comun, usando la cobertura de estructura (99,26 %) para no dejar rutas vacias.
+- Generacion de formularios y configuraciones: producir configuraciones YAML o JSON validas contra un esquema en herramientas internas, donde un error de sintaxis rompe el despliegue.
+- Preprocesado para RAG: convertir fragmentos recuperados en objetos estructurados (titulo, seccion, afirmacion, fuente) antes de indexarlos, lo que mejora la trazabilidad de las citas.
 
 ## Benchmarks y rendimiento
 
-Resultados en SOB (prompt y scorer oficiales, sin thinking), sobre las 5.000 filas de texto de test, con vLLM 0.17.0 y max_model_len 8192 en una H100:
+Resultados declarados por el autor en el split de test de SOB (Structured Output Benchmark), text only, evaluados con el runner de InterfazeAI (vLLM 0.17.0, repack bf16 de Qwen3-Next). Metricas ponderadas por complejidad; el campo verified es false en todas.
 
-| Modelo | Value Accuracy | Validez JSON | Registros/s |
-|---|---|---|---|
-| 9B soup, repack Qwen3-Next, block-FP8 (8.955B) | 0.8728 | 0.9989 | 18.5 |
-| 9B soup, arquitectura oficial, bf16 (9.65B) | 0.8725 (IC 95% 0.865-0.880) | 0.9989 | 16.6 |
-| 9B soup, repack Qwen3-Next, bf16 | 0.8724 | 0.9989 | 15.8 |
-| 9B soup, arquitectura oficial, block-FP8 | 0.8718 | 0.9986 | 19.6 |
-| Mismo 9B, un fine-tune simple sin filas de profesor ni soup | 0.8661 (0.860-0.872) | 0.9986 | 16.4 |
-| Variante 4B (etapa 2 simple), bf16 | 0.8551 (0.848-0.863) | 0.9980 | 24.6 |
-| Variante 4B, block-FP8 | 0.8541 (0.846-0.862) | 0.9972 | 27.2 |
-| Gemini-3.1-Pro (leaderboard público, mejor Value Accuracy de texto) | 0.845 | - | - |
-| GPT-5.4 (leaderboard público, rank 1 por Overall) | 0.825 | - | - |
+| Metrica | Valor |
+|---|---|
+| Value accuracy (ponderada) | 0,8724 |
+| Faithfulness (ponderada) | 0,9155 |
+| JSON pass rate (ponderada) | 0,9989 |
+| Path recall (ponderada) | 0,9939 |
+| Structure coverage (ponderada) | 0,9926 |
+| Type safety (ponderada) | 0,9989 |
+| Perfect response rate (ponderada) | 0,5962 |
+| Overall (media simple de las 7 metricas, text only) | 0,9098 |
+| Overall (formula del leaderboard, entrada text-only: media x 5000/5324) | 0,8544 |
 
-El soup supera al fine-tune simple en 0,67 puntos sobre las mismas 5.000 filas (bootstrap pareado, intervalo 95% +0,28 a +1,05; 371 filas mejores y 249 peores). Los miembros individuales destilados del profesor están entre 0,03 y 0,38 puntos por encima de su equivalente simple, sin significación individual; es el promedio de los seis lo que hace medible la ganancia. Los resultados de modalidades (54 filas de imagen y 36 de audio en dev) no son held-out para el soup, porque dos de sus seis miembros entrenaron con esas filas, y las filas de imagen y audio de SOB solo se publican como splits de train.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otras tareas generales para este ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18 GB en bf16 para los 8.955B parámetros, más overhead de contexto; el block-FP8 reduce el peso de los pesos a la mitad, en torno a 9-10 GB, con margen para la caché KV.
-- GPU recomendadas: H100 para las cifras publicadas (18,5 registros/s en block-FP8); A100 válida por memoria; RTX 4090 (24 GB) puede alojar el modelo en bf16 justo, y con más holgura en block-FP8.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bf16 con contexto moderado, y en GPUs de 16 GB si se usa block-FP8.
-- Opciones de despliegue: vLLM 0.17.0 (versión fijada por SOB, usada en los benchmarks), transformers con el repack Qwen3-Next o la arquitectura oficial; no se documentan GGUF, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 18,5 registros/s en block-FP8 y 15,8 registros/s en bf16 sobre una H100 con max_model_len 8192; ruido de medición de aproximadamente ±5% en las filas de 9B.
+- VRAM estimada en bf16: unos 18 GB solo para pesos (8,96 mil millones de parametros a 2 bytes), mas overhead de activaciones y cache KV; en la practica, 24 GB o mas para contexto largo.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 9-10 GB de pesos.
+- VRAM estimada en cuantizacion de 4 bits: en torno a 5-6 GB de pesos, mas cache KV.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para despliegue en bf16; RTX 4090 (24 GB) para bf16 con contexto moderado o para 8 bits con contexto largo.
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 en 8 o 4 bits; en 16 GB (RTX 4080, 4070 Ti Super) solo con cuantizacion de 4 bits y contexto reducido.
+- Opciones de despliegue: vLLM (usado por el autor en la evaluacion), TGI, transformers con accelerate, llama.cpp y Ollama si se generan pesos GGUF (no se confirma su publicacion en la informacion disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Value Accuracy (SOB) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Acceso |
 |---|---|---|---|---|---|
-| qwen3.5-9b-sob-soup (repack, block-FP8) | 8.955B | 70k entrenado; verificado hasta 241k | 0.8728 | Apache-2.0 | Hugging Face |
-| Mismo 9B, fine-tune simple | 9B | no disponible | 0.8661 | Apache-2.0 | no disponible |
-| Variante 4B del mismo soup | 4B | no disponible | 0.8541-0.8551 | Apache-2.0 | no disponible |
-| Gemini-3.1-Pro | no disponible | no disponible | 0.845 | propietaria | API |
-| GPT-5.4 | no disponible | no disponible | 0.825 | propietaria | API |
+| qwen3.5-9b-sob-soup | 8,96 B | no disponible | JSON estructurado y extraccion | apache-2.0 | gated |
+| Qwen/Qwen3.5-9B (base) | ~9 B | no disponible | proposito general | no disponible | no disponible |
+| Modelos generales de ~7-9 B | 7-9 B | variable | proposito general | variable | publico |
+
+La comparacion cuantitativa con alternativas no esta disponible: no se han publicado en la informacion proporcionada resultados de otros modelos sobre SOB, y las metricas de este ajuste no son trasladables a benchmarks generales como MMLU o HumanEval.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el único idioma declarado es en, por lo que el rendimiento en castellano u otros idiomas no está evaluado.
-- Especialización estrecha: está entrenado para extracción JSON según esquema; no se documentan tool calling, agentes, matemáticas ni código, y su uso fuera de la extracción estructurada no está respaldado por evaluaciones.
-- Riesgo de alucinación: aunque la validez JSON es de 0.9989, la precisión de valor es de 0.8728, lo que implica que aproximadamente un 13% de los valores extraídos pueden ser incorrectos en el benchmark.
-- Resultados de modalidades no held-out: las cifras de imagen y audio del soup no son de validación limpia, porque dos de sus seis miembros entrenaron con esas filas; además, SOB solo publica esas filas como train.
-- Dependencia de la plantilla: el comportamiento sin thinking depende del chat_template.jinja parcheado; con la plantilla estándar de Qwen3.5 es necesario pasar enable_thinking=False para evitar un bloque de razonamiento.
-- Sin datos de sesgo documentados: la model card no incluye evaluaciones de sesgo ni de robustez frente a entradas adversarias.
-- Licencia Apache-2.0: permite uso comercial, pero se debe conservar el aviso de licencia y verificar las obligaciones de las fuentes de datos (HotpotQA es CC BY-SA 4.0 y SOB es MIT).
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación independiente por parte de la comunidad.
+- Entrenado y evaluado solo en ingles; el rendimiento en castellano u otros idiomas no esta caracterizado.
+- Las metricas de benchmark son declaradas por el autor y no estan verificadas de forma independiente (verified: false).
+- La tasa de respuestas perfectas es del 59,62 %: en torno al 40 % de las respuestas contienen al menos un error (valor incorrecto, ruta omitida o tipo erroneo) aunque el JSON sea valido.
+- Riesgo de alucinacion en valores: la fidelidad del 91,55 % implica que una parte de los valores extraidos puede no estar respaldada por el texto de entrada; conviene validar contra la fuente en dominios sensibles.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatizacion de descargas en CI/CD.
+- El repositorio ocupa 17,9 GB, coherente con pesos en bf16; no se confirma la disponibilidad de cuantizaciones oficiales.
+- Sin datos publicados sobre longitud de contexto efectiva, soporte de tool calling ni comportamiento en modo thinking; no deben asumirse.
+- Al ser un fine-tune especializado, puede degradar el rendimiento en conversacion general respecto al modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del acceso gated en Hugging Face deben revisarse antes de redistribuir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rohithbojja/qwen3.5-9b-sob-soup
+- Modelo en Hugging Face: https://huggingface.co/rohithbojja/qwen3.5-9b-sob-soup
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Dataset SOB: https://huggingface.co/datasets/interfaze-ai/sob
 - Dataset HotpotQA: https://huggingface.co/datasets/hotpotqa/hotpot_qa
+- Runner y script de evaluacion de SOB: https://github.com/InterfazeAI/sob

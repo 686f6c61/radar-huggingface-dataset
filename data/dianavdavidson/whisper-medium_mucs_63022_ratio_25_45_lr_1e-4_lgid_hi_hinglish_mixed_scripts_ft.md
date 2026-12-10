@@ -2,95 +2,103 @@
 
 ## Resumen
 
-El modelo `dianavdavidson/whisper-medium_mucs_63022_ratio_25_45_lr_1e-4_lgid_hi_hinglish_mixed_scripts_FT` es un ajuste fino (fine-tuning) del modelo de reconocimiento automático del habla Whisper medium, publicado en Hugging Face por el usuario dianavdavidson el 20 de septiembre de 2026 y actualizado el 21 de septiembre de 2026. Según los pesos almacenados en safetensors, cuenta con 763.857.920 parámetros (unos 764 millones), un tamaño idéntico al de Whisper medium original, y el repositorio ocupa 15,3 GB.
+Este modelo es un ajuste fino (fine-tuning) de `openai/whisper-medium`, el modelo de reconocimiento automatico del habla (ASR) de OpenAI de tamano medio, publicado por el usuario `dianavdavidson` en Hugging Face. El identificador del repositorio revela el proposito: se ha entrenado sobre un subconjunto del corpus MUCS 63022 con una ratio de mezcla 25/45, una tasa de aprendizaje de 1e-4 y una etiqueta de idioma (lgid) orientada a hindi, hinglish y escritura mixta (mixed scripts). Es, por tanto, un ajuste orientado a mejorar la transcripcion de habla code-switching hindi-ingles, un escenario especialmente dificil para los sistemas ASR convencionales.
 
-Por la nomenclatura del repositorio (los segmentos `mucs_63022`, `ratio_25_45`, `lr_1e-4`, `lgid_hi_hinglish_mixed_scripts`) se deduce que se trata de un ajuste orientado a reconocimiento de habla con cambio de código (code-switching) hindi-inglés, con enfoque explícito en identificación de idioma (LID) y entrenado con una tasa de aprendizaje de 1e-4 sobre una mezcla de datos con una proporción concreta. Ninguno de estos extremos está documentado en la ficha del repositorio, por lo que deben considerarse inferencias a partir del nombre y no hechos confirmados.
+El modelo conserva la arquitectura encoder-decoder transformer de Whisper, con 763.857.920 parametros (unos 764 millones) y los pesos en formato safetensors dentro de un repositorio de 58,1 GB que incluye checkpoints intermedios del entrenamiento. La model card fue generada automaticamente por el Trainer de Hugging Face y no documenta el dataset ni los usos previstos, por lo que buena parte de la informacion practica debe inferirse del identificador y de la tabla de resultados de entrenamiento.
 
-Su relevancia práctica es muy limitada: 8 descargas y 0 me gusta en el momento de la consulta, sin licencia declarada, sin idiomas declarados y sin resultados de evaluación publicados. Es un artefacto de investigación acotado, no un modelo listo para producción.
+Su relevancia es acotada pero concreta: es un ejemplo de adaptacion de Whisper a un dominio linguistico muy especifico mediante fine-tuning supervisado, y sirve como referencia para quien necesite transcribir audio hinglish o con mezcla de alfabetos. No obstante, el WER global declarado (28,30 en el mejor punto de validacion) es elevado para produccion, lo que limita su uso fuera de experimentacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder de la familia Whisper (etiqueta `whisper` en el repositorio) |
-| Parámetros totales | 763.857.920 (~764 M), según los pesos en safetensors |
-| Parámetros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No disponible en la documentación del repositorio. La arquitectura Whisper estándar procesa ventanas de audio de 30 segundos (1500 fotogramas de mel) por pasada |
-| Tipos de cuantización | No disponible. El repositorio publica únicamente pesos en safetensors en precisión completa |
-| Idiomas soportados | No disponible. El nombre del repositorio sugiere hindi e inglés (hinglish), sin confirmación documental |
-| Licencia | No disponible |
+| Arquitectura | Transformer encoder-decoder (Whisper medium) |
+| Parametros totales | 763.857.920 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 30 segundos de audio por ventana (ventana estandar de Whisper; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible en la model card (los pesos safetensors admiten conversion a FP16, INT8 e INT4 mediante herramientas externas) |
+| Idiomas soportados | no disponible de forma explicita; el identificador apunta a hindi, hinglish y escritura mixta |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Tamaño del repositorio | 15,3 GB |
-| Pipeline declarado | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de Whisper medium, un transformer encoder-decoder secuencial diseñado para transcripción y traducción de audio. La configuración de referencia de Whisper medium es de 24 capas de encoder y 24 de decoder, dimensión de modelo 1024 y 16 cabezas de atención, con entrada de espectrograma mel de 80 canales; esta configuración corresponde al modelo base de OpenAI y no está verificada en la documentación del repositorio, que no ofrece detalle alguno sobre la arquitectura resultante tras el ajuste.
+El modelo parte de `openai/whisper-medium`, un transformer encoder-decoder con atencion multi-cabeza estandar, entrenado originalmente por OpenAI sobre 680.000 horas de audio supervisado y 5 millones de horas de audio sin supervisar, con capacidad multilingue y tareas de transcripcion y traduccion. El ajuste fino no modifica la arquitectura, solo los pesos, y mantiene la tokenizacion y el mecanismo de etiquetas de idioma del modelo base.
 
-En cuanto al entrenamiento, el identificador del modelo aporta las únicas pistas disponibles: una tasa de aprendizaje de 1e-4 (`lr_1e-4`), una proporción de mezcla de datos expresada como 25/45 (`ratio_25_45`), un conjunto de datos o partición identificado como `mucs_63022`, y un objetivo que incluye identificación de idioma para hindi/inglés con alfabetos mixtos (`lgid_hi_hinglish_mixed_scripts`). No se especifican el número de tokens de audio, la composición del dataset, ni si se aplicaron técnicas de ajuste por refuerzo o preferencias (RLHF/DPO). Tampoco hay información sobre innovaciones técnicas adicionales.
+Los hiperparametros documentados en la model card son: learning rate 1e-4, batch de entrenamiento 16 con acumulacion de gradiente de 2 (batch efectivo 32), optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-8, scheduler `constant_with_warmup` con 500 pasos de calentamiento, 100 epocas y semilla 42. El entrenamiento se ejecuto con Transformers 5.0.0.dev0, PyTorch 2.9.0+cu126, Datasets 3.6.0 y Tokenizers 0.22.2. La tabla de resultados muestra 19 epocas registradas (hasta el paso 29.773), con una perdida de entrenamiento que desciende de 0,5686 a 0,0352 mientras la perdida de validacion se estanca y repunta a partir de la epoca 5 (de 0,3544 a 0,4909), senal clara de sobreajuste. El mejor WER global registrado es 28,2969 en la epoca 16.
+
+No se documenta el dataset de entrenamiento mas alla de la referencia del identificador al corpus MUCS 63022 con ratio 25/45. No hay informacion sobre RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Transcripción de voz a texto: capacidad heredada del modelo base Whisper, que convierte audio en texto para ventanas de hasta 30 segundos por pasada.
-- Posible manejo de cambio de código hindi-inglés: deducido del sufijo `hi_hinglish_mixed_scripts` del nombre, sin confirmación documental.
-- Posible predicción de identificador de idioma (LID): deducido del segmento `lgid` del nombre, sin confirmación.
-- Capacidades potenciales del modelo base (detección de idioma, traducción a inglés, marcas de tiempo a nivel de segmento): no verificadas en este checkpoint tras el ajuste.
-- Soporte de tool calling o function calling: no. Es un modelo ASR, no un modelo de lenguaje conversacional con interfaz de herramientas.
-- Soporte de agentes o razonamiento multi-paso: no. No dispone de modo de razonamiento ni de planificación.
-- Capacidades de visión o audio más allá de ASR: no disponibles.
-- Multilingüismo: no disponible. El único indicio es el par hindi/inglés que sugiere el nombre del repositorio.
+- Reconocimiento automatico del habla (transcripcion) sobre audio de hasta 30 segundos por ventana, con la posibilidad de procesar audios mas largos mediante segmentacion.
+- Transcripcion de habla code-switching hindi-ingles (hinglish) y de audio con escritura mixta, que es el objetivo declarado por el identificador del modelo.
+- Capacidad multilingue heredada de Whisper medium, aunque no verificada ni documentada en esta ficha.
+- Tarea de traduccion de voz a texto heredada del modelo base (no evaluada en este ajuste).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso; no aplica a un modelo ASR.
+- No se documenta modo thinking, vision ni audio mas alla de la entrada de voz propia del ASR.
 
 ## Casos de uso
 
-- Transcripción de audio en hindi e inglés mezclado: el modelo sería adecuado para convertir grabaciones donde el hablante alterna entre ambos idiomas dentro de una misma frase, un fenómeno frecuente en India y en comunidades de la diáspora. Requiere validación previa, ya que no hay métricas publicadas.
-- Identificación de idioma por segmento: si el ajuste con `lgid` funciona como se deduce del nombre, podría etiquetar cada fragmento con su idioma para alimentar pipelines de enrutado posteriores (por ejemplo, enviar el texto a un traductor u otro según el idioma detectado).
-- Subtitulado de contenido audiovisual multilingüe: generación de subtítulos con marcas de tiempo para vídeos donde se mezclan hindi e inglés, siempre que se verifique que el ajuste conserva la capacidad de predicción temporal de Whisper.
-- Análisis de conversaciones de centros de atención telefónica: transcripción de llamadas bilingües para su posterior análisis de calidad, búsqueda de palabras clave o clasificación de motivos de contacto.
-- Investigación en reconocimiento de habla con cambio de código: el modelo sirve como punto de partida reproducible para experimentos académicos sobre code-switching, dado que el nombre documenta hiperparámetros concretos (lr 1e-4, ratio 25/45) que permiten replicar el ajuste.
-- Generación de corpus transcritos para entrenamiento posterior: uso del modelo para etiquetar automáticamente audio no anotado y crear datasets de ASR en hinglish.
-- Evaluación comparativa de estrategias de ajuste: al conservar el tamaño de Whisper medium, permite comparar directamente contra el modelo base y medir el efecto de la mezcla de datos y la tasa de aprendizaje empleadas.
-- Accesibilidad en tiempo casi real: transcripción local en una GPU de consumo para personas que necesitan subtítulos de contenido en hinglish, sin enviar audio a servicios en la nube.
+- Transcripcion de conversaciones hinglish en atencion al cliente: el ajuste sobre MUCS con etiqueta hindi y escritura mixta lo hace adecuado para llamadas donde el hablante alterna hindi e ingles, un escenario donde Whisper base suele fallar en la transliteracion.
+- Subtitulado de contenido audiovisual indio: para videos, podcasts o clases donde aparecen mezclas de idiomas, el modelo puede generar subtitulos con la grafia mixta aprendida durante el fine-tuning.
+- Analisis de grabaciones de call centers en India: permite convertir audio a texto para analitica de calidad, siempre que se acepte un WER cercano al 28 % y se combine con revision humana.
+- Investigacion en ASR code-switching: sirve como punto de partida reproducible (hiperparametros y curvas publicadas) para experimentos de fine-tuning sobre MUCS u otros corpus similares.
+- Prototipado de asistentes de voz para usuarios hindi-ingles: util en fases de prueba de concepto donde el coste de un modelo propietario no esta justificado.
+- Generacion de corpus transcritos para entrenamiento posterior: el modelo puede pre-anotar audio y generar datos que luego se corrijan manualmente, dado su bajo coste de despliegue por los 764 millones de parametros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de WER, comparaciones con el modelo base ni evaluaciones sobre conjuntos como Common Voice, FLEURS o MUCS.
+La model card declara los siguientes resultados de validacion durante el entrenamiento (datos del autor, no verificados de forma independiente):
+
+| Epoca | Paso | Perdida de validacion | WER global |
+|---|---|---|---|
+| 1 | 1567 | 0,3711 | 39,1242 |
+| 5 | 7835 | 0,3544 | 32,1746 |
+| 10 | 15670 | 0,4411 | 29,7347 |
+| 16 | 25072 | 0,4777 | 28,2969 |
+| 19 | 29773 | 0,4724 | 28,3111 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con el modelo base en el mismo conjunto de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 3,1 GB solo para pesos, más memoria para activaciones y el buffer de audio.
-- VRAM estimada en fp16/bf16: aproximadamente 1,6 GB para pesos, con margen adicional para el encoder y la caché del decoder.
-- VRAM estimada en int8: aproximadamente 0,8 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (GTX 1650 4 GB, RTX 3050, T4). Una RTX 3060 de 12 GB, una RTX 4090 o una A100 ofrecen margen de sobra y permiten procesar varios flujos en paralelo.
-- Compatibilidad con GPU de consumo: sí. Con 764 millones de parámetros, el modelo cabe holgadamente en tarjetas de gama media y en CPU mediante cuantización.
-- Opciones de despliegue: `transformers` con PyTorch, `faster-whisper` (CTranslate2), `whisper.cpp` tras convertir los pesos a GGML/GGUF, y servidores de inferencia ASR dedicados. vLLM no es una opción habitual para Whisper.
-- Latencia y throughput: no disponibles. No se han publicado mediciones para este checkpoint.
+- VRAM estimada para inferencia en FP16: en torno a 1,5-1,6 GB solo para pesos, mas memoria de activaciones y buffers de audio; en la practica unos 2-3 GB.
+- VRAM estimada en INT8: aproximadamente 0,8-1 GB de pesos, con un total practico de 1,5-2 GB.
+- VRAM estimada en INT4: alrededor de 0,4-0,5 GB de pesos, con un total practico cercano a 1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen margen sobrado. En entornos de servidor, A100 o H100 no son necesarias para inferencia, solo para reentrenamiento.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU para audios cortos.
+- Opciones de despliegue: pipeline de `transformers` con `WhisperForConditionalGeneration`, `faster-whisper` (requiere conversion a CTranslate2), `whisper.cpp` (requiere conversion a GGML/GGUF), vLLM no soporta Whisper de forma nativa, TGI no esta orientado a ASR.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependeran del hardware, de la duracion del audio y del backend elegido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Contexto de audio | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | WER declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (whisper-medium fine-tuned, hinglish) | 763,9 M | No declarados (se sugiere hindi/inglés) | No disponible | 30 s por pasada (arquitectura Whisper) | Hugging Face, 8 descargas |
-| openai/whisper-medium | 769 M | ~99 idiomas | MIT | 30 s por pasada | Hugging Face, ampliamente desplegado |
-| openai/whisper-small | 244 M | ~99 idiomas | MIT | 30 s por pasada | Hugging Face, muy usado en producción |
-| openai/whisper-large-v3 | 1550 M | ~99 idiomas | MIT | 30 s por pasada | Hugging Face, referencia en precisión |
+| Este modelo (whisper-medium fine-tuned) | 764 M | 30 s por ventana | 28,30 (global, validacion) | apache-2.0 | Hugging Face |
+| openai/whisper-medium | 764 M | 30 s por ventana | no disponible en esta ficha | apache-2.0 | Hugging Face |
+| openai/whisper-small | 244 M | 30 s por ventana | no disponible en esta ficha | apache-2.0 | Hugging Face |
+| openai/whisper-large-v3 | 1,55 B | 30 s por ventana | no disponible en esta ficha | apache-2.0 | Hugging Face |
 
-La comparación directa con el modelo base solo es posible en términos de tamaño y licencia: no existen métricas de este checkpoint que permitan afirmar que mejora a `openai/whisper-medium` en hinglish, aunque el ajuste específico apunta a ese objetivo.
+La comparacion de rendimiento con el modelo base en el mismo conjunto de evaluacion no esta disponible, por lo que no puede afirmarse que el fine-tuning mejore a Whisper medium de forma general; solo se constata el WER absoluto declarado por el autor.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card descriptiva, ni dataset declarado, ni metodología de evaluación.
-- Licencia no especificada: sin licencia explícita no se puede asumir permiso de uso comercial. Es un bloqueo legal para cualquier despliegue en producto.
-- Sesgos desconocidos: al no documentarse la composición del dataset de ajuste, no se puede evaluar el sesgo por acento, género, edad o variedad dialectal. Los modelos ajustados en datasets pequeños suelen degradar su rendimiento en dominios alejados de los datos de entrenamiento.
-- Riesgo de olvido catastrófico: un ajuste fino sobre Whisper medium puede degradar las capacidades multilingües y de traducción del modelo original, especialmente si el dataset era reducido o muy especializado.
-- Riesgo de alucinación: los modelos de la familia Whisper tienden a generar texto plausible en tramos de silencio, ruido o audio ininteligible, y este comportamiento puede verse acentuado tras un ajuste con datos específicos.
-- Idiomas no declarados: fuera del par hindi/inglés que sugiere el nombre, se desconoce el comportamiento del modelo.
-- Contexto limitado a 30 segundos por pasada: la arquitectura Whisper obliga a segmentar audios largos, lo que introduce errores en las fronteras de segmento y complica el mantenimiento de coherencia en conversaciones largas.
-- Artefacto de investigación: con 8 descargas y sin validación comunitaria, no hay evidencia de robustez en producción.
-- Fecha de creación atípica: el repositorio figura como creado en septiembre de 2026, posterior a la fecha de la mayoría de referencias disponibles, lo que refuerza la falta de contexto externo verificable.
+- WER global de 28,30 en validacion: es un valor alto para uso en produccion sin revision humana, especialmente en transcripcion de contenido sensible.
+- Sobreajuste evidente: la perdida de validacion aumenta desde la epoca 5 mientras la de entrenamiento sigue bajando; el modelo puede generalizar mal fuera del dominio de MUCS.
+- Dataset de entrenamiento no documentado: la model card indica "unknown dataset" y "More information needed" en todas las secciones descriptivas, lo que impide evaluar la representatividad de los datos.
+- Sesgos desconocidos: al no documentarse la composicion del corpus, no puede evaluarse el sesgo por acento, genero, edad o region.
+- Riesgo de alucinacion: como todo modelo generativo de ASR, puede producir texto plausible no presente en el audio, especialmente en segmentos con ruido o silencios.
+- Limitacion de contexto: la ventana de 30 segundos obliga a segmentar audios largos, con riesgo de cortes en palabras y perdida de coherencia entre segmentos.
+- Idiomas no declarados formalmente: el identificador sugiere hindi, hinglish y escritura mixta, pero no hay lista oficial de idiomas soportados ni evaluacion por idioma.
+- Licencia apache-2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene conservar el aviso de licencia y citar el modelo base de OpenAI.
+- Repositorio de 58,1 GB: incluye checkpoints intermedios, lo que complica la descarga y el despliegue si solo se necesitan los pesos finales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dianavdavidson/whisper-medium_mucs_63022_ratio_25_45_lr_1e-4_lgid_hi_hinglish_mixed_scripts_FT
-- Modelo base de referencia (Whisper medium de OpenAI): https://huggingface.co/openai/whisper-medium
-- Repositorio oficial de Whisper (OpenAI): https://github.com/openai/whisper
-- No se han encontrado enlaces relevantes al modelo, a su dataset o a sus resultados en la búsqueda web realizada; los resultados devueltos trataban sobre ChatGPT, GitHub Copilot y otros temas sin relación con este checkpoint.
+- Modelo base: https://huggingface.co/openai/whisper-medium
+- Repositorio de Whisper de OpenAI: https://github.com/openai/whisper
+- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- faster-whisper (CTranslate2): https://github.com/SYSTRAN/faster-whisper
+- whisper.cpp: https://github.com/ggerganov/whisper.cpp

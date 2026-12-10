@@ -2,56 +2,57 @@
 
 ## Resumen
 
-Run Doctor Lite es un ajuste fino por LoRA del modelo Qwen2.5-0.5B-Instruct, desarrollado por SGIHACK (Afif, usuario de Hugging Face Apihpih96) como entrada al Sovereign Intelligence Hackathon 2026. Su proposito es acotado y especializado: recibe un fragmento de log de entrenamiento (extracto de `trainer_state.json`, tabla CSV con `step, loss, eval_loss, grad_norm, learning_rate, tok/s, GPU mem`, o lineas de log de Halo) procedente de una ejecucion de SFT, DPO o GRPO, y devuelve un diagnostico estructurado con veredicto, evidencia numerica citada, correcciones sugeridas y nivel de confianza.
+Run Doctor Lite es un ajuste fino mediante LoRA del modelo Qwen2.5-0.5B-Instruct, desarrollado por SGIHACK (Afif, usuario de Hugging Face Apihpih96) como entrada para la Sovereign Intelligence Hackathon 2026. Su proposito es diagnosticar ejecuciones de entrenamiento de modelos de lenguaje a partir de fragmentos de logs: el usuario pega un extracto de `trainer_state.json`, una tabla CSV de metricas (step, loss, eval_loss, grad_norm, learning_rate, tok/s, memoria de GPU) o lineas de log de SFT, DPO o GRPO, y el modelo devuelve un veredicto estructurado con evidencia, propuesta de solucion y nivel de confianza.
 
-El modelo resuelve un problema concreto de privacidad: los logs de entrenamiento filtran nombres de datasets, modelos internos, presupuestos y a veces muestras de datos privadas, y la practica habitual es pegarlos en un chatbot alojado. Run Doctor Lite esta disenado para ejecutarse en local, ya sea en CPU de portatil o en una pestana de navegador mediante llama.cpp compilado a WebAssembly (wllama), sin que ningun dato salga del dispositivo.
+El modelo resuelve un problema concreto de privacidad: los logs de entrenamiento contienen nombres de datasets, modelos internos, presupuestos y a veces fragmentos de datos privados en las muestras de evaluacion, por lo que pegarlos en un chatbot alojado supone una fuga de informacion. Run Doctor Lite se ejecuta en local (CPU de portatil o una pestana de navegador) con un peso de aproximadamente 0,4 GB en cuantizacion Q4_K_M, sin que ningun dato salga del dispositivo.
 
-Arquitectura transformer de Qwen2.5 sin modificar, con 494 millones de parametros totales (unos 8,8 millones entrenables en el adaptador LoRA, aproximadamente el 1,8%). El artefacto principal de entrega es una cuantizacion GGUF Q4_K_M de unos 0,4 GB, pensada para caber en un cuaderno, una CLI o una pagina web estatica. La licencia es Apache-2.0.
+Tecnicamente es un adaptador LoRA (r=16, alpha=32) sobre la arquitectura transformer de Qwen2.5-0.5B, con 494.032.768 parametros totales y unos 8,8 millones entrenables (1,8%). Se distribuye tanto el adaptador PEFT en safetensors como un GGUF Q4_K_M listo para llama.cpp. La relevancia actual reside en su enfoque de diagnostico offline y determinista para flujos de fine-tuning accesibles (Colab gratuito, GPUs de consumo).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), base sin modificar con adaptador LoRA |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador LoRA; sin cambios en la arquitectura base |
 | Parametros totales | 494.032.768 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (ejemplos de entrenamiento limitados a 1.536 tokens) |
-| Tipos de cuantizacion | GGUF Q4_K_M (artefacto principal); checkpoint HF bf16 tras fusion del LoRA; adaptador LoRA en fp32 |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT y checkpoint fusionado), GGUF (Q4_K_M) |
+| Longitud de contexto | no disponible en la informacion proporcionada (los ejemplos de entrenamiento se limitan a 1.536 tokens; se descartan los mas largos) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); checkpoint HF fusionado en bf16 y F16 intermedio |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT), GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen2.5-0.5B-Instruct con su plantilla de chat original intacta. Sobre ella se aplica un adaptador PEFT LoRA con r=16, alpha=32, dropout 0,05 y modulos objetivo q, k, v, o, gate, up y down, lo que da unos 8,8 millones de parametros entrenables. La perdida se calcula solo sobre los tokens del asistente. Los ejemplos de mas de 1.536 tokens se descartan en lugar de truncarse: de 4.072 filas de entrenamiento se conservaron 3.866.
+El modelo parte de Qwen/Qwen2.5-0.5B-Instruct (Apache-2.0) sin modificar su arquitectura ni su plantilla de chat. Sobre esa base se aplica un adaptador PEFT LoRA con r=16, alpha=32, dropout 0,05 y modulos objetivo q, k, v, o, gate, up y down, lo que resulta en aproximadamente 8,8 millones de parametros entrenables (1,8% del total). La perdida se calcula unicamente sobre los tokens del asistente. Los ejemplos de mas de 1.536 tokens se descartan en lugar de truncarse, conservando 3.866 de las 4.072 filas de entrenamiento.
 
-El conjunto de datos combina 3.000 fragmentos sinteticos de logs de entrenamiento (generados con `gen_data.py`, semilla 1234), 1.000 filas del subconjunto de databricks/databricks-dolly-15k para preservar capacidad conversacional general, y 72 prompts del conjunto local-ai-eval. Las etiquetas de los fragmentos sinteticos no se asignan a mano: se calculan mediante reglas deterministas a partir de los numeros del propio fragmento, adaptadas del panel Run Doctor de Halo. Aproximadamente el 10% de los fragmentos usan formatos sucios (lineas de diccionario, lineas de tqdm, claves renombradas, cabecera ausente, truncamiento). Los conjuntos de test estan deduplicados por hash y no se entrenaron.
+Los datos combinan tres fuentes: 3.000 fragmentos sinteticos de logs de entrenamiento (mas 300 de validacion y 150 de test, generados con `gen_data.py` y semilla 1234), un subconjunto de 1.000 filas de databricks/databricks-dolly-15k (CC BY-SA 3.0) para preservar la capacidad de chat general, y 72 prompts de un conjunto local-ai-eval propio (mas 18 de validacion y 30 de test). Las etiquetas de los fragmentos sinteticos se calculan mediante reglas deterministas a partir de los numeros del propio fragmento, adaptadas del panel Run Doctor de Halo, no asignadas manualmente. Aproximadamente el 10% de los fragmentos usan formatos sucios (lineas de diccionario, lineas de tqdm, claves renombradas, cabeceras ausentes, truncamiento). Los conjuntos de test se deduplicaron por hash y no se entrenaron en ningun momento.
 
-El entrenamiento uso AdamW con lr 2e-4, scheduler coseno, warmup del 5%, max_grad_norm 1.0, batch efectivo de 16 (2 x 8 con gradient checkpointing) y una sola epoca: 242 pasos y 2,97 millones de tokens. Se evaluo cada 50 pasos sobre 97 filas de validacion y se conservo el mejor checkpoint por eval_loss. Se ejecuto en una Colab T4 gratuita con autocast fp16, base congelada en fp16 y pesos LoRA en fp32. La exportacion fusiona el LoRA (W + alpha/r · B·A) a un checkpoint bf16, lo convierte a GGUF F16 con `convert_hf_to_gguf.py` y lo cuantiza a Q4_K_M con `llama-quantize` (commit 8c9895f de llama.cpp).
+El entrenamiento uso AdamW con lr 2e-4, scheduler coseno, warmup del 5%, max_grad_norm 1.0, batch efectivo de 16 (2 x 8 con checkpointing de gradientes), una epoca (242 pasos, 2,97 millones de tokens) y evaluacion cada 50 pasos sobre 97 filas de validacion, conservando el mejor checkpoint por eval_loss. Se ejecuto en una Colab T4 gratuita con autocast fp16, base congelada en fp16 y pesos LoRA en fp32. La exportacion fusiona el LoRA (W + alpha/r · B·A), genera un checkpoint bf16, lo convierte a GGUF F16 con `convert_hf_to_gguf.py` y lo cuantiza a Q4_K_M con `llama-quantize`.
 
 ## Capacidades
 
-- Diagnostico de ejecuciones de entrenamiento con 11 veredictos posibles: healthy, loss spike, divergence / NaN, overfitting, underfitting / plateau, LR too high, LR too low, OOM risk, dataloader bottleneck, reward hacking (GRPO) y DPO collapse.
-- Salida en formato fijo y estricto: linea `Verdict:`, bloque `Evidence:` con numeros citados del log, bloque `Fix:` con correcciones accionables y linea `Confidence:`.
-- Extraccion de evidencia numerica: cita valores concretos del fragmento (eval_loss, pasos, porcentajes de subida, caida de train loss) y se evalua que esos numeros aparezcan realmente en el prompt para detectar invenciones.
-- Robustez ante formatos de log sucios: lineas de diccionario, lineas de tqdm, claves renombradas, cabeceras ausentes y truncamientos.
-- Capacidad conversacional general preservada mediante el subconjunto de Dolly-15k.
-- Ejecucion totalmente offline: CPU con llama.cpp, o navegador con wllama (WebAssembly).
-- No soporta tool calling, function calling, agentes multi-paso, vision ni audio segun la informacion disponible.
+- Diagnostico de ejecuciones de entrenamiento: clasifica el estado de un run en uno de 11 veredictos (healthy, loss spike, divergence / NaN, overfitting, underfitting / plateau, LR too high, LR too low, OOM risk, dataloader bottleneck, reward hacking en GRPO, DPO collapse).
+- Salida en formato fijo y estructurado: lineas Verdict, Evidence, Fix y Confidence, con cumplimiento de formato del 100% en el conjunto de test.
+- Extraccion de evidencia numerica: cita los numeros clave del fragmento (pasos, valores de loss, porcentajes de cambio) y mantiene una tasa de evidencia fundamentada del 80,6% en el adaptador HF (77,4% en Q4_K_M).
+- Propuesta de soluciones: genera recomendaciones especificas por etiqueta (early stopping, ajuste de learning rate, lora_dropout, weight_decay, etc.).
+- Robustez ante formatos sucios: maneja lineas de diccionario, salidas de tqdm, claves renombradas, cabeceras ausentes y truncamientos.
+- Conversacion general: conserva cierta capacidad de chat heredada del modelo base gracias al subconjunto de dolly-15k, aunque no es su funcion principal.
+- Ejecucion offline: funciona con llama.cpp en CPU o como servidor local compatible con la API de OpenAI en 127.0.0.1.
+- Sin soporte documentado de tool calling, agentes multi-paso, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Diagnostico local de ejecuciones de SFT: el usuario pega el extracto de `trainer_state.json` de su entrenamiento y el modelo devuelve un veredicto sobre si hay sobreajuste, divergencia o un learning rate mal ajustado, con los numeros concretos que lo justifican. Adecuado porque el modelo fue entrenado exactamente sobre ese formato y produce salida estructurada con temperatura 0.
-- Revision de runs de DPO: ante una caida de calidad tras el ajuste por preferencias, el modelo puede clasificar el caso como DPO collapse y proponer correcciones sobre el checkpoint o el learning rate, citando la evolucion de las metricas del log.
-- Deteccion de reward hacking en GRPO: al analizar curvas donde la recompensa sube mientras la calidad cae, el modelo identifica el patron y sugiere revisar la funcion de recompensa, apoyandose en la evidencia numerica del fragmento.
-- Diagnostico en entornos con datos sensibles: equipos que entrenan con datasets internos o bajo acuerdos de confidencialidad pueden usar el modelo en local sin enviar logs a servicios alojados, ya que el GGUF de 0,4 GB se ejecuta en CPU.
-- Integracion en notebooks y CLIs: el tamano reducido permite empaquetar el modelo dentro de un cuaderno de Colab o una herramienta de linea de comandos que, al terminar un entrenamiento, genere automaticamente una segunda opinion estructurada sobre el run.
-- Demo web estatica sin backend: la version wllama permite cargar el GGUF directamente en una pestana del navegador y analizar logs sin instalar nada ni enviar datos a un servidor, util para talleres y formacion.
-- Primera pasada en pipelines de CI de entrenamiento: como paso previo a la revision humana, el modelo puede marcar runs con senales de OOM risk o dataloader bottleneck a partir de las metricas de memoria y tok/s registradas.
+- Diagnostico de runs de fine-tuning en local: un desarrollador pega el `trainer_state.json` de un SFT en curso y obtiene un veredicto con evidencia y correcciones sin enviar datos a ningun servicio externo, gracias a que el modelo corre en CPU con unos 0,4 GB de pesos.
+- Deteccion temprana de sobreajuste en Colab gratuito: con la salida estructurada (eval_loss que sube mientras train loss baja, con porcentajes concretos) el usuario puede decidir si activar early stopping antes de gastar horas de GPU.
+- Diagnostico de colapso en DPO o reward hacking en GRPO: el modelo reconoce patrones especificos de estos metodos (divergencia de la recompensa, colapso de la politica) y sugiere ajustes concretos de hiperparametros.
+- Integracion en pipelines de CI/CD de entrenamiento: al exponerse como servidor compatible con OpenAI en 127.0.0.1, un script puede enviar automaticamente el log al finalizar cada job y registrar el veredicto en el sistema de trazabilidad.
+- Asistencia a equipos con requisitos de confidencialidad: en entornos donde los logs contienen nombres de datasets internos o fragmentos de datos privados, el modelo ofrece una segunda opinion estructurada sin fuga de informacion, a diferencia de un chatbot alojado.
+- Analisis de logs con formato irregular: cuando las herramientas de monitorizacion generan lineas de tqdm, diccionarios o tablas sin cabecera, el modelo sigue produciendo un veredicto util, ya que se entreno con un 10% de ejemplos sucios.
+- Formacion y prototipado: sirve como ejemplo reproducible de pipeline completo (generacion de datos sinteticos con reglas deterministas, LoRA, evaluacion con metricas compuestas y exportacion a GGUF) para quien quiera construir diagnosticos locales similares.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con decodificacion greedy, maximo 256 tokens nuevos y prompts identicos para las tres variantes. El conjunto de test "doctor" es un subconjunto estratificado de 60 filas de las 150, con reparto uniforme entre las 11 etiquetas. Base y ajustado corren en HF fp16 sobre T4; Q4_K_M corre en llama.cpp sobre CPU.
+Resultados de la model card (decodificacion greedy, maximo 256 tokens nuevos, mismos prompts para las tres variantes; base y ajustado en HF fp16 sobre T4, Q4_K_M en llama.cpp sobre CPU):
 
 | Metrica | Base Qwen2.5-0.5B-Instruct | + LoRA (HF) | + LoRA, GGUF Q4_K_M |
 |---|---|---|---|
@@ -63,50 +64,48 @@ Evaluacion con decodificacion greedy, maximo 256 tokens nuevos y prompts identic
 | Doctor: composite | 0,145 | 0,632 | 0,572 |
 | local-ai-eval test: composite (30) | 0,379 | 0,435 | 0,477 |
 | local-ai-eval test: ROUGE-L / strict | 0,270 / 0,500 | 0,505 / 1,000 | 0,457 / 1,000 |
-| SGIHACK val: ROUGE-L (30) | 0,371 | 0,52 | no disponible |
+| SGIHACK val: ROUGE-L (30) | 0,371 | 0,524 | 0,481 |
+| SGIHACK val: strict format | 0,333 | 0,667 | 0,833 |
 
-El compuesto se calcula como 0,5 x veredicto + 0,2 x recall de evidencia + 0,2 x fix + 0,1 x formato. La cuantizacion Q4_K_M pierde unos 6,7 puntos de precision de veredicto y 0,06 de compuesto respecto al checkpoint HF, pero mantiene el cumplimiento de formato en 1,000. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La cuantizacion Q4_K_M pierde 6,7 puntos de verdict accuracy y 0,060 de composite respecto al adaptador HF, pero mantiene el cumplimiento de formato en el 100%. La model card menciona ademas un archivo `llama-bench.txt` con mediciones de rendimiento de llama.cpp, aunque no se incluyen sus cifras en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el artefacto Q4_K_M ocupa aproximadamente 0,4 GB y esta pensado para ejecucion en CPU, sin GPU.
-- GPU recomendadas: no se requiere GPU para el GGUF. El entrenamiento se realizo en una Colab T4 gratuita. El checkpoint HF fusionado en bf16 puede ejecutarse en GPU consumer con memoria suficiente para un modelo de 0,5B.
-- Cabe en cualquier GPU consumer, e incluso en CPU de portatil y en el navegador mediante WebAssembly.
-- Opciones de despliegue: llama.cpp (`llama-cli` con `-m`, `-sys`, `-f`, `-n 256`, `--temp 0`, `-st`), wllama para navegador con `serve.py` configurando COOP/COEP para multihilo, y carga directa del GGUF desde cualquier host estatico. El adaptador PEFT se puede cargar con la libreria `peft` sobre la base Qwen2.5-0.5B-Instruct.
-- Latencia y throughput: no disponible en la informacion proporcionada. El repositorio incluye un archivo `llama-bench.txt` con mediciones, pero sus valores no se detallan en la model card.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB con el GGUF Q4_K_M; el checkpoint HF fusionado en bf16 ocupa alrededor de 1 GB.
+- GPU recomendadas: no requiere GPU; el entrenamiento se realizo en una T4 gratuita de Colab. Para inferencia basta CPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y en portatiles sin GPU dedicada; tambien se plantea su ejecucion en una pestana de navegador.
+- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server` con API compatible con OpenAI en 127.0.0.1), y el adaptador PEFT via transformers en HF. No se documentan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card referencia `llama-bench.txt` pero no incluye sus resultados.
+- Configuracion recomendada: decodificacion greedy (temperature 0) y el system prompt de `prompts/system.txt`, el mismo usado en entrenamiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas directas con otros modelos especializados en diagnostico de entrenamiento en la informacion proporcionada. La comparacion mas relevante es contra su propio modelo base:
+No se dispone de comparaciones con otros modelos de diagnostico de entrenamiento en la informacion proporcionada. La referencia natural es el modelo base sin ajustar, cuyos resultados aparecen en la tabla de benchmarks:
 
-| Modelo | Parametros | Contexto | Doctor composite | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Verdict accuracy (doctor) | Composite (doctor) | Licencia |
 |---|---|---|---|---|---|
-| Run Doctor Lite (LoRA + GGUF Q4_K_M) | 494 M (8,8 M entrenables) | no disponible | 0,572 | Apache-2.0 | Hugging Face, GGUF local |
-| Qwen2.5-0.5B-Instruct (base) | 494 M | no disponible | 0,145 | Apache-2.0 | Hugging Face |
-| Modelos generalistas alojados (p. ej. chatbots de API) | no disponible | no disponible | no evaluado | propietaria | API, requiere enviar logs |
+| Run Doctor Lite (LoRA HF) | 494 M (8,8 M entrenables) | no disponible | 56,7% | 0,632 | Apache-2.0 |
+| Run Doctor Lite (GGUF Q4_K_M) | 494 M | no disponible | 50,0% | 0,572 | Apache-2.0 |
+| Qwen2.5-0.5B-Instruct (base) | 494 M | no disponible | 6,7% | 0,145 | Apache-2.0 |
 
-La ventaja diferencial frente a un chatbot alojado no es la precision bruta, sino la ejecucion offline con cero filtracion de datos y el formato de salida estricto. No se conocen alternativas open source equivalentes en la informacion disponible.
+No se conocen alternativas publicas especializadas en la misma tarea con las que comparar parametros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ambito muy restringido: solo responde bien a diagnosticos de logs de entrenamiento en el formato entrenado; no es un asistente general ni un modelo de codigo.
-- Precision limitada: 56,7% de acierto de veredicto en el checkpoint HF y 50,0% en Q4_K_M sobre el test de 60 filas; es una primera opinion, no un diagnostico definitivo.
-- Solo ingles: la model card declara unicamente el idioma `en`; no hay soporte verificado de castellano.
-- Riesgo de alucinacion numerica: aunque la metrica evidence grounded alcanza 0,806 en HF, un 19,4% de los numeros citados no aparecen en el prompt; conviene verificar la evidencia contra el log original.
-- La cuantizacion Q4_K_M degrada el rendimiento respecto al checkpoint HF (compuesto 0,572 frente a 0,632).
-- Datos de entrenamiento con licencias mixtas: el subconjunto de Dolly-15k es CC BY-SA 3.0, lo que puede imponer obligaciones de atribucion y compartir-igual si se redistribuyen derivados; el modelo se declara Apache-2.0, pero la procedencia de los datos merece revision legal antes de uso comercial.
-- Longitud de contexto efectiva no documentada; los ejemplos de entrenamiento se limitaron a 1.536 tokens, por lo que logs mas largos pueden degradar la calidad.
-- Modelo con cero descargas y cero likes en el momento de la consulta: sin validacion independiente por parte de la comunidad.
-- Fecha de creacion registrada como 2026-12-07, coherente con el hackathon, pero sin historial de mantenimiento posterior.
+- El modelo solo esta entrenado y evaluado en ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Es un modelo de 0,5B parametros: su capacidad de razonamiento general es limitada y su utilidad esta acotada a la tarea de diagnostico para la que fue ajustado.
+- Riesgo de alucinacion de numeros: aunque la tasa de evidencia fundamentada es alta (80,6% en HF, 77,4% en Q4_K_M), entre el 19% y el 23% de las cifras citadas no aparecen en el prompt. No debe usarse como unica fuente de decision en produccion.
+- La precision del veredicto es del 56,7% en HF y del 50,0% en Q4_K_M sobre el conjunto de test de 60 filas; es un diagnostico de primera pasada, no un oraculo.
+- Los ejemplos de mas de 1.536 tokens se descartaron durante el entrenamiento, por lo que la fiabilidad con logs muy largos no esta validada.
+- El conjunto de datos sinteticos procede de reglas deterministas adaptadas del panel Run Doctor de Halo; la cobertura de patrones queda limitada a esas reglas y a los 11 veredictos definidos.
+- La licencia Apache-2.0 permite uso comercial, pero debe considerarse que el subconjunto de dolly-15k usado en el entrenamiento es CC BY-SA 3.0, con posibles obligaciones de atribucion derivadas.
+- Requiere decodificacion greedy y el system prompt de entrenamiento para un funcionamiento correcto; otros ajustes de muestreo pueden degradar el formato de salida.
+- El modelo se creo en el contexto de un hackathon (diciembre de 2026) y no se documenta un proceso de mantenimiento o versionado posterior.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SGIHACK/run-doctor-lite
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset Dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Dataset dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
 - Dataset de evaluacion: https://huggingface.co/datasets/SGIHACK/sgihack-local-ai-eval
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- wllama (llama.cpp en WebAssembly): https://github.com/ngxson/wllama
-- PEFT: https://github.com/huggingface/peft
-
-No se han encontrado en la informacion proporcionada enlaces a papers, blogs o demos adicionales fuera de los archivos incluidos en el repositorio (`train_colab.ipynb`, `demo/demo.html`, `prompts/system.txt`, `DATA_CARD.md`, `llama-bench.txt`).

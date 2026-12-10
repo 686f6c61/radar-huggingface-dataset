@@ -2,100 +2,107 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje completo, sino las tablas n-gram del modelo Qwen4-35B-A3B empaquetadas como artefactos del motor de inferencia NInfer en su version v3. Las tablas corresponden al embedding por capa (PLE, per-layer embedding) del modelo base y se han copiado byte a byte desde las cuantizaciones publicadas por Unsloth en `unsloth/Qwen4-35B-A3B-GGUF`. El autor, WaveCut, las distribuye para que cualquier conversion NInfer de Qwen4-35B-A3B que se publique sin su tabla pueda leer las filas desde estos ficheros.
+Qwen4-35B-A3B-ngram-table-NInfer-v3 es un artefacto auxiliar publicado por WaveCut para el motor de inferencia NInfer, no un modelo de lenguaje completo. Contiene las tablas n-gram de la capa de embedding por capa (PLE) del modelo Qwen4-35B-A3B empaquetadas en formato propietario `.ninfer` v3, en tres variantes de precision: BF16, Q8_0 e IQ4_NL. Cualquier conversion NInfer de Qwen4-35B-A3B que se publique sin su tabla correspondiente lee sus filas desde uno de estos ficheros.
 
-La tabla contiene 160.003.584 filas de 128 valores cada una, lo que equivale a 20,5 mil millones de parametros, organizadas en 16 cabeceras hash sobre los n-gramas de 2 y 3 tokens del contexto. Cada token lee las 16 filas que direccionan sus n-gramas. Se ofrecen dos formatos de fila: IQ4_NL (10,73 GiB) y Q8_0 (20,27 GiB), con sumas SHA-256 documentadas para verificar la integridad.
+El modelo base es Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales y 3.000 millones activos por token, del que este repositorio solo distribuye los tensores `per_layer_token_embd` copiados byte a byte desde los GGUF de ISTA-DASLab y Unsloth. La tabla alberga 160.003.584 filas de 128 valores (20.500 millones de parametros) organizadas en 16 cabeceras hash sobre los n-gramas de 2 y 3 tokens del contexto; cada token lee las 16 filas que direccionan sus n-gramas.
 
-La relevancia de este artefacto es operativa: las builds estandar de NInfer no pueden leer estas tablas, ya que la familia de modelos y los formatos `gguf_*` solo existen en la rama `master` de NInfer-all. Por tanto, es un componente necesario para ejecutar Qwen4-35B-A3B bajo ese motor concreto, no un modelo autonomo que pueda usarse con llama.cpp, vLLM u otros runners.
+Su relevancia es practica: permite ejecutar conversiones NInfer de Qwen4-35B-A3B en el motor NInfer-all, que lee las filas desde disco (`--ngram-residency disk`, valor por defecto) sin cargar la tabla en VRAM. El repositorio ocupa 74,2 GB y acumula 77.015 descargas, lo que refleja su uso como dependencia obligatoria de esas conversiones. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla n-gram del embedding por capa (PLE) de Qwen4-35B-A3B; 16 cabeceras hash sobre n-gramas de 2 y 3 tokens |
-| Parametros totales | 20,5 B en la tabla (160.003.584 filas x 128 valores); el modelo base Qwen4-35B-A3B es MoE de 35 B totales y 3 B activos (segun su denominacion) |
-| Parametros activos | No disponible para la tabla; el modelo base se denomina A3B (3 B activos) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de ejecucion usa `--max-context 32768` |
-| Tipos de cuantizacion | Dos formatos de fila: IQ4_NL (72 bytes por fila) y Q8_0 (136 bytes por fila) |
+| Arquitectura | Tabla n-gram de la capa PLE de Qwen4-35B-A3B (16 cabeceras hash sobre n-gramas de 2 y 3 tokens); el modelo base es un transformer MoE |
+| Parametros totales | 20.500 millones en la tabla (160.003.584 filas x 128 valores); el modelo base Qwen4-35B-A3B declara 35.000 millones, no verificado en la informacion disponible |
+| Parametros activos | No disponible en la informacion proporcionada (el nombre del modelo base sugiere 3.000 millones activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (256 bytes/fila), Q8_0 (136 bytes/fila), IQ4_NL (72 bytes/fila) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (artefactos NInfer v3); no es safetensors ni GGUF, aunque las filas proceden de GGUF de Unsloth |
+| Formato de pesos | `.ninfer` v3 (formato propietario de NInfer-all); no es safetensors ni GGUF estandar |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo entrenado de forma independiente, sino una extraccion de las filas de `per_layer_token_embd` de las publicaciones GGUF de Unsloth para Qwen4-35B-A3B. La tabla se estructura en 16 cabeceras hash que cubren los n-gramas de 2 y 3 tokens del contexto; cada cabecera mantiene sus filas en su propio offset y cada token consulta las 16 filas que le corresponden segun sus n-gramas. El total es de 160.003.584 filas de 128 valores (20,5 B de parametros).
+El artefacto no entrena nada: es una copia byte a byte de los tensores `per_layer_token_embd` de los GGUF de referencia. La tabla BF16 (38,15 GiB, SHA-256 `e777baa9…`) reproduce integramente el fichero `ngram/Qwen4-35B-A3B-ngram-BF16.gguf` de ISTA-DASLab, que a su vez coincide con el checkpoint de Qwen (se compararon los 40.960.917.504 bytes). La tabla IQ4_NL (10,73 GiB, SHA-256 `cd720cc0…`) proviene del segundo shard de las conversiones UD-IQ1_S a UD-Q4_K_XL de Unsloth, y la Q8_0 (20,27 GiB, SHA-256 `3d2a20b5…`) del segundo shard de UD-Q6_K, UD-Q6_K_XL, UD-Q8_K_XL y Q8_0 del mismo autor.
 
-Los dos ficheros publicados reproducen byte a byte el segundo shard de las cuantizaciones de Unsloth: el de IQ4_NL proviene de UD-IQ1_S a UD-Q4_K_XL y el de Q8_0 de Q8_0, UD-Q6_K, UD-Q6_K_XL y UD-Q8_K_XL. Las tablas de Flash-Next y Edge0 no son compatibles porque tienen 160 valores por fila en lugar de 128. La conversion se realiza con `tools.convert` usando la receta `qwen3_8_flash_next_gguf` y el componente `ngram`, con `--rows-per-chunk 65536` y ejecucion en CPU. No se documenta entrenamiento adicional, RLHF ni DPO para este artefacto.
+La geometria es fija: 160.003.584 filas de 128 valores, con 16 cabeceras hash que direccionan los n-gramas de 2 y 3 tokens del contexto, cada cabecera con sus filas en un desplazamiento propio. En ejecucion, cada token lee las 16 filas correspondientes. El motor identifica la tabla requerida mediante constantes hash, formato de fila y SHA-256 de las filas, y avisa si la tabla cargada no es la que el modelo declara. Ninguna conversion publicada declara la tabla BF16, por lo que con ella aparece ese aviso.
 
 ## Capacidades
 
-- Proporciona las filas n-gram necesarias para que las conversiones NInfer de Qwen4-35B-A3B funcionen sin depender de los GGUF originales de Unsloth.
-- Soporta dos formatos de fila intercambiables (IQ4_NL y Q8_0) con verificacion por SHA-256 de las filas.
-- Permite a NInfer-all leer cualquier tabla que coincida en constantes hash y geometria, avisando cuando no es la que el modelo declara.
-- No aporta capacidades generativas por si misma: hereda las del modelo base Qwen4-35B-A3B (generacion de texto, razonamiento, codigo, tool calling, agentes, multilingue), que no se detallan en la informacion disponible.
-- No incluye vision, audio ni modo thinking documentados en este repositorio.
+- Almacenamiento y suministro de las filas PLE que necesitan las conversiones NInfer de Qwen4-35B-A3B para funcionar.
+- Lectura selectiva de 16 filas por token desde disco, sin cargar la tabla en memoria de GPU.
+- Compatibilidad con cualquier tabla de la misma geometria y constantes hash, en cualquiera de los tres formatos de fila.
+- Verificacion de integridad mediante SHA-256 de las filas y ficheros `SHA256SUMS`.
+- No aporta por si mismo generacion de texto, razonamiento, codigo, vision ni tool calling: esas capacidades dependen del modelo base Qwen4-35B-A3B, no verificadas en la informacion disponible.
+- Requiere builds de NInfer-all (rama `master`), no los builds estandar de NInfer.
 
 ## Casos de uso
 
-- Ejecucion de Qwen4-35B-A3B con NInfer-all: descargar la tabla junto con una conversion NInfer del modelo y pasarla con `--ngram-table` para que el motor resuelva las filas PLE.
-- Despliegue en servidor con `ninfer-serve`: el ejemplo de la model card arranca el modelo UD-Q4_K_M con residencia de expertos en host y contexto maximo de 32768, usando la tabla IQ4_NL.
-- Verificacion de integridad en produccion: comparar el SHA-256 de las filas con `SHA256SUMS` antes de desplegar para garantizar que la tabla no se ha corrompido.
-- Reproducibilidad de conversiones: regenerar las tablas con los comandos documentados a partir de la revision `85a51187` de `unsloth/Qwen4-35B-A3B-GGUF` y contrastar el resultado con los ficheros publicados.
-- Evaluacion de calidad con perplexity: usar la tabla IQ4_NL o Q8_0 segun el modelo y medir sobre el sample WikiText del repositorio para comparar configuraciones.
-- Ahorro de almacenamiento: elegir la tabla IQ4_NL (10,73 GiB) frente a la Q8_0 (20,27 GiB) cuando el espacio en disco o el ancho de banda de carga sean limitantes, aceptando la ligera diferencia de perplexity.
+- Despliegue de Qwen4-35B-A3B con NInfer-all: cualquier conversion NInfer del modelo que se publique sin tabla lee sus filas de este repositorio; sin el, el motor no arranca correctamente.
+- Ejecucion en GPU con VRAM ajustada: al residir la tabla en disco y no en VRAM, permite servir el modelo en tarjetas donde la tabla completa no cabria, a costa de espacio en disco y presion sobre la cache de paginas.
+- Servicio de inferencia en un solo RTX 3090: la medicion publicada con GSQ-RCO IQ3_S, KV en BF16 y todos los expertos en GPU alcanza 169-171 tok/s en decodificacion sin drafts.
+- Validacion de integridad en pipelines de despliegue: comprobar los SHA-256 de las filas y de `SHA256SUMS` antes de publicar una conversion evita servir tablas corruptas o de geometria incorrecta.
+- Reproduccion de resultados: la tabla BF16 permite replicar exactamente la perplejidad de referencia (5,044166 sobre el corpus `perplexity-1m` de 1.044.551 tokens) en experimentos de evaluacion.
+- Archivado y auditoria de conversiones: conservar la tabla junto a su informe de conversion permite auditar que filas exactas consumio una conversion historica.
+- Ahorro de disco en entornos con restricciones: la variante IQ4_NL (10,73 GiB) reduce el espacio frente a los 38,15 GiB de BF16, aunque el autor la desaconseja.
 
 ## Benchmarks y rendimiento
 
-La model card incluye perplexity sobre los primeros 40 KB del sample WikiText del repositorio, con KV en BF16 y una RTX A6000:
+Mediciones publicadas para GSQ-RCO IQ3_S en una RTX 3090 (335 W), release 2026-12-07.2, KV en BF16, todos los expertos en GPU y tabla leida desde fichero:
 
-| Modelo | Tabla IQ4_NL | Tabla Q8_0 |
-|---|---:|---:|
-| UD-Q4_K_M | 6,586407 | 6,582979 |
-| Q8_0 | 6,560306 | 6,565311 |
+| Metrica | BF16 | Q8_0 | IQ4_NL |
+|---|---:|---:|---:|
+| Perplejidad (`perplexity-1m`, 1.044.551 tokens) | 5,044166 | 5,044284 | 5,044783 |
+| Diferencia respecto a BF16 (IC 95%, 496 ventanas) | — | +0,002% ± 0,042% | +0,012% ± 0,049% |
+| Decodificacion sin drafts (tok/s), dos ejecuciones | 169,0 / 171,0 | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks del modelo base en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 10,73 GiB para la tabla IQ4_NL y 20,27 GiB para la Q8_0, adicionales al modelo NInfer correspondiente.
-- VRAM: no disponible de forma directa; la perplexity se midio en una RTX A6000 (48 GB) con KV en BF16.
-- GPU recomendadas: RTX A6000 segun la medicion publicada; no se documentan otras.
-- Cabe en GPU de consumo: no disponible.
-- Despliegue: exclusivamente mediante NInfer-all (rama `master`, commit `e626020593` o posterior); las builds estandar de NInfer no leen estos ficheros. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM: la tabla no ocupa VRAM en el modo por defecto (`--ngram-residency disk`); el consumo lo determina el modelo base y la KV cache, no este repositorio.
+- Disco: 38,15 GiB para BF16, 20,27 GiB para Q8_0 y 10,73 GiB para IQ4_NL, mas el tamano de la conversion del modelo que la acompania (repositorio completo: 74,2 GB).
+- GPU recomendadas: la unica medicion publicada usa una RTX 3090; no hay datos para A100, H100 ni otras tarjetas en la informacion disponible.
+- Cabe en GPU de consumo: si, en el sentido de que la tabla no consume VRAM; la viabilidad depende del modelo base, no verificado.
+- Despliegue: exclusivamente NInfer-all (rama `master`, commit `e626020593` o posterior); los builds estandar de NInfer no leen estos ficheros. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: 169-171 tok/s en decodificacion sin drafts con GSQ-RCO IQ3_S en RTX 3090; no hay datos de throughput con otras configuraciones.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Contenido | Filas | Formato | Licencia | Uso |
-|---|---|---|---|---|---|
-| WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-v3 | Tabla n-gram PLE de Qwen4-35B-A3B | 160.003.584 x 128 | IQ4_NL y Q8_0 (.ninfer) | Apache 2.0 | NInfer-all |
-| unsloth/Qwen4-35B-A3B-GGUF | Modelo completo cuantizado (origen de las filas) | No disponible | GGUF | Apache 2.0 | llama.cpp y derivados |
-| WaveCut/Qwen4-35B-A3B-UD-Q4_K_M-NInfer-v3 | Conversion NInfer del modelo que referencia esta tabla | No disponible | .ninfer | Apache 2.0 | NInfer-all |
+| Artefacto | Formato de fila | Tamano | Perplejidad | Licencia |
+|---|---|---:|---:|---|
+| Tabla BF16 (este repo) | BF16, 256 B/fila | 38,15 GiB | 5,044166 | Apache 2.0 |
+| Tabla Q8_0 (este repo) | Q8_0, 136 B/fila | 20,27 GiB | 5,044284 | Apache 2.0 |
+| Tabla IQ4_NL (este repo) | IQ4_NL, 72 B/fila | 10,73 GiB | 5,044783 | Apache 2.0 |
 
-No se dispone de artefactos equivalentes de otros autores para comparar directamente.
+No hay otros repositorios de tablas n-gram para Qwen4-35B-A3B identificados en la informacion disponible; las alternativas comparables son las tres variantes de este mismo repositorio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin una conversion NInfer de Qwen4-35B-A3B no sirve para generar texto.
-- Solo funciona con NInfer-all; las builds estandar de NInfer no reconocen la familia de modelos ni los formatos `gguf_*`.
-- Las tablas de Flash-Next y Edge0 tienen 160 valores por fila y no encajan con estos modelos; usar una tabla incompatible provoca aviso del motor y resultados incorrectos.
-- La tabla IQ4_NL introduce una perdida de calidad minima pero medible frente a Q8_0 (perplexity 6,586 frente a 6,583 en UD-Q4_K_M).
-- Dependencia de la revision `85a51187` de `unsloth/Qwen4-35B-A3B-GGUF` para reproducir la conversion; cambios en esa revision pueden invalidar los SHA-256.
-- El proyecto NInfer-all se financia con recursos propios del autor, que solicita patrocinio; existe riesgo de continuidad del mantenimiento.
-- Licencia Apache 2.0 permite uso comercial, pero la atribucion a Unsloth y al equipo Qwen de Alibaba Cloud debe conservarse segun `NOTICE`.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones idiomaticas del modelo base en esta informacion.
+- No es un modelo utilizable de forma autonoma: sin una conversion NInfer de Qwen4-35B-A3B y el motor NInfer-all, el repositorio no produce inferencia.
+- Solo funciona con NInfer-all; los builds estandar de NInfer no reconocen la familia de modelo ni los formatos `gguf_*`.
+- La tabla IQ4_NL no debe usarse nunca con los modelos GSQ-RCO: sus autores la cuantizaron contra la tabla BF16 y advierten de degradacion de salida, ademas de desaconsejar tablas de 4 bits en cualquier caso.
+- La tabla Q8_0 puede degradar la salida segun los autores de los modelos GSQ-RCO; solo se recomienda cuando el espacio en disco es realmente escaso.
+- La tabla BF16 es la unica recomendada, pero ninguna conversion publicada la declara, por lo que el motor emite un aviso al usarla.
+- El rendimiento depende de la cache de paginas del sistema: con la tabla en disco, la primera lectura tras desalojar las paginas penaliza la latencia (las mediciones de tok/s se tomaron con las paginas desalojadas previamente).
+- La informacion sobre sesgos, alucinacion, idiomas y contexto del modelo base no esta disponible en la documentacion de este repositorio y debe consultarse en la model card de Qwen4-35B-A3B.
+- El repositorio incluye una solicitud de patrocinio del autor; no afecta a la licencia Apache 2.0, que permite uso comercial con atribucion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-v3
-- Modelo base (GGUF): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor NInfer: https://github.com/Neroued/ninfer
-- NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Commit de referencia: https://github.com/iamwavecut/ninfer-all/commit/e626020593
+- NInfer-all (rama `master`): https://github.com/iamwavecut/ninfer-all
+- Commit de referencia `e626020593`: https://github.com/iamwavecut/ninfer-all/commit/e626020593
 - Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases
+- Modelo base GGUF (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo base GSQ-RCO (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Discusion sobre cuantizacion de la tabla (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/discussions/14
 - Conversion UD-IQ1_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ1_S-NInfer-v3
+- Conversion GSQ-RCO IQ2_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-NInfer-v3
+- Conversion GSQ-RCO IQ3_S: https://huggingface.co/WaveCut/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-NInfer-v3
 - Conversion UD-IQ4_XS: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-v3
+- Conversion NVFP4 Abliterated: https://huggingface.co/WaveCut/Qwen4-35B-A3B-NVFP4-Abliterated-NInfer-v3
 - Conversion UD-Q4_K_M: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-Q4_K_M-NInfer-v3
 - Conversion Q8_0: https://huggingface.co/WaveCut/Qwen4-35B-A3B-Q8_0-NInfer-v3
 - Contacto del autor: https://selit.ski/#contact

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cyttic/trocr-fonts2 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-fonts2",
-      "snippet": "trocr-fonts2 This model is a fine-tuned version of cyttic/exp2-frozen-benyehuda-cont on an unknown dataset. It achieves the following results on the evaluation set:"
-    },
-    {
-      "title": "cyttic (Renir VII) - Hugging Face",
-      "url": "https://huggingface.co/cyttic",
-      "snippet": "AI & ML interests ... Recent Activity updated a model 3 days ago ... published a model 3 days ago"
-    },
-    {
-      "title": "Best AI Font Finder & Font Identifier by Image Online | Media.io",
-      "url": "https://www.media.io/ai/image-to-image/ai-font-finder",
-      "snippet": "Upload a photo, logo, screenshot, or document to Media.io&#x27;s AI Font Finder. Identify fonts by image online, recognize typography instantly, and discover matching fonts in seconds."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    },
-    {
-      "title": "GitHub - mars3219/trocr · GitHub",
-      "url": "https://github.com/mars3219/trocr",
-      "snippet": "TrOCR is an end-to-end text recognition approach with pre-trained image Transformer and text Transformer models, which leverages the Transformer architecture for both image understanding and wordpiece-level text generation. TrOCR: Transformer-based Optical Character Recognition with Pre-trained Models, Minghao Li, Tengchao Lv, Lei Cui, Yijuan Lu, Dinei Florencio, Cha Zhang, Zhoujun Li, Furu ..."
-    }
-  ]
+  "sources": []
 }

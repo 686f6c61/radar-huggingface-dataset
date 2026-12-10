@@ -2,106 +2,92 @@
 
 ## Resumen
 
-`open-athena/tinker-qwen3.5-9b-native-sft-step-2888` no es un modelo completo, sino un adaptador LoRA en formato PEFT publicado por el usuario open-athena y pensado para cargarse sobre `Qwen/Qwen3.5-9B-Base`. Se trata del ultimo checkpoint durable de un run de ajuste supervisado (SFT) con Axolotl sobre el dataset OpenThoughts3-1.2M, detenido en el paso 2.888 de los 3.000 planificados despues de que una evaluacion OPD independiente de un solo paso alcanzase el objetivo de AIME. El autor advierte explicitamente de que ese gate OPD no partio de estos pesos, sino del checkpoint del paso 400, por lo que el adaptador debe evaluarse por si mismo.
+Este repositorio contiene un adaptador LoRA de ajuste supervisado (SFT) publicado por open-athena sobre el modelo base Qwen/Qwen3.5-9B-Base, un transformer denso de aproximadamente 9.000 millones de parametros. No es un modelo completo, sino un adaptador PEFT que debe cargarse sobre la revision concreta del modelo base indicada por el autor. El entrenamiento se realizo con Axolotl sobre el dataset OpenThoughts3-1.2M, con un subconjunto de 384.000 ejemplos seleccionados por muestreo determinista.
 
-La relevancia de la ficha es doble. Por un lado, documenta una practica cada vez mas comun en la comunidad abierta: publicar adaptadores intermedios de bajo rango (aqui r=128, alpha=1) en lugar de pesos fusionados, con trazabilidad mediante hashes SHA-256 y conversiones reproducibles. Por otro, ilustra un problema de higiene experimental: el adaptador se convirtio a un formato compatible con Qwen3.5 estandar mediante el conversor `fuse_split_qkv_adapter` fijado en el commit `d5ae94ae7446d3f3fc4ebc8d97fd9d00319f9811`, que fusiona los factores LoRA de Q/K/V sin reentrenar, pero no existe ninguna evaluacion AIME del paso 2.888.
+El checkpoint publicado corresponde al paso 2888 de una ejecucion planificada de 3000 pasos, detenida anticipadamente tras alcanzar el objetivo de puntuacion AIME en una puerta de evaluacion separada (OPD) que partio del checkpoint del paso 400, no de este. El adaptador se ha convertido a formato PEFT compatible con Qwen3.5 estandar mediante un conversor que fusiona de forma exacta los factores LoRA de Q/K/V divididos, sin reentrenamiento.
 
-El tamano del repositorio es de 7,3 GB y contiene el adaptador en safetensors junto con su configuracion. No tiene descargas ni likes en el momento de la consulta, y la model card no declara idiomas soportados ni pipeline. Es, en la practica, un artefacto de investigacion reproducible mas que un modelo listo para produccion.
+Su relevancia es acotada: se trata de un artefacto de investigacion reproducible (bundle `tinker-repro`) con muy poca traccion (12 descargas, 0 likes) y sin evaluacion publicada sobre estos pesos concretos. Resulta util para quien quiera reproducir o continuar el pipeline de SFT, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base `Qwen/Qwen3.5-9B-Base`; arquitectura interna del base no disponible en la informacion proporcionada |
-| Parametros totales | 9B en el modelo base; numero de parametros del adaptador no disponible (rango LoRA 128, alpha 1) |
-| Parametros activos | No aplica (no es un modelo MoE); no disponible |
-| Longitud de contexto | 16.384 tokens durante el entrenamiento; contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | No disponible; el adaptador se publica en precision completa (safetensors). La cuantizacion aplicaria al modelo base y no esta documentada |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`), formato PEFT |
-| Version del modelo base | `Qwen/Qwen3.5-9B-Base`, revision `68c46c4b3498877f3ef123c856ecfde50c39f404` |
-| Tamano del repositorio | 7,3 GB |
-| Libreria | peft |
-| Dataset de entrenamiento | `open-thoughts/OpenThoughts3-1.2M`, revision `61bcf9d4eb38b30295efc2021227a63cc5bb34c8` |
-| Fecha de creacion | 2026-09-18 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Transformer denso (modelo base Qwen3.5-9B-Base) con adaptador LoRA |
+| Parametros totales | ~9.000 millones (modelo base); el adaptador LoRA es un subconjunto adicional |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (longitud de secuencia usada en entrenamiento); contexto nativo del base no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT LoRA: `adapter_model.safetensors`, `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 128 y alpha 1 entrenado con Axolotl sobre el modelo base Qwen3.5-9B. La configuracion de entrenamiento documentada incluye batch global 128, longitud de secuencia de 16.384 tokens, learning rate 1e-3 con schedule lineal y ocho GPU H100. El SFT se realizo sobre OpenThoughts3-1.2M, del que se seleccionaron 384.000 ejemplos mediante un shuffle determinista en streaming (semilla 0, buffer 384.000). No se menciona en la model card el uso de RLHF, DPO u otra fase de alineamiento posterior; el pipeline descrito es exclusivamente SFT supervisado.
+El modelo base es un transformer denso de la familia Qwen3.5, de aproximadamente 9.000 millones de parametros. Sobre el se aplica un adaptador LoRA de rango 128 y alpha 1, entrenado con Axolotl (fork fijado en el commit `d5ae94ae7446d3f3fc4ebc8d97fd9d00319f9811`) en 8 GPU H100. La configuracion incluye batch global de 128, longitud de secuencia de 16.384 tokens, learning rate 1e-3 con schedule lineal y 3000 pasos planificados, de los cuales se completaron 2888.
 
-La innovacion tecnica relevante no esta en el entrenamiento sino en la conversion: los factores LoRA originales se publicaron en un formato con Q/K/V separados y se convirtieron a formato PEFT compatible con Qwen3.5 estandar mediante el conversor `fuse_split_qkv_adapter` fijado en el commit de Axolotl `d5ae94ae7446d3f3fc4ebc8d97fd9d00319f9811`. El autor indica que el conversor fusiona los factores de forma exacta y que no reentrena el modelo. Se publican los hashes SHA-256 de los ficheros fusionados (`adapter_model.safetensors` = `5e3df847c0ba49f3b7935e8bd703fde0f54c36bfe98f32544a91254fc9a5d527`) y de los originales sin fusionar, lo que permite verificar la conversion. No se documentan innovaciones tipo decodificacion especulativa, atencion lineal ni arquitecturas hibridas asociadas al adaptador.
+Los datos de entrenamiento proceden de OpenThoughts3-1.2M (revision `61bcf9d4eb38b30295efc2021227a63cc5bb34c8`), del que se seleccionaron 384.000 ejemplos mediante shuffle determinista en streaming (seed 0, buffer 384.000). No se menciona RLHF ni DPO; es SFT puro. La innovacion tecnica destacable es el conversor `fuse_split_qkv_adapter`, que fusiona exactamente los factores LoRA de Q/K/V divididos para producir un adaptador compatible con el formato PEFT estandar de Qwen3.5, sin modificar los pesos aprendidos. El autor publica hashes SHA-256 de los ficheros fusionados y del adaptador original de Axolotl para verificacion.
 
 ## Capacidades
 
-- Ajuste supervisado orientado a razonamiento y cadenas de pensamiento, dado que el dataset de entrenamiento (OpenThoughts3-1.2M) es un corpus de trazas de razonamiento. La model card no enumera capacidades explicitas, por lo que el detalle funcional depende del modelo base.
-- Generacion de texto y respuesta a instrucciones heredada del modelo base Qwen3.5-9B-Base.
-- Razonamiento matematico: es el unico eje evaluado por el autor, mediante AIME 2024 en el checkpoint previo del paso 2.800.
-- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada; dependera del modelo base.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; la model card no declara idiomas.
-- Modo thinking explicito, vision o audio: no disponibles; no se mencionan en la documentacion.
-- Integrable en pipelines PEFT/Axolotl mediante `merge_and_unload` para fusionar el adaptador con el base y exportar a safetensors o GGUF.
+- Generacion de texto y razonamiento de tipo cadena de pensamiento, heredado del dataset OpenThoughts3 y del modelo base.
+- Razonamiento matematico: el pipeline de entrenamiento se valido con una prueba AIME 2024 de una muestra sobre el paso 2800 (18/30), lo que indica capacidad matematica entrenada, aunque no medida en este checkpoint.
+- Generacion de codigo: presumible por la composicion de OpenThoughts3 y el base Qwen3.5, sin evaluacion publicada en esta ficha.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, modo thinking explicito): no disponibles; el autor solo menciona etiquetas think de forma indirecta a traves del formato de datos.
 
 ## Casos de uso
 
-- Reproducibilidad de experimentos de SFT: el adaptador, junto con el manifiesto `tinker-repro` y los hashes SHA-256, permite reproducir y verificar un run de Axolotl sobre OpenThoughts3 con semilla y revisiones fijadas. Es util para equipos que auditan pipelines de ajuste.
-- Investigacion sobre checkpoints intermedios: comparar el paso 2.888 con el paso 400 y con el paso 2.800 ayuda a estudiar como evoluciona la capacidad de razonamiento a lo largo del entrenamiento y si el checkpoint final aporta mejoras reales.
-- Punto de partida para fases posteriores de alineamiento: al ser un adaptador PEFT sobre un base conocido, se puede continuar con DPO, RLHF u OPD sin reentrenar desde cero, siempre teniendo en cuenta que el autor indica que el gate OPD partio del paso 400 y no de estos pesos.
-- Prototipado de modelos de razonamiento en laboratorio: cargando el adaptador sobre Qwen3.5-9B-Base en una GPU con suficiente VRAM se puede evaluar cualitativamente la calidad de las trazas generadas antes de invertir en un run completo.
-- Generacion de datos sinteticos de razonamiento: un modelo afinado sobre OpenThoughts3 puede emplearse para producir cadenas de pensamiento candidatas que luego se filtren y reutilicen en un ciclo de destilacion o automejora.
-- Estudio de conversion de formatos LoRA: el caso ilustra como fusionar factores Q/K/V separados a un adaptador PEFT estandar, un escenario util para equipos que migran entre frameworks de entrenamiento.
-- Uso docente: sirve como ejemplo realista de publicacion de checkpoints con trazabilidad criptografica y advertencias explicitas sobre que metricas no deben atribuirse a que pesos.
+- Reproduccion de experimentos de SFT: cargar el adaptador sobre la revision exacta del base (`68c46c4b3498877f3ef123c856ecfde50c39f404`) para replicar el pipeline Axolotl + OpenThoughts3 y comparar con el bundle `tinker-repro`.
+- Punto de partida para fine-tuning posterior: el adaptador puede servir como inicializacion para experimentos de ajuste adicionales, dado que el autor documenta el linaje de checkpoints (paso 400, 2800, 2888).
+- Investigacion sobre fusion de factores LoRA: el conversor `fuse_split_qkv_adapter` y los hashes publicados permiten estudiar la equivalencia entre adaptadores Axolotl crudos y PEFT fusionados.
+- Generacion de razonamiento matematico en entornos de evaluacion: util para probar tecnicas de decodificacion y truncamiento, ya que el autor reporta una truncacion de longitud en la evaluacion AIME del paso 2800.
+- Experimentos academicos de alineacion y SFT: al ser Apache 2.0 y estar basado en un modelo abierto, se puede usar en laboratorios para estudiar el efecto del numero de pasos y del subconjunto de datos en el rendimiento.
+- Prototipado interno de asistentes de razonamiento: con 16.384 tokens de contexto de entrenamiento, admite conversaciones y problemas de varias etapas, aunque sin garantias de calidad en produccion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Checkpoint | Resultado | Notas |
+| Evaluacion | Checkpoint | Resultado | Notas |
 |---|---|---|---|
-| AIME 2024 (una muestra) | SFT step 2.800 | 18/30 | Incluye un truncamiento por longitud. No evaluado sobre los pesos del paso 2.888 |
-| AIME 2024 (una muestra) | SFT step 2.888 | No disponible | El autor indica explicitamente que no se realizo evaluacion de este checkpoint |
-| MMLU, HumanEval, GSM8K u otros | Cualquiera | No disponible | No publicados en la informacion proporcionada |
+| AIME 2024 (una muestra) | paso 2800 | 18/30 | Incluye una truncacion de longitud; no evaluado sobre el paso 2888 |
 
-El autor advierte de forma explicita: «Do not attribute that score to these weights». Por tanto, el 18/30 de AIME 2024 corresponde al paso 2.800 y no debe presentarse como rendimiento del adaptador aqui documentado.
+No se han publicado resultados de benchmarks sobre los pesos del paso 2888 en la informacion disponible. El autor advierte explicitamente de que no debe atribuirse la puntuacion del paso 2800 a este adaptador.
 
 ## Requisitos de hardware
 
-- El adaptador no se puede ejecutar de forma autonoma: requiere cargar `Qwen/Qwen3.5-9B-Base` en la revision `68c46c4b3498877f3ef123c856ecfde50c39f404`.
-- VRAM estimada para el modelo base (estimacion a partir del tamano de 9B parametros, no publicada por el autor): aproximadamente 18 GB en bf16/fp16, en torno a 10-11 GB en cuantizacion de 8 bits y en torno a 5-6 GB en 4 bits, mas el overhead de contexto (hasta 16.384 tokens) y de la KV cache.
-- GPU recomendadas: el entrenamiento se realizo con ocho H100. Para inferencia, una A100 80 GB o H100 80 GB ofrecen margen amplio; una RTX 4090 de 24 GB es suficiente en bf16 para el base con contextos moderados y en cuantizacion de 4 bits con contextos largos.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 3090, RTX 4090) con cuantizacion de 8 o 4 bits, o en bf16 con contextos reducidos.
-- Opciones de despliegue: PEFT y Transformers para cargar el adaptador directamente; `merge_and_unload` para fusionarlo con el base; vLLM o TGI una vez fusionado el modelo completo; llama.cpp u Ollama tras convertir a GGUF. El autor no documenta ninguna de estas rutas especificamente.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de orden de magnitud para un modelo denso de ~9.000 millones de parametros, en FP16 se requieren aproximadamente 18 GB solo para pesos, mas KV cache y overhead; en cuantizaciones de 8 o 4 bits el requisito baja sustancialmente, pero el adaptador se distribuye en safetensors y la cuantizacion no esta documentada.
+- GPU recomendadas: el entrenamiento uso 8 GPU H100; para inferencia no se especifican GPU recomendadas.
+- Cabe en GPU de consumo: no confirmado; dependeria de la cuantizacion aplicada al modelo base, no documentada.
+- Opciones de despliegue: carga via PEFT sobre el base con la libreria `peft`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| tinker-qwen3.5-9b-native-sft-step-2888 | 9B (base) + LoRA r=128 | 16.384 en entrenamiento; nativo del base no disponible | Apache-2.0 | safetensors (PEFT) | Hugging Face, 0 descargas |
-| tinker-qwen3.5-9b-native-sft-step-400 | 9B (base) + LoRA | No disponible | No disponible en la informacion proporcionada | safetensors (PEFT) | Hugging Face, publicado por el mismo autor |
-| Qwen/Qwen3.5-9B-Base (sin adaptador) | 9B | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | safetensors | Hugging Face |
+| open-athena/tinker-qwen3.5-9b-native-sft-step-2888 | ~9.000 M (base) + LoRA | 16.384 (entrenamiento) | Apache 2.0 | Hugging Face, 12 descargas | Adaptador SFT, sin benchmark propio |
+| Qwen/Qwen3.5-9B-Base | ~9.000 M | no disponible | segun modelo base | Hugging Face | Modelo base sin ajuste; referencia directa |
+| open-athena/tinker-qwen3.5-9b-native-sft-step-400 | ~9.000 M (base) + LoRA | 16.384 (entrenamiento) | Apache 2.0 | Hugging Face | Checkpoint anterior del mismo run; origen de la puerta OPD |
 
-No se dispone de datos suficientes para comparar con alternativas de otros autores en la misma categoria (adaptadores de razonamiento sobre modelos de ~9B). Cualquier comparacion de rendimiento quedaria limitada por la ausencia de benchmarks publicados para el paso 2.888.
+No se dispone de datos de rendimiento comparables entre estos artefactos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el modelo base en la revision exacta indicada, el adaptador no es utilizable.
-- Ausencia de evaluacion del checkpoint publicado: el paso 2.888 no tiene evaluacion AIME. El dato de 18/30 pertenece al paso 2.800 y el autor prohibe atribuirlo a estos pesos.
-- Origen del gate OPD: el gate que motivo la parada del run partio del adaptador del paso 400, no de este checkpoint, lo que complica la interpretacion de su calidad final.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; es un riesgo inherente a los modelos de ~9B afinados sobre corpus de razonamiento.
-- Sesgos conocidos: no documentados. El dataset OpenThoughts3-1.2M condiciona la distribucion de los datos, pero no se publica analisis de sesgo.
-- Idiomas: no se declaran idiomas soportados ni se incluye evaluacion multilingue, por lo que el comportamiento fuera del ingles (idioma presumible del dataset, no confirmado) es incierto.
-- Longitud de contexto: el entrenamiento uso 16.384 tokens; no se garantiza que el modelo base mantenga calidad en toda esa ventana tras el ajuste LoRA, y el unico truncamiento observado en AIME sugiere que las respuestas largas pueden cortarse.
-- Licencia: Apache-2.0 para el adaptador, pero el uso comercial tambien queda sujeto a la licencia del modelo base, que no se detalla en la informacion proporcionada.
-- Madurez: 0 descargas y 0 likes, sin pipeline declarado ni casos de uso validados por terceros. No se recomienda su uso en produccion sin una evaluacion propia.
-- Verificacion: aunque se publican hashes SHA-256 de los ficheros fusionados y originales, la cadena de conversion depende de un commit concreto de un fork de Axolotl, lo que anade dependencia de una version especifica del codigo.
+- No es un modelo autonomo: requiere cargarse sobre la revision exacta `68c46c4b3498877f3ef123c856ecfde50c39f404` de Qwen/Qwen3.5-9B-Base; otras revisiones pueden romper la compatibilidad.
+- Ausencia de evaluacion sobre estos pesos: el autor indica explicitamente que no se evaluo el paso 2888 en AIME y que no debe atribuirsele el 18/30 del paso 2800.
+- Entrenamiento incompleto: la ejecucion planificada era de 3000 pasos y se detuvo en 2888, por lo que el checkpoint no es el final del schedule previsto.
+- Riesgo de alucinacion: no evaluado ni documentado; al ser SFT sobre un dataset de razonamiento, puede generar cadenas de pensamiento plausibles pero incorrectas.
+- Sesgos conocidos: no documentados en la model card.
+- Limitaciones de contexto: la longitud de secuencia de entrenamiento fue de 16.384 tokens; problemas mas largos pueden truncarse, como ocurrio en la evaluacion AIME del paso 2800.
+- Idiomas: no se especifica que idiomas cubre el ajuste.
+- Licencia: Apache 2.0 permite uso comercial, pero el autor incluye una clausula de uso seguro, etico y responsable y de cumplimiento legal aplicable; conviene revisar las condiciones del modelo base.
+- Madurez: 12 descargas y 0 likes indican un artefacto de investigacion sin validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/open-athena/tinker-qwen3.5-9b-native-sft-step-2888
-- Checkpoint previo del mismo run (paso 400): https://huggingface.co/open-athena/tinker-qwen3.5-9b-native-sft-step-400
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B-Base (revision `68c46c4b3498877f3ef123c856ecfde50c39f404`)
-- Dataset de SFT: `open-thoughts/OpenThoughts3-1.2M`, revision `61bcf9d4eb38b30295efc2021227a63cc5bb34c8`
-- Commit del conversor de Axolotl: `d5ae94ae7446d3f3fc4ebc8d97fd9d00319f9811`
-- Manifiesto del experimento: bundle `tinker-repro` citado en la model card (ubicacion no especificada)
-- La busqueda web realizada no ha devuelto enlaces relevantes: los resultados obtenidos corresponden a sitios corporativos y deportivos sin relacion con el modelo.
+- Hugging Face: https://huggingface.co/open-athena/tinker-qwen3.5-9b-native-sft-step-2888
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B-Base
+- Checkpoint previo (paso 400): https://huggingface.co/open-athena/tinker-qwen3.5-9b-native-sft-step-400
+- Dataset: https://huggingface.co/datasets/open-thoughts/OpenThoughts3-1.2M
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

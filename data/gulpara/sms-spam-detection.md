@@ -2,48 +2,53 @@
 
 ## Resumen
 
-`gulpara/sms-spam-detection` es un modelo publicado en Hugging Face bajo la librería `transformers` y etiquetado con el identificador de tarea de detección de spam en mensajes SMS, aunque la model card no confirma explícitamente la tarea ni el dominio. El repositorio fue creado el 2 de noviembre de 2026 por el usuario `gulpara` y, en el momento de la consulta, registra 0 descargas y 0 likes, lo que indica que se trata de un artefacto recién subido y sin validación por parte de la comunidad.
+`gulpara/sms-spam-detection` es un modelo de clasificación de texto publicado en Hugging Face por el usuario gulpara, orientado a la detección de mensajes SMS de tipo spam. Se distribuye como un checkpoint de la librería `transformers` con pesos en formato safetensors y está etiquetado internamente como un modelo basado en BERT, lo que lo sitúa en la familia de encoders transformer para tareas de clasificación de secuencias.
 
-La información disponible es mínima: no se especifican arquitectura, número de parámetros, longitud de contexto, idiomas, licencia ni datos de entrenamiento. La model card es la plantilla autogenerada por Hugging Face, con todos los campos marcados como `[More Information Needed]`, por lo que no aporta detalles técnicos verificables. El único metadato técnico relevante es la referencia al paper `arxiv:1910.09700`, que corresponde a "Quantifying the Carbon Emissions of Machine Learning" (Lacoste et al., 2019) y aparece en la plantilla como enlace para estimar emisiones, no como paper del modelo.
+El modelo cuenta con 109.483.778 parámetros totales, un tamaño coherente con la variante BERT-base (aproximadamente 110 millones de parámetros), y el repositorio ocupa 0,9 GB. La arquitectura subyacente, el dataset de entrenamiento, el procedimiento de ajuste fino y los resultados de evaluación no están documentados: la model card es la plantilla automática generada por el Hub y todos los campos relevantes aparecen como "More Information Needed".
 
-Por tanto, esta ficha describe un modelo del que no se puede verificar ninguna característica técnica más allá de su nombre, su librería de publicación y su presumible orientación a la clasificación de SMS como spam o ham. Cualquier uso en producción requeriría inspeccionar los pesos y la configuración del repositorio directamente, ya que la documentación pública no permite confirmar capacidades ni rendimiento.
+Su relevancia es limitada y muy específica: se trata de un artefacto de bajo perfil (11 descargas, 0 likes en el momento de la consulta) que puede resultar útil como punto de partida para experimentar con clasificación binaria de spam en SMS, pero que carece de la documentación, licencia explícita y validación pública necesarias para un despliegue en producción sin trabajo adicional de auditoría y evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de `transformers`; no se confirma safetensors ni GGUF) |
+| Arquitectura | Transformer encoder tipo BERT (según tag `bert`; detalles no disponibles) |
+| Parametros totales | 109.483.778 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos safetensors; cuantización no documentada) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Libreria | transformers |
+| Tamano del repositorio | 0,9 GB |
+| Compatibilidad de despliegue | text-embeddings-inference, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. El repositorio declara únicamente `library_name: transformers`, lo que implica compatibilidad con la librería de Hugging Face, pero no permite inferir si se trata de un transformer encoder (por ejemplo, BERT o DistilBERT), de un modelo basado en atención lineal, de una arquitectura recurrente o de un clasificador ligero. Tampoco se especifica si el modelo está pensado para clasificación de secuencias, generación o extracción de características.
+El tag `bert` del repositorio y el recuento de parámetros (109,5 millones) apuntan a un encoder transformer de la familia BERT-base, con 12 capas, 768 dimensiones ocultas y 12 cabezas de atención como configuración típica de esa variante, aunque la model card no confirma explícitamente estos hiperparámetros. La cabeza de clasificación se habría ajustado para una tarea de clasificación de texto, presumiblemente binaria (spam / no spam) dado el nombre del modelo, pero el número de etiquetas no está documentado.
 
-Respecto al entrenamiento, no hay datos sobre el número de tokens, la composición del corpus, el uso de RLHF/DPO, técnicas de destilación ni hiperparámetros. La referencia `arxiv:1910.09700` que aparece en los tags corresponde al artículo de Lacoste et al. sobre estimación de emisiones de carbono, incluido en la plantilla estándar de model cards, y no debe interpretarse como el paper del modelo. No se documenta ninguna innovación técnica (decodificación especulativa, atención lineal, mezcla de expertos, etc.).
+No hay información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos, la existencia de validación, ni sobre técnicas de ajuste como RLHF o DPO (poco habituales en un encoder de clasificación). Tampoco se documentan hiperparámetros de entrenamiento, régimen de precisión, hardware utilizado ni procedimiento de preprocesado. La model card es la plantilla automática del Hub y no aporta ningún detalle técnico verificable más allá de lo inferible de los tags y del recuento de parámetros.
 
 ## Capacidades
 
-- La model card no documenta ninguna capacidad concreta; el nombre del repositorio sugiere clasificación binaria de mensajes SMS en spam/ham, pero no se confirma.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirman capacidades multilingües ni idiomas cubiertos.
-- No se confirman modos especiales (thinking mode, visión, audio, etc.).
-- No se confirma generación de texto, código, matemáticas ni razonamiento.
+- Clasificación de texto: el pipeline declarado es `text-classification`, orientado a etiquetar secuencias de entrada.
+- Detección de spam en SMS: por el nombre del modelo, la tarea prevista es distinguir mensajes de spam de mensajes legítimos, aunque las etiquetas concretas no están documentadas.
+- Codificación de texto: al ser un encoder tipo BERT, puede emplearse para extraer representaciones contextuales de frases cortas.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; no es un modelo generativo.
+- Capacidades multilingües: no disponible; el idioma de entrenamiento no está documentado.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Filtrado de SMS en pasarelas de mensajería: si el modelo resulta ser un clasificador binario, podría integrarse como etapa previa a la entrega de SMS en un gateway para descartar mensajes con indicios de spam; no obstante, la falta de documentación impide garantizar su idoneidad.
-- Moderación de campañas SMS en plataformas de marketing: podría emplearse para marcar automáticamente envíos sospechosos antes de su aprobación, pero requeriría validación previa con datos propios.
-- Enriquecimiento de datasets de telecomunicaciones: como etiquetador auxiliar para preetiquetar grandes volúmenes de SMS y reducir el esfuerzo de anotación manual, siempre que se verifique su precisión.
-- Investigación académica sobre detección de spam: útil como punto de partida reproducible en experimentos comparativos, dado que se publica en Hugging Face con la librería `transformers`.
-- Prototipado rápido de un pipeline de clasificación de texto corto: la integración con `transformers` permitiría cargarlo con `AutoModelForSequenceClassification` o `pipeline`, aunque la arquitectura real debe confirmarse inspeccionando el repositorio.
-- Detección de phishing por SMS en aplicaciones móviles: podría incorporarse en un servicio backend que analice mensajes entrantes, pero la ausencia de métricas publicadas impide estimar su tasa de falsos positivos en producción.
+- Filtrado de SMS en pasarelas de mensajería: el modelo puede clasificar mensajes entrantes antes de reenviarlos al usuario final, descartando o marcando aquellos con patrón de spam. Es adecuado por su tamaño reducido y su latencia baja esperada en inferencia sobre CPU o GPU modesta.
+- Moderación de campañas SMS en plataformas de marketing: sirve para revisar automáticamente el contenido de mensajes salientes y detectar textos que puedan ser interpretados como spam por los operadores o los usuarios.
+- Prototipado rápido de clasificadores de texto: al ser un checkpoint BERT-base, puede usarse como línea base para comparar con otros enfoques de clasificación binaria en textos cortos.
+- Extracción de características para pipelines downstream: las representaciones del encoder pueden alimentar un clasificador posterior o un sistema de clustering de mensajes.
+- Investigación académica sobre detección de spam: útil como punto de partida reproducible en experimentos de clasificación de SMS, siempre que se valide su rendimiento con un conjunto de test propio.
+- Filtrado previo en asistentes conversacionales por SMS: puede actuar como primera capa de descarte de mensajes no deseados antes de pasarlos a un modelo generativo de mayor coste.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y la arquitectura.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: se puede intentar con `transformers` (y potencialmente con `vLLM`, `TGI`, `llama.cpp` u `Ollama` si los pesos son compatibles), pero no hay confirmación de formatos soportados.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,44 GB solo para pesos (109,5 M parámetros × 4 bytes), más memoria para activaciones y overhead del runtime.
+- VRAM estimada en fp16: aproximadamente 0,22 GB para pesos.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tarjetas como RTX 3060, RTX 4090, A100 o H100 son más que suficientes. El modelo también puede ejecutarse en CPU con latencia aceptable para textos cortos.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: `transformers` (pipeline de text-classification), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles del Hub; no se documenta soporte explícito de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones. Por el tamaño del modelo, se espera un throughput alto en GPU y decenas de milisegundos por petición en CPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables documentados en la información proporcionada, y la falta de especificaciones impide establecer una comparación rigurosa con alternativas de clasificación de spam por SMS.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gulpara/sms-spam-detection | 109,5 M | No disponible | Clasificación de texto (spam SMS) | No disponible | Hugging Face |
+| bert-base-uncased | 110 M | 512 tokens | Encoder generalista | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased | 66 M | 512 tokens | Encoder generalista | Apache 2.0 | Hugging Face |
+| roberta-base | 125 M | 512 tokens | Encoder generalista | MIT | Hugging Face |
+
+La comparación se limita a arquitecturas de tamaño similar; no se dispone de datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa con alternativas. Los modelos de referencia (bert-base-uncased, distilbert-base-uncased, roberta-base) cuentan con documentación completa y licencias permisivas, a diferencia de este checkpoint.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla autogenerada y no contiene información sustantiva: no se puede verificar arquitectura, entrenamiento ni evaluación.
-- Riesgo elevado de alucinación o comportamiento errático en producción, al no existir métricas publicadas ni validación por la comunidad (0 descargas, 0 likes).
-- No se documentan sesgos conocidos, pero al desconocerse el corpus de entrenamiento no puede descartarse sesgo lingüístico, geográfico o de dominio.
-- Licencia no especificada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o inspeccionar el repositorio antes de cualquier despliegue.
-- Idiomas no declarados: no se puede garantizar funcionamiento en castellano ni en otros idiomas.
-- Fecha de creación futura (2026-11-02) en los metadatos, lo que sugiere posible error de marcado temporal o un artefacto de prueba; conviene verificar la integridad del repositorio.
-- No se confirma el formato de pesos: la integración con `transformers` no garantiza que existan safetensors ni que el modelo sea cargable sin código adicional.
+- La model card no documenta sesgos, datos de entrenamiento ni evaluación, por lo que no es posible conocer la distribución sobre la que fue ajustado ni los sesgos potenciales.
+- Riesgo de alucinación no aplica en sentido estricto (no es generativo), pero sí existe riesgo de clasificaciones erróneas no calibradas al no haber métricas publicadas.
+- No se especifica la licencia, lo que impide confirmar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier despliegue productivo.
+- No se documenta el idioma ni el dominio de entrenamiento; el rendimiento en SMS en castellano o en otros idiomas es desconocido.
+- El modelo tiene un perfil de uso muy bajo (11 descargas, 0 likes), sin señales de validación por parte de la comunidad.
+- No se conocen los hiperparámetros exactos ni la configuración de la cabeza de clasificación; las etiquetas de salida no están documentadas.
+- Para producción sería necesario evaluar el modelo con un conjunto de test propio, revisar falsos positivos y negativos, y considerar un ajuste fino adicional con datos del dominio objetivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gulpara/sms-spam-detection
-- Paper referenciado en los tags (no es el paper del modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la plantilla: https://mlco2.github.io/impact#compute
+- Modelo en Hugging Face: https://huggingface.co/gulpara/sms-spam-detection
+- Paper de referencia citado en los tags (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
+- Documentación de transformers: https://huggingface.co/docs/transformers
+- Documentación de Text Embeddings Inference: https://huggingface.co/docs/text-embeddings-inference

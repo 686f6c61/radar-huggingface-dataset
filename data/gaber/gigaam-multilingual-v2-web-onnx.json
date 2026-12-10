@@ -5,7 +5,7 @@
   "author": "gaber",
   "url": "https://huggingface.co/gaber/gigaam-multilingual-v2-web-onnx",
   "created_at": "2026-12-09T03:34:03.000Z",
-  "updated_at": "2026-12-09T03:52:03.000Z",
+  "updated_at": "2026-12-10T02:11:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -17,8 +17,6 @@
     "webgpu",
     "quantized",
     "teleprompter",
-    "base_model:ai-sage/GigaAM-Multilingual-v2",
-    "base_model:quantized:ai-sage/GigaAM-Multilingual-v2",
     "license:mit",
     "region:us"
   ],
@@ -27,8 +25,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 2271455598,
-  "storage_human": "2.3 GB",
+  "storage_bytes": 2669524630,
+  "storage_human": "2.7 GB",
   "context_length": null,
   "base_model": "ai-sage/GigaAM-Multilingual-v2",
   "formats": [

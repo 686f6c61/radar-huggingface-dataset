@@ -2,86 +2,79 @@
 
 ## Resumen
 
-`microduck-got-a-talent-run-1031-1415` es una política de control robótico entrenada por el usuario GinDuck para el robot MicroDuck de Pollen Robotics, presentada como entrada a la competición "MicroDuck Got a Talent" alojada en Hugging Face Spaces. No es un modelo de lenguaje: es una red neuronal de refuerzo (reinforcement learning) exportada a ONNX que se ejecuta como política perpetua a 50 Hz sobre el robot, con una observación de 61 dimensiones y 14 acciones de salida. El repositorio ocupa 0,0 GB, lo que indica un artefacto de pesos muy pequeño, coherente con una política de control compacta.
+`GinDuck/microduck-got-a-talent-run-1031-1415` es una política de control robótico entrenada por refuerzo (reinforcement learning) para el robot cuadrúpedo de sobremesa Microduck de Pollen Robotics. No es un modelo de lenguaje: es una red neuronal que recibe observaciones de 61 dimensiones y emite 14 acciones a 50 Hz, empaquetada como `policy.onnx` con el normalizador de observaciones integrado. Se publica como entrada de competición para el evento MicroDuck Got a Talent alojado en la arena de Hugging Face de Pollen Robotics.
 
-El modelo resuelve una tarea concreta: mantener al MicroDuck de pie, permitirle sentarse y seguir comandos de cabeza (pitch de cuello, pitch, yaw y roll de cabeza en radianes). La demostración de talento que aparece en el vídeo de previsualización (tres patos bailando y haciendo una reverencia durante 20 segundos) no está codificada en la red: proviene de un fichero `timeline.json` que la Arena reproduce y que, según el autor, el software del robot no ejecuta. Es, por tanto, una política de locomoción/pose básica, no un comportamiento artístico autónomo.
+El autor (GinDuck) entrenó la política con el framework mjlab (versión 0.1.0), sobre la tarea `Mjlab-GotATalent-MicroDuck` del repositorio `pollen-robotics/microduck-challenges`, en el commit `dc73b9237`, con checkpoint 2750, semilla 1 y 4096 entornos paralelos durante 3000 iteraciones máximas. El resultado es una política perpetua que permite al robot sentarse, levantarse y seguir comandos de cabeza (pitch de cuello, pitch, yaw y roll de cabeza), no una coreografía cerrada.
 
-La relevancia es acotada pero clara para quien trabaja con robótica de bajo coste y simulación a realidad: sirve como ejemplo reproducible de un pipeline de entrenamiento con `mjlab` (entorno de RL sobre MuJoCo), 4096 entornos paralelos, 3000 iteraciones y exportación a ONNX con normalizador de observaciones integrado. El modelo solo se ha validado en simulación y nunca se ha ejecutado en un pato físico.
+Es relevante como ejemplo de flujo completo de entrenamiento RL en simulación para robótica de bajo coste, con artefactos reproducibles (manifiesto de política, comando de entrenamiento, semilla y commit fijados) y despliegue vía ONNX en el daemon del robot. La "actuación" del vídeo de previsualización no reside en la red, sino en un `timeline.json` que la Arena reproduce por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de política para control robótico (reinforcement learning), exportada a ONNX; topología interna no disponible |
-| Parametros totales | no disponible (repo de 0,0 GB) |
+| Arquitectura | Red de política para control robótico, exportada a ONNX (detalles de capas no disponibles) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; se distribuye como `policy.onnx` con normalizador de observaciones integrado |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
-| Licencia | no disponible en los metadatos; el modelo 3D del MicroDuck usado en el vídeo es CC BY-NC-SA 4.0 de Pollen Robotics |
-| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` conforme al esquema 2 del manifiesto de políticas microduck |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de observación de 61 dimensiones por paso) |
+| Tipos de cuantizacion | no disponible (se distribuye como `policy.onnx`) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Licencia | no disponible (la previsualización usa el modelo 3D de Microduck bajo CC BY-NC-SA 4.0; no es una política oficial de Pollen Robotics) |
+| Formato de pesos | ONNX (`policy.onnx`), más `manifest.json` con esquema 2 del manifiesto de políticas microduck |
 
 ## Arquitectura y entrenamiento
 
-La política se entrena con `mjlab-microduck` 0.1.0 (commit `1efd853be`), un entorno de aprendizaje por refuerzo construido sobre MuJoCo, usando el repositorio `pollen-robotics/microduck-challenges` (rama `main`, commit `dc73b9237`). La tarea se identifica como `Mjlab-GotATalent-MicroDuck`. El entrenamiento se lanzó el 2026-10-31T13:18:19Z con seed 1, 4096 entornos en paralelo, un máximo de 3000 iteraciones y registro en TensorBoard, con nombre de ejecución `run-1031-1415`; el checkpoint final es el 2750. El autor advierte que el entrenamiento no es bit-reproducible entre máquinas, por lo que repetir el comando con el mismo `uv.lock` y la misma seed produce una política comparable, no idéntica.
+La política se entrena con aprendizaje por refuerzo en simulación mediante mjlab (basado en MuJoCo), con 4096 entornos paralelos y un máximo de 3000 iteraciones, semilla 1, checkpoint final 2750. La tarea es `Mjlab-GotATalent-MicroDuck`, definida en el repositorio `pollen-robotics/microduck-challenges` en la rama `main`, commit `dc73b9237`. El espacio de observación es de 61 dimensiones y el de acciones de 14 dimensiones, ejecutadas a 50 Hz. El normalizador de observaciones está embebido en el propio `policy.onnx`, de modo que el consumidor debe alimentar observaciones en crudo.
 
-La política opera como controlador perpetuo a 50 Hz: recibe una observación de 61 dimensiones y emite 14 acciones. El normalizador de observaciones está embebido en `policy.onnx`, de modo que se le deben pasar observaciones en crudo. La semántica de las acciones es peculiar: el eje `vx` del twist funciona como bandera de sentarse (1 = sentado, 0 = de pie) y no produce marcha; los slots de cabeza corresponden a pitch de cuello, pitch de cabeza, yaw de cabeza y roll de cabeza, expresados en radianes respecto a la pose por defecto. No se documenta en la información disponible la topología de capas, el número de parámetros ni el algoritmo de RL empleado (PPO u otro).
+El entrenamiento no es bit-reproducible entre máquinas: repetir el comando con el mismo `uv.lock`, semilla y commit produce una política comparable, no los mismos pesos. La coreografía mostrada en el vídeo (tres patos bailando y haciendo una reverencia) proviene de un archivo `timeline.json` que la Arena reproduce en tiempo real sin re-simular; según el autor, el software del robot no reproduce ese timeline. La red en el robot actúa como política perpetua de postura y control de cabeza.
 
 ## Capacidades
 
-- Control de postura del MicroDuck: mantener la estación de pie y ejecutar la transición a sentado mediante la señal `vx`.
-- Seguimiento de comandos de cabeza en cuatro grados de libertad (pitch de cuello, pitch, yaw y roll de cabeza) en radianes.
-- Ejecución como política reactiva a 50 Hz con observación de 61 dimensiones y 14 acciones.
-- Integración con el daemon del robot mediante `robotctl policy load <slot>` y reinicio con `robotctl policy reset <slot>`.
-- Exportación ONNX autónoma con normalización de observaciones incluida, lo que simplifica el despliegue en el robot.
-- No soporta tool calling, function calling, razonamiento multi-paso, generación de texto, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
-- No camina: el autor indica explícitamente que la política no implementa marcha.
+- Control de postura: sentarse y levantarse mediante la señal de twist `vx` (1 = sentarse, 0 = levantarse).
+- Seguimiento de comandos de cabeza en cuatro grados de libertad: pitch de cuello, pitch de cabeza, yaw de cabeza y roll de cabeza, en radianes respecto a la pose por defecto.
+- Política perpetua a 50 Hz con observación de 61 dimensiones y acción de 14 dimensiones.
+- Inferencia vía ONNX con normalización integrada (admite observaciones en crudo).
+- No camina: la ranura `walk` no está implementada como locomoción.
+- No procesa lenguaje natural, no tiene tool calling, ni capacidades multimodales, ni agentes multi-paso.
 
 ## Casos de uso
 
-- Investigación en RL para robótica de bajo coste: sirve como referencia reproducible de un pipeline completo (entorno `mjlab`, 4096 entornos, exportación ONNX) para estudiar cómo se comporta una política entrenada en simulación al transferirla a un robot pequeño.
-- Pruebas de integración del daemon `robotctl`: permite validar el flujo de carga de políticas en slots, el reinicio de slots y la lectura del `manifest.json` conforme al esquema 2, sin necesidad de entrenar una política propia.
-- Docencia en simulación a realidad: el modelo es útil para mostrar las diferencias entre el comportamiento observado en el vídeo (coreografiado por `timeline.json`) y el comportamiento real de la red (postura y cabeza), un caso claro de separación entre animación y política.
-- Control de pose en demos de laboratorio: para demostraciones donde solo se necesita que el pato se siente, se levante y mueva la cabeza siguiendo comandos, la política cubre ese subconjunto sin cargar lógica adicional.
-- Base para comparación de políticas: al ser un artefacto pequeño y con comando de reproducción documentado, sirve como línea base contra la que medir políticas propias en la misma tarea `Mjlab-GotATalent-MicroDuck`.
-- Validación de exportación ONNX en robótica: el modelo ejemplifica cómo embeber el normalizador en el grafo ONNX para alimentar observaciones en crudo, patrón reutilizable en otros despliegues de políticas.
+- Demostración educativa de RL en robótica: usar la política y el comando de entrenamiento documentado para explicar el ciclo completo simulación → exportación ONNX → despliegue en el daemon del robot.
+- Control de postura en el Microduck: cargar la política en una ranura distinta de `walk` para que el robot se siente y se levante y obedezca comandos de cabeza en demostraciones de laboratorio.
+- Base para fine-tuning o comparación de semillas: el repositorio `microduck-challenges` permite reentrenar con otras semillas y comparar políticas resultantes frente a esta entrada de competición.
+- Reproducción de la competición: replicar el pipeline del evento MicroDuck Got a Talent (task_id, commit, seed) para validar la infraestructura de la arena.
+- Pruebas de integración del daemon: verificar la carga de manifiestos de política (esquema 2), el reinicio de ranuras con `robotctl policy reset` y el consumo de ONNX con normalizador embebido.
+- Material de referencia para investigación en control de bajo coste: ejemplo de política de 14 acciones y 61 observaciones entrenada con mjlab, útil para calibrar expectativas de rendimiento en simulación frente a realidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de recompensa, tasas de éxito, error de seguimiento de comandos ni comparaciones cuantitativas con otras políticas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de recompensa, tasas de éxito ni comparaciones cuantitativas; solo indica que la política se ha ejecutado únicamente en simulación y nunca en un pato real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,0 GB) sugiere una política muy pequeña que probablemente se ejecuta en CPU, pero no se documenta.
-- GPU recomendadas: no disponible. El entrenamiento se realizó con 4096 entornos paralelos, lo que implica una GPU de datacenter, pero no se especifica el modelo.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el robot MicroDuck mediante el daemon y `robotctl policy load <slot>`; el artefacto es ONNX, por lo que es desplegable con cualquier runtime ONNX Runtime, aunque no se documenta esta vía.
-- Latencia y throughput: la política está diseñada para ejecutarse a 50 Hz (periodo de 20 ms); no se publican mediciones de latencia real ni de throughput.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 0.0 GB y se trata de una política ONNX de dimensiones reducidas (61 observaciones, 14 acciones), por lo que la inferencia es viable en CPU.
+- GPU recomendadas: no disponibles; para inferencia en el robot no se requiere GPU. Para reentrenar con 4096 entornos paralelos se necesita una GPU de datacenter (el autor no especifica el hardware usado).
+- Cabe en GPU de consumo: sí, para inferencia; el entrenamiento con 4096 entornos paralelos excede con probabilidad la memoria de una GPU de consumo, aunque no hay datos confirmados.
+- Opciones de despliegue: ONNX Runtime mediante el daemon del robot (`sudo robotctl policy load <slot> GinDuck/microduck-got-a-talent-run-1031-1415`), y mjlab para reentrenamiento.
+- Latencia y throughput: la política se ejecuta a 50 Hz (periodo de 20 ms por paso); no se publican cifras de latencia por inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| GinDuck/microduck-got-a-talent-run-1031-1415 | Política RL robótica (ONNX) | no disponible | no aplica | solo simulación, sin métricas publicadas | no disponible | Hugging Face, 8 descargas |
-| Otras entradas de MicroDuck Got a Talent | Políticas RL robótica | no disponible | no aplica | no disponible | variable | Hugging Face Spaces de la competición |
-| Políticas de referencia de `microduck-challenges` | Políticas RL robótica | no disponible | no aplica | no disponible | según repositorio | GitHub de Pollen Robotics |
-
-No se dispone de datos cuantitativos de modelos comparables en la información proporcionada; la comparación se limita a la categoría y al canal de distribución.
+No disponible. No se han identificado en la información proporcionada otras políticas Microduck comparables con parámetros, contexto y licencia documentados.
 
 ## Limitaciones y advertencias
 
-- Solo se ha ejecutado en simulación; nunca en un pato físico. El propio autor lo declara como entrada de competición, no como truco terminado.
-- El espectáculo del vídeo no lo genera la red: proviene de `timeline.json`, que la Arena reproduce y que, según el autor, el software del robot no ejecuta.
-- La política no camina; el eje `vx` es una bandera de sentarse, por lo que cargarla en el slot `walk` haría que empujar el stick hacia delante significase "sentarse". El autor desaconseja ese uso y, si se prueba, indica hacerlo en el suelo y bajo responsabilidad del usuario.
-- Riesgo de comportamiento no verificado fuera de simulación: no hay datos de robustez ante perturbaciones, terreno irregular o desgaste del hardware real.
-- Licencia del modelo no disponible en los metadatos, lo que impide confirmar condiciones de uso comercial. El modelo 3D del MicroDuck mostrado en el vídeo es CC BY-NC-SA 4.0, con restricciones de uso no comercial.
-- Idiomas no aplicables; el modelo no procesa lenguaje y no debe evaluarse con criterios de modelos generativos.
-- No es una política oficial de Pollen Robotics.
-- El entrenamiento no es bit-reproducible: los pesos no pueden regenerarse de forma idéntica en otra máquina.
+- Solo probada en simulación: el autor indica explícitamente que nunca se ha ejecutado en un pato real y que no es una política oficial de Pollen Robotics.
+- No camina: la señal `vx` actúa como bandera de sentarse/levantarse, por lo que cargarla en la ranura `walk` haría que empujar el stick hacia delante significara "sentarse"; el autor desaconseja cargarla ahí y, si se hace, solo en el suelo y bajo responsabilidad del usuario.
+- La coreografía del vídeo no está en la red: depende de `timeline.json` reproducido por la Arena, no del software del robot.
+- Licencia no disponible para el modelo; el modelo 3D de Microduck usado en la previsualización está bajo CC BY-NC-SA 4.0 (no comercial, compartir igual), lo que puede condicionar la reutilización del vídeo.
+- Reproducibilidad limitada: el mismo comando y semilla producen pesos distintos entre máquinas.
+- Sin datos de robustez ante perturbaciones, terreno irregular o fallos de hardware; sin métricas de rendimiento publicadas.
+- No apta para tareas de lenguaje, visión, tool calling ni razonamiento multi-paso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GinDuck/microduck-got-a-talent-run-1031-1415
-- Arena de la competición: https://pollen-robotics-microduck-arena.hf.space/
+- Arena de la competición MicroDuck Got a Talent: https://pollen-robotics-microduck-arena.hf.space/
 - Repositorio de retos y entrenamiento: https://github.com/pollen-robotics/microduck-challenges
-- Licencia CC BY-NC-SA 4.0 (modelo 3D del MicroDuck en el vídeo): https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- App QuackPack de iMundo: https://www.imundo.ch/quackpack/

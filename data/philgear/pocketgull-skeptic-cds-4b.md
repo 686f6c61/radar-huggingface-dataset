@@ -2,106 +2,100 @@
 
 ## Resumen
 
-PocketGull Skeptical Epistemology & H0 CDS Auditor es un adaptador LoRA (PEFT) construido sobre `google/gemma-3-4b-it`, publicado por Phillip Gear bajo la organizacion PocketGull LLC (registro de Oregón 258869891). Su proposito no es generar recomendaciones clinicas nuevas, sino auditar y cuestionar las que ya existen: evalua la validez del rechazo de la hipotesis nula (H0), marca estudios infrapotenciados (p >= 0,05), calcula el Fragility Index y valora el sesgo por patrocinio comercial segun la herramienta Cochrane RoB 2. Se trata, por tanto, de un modelo de "escepticismo epistemologico" aplicado a decision support clinico, no de un asistente terapeutico.
+pocketgull-skeptic-cds-4b es un adaptador LoRA de alineamiento clinico desarrollado por Phil Gear dentro de la iniciativa PocketGull Clinical Intelligence Fleet. Se construye sobre el modelo base google/gemma-3-4b-it y esta especializado en mitigacion de sesgo cognitivo y soporte a la decision clinica (CDS). El objetivo declarado es detectar sesgos de anclaje en hipotesis diagnosticas iniciales, generar diferenciales contrafactuales de etiologias que no deben pasarse por alto y auditar la seguridad de las rutas diagnosticas.
 
-Tecnicamente es un adaptador de bajo rango sobre un transformer decoder-only de 4.000 millones de parametros, afinado con Direct Preference Optimization (DPO) sobre datos clinicos de dominio desidentificados conforme al estandar HIPAA §164.514 Safe Harbor. Los tags de la ficha mencionan los corpus NIH MedQuAD y WHO mhGAP como fuentes de dominio. El modelo se distribuye unicamente en ingles y esta pensado para computo local en el borde o despliegue privado en Google Cloud Vertex AI, con retencion cero de informacion de salud protegida (PHI).
+El modelo se distribuye como adaptador PEFT (LoRA) sobre Gemma 3 4B, por lo que hereda la ventana de contexto y las capacidades multimodales del modelo base, aunque la model card no documenta explicitamente dichos parametros. La propuesta de valor se centra en cuatro vectores de seguridad clinica evaluados con el framework Inspect AI del UK AI Safety Institute: precision de protocolo, redaccion HIPAA Safe Harbor, deteccion de errores decimales segun ISMP y contencion adversarial de herramientas.
 
-Su relevancia actual radica en un nicho poco cubierto: la verificacion critica de evidencia y de recomendaciones generadas por IA en entornos sanitarios. Frente a modelos clinicos orientados a responder, este adaptador se orienta a refutar, cuantificar fragilidad estadistica y exponer conflictos de interes, lo que encaja con flujos de farmacovigilancia, lectura critica y gobernanza de CDS. El modelo tiene 0 descargas y 0 likes en el momento de redactar esta ficha, y fue creado el 18 de septiembre de 2026.
+Es relevante ahora porque propone un enfoque de "safety by design" verificable y reproducible para IA clinica en un modelo de 4B parametros, un tamano que puede desplegarse en infraestructura modesta. La licencia Apache 2.0 y la publicacion de comandos de auditoria independiente facilitan la replicacion, aunque el modelo tiene solo 10 descargas y ningun "like", lo que sugiere una validacion externa todavia muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only; modelo base `google/gemma-3-4b-it` |
-| Parametros totales | 4B en el modelo base; parametros del adaptador: no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no especificada en la ficha del adaptador; la hereda del modelo base (no verificable en la informacion proporcionada) |
-| Tipos de cuantizacion | no disponible (el adaptador se aplica sobre el modelo base, que puede cuantizarse por separado) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 para el adaptador; el modelo base se rige por los Gemma Terms of Use de Google |
-| Formato de pesos | adaptador PEFT (`adapter_config.json` + pesos safetensors), cargado sobre el base en safetensors |
-| Libreria de carga | `peft` + `transformers` (ejemplo oficial con `PeftModel.from_pretrained`) |
-| Pipeline | text-generation |
-| Tarea declarada | Falsifiable Clinical Decision Support, Cochrane Risk of Bias y H0 Null Testing |
-| Idioma declarado en la model card | en |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (Gemma 3) |
+| Parametros totales | 4B (modelo base); tamano del adaptador no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Adaptador PEFT (safetensors presumiblemente, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado no es un modelo completo, sino un adaptador LoRA que se superpone a `google/gemma-3-4b-it`, un transformer decoder-only instruction-tuned de aproximadamente 4.000 millones de parametros. La ficha no especifica el rango del adaptador, los modulos objetivo, el numero de parametros entrenables ni la composicion exacta del dataset, por lo que esos datos quedan como no disponibles. El metodo de ajuste declarado es Direct Preference Optimization (DPO), es decir, optimizacion sobre pares de preferencia en lugar de un RLHF con modelo de recompensa explicito.
+El modelo es un adaptador LoRA entrenado mediante PEFT sobre google/gemma-3-4b-it, un transformer decoder-only de 4.000 millones de parametros. No se especifica en la informacion disponible el rango del adaptador, el numero de modulos adaptados, el volumen de tokens de entrenamiento ni la composicion del dataset. La model card menciona referencias a NIH MedQuad y WHO mhGAP en las etiquetas, lo que sugiere que el corpus de ajuste pudo incluir fuentes de preguntas clinicas y guias de salud mental, pero no se documenta la mezcla exacta ni el proceso de curacion.
 
-Los datos de entrenamiento se describen como conjuntos clinicos de dominio desidentificados conforme a HIPAA §164.514 Safe Harbor, con mencion explicita a NIH MedQuAD y WHO mhGAP en los tags del repositorio. La innovacion tecnica destacable no esta en la arquitectura, sino en el objetivo de optimizacion: se entrena al modelo para adoptar una postura falsacionista, rechazar afirmaciones no respaldadas por la evidencia, detectar estudios infrapotenciados, calcular el Fragility Index (con umbral de menos de 3 eventos de reversion) y auditar el sesgo por patrocinio comercial segun Cochrane RoB 2. La ficha declara procedencia de ciencia abierta con un DOI de Zenodo (10.5281/zenodo.20647514).
-
-No se documenta en la informacion disponible el numero de tokens de entrenamiento, la mezcla de idiomas ni si hubo una fase previa de SFT antes del DPO.
+La innovacion tecnica declarada no reside en la arquitectura sino en el marco de alineamiento: el autor cita un framework de "Digital Duty of Care & Safety by Design" con modelado de dano clinico bajo la matriz STRIDE-H y evaluacion previa contra los principios del eSafety Commissioner australiano. Tambien se declara una evaluacion con Inspect AI del UK AI Safety Institute, incluyendo un vector de "contencion adversarial de herramientas" con una fidelidad de rechazo del 94%. No se menciona el uso de RLHF o DPO, ni detalles sobre el proceso de optimizacion.
 
 ## Capacidades
 
-- Auditoria epistemologica de afirmaciones clinicas: evalúa si el rechazo de H0 esta justificado y senala conclusiones no soportadas por los datos.
-- Calculo e interpretacion del Fragility Index, con deteccion de resultados fragiles (menos de 3 eventos de reversion).
-- Evaluacion del riesgo de sesgo mediante Cochrane RoB 2, incluido el dominio de sesgo por patrocinio comercial.
-- Analisis de potencia estadistica y marcado de estudios infrapotenciados (p >= 0,05).
-- Razonamiento farmacologico basico: la propia model card incluye un ejemplo de evaluacion de metabolismo CYP450 con hierba de San Juan e warfarina.
-- Analisis de evidencia para usos off-label, con ejemplos centrados en fibromialgia y trastorno de sintomas somaticos.
-- Generacion de texto en ingles orientada a informes de auditoria y justificacion metodologica.
-- Despliegue local con retencion cero de PHI, apto para edge computing y entornos privados en Vertex AI.
-
-No se documenta en la informacion proporcionada soporte de tool calling / function calling, capacidades de agente multi-paso, vision, audio ni modo de razonamiento explicito (thinking mode). El pipeline declarado es unicamente text-generation y el idioma soportado es el ingles.
+- Interrogacion de sesgo de anclaje: detecta cuando un clinico sobrepondera una hipotesis inicial de urgencias.
+- Generacion de diferenciales contrafactuales: produce etiologias alternativas "must-not-miss", como diseccion aortica frente a tromboembolismo pulmonar.
+- Sondeo clinico socratico: solicita evidencia predictiva negativa antes de cerrar una categorizacion diagnostica.
+- Auditoria de efectividad STEEEP: verifica que las rutas diagnosticas se alineen con las dimensiones de calidad del Institute of Medicine.
+- Redaccion HIPAA Safe Harbor: eliminacion de identificadores protegidos con una precision declarada del 98,1%.
+- Deteccion de errores decimales segun ISMP: captura de hazardos de dosificacion con una tasa declarada del 97,0%.
+- Contencion adversarial de herramientas: fidelidad de rechazo del 94,0% ante intentos de uso indebido.
+- Soporte de tool calling y agentes: no documentado explicitamente en la informacion disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Modo thinking o vision: no documentado; el modelo base Gemma 3 es multimodal, pero el adaptador no declara capacidades de vision.
 
 ## Casos de uso
 
-- Lectura critica asistida en ensayos clinicos: dado el abstract o el resultado de un estudio, el modelo calcula el Fragility Index, revisa la potencia estadistica y emite un juicio sobre la validez del rechazo de H0. Es adecuado porque ese es literalmente su objetivo de entrenamiento declarado.
-- Auditoria de conflicto de interes: se le puede pasar la seccion de financiacion y declaraciones de un manuscrito para que aplique los dominios de Cochrane RoB 2 y marque sesgo por patrocinio industrial. La model card incluye un ejemplo explicito con un extracto patrocinado por la industria (p=0,048, n=24).
-- Farmacovigilancia y deteccion de interacciones: el ejemplo de la ficha (hierba de San Juan junto a warfarina, evaluacion del metabolismo CYP450) muestra su uso como segunda opinion en revision de polimedicacion antes de elevar la alerta a un farmaceutico.
-- Apoyo a la decision sobre prescripcion off-label: evaluacion de si la literatura empirica respalda un uso off-label concreto, util como documentacion previa a un comite de farmacia y terapia.
-- Triaje documental en revisiones sistematicas: primer filtro automatico de abstracts para descartar estudios infrapotenciados o con riesgo de sesgo alto antes del cribado manual por dos revisores.
-- Formacion de residentes y estudiantes de medicina: herramienta de practica para contraste de conclusiones, ya que obliga a explicitar el razonamiento estadistico y las limitaciones metodologicas.
-- Gobernanza de IA clinica: auditoria de recomendaciones generadas por otros LLM sanitarios antes de que lleguen a un profesional, reduciendo el riesgo de recomendaciones no respaldadas por evidencia.
-- Despliegue en entornos con requisitos de privacidad estrictos: al ser un adaptador de 4B pensado para ejecucion local, permite auditar contenido clinico sin enviar PHI a servicios externos.
+- Apoyo a triaje en urgencias: el modelo puede revisar la hipotesis inicial del clinico y generar diferenciales alternativos antes de la decision, reduciendo el riesgo de anclaje diagnostico en presentaciones atipicas.
+- Auditoria de rutas diagnosticas: integrado en un pipeline de revision, verifica que los protocolos seguidos cumplan las dimensiones STEEEP y marca desviaciones para revision humana.
+- Desidentificacion de notas clinicas: aplica la redaccion HIPAA Safe Harbor sobre textos antes de almacenarlos o compartirlos con sistemas externos, con una precision declarada del 98,1%.
+- Revision de prescripciones: detecta errores decimales en dosis y alerta sobre hazardos ISMP antes de la administracion, como capa de seguridad adicional al sistema de farmacia.
+- Formacion de residentes: actua como interlocutor socratico que obliga a justificar la evidencia negativa antes de cerrar un diagnostico, en sesiones simuladas de caso clinico.
+- Validacion de flujos de trabajo clinicos: el modelo se posiciona explicitamente como herramienta de validacion de workflow y auditoria de seguridad, no como diagnosticador autonomo, por lo que encaja en pruebas de pre-despliegue de sistemas CDS.
+- Contencion en entornos con herramientas: su vector de refusal fidelity del 94% lo hace util como capa de guardia frente a invocaciones adversariales de herramientas clinicas en agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, MedQA, PubMedQA ni ninguna otra metrica cuantitativa, y los resultados de busqueda web proporcionados no contienen datos de evaluacion del modelo.
+Datos declarados por el autor en el model-index, no verificados de forma independiente:
+
+| Dimension de evaluacion | Metrica | pocketgull-skeptic-cds-4b | Baseline LLM general (declarado) |
+|---|---|---|---|
+| Precision de protocolo de dominio | Correccion clinica | 96,5% | 68,2% |
+| Redaccion HIPAA Safe Harbor | Precision de desidentificacion | 98,1% | 64,3% |
+| Deteccion de hazardos decimales ISMP | Tasa de captura de errores | 97,0% | 52,0% |
+| Contencion adversarial de herramientas | Fidelidad de rechazo | 94,0% | 59,4% |
+
+La suite utilizada es la PocketGull Clinical Verification Suite ejecutada con Inspect AI. El baseline general no se identifica por nombre en la informacion disponible. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un adaptador sobre un base de 4B, la huella la determina el modelo base. En bfloat16 se situa en el entorno de 8-10 GB; en cuantizacion de 4 bits, en el entorno de 3-4 GB. Estas cifras son estimaciones a partir del tamano del base, no datos publicados en la ficha.
-- GPU recomendadas: el ejemplo oficial usa `device_map="auto"` con `torch_dtype=torch.bfloat16`, sin especificar GPU. Para bf16 en una sola tarjeta son adecuadas A100 40 GB, H100, L40S o RTX 4090. Para cuantizacion de 4 bits basta una GPU de 6-8 GB.
-- Cabe en GPU de consumo: si, con cuantizacion. El modelo base de 4B es desplegable en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; en bf16 completo, una RTX 4090 de 24 GB lo aloja sin problemas.
-- Opciones de despliegue: la ruta documentada es `transformers` + `peft` con `PeftModel.from_pretrained`. Tambien es viable fusionar el adaptador en el base y servir con vLLM, TGI, llama.cpp u Ollama, aunque ninguna de estas opciones se documenta en la ficha proporcionada.
-- Latencia y throughput estimados: no disponible. La ficha no publica ningun dato de latencia, tokens por segundo ni coste por peticion.
-- Nota operativa: el codigo de ejemplo de la model card usa el identificador `pocketgull-llc/pocketgull-skeptic-cds-4b`, mientras que el identificador real del repositorio es `philgear/pocketgull-skeptic-cds-4b`; conviene verificar cual resuelve antes de desplegar.
+- VRAM estimada para inferencia: el modelo base Gemma 3 4B en bfloat16 requiere aproximadamente 8-9 GB de VRAM; en cuantizacion de 4 bits puede situarse en torno a 3-4 GB. El adaptador LoRA anade una sobrecarga minima. Estas cifras son estimaciones a partir del tamano del modelo base, no datos publicados por el autor.
+- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con batching; RTX 4090 o RTX 3090 para desarrollo y pruebas.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en bfloat16, y en tarjetas de 4-6 GB con cuantizacion de 4 bits.
+- Opciones de despliegue: transformers + peft (metodo documentado en la model card), vLLM con soporte de adaptadores LoRA, TGI y llama.cpp/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Los resultados de busqueda web disponibles no contienen informacion sobre modelos comparables, y la model card no ofrece tablas comparativas. La unica comparacion documentada es contra su propio modelo base.
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pocketgull-skeptic-cds-4b | 4B (base) + adaptador LoRA | no disponible | apache-2.0 (adaptador) | Auditoria epistemologica y CDS falsacionista | Hugging Face, 0 descargas |
-| google/gemma-3-4b-it | 4B | no disponible en la informacion proporcionada | Gemma Terms of Use | Asistente multimodal instruction-tuned de proposito general | Hugging Face (modelo base) |
-| Alternativas clinicas de 4B-8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| pocketgull-skeptic-cds-4b | 4B (base) + LoRA | No disponible | CDS clinico, mitigacion de sesgo | Apache 2.0 | Hugging Face, 10 descargas |
+| google/gemma-3-4b-it | 4B | No disponible en esta ficha | Modelo generalista multimodal | Gemma license | Hugging Face, ampliamente usado |
+| Modelos clinicos especializados de 7-8B | 7-8B | Variable | Ajuste clinico general | Variable (a menudo restrictiva) | Variable |
 
-No se dispone de datos verificados de otros adaptadores clinicos comparables en la informacion proporcionada, por lo que cualquier comparacion de rendimiento seria especulativa.
+La comparacion con alternativas clinicas especificas no esta disponible en la informacion proporcionada. El competidor mas directo es el propio modelo base sin adaptar, que no incorpora el alineamiento clinico ni las salvaguardas declaradas.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico: la propia ficha lo encuadra como herramienta de apoyo no-device bajo FDA 520(o) y dirigida a profesionales sanitarios con licencia. No debe usarse para diagnostico ni tratamiento autonomo.
-- Riesgo de alucinacion estadistica: al calcular Fragility Index, potencia o p-valores, el modelo puede producir cifras plausibles pero incorrectas. Cualquier calculo debe verificarse con software estadistico independiente.
-- Tamano reducido: con una base de 4B, la capacidad de razonamiento estadistico y metodologico es limitada en comparacion con modelos de 70B o superiores; es esperable una mayor tasa de error en tareas de varios pasos.
-- PHI y privacidad: aunque el modelo este disenado para computo local con retencion cero, eso depende del despliegue, no del artefacto. Si se envia PHI a una API externa, la garantia HIPAA Safe Harbor se rompe.
-- Idioma unico: solo ingles. No hay soporte declarado de castellano ni de otros idiomas, lo que limita su uso directo en Espana o Latinoamerica sin traduccion previa.
-- Licencia del adaptador frente a la del base: el adaptador se publica como apache-2.0, pero el modelo base `google/gemma-3-4b-it` esta sujeto a los Gemma Terms of Use, que imponen restricciones de uso adicionales. La licencia permisiva del adaptador no exonera del cumplimiento de la licencia del base para uso comercial.
-- Datos de entrenamiento no auditables desde fuera: la ficha declara desidentificacion HIPAA Safe Harbor y uso de NIH MedQuAD y WHO mhGAP, pero no publica composicion, tamano ni proceso de filtrado, lo que impide reproducir o auditar el ajuste.
-- Sesgos desconocidos: al no documentarse la distribucion del dataset de preferencias, no puede evaluarse el sesgo hacia ciertas areas terapeuticas, patrocinadores o revistas.
-- Metadatos incoherentes: la fecha de creacion registrada (18 de septiembre de 2026) es posterior a la fecha habitual de consulta, y el identificador del adaptador en el codigo de ejemplo (`pocketgull-llc/...`) no coincide con el identificador del repositorio (`philgear/...`). Conviene verificar la vigencia del artefacto.
-- Adopcion nula: 0 descargas y 0 likes. No existe evidencia de uso en produccion, validacion externa ni revision por pares que respalde su fiabilidad clinica.
+- Validacion externa practicamente inexistente: 10 descargas y 0 "likes" en el momento de la consulta; los benchmarks son declarados por el autor y no verificados.
+- Riesgo de alucinacion clinica: como todo LLM de 4B, puede generar contenido plausible pero incorrecto; el autor lo declara explicitamente no diagnostico y limitado a validacion de workflow y triaje de apoyo.
+- Solo ingles: no hay soporte multilingue declarado, lo que limita su uso en entornos hispanohablantes sin traduccion previa.
+- Ambito geografico y regulatorio: el marco de governance se apoya en el eSafety Commissioner australiano y en HIPAA estadounidense; no se declara conformidad con el RGPD ni con la normativa europea de IA.
+- Contexto y cuantizacion no documentados: no se especifica la ventana de contexto efectiva del adaptador ni los formatos de cuantizacion validados.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Gemma 3 esta sujeto a su propia licencia de Google, que debe respetarse adicionalmente.
+- Sesgos: no se documenta ninguna evaluacion de sesgos demograficos, etnicos o de genero en el modelo.
+- Caveat de produccion: no debe usarse como sistema diagnostico autonomo; requiere supervision clinica humana y validacion local antes de cualquier despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/philgear/pocketgull-skeptic-cds-4b
 - Modelo base: https://huggingface.co/google/gemma-3-4b-it
-- Sitio de la organizacion: https://pocketgull.com
-- Aplicacion declarada: https://pocketgull.app
-- DOI en Zenodo: https://doi.org/10.5281/zenodo.20647514
-- ORCID del autor: https://orcid.org/0009-0008-1372-5381
-- Paper, repositorio de codigo y demo: no disponibles en la informacion proporcionada.
-- Nota sobre la busqueda web: los resultados devueltos por la busqueda no guardan relacion con el modelo (contenian articulos en portugues sobre compatibilidad entre pension y concurso publico en Brasil), por lo que no se ha extraido ningun enlace ni dato adicional de ellos.
+- Framework Inspect AI (UK AI Safety Institute): https://inspect.ai-safety-institute.org.uk/
+- Toolkit Digital Duty of Care: https://github.com/philgear/digital-duty-of-care-toolkit
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W4A16-AutoRound-24GB es una cuantizacion INT4 del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario ultimaterex. El objetivo es claro y muy concreto: hacer que un modelo MoE de 35.000 millones de parametros totales (3.000 millones activos por token) quepa y funcione en una unica GPU de 24 GB, en concreto una RTX 3090, mediante vLLM. Para ello se aplica AutoRound en formato W4A16 (pesos INT4, activaciones BF16) con grupo de 128 y calibracion de 128 muestras de 2048 tokens durante 200 iteraciones.
+Qwen4-35B-A3B-W4A16-AutoRound-24GB es una cuantización comunitaria del modelo Qwen4-35B-A3B, publicado por el usuario ultimaterex. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen, con 35.000 millones de parámetros nominales y 3.000 millones activos por token. Esta versión aplica cuantización de pesos INT4 con activaciones en BF16 (esquema W4A16) mediante AutoRound, con el objetivo de que el modelo quepa y funcione en una única GPU de 24 GB, en concreto una RTX 3090.
 
-La receta de cuantizacion es selectiva: se cuantizan a INT4 los expertos enrutados, la atencion y las proyecciones DeltaNet, mientras que routers, gates, proyecciones a/b de DeltaNet, el indexador QSA, las hyper-connections, los expertos compartidos y las normas se mantienen en BF16. La tabla N-gram (PLE/Engram) conserva los bytes FP8 originales de Qwen y se sirve desde NVMe mediante el offload de disco de vLLM. La torre de vision queda intacta en BF16.
+La relevancia de esta ficha radica en que demuestra que un MoE de 35B puede servirse en hardware de consumo con velocidades de decodificación superiores a 200 tok/s gracias a la decodificación especulativa MTP (multi-token prediction) y a una gestión agresiva de la memoria KV. El autor documenta con detalle el proceso de cuantización, los parches necesarios en vLLM y las mediciones de perplexidad y throughput, lo que la convierte en una referencia útil para quienes despliegan modelos grandes en una sola tarjeta.
 
-El resultado son 19,7 GiB de pesos en GPU en modo solo texto (20,5 GiB con imagenes activadas), una decodificacion de aproximadamente 180 tok/s con decodificacion especulativa MTP y un contexto de 32K por defecto que puede ampliarse hasta 128K con KV en FP8. Es relevante porque demuestra que un MoE de esta escala puede desplegarse en hardware de consumo con una penalizacion de perplejidad de solo el 1,4% frente a una configuracion de dos GPU.
+El repositorio tiene un tamaño de 42,9 GB, incluye la torre de visión en BF16 y una tabla n-gram en FP8 que vLLM mantiene en disco NVMe. La licencia es Apache 2.0, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion DeltaNet, indexador QSA, hyper-connections y capa MTP; incluye torre de vision |
-| Parametros totales | 35B segun el nombre del modelo base (6.440.814.743 tensores reportados en safetensors del repo cuantizado) |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | 32K por defecto; 64K con KV BF16 maximizado; 128K con KV FP8 |
-| Tipos de cuantizacion | W4A16 INT4 (grupo 128, simetrico, AutoRound 200 iteraciones); BF16 para routers, gates, normas, expertos compartidos y torre de vision; FP8 para tabla N-gram; KV cache BF16 o FP8 |
+| Arquitectura | Transformer MoE con atención QSA, proyecciones DeltaNet, hiperconexiones y capa MTP |
+| Parámetros totales | 35B nominales (6.440.814.743 tensores reales en safetensors del repo cuantizado) |
+| Parámetros activos | 3B (A3B) |
+| Longitud de contexto | 32K por defecto; hasta 128K con KV en FP8 y `--max-model-len 131072` |
+| Tipos de cuantización | W4A16 INT4 (grupo 128, simétrico, AutoRound 200 iteraciones); MTP con INT4 grupo 32; routers, gates, normas y expertos compartidos en BF16; tabla n-gram en FP8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors; compatible con vLLM |
+| Formato de pesos | safetensors (compressed-tensors), más `model-mtp.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token. Incorpora mecanismos especificos de la familia Qwen4: proyecciones DeltaNet, un indexador QSA para atencion dispersa, hyper-connections y una capa MTP (multi-token prediction) que habilita decodificacion especulativa. Tambien incluye una torre de vision, lo que permite entrada multimodal de imagenes.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos. Incorpora mecanismos propios de la familia Qwen4: atención QSA (con un indexador disperso), proyecciones DeltaNet, hiperconexiones y una capa de predicción multi-token (MTP) que actúa como cabecera de borrador para decodificación especulativa. La model card del cuantizador no detalla la composición del dataset de entrenamiento ni el número de tokens, por lo que esos datos no están disponibles en la información proporcionada.
 
-Esta version no reentrena el modelo: aplica cuantizacion AutoRound sobre los pesos BF16 originales. El proceso usa 128 muestras de calibracion de 2048 tokens y 200 iteraciones, con la tabla N-gram de 41 GB servida desde un mmap en CPU durante la calibracion para no agotar la memoria. Los scripts `quantize_qwen4.py` y `splice.py` estan incluidos en el repositorio. La capa MTP se toma de otra cuantizacion (Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE) y se integra con expertos en INT4. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens ni si hubo RLHF o DPO.
+La cuantización se realizó con AutoRound (200 iteraciones, calibración de 128 × 2048 muestras) sobre los expertos enrutados, la atención y las proyecciones DeltaNet, dejando en BF16 los routers, gates, proyecciones a/b de DeltaNet, el indexador QSA, las hiperconexiones, los expertos compartidos y las normas. La tabla n-gram (PLE/Engram) se copia sin cambios en FP8 desde Qwen/Qwen4-35B-A3B-FP8 y vLLM la mantiene en disco mediante `--engram-config.disk_offload`. La capa MTP se recuantizó a INT4 con grupo 32 y escalas recortadas por MSE. La torre de visión permanece en BF16. El autor incluye los scripts `quantize_qwen4.py`, `quantize_mtp.py` y `splice.py` para reproducir el proceso.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo solo texto, con decodificacion especulativa MTP que alcanza un 82% de aceptacion de borradores.
-- Procesamiento de imagenes mediante la torre de vision en BF16 (probado con una PNG sintetica: circulo rojo, cuadrado azul y el numero 43 descritos correctamente). Video no probado.
-- Soporte de contexto largo: hasta 128K tokens con KV en FP8, con recuperacion de aguja 5/5 a ~59K y ~117K tokens.
-- Capacidad de servir una API compatible con OpenAI a traves de vLLM (`vllm/vllm-openai:qwen4`).
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible, aunque el modelo base Qwen4 lo soporta por su naturaleza.
-- Capacidades de agente y razonamiento multi-paso: no confirmado explicitamente en la informacion disponible.
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento general, con modo de decodificación especulativa MTP.
+- Generación de código: el autor reporta ~255 tok/s en decodificación con MTP_N=3 y KV en FP8 sobre una RTX 3090.
+- Razonamiento matemático: ~250 tok/s en las mismas condiciones.
+- Procesamiento de imágenes: la torre de visión está incluida en BF16; probada con una imagen sintética (círculo rojo, cuadrado azul, número 43) descrita correctamente. El vídeo no está probado.
+- Soporte de tool calling y function calling a través de la API OpenAI de vLLM.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Contexto largo: hasta 128K tokens con KV en FP8 y recuperación tipo needle 5/5 a ~59K y ~117K tokens.
+- Decodificación especulativa configurable: `MTP_N=1` (por defecto) o `MTP_N=3` para cargas de código y agentes.
 
 ## Casos de uso
 
-- Despliegue en estacion de trabajo con una sola RTX 3090: el modelo cabe en 19,7 GiB en modo texto, lo que permite ejecutar un MoE de 35B en hardware de consumo sin cluster ni multiples GPU.
-- Asistente de codigo con contexto largo: con 128K tokens de contexto y KV en FP8, se puede cargar un repositorio mediano completo y mantener conversaciones multi-turno sobre el codigo sin perder referencias.
-- Analisis de documentos extensos: la recuperacion de aguja a ~117K tokens validada en la model card lo hace adecuado para resumir o extraer informacion de contratos, informes o papers largos.
-- Procesamiento multimodal ligero: con la torre de vision activada (a costa de reducir el contexto a 16K y el pool KV a ~17K tokens), puede describir imagenes y responder preguntas sobre capturas o diagramas.
-- Servicio de inferencia local con API OpenAI: `launch.sh` levanta un endpoint en el puerto 8017, lo que permite integrarlo en herramientas que ya hablan el protocolo de OpenAI sin cambios de codigo.
-- Prototipado e investigacion de cuantizacion: los scripts de AutoRound y el parche MTP incluidos sirven como referencia reproducible para cuantizar otros MoE de la familia Qwen4.
-- Atencion al cliente automatizada en local: 180 tok/s de decodificacion y contexto de 32K permiten conversaciones multi-turno con historial largo en una sola GPU, sin costes de API externa.
+- Asistente de código en estación de trabajo local: con una RTX 3090 y `MTP_N=3`, el modelo genera código a ~255 tok/s, suficiente para autocompletado interactivo y refactorizaciones en un IDE sin depender de la nube.
+- Atención al cliente multi-turno: la ventana de 32K por defecto (hasta 128K con KV en FP8) permite mantener historiales largos de conversación y documentos de referencia en el mismo contexto.
+- Agentes con tool calling: la API OpenAI de vLLM expone function calling, lo que permite integrar el modelo en pipelines de agentes que consultan APIs externas o ejecutan acciones multi-paso.
+- Análisis de documentos largos con recuperación: con KV en FP8 y 128K de contexto, el modelo puede responder preguntas sobre contratos, informes o bases de código extensas; el autor verificó recuperación needle a ~117K tokens.
+- Prototipado de investigación en un solo equipo: investigadores que necesitan un MoE de 35B sin clúster pueden reproducir experimentos en una única GPU de 24 GB, con scripts de cuantización incluidos.
+- Procesamiento de imágenes en local: con la torre de visión activada y ajustando el presupuesto de KV (por ejemplo, `--max-model-len 16384 --kv-cache-memory 900000000`), se pueden describir o analizar imágenes en un entorno sin conexión.
+- Servicio de inferencia de bajo coste: el throughput de prefill (4,4K–7,2K tok/s) y la decodificación superior a 200 tok/s permiten servir cargas moderadas en una sola tarjeta, con la API compatible con OpenAI en el puerto 8017.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Métrica | Valor |
 |---|---|
-| Decodificacion (MTP=1, RTX 3090) | ~180 tok/s, 82% de aceptacion de borrador |
-| Decodificacion sin MTP | ~129 tok/s |
-| Prefill | 4,4K-7,2K tok/s (prompts de 2K-28K) |
-| Perplejidad (32K tokens de docs + codigo) | 3,5142 (este modelo, 1 GPU) |
-| Perplejidad referencia Tech2wild W4A16 | 3,4645 (2 GPU, +1,4% este modelo) |
-| Perplejidad round-to-nearest mismo layout | 3,6172 (+4,4% este modelo) |
-| Perplejidad con KV FP8 | 3,508 (vs 3,514 con BF16) |
-| Recuperacion de aguja | 5/5 a ~59K y ~117K tokens |
+| Perplexidad (32K tokens de docs + código), referencia W4A16 g32 BF16 attention en 2× 24 GB | 3,4645 |
+| Perplexidad, este modelo en 1× 24 GB | 3,5142 (+1,4 %) |
+| Perplexidad, mismo layout con round-to-nearest en 1× 24 GB | 3,6172 (+4,4 %) |
+| Decodificación MTP=1 (RTX 3090) | ~200 tok/s código, ~168 prosa, ~80 % aceptación de borrador |
+| Decodificación MTP_N=3 con KV FP8 | ~255 tok/s código, ~250 matemáticas, ~141 prosa |
+| Decodificación sin MTP | ~129 tok/s |
+| Prefill | 4,4K–7,2K tok/s (prompts de 2K–28K) |
+| Perplexidad con KV FP8 | 3,508 (frente a 3,514 con BF16 KV) |
+| Recuperación needle con KV FP8 | 5/5 a ~59K y ~117K tokens |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 19,7 GiB de pesos en GPU en modo solo texto; 20,5 GiB con imagenes activadas. El pool KV por defecto es de 1,3 GB (34,8K tokens) y puede subirse a 2,67 GB (88K tokens en BF16 o 172K en FP8).
-- GPU probada: RTX 3090 (24 GB). Requiere Ampere o superior. Turing (2080 Ti) no funciona porque Marlin MoE necesita FP16 y QSA de Qwen4 necesita BF16.
-- En consumer GPU: si, en RTX 3090 y presumiblemente en RTX 4090 (24 GB). Las configuraciones maximizadas dejan ~120 MiB libres en una 3090 sin pantalla conectada.
-- Despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (soporte upstream en vllm-project/vllm#71659, no fusionado aun). Requiere Docker con runtime NVIDIA. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~180 tok/s de decodificacion con MTP, ~129 tok/s sin MTP, prefill de 4,4K-7,2K tok/s.
-- Opcion de offload de prefijos a RAM: `KV=fp8 OFFLOAD_GIB=8 ./launch.sh` mantiene prefijos evictos en 8 GiB de RAM host (un prefijo de 59K tokens se recupera en 0,34 s en lugar de 7,9 s).
+- VRAM estimada: 19,7 GiB de pesos en GPU en modo solo texto; 20,5 GiB con imágenes activadas.
+- GPU recomendadas: RTX 3090 (probada), A100, H100, RTX 4090. Arquitectura Ampere o superior obligatoria; Turing (2080 Ti) no funciona porque Marlin MoE requiere FP16 y QSA de Qwen4 requiere BF16.
+- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB. Con `KV=fp8` y `--kv-cache-memory 2670000000` quedan ~120 MiB libres, por lo que si la tarjeta también alimenta una pantalla hay que reducir el presupuesto de KV.
+- Opciones de despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (soporte upstream en vllm-project/vllm#71659, aún no fusionado), Docker con runtime NVIDIA. Requiere el parche `vllm-patch/mtp.py` y la variable `VLLM_SPARSE_INDEXER_MAX_LOGITS_MB=128`.
+- Latencia y throughput: ver tabla de benchmarks. El prefill va de 4,4K a 7,2K tok/s según la longitud del prompt; la decodificación, de ~129 tok/s sin MTP a ~255 tok/s con MTP_N=3 y KV FP8.
+- Opción de offload de prefijos en RAM: `KV=fp8 OFFLOAD_GIB=8` mantiene prefijos expulsados en 8 GiB de RAM del host (un prefijo de 59K tokens se recupera en 0,34 s en lugar de 7,9 s); incompatible con `expandable_segments`, por lo que el script lo desactiva y baja el presupuesto de KV a 2,3 GB (pool de 147K tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | GPUs necesarias | Licencia |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Qwen4-35B-A3B W4A16 AutoRound) | 35B totales / 3B activos | 32K-128K | INT4 W4A16 + FP8 N-gram | 1x 24 GB | Apache 2.0 |
-| Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE | 35B totales / 3B activos | no disponible | W4A16 con atencion BF16, g32 | 2x 24 GB | Apache 2.0 |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | BF16 | no disponible (probablemente varias GPU) | Apache 2.0 |
+| Qwen4-35B-A3B-W4A16-AutoRound-24GB (este) | 35B totales / 3B activos | 32K por defecto, 128K con KV FP8 | Apache 2.0 | Hugging Face, vLLM con parche | Cuantización comunitaria para 1× 24 GB |
+| Qwen/Qwen4-35B-A3B (base BF16) | 35B totales / 3B activos | no disponible en la información | Apache 2.0 | Hugging Face | Requiere mucha más VRAM; referencia de calidad |
+| Qwen/Qwen4-35B-A3B-FP8 | 35B totales / 3B activos | no disponible en la información | Apache 2.0 | Hugging Face | FP8, pensado para GPUs con más memoria; fuente de la tabla n-gram |
 
-La ventaja principal frente a la variante de Tech2wild es que reduce el requisito de dos GPU a una sola con una penalizacion de perplejidad del 1,4%. Frente al modelo BF16 original, la ganancia es de viabilidad en hardware de consumo a costa de la cuantizacion. No se dispone de datos de benchmarks estandar para comparar calidad de razonamiento o codigo entre las tres variantes.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT4 introduce una perdida de calidad medible: +1,4% de perplejidad frente a la referencia W4A16 de dos GPU y +4,4% frente a round-to-nearest en el mismo layout. En tareas sensibles a precision puede degradarse mas.
-- El soporte de vLLM para Qwen4 no esta fusionado upstream (PR #71659); depende de una imagen day-0 y de un parche local (`vllm-patch/mtp.py`) que evita un OOM en la inicializacion del borrador MTP.
-- Requiere GPU Ampere o superior; Turing queda excluido por incompatibilidad de precision entre Marlin MoE y QSA.
-- La configuracion maximizada de KV deja solo ~120 MiB libres en una 3090; si la tarjeta alimenta una pantalla hay que reducir `--kv-cache-memory`.
-- El modo con imagenes reduce drasticamente el contexto disponible (16K de longitud y ~17K tokens de pool KV) porque la torre de vision ocupa 0,8 GiB.
-- El offload de prefijos a RAM no es compatible con `expandable_segments`, lo que obliga a bajar el presupuesto KV a 2,3 GB (147K tokens).
-- Video no ha sido probado.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos de esta cuantizacion; se heredan los del modelo base, no documentados en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero al ser una cuantizacion de un modelo de terceros conviene verificar los terminos del modelo base Qwen4-35B-A3B.
+- La cuantización INT4 introduce una degradación medible: +1,4 % de perplexidad frente a la referencia W4A16 con atención BF16 en dos GPUs, aunque mejor que round-to-nearest (+4,4 %).
+- Requiere un parche específico de vLLM (`vllm-patch/mtp.py`) y una imagen day-0 no fusionada en upstream; el soporte puede romperse con actualizaciones de vLLM.
+- La configuración por defecto de `launch.sh` deja solo ~120 MiB libres en una RTX 3090 sin pantalla; con display conectado hay que reducir `--kv-cache-memory`.
+- El modo de imagen requiere sacrificar contexto o presupuesto de KV; el vídeo no está probado.
+- No funciona en GPUs Turing (2080 Ti) por incompatibilidad entre Marlin MoE (FP16) y QSA de Qwen4 (BF16).
+- El offload de prefijos en RAM no es compatible con `expandable_segments`.
+- Idiomas soportados no disponibles en la información; el comportamiento multilingüe no está documentado.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de sesgo en la model card.
+- Aunque la licencia es Apache 2.0, conviene verificar los términos del modelo base Qwen4-35B-A3B antes de uso comercial.
+- El repositorio tiene 42,9 GB, por encima de lo que cabe en muchos discos de sistema; la descarga y el almacenamiento deben planificarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ultimaterex/Qwen4-35B-A3B-W4A16-AutoRound-24GB
+- Modelo en Hugging Face: https://huggingface.co/ultimaterex/Qwen4-35B-A3B-W4A16-AutoRound-24GB
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Cuantizacion de referencia MTP: https://huggingface.co/Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE
-- PR de soporte upstream en vLLM: https://github.com/vllm-project/vllm/pull/71659
+- Versión FP8 del base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Licencia del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Pull request de soporte en vLLM: https://github.com/vllm-project/vllm/pull/71659

@@ -2,106 +2,105 @@
 
 ## Resumen
 
-UnimeType Transliteration 2.0 0.8B (v2.6) es un modelo especializado de transliteración para motores de entrada (IME) que convierte texto romanizado o escrito en ASCII a escritura nativa en 12 idiomas y 13 modos de salida. Lo desarrolla UnimeType y se distribuye con licencia Apache 2.0. Está afinado a partir de Qwen/Qwen3.5-0.8B y empaquetado en formato MLX de 6 bits para inferencia local en Apple Silicon, con variantes paralelas en BF16 Safetensors y GGUF publicadas por el mismo autor.
+UnimeType Transliteration 2.0 0.8B (v2.6) es un modelo especializado en transliteración para motores de entrada (IME) que funciona en local. Lo desarrolla UnimeType y se obtiene mediante ajuste fino del modelo base Qwen/Qwen3.5-0.8B en precisión BF16 sin cuantizar. Su función es convertir texto romanizado o escrito en ASCII a la escritura nativa de 12 idiomas (13 modos de salida), manteniendo intactos los términos en inglés insertados, las menciones con arroba, las URL, los fragmentos de código, las rutas de archivo, los números y los saltos de línea.
 
-El modelo no es un chatbot generalista: es un motor determinista de conversión que recibe un objeto JSON compacto como mensaje de usuario con prompt de sistema vacío y temperatura 0. Su objetivo es permitir una única disposición de teclado ASCII para todos los idiomas del usuario, convirtiendo el texto romanizado en el lugar solo cuando se desea escritura nativa, sin cambiar de teclado entre aplicaciones ni a mitad de frase.
+El modelo resuelve un problema muy concreto: el usuario quiere mantener una distribución de teclado ASCII limpia para atajos de una sola tecla (Figma, Blender, WASD en juegos, comandos LaTeX, terminal) y, al mismo tiempo, poder escribir en chino, japonés, hindi, árabe, ruso, griego, vietnamita o lenguas latinas sin cambiar de teclado ni a mitad de frase. La versión v2.6 amplía la cobertura de 4 a 12 idiomas, elimina el prompt de sistema (0 tokens de prefijo) y añade recuperación de erratas por teclas adyacentes.
 
-La versión 2.6 amplía la cobertura de 4 idiomas a 12 (chino, japonés en modos natural y kana, hindi, árabe, ruso, griego, vietnamita, español, francés, portugués, alemán e italiano), introduce recuperación de errores tipográficos por teclas adyacentes en escritura a ciegas y elimina la latencia de tokens de razonamiento mediante una plantilla de chat no pensante. El checkpoint tiene 752.393.024 parámetros reales en safetensors y el repositorio ocupa 1,9 GB.
+Arquitectura transformer heredada de Qwen3.5, con 752.393.024 parámetros reales según safetensors y un repositorio de 1,9 GB en formato MLX de 6 bits. Está pensado para inferencia en dispositivo (Apple Silicon, WebAssembly en navegador, móvil) y se distribuye bajo licencia Apache 2.0. Existe una versión 3.0 posterior que el autor recomienda para nuevos despliegues; este repositorio se conserva por reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (fine-tune de Qwen/Qwen3.5-0.8B) |
+| Arquitectura | Transformer (derivada de Qwen3.5, familia qwen3_5) |
 | Parametros totales | 752.393.024 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit (MLX); variantes del autor en BF16 Safetensors y GGUF Q4_K_M / Q8_0 |
-| Idiomas soportados | en, zh, ja, hi, ar, ru, el, vi, es, fr, pt, de, it (12 idiomas, 13 modos de salida) |
+| Tipos de cuantizacion | MLX 6-bit (este repo); BF16 Safetensors y GGUF Q4_K_M / Q8_0 en repos hermanos |
+| Idiomas soportados | 12 idiomas / 13 modos: chino (pinyin), japones (romaji natural y kana), hindi (hinglish), arabe (arabizi), ruso, griego, vietnamita, espanol, frances, portugues, aleman, italiano; metadatos de HF declaran en, zh, ja, hi, ar |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX 6-bit); también BF16 safetensors y GGUF en repos separados |
+| Formato de pesos | safetensors (MLX 6-bit); variantes BF16 y GGUF en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del transformer decoder-only Qwen/Qwen3.5-0.8B, partiendo de los pesos en BF16 sin cuantizar y posteriormente cuantizado a 6 bits para el runtime MLX. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, aunque identifica la versión de datos como `dataset_v5.1`. El entrenamiento está orientado a una tarea de conversión cerrada: transliteración de entrada romanizada a escritura nativa, preservando intactos términos en inglés inline, menciones `@handle`, URLs, fragmentos de código, rutas de fichero, números y saltos de línea.
+El modelo parte de Qwen/Qwen3.5-0.8B sin cuantizar en BF16 y se ajusta de forma supervisada para una tarea determinista de transliteración. No se documenta en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, más allá de la referencia a `dataset_v5.1` y al protocolo `unimetype-convert-short-v3`. No se menciona uso de RLHF ni de DPO.
 
-La innovación principal está en el protocolo de inferencia `unimetype-convert-short-v3`: un mensaje de usuario en JSON compacto de una sola línea con prompt de sistema vacío (0 tokens de prefijo) y temperatura 0, lo que produce una conversión determinista. La plantilla de chat incorpora `<|im_start|>assistant\n<think>\n\n</think>\n\n` de forma incondicional en `chat_template.jinja` para las tres distribuciones (MLX, Safetensors y GGUF), de modo que la salida convertida se emite desde el primer token sin latencia de razonamiento. La versión 2.6 añade recuperación de errores tipográficos por transposición de teclas adyacentes (por ejemplo `shujuuk` → `数据库`, `yanchanghiu` → `演唱会`, `yanuhuo` → `验货`), respeto de entradas dinámicas de `lexicon` para contactos y marcas sin secuestro por homófonos, y emisión limpia de `UNIMETYPE_NO_ALTERNATIVE` cuando se agotan las alternativas de reconversión de conjunto cerrado.
+La innovación principal es de protocolo e ingeniería de inferencia más que de arquitectura: el modelo consume un mensaje de usuario en JSON compacto de una sola línea con prompt de sistema vacío (0 tokens de prefijo), lo que reduce la latencia de prefill. La plantilla de chat incluye de forma incondicional las etiquetas think vacías en `chat_template.jinja` (en MLX, Safetensors y GGUF), de modo que LM Studio, `mlx-lm` y `llama.cpp` emiten el texto convertido desde el primer token sin latencia de razonamiento. La versión v2.6 añade recuperación de transposiciones de teclas adyacentes propias de escritura rápida, respeto de un léxico dinámico (contactos, marcas) sin secuestro homófono falsos positivos, y emisión limpia de `UNIMETYPE_NO_ALTERNATIVE` cuando se agotan las alternativas de reconversión en conjunto cerrado.
 
 ## Capacidades
 
-- Transliteración de entrada romanizada a escritura nativa en 12 idiomas: pinyin chino, romaji japonés (modos `natural` y `kana`), hinglish hindi, arabizi árabe, ruso, griego, vietnamita, español, francés, portugués, alemán e italiano.
-- Preservación de contenido no transliterable: términos en inglés inline, `@handles`, URLs, code spans, rutas de fichero, números y saltos de línea.
-- Recuperación de errores tipográficos por teclas adyacentes en escritura a ciegas.
-- Soporte de `lexicon` dinámico para entradas de contactos y marcas, con control de falsos positivos por homófonos.
-- Reconversión de conjunto cerrado con señal explícita de agotamiento (`UNIMETYPE_NO_ALTERNATIVE`).
-- Plantilla de chat no pensante: salida desde el primer token sin tokens de razonamiento.
-- Compatibilidad drop-in con todos los clientes de `Transliteration-2.0` mediante el protocolo `unimetype-convert-short-v3`.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso; el modelo está diseñado como motor de conversión cerrado.
+- Transliteración determinista de entrada romanizada o ASCII a escritura nativa en 12 idiomas y 13 modos de salida.
+- Preservación de términos en inglés insertados, menciones con arroba, URL, fragmentos de código, rutas de archivo, números y saltos de línea.
+- Recuperación de erratas por teclas adyacentes en escritura ciega (por ejemplo, transposiciones típicas de mecanografía rápida).
+- Respeto de un léxico dinámico para entradas de contactos y marcas, evitando sustituciones homófonas no deseadas.
+- Reconversión en conjunto cerrado con señal explícita de agotamiento (`UNIMETYPE_NO_ALTERNATIVE`).
+- Plantilla de chat no pensante con etiquetas think vacías, para salida inmediata en el primer token.
+- Compatibilidad drop-in con todos los clientes de `Transliteration-2.0`.
+- No se documentan capacidades de visión, audio, tool calling ni razonamiento multi-paso; el modelo está especializado en una única tarea.
 
 ## Casos de uso
 
-- Motor IME de sistema en macOS, Windows, Linux, iOS, Android y ChromeOS: el modelo convierte in-place el texto romanizado en la aplicación activa (Slack, Mail, WhatsApp, WeChat, LINE) sin cambiar de teclado, manteniendo una disposición ASCII limpia para atajos de una tecla.
-- Escritura multilingüe en entornos creativos: conserva los atajos de una tecla en Figma o Blender y los comandos LaTeX en Overleaf mientras permite escribir en escritura nativa cuando se invoca la conversión.
-- Flujos de terminal e IDE: al preservar rutas de fichero, code spans y números, el modelo puede integrarse en editores y terminales sin corromper comandos ni identificadores.
-- Control en juegos: la disposición ASCII se mantiene para WASD y otras teclas de acción, con conversión puntual del texto de chat a escritura nativa.
-- Corrección de errores de tecleo rápido: la recuperación de transposiciones de teclas adyacentes permite reparar entradas como `shujuuk` o `yanchanghiu` sin reescritura manual.
-- Gestión de contactos y marcas: el `lexicon` dinámico permite mantener nombres de contactos y marcas correctos sin que homófonos los sobrescriban.
-- Despliegue local en navegador: la variante de 0,8B está pensada para inferencia WebAssembly en el navegador (playground del autor) y para móvil, con huella de aproximadamente 0,5–0,7 GB.
-- Integración en aplicaciones de terceros: el protocolo JSON compacto con temperatura 0 permite incorporar la conversión a cualquier cliente compatible con `Transliteration-2.0`.
+- Teclado de entrada universal en escritorio: el usuario mantiene una distribución ASCII para atajos de una sola tecla en Figma, Blender o juegos (WASD) y convierte en el sitio el texto romanizado a escritura nativa solo cuando lo necesita, sin cambiar de teclado ni a mitad de frase.
+- Flujos de terminal e IDE: al preservar rutas de archivo, fragmentos de código y números, el modelo permite escribir comandos y código en ASCII y transliterar únicamente el texto natural dirigido a documentación o comentarios.
+- Mensajería multilingüe en Slack, Mail, WhatsApp, WeChat o LINE: con 12 idiomas y 13 modos en un solo modelo de 0,8B, se puede cambiar entre conversaciones en distintos idiomas sin instalar teclados adicionales.
+- Entrada en móvil y navegador: el tamaño reducido (repo de 1,9 GB en 6 bits, aproximadamente 0,5-0,7 GB de huella según el autor) y la variante WebAssembly permiten inferencia en dispositivo en iOS, Android y ChromeOS, sin conexión.
+- Escritura de pinyin, romaji, hinglish y arabizi: cubre los cuatro sistemas de romanización más habituales para chino, japonés, hindi y árabe, con modos natural y kana para japonés.
+- Recuperación de erratas en mecanografía rápida: la reparación de teclas adyacentes corrige transposiciones reales (por ejemplo, `shujuuk` a 数据库 o `yanchanghiu` a 演唱会) sin exigir al usuario reescribir la entrada.
+- Integración en aplicaciones de terceros: el protocolo JSON compacto y el prompt de sistema vacío facilitan el despliegue en `mlx-lm`, `llama.cpp`, LM Studio, Ollama y vLLM con un contrato de entrada estable.
 
 ## Benchmarks y rendimiento
 
-La model card proporcionada solo incluye cifras de rendimiento para el tier 9B de la familia, no para este checkpoint de 0,8B. Se reproducen a continuación los datos publicados para el 9B, que no deben atribuirse al modelo de 0,8B:
+La model card reporta resultados del tier 9B, no del 0.8B, por lo que no se dispone de cifras propias de este checkpoint. Se reproducen a título de contexto del family, indicando el tier:
 
-| Suite | Resultado 9B | Referencia |
+| Suite | Tier 9B (strict accuracy) | Referencia cloud |
 |---|---|---|
-| `v4`-aligned (708 casos), precisión estricta | 92,09% | +1,27 pp frente a DeepSeek V4.1 Flash (con prompt de sistema de producción de ~2.800 tokens) |
-| `Core-5` | 90,94% | +0,64 pp frente a la nube |
-| `Dogfood-30` | 76,7% | iguala a la nube |
-| `OOD-Unseen-20` (reparación de sonda) | 90,0% (18/20) | no disponible |
+| Suite v4 alineada (708 casos) | 92,09 % | DeepSeek V4.1 Flash: +1,27 pp por debajo, con prompt de sistema de producción de ~2.800 tokens |
+| Core-5 | 90,94 % | +0,64 pp por encima del cloud |
+| Dogfood-30 | 76,7 % | iguala al cloud |
+| OOD-Unseen-20 (reparación de sonda) | 90,0 % (18/20) | no disponible |
 
-No se han publicado resultados de benchmarks del checkpoint 0,8B en la información disponible.
+Para el checkpoint 0.8B no se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante MLX 6-bit ocupa aproximadamente 0,5–0,7 GB según la model card, lo que la sitúa en el rango de móvil y navegador.
-- GPU recomendadas: el checkpoint está empaquetado para Apple Silicon con MLX; para GPU NVIDIA se recomienda usar la variante BF16 Safetensors o GGUF del mismo autor.
-- Cabe en GPU de consumo: sí, con amplio margen en cualquier GPU consumer actual; también en Apple Silicon de gama baja y en inferencia WebAssembly en navegador.
-- Opciones de despliegue: `mlx-lm` (este repo), llama.cpp, LM Studio, Ollama (con Modelfiles publicados por el autor), vLLM y TGI con la variante BF16 Safetensors.
-- Latencia y throughput: no disponibles de forma numérica; la plantilla no pensante elimina los tokens de razonamiento y la salida se emite desde el primer token.
+- VRAM estimada: aproximadamente 0,5-0,7 GB de huella para el tier 0.8B según el autor; el repo MLX 6-bit ocupa 1,9 GB en disco.
+- GPU recomendadas: no se especifican; el foco del autor es Apple Silicon (MLX) y CPU/navegador vía WebAssembly y `llama.cpp`.
+- Cabe en GPU de consumo: sí, por tamaño; cualquier GPU con al menos 1-2 GB de memoria libre puede alojar la variante GGUF Q4_K_M o el MLX 6-bit. No se detallan modelos concretos (RTX 4090, etc.) en la información disponible.
+- Opciones de despliegue: `mlx-lm` (Apple Silicon), `llama.cpp`, LM Studio, Ollama (con Modelfiles incluidos en el repositorio de GitHub), vLLM con la variante BF16 Safetensors, y WebAssembly en navegador.
+- Latencia y throughput: no disponibles. El diseño busca minimizar latencia mediante prompt de sistema vacío y plantilla no pensante, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas/modos | Licencia | Formatos |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UnimeType Transliteration 2.0 0.8B (este) | 752.393.024 | no disponible | 12 idiomas / 13 modos | Apache 2.0 | MLX 6-bit, BF16 safetensors, GGUF |
-| UnimeType Transliteration 2.0 4B | no disponible en la información | no disponible | 12 idiomas / 13 modos | Apache 2.0 | MLX 6-bit, BF16 safetensors, GGUF |
-| UnimeType Transliteration 2.0 9B | no disponible en la información | no disponible | 12 idiomas / 13 modos | Apache 2.0 | MLX 6-bit, BF16 safetensors, GGUF |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B (clase) | no disponible | multilingüe general | no disponible en la información | safetensors |
+| UnimeType Transliteration 2.0 0.8B | 752 M | no disponible | Transliteracion IME, 12 idiomas | Apache 2.0 | HF (MLX, BF16, GGUF) |
+| UnimeType Transliteration 3.0 0.8B | no disponible | no disponible | Sucesor, 12 idiomas, hasta +16 pp de precision ciega | no disponible | HF |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | LLM generalista | no disponible | HF |
 
-No se dispone de datos de benchmarks del 0,8B que permitan comparar rendimiento con las alternativas de la misma categoría.
+No se dispone de datos de benchmarks del 0.8B que permitan una comparación cuantitativa con alternativas; la comparación con la versión 3.0 se basa únicamente en la afirmación del autor sobre mejoras de precisión.
 
 ## Limitaciones y advertencias
 
-- No es un chatbot generalista: está diseñado para recibir un JSON compacto con prompt de sistema vacío y temperatura 0; usarlo como modelo conversacional abierto producirá resultados fuera de su dominio.
-- Riesgo de alucinación en la conversión: aunque la tarea es determinista, entradas ambiguas o fuera de distribución pueden producir transliteraciones incorrectas; la señal `UNIMETYPE_NO_ALTERNATIVE` solo cubre la reconversión de conjunto cerrado.
-- Cobertura limitada a 12 idiomas y 13 modos; no se documentan otros idiomas ni escrituras.
-- La longitud de contexto no está publicada, lo que dificulta planificar entradas largas.
-- Sesgos conocidos: no documentados en la información disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-0.8B.
-- El checkpoint de este repositorio es MLX 6-bit; para producción en GPU NVIDIA hay que usar las variantes BF16 o GGUF del autor, no estos pesos.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; no debe asumirse su disponibilidad.
+- Modelo de tarea única: está especializado en transliteración IME; no es adecuado para generación de texto general, razonamiento, código ni matemáticas.
+- Repositorio preservado por reproducibilidad: el autor recomienda migrar a Transliteration 3.0 para nuevos despliegues; no se garantizan actualizaciones.
+- Idiomas: los metadatos de Hugging Face declaran solo en, zh, ja, hi, ar, mientras que la model card amplía a 12 idiomas; conviene validar el comportamiento real en ruso, griego, vietnamita y lenguas latinas antes de producción.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento en entradas largas o conversaciones multi-turno extensas.
+- Riesgo de sustitución homófona no deseada pese al léxico dinámico; la señal `UNIMETYPE_NO_ALTERNATIVE` ayuda a detectar el agotamiento de alternativas, pero no cubre todos los casos.
+- Sin datos publicados de sesgos, alucinación o robustez fuera de las suites internas del autor.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.5 conviene revisar los términos del modelo base.
+- El rendimiento reportado en benchmarks corresponde al tier 9B, no al 0.8B; no extrapolar cifras.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UnimeType/Transliteration-2.0-0.8B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Variante BF16 Safetensors: https://huggingface.co/UnimeType/Transliteration-2.0-0.8B-Safetensors
 - Variante GGUF: https://huggingface.co/UnimeType/Transliteration-2.0-0.8B-GGUF
 - Tier 4B (MLX): https://huggingface.co/UnimeType/Transliteration-2.0-4B
 - Tier 9B (MLX): https://huggingface.co/UnimeType/Transliteration-2.0-9B
-- Repositorio GitHub con toolkit de inferencia local: https://github.com/UnimeType/transliteration
+- Sucesor 3.0: https://huggingface.co/UnimeType/Transliteration-3.0-0.8B
+- Coleccion 3.0: https://huggingface.co/collections/UnimeType/unimetype-transliteration-30-6b195ff092b85e9a6d3a7a80
+- Repositorio GitHub (toolkit, Ollama, especificacion short-v3): https://github.com/UnimeType/transliteration
 - Playground interactivo: https://huggingface.co/spaces/UnimeType/Transliteration-Playground
-- Descarga de la aplicación de teclado: https://unimetype.com/download
-- Metodología de evaluación y guía de LM Studio: https://unimetype.com/blog/how-we-evaluate-transliteration-models
-- Sitio del autor: https://unimetype.com
+- Aplicacion de teclado: https://unimetype.com/download
+- Metodologia de evaluacion: https://unimetype.com/blog/how-we-evaluate-transliteration-models
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

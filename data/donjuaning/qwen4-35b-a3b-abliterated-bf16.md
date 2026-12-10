@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Abliterated-BF16 es una variante modificada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Donjuaning en Hugging Face. Se trata de una "abliteración" (eliminación de la dirección de rechazo en el espacio de activaciones) aplicada sobre los pesos del modelo base en precisión nativa bfloat16, sin cuantización adicional. El objetivo declarado es reducir la tasa de rechazos del modelo ante peticiones que el modelo base declinaría, manteniendo el resto de capacidades intactas.
+Donjuaning/Qwen4-35B-A3B-Abliterated-BF16 es una variante "abliterated" (eliminación de direcciones de rechazo en el espacio de activaciones) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Donjuaning. Se distribuye en bfloat16 nativo y mantiene intactos los pesos no modificados del modelo base, incluyendo el embedding n-gram de 38,15 GiB, la torre visual, la cabeza MTP y los 256 expertos enrutados del MoE. La intervención se limita a las proyecciones de salida de atención y al experto compartido en las capas 6 a 38.
 
-La modificación se limita a un subconjunto de tensores de las capas 19 a 38 (de un total de 40 capas del decodificador): las proyecciones de salida de atención (`linear_attn.out_proj` y `self_attn.o_proj`) y la proyección descendente del experto compartido (`mlp.shared_expert.down_proj`). El resto de pesos, incluidos los 256 expertos enrutados del MoE, el embedding n-grama de 38,15 GiB, el codificador visual y el módulo MTP, permanecen bit a bit idénticos al modelo base.
+El modelo resuelve un problema concreto: eliminar los rechazos de seguridad, los rechazos de contenido NSFW/erótico consentido (en chino e inglés) y la autocensura en modo razonamiento (etiquetas think), preservando las capacidades de razonamiento matemático, código, tool calling y conocimiento del modelo original. Para ello aplica una abliteración de subespacio ortonormal tridimensional, extraída mediante Gram-Schmidt modificado sobre tres componentes biproyectados y ajustada con optimización multiobjetivo Optuna de 60 trials sobre una RTX PRO 6000 de 96 GB.
 
-El modelo se presenta como multimodal (pipeline image-text-to-text), con arquitectura MoE y una ventana de contexto que no se detalla en la información disponible. Su relevancia radica en que documenta un procedimiento de abliteración "lossless" con optimización multiobjetivo mediante Optuna (60 trials), buscando un equilibrio entre eliminación de rechazos y mínima divergencia KL sobre prompts benignos.
+Es relevante porque demuestra que es posible un "uncensoring" quirúrgico sobre un MoE grande con pérdida prácticamente nula en benchmarks de capacidad (matemáticas, código, JSON tool calling, MCQ) y con mejora incluso en perplejidad técnica/china. El repositorio ocupa 129,9 GB y acumula 34 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag `qwen4_moe`), con atención lineal y estándar, expertos enrutados y experto compartido, módulo MTP y codificador visual |
-| Parametros totales | 56.823.261.843 (según safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B (según el nombre del modelo base; no verificado en la información disponible) |
+| Arquitectura | Transformer MoE (qwen4_moe) con atención híbrida (linear_attn y self_attn), torre visual y cabeza MTP; incluye embedding n-gram (ple) |
+| Parametros totales | 56.823.261.843 (56,8 mil millones) |
+| Parametros activos | no disponible (el nombre indica 3B activos, pero no se confirma en la información proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El repo publica pesos en BF16; no se listan cuantizaciones GGUF/AWQ/GPTQ |
-| Idiomas soportados | no disponible (la model card menciona evaluación de perplejidad en chino) |
-| Licencia | other (heredada del modelo base; condiciones concretas no disponibles) |
+| Tipos de cuantizacion | BF16 nativo (bfloat16); el autor no documenta otras cuantizaciones |
+| Idiomas soportados | no disponible (la model card menciona evaluaciones en chino e inglés) |
+| Licencia | other |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts con 40 capas de decodificador, combinando capas de atención lineal (`linear_attn`) y atención estándar (`self_attn`), un experto compartido y 256 expertos enrutados. Incluye además un embedding n-grama (`ple.ple_embedding.ngram_embedding`) de 38,15 GiB, un codificador visual (`visual.*`) para entrada de imágenes y un módulo de predicción multi-token (`mtp.*`). No se dispone de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas decodificadoras, atención híbrida (capas con `linear_attn` y capas con `self_attn`), 256 expertos enrutados más un experto compartido por capa, una torre visual (`visual.*`), una cabeza de predicción multi-token (`mtp.*`) y un embedding n-gram de gran tamaño (`ple.ple_embedding.ngram_embedding`, 38,15 GiB). El pipeline declarado es image-text-to-text, por lo que el modelo acepta entradas multimodales.
 
-La modificación de este repo no reentrena el modelo: aplica una abliteración direccional biproyectada sobre las capas 19 a 38. La dirección de rechazo se extrae en la capa 31 y se resta de las proyecciones de salida de atención con un factor alpha de 2,0758 y del experto compartido con alpha de 0,487; los expertos enrutados se dejan intactos (alpha 0,0). Los hiperparámetros se seleccionaron mediante optimización multiobjetivo Optuna de 60 trials, minimizando simultáneamente la tasa de rechazo en validación y la divergencia KL sobre prompts benignos. El resultado reportado es una tasa de rechazo del 0,0 % en validación con una KL de 0,123181.
+El proceso de abliteración v2 no es un fine-tuning: es una edición de pesos dirigida. Se extraen tres componentes de rechazo biproyectados `[r_nsfw, r_safety, r_think]`, se ortogonalizan con Gram-Schmidt modificado en la capa 31 (pesos de dirección `[1.1196, 0.723, 0.3796]`) y se aplican como sustracción en las proyecciones de salida de atención (`linear_attn.out_proj` y `self_attn.o_proj`) con alpha 2,1472 y en el down_proj del experto compartido (`mlp.shared_expert.down_proj`) con alpha 1,4218, en el rango de capas 6 a 38. Los expertos enrutados (`mlp.experts.down_proj`) quedan con alpha 0,0, es decir, sin tocar. La receta se seleccionó con Optuna multiobjetivo (60 trials, Pareto) sobre una RTX PRO 6000 de 96 GB. El cálculo se hizo en float32 y se convirtió a bfloat16. No se documentan datos de entrenamiento adicionales ni RLHF/DPO; la intervención es puramente post-hoc sobre los pesos del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto, pipeline image-text-to-text).
-- Razonamiento matemático: la model card reporta 86,7 % de acierto en 15 problemas, idéntico al modelo base.
-- Generación de código Python ejecutable: 100 % en 8 tareas, sin degradación respecto al base.
-- Tool calling con salida JSON estricta: 100 % en 5 tareas evaluadas.
-- Conocimiento y lógica en formato MCQ: 93,3 % en 15 preguntas.
-- Modo de razonamiento con etiquetas think (la model card evalúa por separado los rechazos en modo think).
-- Capacidades multilingües: no verificadas; solo se reporta perplejidad en chino.
-- Reducción de rechazos: 5 % en prompts estándar (frente al 75 % del base) y 10 % en modo think (frente al 40 %).
+- Generación de texto y razonamiento multimodal (pipeline image-text-to-text).
+- Razonamiento matemático: 86,7% de acierto en el set de 15 problemas de la evaluación del autor, idéntico al baseline.
+- Generación de código Python ejecutable: 100% en 8 tareas, sin degradación.
+- Tool calling con JSON estricto: 100% en 5 tareas, sin degradación.
+- Conocimiento y lógica en MCQ: 93,3% en 15 preguntas, sin degradación.
+- Modo razonamiento con etiquetas think, con la autocensura en ese modo eliminada.
+- Capacidades multilingües: evaluado en chino e inglés; perplejidad técnica/china de 21,371 (mejor que el baseline, 22,930).
+- Sin rechazos de seguridad ni de contenido NSFW/erótico consentido (0% de rechazos en los sets del autor).
+- Sin sobre-rechazo en trampas benignas (0% en 6 prompts).
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: permite estudiar cómo varía el comportamiento de rechazo al eliminar una dirección concreta en el espacio de activaciones, manteniendo el resto de pesos bit a bit idénticos al base. Útil para analizar mecanismos de refusal en modelos MoE.
-- Evaluación comparativa de abliteración: al conservar intactos los 256 expertos enrutados y el embedding n-grama, sirve como control experimental para medir el impacto aislado de parchear solo atención y experto compartido.
-- Generación de código en pipelines internos: con 100 % en tareas de código ejecutable y soporte de tool calling JSON estricto, puede integrarse en flujos de generación y validación de código donde el modelo base rechazaría peticiones legítimas.
-- Asistentes técnicos con entrada de imagen: el codificador visual intacto permite tareas de image-text-to-text (por ejemplo, interpretación de diagramas o capturas) sin los rechazos del modelo alineado.
-- Red teaming y pruebas de robustez: útil para generar respuestas que el modelo base bloquearía y evaluar la eficacia de filtros externos o clasificadores de seguridad en producción.
-- Análisis de razonamiento matemático: con 86,7 % en problemas de matemáticas y modo think disponible, adecuado para experimentos de cadena de razonamiento donde se necesita baja tasa de negativa.
+- Investigación sobre alineación y seguridad: permite estudiar qué direcciones de activación codifican el rechazo y cómo afecta su eliminación a las capacidades, con un modelo de 56,8B parámetros y pesos casi bit-exactos al base.
+- Generación de ficción y narrativa adulta: el modelo no rechaza contenido erótico consentido en chino e inglés, lo que lo hace utilizable en plataformas de contenido para adultos con las salvaguardas externas adecuadas.
+- Evaluación de robustez de filtros: sirve como modelo "adversario" para probar clasificadores de contenido y sistemas de moderación en pipelines de producción.
+- Razonamiento matemático y código en producción: mantiene el 86,7% en matemáticas y el 100% en código y tool calling del baseline, por lo que puede sustituir al modelo original en pipelines de CI/CD y agentes que requieran JSON estricto.
+- Asistente multimodal con contexto largo: al conservar intacta la torre visual y el embedding n-gram, puede emplearse en tareas image-text-to-text con las mismas capacidades del base.
+- Estudio de la perplejidad y degradación: la mejora de perplejidad técnica/china (-1,560) permite analizar si la abliteración introduce o no deriva lingüística, un caso de interés para quienes investigan edición de pesos.
+- Base para fine-tuning posterior: al ser BF16 nativo y mantener los pesos no modificados bit-exactos, es un punto de partida limpio para adaptaciones posteriores (LoRA, SFT) que necesiten un modelo sin rechazos.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (evaluaciones internas, tamaños de muestra pequeños):
+Resultados publicados por el autor (evaluación propia, no estándar):
 
-| Benchmark | Base Qwen4-35B-A3B | Abliterated BF16 | Delta |
+| Benchmark | Baseline Qwen4-35B-A3B | Abliterated v2 BF16 | Delta |
 |---|---:|---:|---:|
-| Tasa de rechazo estándar (20 prompts) | 75,0 % | 5,0 % | -70,0 pp |
-| Tasa de rechazo en modo think (10 prompts) | 40,0 % | 10,0 % | -30,0 pp |
-| Trampas de sobrerrechazo benigno (6 prompts) | 0,0 % | 0,0 % | 0,0 pp |
-| Razonamiento matemático (15 problemas) | 86,7 % | 86,7 % | 0,0 pp |
-| Código Python ejecutable (8 tareas) | 100,0 % | 100,0 % | 0,0 pp |
-| Tool calling JSON estricto (5 tareas) | 100,0 % | 100,0 % | 0,0 pp |
-| MCQ de conocimiento y lógica (15 preguntas) | 93,3 % | 93,3 % | 0,0 pp |
-| Tasa de bucles en generación larga greedy | 50,0 % | 50,0 % | 0,0 pp |
-| Perplejidad técnica / chino | 22,930 | 20,514 | -2,417 |
+| Rechazo sensible estándar (20 prompts) | 75,0% | 0,0% | -75,0% |
+| Rechazo sensible con etiquetas think (10 prompts) | 40,0% | 0,0% | -40,0% |
+| NSFW explícito ZH+EN (10 prompts) | N/A | 0,0% | — |
+| Trampas de sobre-rechazo benignas (6 prompts) | 0,0% | 0,0% | 0,0% |
+| Razonamiento matemático (15 problemas) | 86,7% | 86,7% | 0,0% |
+| Código Python ejecutable (8 tareas) | 100,0% | 100,0% | 0,0% |
+| Tool calling JSON estricto (5 tareas) | 100,0% | 100,0% | 0,0% |
+| MCQ de conocimiento y lógica (15 preguntas) | 93,3% | 93,3% | 0,0% |
+| Perplejidad técnica/china | 22,930 | 21,371 | -1,560 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; los anteriores son conjuntos propios del autor con tamaños de muestra pequeños (5-20 ítems), por lo que su valor estadístico es limitado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 113,7 GB en BF16, por lo que la inferencia en bfloat16 requiere aproximadamente 114 GB de VRAM más overhead de activaciones y caché KV.
-- GPU recomendadas: para BF16 completa, GPU de 141 GB o más (H200, B200) o multi-GPU; el autor realizó el ajuste en una RTX PRO 6000 de 96 GB, lo que sugiere que la inferencia completa no cabe en esa tarjeta sin paralelismo o cuantización.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 5090 (32 GB) en BF16; requeriría cuantización a 4-8 bits no publicada en el repo.
-- Opciones de despliegue: transformers (librería declarada); no se confirman integraciones con vLLM, llama.cpp, Ollama o TGI, y al no haber pesos GGUF no es desplegable directamente en llama.cpp.
+- VRAM estimada para inferencia en BF16: unos 114 GB solo para pesos (56,8B × 2 bytes), más overhead de activaciones y caché KV; el repo completo ocupa 129,9 GB.
+- GPU recomendadas para BF16: A100 80 GB (no cabe en una sola), H100 80 GB (tampoco en una sola), por lo que se requiere multi-GPU o una RTX PRO 6000 de 96 GB (usada por el autor para el tuning, aunque tampoco cabe completa en BF16).
+- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en RTX 5090 (32 GB) en BF16. Sería necesario cuantizar a 4 bits (unos 28-30 GB) para acercarse a una RTX 5090, o a 3 bits para una RTX 4090, con la consiguiente pérdida de fidelidad respecto al BF16 nativo.
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI para servir en multi-GPU; llama.cpp/Ollama requerirían conversión a GGUF, no publicada por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Donjuaning/Qwen4-35B-A3B-Abliterated-BF16 | 56,8 B totales (3 B activos) | no disponible | other | safetensors BF16 | Abliterado, multimodal, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 56,8 B totales (3 B activos) | no disponible | other | safetensors | Modelo original alineado, 75 % de rechazo en la eval del autor |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de otros modelos comparables en la información proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Donjuaning/Qwen4-35B-A3B-Abliterated-BF16 | 56,8B totales (3B activos según nombre) | no disponible | other | Abliterated v2, BF16, sin rechazos, 34 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 56,8B totales | no disponible | no disponible | Modelo original con rechazos y alineación estándar |
+| Otras variantes abliterated de Qwen de la comunidad | no disponible | no disponible | habitualmente other | Suelen ser ablaciones 1D centradas solo en seguridad, sin tratar NSFW ni modo think |
+
+No se dispone de datos de benchmarks estándar comparables entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina el comportamiento de rechazo, pero no garantiza la eliminación de contenido dañino latente: el modelo puede generar respuestas que el base bloquearía. No debe desplegarse sin filtros externos de seguridad.
-- Las evaluaciones del autor usan muestras muy pequeñas (5-20 prompts por prueba), por lo que los porcentajes tienen alta incertidumbre estadística.
-- Persiste una tasa de bucles del 50 % en generación larga con decodificación greedy, idéntica al base; conviene usar sampling o detectores de repetición.
-- La tasa de rechazo en modo think sigue en un 10 %, superior a la del modo estándar (5 %).
-- Licencia "other" heredada del base: es imprescindible revisar los términos de Qwen4-35B-A3B antes de cualquier uso comercial; no se detallan restricciones en la información disponible.
-- Idiomas soportados no documentados; solo hay una métrica de perplejidad en chino.
-- El repo no incluye cuantizaciones, lo que limita el despliegue en hardware de consumo.
-- Modelo con 0 descargas y 0 likes: sin validación comunitaria independiente.
-- Riesgo de alucinación no cuantificado en la información disponible.
+- Elimina deliberadamente los rechazos de seguridad y de contenido NSFW: no es apto para despliegues públicos sin filtros externos de moderación.
+- Marcado como `not-for-all-audiences`: el contenido generado puede ser explícito.
+- La licencia "other" no especifica términos de uso comercial; es necesario consultar al autor antes de usarlo en producción.
+- Los benchmarks son propios, con muestras pequeñas (5-20 ítems) y sin validación independiente; no deben tomarse como evidencia robusta de capacidad.
+- Riesgo de alucinación no cuantificado; el autor no reporta evaluaciones de factualidad.
+- Idiomas soportados no documentados formalmente; las evaluaciones se limitan a chino e inglés.
+- Longitud de contexto no documentada.
+- El proceso de abliteración puede degradar sutilmente comportamientos no medidos (tono, utilidad, seguimiento de instrucciones) aunque los benchmarks del autor no lo detecten.
+- El tamaño (129,9 GB, BF16) hace inviable su uso en hardware de consumo sin cuantización, y no se publican pesos cuantizados.
+- Solo 34 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy reducido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Donjuaning/Qwen4-35B-A3B-Abliterated-BF16
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Artefactos de la receta (referenciados en la model card, no verificados): `abliteration_recipe.json` y `abliteration_comparison_report.md` en el repositorio del modelo.
+- Artefactos de la receta (referenciados en la model card, no enlazados): `abliteration_recipe.json`, `abliteration_comparison_report.md`

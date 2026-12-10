@@ -5,7 +5,7 @@
   "author": "SlayerLab",
   "url": "https://huggingface.co/SlayerLab/Slayer1B-1.10-Instruct-08.12",
   "created_at": "2026-12-08T13:54:29.000Z",
-  "updated_at": "2026-12-08T14:01:57.000Z",
+  "updated_at": "2026-12-10T02:35:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

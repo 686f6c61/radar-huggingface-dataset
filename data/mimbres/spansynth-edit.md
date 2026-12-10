@@ -2,113 +2,90 @@
 
 ## Resumen
 
-SpanSynth-Edit es un modelo de síntesis y edición de audio musical guiado por MIDI, desarrollado por el usuario mimbres y publicado en Hugging Face bajo licencia Apache 2.0. Su función es doble: sintetizar mezclas de audio multi-instrumento a partir de una partitura MIDI y editar una grabación existente añadiendo, eliminando o modificando notas mediante la revisión de su MIDI, utilizando el audio que rodea a la región seleccionada como guía de timbre.
+SpanSynth-Edit es un modelo de difusión para audio desarrollado por el usuario mimbres, orientado a la síntesis y edición de mezclas musicales multi-instrumento guiadas por MIDI. El modelo resuelve un problema concreto: modificar una grabación musical existente (añadir, eliminar o alterar notas) sin necesidad de volver a interpretarla ni de disponer de las pistas por separado, regenerando únicamente la región seleccionada y usando el audio circundante como guía de timbre.
 
-El modelo se distribuye con el pipeline audio-to-audio, sigue un enfoque de flow matching y sus pesos están en formato safetensors, con un repositorio de 2,6 GB. La inferencia se realiza mediante una interfaz de línea de comandos (`spansynth-edit`) con dos subcomandos, `edit` y `synthesize`, y funciona en GPU NVIDIA con CUDA y bfloat16, en Apple Silicon a través de Metal (PyTorch MPS) y también en CPU.
+Técnicamente es un modelo de flow matching implementado sobre la librería diffusers, con un total de 480.828.384 parámetros (aproximadamente 0,48 mil millones) y un repositorio de 3,3 GB. Su pipeline es audio-to-audio y acepta como entradas un audio de referencia y una partitura MIDI revisada. Está publicado bajo licencia Apache 2.0, lo que facilita su uso comercial, y se distribuye en formato safetensors junto con el código de inferencia en el repositorio.
 
-Su interés práctico reside en que la edición queda anclada a eventos MIDI en lugar de a descripciones textuales, lo que permite operaciones quirúrgicas sobre regiones concretas de una grabación manteniendo la coherencia tímbrica del resto de la mezcla. El autor no publica el número de parámetros, la composición del dataset de entrenamiento ni resultados de benchmarks en la información disponible.
+Es relevante ahora porque combina dos tareas que habitualmente requieren modelos separados (transcripción y síntesis) en un único flujo de edición: se transcribe el audio con YourMT3+, se edita la pianola y se regenera el fragmento afectado. El modelo está pensado para caber en hardware modesto (unos 3,9 GiB de VRAM en pico) y ofrece integración con Diffusers, una CLI propia, una demo web y un flujo de ComfyUI.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo generativo de flow matching (detalles de la red no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | No es contexto de texto: la generación trabaja sobre un recorte de audio de 20,48 s por defecto; el resto de la grabación se conserva sin regenerar |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo opera sobre audio y MIDI, no sobre texto) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (pesos del modelo y del códec; descarga automática en el primer uso) |
-| Pipeline | audio-to-audio |
-| Tareas declaradas | midi-to-audio, audio-to-audio, edición de audio musical |
-| Etiquetas | audio, music, midi, midi-to-audio, audio-to-audio, flow-matching |
-| Tamano del repositorio | 2,6 GB |
-| Entradas | Audio (obligatorio) + MIDI objetivo (obligatorio); opcionalmente MIDI de origen |
-| Modos de edición | `ordinary` (spansynth-edit) y `flowedit` (spansynth-edit + flowedit) |
-| Muestreo por defecto | 16 pasos Euler, escala de guiado CFG 2,0 |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de publicacion | 2026-09-22 |
-| Ultima actualizacion | 2026-09-22 |
+| Arquitectura | Modelo de difusión con flow matching (pipeline audio-to-audio sobre diffusers) |
+| Parametros totales | 480.828.384 (0,48 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de audio por defecto de 20,48 s por generación) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; inferencia en bfloat16) |
+| Idiomas soportados | No disponible (modelo de audio, no de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-SpanSynth-Edit se basa en flow matching: el muestreo se realiza con un integrador Euler configurable (16 pasos por defecto) y una escala de classifier-free guidance aplicada a la condición MIDI (`--cfg`, 2,0 por defecto). El modelo opera sobre una ventana de audio de 20,48 s y genera únicamente la región seleccionada, mientras que el audio fuera de esa región se conserva tal cual. La condición de audio circundante actúa como guía de timbre, lo que permite que las notas generadas encajen con el material original sin necesidad de especificar el instrumento por texto.
+SpanSynth-Edit es un modelo generativo de audio basado en flow matching, la formulación de difusión continua que aprende un campo de velocidad entre una distribución de ruido y la distribución de datos. El pipeline es audio-to-audio: recibe un audio de referencia, una partitura MIDI revisada y una región temporal a regenerar, y sintetiza esa región condicionada por el contexto acústico circundante y por la información MIDI. El modelo incorpora un códec de audio cuyos pesos se descargan automáticamente junto con los del modelo principal.
 
-La edición admite dos variantes. El método `ordinary` (denominado `spansynth-edit`) recibe directamente el MIDI revisado, incluyendo las notas que deben permanecer inalteradas dentro de la región seleccionada. El método `flowedit` (`spansynth-edit` + `flowedit`) requiere además el MIDI original y aplica una técnica de edición de flujos sin inversión. Existen dos modificadores de condicionamiento: `--context-midi`, que usa el MIDI original fuera de la región generada, y `--drop-context-audio`, que elimina la condición de audio contextual.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones arquitectónicas adicionales más allá del esquema de condicionamiento por MIDI y contexto de audio descrito. Tampoco se detalla la topología interna de la red generativa.
+La model card describe dos métodos de edición: el método por defecto, que regenera la región a partir del MIDI revisado completo (incluyendo las notas que deben permanecer iguales), y FlowEdit, que recibe además el MIDI original como fuente y permite una edición más dirigida. El entrenamiento se apoya en mezclas multi-instrumento con anotación MIDI, y el flujo de trabajo recomendado usa YourMT3+ para transcribir el audio de entrada a MIDI antes de editarlo. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis MIDI a audio de mezclas multi-instrumento: convierte una partitura MIDI en audio en la región seleccionada de una grabación.
-- Edición de audio guiada por MIDI: añadir, eliminar o modificar notas revisando el MIDI de la grabación.
-- Guiado de timbre por contexto: utiliza el audio que rodea la región generada para mantener la coherencia tímbrica.
-- Edición sin inversión mediante el método `flowedit`, que emplea el MIDI original y el revisado.
-- Preservación del audio fuera de la región generada, sin regeneración del resto de la mezcla.
-- Control de la fuerza del condicionamiento MIDI mediante la escala CFG.
-- Control del coste de muestreo mediante el número de pasos Euler.
-- Condicionamiento opcional con el MIDI original fuera de la región (`--context-midi`).
-- Validación previa de entradas (`--check-inputs`) sin cargar el modelo.
-- Ejecución en CUDA (bfloat16), Apple Silicon (MPS) y CPU.
-
-No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio-texto ni multilingüismo textual, ya que el modelo no es un modelo de lenguaje.
+- Síntesis de audio musical a partir de MIDI (midi-to-audio) para mezclas multi-instrumento.
+- Edición de audio existente (audio-to-audio): añadir, eliminar o modificar notas revisando el MIDI de la grabación.
+- Generación localizada por región: regenera solo el fragmento seleccionado y conserva el resto de la grabación.
+- Guiado por timbre: usa el audio circundante como referencia para que el fragmento generado encaje con la instrumentación.
+- Dos modos de edición: método por defecto y FlowEdit con MIDI fuente.
+- Integración con Diffusers mediante `SpanSynthEditPipeline` y `custom_pipeline='pipeline'`.
+- CLI propia (`spansynth-edit edit`) para ejecutar ediciones desde línea de comandos.
+- Compatible con GPU NVIDIA (CUDA, bfloat16), Apple Silicon (MPS) y CPU.
+- Flujo de trabajo con ComfyUI y editor de pianola.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de texto o visión: es un modelo exclusivamente de audio.
 
 ## Casos de uso
 
-- Corrección de notas en producción musical: si un instrumento toca una nota equivocada o fuera de tempo, se edita el MIDI de la pista y se regenera solo el fragmento afectado, manteniendo el resto de la mezcla intacta y el timbre coherente con el contexto.
-- Sustitución de instrumentos sobre una toma existente: se reescribe el MIDI con el nuevo instrumento y el modelo sintetiza esa parte anclándose al audio circundante, útil para maquetas o versiones alternativas de un tema.
-- Arreglos y reelaboración de material propio: añadir líneas de acompañamiento o capas de percusión a partir de un MIDI ampliado, sin volver a grabar ni remezclar toda la pieza.
-- Generación de maquetas a partir de partituras MIDI: el subcomando `synthesize` produce audio de la partitura en la región seleccionada usando la grabación como contexto, lo que permite escuchar un arreglo antes de grabarlo.
-- Creación de variaciones para producción de contenido audiovisual: generar distintas versiones de un mismo pasaje (con más o menos instrumentos, notas alteradas) para bandas sonoras de vídeo, videojuegos o publicidad, con un coste de cómputo bajo (unos 3,9 GiB de VRAM pico medidos).
-- Limpieza de tomas con errores puntuales: reparar un acorde mal ejecutado o una nota desafinada editando únicamente esa región del MIDI, conservando la interpretación original en el resto del tema.
-- Aumento de datos para investigación en MIR y generación musical: producir pares audio-MIDI editados de forma controlada, útiles como conjunto de evaluación o entrenamiento para tareas de transcripción, separación o síntesis.
-- Prototipado rápido en flujos de trabajo con DAW: la CLI admite validación de entradas y tiempos sin cargar el modelo, lo que facilita integrar comprobaciones de audio y MIDI en scripts previos a la generación.
+- Corrección de interpretaciones musicales: un productor detecta una nota desafinada o un acorde erróneo en una toma y corrige el MIDI en esa región; el modelo regenera solo ese fragmento manteniendo el timbre del resto de la grabación.
+- Reescritura de arreglos sobre una mezcla ya grabada: se añaden o eliminan instrumentos modificando la pianola y regenerando las regiones afectadas, sin necesidad de stems separados.
+- Prototipado rápido de ideas musicales: a partir de un MIDI boceto, el modelo sintetiza una mezcla multi-instrumento que sirve como maqueta para evaluar el arreglo antes de la producción final.
+- Restauración y limpieza de grabaciones: eliminar notas espurias o pasajes no deseados en una grabación mediante edición del MIDI transcrito con YourMT3+, regenerando únicamente el tramo problemático.
+- Edición asistida en estudio: integrado en ComfyUI, permite a un técnico iterar sobre regiones concretas de una pista con un editor visual de pianola, comparando versiones sin salir del flujo de trabajo.
+- Generación de variaciones controladas: con FlowEdit y el MIDI fuente, producir variantes de un mismo pasaje modificando notas concretas manteniendo la estructura armónica y el timbre de referencia.
+- Docencia e investigación en síntesis musical: el modelo sirve como banco de pruebas para estudiar edición condicionada por MIDI y flow matching aplicado a audio, dado su tamaño reducido y su licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye una sección titulada "Results", pero su contenido no forma parte de los datos proporcionados, por lo que no se reproducen cifras objetivas ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una sección de resultados y un paper en arXiv (2609.25546), pero los datos numéricos no figuran en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM pico medida por el autor: aproximadamente 3,9 GiB en una GH200 con la configuración por defecto (recorte de 20,48 s, 16 pasos Euler, CFG 2,0) para la síntesis y ambos métodos de edición.
-- VRAM recomendada por el autor: 6 GB.
-- GPU NVIDIA con CUDA y soporte de bfloat16.
-- Apple Silicon mediante Metal (PyTorch MPS): probado en un M1 Pro con 16 GB de memoria unificada y PyTorch 2.13.
-- Inferencia en CPU soportada, aunque el autor no indica cifras de latencia para ese caso.
-- Cabe en GPU de consumo con al menos 6 GB de VRAM, siempre que soporten bfloat16; el autor no enumera modelos concretos de GPU (A100, H100, RTX 4090, etc.).
-- Despliegue: instalación del paquete Python con `pip` y uso de la CLI `spansynth-edit` (`edit` y `synthesize`); los pesos del modelo y del códec se descargan automáticamente en el primer uso y no requieren token.
-- Entorno: Python 3.11–3.13 con PyTorch; la instalación recomendada usa `git sparse-checkout` para evitar descargar el audio de demostración.
-- Latencia y throughput: no disponible.
+- VRAM estimada en pico: unos 3,9 GiB en una GH200 con la configuración por defecto (recorte de 20,48 s, 16 pasos, CFG 2,0).
+- VRAM recomendada por el autor: 6 GB para GPU NVIDIA con soporte de bfloat16.
+- GPU recomendadas: cualquier NVIDIA con CUDA y bfloat16; el autor cita una GH200 para las mediciones. Cabe en GPU de consumo con 6 GB o más (por ejemplo, RTX 3060, RTX 4060, RTX 4070, RTX 4090).
+- Apple Silicon: soportado vía Metal (PyTorch MPS); probado en un M1 Pro con 16 GB de memoria unificada y PyTorch 2.13.
+- CPU: inferencia soportada, aunque sin datos de latencia publicados.
+- Opciones de despliegue: Diffusers (`DiffusionPipeline` con `custom_pipeline='pipeline'`), CLI `spansynth-edit`, demo web local, Hugging Face Spaces y ComfyUI.
+- Latencia y throughput: no disponibles; la configuración por defecto usa 16 pasos Euler con CFG 2,0.
 
 ## Comparativa con modelos similares
 
-No se proporcionan en la información disponible modelos comparables de la misma categoría, ni datos de parámetros, contexto o rendimiento de alternativas (por ejemplo, otros sistemas de síntesis MIDI a audio o de edición de audio musical). Por tanto, la comparativa se marca como no disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SpanSynth-Edit (mimbres) | no disponible | recorte de audio de 20,48 s | no disponible | apache-2.0 | pesos safetensors en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye datos de rendimiento ni comparaciones con otros modelos de síntesis o edición musical, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos específicos del modelo; al tratarse de un modelo musical, los sesgos se manifestarían como desviaciones de estilo o de instrumentación respecto a los datos de entrenamiento, cuya composición no se publica.
-- Riesgo de alucinación en sentido musical: las notas generadas pueden no corresponder exactamente al MIDI solicitado, especialmente con recortes largos o valores bajos de CFG; el autor expone el CFG como palanca de control.
-- La ventana de generación por defecto es de 20,48 s de audio; no se documenta el comportamiento con regiones más largas ni si el recorte es configurable.
-- La edición está limitada a la región seleccionada: el audio fuera de ella se conserva sin modificar, de modo que cambios globales requieren varias operaciones.
-- No hay soporte de condicionamiento por texto ni interfaz conversacional; las entradas son audio y MIDI.
-- El modelo no es un modelo de lenguaje: no aplican capacidades multilingües textuales, tool calling ni razonamiento multi-paso.
-- Uso comercial permitido por la licencia Apache 2.0, sin restricciones adicionales indicadas por el autor; conviene revisar igualmente las licencias de los pesos del códec y de las dependencias.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es inexistente y no hay evidencia externa de robustez en producción.
-- No se publican detalles del dataset de entrenamiento, lo que dificulta evaluar cobertura de géneros, instrumentos y calidad de grabación.
-- Los resultados de la búsqueda web realizada no contienen información relevante sobre este modelo (los enlaces devueltos corresponden a turismo de Múnich), por lo que no hay fuentes independientes que confirmen o amplíen las afirmaciones de la model card.
+- Modelo especializado exclusivamente en audio musical: no procesa texto, código ni imágenes.
+- La calidad de la edición depende de la precisión de la transcripción MIDI previa (YourMT3+ en el flujo recomendado); errores de transcripción se propagan al resultado.
+- La generación se realiza por ventanas (20,48 s por defecto), lo que limita el tratamiento de piezas largas a ediciones por regiones.
+- No se han publicado datos sobre sesgos del dataset de entrenamiento ni sobre el comportamiento con instrumentos poco representados.
+- Riesgo de artefactos o inconsistencias tímbricas en las fronteras de la región regenerada, especialmente si el contexto acústico es escaso.
+- No hay información sobre idiomas ni sobre cobertura geográfica o estilística del corpus de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar las licencias de los pesos del códec descargados por separado y de las herramientas auxiliares (YourMT3+).
+- El modelo tiene pocas descargas (17) y likes (4) en el momento de la consulta, lo que indica una validación comunitaria todavía limitada; para producción conviene evaluar su robustez con datos propios.
+- La model card no detalla el número de tokens de entrenamiento ni la composición del dataset, lo que dificulta estimar su dominio de generalización.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/mimbres/spansynth-edit
-- Repositorio de código fuente en GitHub: https://github.com/mimbres/spansynth-edit
-- Demos de audio: https://mimbres.github.io/spansynth-edit/
-- Archivos de ejemplo usados en la documentación (audio MP3 y MIDI original/revisado): https://raw.githubusercontent.com/mimbres/spansynth-edit/main/demo/assets/
-- Imagen de vista general del modelo: https://raw.githubusercontent.com/mimbres/spansynth-edit/main/demo/assets/FigureDraft-fig1-retro-04.svg
-- Búsqueda web: sin resultados relevantes sobre el modelo (los enlaces devueltos corresponden a portales turísticos de Múnich y no guardan relación con SpanSynth-Edit).
+- Modelo en Hugging Face: https://huggingface.co/mimbres/spansynth-edit
+- Paper en arXiv: https://arxiv.org/abs/2609.25546
+- Repositorio en GitHub: https://github.com/mimbres/spansynth-edit
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/mimbres/spansynth-edit
+- Página de demos de audio: https://mimbres.github.io/spansynth-edit/
+- Configuración local de la app web: https://github.com/mimbres/spansynth-edit/blob/main/app/README.md
+- Flujo de ComfyUI y editor de pianola: https://github.com/mimbres/spansynth-edit/blob/main/comfyui/README.md

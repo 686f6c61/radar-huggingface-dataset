@@ -2,83 +2,100 @@
 
 ## Resumen
 
-Elice-Helpy-LFM3-1.7B-LoRA es un adaptador LoRA publicado en Hugging Face por el usuario hossain0909 bajo licencia Apache 2.0. Por el nombre se deduce que se trata de un ajuste fino (LoRA) sobre LFM3-1.7B, un modelo de la familia LFM (Liquid Foundation Models) de Liquid AI con aproximadamente 1.700 millones de parametros. El adaptador parece orientado a una tarea o asistente concreto ("Elice-Helpy"), probablemente un asistente conversacional o de soporte, aunque la model card publicada no aporta descripcion funcional alguna.
+Elice-Helpy-LFM3-1.7B-LoRA es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base LiquidAI/LFM3-1.7B, desarrollado por el usuario hossain0909. Su proposito declarado es convertir el modelo base en un asistente matematico con formato de respuesta consistente, orientado a tareas educativas y de razonamiento matematico. El adaptador contiene 8.234.368 parametros entrenables y no incluye los pesos del modelo base, que debe descargarse por separado en la revision fijada f382538cba9c99c6706a608e91c567c7b530b751.
 
-La informacion disponible es extremadamente escasa: la model card se limita a declarar la licencia Apache 2.0, sin especificaciones tecnicas, datos de entrenamiento, idiomas, benchmarks ni instrucciones de uso. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no declara pipeline de inferencia.
+El entrenamiento se realizo exclusivamente sobre el conjunto GSM8K (revision 3101c7d5072418e28b9008a6636bde82a006892c, licencia MIT), con 7.471 registros tras dos exclusiones justificadas y una division agrupada 80/20 con semilla 42: 5.976 ejemplos de entrenamiento y 1.495 de validacion. Se selecciono la epoca 2 por minima perdida de validacion sobre los tokens del asistente.
 
-Por tanto, esta ficha describe lo que puede inferirse de forma razonable a partir del identificador (adaptador LoRA sobre un modelo base de 1,7B de parametros) y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluacion en produccion requeriria inspeccionar los ficheros del repositorio y el modelo base subyacente.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de adaptacion LoRA de bajo coste sobre un modelo pequeno de LiquidAI; por otro, su propia model card advierte de que la mejora en perplejidad, ROUGE-L y formato no se tradujo en mayor correccion matematica, lo que lo convierte en un ejemplo instructivo de evaluacion honesta y de los riesgos de optimizar metricas proxy en SFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base LFM3-1.7B; arquitectura del base no documentada en la model card |
-| Parametros totales | Modelo base de ~1,7B; tamano del adaptador no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio no detalla safetensors ni GGUF) |
+| Arquitectura | LoRA (PEFT) sobre transformer LiquidAI/LFM3-1.7B |
+| Parametros totales | 8.234.368 parametros entrenables en el adaptador (el modelo base no esta incluido) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base; no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el ejemplo de carga usa BF16) |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | lfm-open-license-v1 (LFM Open License v1.0, licencia custom; no es Apache ni MIT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador LoRA, es decir, matrices de bajo rango que se aplican sobre las capas de un modelo base congelado para especializarlo en una tarea. El modelo base implicito es LFM3-1.7B de Liquid AI, pero la model card no confirma esta correspondencia ni detalla la arquitectura del base (transformer, hibrida o basada en espacios de estado), el rango del adaptador, las capas objetivo ni los hiperparametros de entrenamiento.
+El adaptador es un LoRA de rango 8 y alpha 16, con dropout 0.05 y objetivos all-linear, aplicado sobre el modelo base LiquidAI/LFM3-1.7B en su revision fijada. El entrenamiento uso BF16, microbatch 1 con acumulacion de gradientes de 16, tasa de aprendizaje 1e-5, schedule coseno con warmup de 0.03, dos epocas y 748 actualizaciones del optimizador. La longitud maxima serializada fue de 512 tokens y la perdida se calculo solo sobre los tokens del asistente. El hardware registrado fue una A100 MIG 3g.40gb.
 
-No se documenta el dataset de entrenamiento, el numero de tokens, la composicion de los datos, ni si hubo fases de RLHF o DPO. Tampoco se indican innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda la informacion relativa al proceso de entrenamiento esta ausente de la model card.
+El dataset es GSM8K en su particion principal, con 5.976 ejemplos de entrenamiento y 1.495 de validacion tras una division agrupada (grouped split) con semilla 42. No se menciona uso de RLHF ni DPO; se trata de SFT puro sobre formato de asistente. La model card no documenta innovaciones arquitectonicas propias del adaptador, mas alla de la seleccion de checkpoint por perdida de validacion y la preservacion de los seis ficheros originales del checkpoint con verificacion de hashes en checkpoint_manifest.json.
 
 ## Capacidades
 
-- Generacion de texto y respuesta conversacional: capacidad heredada del modelo base LFM3-1.7B, especializada mediante el adaptador para la tarea "Helpy".
-- Ajuste especifico de tarea: al ser un LoRA, el adaptador modula el comportamiento del base hacia el dominio para el que fue entrenado, que el autor no describe.
-- Soporte de tool calling: no disponible en la documentacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la documentacion.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto conversacional en formato de asistente matematico.
+- Razonamiento matematico basico orientado a problemas tipo GSM8K (aritmetica de varios pasos).
+- Cumplimiento de formato de respuesta: la model card reporta 40/40 en cumplimiento bruto de formato frente a 30/40 del modelo base.
+- Generacion de explicaciones paso a paso (aunque con menor correccion que el base, segun la evaluacion registrada).
+- Soporte de tool calling / function calling: no disponible; la propia model card indica que es SFT matematico y no evidencia de uso fiable de herramientas.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad verificada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional de dominio acotado: el adaptador puede desplegarse sobre LFM3-1.7B para responder consultas dentro del ambito "Helpy", siempre que se valide empiricamente el comportamiento, ya que el autor no documenta la tarea.
-- Prototipado rapido de chatbots: al ser un LoRA sobre un base de 1,7B, permite experimentar con bajo coste de computo en una unica GPU de consumo, cargando el adaptador junto al base.
-- Evaluacion de ajustes finos en investigacion: util como caso de estudio de adaptadores LoRA de terceros con documentacion minima, para comparar contra el base sin ajustar.
-- Base para fusion de adaptadores: el LoRA puede fusionarse con los pesos del base para generar un checkpoint unico y desplegarlo en pipelines de inferencia estandar.
-- Filtrado o clasificacion de mensajes: si el ajuste se entreno para soporte, podria emplearse para tareas de triaje de conversaciones, previa validacion.
-- Experimentacion con tecnicas de PEFT: sirve como ejemplo practico para estudiar como un adaptador de bajo rango modifica el comportamiento de un modelo de 1,7B en tareas concretas.
+- Prototipado de asistentes educativos de matematicas: el adaptador puede usarse para generar respuestas con formato consistente en cuadernos de prueba, aceptando que la correccion matematica debe validarse externamente.
+- Investigacion sobre SFT y metricas proxy: sirve como caso de estudio de como la perplejidad y ROUGE-L pueden mejorar mientras la exactitud final empeora, util para disenar evaluaciones mas robustas.
+- Generacion de explicaciones matematicas en ingles para materiales de practica: adecuado para borradores que un docente revisa antes de publicar.
+- Benchmarking de adaptadores LoRA pequenos: con 8,2 M de parametros entrenables y un repo de 0,1 GB, es un candidato ligero para comparar estrategias de ajuste sobre modelos de 1,7B.
+- Experimentos de destilacion de formato: el adaptador aprende bien la estructura de respuesta (40/40 de cumplimiento), por lo que puede usarse para estudiar como se transfiere el formato en SFT.
+- Docencia sobre licencias de modelos: su licencia LFM Open License v1.0 y la advertencia sobre compatibilidad con requisitos de codigo abierto lo hacen util como ejemplo practico de analisis de licencias.
+- Evaluacion de robustez en dominios fuera de distribucion: util para medir como un adaptador entrenado solo en GSM8K degrada en matematicas de otro nivel o en conversacion general.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos siguientes son mediciones de validacion del propio proyecto, no un benchmark independiente. Se basan en 40 generaciones emparejadas revisadas con asistencia de IA, con tres limitaciones de interpretacion de referencia documentadas.
+
+| Metrica | Modelo base original | Adaptador seleccionado |
+|---|---:|---:|
+| Perplejidad de validacion completa | 5,347134 | 1,817209 |
+| Correccion de respuesta final matematica | 37/40 | 22/40 |
+| Correccion de la explicacion | 36/40 | 20/40 |
+| Cumplimiento bruto de formato de respuesta | 30/40 | 40/40 |
+| ROUGE-L medio | 0,352856 | 0,453913 |
+| Desviacion estandar muestral de ROUGE-L | 0,099526 | 0,138676 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un base de ~1,7B, en FP16 requiere aproximadamente 3,4 GB solo para pesos; en cuantizacion de 8 bits unos 1,7 GB y en 4 bits alrededor de 1 GB, mas el adaptador LoRA (de pocos MB a decenas de MB) y el overhead de KV cache.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 con contexto moderado; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas para este tamano.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas con 8 GB o mas, y en configuraciones cuantizadas incluso en GPUs de 4-6 GB.
-- Opciones de despliegue: al ser un adaptador LoRA, requiere cargar el modelo base con soporte de PEFT (transformers + peft); para servirlo se puede fusionar y usar vLLM, TGI o llama.cpp/Ollama si se convierte a GGUF. El autor no documenta ninguna opcion.
-- Latencia y throughput estimados: no disponibles; para un modelo de 1,7B se espera un throughput alto en GPU modernas, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 1,7B parametros y el adaptador anade 8,2 M parametros entrenables. En BF16, el modelo base requiere del orden de 3,4 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 4 bits podria situarse por debajo de 2 GB, aunque no se documentan cuantizaciones del adaptador.
+- GPU recomendadas: el entrenamiento se realizo en una A100 MIG 3g.40gb. Para inferencia, cualquier GPU con suficiente VRAM para el modelo base en BF16 es candidata; no se especifican modelos concretos.
+- Cabe en GPU de consumo: probablemente si en GPUs con 8 GB o mas para el base en BF16, y en GPUs de 4-6 GB con cuantizacion del base; no confirmado por el autor.
+- Opciones de despliegue: el ejemplo oficial usa transformers con PeftModel.from_pretrained, trust_remote_code=True, dtype bfloat16 y device_map='cuda'. No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Elice-Helpy-LFM3-1.7B-LoRA | ~1,7B (base) + LoRA | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| LFM3-1.7B (base) | ~1,7B | no disponible | segun Liquid AI | Hugging Face |
-| Qwen2.5-1.5B | 1,5B | 32K (tipico) | Apache 2.0 | Hugging Face, ampliamente usado |
-| SmolLM2-1.7B | 1,7B | 8K (tipico) | Apache 2.0 | Hugging Face, ampliamente usado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Elice-Helpy-LFM3-1.7B-LoRA | 8,2 M entrenables sobre base de 1,7B | no disponible | SFT matematico sobre GSM8K | LFM Open License v1.0 | Hugging Face, 13 descargas |
+| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible | Modelo generalista | LFM Open License v1.0 | Hugging Face |
+| Adaptadores LoRA genericos sobre modelos de 1-2B | variable | variable | SFT de dominio | variable | Hugging Face |
 
-La comparativa es orientativa: los datos del adaptador y de su base no estan documentados, por lo que no puede establecerse una comparacion de rendimiento fiable. Los modelos alternativos citados son referencias de la misma categoria de tamano, no equivalentes funcionales.
+No se dispone de datos publicados de benchmarks independientes que permitan una comparacion cuantitativa con alternativas de la misma categoria. La comparacion con el modelo base se limita a las metricas de validacion del proyecto recogidas en la seccion anterior.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia, sin especificaciones, datos de entrenamiento ni instrucciones de uso, lo que impide evaluar su calidad.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano, agravado por la falta de informacion sobre el ajuste.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no pueden identificarse sesgos conocidos.
-- Limitaciones de contexto e idioma: no declaradas; se desconoce la ventana de contexto efectiva y los idiomas cubiertos.
-- Licencia: Apache 2.0 permite uso comercial del adaptador, pero debe verificarse la licencia del modelo base LFM3-1.7B antes de explotarlo en produccion.
-- Reproducibilidad: sin datos de entrenamiento ni hiperparametros, no es posible reproducir el ajuste ni auditar su comportamiento.
-- Madurez: cero descargas y cero likes indican ausencia de validacion por la comunidad; no se recomienda su uso en produccion sin una evaluacion propia exhaustiva.
+- La correccion matematica empeoro respecto al modelo base: 22/40 frente a 37/40 en respuesta final y 20/40 frente a 36/40 en explicacion. La model card advierte explicitamente de no usarlo como tutor matematico verificado.
+- La mejora en perplejidad, ROUGE-L y formato no implica mejor razonamiento; es un caso claro de desalineacion entre metricas proxy y exactitud final.
+- No es evidencia de uso fiable de herramientas: es SFT matematico, no entrenamiento para tool use.
+- No se puede excluir contaminacion del pretraining en GSM8K.
+- Sesgos conocidos: no documentados por el autor; al entrenarse solo en ingles y en un corpus matematico, cabe esperar degradacion fuera de dominio.
+- Limitaciones de contexto e idioma: solo se declara ingles, y la longitud de contexto no esta especificada.
+- Restricciones de licencia: la licencia LFM Open License v1.0 es custom y no equivale a Apache ni MIT; deben conservarse sus terminos y avisos. La model card senala que la compatibilidad con el requisito de modelo de codigo abierto de Elice no esta resuelta.
+- La evaluacion se hizo con asistencia de IA y sobre 40 generaciones, muestra pequena con limitaciones de interpretacion de referencia documentadas.
+- El ejemplo de carga no fue ejecutado durante el empaquetado; requiere revisar y confiar en el codigo remoto del modelo base.
+- El adaptador no incluye el modelo base; es necesario descargar la revision exacta y verificar los hashes de checkpoint_manifest.json antes de cargar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hossain0909/Elice-Helpy-LFM3-1.7B-LoRA
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/hossain0909/Elice-Helpy-LFM3-1.7B-LoRA
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Licencia LFM Open License v1.0: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/f382538cba9c99c6706a608e91c567c7b530b751/LICENSE
+- Repositorio de ingenieria del proyecto: https://github.com/hossain0707/elice-helpy-learning-assistant-mini-project
+- Dataset GSM8K (referencia de la model card, revision fijada): https://huggingface.co/datasets/openai/gsm8k

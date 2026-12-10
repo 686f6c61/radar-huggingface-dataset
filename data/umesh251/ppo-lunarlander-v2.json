@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/features",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or download …"
-    },
-    {
-      "title": "ChatGPT - Tchat GPT",
-      "url": "https://chatgpt.com/fr-FR/",
-      "snippet": "Utilisez ChatGPT pour répondre aux questions, rédiger, créer des images, accomplir des tâches et coder, le tout au même endroit. …"
-    },
-    {
-      "title": "ChatGPT: Chat, Work, Create & Code with AI",
-      "url": "https://m.chatgpt.com/",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or download …"
-    },
-    {
-      "title": "ChatGPT 소개 - OpenAI",
-      "url": "https://openai.com/ko-KR/index/chatgpt/",
-      "snippet": "ChatGPT는 프롬프트의 지시를 따르고 자세한 응답을 제공하도록 훈련된 InstructGPT ⁠ 의 형제 모델입니다. ChatGPT를 소개하여 …"
-    },
-    {
-      "title": "GPT-5 is here | OpenAI",
-      "url": "https://openai.com/gpt-5/",
-      "snippet": "ChatGPT thinks harder on complex tasks and asks relevant follow-up questions to keep work moving. Every employee can get expert …"
-    }
-  ]
+  "sources": []
 }

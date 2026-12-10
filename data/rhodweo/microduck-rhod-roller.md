@@ -2,85 +2,84 @@
 
 ## Resumen
 
-Rhod es una politica de control obtenida por aprendizaje por refuerzo para el robot microduck de Pollen Robotics, distribuida como un unico fichero `policy.onnx` acompanado de un `manifest.json`. El autor es el usuario RhodWeo, que publica el resultado bajo el identificador `microduck-rhod-roller`, correspondiente a la tarea `Mjlab-RollerSprint2m-MicroDuck`: una politica de marcha (gait) perpetua para el robot desplazandose sobre ruedas o rodillos, que se ejecuta de forma continua hasta que se le ordena lo contrario. El modelo consume 61 dimensiones de observacion y produce 14 acciones a 50 Hz, un perfil tipico de politica de control de cuerpo completo en robotica de patas o de base movil.
+Rhod es una política de control por aprendizaje por refuerzo para el robot microduck de Pollen Robotics, un robot bípedo de tipo roller skater de 2 metros de altura que se desplaza sobre patines. El modelo resuelve una tarea motora concreta: ejecutar un sprint de patinaje tipo roller con desplazamiento continuo, definido como una política perpetua que se ejecuta indefinidamente hasta recibir una orden de parada. Lo desarrolla el usuario RhodWeo y se distribuye a través de Hugging Face con la librería microduck y formato ONNX.
 
-Tecnicamente no es un modelo de lenguaje ni un modelo multimodal: es una red neuronal entrenada con refuerzo en simulacion mediante la libreria mjlab, exportada a ONNX para su ejecucion en el robot. El repositorio pesa 0,0 GB y no registra descargas ni likes, por lo que se trata de un artefacto recien publicado y sin validacion externa en el momento de la consulta. La licencia y los idiomas no estan declarados en la informacion disponible.
+La política parte de un entrenamiento PPO (optimización de política proximal) sobre un checkpoint concreto y se ha refinado mediante estrategias de evolución sobre semillas nuevas en tres rondas, alcanzando un tiempo de 1,244 segundos con 5/5 éxitos en el conjunto de evaluación y 20/20 en episodios no vistos. El modelo opera a 50 Hz con un espacio de observación de 61 dimensiones y 14 acciones, y se carga directamente en una ranura de política del robot mediante el comando `robotctl`.
 
-Su relevancia es acotada pero concreta: encaja en el ecosistema de politicas cargables por slot del demonio de control de microduck (`robotctl policy load`), y sirve como referencia reproducible de un entrenamiento con semilla y commit fijados, aunque el propio autor advierte que el resultado no es bit-reproducible entre maquinas.
+Es relevante porque ilustra el flujo completo de entrenamiento y despliegue de políticas de locomoción para robótica de bajo coste: simulación, refinamiento evolutivo y transferencia a hardware real mediante ONNX con normalización de observaciones integrada en el propio grafo. La información pública disponible es muy escasa (15 descargas, sin licencia ni idiomas declarados), por lo que esta ficha se limita a lo documentado en la model card y en los metadatos del repositorio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de politica entrenada con aprendizaje por refuerzo y exportada a ONNX; topologia interna no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (politica de control; ventana de observacion de 61 dimensiones) |
-| Tipos de cuantizacion | no disponible (se distribuye un unico `policy.onnx`; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Arquitectura | Política de aprendizaje por refuerzo exportada a ONNX (red neuronal de política; topología interna no disponible) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (política de control, no modelo de lenguaje) |
+| Tipos de cuantización | no disponible (se distribuye como `policy.onnx`) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) con normalizador de observaciones embebido, mas `manifest.json` con esquema 2 del manifiesto de politicas de microduck |
+| Formato de pesos | ONNX (`policy.onnx`) y manifiesto `manifest.json` (esquema 2) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la topologia de la red (numero de capas, tipo de capa recurrente o feedforward, funcion de activacion). Lo que si se documenta es el pipeline: politica entrenada con aprendizaje por refuerzo en mjlab sobre la base `mjlab-microduck 0.1.0 @ 8d0dbc94c`, con la tarea `Mjlab-RollerSprint2m-MicroDuck` del repositorio `microduck-challenges` (rama `main`, commit `f5a4318c5`). El entrenamiento partio del checkpoint 1500, con semilla 1, y se lanzo el 2026-10-13T11:51:39Z. El comando de reproduccion usa 3072 entornos paralelos y un maximo de 4000 iteraciones del agente, con registro en TensorBoard y nombre de ejecucion `envs3072`.
+La política se entrenó con PPO sobre el repositorio `pollen-robotics/microduck_rl` (rama `main`, commit `f9857842d`), partiendo del commit `012b7b7` y del checkpoint 1750. Sobre esa base se aplicó un refinamiento mediante estrategias de evolución en tres rondas, utilizando exclusivamente semillas nuevas para evitar sobreajuste al conjunto de entrenamiento original. El resultado es una política perpetua: un patrón de marcha que se ejecuta de forma continua hasta que se le indica lo contrario.
 
-Un detalle de implementacion relevante para el despliegue es que el normalizador de observaciones esta embebido dentro de `policy.onnx`: el consumidor debe alimentar observaciones crudas, sin preprocesar. La politica es de tipo perpetuo, es decir, no termina por si sola sino que se ejecuta como bucle de control continuo hasta recibir una orden de parada o de cambio de slot. El autor advierte explicitamente que reentrenar con el mismo codigo, `uv.lock`, comando y semilla produce una politica comparable pero no pesos identicos, porque el entrenamiento por refuerzo con GPU no es bit-reproducible entre maquinas.
+El modelo consume observaciones de 61 dimensiones a 50 Hz y produce 14 acciones de control. La normalización de las observaciones está integrada dentro del propio archivo `policy.onnx`, de modo que el robot puede alimentar observaciones en bruto sin preprocesado externo. El manifiesto `manifest.json` sigue el esquema 2 del manifiesto de políticas de microduck, documentado en `docs/policy-manifest.md` del repositorio del daemon. No se dispone de información sobre el número de parámetros, la topología de la red ni el volumen de datos de entrenamiento.
 
 ## Capacidades
 
-- Control de locomocion sobre rodillos o ruedas para el robot microduck, con una interfaz de 61 observaciones de entrada y 14 acciones de salida.
-- Ejecucion de una marcha perpetua: mantiene el comportamiento de desplazamiento de forma continua sin necesidad de re-disparo, segun la descripcion del autor.
-- Frecuencia de control de 50 Hz, adecuada para bucles de control de bajo nivel en robotica movil.
-- Integracion directa con el sistema de slots de politicas de microduck mediante `robotctl policy load <slot> RhodWeo/microduck-rhod-roller`.
-- Normalizacion de observaciones integrada en el grafo ONNX, lo que simplifica la integracion al no requerir preprocesado externo.
-- No soporta tool calling, function calling, razonamiento multi-paso, generacion de texto, codigo, matematicas ni vision. No hay capacidades multilingues ni modo de pensamiento: es exclusivamente una politica de control motor.
+- Locomoción continua sobre patines: ejecuta un sprint de roller skater de forma perpetua hasta recibir una orden de parada.
+- Control a 50 Hz con observaciones de 61 dimensiones y 14 acciones, adaptado a la cinemática del microduck.
+- Despliegue directo en robot mediante `robotctl policy load <slot> RhodWeo/microduck-rhod-roller`.
+- Normalización de observaciones integrada en el grafo ONNX, lo que simplifica la integración con el daemon.
+- Refinamiento con estrategias de evolución orientado a generalización: 20/20 episodios no vistos correctos.
+- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Control de marcha de un microduck sobre rodillos: cargar la politica en un slot del demonio con `robotctl policy load` y dejar que el robot se desplace de forma continua durante sesiones de demostracion o exhibicion, aprovechando que la politica es perpetua.
-- Base para experimentos de aprendizaje por refuerzo comparativos: al fijar commit `f5a4318c5`, semilla 1, `uv.lock` y comando de entrenamiento, sirve como referencia para medir el efecto de cambios en la tarea, el numero de entornos o la recompensa dentro del repositorio `microduck-challenges`.
-- Banco de pruebas de integracion del pipeline ONNX en robot: permite validar el camino completo de carga de politica, normalizacion embebida y ejecucion a 50 Hz antes de invertir en entrenamientos mas largos.
-- Docencia y talleres de robotica con refuerzo: el flujo es acotado (clonar repo, `uv sync`, `uv run train`) y utilizable en sesiones practicas con hardware microduck.
-- Despliegue en flotas pequenas de robots de bajo coste: la licencia no esta declarada, por lo que cualquier uso comercial requiere aclaracion previa con el autor; en entornos de investigacion o internos puede emplearse como politica de partida.
-- Sustitucion o comparacion de politicas en un mismo robot: al ocupar un slot, se puede alternar entre esta politica y otras para evaluar cual se comporta mejor en la misma tarea de desplazamiento.
-- Reproduccion de resultados de simulacion en hardware: util para verificar la transferencia simulacion-a-realidad de una politica entrenada en mjlab.
+- Demostración de locomoción en el microduck: cargar la política en una ranura y ejecutar un sprint continuo sobre patines para validar la cadena de control completa (observación, política, acción) en hardware real.
+- Benchmark de referencia para nuevas políticas: usar el tiempo de 1,244 segundos y la tasa de éxito 5/5 como línea base contra la que comparar entrenamientos propios en el mismo robot.
+- Investigación en refinamiento evolutivo: emplear esta política como punto de partida para estudiar cómo las estrategias de evolución sobre semillas nuevas mejoran la robustez de políticas PPO.
+- Pruebas de integración del daemon: validar el esquema 2 del manifiesto de políticas y el comando `robotctl` en un pipeline de despliegue automatizado.
+- Educación y divulgación en robótica: ilustrar el ciclo simulación-entrenamiento-refinamiento-despliegue con un robot de bajo coste y un artefacto ONNX autocontenido.
+- Evaluación de transferencia sim-to-real: comprobar en el robot físico si el rendimiento de simulación (20/20 en episodios no vistos) se mantiene con las condiciones reales de fricción y superficie.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de retorno de episodio, tasa de exito, velocidad alcanzada ni comparaciones cuantitativas con otras politicas. Tampoco se proporcionan curvas de entrenamiento ni valores de TensorBoard.
+| Métrica | Resultado |
+|---|---|
+| Tiempo de sprint | 1,244 s |
+| Tasa de éxito en evaluación | 5/5 |
+| Episodios no vistos | 20/20 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 0,0 GB, lo que sugiere un artefacto ONNX muy pequeno, pero no se declara el numero de parametros ni el peso exacto del fichero.
-- GPU recomendadas: no disponibles para inferencia. Para entrenamiento, el comando documentado asume aceleracion GPU (3072 entornos paralelos), pero no se especifica el modelo de GPU empleado.
-- Compatibilidad con GPU de consumo: no disponible. Dado el perfil de politica de control a 50 Hz, es plausible que la inferencia no requiera GPU dedicada, pero no hay datos que lo confirmen.
-- Opciones de despliegue: carga mediante el demonio de microduck con `robotctl policy load <slot> RhodWeo/microduck-rhod-roller`; ejecucion del grafo ONNX con un runtime compatible con ONNX. Las pilas de servido de modelos de lenguaje (vLLM, TGI, Ollama, llama.cpp) no son aplicables a este artefacto.
-- Latencia y throughput: el unico dato objetivo es la frecuencia de control de 50 Hz, que implica un presupuesto de 20 ms por ciclo de inferencia mas actuacion. No se publican mediciones de latencia ni de tiempo de inferencia del grafo ONNX.
-- Entrenamiento: se documenta 3072 entornos y 4000 iteraciones maximas del agente, sin detalle de horas de GPU ni de hardware utilizado.
+- VRAM estimada: no disponible; al ser una política de control en ONNX de pequeño tamaño (repositorio de 0,0 GB), la huella de memoria es mínima y cabe en CPU.
+- GPU recomendadas: no se especifican; la inferencia a 50 Hz es viable en CPU del propio robot o en una GPU de gama baja.
+- Cabe en GPU de consumo: sí, con toda probabilidad, dado el tamaño del artefacto, aunque no se documenta una lista concreta.
+- Opciones de despliegue: ONNX Runtime a través del daemon de microduck y el comando `robotctl policy load`; no se documentan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; el requisito operativo es sostener 50 Hz de frecuencia de control.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otras politicas comparables del mismo ecosistema, ni resultados que permitan situar a Rhod frente a alternativas. Como referencia estructural, el propio repositorio `microduck-challenges` es el lugar donde podrian existir politicas equivalentes para otras tareas, pero no se aportan datos de ninguna de ellas en esta busqueda.
+No disponible. No se han identificado en la información proporcionada otras políticas de locomoción para el microduck ni modelos comparables de la misma categoría con datos verificables de parámetros, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir permiso de uso comercial, modificacion o redistribucion. Es un riesgo legal directo para cualquier despliegue en produccion.
-- Ausencia total de benchmarks: no hay evidencia publicada de rendimiento, robustez ni tasa de exito, ni en simulacion ni en hardware.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta; el artefacto es reciente y no ha sido auditado por terceros.
-- No reproducibilidad bit a bit: el propio autor indica que reentrenar con la misma semilla produce pesos distintos, lo que complica la verificacion independiente de resultados.
-- Sesgos: no aplica el concepto de sesgo linguistico o social habitual en modelos de lenguaje, pero si existe el riesgo de sobreajuste al escenario de entrenamiento (terreno, friccion, dinamica del simulador) y de degradacion al transferir a condiciones reales distintas.
-- Riesgo de alucinacion: no aplica; el modelo no genera texto. El riesgo equivalente es una respuesta de control incorrecta o inestable ante observaciones fuera de distribucion.
-- Limitaciones de idioma y contexto: no aplica, al no procesar lenguaje ni mantener contexto conversacional. La unica "ventana" es el vector de 61 observaciones.
-- Despliegue fisico: al tratarse de una politica que mueve un robot real, cualquier carga en hardware debe hacerse en un entorno controlado, con limites de par y velocidades, y con un procedimiento de parada de emergencia disponible.
-- Datos de entrenamiento no documentados: no se especifica la composicion del dataset, el dominio aleatorizado, el numero de muestras ni el esquema de recompensa.
-- Fechas del repositorio: los metadatos indican creacion y actualizacion en octubre de 2026, posteriores a la fecha habitual de consulta; conviene verificar la vigencia y autoria del artefacto antes de integrarlo.
+- La licencia no está declarada, por lo que el uso comercial queda sin marco legal explícito y requiere contactar con el autor.
+- El modelo está especializado en una única tarea (sprint roller sobre patines) y no generaliza a otras habilidades motoras.
+- El rendimiento documentado (5/5, 20/20) procede de la evaluación del autor; no hay validación independiente ni datos de transferencia sim-to-real publicados.
+- No se documentan sesgos, pero al ser una política entrenada en simulación puede degradarse ante condiciones físicas no modeladas (superficies, desgaste, carga).
+- El repositorio tiene un tamaño de 0,0 GB y solo 15 descargas, lo que sugiere un artefacto pequeño y escasa validación por la comunidad.
+- Depende de la versión del daemon y del esquema 2 del manifiesto; cambios en el esquema podrían romper la carga de la política.
+- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Ficha del modelo en Hugging Face: https://huggingface.co/RhodWeo/microduck-rhod-roller
+- Modelo en Hugging Face: https://huggingface.co/RhodWeo/microduck-rhod-roller
 - Repositorio del robot microduck: https://github.com/pollen-robotics/microduck
-- Repositorio de retos y tareas de entrenamiento: https://github.com/pollen-robotics/microduck-challenges
-- Documentacion del manifiesto de politicas: `docs/policy-manifest.md` dentro del repositorio del demonio de control de microduck (no se proporciona URL directa)
-- Tarea asociada: `Mjlab-RollerSprint2m-MicroDuck`, rama `main`, commit `f5a4318c5`
-- Base de entrenamiento: `mjlab-microduck 0.1.0 @ 8d0dbc94c`
+- Repositorio de entrenamiento RL: `pollen-robotics/microduck_rl` (rama `main`, commit `f9857842d`)
+- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon de microduck

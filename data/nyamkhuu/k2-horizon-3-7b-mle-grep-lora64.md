@@ -2,98 +2,97 @@
 
 ## Resumen
 
-K2-Horizon-3.7B-MLE-grep-lora64 es un adaptador LoRA desarrollado por el usuario nyamkhuu sobre el modelo base IFM/K2-Horizon-3.7B. Su proposito es convertir un modelo de lenguaje generalista de 3.700 millones de parametros en un subagente especializado en busqueda de codigo dentro de repositorios. Dado un enunciado sobre un repositorio, el modelo ejecuta herramientas de solo lectura (grep, glob, read, ls) durante varios turnos y finalmente entrega los ficheros y rangos de lineas que responden a la pregunta, o bien se abstiene cuando el codigo solicitado no existe.
+K2-Horizon-3.7B-MLE-grep-lora64 es un adaptador LoRA de rango 64 y alpha 128 publicado por el usuario nyamkhuu sobre el modelo base IFM/K2-Horizon-3.7B. Su proposito no es la generacion de texto general, sino convertir al modelo base en un subagente especializado en busqueda de codigo dentro de repositorios: recibe una pregunta sobre un codigo, ejecuta busquedas con herramientas de solo lectura (grep, glob, read, ls) durante varios turnos y finalmente entrega los ficheros y rangos de lineas que responden a la consulta, o se abstiene cuando la respuesta no existe en el codigo.
 
-El adaptador se entrena mediante aprendizaje por refuerzo, concretamente con el algoritmo DAPO y un curriculo de dificultad en tres fases, sobre el conjunto de datos nyamkhuu/MLE-grep. El checkpoint publicado corresponde al paso 90 de ese entrenamiento. Se trata de un adaptador de rango 64 y alpha 128 aplicado a todas las proyecciones de atencion y MLP, con un peso de 271 MB y un repositorio total de 0,3 GB.
+El adaptador se ha entrenado mediante aprendizaje por refuerzo (DAPO con un curriculo de dificultad en tres fases) sobre el dataset nyamkhuu/MLE-grep, y corresponde al paso 90 de esa ejecucion. Ocupa 271 MB y se distribuye en formato safetensors bajo licencia Apache-2.0, la misma del modelo base. Es relevante porque demuestra que un ajuste LoRA relativamente pequeno puede especializar un modelo de 3.700 millones de parametros en una tarea agentica acotada, mejorando de forma medible la calidad de las respuestas y, sobre todo, la tasa de envio final (del 82,1% al 96,1%) sin degradar el rendimiento general del modelo base.
 
-Su relevancia actual reside en que aborda una tarea concreta y medible (localizacion de codigo con abstención calibrada) sobre un modelo pequeno de 3.7B, lo que permite desplegarlo en hardware modesto. El adaptador mejora de forma estadisticamente significativa las metricas de recompensa, F1 de fichero y F1 de linea respecto al modelo base, sin degradar el rendimiento en tareas generales de razonamiento y generacion.
+La ficha se centra en el adaptador y en sus condiciones de uso, ya que la informacion disponible sobre el modelo base es limitada; los datos de arquitectura, entrenamiento y contexto que no aparecen en la documentacion se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=64, alpha=128) sobre transformer IFM/K2-Horizon-3.7B |
-| Parametros totales | 3.700 millones en el modelo base; adaptador de 271 MB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens (configuracion de servicio indicada) |
-| Tipos de cuantizacion | no disponible (entrenado y evaluado en BF16) |
+| Arquitectura | Adaptador LoRA (r=64, alpha=128) sobre transformer IFM/K2-Horizon-3.7B; proyecciones de atencion y MLP |
+| Parametros totales | 3.700 millones en el modelo base; el adaptador pesa 271 MB |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 65.536 tokens (valor usado en el servidor SGLang de evaluacion) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en BF16; el merge se hace en BF16, unos 10 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); fusionable a BF16 completo (~10 GB) |
+| Formato de pesos | safetensors (adaptador PEFT); se puede fusionar en un modelo BF16 standalone |
 
 ## Arquitectura y entrenamiento
 
-El modelo base IFM/K2-Horizon-3.7B es un transformer denso de 3.700 millones de parametros con codigo personalizado (requiere trust_remote_code). Sobre el se aplica un adaptador LoRA de rango 64 y alpha 128 en todas las proyecciones de atencion y MLP, entrenado sobre la revision 364e884e27fad049a325b9246902a28d25f2da11 del modelo base. El adaptador se entrena con aprendizaje por refuerzo mediante DAPO y un curriculo de dificultad en tres fases, sobre el conjunto nyamkhuu/MLE-grep.
+El adaptador es un LoRA de rango 64 y alpha 128 aplicado a todas las proyecciones de atencion y MLP del modelo base IFM/K2-Horizon-3.7B, un transformer de 3.700 millones de parametros. El entrenamiento se realizo con aprendizaje por refuerzo, concretamente DAPO con un curriculo de dificultad en tres fases, sobre el dataset nyamkhuu/MLE-grep. El adaptador publicado corresponde al paso 90 de esa ejecucion. El modelo base emplea codigo personalizado, por lo que requiere trust_remote_code=True, y fue entrenado sobre la revision 364e884e27fad049a325b9246902a28d25f2da11, que conviene fijar para evitar que actualizaciones posteriores del base alteren el comportamiento.
 
-La tarea de entrenamiento simula un bucle de agente: el modelo recibe una pregunta sobre un repositorio, emite llamadas a herramientas de solo lectura (grep, glob, read, ls) y, tras varios turnos, presenta los ficheros y rangos de lineas candidatos o se abstiene. La funcion de recompensa empleada en la evaluacion es stage3_dense, que combina la correccion de la localizacion con la calidad de la abtencion. El checkpoint publicado corresponde al paso 90 del entrenamiento. El modelo emplea etiquetas think para el razonamiento y un formato de llamada a herramientas XML, con un parametro reasoning_effort configurable (bajo, medio, alto).
+La tarea de entrenamiento es un bucle agentico de busqueda de codigo: el modelo dispone de herramientas de solo lectura (grep, glob, read, ls), las invoca durante un maximo de 15 turnos y finalmente envia los ficheros y rangos de lineas relevantes o se abstiene. La recompensa utilizada es stage3_dense. Los esquemas de herramientas con los que se entreno estan en configs/train/tools.yaml del repositorio de codigo. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion detallada del dataset mas alla de su orientacion a repositorios de ML e inferencia de LLM.
 
 ## Capacidades
 
-- Busqueda de codigo en repositorios mediante herramientas de solo lectura: grep, glob, read y ls.
-- Razonamiento multi-turno con bucle de agente (hasta 15 turnos en la evaluacion).
-- Localizacion de ficheros y rangos de lineas que responden a una pregunta sobre el codigo.
-- Abstención calibrada cuando el codigo solicitado no existe en el repositorio.
-- Soporte de tool calling / function calling con esquemas JSON y formato XML.
-- Modo de razonamiento con etiquetas think y esfuerzo configurable (reasoning_effort).
-- Generacion de texto general y razonamiento: mantiene el rendimiento del modelo base en GSM8K, MMLU, IFEval y HumanEval.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Busqueda de codigo agentica: localiza ficheros y rangos de lineas que responden a una pregunta sobre un repositorio mediante multiples turnos de grep, glob, read y ls.
+- Uso de herramientas (tool calling): invoca funciones con esquemas JSON definidos y formato XML en las llamadas, segun la configuracion del parser k2_horizon.
+- Razonamiento multi-paso: encadena varias busquedas antes de emitir la respuesta final dentro de un limite de 15 turnos.
+- Abstencion: es capaz de indicar que la respuesta no existe en el codigo, con una tasa de acierto del 44% en tareas no respondibles del conjunto de test.
+- Razonamiento con esfuerzo configurable: el chat template admite el parametro reasoning_effort (medium en la evaluacion, high por defecto en la plantilla).
+- Capacidades generales heredadas del modelo base: en 1.164 prompts generales (GSM8K, MMLU, IFEval, HumanEval) mantiene una precision del 88,7% frente al 88,3% del base, es decir, no se degrada de forma significativa.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Localizacion de codigo en bases grandes: dado un repositorio de cientos de miles de lineas, el modelo busca con grep y read hasta identificar los ficheros y lineas relevantes para una pregunta funcional, reduciendo el tiempo de navegacion manual.
-- Asistente de revision de codigo: integrado en un pipeline de CI, puede responder preguntas sobre donde se implementa una logica concreta y senalar los rangos de lineas a revisar antes de un merge.
-- Agente de documentacion tecnica: genera referencias precisas (fichero y linea) para enlazar desde la documentacion al codigo fuente, con abstención cuando el simbolo no existe.
-- Automatizacion de triaje de incidencias: a partir de una descripcion de bug, localiza los puntos del repositorio donde probablemente reside el fallo para priorizar la asignacion.
-- Analisis de dependencias y llamadas: responde preguntas sobre donde se invoca una funcion o se define un tipo, usando grep y read de forma iterativa.
-- Subagente dentro de un sistema mayor: se puede orquestar como herramienta de busqueda de codigo para un agente de nivel superior que planifica y redacta cambios, aprovechando su ventana de 65.536 tokens y su formato de tool calling.
-- Evaluacion de calidad de repositorios: comprobar si una funcionalidad documentada existe realmente en el codigo, con abstención fiable en caso negativo.
+- Navegacion de repositorios desconocidos: dado un repositorio nuevo, el agente responde preguntas del tipo "donde se decide adelantar una peticion en ejecucion" localizando el fichero y las lineas exactas, lo que acelera la incorporacion de nuevos desarrolladores.
+- Asistente de revision de codigo en CI/CD: integrado como paso previo a la revision humana, puede localizar los puntos de un cambio que afectan a una funcionalidad concreta y adjuntar referencias de lineas para el revisor.
+- Generacion de contexto para herramientas de documentacion: alimenta pipelines que necesitan saber que ficheros implementan una caracteristica para generar o actualizar documentacion tecnica.
+- Soporte a tareas de refactorizacion: identifica todas las ubicaciones donde se usa un patron concreto antes de que un ingeniero o un agente de codigo aplique cambios, reduciendo el riesgo de omitir llamadas.
+- Analisis de dependencias internas en monorepos: con 65.536 tokens de contexto y herramientas de busqueda, puede rastrear relaciones entre modulos de repositorios grandes sin cargar todo el codigo en el prompt.
+- Evaluacion automatizada de agentes de codigo: sirve como subagente de referencia en experimentos de investigacion sobre busqueda de codigo, ya que el repositorio incluye el harness y el script de evaluacion completos.
+- Deteccion de codigo inexistente: en tareas de auditoria, el modelo se abstiene cuando la funcionalidad consultada no esta implementada, lo que permite generar informes de cobertura funcional.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre las 2.530 tareas del split de test de MLE-grep (6 repositorios no vistos en entrenamiento), harness pi, 15 turnos, reasoning_effort medio, T=0.6, top_p=0.95:
+Resultados sobre las 2.530 tareas del split de test de MLE-grep (6 repositorios no vistos en entrenamiento), harness pi, 15 turnos, reasoning effort medium, T=0,6, top_p=0,95:
 
-| Modelo | Reward (stage3_dense) | F1 fichero | F1 linea | Entregas |
+| Modelo | Reward (stage3_dense) | File F1 | Line F1 | Submits |
 |---|---:|---:|---:|---:|
-| K2-Horizon-3.7B (base) | 0.343 | 0.411 | 0.186 | 82,1% |
-| + este adaptador | 0.407 | 0.480 | 0.238 | 96,1% |
+| K2-Horizon-3.7B | 0,343 | 0,411 | 0,186 | 82,1% |
+| + este adaptador | 0,407 | 0,480 | 0,238 | 96,1% |
 
-La diferencia pareada en recompensa es de +0,065 (IC 95% [+0,053, +0,076]). Sobre 1.164 prompts generales (GSM8K, MMLU, IFEval, HumanEval, T=0) la precision es del 88,7% frente al 88,3% del modelo base (McNemar exacto p = 0,73), es decir, sin degradacion significativa. Como referencia, gpt-6-luna obtiene 0,510 de recompensa en las mismas tareas a 15 turnos.
+La diferencia emparejada en recompensa es de +0,065 con un intervalo de confianza del 95% de [+0,053, +0,076]. En 1.164 prompts generales (GSM8K, MMLU, IFEval, HumanEval, T=0) la precision es del 88,7% frente al 88,3% del modelo base, con un p-valor de McNemar exacto de 0,73, lo que indica que la especializacion no degrada el rendimiento general. Como referencia externa, el autor senala que gpt-6-luna obtiene un reward de 0,510 en las mismas tareas a 15 turnos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-10 GB en BF16 para el modelo fusionado; el adaptador LoRA anade unos 0,3 GB sobre el modelo base.
-- GPU recomendadas: A100, H100 o L40S para servicio concurrente; una RTX 4090 (24 GB) es suficiente para el modelo fusionado en BF16.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y tarjetas con 12-16 GB si se aplica cuantizacion (no documentada por el autor).
-- Opciones de despliegue: transformers 5.19.0 + peft >= 0.22 (requerido para el adaptador), SGLang 0.5.23 con los parsers k2_horizon (recomendado para servicio con tool calling), y vLLM sobre el modelo fusionado. Ollama y llama.cpp no estan documentados para este modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota critica de version: con transformers 5.25 el codigo personalizado del modelo genero salida basura en las pruebas del autor; debe fijarse transformers 5.19.0.
+- VRAM estimada: el adaptador fusionado en BF16 ocupa unos 10 GB de pesos, por lo que la inferencia requiere al menos 12-16 GB de VRAM para contexto corto y mas para contextos largos (hasta 65.536 tokens).
+- El adaptador sin fusionar anade 271 MB sobre el modelo base cargado en BF16.
+- GPU recomendadas: A100 o H100 para produccion con contexto largo y concurrencia; RTX 4090 (24 GB) es suficiente para el modelo fusionado en BF16 con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 y en tarjetas con 16 GB o mas si se reduce la longitud de contexto; en GPUs de 12 GB puede requerir cuantizacion, aunque no se documentan pesos cuantizados del adaptador.
+- Opciones de despliegue: transformers 5.19.0 con PEFT >= 0.22 y accelerate para uso directo; SGLang 0.5.23 con los parsers k2_horizon para servir el modelo fusionado con API compatible con OpenAI; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la documentacion, aunque el autor indica que el modelo fusionado sirve para SGLang o vLLM.
+- Version critica: con transformers 5.25 el codigo personalizado del modelo genera salidas incoherentes segun las pruebas del autor; debe fijarse transformers 5.19.0.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Reward en MLE-grep | Licencia | Disponibilidad |
 |---|---|---:|---:|---|---|
-| K2-Horizon-3.7B-MLE-grep-lora64 | 3,7B (+ LoRA) | 65.536 | 0,407 | Apache-2.0 | Hugging Face |
+| K2-Horizon-3.7B-MLE-grep-lora64 | 3,7B (base) + LoRA | 65.536 | 0,407 | Apache-2.0 | Hugging Face |
 | K2-Horizon-3.7B (base) | 3,7B | 65.536 | 0,343 | Apache-2.0 | Hugging Face |
 | gpt-6-luna | no disponible | no disponible | 0,510 | propietaria | API |
 
-No se dispone de datos de otros adaptadores o modelos abiertos comparables en la misma tarea de busqueda de codigo dentro de la informacion proporcionada.
+No se dispone de informacion sobre otros adaptadores o modelos abiertos especializados en busqueda de codigo con los que comparar directamente; la unica comparacion publicada es con el modelo base y con gpt-6-luna.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado unicamente en repositorios de machine learning e inferencia de LLM; el rendimiento en otros dominios (frontend, sistemas, movil) no esta validado.
-- Sigue por detras de modelos frontera en la misma tarea: 0,407 frente a 0,510 de gpt-6-luna a 15 turnos.
+- Entrenado y evaluado unicamente en repositorios de ML e inferencia de LLM; el rendimiento en otros dominios de codigo no esta validado.
+- Sigue por detras de los modelos frontera en la misma tarea: 0,407 de reward frente a 0,510 de gpt-6-luna a 15 turnos.
 - El 11% de los episodios contiene al menos una llamada a herramienta mal formada.
-- La abstención correcta en tareas sin respuesta alcanza solo el 44%, por lo que puede inventar localizaciones cuando el codigo no existe.
-- Requiere trust_remote_code y una version concreta de transformers (5.19.0); otras versiones pueden producir salidas incorrectas.
-- El adaptador se entreno sobre una revision concreta del modelo base; actualizaciones posteriores del base pueden alterar los resultados.
-- Riesgo de alucinacion inherente a la generacion: puede citar ficheros o lineas inexistentes si el bucle de agente no valida las rutas.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Licencia Apache-2.0, que permite uso comercial, pero el modelo base y el codigo personalizado deben cumplir sus propias condiciones.
-- Idiomas soportados no especificados; la evaluacion se realizo en ingles.
+- La abtencion correcta en tareas no respondibles es del 44%, por lo que en mas de la mitad de esos casos el modelo puede dar una respuesta incorrecta en lugar de abstenerse.
+- Requiere versiones concretas de dependencias (transformers 5.19.0, SGLang 0.5.23) y codigo personalizado con trust_remote_code=True; versiones mas recientes de transformers producen salidas incorrectas.
+- Conviene fijar la revision del modelo base para evitar que actualizaciones posteriores cambien el comportamiento del adaptador.
+- Licencia Apache-2.0, igual que el modelo base, sin restricciones adicionales conocidas para uso comercial.
+- Sesgos conocidos y comportamiento multilingue: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado de forma especifica, aunque la tasa de abtencion incompleta y las llamadas mal formadas son indicadores de fiabilidad limitada en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nyamkhuu/K2-Horizon-3.7B-MLE-grep-lora64
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-3.7B
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/nyamkhuu/MLE-grep
+- Dataset de entrenamiento: https://huggingface.co/datasets/nyamkhuu/MLE-grep
 - Repositorio de codigo, configuracion y resultados: https://github.com/d-nyamkhuu/MLE-grep

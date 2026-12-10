@@ -5,7 +5,7 @@
   "author": "kataguru",
   "url": "https://huggingface.co/kataguru/Qwen4-35B-A3B-Finnish-Kotus-GGUF",
   "created_at": "2026-12-08T13:00:04.000Z",
-  "updated_at": "2026-12-08T21:07:19.000Z",
+  "updated_at": "2026-12-09T15:13:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -48,7 +48,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 9915,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

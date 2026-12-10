@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": 2301366272,
   "parameters_human": "2.30B",
@@ -60,5 +60,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How To Use DeFi Aggregators To Find the Best Yields and Lower Risks",
+      "url": "https://www.ccn.com/education/crypto/how-to-use-defi-aggregators/",
+      "snippet": "May 27, 2025 · Learn how to use DeFi aggregators to maximize yields, automate strategies, and reduce risk across multiple …"
+    }
+  ]
 }

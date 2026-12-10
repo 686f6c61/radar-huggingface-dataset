@@ -5,7 +5,7 @@
   "author": "assiles05",
   "url": "https://huggingface.co/assiles05/tourisme-maroc-2030-lora",
   "created_at": "2026-12-09T11:53:26.000Z",
-  "updated_at": "2026-12-09T12:05:26.000Z",
+  "updated_at": "2026-12-09T15:50:21.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "tourisme-maroc-2030/tourisme-maroc-2030-lora",
+  "renamed_at": "2026-12-10T07:29:34.114Z",
   "benchmarks": [],
   "sources": []
 }

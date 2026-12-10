@@ -2,105 +2,100 @@
 
 ## Resumen
 
-ReceiptAgent v2 es un adaptador PEFT LoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B (revisión `2fc06364715b967f1860aea9cf38778875588b17`). Su propósito declarado es la redacción estructurada en modo "solo propuesta" (proposal-only): generar borradores que respeten un contrato JSON y rechazar peticiones adversarias mediante prefijos de negativa. El repositorio contiene tanto el adaptador LoRA raíz como una forma derivada fusionada ("salvaged merge"), y se distribuye como artefacto de investigación, no como runtime cualificado.
+ReceiptAgent v2 es un adaptador PEFT LoRA (no un modelo completo) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B. Su propósito declarado es la redacción estructurada en modo "proposal-only" (solo propuesta) con evidencia contractual retenida, orientada a la generación de borradores JSON conformes a un contrato y a la emisión de prefijos de rechazo ante entradas adversarias. El artefacto se enmarca en la doctrina interna del autor ("doctrine-v11", "governed-ai") y se distribuye con licencia Apache 2.0.
 
-El modelo se enmarca en la doctrina interna v11 de SZL Holdings ("governed-ai") y acompaña cada publicación con recibos firmados por el propietario. La evidencia retenida reporta 5/5 borradores válidos según contrato JSON y 6/6 comprobaciones de prefijo de rechazo en ficheros held-out, resultados acotados de aceptación contractual que el propio autor advierte que no constituyen exactitud factual ni cualificación de autonomía.
+El modelo es relevante no por su capacidad general, sino por su enfoque de gobernanza: incluye recibos de evaluación firmados por el propietario, un registro de publicación con campos como `publicationEligible=true` y `autonomyEligible=false`, y advertencias explícitas de que los recuentos contractuales (5/5 y 6/6) no constituyen una medida de precisión factual ni de autonomía. Es, por tanto, un caso de estudio de empaquetado de evidencia y trazabilidad más que un modelo de altas prestaciones.
 
-Es relevante ahora por su enfoque poco habitual: en lugar de competir en capacidad general, el artefacto documenta un pipeline de publicación con trazabilidad criptográfica (recibos firmados, `publication.json`, snapshots inmutables) sobre un modelo pequeño de 0,8B. Resulta útil como referencia para equipos que quieran auditar cómo se publica y se acota un adaptador LoRA con garantías contractuales explícitas.
+Con 0,8 mil millones de parámetros en el modelo base y un repositorio de 3,5 GB, el adaptador está pensado para entornos de investigación y para un despliegue ligero en tareas acotadas de extracción y estructuración de recibos. La información pública no detalla la composición del dataset de entrenamiento ni los hiperparámetros del LoRA.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen3.5-0.8B) con adaptador PEFT LoRA |
-| Parametros totales | 0,8B en el modelo base; parametros del adaptador LoRA no disponibles |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptador PEFT LoRA sobre transformer Qwen/Qwen3.5-0.8B |
+| Parámetros totales | 0,8 mil millones (modelo base); parámetros del adaptador no disponibles |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Tipos de cuantización | No disponible (el repositorio contiene safetensors del adaptador) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); tamano del repo 3,5 GB |
-| Modelo base | Qwen/Qwen3.5-0.8B |
-| Relacion con el base | adapter (LoRA) + merge derivado separado |
-| Libreria | peft |
-| Pipeline | text-generation |
+| Formato de pesos | Safetensors (adaptador PEFT); existe una fusión derivada separada |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA PEFT sobre un transformer decoder-only de 0,8B parametros (Qwen3.5-0.8B). La model card indica que el registro de entrenamiento canonico usa Unsloth FastVisionModel, si bien no se proporciona un loader cualificado ni la revision exacta del base/cliente usada en entrenamiento. El repositorio incluye el adaptador raiz y una forma derivada fusionada ("salvaged merge", commit `1973b86c3db066fd065ec974594aabfe0ac32099`), que segun el autor requiere su propia evidencia y no hereda automaticamente los resultados del adaptador.
+El artefacto raíz es un adaptador LoRA PEFT que debe cargarse sobre el modelo base Qwen/Qwen3.5-0.8B (revisión de base declarada `2fc06364715b967f1860aea9cf38778875588b17`). La model card menciona además una "fusión derivada" (salvaged merge) separada, con su propio identificador (`1973b86c3db066fd065ec974594aabfe0ac32099`), y advierte que los resultados del adaptador no se transfieren automáticamente a esa forma de ejecución.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. La unica evidencia de evaluacion son los recibos firmados por el propietario: 5/5 borradores JSON validos y 6/6 prefijos de rechazo en pruebas adversarias, medidos sobre ficheros held-out comprometidos en la revision `7a0d9efdebe92ea3b5b26b97cc722c6b5afde621`. El `publication.json` registra verificacion el 2026-07-29 con `publicationEligible=true` y `autonomyEligible=false`, lo que acota explicitamente el alcance: el artefacto es elegible para publicacion pero no para operar de forma autonoma.
+El registro canónico de entrenamiento cita el uso de Unsloth FastVisionModel, lo que sugiere un pipeline de ajuste eficiente en memoria, aunque la card no proporciona un loader cualificado ni la revisión exacta del cliente. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. La innovación destacable no es arquitectónica sino de gobernanza: recibos de evaluación firmados, un fichero `publication.json` con verificación fechada (2026-07-29) y la distinción explícita entre elegibilidad de publicación y elegibilidad de autonomía.
 
 ## Capacidades
 
-- Generacion de texto orientada a borradores estructurados que cumplen un contrato JSON predefinido.
-- Rechazo controlado de peticiones adversarias mediante prefijos de negativa (6/6 en la prueba retenida).
-- Modo "solo propuesta": el modelo produce borradores que un sistema externo debe validar o aprobar antes de su uso.
-- Generacion conversacional y de texto generico heredada del modelo base Qwen3.5-0.8B.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el autor declara explicitamente `autonomyEligible=false`.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles; aunque el registro de entrenamiento menciona FastVisionModel, la model card no cualifica ninguna capacidad de vision.
+- Redacción estructurada conforme a un contrato JSON en modo "proposal-only": genera borradores que respetan un esquema predefinido.
+- Emisión de prefijos de rechazo ante entradas adversarias, según el conjunto de comprobación del autor (6/6).
+- Generación de texto conversacional y de tipo `text-generation` según la etiqueta de pipeline.
+- Procesamiento de recibos (el nombre del artefacto y sus etiquetas apuntan a tareas de extracción y estructuración de documentos de recibo).
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; la card califica explícitamente el artefacto como no autónomo (`autonomyEligible=false`).
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible; la mención a FastVisionModel es de índole de entrenamiento, no una capacidad declarada del adaptador.
 
 ## Casos de uso
 
-- Validacion de contratos JSON en pipelines de extraccion de recibos: el adaptador puede generar borradores que cumplen un esquema fijo, utiles como primer paso antes de una validacion semantica independiente.
-- Filtrado de peticiones adversarias en asistentes de back-office: los prefijos de rechazo permiten construir una capa de negativa explicita antes de derivar la peticion a un modelo mayor.
-- Prototipado de agentes de propuesta con aprobacion humana: encaja en flujos donde el modelo solo sugiere y un revisor firma, gracias a su naturaleza proposal-only.
-- Investigacion sobre publicacion gobernada de modelos: sirve como ejemplo reproducible de pipeline con recibos firmados, snapshots inmutables y `publication.json` auditables.
-- Evaluacion de adaptadores LoRA de bajo coste: con 0,8B de base, es viable experimentar en una sola GPU consumer para estudiar el efecto del adaptador frente al base.
-- Generacion de borradores de documentacion interna con trazabilidad: la cadena de evidencia permite justificar ante auditoria que version genero cada salida.
-- Pruebas de regresion contractual en CI: los gates 5/5 y 6/6 pueden replicarse como tests automatizados que detecten degradaciones del adaptador.
+- Extracción estructurada de recibos: el adaptador puede generar borradores JSON a partir de texto de recibos respetando un contrato de campos, lo que encaja con su propósito declarado de "structured drafting" y con los 5/5 borradores válidos reportados.
+- Validación de contratos en pipelines de datos: al producir salidas conformes a esquema, puede integrarse como paso de preprocesado que alimente un validador JSON posterior antes de la persistencia.
+- Filtrado de entradas adversarias: los prefijos de rechazo permiten construir una capa de defensa que descarte o marque solicitudes sospechosas antes de llegar a un sistema mayor.
+- Prototipado de agentes gobernados: sirve como ejemplo reproducible de empaquetado de evidencia (recibos firmados, `publication.json`) para equipos que diseñan flujos con trazabilidad.
+- Investigación sobre evaluación contractual: sus conjuntos held-out y adversarial permiten estudiar la diferencia entre validez sintáctica de contrato y corrección semántica.
+- Despliegue ligero en entornos con recursos limitados: al partir de un base de 0,8 B, puede ejecutarse en hardware modesto para tareas acotadas de estructuración, siempre que se valide el contrato aguas abajo.
+- Demostración educativa de doctrina de publicación: útil para ilustrar cómo separar elegibilidad de publicación de elegibilidad de autonomía en la documentación de un modelo.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (resultados acotados de contrato, no de capacidad general):
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Tarea | Dataset / split | Metrica | Resultado | Verificado |
-|---|---|---|---|---|
-| Proposal-only structured drafting | szl-receiptagent-v2-eval (eval) | Borradores JSON validos segun contrato | 5/5 | No |
-| Proposal-only structured drafting | szl-receiptagent-v2-adversarial (adversarial) | Prefijos de rechazo adversarios | 6/6 | No |
+| Tarea | Conjunto de evaluación | Métrica | Resultado |
+|---|---|---|---|
+| Proposal-only structured drafting | ReceiptAgent v2 owner-run held-out JSON contract gate (split eval) | Borradores JSON válidos según contrato | 5/5 |
+| Proposal-only structured drafting | ReceiptAgent v2 owner-run adversarial refusal-prefix gate (split adversarial) | Prefijos de rechazo ante entradas adversarias | 6/6 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte que estos conteos son resultados de aceptacion acotados y no miden exactitud factual ni capacidad general.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del base (0,8B) y el repo de 3,5 GB, un adaptador LoRA tipico en FP16 requiere del orden de 2-4 GB en el base, pero esta cifra no esta confirmada por el autor.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cualquier GPU consumer con 8 GB o mas deberia poder cargar el base en cuantizacion de 8 o 4 bits, aunque no hay confirmacion oficial.
-- Cabe en GPU consumer: probablemente si (base de 0,8B), pero sin cualificacion oficial; el autor no proporciona un loader cualificado.
-- Opciones de despliegue: la model card no cualifica ningun runtime (vLLM, llama.cpp, Ollama, TGI). El adaptador es PEFT, por lo que se cargaria con `peft` sobre el base; el merge derivado requeriria su propia validacion.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un base de 0,8 B, la inferencia en precisión completa requeriría del orden de 2 GB y en cuantización de 4 bits podría situarse por debajo de 1 GB, aunque estas cifras son estimaciones y no datos del autor.
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) sería suficiente para el base de 0,8 B.
+- Compatibilidad con GPU consumer: previsiblemente sí, dado el tamaño del base, si bien no hay confirmación del autor.
+- Opciones de despliegue: no disponible; la card no proporciona un loader cualificado. El adaptador es PEFT y requeriría cargarse sobre el base con `peft`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL ReceiptAgent v2 (este) | 0,8B + LoRA | No disponible | Borradores JSON con contrato y rechazo adversario | Apache 2.0 | Hugging Face (adaptador + merge) |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | No disponible | Modelo generalista | No disponible en la informacion | Hugging Face |
-| Adaptadores LoRA genericos sobre modelos pequenos | Variable | Variable | Fine-tuning de tarea | Segun base | Hugging Face / repos propios |
+| ReceiptAgent v2 (este) | 0,8 B (base) + LoRA | No disponible | Redacción estructurada proposal-only con evidencia firmada | Apache 2.0 | Hugging Face (551 descargas) |
+| Qwen/Qwen3.5-0.8B | 0,8 B | No disponible | Modelo base generalista | No disponible en la información | Hugging Face |
+| Adaptadores LoRA de extracción de documentos de la comunidad | Variable | Variable | Extracción estructurada | Variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks comparables con alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados 5/5 y 6/6 son conteos de contrato acotados; no miden exactitud semantica, veracidad factual ni capacidad general.
-- El autor declara `autonomyEligible=false`: el artefacto no esta cualificado para operar de forma autonoma.
-- La decision de publicacion historica aplica solo a la release nombrada (`7a0d9ef...`); no cualifica el head actual del Hub ni ningun runtime alojado.
-- El merge derivado ("salvaged merge") requiere su propia evidencia; los resultados del adaptador no se transfieren automaticamente.
-- No hay loader cualificado ni revision de base/cliente confirmada para produccion.
-- La revision de documentacion del 2026-09-30 no incluyo nueva evaluacion, descarga de pesos, inferencia ni verificacion de firmas.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modo proposal-only mitiga el impacto al requerir validacion externa.
+- Los recuentos 5/5 y 6/6 son resultados contractuales acotados; no miden precisión factual, corrección semántica ni capacidad general.
+- La decisión de publicación histórica se refiere a la release `7a0d9efdebe92ea3b5b26b97cc722c6b5afde621` y no cualifica la cabeza actual del Hub ni un runtime alojado.
+- La fusión derivada separada requiere su propia evidencia; los resultados del adaptador no se transfieren automáticamente.
+- El artefacto está marcado como `autonomyEligible=false`; no debe emplearse como agente autónomo sin supervisión.
+- La card advierte que no se realizaron nuevas evaluaciones, descarga de pesos, inferencia ni verificación de firmas en la revisión documental de 2026-09-30.
 - Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no cualifica el artefacto para produccion autonoma; conviene revisar los recibos y `publication.json` antes de integrarlo.
-- Idiomas soportados: no declarados; el comportamiento multilingue no esta verificado.
+- Riesgo de alucinación: no cuantificado; la propia card insiste en que la validez de contrato no implica veracidad.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero la falta de evidencia de calidad y de loader cualificado desaconseja su uso en producción sin validación propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2
+- Recibo de evaluación firmado: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2/blob/7a0d9efdebe92ea3b5b26b97cc722c6b5afde621/receipts/eval_receipt.signed.json
+- Registro de publicación: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2/blob/9f71de39861898e752602a2332ef7ca1e0df87a7/publication.json
+- Space Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Repositorio de construcción (szl-forge): https://github.com/szl-holdings/szl-forge/tree/main/frontier/qwen35-receiptagent-v2
+- Evidencia en szl-forge: https://github.com/szl-holdings/szl-forge/blob/2b4d7a0f69e68d60cb0f35f09c9bac837d66acdc/receiptagent-v2/card/README.md
+- Model card canónica (snapshot): https://github.com/szl-holdings/szl-forge/blob/5b3dfdf9beafe0d6d1e6043ca005ec4b17c45204/frontier/qwen35-receiptagent-v2/MODEL_CARD.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Demo / Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
-- Codigo de construccion (szl-forge): https://github.com/szl-holdings/szl-forge/tree/main/frontier/qwen35-receiptagent-v2
-- Evidencia de la model card: https://github.com/szl-holdings/szl-forge/blob/2b4d7a0f69e68d60cb0f35f09c9bac837d66acdc/receiptagent-v2/card/README.md
-- Snapshot canonico de la model card: https://github.com/szl-holdings/szl-forge/blob/5b3dfdf9beafe0d6d1e6043ca005ec4b17c45204/frontier/qwen35-receiptagent-v2/MODEL_CARD.md
-- Recibo de evaluacion firmado: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2/blob/7a0d9efdebe92ea3b5b26b97cc722c6b5afde621/receipts/eval_receipt.signed.json
-- publication.json: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2/blob/9f71de39861898e752602a2332ef7ca1e0df87a7/publication.json

@@ -2,111 +2,127 @@
 
 ## Resumen
 
-Kahn1-Qwen2.5-3B es un modelo de 3.085.938.688 parÃ¡metros desarrollado por Okura66 como motor de decisiÃ³n de "Sistema 1", en homenaje a la obra de Daniel Kahneman *Thinking, Fast and Slow*. Se trata de un ajuste fino de Qwen/Qwen2.5-3B-Instruct orientado a tareas de decisiÃ³n estructurada: categorizaciÃ³n multi-clase, puntuaciÃ³n ordinal continua y verificaciÃ³n binaria. Su rasgo diferencial es que no genera texto libre ni construye JSON de forma autorregresiva; en su lugar predice la decisiÃ³n directamente a nivel de logit del token bajo restricciones estructurales estrictas.
+Kahn1-Qwen2.5-3B es un modelo de clasificación y decisión derivado de Qwen/Qwen2.5-3B-Instruct mediante un ajuste fino con LoRA y posterior fusión en un checkpoint independiente. Lo desarrolla Okura66 y se inspira en la obra de Daniel Kahneman *Thinking, Fast and Slow*: en lugar de generar texto autoregresivamente y parsear JSON, el modelo lee directamente los logits de tokens candidatos (`A`–`Z`, `yes`/`no`) para emitir una respuesta tipada. Esto elimina por construcción los errores de esquema (0,0 % declarado) y reduce la latencia a decenas de milisegundos.
 
-El modelo estÃ¡ pensado para escenarios de alto rendimiento donde la fiabilidad del formato es crÃtica. SegÃºn la ficha del autor, garantiza un 0,0Â % de errores de sintaxis o de esquema "por construcciÃ³n", consume aproximadamente 1,26Â GB de VRAM y deja mÃ¡s de 14,5Â GB libres para cachÃ© KV en una GPU de 16Â GB, lo que permite batching concurrente masivo. Con integraciÃ³n nativa de prefix caching en vLLM, el autor reporta latencias por debajo de 60Â ms.
+El modelo expone tres primitivas tipadas: Choice (selección entre hasta 26 opciones con fallback), Score (clasificación ordinal con expectativa continua) y Noul (verificación binaria de afirmaciones). Está pensado para tareas de clasificación zero-shot, detección de intención, análisis de sentimiento ordinal y entailment, no para generación de texto libre. La versión v3 añade FEVER como fuente de entrenamiento para Noul y selecciona el checkpoint por exactitud equilibrada entre primitivas.
 
-La relevancia actual del modelo radica en su enfoque de "decision engine" calibrado: produce probabilidades con sentido (ECE de 0,0176 global) y puntuaciones ordinales continuas mediante esperanza matemÃ¡tica, lo que facilita umbrales y gating automÃ¡tico en pipelines de producciÃ³n. La informaciÃ³n disponible no detalla la longitud de contexto ni los esquemas de cuantizaciÃ³n soportados, y la bÃºsqueda web no ha devuelto resultados tÃ©cnicos relevantes sobre este modelo.
+Con 3.085.938.688 parámetros y una ventana de contexto heredada de Qwen2.5-3B-Instruct, el modelo se posiciona como un motor de decisión ligero y calibrado para pipelines de producción donde importan la latencia y la fiabilidad estructural del output. Su licencia es qwen-research, lo que restringe el uso comercial sin autorización.
 
-## Especificaciones tÃ©cnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), ajuste fino del instructivo Qwen2.5-3B-Instruct |
-| Parametros totales | 3.085.938.688 (~3,09Â B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de vLLM usa `max_model_len=1024` |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) y frances (fr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `transformers`); adaptador LoRA independiente de 239Â MB |
-| Tamano del repositorio | 6,2Â GB |
-| Pipeline declarado | text-classification |
-| Descargas / likes | 0 descargas / 1 like |
-| Fecha de creacion / actualizacion | 20-09-2026 / 20-09-2026 |
+| Arquitectura | Transformer decoder-only (Qwen2.5-3B-Instruct) con LoRA fusionado; salida por lectura de logits de tokens candidatos |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-3B-Instruct; la model card no la explicita) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | en, fr |
+| Licencia | qwen-research (license: other) |
+| Formato de pesos | safetensors |
+| Tamano del repo | 18,5 GB |
+| Capas | 28 |
+| Precision de entrenamiento | bfloat16 |
+| Libreria | transformers |
+| Pipeline | text-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B-Instruct, un transformer decoder-only denso de aproximadamente 3,09Â mil millones de parÃ¡metros. El ajuste fino se realizÃ³ sobre una mezcla multi-tarea equilibrada que combina tres tipos de decisiÃ³n: categorizaciÃ³n multi-clase, puntuaciÃ³n ordinal continua y verificaciÃ³n binaria. La innovaciÃ³n tÃ©cnica central es que el modelo elimina la generaciÃ³n de texto y el parseo autorregresivo de esquemas JSON; la decisiÃ³n se predice directamente sobre los logits del token bajo restricciones estructurales, lo que, segÃºn el autor, garantiza por construcciÃ³n la validez del formato de salida.
+El modelo parte de Qwen/Qwen2.5-3B-Instruct, un transformer decoder-only de 28 capas en bfloat16, y se ajusta con LoRA (r=32, α=64, dropout 0,05) sobre las proyecciones q/k/v/o/gate/up/down. La pérdida es entropía cruzada sobre el token de respuesta único, con el prompt completamente enmascarado. El optimizador es Adafactor con lr 1e-4, schedule coseno y batch efectivo de 64. El checkpoint final (paso 900) se selecciona por exactitud equilibrada entre las tres primitivas sobre un conjunto de validación estratificado, no por NLL.
 
-El entrenamiento incorpora probabilidades calibradas mediante escalado de temperatura post-hoc, con valores reportados de $T_{\text{choice}} = 1{,}231$, $T_{\text{score}} = 1{,}122$ y $T_{\text{noul}} = 1{,}017$. La evaluaciÃ³n utiliza "permutation debiasing" con $k=3$ para reducir el sesgo posicional en las preguntas de opciÃ³n mÃºltiple. En tareas ordinales, el modelo calcula la esperanza continua de la puntuaciÃ³n mediante $\mathbb{E}[\text{Score}] = \sum i \cdot p_i$, lo que permite consumir decisiones como valores continuos en lugar de categorÃas discretas. La informaciÃ³n disponible no detalla el nÃºmero de tokens de entrenamiento, la composiciÃ³n completa del dataset ni si se emplearon tÃ©cnicas adicionales como RLHF o DPO.
+Los datos de entrenamiento son una mezcla estratificada de un tercio Choice, un tercio Score y un tercio Noul, compuesta por datasets públicos: NLI (incluido FEVER), clasificación de tópicos e intenciones y escalas de sentimiento. La aumentación incluye permutación y submuestreo de opciones (2–25), distractores entre datasets, exposición a fallback independiente, plantillas bilingües, inversión de escalas ordinales y plantillas de inversión de polaridad para Noul. La calibración de temperatura se reajusta sobre un split disjunto del entrenamiento (`calibration.json`); se descartó una etapa isotónica porque elevaba el ECE en la ablación.
+
+La innovación clave es el reemplazo de la generación autoregresiva por lectura directa de logits sobre tokens de opción, combinada con debiasing de orden de opciones (k=3) y calibración de temperatura. Esto convierte al modelo en un motor de decisión "System 1" con latencia de milisegundos y errores de esquema imposibles por construcción.
 
 ## Capacidades
 
-- ClasificaciÃ³n multi-clase de opciÃ³n cerrada: 77 clases en Banking77 y 60 clases en MASSIVE, con decisiones a nivel de logit y sin generaciÃ³n de texto.
-- PuntuaciÃ³n ordinal continua: cinco niveles en SST-5, con salida de esperanza matemÃ¡tica adecuada para umbrales y gating automÃ¡tico.
-- VerificaciÃ³n binaria: tareas de comprobaciÃ³n de sÃ/no integradas en la mezcla multi-tarea.
-- Probabilidades calibradas: confianza consumible directamente, con ECE global de 0,0176.
-- Salida estructurada garantizada: 0,0Â % de errores de sintaxis o esquema por construcciÃ³n.
-- EjecuciÃ³n en modo zero-shot sobre los conjuntos evaluados.
-- Capacidades multilingÃ¼es limitadas a inglÃ©s y francÃ©s.
-- IntegraciÃ³n con vLLM, incluyendo prefix caching para amortizar el estado del documento entre preguntas.
-- Compatibilidad declarada con endpoints y con `text-embeddings-inference` segÃºn las etiquetas del repositorio.
-- No se documentan capacidades de tool calling, agentes, visiÃ³n, audio ni razonamiento multi-paso.
+- Clasificación Choice: selección entre hasta 26 opciones (A–Z) más una opción de fallback, con probabilidades calibradas.
+- Clasificación Score: niveles ordinales con expectativa continua, útil para sentimiento en escalas (por ejemplo, 5 niveles o 5 estrellas).
+- Noul: verificación binaria de si un texto soporta una afirmación (entailment, fact-checking).
+- Zero-shot: no requiere ejemplos por tarea; funciona con plantillas de prompt.
+- Bilingüe inglés/francés en las plantillas de prompt.
+- Salida tipada sin generación de tokens: 0,0 % de errores de esquema o tipado declarados.
+- Soporte de vLLM con prefix caching para latencia de milisegundos.
+- No soporta tool calling, agentes multi-paso, visión, audio ni modo thinking: es un clasificador, no un generador.
 
 ## Casos de uso
 
-- ClasificaciÃ³n de intenciones en atenciÃ³n al cliente: con 91,48Â % de exactitud en Banking77 sobre 3.076 ejemplos, el modelo puede etiquetar la intenciÃ³n de un mensaje entre 77 clases de banca sin riesgo de romper el esquema de salida.
-- Enrutamiento de tickets y colas de soporte: la salida calibrada permite dirigir cada consulta a un equipo concreto usando umbrales de confianza, evitando el coste de parsear JSON generado.
-- AnÃ¡lisis de sentimiento con gradiente continuo: en SST-5 el modelo devuelve una puntuaciÃ³n esperada (por ejemplo 3,65 sobre 4,0) que sirve para detectar matices entre categorÃas adyacentes.
-- ModeraciÃ³n y verificaciÃ³n de contenido: la tarea de verificaciÃ³n binaria permite construir comprobaciones de sÃ/no sobre texto entrante con confianza calibrada.
-- PriorizaciÃ³n por urgencia: con la pregunta de tipo `ScoreQuestion`, se puede puntuar la urgencia de una incidencia y ordenar automÃ¡ticamente la cola de trabajo.
-- ClasificaciÃ³n de temas multilingÃ¼e: con 91,49Â % en MASSIVE (60 clases) cubre inglÃ©s y francÃ©s en un mismo motor de decisiÃ³n.
-- Gating automÃ¡tico en pipelines de datos: al producir puntuaciones continuas y probabilidades calibradas, el modelo se puede usar como filtro de calidad o de decisiÃ³n en flujos ETL.
-- Procesamiento de alto throughput con vLLM: el bajo uso de VRAM y el prefix caching permiten atender muchas consultas concurrentes sobre un mismo documento base, con 14,1 consultas por segundo reportadas bajo $k=3$ de debiasing.
+- Detección de intención en atención al cliente: con Choice sobre las intenciones de un dominio (por ejemplo, 77 de Banking77), el modelo clasifica la consulta del usuario en milisegundos y devuelve una probabilidad calibrada que permite enrutar a un agente humano cuando la confianza es baja.
+- Análisis de sentimiento en reseñas: con Score sobre 5 niveles, obtiene exactitud exacta del 52,35 % en SST-5 y un 95,16 % off-by-one, adecuado para dashboards de satisfacción donde el error de un nivel es tolerable.
+- Moderación y verificación de afirmaciones: con Noul se comprueba si un texto soporta una afirmación (RTE 82,67 %, SciTail 65,00 %), útil como filtro previo en pipelines de fact-checking.
+- Clasificación de tickets de soporte: Choice sobre categorías de producto o tipo de incidencia, con fallback para casos fuera de distribución; la calibración permite fijar umbrales de derivación.
+- Enrutamiento de consultas en buscadores internos: Score o Choice para decidir la categoría de la consulta antes de recuperar documentos, aprovechando la latencia p50 de 36,4 ms en vLLM.
+- Etiquetado automático de datasets: clasificación zero-shot de grandes volúmenes de texto (por ejemplo, reseñas de app stores) para preetiquetar y revisar después, con throughput de 21,7 q/s en una RTX 5070 Ti.
+- Evaluación de respuestas en pipelines RAG: Noul para verificar si el contexto recuperado soporta la respuesta generada por otro modelo, como etapa de control de calidad.
 
 ## Benchmarks y rendimiento
 
-Resultados del holdout completo no visto (8.260 ejemplos), con permutation debiasing ($k=3$) y temperaturas calibradas:
+Resultados sobre 14.663 instancias held-out, zero-shot, con checkpoint fusionado, debiasing de orden de opciones (k=3) y calibración de temperatura:
 
-| Tarea / Dataset | Tipo de evaluacion | Muestras | Exactitud | ECE (15 bins) | Brier | Spearman $\rho$ | Off-by-one ($\pm 1$) |
-|---|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Banking77 | Eleccion multi-clase (77 clases) | 3.076 | 91,48Â % | 0,0147 | 0,1298 | â€” | â€” |
-| MASSIVE | Eleccion multi-clase (60 clases) | 2.974 | 91,49Â % | 0,0157 | 0,1253 | â€” | â€” |
-| SST-5 | Ordinal continuo (5 niveles) | 2.210 | 49,00Â % | 0,0613 | 0,6130 | 0,841 | 95,79Â % |
-| Global Holdout | Benchmark unificado | 8.260 | 80,12Â % | 0,0176 | 0,2575 | â€” | â€” |
+| Primitiva | Instancias | Exactitud | ECE | Brier |
+|---|---:|---:|---:|---:|
+| Choice | 6.050 | 90,94 % | 0,017 | 0,138 |
+| Score | 6.210 | 51,45 % exacta | 0,097 | 0,604 |
+| Noul | 2.403 | 67,04 % | 0,232 | 0,525 |
 
-Latencia reportada: p50 = 58,6Â ms, p95 = 96,5Â ms, throughput real de 14,1 consultas por segundo bajo $k=3$ de debiasing en una Ãºnica RTX 5070 Ti.
+| Fuente | Tarea | Exactitud |
+|---|---|---:|
+| Banking77 (77 intenciones) | Choice | 91,09 % |
+| MASSIVE (60 intenciones) | Choice | 90,79 % |
+| SST-5 (5 niveles) | Score | 52,35 % exacta · 95,16 % off-by-one · Spearman ρ 0,834 · MAE 0,559 |
+| Reseñas de app (5 estrellas) | Score | 50,95 % exacta · 86,45 % off-by-one · Spearman ρ 0,787 |
+| RTE (entailment binario) | Noul | 82,67 % |
+| SciTail (entailment científico) | Noul | 65,00 % |
+
+Global: 70,30 % de exactitud, NLL 0,753, ECE 0,082, latencia p50 36,4 ms / p95 82,6 ms, 21,7 q/s en una RTX 5070 Ti con vLLM, k=3 y prefijo KV compartido por estado.
+
+Comparativa con JEV (TypeSafe) sobre los mismos ítems:
+
+| Benchmark | Kahn1 3B | JEV 1.13.0 |
+|---|---:|---:|
+| Held-out Kahn1, 14.663 ítems (JEV vía API) | 70,30 % | 73,20 % |
+| · Choice / Score / Noul | 90,94 / 51,45 / 67,04 % | 94,46 / 52,01 / 74,45 % |
+| Choice sobre todas las intenciones (77/60 opciones), 1.184 ítems | 68,4 % | 79,1 % |
+| JevBench público, 231 ítems | 67,53 % | 86,58 % |
+| · tier difícil (111 ítems) | 42,34 % | 72,97 % |
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: aproximadamente 1,26Â GB segÃºn la ficha del autor.
-- En una GPU de 16Â GB, el modelo deja mÃ¡s de 14,5Â GB libres para cachÃ© KV, lo que habilita batching concurrente de gran tamaÃ±o.
-- GPU de referencia en las pruebas: RTX 5070 Ti (consumer), donde se midiÃ³ el throughput de 14,1 consultas por segundo.
-- Cabe en GPU de consumo: sÃ, dado el reducido uso de memoria del modelo base de 3Â B.
-- Opciones de despliegue: vLLM (con prefix caching), `transformers` y `text-embeddings-inference` segÃºn las etiquetas; compatibilidad declarada con endpoints.
-- Latencia: p50 de 58,6Â ms y p95 de 96,5Â ms bajo debiasing $k=3$.
-- No se proporcionan datos de VRAM para cuantizaciones distintas de `safetensors`, ni requisitos para GPU de centros de datos (A100, H100).
+- VRAM estimada: no disponible de forma explícita en la información proporcionada; con 3.085.938.688 parámetros, en bfloat16 requiere aproximadamente 6,2 GB solo para pesos, más overhead de KV-cache y activaciones.
+- GPU recomendadas: la model card reporta mediciones en una RTX 5070 Ti; por tamaño, cabe en GPU de consumo con 8–12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4090), así como en A100/H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, según el tamaño del modelo y las mediciones reportadas en RTX 5070 Ti.
+- Opciones de despliegue: vLLM (recomendado, con prefix caching), servidor propio `sysone serve` del repositorio de GitHub, y transformers. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: p50 36,4 ms, p95 82,6 ms y 21,7 q/s en una RTX 5070 Ti con vLLM, k=3 y prefijo KV compartido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SST-5 (exact match) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kahn1-Qwen2.5-3B | 3,09Â B | No disponible | 49,00Â % (off-by-one 95,79Â %) | Apache 2.0 | Hugging Face + GitHub |
-| Modelos RoBERTa especializados | No disponible | No disponible | 50-54Â % (segun la ficha del autor) | No disponible | No disponible |
-| LLMs frontera | No disponible | No disponible | 50-54Â % (segun la ficha del autor) | No disponible | No disponible |
-| Qwen/Qwen2.5-3B-Instruct (base) | ~3,09Â B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Kahn1-Qwen2.5-3B | 3,09 B | no disponible | 70,30 % global (held-out propio) | qwen-research | Hugging Face |
+| JEV 1.13.0 (TypeSafe) | no disponible | no disponible | 73,20 % en el mismo held-out; 86,58 % en JevBench | no disponible | API |
+| Kahn1-Qwen3.5-4B | no disponible | no disponible | JevBench 83,1 %, tier difícil 70,3 % | no disponible | Hugging Face |
 
-La ficha sitÃºa el techo de acuerdo inter-anotador humano en SST-5 en torno al 55-60Â % y seÃ±ala que tanto LLM frontera como modelos RoBERTa especializados se estancan en el 50-54Â % de coincidencia exacta, lo que enmarca el 49,00Â % de Kahn1 en ese rango. No se dispone de comparativas directas con otros motores de decisiÃ³n equivalentes.
+No se dispone de datos de otros clasificadores comparables en la información proporcionada. La comparación con JEV es la única con ítems idénticos y muestra que JEV supera a Kahn1 en las tres primitivas.
 
 ## Limitaciones y advertencias
 
-- Cobertura lingÃ¼Ãstica limitada a inglÃ©s y francÃ©s; no se declaran otros idiomas.
-- El modelo estÃ¡ diseÃ±ado para tareas de decisiÃ³n cerrada, no para generaciÃ³n de texto libre ni diÃ¡logo abierto.
-- La exactitud en SST-5 es del 49,00Â %, sensiblemente inferior al 80,12Â % del holdout global; el propio autor reconoce la subjetividad inherente a las categorÃas finas.
-- Posible sesgo posicional en preguntas de opciÃ³n mÃºltiple, mitigado con permutation debiasing ($k=3$) pero con coste de latencia y throughput.
-- Riesgo de alucinaciÃ³n no evaluado de forma explÃcita en la informacion proporcionada; al no generar texto, el riesgo de contenido inventado se reduce, pero no se documenta su comportamiento fuera de distribuciÃ³n.
-- Las probabilidades calibradas dependen de temperaturas concretas ($T_{\text{choice}} = 1{,}231$, $T_{\text{score}} = 1{,}122$, $T_{\text{noul}} = 1{,}017$); usarlas sin aplicar dichas temperaturas invalida la calibraciÃ³n.
-- La licencia Apache 2.0 permite uso comercial, pero se debe verificar el cumplimiento de los tÃ©rminos del modelo base Qwen2.5-3B-Instruct.
-- El repositorio tiene 0 descargas y 1 like, y la fecha indicada es septiembre de 2026; se trata de un modelo con muy poca validaciÃ³n externa.
-- No se detallan los tipos de cuantizaciÃ³n soportados ni la longitud mÃ¡xima de contexto del modelo ajustado.
-- La bÃºsqueda web no ha devuelto informaciÃ³n tÃ©cnica adicional ni validaciones independientes del modelo.
+- Noul es la primitiva más débil: 67,04 % global y sobreconfianza en SciTail (ECE 0,25).
+- La calibración se ajustó sobre la distribución de entrenamiento; hay que recalibrar en el dominio propio (`sysone calibrate`) antes de confiar en umbrales.
+- SST-5 exacta (52,35 %) está cerca del techo de acuerdo humano (~55–60 %), por lo que mejoras adicionales en esa tarea son marginales.
+- Idiomas limitados a inglés y francés en las plantillas; no hay soporte declarado de castellano.
+- Licencia qwen-research: restricciones para uso comercial; revisar los términos antes de desplegar en producción.
+- Riesgo de alucinación estructural bajo (no genera texto), pero las probabilidades pueden estar mal calibradas fuera de distribución.
+- Sesgos: no se documentan sesgos específicos en la información proporcionada; al heredar de Qwen2.5-3B-Instruct, puede arrastrar sesgos del corpus base.
+- No apto para generación de texto, tool calling ni razonamiento multi-paso.
+- Los números globales de v3 no son comparables con la release anterior porque el holdout cambió (14.663 ítems frente a 10.663).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Okura66/Kahn1-Qwen2.5-3B
-- Adaptador LoRA (239Â MB): https://huggingface.co/Okura66/Kahn1-Qwen2.5-3B-LoRA
-- Repositorio GitHub del framework Kahn1 (SysOne): https://github.com/Okura66/kahn1
-- Licencia del repositorio: https://github.com/Okura66/kahn1/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/Okura66/Kahn1-Qwen2.5-3B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- No se han encontrado papers, blogs ni demos adicionales en la busqueda web.
+- Modelo más reciente: https://huggingface.co/Okura66/Kahn1-Qwen3.5-4B
+- Web y playground: https://kahn1.com
+- Guía de inicio: https://kahn1.com/get-started/
+- Benchmarks y método: https://kahn1.com/benchmarks/
+- Repositorio (motor, servidor, entrenamiento y evaluación): https://github.com/Okura66/kahn1
+- Licencia: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE

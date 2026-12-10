@@ -26,11 +26,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 8,
   "trending_score": 0,
   "parameters": 38716136104,
   "parameters_human": "38.72B",
-  "storage_bytes": 22186081333,
+  "storage_bytes": 22185155633,
   "storage_human": "22.2 GB",
   "context_length": null,
   "base_model": "thinkingmachines/Inkling-2-Mini",

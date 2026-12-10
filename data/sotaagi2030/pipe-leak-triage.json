@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -36,31 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube Music",
-      "url": "https://music.youtube.com/",
-      "snippet": "With the YouTube Music app, enjoy over 100 million songs at your fingertips, plus albums, playlists, remixes, music videos, live …"
-    },
-    {
-      "title": "SOTAagi2030 (sota) - Hugging Face",
-      "url": "https://huggingface.co/SOTAagi2030",
-      "snippet": "AI & ML interests ... Recent Activity updated a dataset 5 minutes ago ... updated a dataset 5 minutes ago"
-    },
-    {
-      "title": "Bernd Stelter - YouTube Music",
-      "url": "https://music.youtube.com/playlist?list=PLE25LRPeru6bOFiy8qeiGWCX04giCyb-Y",
-      "snippet": "Playlist • Wilfried Norbert Kaage Sign in to create & share playlists, get personalized recommendations, and more."
-    },
-    {
-      "title": "SOTAagi2030 (sota) - Hugging Face",
-      "url": "https://huggingface.co/SOTAagi2030/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 1 hour ago ... published a model about 1 hour ago ... new activity about 5 hours ago"
-    },
-    {
-      "title": "YouTube Music",
-      "url": "https://music.youtube.com/watch?v=_LlzJ1jkpPQ",
-      "snippet": "ClashGames Sign in to create & share playlists, get personalized recommendations, and more."
-    }
-  ]
+  "sources": []
 }

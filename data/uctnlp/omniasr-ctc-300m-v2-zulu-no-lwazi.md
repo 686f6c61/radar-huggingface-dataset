@@ -2,86 +2,100 @@
 
 ## Resumen
 
-El modelo `uctnlp/omniASR-CTC-300M-v2-Zulu-No-Lwazi` es un sistema de reconocimiento automático del habla (ASR) basado en la arquitectura Wav2Vec2 con decodificación CTC (Connectionist Temporal Classification). Fue desarrollado por el grupo UCT NLP de la Universidad de Ciudad del Cabo y consiste en una conversión a Hugging Face del checkpoint `omniASR_CTC_300M_v2` del proyecto OmniLingual de Meta AI. El nombre sugiere que está orientado a la transcripción de isiZulu (zulú), aunque la model card no especifica los idiomas soportados de forma explícita.
+omniASR-CTC-300M-v2-Zulu-No-Lwazi es un modelo de reconocimiento automatico del habla (ASR) para isiZulu, desarrollado por el grupo uctnlp (University of Cape Town NLP) a partir del checkpoint fundacional `omniASR_CTC_300M_v2` de Meta (proyecto OmniLingual). Se trata de un ajuste fino del modelo base `facebook/omniASR-CTC-300M` sobre el conjunto de datos de entrenamiento de ASR en isiZulu, excluyendo deliberadamente el corpus Lwazi, y posteriormente convertido del formato fairseq2 al de Hugging Face `transformers`.
 
-Con 325,98 millones de parámetros y una arquitectura de encoder de 24 capas, este modelo ofrece una solución de ASR de tamaño medio que prioriza la velocidad de inferencia frente a modelos más grandes basados en LLM. Su salida son logits CTC sobre un vocabulario SentencePiece de 10 288 tokens, lo que permite transcripción directa sin necesidad de un decodificador externo. La relevancia actual radica en la escasez de modelos ASR de código abierto para lenguas africanas como el zulú, y en su compatibilidad con el ecosistema Transformers para despliegue inmediato.
+El modelo emplea la arquitectura Wav2Vec2 con cabecera CTC y 325.983.920 parametros (aproximadamente 326 M), con 24 capas de encoder, tamano oculto 1024 y 16 cabezas de atencion. La salida son logits CTC sobre un vocabulario SentencePiece de 10.288 tokens. Su relevancia radica en que cubre una lengua de bajos recursos (isiZulu, hablada por mas de 12 millones de personas en Sudafrica) con un modelo compacto, licencia Apache 2.0 y paridad numerica verificada frente al checkpoint original de fairseq2 (atol=1e-4).
 
-## Especificaciones técnicas
+La exclusion del corpus Lwazi en el entrenamiento sugiere un diseno orientado a evaluacion limpia sobre ese conjunto, evitando contaminacion de test. El mejor WER de validacion reportado es 19,82 en el paso 80.000. El modelo esta pensado para inferencia offline o en servidor con `transformers`, y su tamano permite despliegue en GPU de consumo.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2ForCTC (encoder transformer con cabezal CTC) |
-| Parametros totales | 325 983 920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio, no texto) |
-| Tipos de cuantizacion | no especificado (pesos en safetensors, cuantificable con herramientas estándar) |
-| Idiomas soportados | no disponibles (el nombre sugiere isiZulu, sin confirmar) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Wav2Vec2 con cabecera CTC (Wav2Vec2ForCTC) |
+| Parametros totales | 325.983.920 (~326 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio dependiente de la configuracion del processor; no especificada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | isiZulu (zu) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 1,3 GB) |
+| Capas de encoder | 24 |
+| Tamano oculto | 1024 |
+| Cabezas de atencion | 16 |
+| FFN intermedio | 4096 |
+| Vocabulario | 10.288 (SentencePiece) |
+| Framework origen | fairseq2 (convertido a transformers) |
+| Frecuencia de muestreo | 16.000 Hz |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Wav2Vec2, un encoder transformer preentrenado de forma autosupervisada sobre audio sin etiquetar, adaptado posteriormente para ASR mediante una capa de clasificación CTC sobre un vocabulario SentencePiece. La configuración concreta incluye 24 capas de encoder, tamaño oculto de 1024, 16 cabezas de atención y una dimensión intermedia de FFN de 4096. Los logits de salida se proyectan sobre un vocabulario de 10 288 tokens.
+El modelo sigue la arquitectura Wav2Vec2: un encoder convolucional que procesa la forma de onda cruda a 16 kHz y extrae representaciones latentes, seguido de un transformer de 24 capas con 1024 dimensiones ocultas, 16 cabezas de atencion y FFN de 4096. La cabeza de salida es una proyeccion lineal sobre el vocabulario SentencePiece de 10.288 tokens con funcion de perdida CTC, lo que permite alineamiento sin transcripciones a nivel de fotograma y decodificacion greedy o con beam search.
 
-El checkpoint original `omniASR_CTC_300M_v2` proviene del framework fairseq2 del proyecto OmniLingual de Meta, que entrena modelos ASR multilingües sobre más de 1600 lenguas. Este modelo concreto ha sido convertido a Transformers y verificado con paridad numérica (atol=1e-4) contra el checkpoint original. No se dispone de información detallada sobre el dataset de entrenamiento específico, la composición de los datos ni si se aplicaron técnicas como RLHF o DPO, aunque al ser un modelo CTC puro, no utiliza refuerzo ni decodificación autoregresiva.
+El entrenamiento parte del checkpoint `omniASR_CTC_300M_v2` de Meta (OmniLingual), un modelo multilingue preentrenado sobre un conjunto amplio de lenguas. El ajuste fino se realizo sobre todos los datos de entrenamiento de ASR en isiZulu excepto el corpus Lwazi, con el objetivo declarado de evaluar de forma no contaminada sobre dicho corpus. No se documentan en la model card el numero de tokens de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento de datos o regularizacion. El mejor WER de validacion fue 19,82 en el paso 80.000. La conversion a `transformers` fue verificada numericamente contra el checkpoint fairseq2 original con tolerancia atol=1e-4.
 
 ## Capacidades
 
-- Transcripción de voz a texto mediante decodificación CTC directa, sin necesidad de modelo de lenguaje externo.
-- Soporte de audio muestreado a 16 kHz, con re-muestreo automático si se proporciona otra tasa.
-- Compatible con el pipeline `automatic-speech-recognition` de Hugging Face Transformers.
-- Salida de logits crudos que permiten integración con decodificadores externos o beam search si se desea mejorar la precisión.
-- Capacidad multilingüe heredada del checkpoint OmniLingual, aunque no se especifican los idiomas exactos en esta variante.
-- Inferencia rápida al ser un modelo CTC no autoregresivo, adecuado para transcripción en tiempo real o alto rendimiento.
-- Verificación de paridad numérica con el checkpoint original, lo que garantiza reproducibilidad.
+- Reconocimiento automatico del habla en isiZulu a partir de audio a 16 kHz.
+- Salida de logits CTC sobre vocabulario SentencePiece, decodificables con `processor.decode`.
+- Inferencia offline con `transformers` (clase `Wav2Vec2ForCTC` y `AutoProcessor`).
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No soporta tool calling ni function calling (es un modelo puramente acustico).
+- No soporta agentes ni razonamiento multi-paso.
+- No soporta vision ni audio generativo; solo transcripcion.
+- Multilingue limitado: unicamente isiZulu segun la model card.
+- No dispone de modo thinking ni capacidades de generacion de texto libre.
 
 ## Casos de uso
 
-- Transcripción de audio en isiZulu para archivado y documentación: el modelo puede procesar grabaciones de entrevistas, reuniones o material audiovisual y generar texto plano, útil para bibliotecas digitales o estudios lingüísticos.
-- Subtitulado automático de vídeos en lenguas africanas: al integrarse con herramientas de procesamiento de vídeo, permite generar subtítulos para contenido en zulú sin intervención manual.
-- Asistentes de voz para aplicaciones móviles: gracias a su tamaño moderado y baja latencia, puede desplegarse en servidores o dispositivos con recursos limitados para comandos de voz.
-- Análisis de llamadas en centros de atención al cliente: transcripción de conversaciones telefónicas para minería de texto, detección de sentimiento o control de calidad.
-- Investigación en lingüística computacional: sirve como modelo base para fine-tuning en tareas específicas de lenguas bantúes o para comparación con otros sistemas ASR.
-- Accesibilidad: conversión de contenido hablado en zulú a texto para personas con discapacidad auditiva o para facilitar la búsqueda de información en archivos de audio.
+- Transcripcion de reuniones y actas en isiZulu: el modelo convierte audio de reuniones en texto para generar actas o resumenes posteriores, aprovechando su entrenamiento especifico en la lengua y su bajo coste computacional (~326 M de parametros).
+- Subtitulado automatico de contenido audiovisual en isiZulu: integrado en un pipeline de extraccion de audio a 16 kHz y decodificacion CTC, permite generar subtitulos para videos educativos o institucionales en Sudafrica.
+- Atencion al cliente en centros de llamadas: transcripcion de llamadas en isiZulu para analitica, control de calidad o busqueda de texto, con despliegue en GPU de consumo o CPU con cuantizacion.
+- Investigacion linguistica y corpus: generacion de transcripciones a gran escala para estudios de linguistica de corpus en isiZulu, dado que la licencia Apache 2.0 permite uso academico y comercial sin restricciones.
+- Evaluacion comparativa de ASR de bajos recursos: al excluir Lwazi del entrenamiento, sirve como referencia limpia para medir el rendimiento de sistemas ASR en isiZulu sobre ese corpus.
+- Accesibilidad: transcripcion en tiempo real de audio para personas con discapacidad auditiva en contextos donde se habla isiZulu, con latencia baja gracias al tamano reducido del modelo.
+- Integracion en asistentes de voz locales: como modulo de reconocimiento en un pipeline de voz a texto previo a un LLM, sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como WER (Word Error Rate) ni comparaciones con otros modelos. Se recomienda evaluar el modelo en un conjunto de validación propio antes de usarlo en producción.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| WER de validacion | 19,82 | Mejor checkpoint, paso 80.000 |
+| Paridad numerica | atol=1e-4 | Frente al checkpoint fairseq2 original |
+
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un modelo ASR y no de un LLM. Tampoco se reportan WER sobre conjuntos de test independientes ni comparaciones con otros sistemas ASR en isiZulu.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 325,98 millones de parámetros, el modelo en precisión fp32 ocupa aproximadamente 1,3 GB de memoria. En fp16 se reduce a ~650 MB, y en int8 a ~325 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en fp32 (por ejemplo, NVIDIA GTX 1650, RTX 3050). Para mayor velocidad de inferencia se recomienda una RTX 3060 o superior.
-- Compatible con GPUs de consumo: sí, cabe en tarjetas como RTX 3060, RTX 4060, etc. También puede ejecutarse en CPU, aunque con mayor latencia.
-- Opciones de despliegue: al ser un modelo Transformers estándar, se puede servir con Hugging Face Inference Endpoints, o mediante librerías como `transformers` pipeline, `torchaudio` para preprocesado, y `onnxruntime` para optimización.
-- Latencia y throughput: no se proporcionan datos oficiales. Al ser un modelo CTC no autoregresivo, la inferencia es significativamente más rápida que los modelos basados en LLM, típicamente en el orden de decenas de milisegundos por segmento de audio en GPU moderna.
+- VRAM estimada para inferencia en FP32: aproximadamente 1,3 GB de pesos mas activaciones; en FP16 aproximadamente 0,7 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1650 en adelante) e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: `transformers` con PyTorch, Hugging Face Inference Endpoints (tag `endpoints_compatible`), ONNX Runtime si se exporta, o `torchaudio` para preprocesado. No se documentan variantes GGUF para llama.cpp ni soporte en Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera inferencia en tiempo real o superior en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Arquitectura | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| uctnlp/omniASR-CTC-300M-v2-Zulu-No-Lwazi (este) | 325,98 M | Wav2Vec2 CTC | no disponible | no disponible | Hugging Face |
-| uctnlp/omniASR-CTC-300m-v2-Zulu-Baseline | no disponible | Wav2Vec2 CTC (presumiblemente) | no disponible | no disponible | Hugging Face |
-| uctnlp/omniASR-CTC-300m-v2-Zulu | no disponible | Wav2Vec2 CTC | no disponible | apache-2.0 | Hugging Face |
-| omniASR_CTC_300M_v2 (original) | 300 M aprox. | fairseq2 Wav2Vec2 CTC | no disponible | no disponible | GitHub (OmniLingual) |
+| uctnlp/omniASR-CTC-300M-v2-Zulu-No-Lwazi | ~326 M | audio 16 kHz, ventana no especificada | isiZulu | Apache 2.0 | Hugging Face |
+| facebook/omniASR-CTC-300M | ~300 M (clase) | audio 16 kHz | multilingue | no disponible en esta ficha | Hugging Face |
+| Wav2Vec2-base (facebook) | ~95 M | audio 16 kHz | ingles principalmente | Apache 2.0 | Hugging Face |
 
-La comparativa se basa en los nombres y la información disponible en la búsqueda web. No se dispone de datos de rendimiento para establecer una comparación cuantitativa.
+No se dispone de datos de WER comparativos entre estos modelos en la informacion proporcionada, por lo que la comparacion se limita a parametros, licencia y cobertura idiomatica.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: el modelo no indica una licencia clara en su model card, lo que puede generar incertidumbre legal para uso comercial. Se recomienda contactar con los autores antes de desplegarlo en producción.
-- Idiomas no documentados: aunque el nombre sugiere zulú, no se confirma qué lenguas soporta realmente ni su calidad en cada una. Es necesario probar con datos reales.
-- Riesgo de alucinación y errores en audio ruidoso: como todo sistema ASR, puede producir transcripciones incorrectas en presencia de ruido de fondo, acentos no representados o solapamiento de hablantes.
-- Sesgos potenciales: al ser un modelo entrenado sobre datos de habla, puede reflejar sesgos demográficos o dialectales presentes en el corpus de entrenamiento, que no está documentado.
-- Sin soporte para decodificación autoregresiva: al ser CTC, no puede incorporar contexto lingüístico adicional de forma sencilla; para mejorar la precisión podría requerirse un modelo de lenguaje externo.
-- Contexto de audio limitado: no se especifica la duración máxima de audio que puede procesar de una vez; wav2vec2 suele manejar segmentos de hasta 30 segundos, pero no está confirmado.
-- Fecha de creación futura (2026-08-17): el modelo tiene una fecha de creación inusualmente reciente, lo que podría indicar un error en el registro o un lanzamiento muy reciente; verificar la validez del checkpoint.
+- El modelo solo reconoce isiZulu; no es multilingue ni acepta otros idiomas.
+- Riesgo de alucinacion en la transcripcion: como todo modelo CTC, puede producir palabras plausibles pero incorrectas en audio ruidoso o con acentos no vistos.
+- WER de validacion de 19,82 implica que aproximadamente una de cada cinco palabras puede ser erronea en condiciones de validacion; el rendimiento en produccion puede degradarse con ruido, solapamiento de hablantes o audio telefonico.
+- La exclusion del corpus Lwazi del entrenamiento puede reducir el rendimiento sobre ese dominio concreto si difiere del resto de datos de entrenamiento.
+- No se documentan sesgos especificos, pero al entrenarse sobre datos de una region concreta puede tener sesgo hacia variedades dialectales sobrerrepresentadas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `facebook/omniASR-CTC-300M` debe verificarse por si tuviera condiciones adicionales.
+- No se documentan requisitos de atribucion ni restricciones de uso aceptable en la model card.
+- No hay soporte documentado para cuantizacion GGUF ni para despliegue en llama.cpp u Ollama.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/uctnlp/omniASR-CTC-300M-v2-Zulu-No-Lwazi
-- Variante Baseline: https://huggingface.co/uctnlp/omniASR-CTC-300m-v2-Zulu-Baseline
-- Variante Zulu (con licencia apache-2.0): https://huggingface.co/uctnlp/omniASR-CTC-300m-v2-Zulu
-- Repositorio OmniLingual de Meta: https://github.com/facebookresearch/omnilingual-asr
-- Documentación de modelos CTC en OmniLingual (DeepWiki): https://deepwiki.com/facebookresearch/omnilingual-asr/2.2.2-ctc-models-(fast-asr)
-- Notebook de ejemplo en Colab: https://colab.research.google.com/github/NeuralFalconYT/omnilingual-asr-colab/blob/main/Meta_Omnilingual_ASR.ipynb
+- Modelo base: https://huggingface.co/facebook/omniASR-CTC-300M
+- Repositorio OmniLingual ASR: https://github.com/facebookresearch/omnilingual-asr

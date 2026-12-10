@@ -5,7 +5,7 @@
   "author": "inferencerlabs",
   "url": "https://huggingface.co/inferencerlabs/Ling-3.2-flash-MLX-Q6",
   "created_at": "2026-12-09T09:50:04.000Z",
-  "updated_at": "2026-12-09T09:50:17.000Z",
+  "updated_at": "2026-12-09T15:23:51.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "mlx",
+    "safetensors",
     "bailing_moe_v3_vl",
     "quantized",
     "image-text-to-text",
@@ -30,12 +31,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 467751498434,
+  "storage_human": "467.8 GB",
   "context_length": null,
   "base_model": "inclusionAI/Ling-3.2-flash",
   "formats": [
-    "mlx"
+    "mlx",
+    "safetensors"
   ],
   "is_conversational": true,
   "gated": false,
@@ -43,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "inferencerlabs/Ling-3.2-flash-MLX-Q6i",
+  "renamed_at": "2026-12-10T09:57:05.823Z",
   "benchmarks": [],
   "sources": []
 }

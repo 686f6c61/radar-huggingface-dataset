@@ -5,7 +5,7 @@
   "author": "esatapedico",
   "url": "https://huggingface.co/esatapedico/Qwen4-35B-A3B-NVFP4-MTP-GGUF",
   "created_at": "2026-12-06T20:20:32.000Z",
-  "updated_at": "2026-12-07T21:27:30.000Z",
+  "updated_at": "2026-12-09T12:11:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

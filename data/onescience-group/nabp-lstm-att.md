@@ -2,85 +2,99 @@
 
 ## Resumen
 
-NABP-LSTM-Att es un modelo de clasificación binaria desarrollado por OneScience-Group que predice si un nanobody (anticuerpo de dominio único) se une a un antigeno, utilizando únicamente la información de las secuencias de aminoacidos. El modelo procesa por separado la región determinante de complementariedad (CDR) del nanobody y la secuencia del antigeno, extrae características de interacción mediante capas de convolución unidimensional, una LSTM bidireccional y un mecanismo de atención suave, y finalmente devuelve una probabilidad de unión entre 0 y 1.
+NABP-LSTM-Att es un modelo de clasificación binaria especializado en predecir si un nanobody (anticuerpo de dominio único de camélidos) se une a un antígeno concreto, utilizando únicamente información de secuencia. Lo desarrolla el grupo OneScience-Group y se distribuye con licencia MIT. Resuelve un problema clásico de biología computacional: el cribado de nanobodies requiere experimentos costosos (ELISA, SPR, cristalografía), y un predictor in silico permite priorizar candidatos antes de entrar en el laboratorio.
 
-La relevancia de este modelo radica en su aplicación directa en la investigación biosanitaria, especialmente en el diseño y selección de nanobodies terapéuticos o de diagnóstico. Al operar solo con secuencias, facilita el cribado computacional de grandes bibliotecas de candidatos antes de la validación experimental. El modelo fue entrenado sobre el dataset SAbDab-nano y ha sido validado en entornos DCU (Hygon), lo que lo convierte en una opción interesante para laboratorios que trabajan con este tipo de aceleradores.
+A diferencia de los modelos de lenguaje generativos, no es un transformer: se trata de una red neuronal recurrente bidireccional (BiLSTM) con convoluciones 1D y atención soft, implementada en TensorFlow/Keras y entrenada sobre el dataset SAbDab-nano. Codifica por separado la región CDR del nanobody (k-mers de tamaño 3, longitud de entrada 24) y la secuencia del antígeno (1-mers, longitud de entrada 2371), extrae características de interacción y emite una probabilidad de unión entre 0 y 1.
 
-La arquitectura combina dos flujos de procesamiento: uno para el CDR (representado con k-mers de tamaño 3 y longitud de entrada 24) y otro para el antigeno (k-mers de tamaño 1 y longitud de entrada 2371). El repositorio tiene un tamaño aproximado de 0,9 GB e incluye los pesos preentrenados en formato HDF5 de Keras/TensorFlow. No se dispone de información sobre el número total de parámetros.
+Es relevante en el contexto del descubrimiento de fármacos basados en nanobodies, donde el espacio de secuencias es enorme y los modelos ligeros y auditables como este ofrecen una alternativa práctica al cribado masivo. El repositorio incluye pesos preentrenados, vocabularios k-mer y características precalculadas, además de scripts de evaluación y reentrenamiento, con adaptación validada a aceleradores Hygon DCU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal con BiLSTM, convolución 1D y mecanismo de atención suave, con dos flujos de entrada separados |
-| Parametros totales | no disponible |
-| Parametros activos | No aplica (no es modelo MoE) |
-| Longitud de contexto | Longitudes fijas de entrada: CDR 24 aminoacidos, antigeno 2371 aminoacidos |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | BiLSTM bidireccional con convoluciones 1D y atención soft (TensorFlow/Keras) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entradas fijas: CDR 24 posiciones (3-mers), antígeno 2371 posiciones (1-mers) |
+| Tipos de cuantización | no disponible (pesos en formato nativo Keras .h5) |
+| Idiomas soportados | en (etiqueta de idioma; el modelo opera sobre secuencias biológicas, no texto natural) |
 | Licencia | MIT |
-| Formato de pesos | HDF5 (.h5) de Keras/TensorFlow |
+| Formato de pesos | Keras HDF5 (.h5); pesos oficiales en `weight/cdr_kmer3_ag_kmer1/Model99.h5` |
+| Tarea | Clasificación binaria (unión / no unión) |
+| Dataset de entrenamiento | SAbDab-nano |
+| Framework | TensorFlow |
+| Tamaño del repositorio | 0,9 GB |
+| Hardware validado | Hygon DCU (BW DCU), ejecución en un solo dispositivo |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de dos ramas independientes que procesan las secuencias de entrada. La rama del CDR utiliza una representación basada en k-mers de tamaño 3 con una longitud de entrada de 24; a las embeddings de los k-mers se les suman embeddings posicionales antes de pasar por una capa convolucional. La rama del antigeno emplea una representación de k-mers de tamaño 1 con una longitud de entrada de 2371, que también se procesa mediante una capa de embeddings y una capa convolucional independientes.
+La arquitectura es una red de dos ramas. La rama del nanobody recibe la secuencia CDR codificada como 3-mers con longitud de entrada 24; sus embeddings de secuencia se suman a embeddings posicionales/de índice antes de pasar por una capa convolucional 1D. La rama del antígeno procesa la secuencia codificada como 1-mers con longitud de entrada 2371 mediante su propia capa de embedding y convolución independiente. Las dos corrientes de características se concatenan y se agregan mediante una capa BiLSTM seguida de atención soft, y una capa de salida con activación sigmoide produce una única probabilidad de unión. El objetivo de entrenamiento es entropía cruzada binaria.
 
-Las características resultantes de ambas ramas se concatenan y se introducen en una LSTM bidireccional, seguida de un mecanismo de atención suave que agrega la información más relevante. Finalmente, una capa con activación sigmoide produce la probabilidad de unión. El objetivo de entrenamiento es la entropía cruzada binaria. El modelo fue entrenado sobre el dataset SAbDab-nano y, según la documentación, ha sido validado para inferencia y entrenamiento en dispositivos DCU, incluyendo la comprobación de la retropropagación, la actualización de parámetros y la colocación de dispositivos.
+El entrenamiento por defecto se ejecuta durante 100 épocas sobre el conjunto de entrenamiento completo, con evaluación sobre validación y checkpoints en `output/checkpoints/`. El paquete de Hugging Face incluye las características precalculadas, los vocabularios k-mer y los pesos preentrenados oficiales, de modo que no es necesario descargar datasets adicionales para el flujo por defecto. Para reconstruir el dataset desde los datos originales de SAbDab-nano se requieren herramientas externas como CD-HIT y Clustal Omega. No se detalla en la información disponible el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF/DPO (no aplicables en este dominio).
 
 ## Capacidades
 
-- Predicción de probabilidad de unión entre nanobody y antigeno a partir de secuencias de aminoacidos.
-- Procesamiento de secuencias de longitud variable hasta los límites fijos definidos (24 para CDR, 2371 para antigeno).
-- Uso de k-mers para la representación de secuencias, con vocabularios precomputados incluidos en el paquete.
-- Soporte para entrenamiento desde cero con pesos inicializados aleatoriamente, además del uso de los pesos oficiales preentrenados.
-- Validación de inferencia, retropropagación, actualización de parámetros y colocación de dispositivos en DCU (Hygon).
-- No dispone de capacidades generativas, tool calling ni razonamiento multi-step; se trata exclusivamente de un clasificador binario.
+- Predicción de unión nanobody-antígeno a partir de secuencia, con salida de probabilidad entre 0 y 1.
+- Codificación separada de la región CDR del nanobody y de la secuencia del antígeno.
+- Extracción de características de interacción mediante convolución 1D, BiLSTM y atención soft.
+- Evaluación sobre el conjunto de test oficial con métricas AUROC y AUPR.
+- Reentrenamiento desde pesos inicializados aleatoriamente usando los conjuntos de entrenamiento y validación precalculados.
+- Validación de compatibilidad con aceleradores DCU: inferencia, retropropagación, actualización de parámetros y colocación de dispositivos.
+- Soporte de datos personalizados, previa conversión de secuencias a objetos de características CDR y antígeno compatibles con el formato pickle del dataset oficial.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión, audio).
 
 ## Casos de uso
 
-- Cribado de candidatos a nanobody: a partir de una biblioteca de secuencias de CDR y un antigeno de interés, el modelo asigna una probabilidad de unión a cada par, permitiendo priorizar los candidatos para su validación experimental en laboratorio.
-
-- Optimización de afinidad: durante el diseño de nanobodies terapéuticos, se pueden generar variantes de la secuencia del CDR y evaluar rápidamente su probabilidad de unión al antigeno objetivo, reduciendo el numero de variantes que requieren ensayos costosos.
-
-- Evaluación de especificidad: dado un nanobody candidato, el modelo puede comparar su probabilidad de unión frente a diferentes secuencias de antigenos, lo que ayuda a descartar reacciones cruzadas no deseadas y a seleccionar dianas mas especificas.
-
-- Integración en pipelines de descubrimiento de anticuerpos: el modelo puede insertarse como un filtro computacional entre la generacion de secuencias y los experimentos de unión, aumentando la tasa de exito en los ensayos de laboratorio.
-
-- Validación de nuevos datasets: los scripts incluidos permiten evaluar el modelo en un conjunto de test oficial y calcular metricas como AUROC y AUPR, util para verificar su comportamiento ante datos externos al entrenamiento.
-
-- Investigacion academica y comparacion de metodos: el modelo sirve como referencia para evaluar otros predictores de union nanobody-antigeno, ya que su arquitectura y pesos estan disponibles en abierto bajo licencia MIT.
+- Cribado virtual de nanobodies: dada una biblioteca de secuencias CDR y un antígeno diana, el modelo puntúa cada par y permite priorizar los candidatos con mayor probabilidad de unión antes de validar experimentalmente, reduciendo el coste de ELISA o SPR.
+- Priorización en pipelines de descubrimiento de fármacos: integrado como filtro previo en un flujo que combine generación de secuencias y selección, descarta pares con baja probabilidad y concentra los recursos en los más prometedores.
+- Evaluación reproducible de referencia: los scripts de evaluación permiten reproducir AUROC y AUPR sobre el test oficial, útil para comparar variantes del modelo o nuevos conjuntos de datos con una línea base publicada.
+- Reentrenamiento con datos propios: equipos con datos internos de unión nanobody-antígeno pueden reentrenar desde cero usando los scripts y el formato de características documentado, adaptando el predictor a sus dianas de interés.
+- Validación de infraestructura DCU: el repositorio incluye scripts de verificación mínima de inferencia y entrenamiento, útiles para comprobar el correcto funcionamiento de aceleradores Hygon en cargas de trabajo de biología computacional.
+- Análisis de sensibilidad de secuencias: modificando la CDR o el antígeno de entrada y recalculando la probabilidad, se pueden explorar de forma aproximada qué regiones contribuyen a la predicción de unión.
+- Docencia y prototipado en bioinformática: modelo ligero con dependencias acotadas y pesos incluidos, adecuado para demostrar flujos completos de predicción biológica sin infraestructura de GPU de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. En la documentacion del modelo se menciona que se evalua el conjunto de test oficial utilizando AUROC y AUPR, pero no se proporcionan valores numericos concretos.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que el script `evaluate_test_set.py` reporta AUROC, AUPR, tiempo de ejecución y throughput sobre el conjunto de test oficial, pero no incluye los valores numéricos obtenidos.
 
 ## Requisitos de hardware
 
-- Se recomienda ejecutar el modelo en un entorno OneScience Hygon DCU. La adaptacion actual ha sido validada en BW DCU.
-- Tanto la inferencia como el entrenamiento soportan ejecucion en un unico dispositivo (no se requiere multi-GPU).
-- El repositorio tiene un tamaño aproximado de 0,9 GB, lo que sugiere que los requisitos de memoria son modestos, aunque no se dispone de cifras exactas de VRAM.
-- Al no ser un modelo de lenguaje y utilizar entradas de longitud fija, es probable que pueda ejecutarse en GPUs de gama media, aunque no se ha especificado una GPU concreta.
-- No se indica soporte para despliegue mediante vLLM, llama.cpp, Ollama o TGI. El modelo se ejecuta mediante scripts de TensorFlow proporcionados en el repositorio.
+- VRAM estimada para inferencia: no disponible; el modelo es de tamaño reducido (repositorio de 0,9 GB, que incluye pesos, características y vocabularios), por lo que se espera que quepa en GPU de consumo, aunque no se confirma en la información disponible.
+- GPU recomendadas: entorno Hygon DCU (validado en BW DCU) según la documentación oficial; no se especifican modelos NVIDIA concretos.
+- GPU de consumo: no confirmado; por el tamaño del modelo es plausible, pero no hay datos publicados.
+- Despliegue: ejecución mediante scripts de TensorFlow/Keras incluidos en el repositorio (`evaluate_test_set.py`, `train.py`, `train_one_epoch.py`, `verify_minimal_inference.py`, `verify_minimal_training.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Entorno: Python 3.11, paquete `onescience[bio-dcu]`, DTK 26.04 y TensorFlow actualizado.
+- Latencia y throughput: no disponibles; el script de evaluación los mide y reporta, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado información sobre modelos comparables en la documentación disponible. El modelo se enmarca dentro de los predictores de unión nanobody-antigeno, pero no se han publicado comparativas oficiales con otras herramientas de la misma categoría. Por tanto, la comparativa se indica como no disponible.
+No se dispone de datos de rendimiento de NABP-LSTM-Att ni de alternativas comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo orientativo de categoría:
+
+| Modelo | Enfoque | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NABP-LSTM-Att | BiLSTM + CNN + atención soft | CDR (3-mers) + antígeno (1-mers) | MIT | Hugging Face, pesos y scripts incluidos |
+| Predictores de unión basados en transformers proteicos | Modelos de lenguaje proteicos fine-tuneados | Secuencias completas | variable | no disponible en la información |
+| Herramientas clásicas de docking molecular | Simulación física | Estructuras 3D | variable | requieren estructura experimental |
 
 ## Limitaciones y advertencias
 
-- El modelo solo predice una probabilidad de unión binaria; no proporciona información sobre afinidad, cinética ni estabilidad de la interaccion.
-- La predicción se basa exclusivamente en la secuencia del CDR y del antigeno, sin considerar estructura tridimensional, modificaciones postraduccionales ni condiciones fisicoquimicas del entorno.
-- El dataset de entrenamiento SAbDab-nano puede presentar sesgos inherentes a las fuentes de datos, lo que podría limitar la generalización a familias de antigenos no representadas en el entrenamiento.
-- La licencia MIT permite el uso comercial, pero es obligatorio citar el articulo original: Ahmed, F. S., Aly, S., El-Tabakh, M. A. M., & Liu, X. (2025).
-- El modelo requiere un entorno compatible con TensorFlow y, para la validacion oficial, un entorno DCU con DTK 26.04. Esto puede dificultar su despliegue en infraestructuras GPU convencionales sin adaptaciones adicionales.
-- Como clasificador binario, existe riesgo de falsos positivos y falsos negativos en las predicciones de union, por lo que los resultados deben interpretarse como una herramienta de apoyo y no como un sustituto de la validacion experimental.
+- Modelo de propósito muy específico: solo predice unión nanobody-antígeno; no es un modelo de lenguaje general ni admite otras tareas.
+- Entradas de longitud fija (CDR de 24 posiciones en 3-mers, antígeno de 2371 posiciones en 1-mers); secuencias fuera de ese rango requieren un preprocesado específico y pueden degradar la predicción.
+- Requiere convertir datos personalizados al formato pickle de características del dataset oficial; no acepta secuencias en bruto directamente.
+- Riesgo de falsos positivos y negativos inherente a un clasificador binario entrenado sobre SAbDab-nano; las predicciones deben validarse experimentalmente antes de cualquier aplicación biomédica.
+- Posible sesgo hacia la distribución de secuencias y dianas presentes en SAbDab-nano; el rendimiento en antígenos poco representados no está documentado.
+- La reconstrucción del dataset desde los datos originales exige herramientas externas (CD-HIT, Clustal Omega) y no está automatizada por completo.
+- Licencia MIT: permite uso comercial y modificación, pero se recomienda citar el artículo asociado y el proyecto original.
+- La adaptación está validada en Hygon DCU; el comportamiento en otras plataformas no se detalla en la información disponible.
+- No se publican métricas de rendimiento ni cifras de latencia, lo que dificulta estimar su viabilidad en producción sin ejecutar la evaluación incluida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OneScience-Group/NABP-LSTM-Att
-- Articulo original (DOI): https://doi.org/10.1016/j.compbiolchem.2025.108490
-- Proyecto original en GitHub: https://github.com/FMoonlightS/NABP-LSTM-Att
-- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
-- Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
+- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/NABP-LSTM-Att
+- Artículo: https://doi.org/10.1016/j.compbiolchem.2025.108490
+- Proyecto original: https://github.com/FMoonlightS/NABP-LSTM-Att
+- Repositorio OneScience (GitHub): https://github.com/onescience-ai/OneScience
+- Repositorio de skills OneScience (GitHub): https://github.com/onescience-ai/oneskills
+- Repositorio OneScience (Gitee): https://gitee.com/onescience-ai/onescience
+- Repositorio de skills OneScience (Gitee): https://gitee.com/onescience-ai/oneskills
+- Entorno OneCode para AI4S: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

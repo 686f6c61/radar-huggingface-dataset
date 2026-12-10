@@ -2,104 +2,100 @@
 
 ## Resumen
 
-CLM5-Emulator es un emulador de aprendizaje automático del modelo de superficie terrestre Community Land Model version 5 (CLM5). Desarrollado por investigadores de NCAR y CERFACS, sustituye parte de las simulaciones físicas de CLM5 por dos redes neuronales feed-forward independientes que predicen las componentes espaciales (modos EOF) de la producción primaria bruta (GPP) y del flujo de calor latente (LHF) a partir de seis parámetros biofísicos. La publicación de este repositorio en Hugging Face corre a cargo de OneScience-Group y se presenta explícitamente como una reproducción de ingeniería independiente de las especificaciones públicas del emulador original.
+CLM5-Emulator es un emulador de aprendizaje automatico del modelo de superficie terrestre Community Land Model version 5 (CLM5), desarrollado originalmente por investigadores de NCAR y CERFACS y reproducido como implementacion de ingenieria por el grupo OneScience. El modelo sustituye la ejecucion del simulador fisico completo por dos redes neuronales feed-forward independientes que predicen, a partir de seis parametros biofisicos, las componentes EOF de la productividad primaria bruta (GPP) y del flujo de calor latente (LHF).
 
-El problema que resuelve es de coste computacional: ejecutar CLM5 completo para explorar el espacio de parámetros biofísicos o para calibrar el modelo contra observaciones es muy caro. Un emulador entrenado sobre ensembles de perturbación de parámetros permite explorar ese espacio en una fracción del tiempo y con un error acotado, habilitando tareas de estimación de parámetros y reconstrucción de campos globales que de otro modo requerirían grandes clústeres.
+El problema que resuelve es el coste computacional de la calibracion de parametros en modelos climaticos: ejecutar CLM5 repetidamente para explorar el espacio de parametros es prohibitivo, mientras que un emulador permite evaluar miles de combinaciones en segundos y aplicar busqueda de parametros con cotas. Esto lo hace relevante para la estimacion de parametros biofisicos a escala global y para la reconstruccion espacial de respuestas a partir de sus componentes EOF.
 
-La arquitectura es una red neuronal feed-forward (MLP) implementada en PyTorch, no un transformer ni un modelo generativo. La entrada es un vector de seis parámetros normalizados y acotados (`[B,6]`); la salida son componentes EOF (forma `[8,2,3]`) que se reescalan a campos espaciales globales en una rejilla lógica de 4 por 5 grados (forma `[8,2,46,72]`). No se especifican en la información disponible el número de capas, neuronas por capa ni el total de pesos del modelo.
+La arquitectura concreta (numero de capas, neuronas por capa y numero total de parametros) no esta detallada en la informacion disponible; la model card solo especifica que son dos redes feed-forward entrenadas con ensembles de perturbacion de parametros de CLM5 forzados con GSWP3 y objetivos observacionales FLUXNET-MTE. No es un modelo de lenguaje: no procesa texto ni tiene ventana de contexto en el sentido habitual.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal feed-forward (MLP); dos redes independientes, una para GPP y otra para LHF |
-| Parametros totales | no disponible (no se indica el número de pesos de las redes) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de regresión con entrada de 6 valores, no generativo) |
-| Tipos de cuantizacion | no disponible (no se documentan formatos cuantizados) |
-| Idiomas soportados | ingles (segun metadatos de Hugging Face); el modelo no procesa lenguaje natural |
+| Arquitectura | Dos redes neuronales feed-forward independientes (una para GPP, una para LHF) sobre componentes EOF |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada de 6 parametros, sin contexto textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (documentacion y etiquetado; el modelo no procesa lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch; checkpoint en `result/checkpoints/clm5_emulator.pt` |
+| Formato de pesos | checkpoint PyTorch (`result/checkpoints/clm5_emulator.pt`) |
 | Framework | PyTorch |
-| Entradas | Vector de 6 parametros biofisicos normalizados y acotados (`[B,6]`) |
-| Salidas | Componentes EOF `[8,2,3]` y campos espaciales reconstruidos `[8,2,46,72]` |
-| Rejilla espacial | Rejilla logica de 4 por 5 grados (46 x 72) |
-| Variables objetivo | GPP (produccion primaria bruta) y LHF (flujo de calor latente) |
-| Datos de entrenamiento | Ensembles de perturbacion de parametros de CLM5 forzados con GSWP3; objetivos observacionales FLUXNET-MTE |
-| Paper de referencia | A machine learning approach to emulation and biophysical parameter estimation with the Community Land Model, version 5 (ASCMO, 2020) |
-| Descargas / likes | 0 / 0 a fecha de consulta |
-| Fecha de publicacion | 16 de septiembre de 2026 (segun metadatos de Hugging Face) |
+| Entrada | Vector de 6 parametros normalizados con cotas, forma `[B,6]` |
+| Salida | Componentes EOF con forma `[8,2,3]` y campos espaciales con forma `[8,2,46,72]` |
+| Rejilla espacial | Rejilla logica de 4x5 grados (46x72 celdas) |
+| Modos EOF | 3 |
+| Descargas en Hugging Face | 33 |
+| Fecha de creacion | 2026-09-16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo consta de dos redes feed-forward independientes que emulan, respectivamente, las componentes espaciales de GPP y de LHF. La entrada son seis parámetros biofísicos que se sitúan en un espacio normalizado y acotado; la salida son coeficientes de funciones empíricas ortogonales (EOF) que, combinados con las EOF espaciales, reconstruyen campos globales sobre la rejilla lógica de 4 por 5 grados. Durante el entrenamiento ambas redes objetivo participan en la retropropagación. No se documentan en la información disponible el número de capas, las funciones de activación, el optimizador ni el número de épocas.
+El modelo consta de dos redes feed-forward independientes que emulan las componentes espaciales de GPP y LHF. Cada red recibe como entrada un vector de seis parametros biofisicos normalizados y acotados, y produce las componentes EOF correspondientes (tres modos), a partir de las cuales se reconstruye la respuesta espacial global sobre una rejilla logica de 4x5 grados con 46x72 celdas. Ambos cabezales participan conjuntamente en la retropropagacion durante el entrenamiento.
 
-Los datos de entrenamiento proceden de ensembles de perturbación de parámetros de CLM5 forzados con GSWP3, con FLUXNET-MTE como referencia observacional de las variables objetivo. No se indica en la model card si hubo ajuste fino con RLHF o DPO (no aplicable a un modelo de regresión) ni el número total de muestras del ensemble. El repositorio de OneScience incluye además un script de generación de datos sintéticos (`scripts/fake_data.py`) que preserva la estructura de entradas `[B,6]`, los objetivos independientes de GPP y LHF, los tres modos EOF y la rejilla lógica de 4 por 5 grados, de modo que el pipeline completo (entrenamiento, inferencia y evaluación) se puede validar sin los datos originales. La verificación incluye la comprobación de que las salidas de inferencia son finitas y tienen las formas declaradas.
+Los datos de entrenamiento proceden de ensembles de perturbacion de parametros de CLM5 forzados con el reanalisis GSWP3, con objetivos observacionales de FLUXNET-MTE. La model card no especifica el numero de muestras del ensemble, el numero de tokens (concepto no aplicable) ni detalles de regularizacion, inicializacion o funciones de perdida mas alla de que las salidas se validan como finitas. Se ha verificado entrenamiento en un solo proceso y en dos procesos con DDP mediante `torchrun`, lo que indica que el modelo es lo bastante pequeno para caber en una sola GPU y que el paralelismo es opcional.
+
+La innovacion principal no es arquitectonica sino metodologica: el uso de un emulador como sustituto del simulador fisico dentro de un bucle de estimacion de parametros con cotas, combinado con la descomposicion en EOF para reducir la dimensionalidad de la salida espacial.
 
 ## Capacidades
 
-- Emulación de la respuesta biofísica global de CLM5 para las variables GPP y LHF a partir de seis parámetros biofísicos.
-- Estimación de parámetros acotada: búsqueda en el espacio normalizado de parámetros para ajustar el emulador a objetivos observacionales.
-- Reconstrucción espacial: generación de campos globales de las variables objetivo a partir de las componentes EOF predichas.
-- Modelización sustitutiva (surrogate modeling) para análisis de sensibilidad y exploración de ensembles de parámetros.
-- Entrenamiento distribuido en múltiples GPU o DCU mediante `torchrun` (DDP), verificado con dos procesos en un nodo.
-- Ejecución en CPU para validación de conectividad con la configuración de muestra pequeña.
-- Compatibilidad con el ecosistema OneScience para flujos estructurados de validación de datos, entrenamiento, inferencia, métricas y visualización.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto, código, matemáticas ni capacidades de visión o audio.
+- Emulacion de CLM5: prediccion de las componentes EOF de GPP y LHF a partir de seis parametros biofisicos.
+- Estimacion de parametros: busqueda en el espacio normalizado y acotado de seis dimensiones para ajustar el emulador a objetivos observacionales.
+- Reconstruccion espacial: generacion de campos globales de 46x72 celdas a partir de las componentes EOF predichas.
+- Entrenamiento multi-GPU: soporte de entrenamiento distribuido con `torchrun` y DDP en dos procesos.
+- Ejecucion en GPU y en DCU (aceleradores domesticos), con perfiles de instalacion separados (`onescience[earth-gpu]` y `onescience[earth-dcu]`).
+- Validacion de pipeline completo: generacion de datos sinteticos, entrenamiento, inferencia, metricas y visualizacion mediante los scripts `fake_data.py`, `train.py`, `inference.py` y `result.py`.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Exploración del espacio de parámetros biofísicos: en lugar de lanzar cada configuración contra CLM5 completo, se evalúan miles de combinaciones de los seis parámetros con las redes feed-forward, y solo las candidatas prometedoras se validan con el modelo físico.
-- Calibración contra observaciones FLUXNET-MTE: la búsqueda acotada en el espacio de parámetros permite encontrar configuraciones que aproximen los objetivos observacionales, usando el emulador como función de coste barata dentro del bucle de optimización.
-- Reconstrucción de campos globales de GPP y LHF: a partir de las componentes EOF predichas (`[8,2,3]`) se reconstruyen mapas de 46 x 72 celdas, útil para comparar patrones espaciales entre configuraciones de parámetros.
-- Análisis de sensibilidad e incertidumbre: ejecutar ensembles sobre el rango acotado de cada parámetro para cuantificar cuánto cambia la respuesta de GPP y LHF, algo inviable si cada muestra requiere una simulación completa de CLM5.
-- Docencia y prototipado en ciencias de la Tierra: el script de datos sintéticos y la ejecución en CPU permiten montar un flujo completo de entrenamiento e inferencia en un portátil para ilustrar emulación de modelos climáticos.
-- Validación de infraestructura de entrenamiento distribuido: sirve como caso de prueba reproducible para pipelines con `torchrun` y DDP en configuraciones GPU o DCU (DTK 25.04.2) dentro del ecosistema OneScience.
-- Integración en pipelines de asimilación o comparación de productos: los campos reconstruidos se pueden contrastar con productos derivados de datos satelitales o de reanálisis para detectar desviaciones sistemáticas del emulador.
-- Precribado en estudios de atribución: filtrar rápidamente regiones y combinaciones de parámetros sensibles antes de invertir cómputo en simulaciones físicas completas.
+- Calibracion de parametros de CLM5: el emulador permite evaluar miles de combinaciones de los seis parametros en segundos en lugar de ejecutar el simulador fisico completo, haciendo viable la busqueda con cotas sobre el espacio normalizado.
+- Analisis de sensibilidad global: al ser una funcion diferenciable de seis entradas, permite calcular sensibilidades de GPP y LHF respecto a cada parametro mediante gradientes automaticos, algo imposible con el simulador original.
+- Reconstruccion de campos globales: a partir de las componentes EOF predichas se reconstruyen mapas de 46x72 celdas, utiles para comparar patrones espaciales entre configuraciones de parametros.
+- Asimilacion de observaciones FLUXNET-MTE: el emulador actua como modelo de observacion rapido dentro de un esquema de estimacion bayesiana o minimizacion de coste contra objetivos observacionales.
+- Docencia y prototipado en ciencias de la Tierra: permite a estudiantes e investigadores experimentar con la respuesta biofisica de CLM5 sin acceso a clusters de simulacion, usando el modo CPU con la configuracion de muestra pequena.
+- Validacion de pipelines de ML cientifico: los scripts incluidos permiten verificar extremo a extremo la generacion de datos sinteticos, el entrenamiento DDP, la inferencia y la evaluacion de metricas antes de escalar a datos reales.
+- Despliegue en infraestructura con aceleradores domesticos: los perfiles de DCU con DTK 25.04.2 permiten ejecutar el entrenamiento en hardware no NVIDIA, relevante en entornos con requisitos de soberania tecnologica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de error (por ejemplo RMSE, R² o sesgo) para GPP o LHF, ni comparaciones cuantitativas frente a CLM5. El paper de referencia (ASCMO, 2020, DOI 10.5194/ascmo-6-223-2020) es la fuente donde presumiblemente se documentan estas métricas, pero sus cifras no están recogidas en la información proporcionada. Cualquier afirmación de precisión del emulador debería verificarse contra ese paper y contra una ejecución de CLM5 con la misma configuración.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Por la naturaleza del modelo (redes feed-forward sobre entradas de 6 valores), el requisito es muy bajo, pero no se publica una cifra.
-- GPU o DCU recomendadas: la model card recomienda GPU o DCU, pero no especifica modelos concretos (A100, H100, RTX 4090, etc.). Para DCU se requiere DTK 25.04.2 o una versión compatible recomendada por OneScience.
-- Ejecución en CPU: soportada para validación de conectividad con la configuración de muestra pequeña; no se garantiza para entrenamiento completo.
-- GPU de consumo: no confirmado en la información disponible; por el tamaño del modelo es previsible que quepa en cualquier GPU de consumo, pero esto no está verificado por el autor.
-- Entrenamiento multi-GPU: verificado con dos procesos en un solo nodo mediante `torchrun --nproc_per_node=2 --nnodes=1`.
-- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje). El despliegue se realiza con scripts de PyTorch: `scripts/train.py`, `scripts/inference.py`, `scripts/result.py`, y el paquete `onescience[earth-gpu]` o `onescience[earth-dcu]` instalado con Python 3.11.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible; por la naturaleza del modelo (dos redes feed-forward sobre entradas de 6 dimensiones y salidas de baja dimensionalidad) se espera un consumo muy reducido, pero no hay cifras publicadas.
+- GPU recomendada: cualquiera con soporte PyTorch; la model card indica que se recomienda GPU o DCU, sin especificar modelos concretos.
+- GPU de consumo: previsiblemente cabe en cualquier GPU de consumo moderna, aunque no se confirma con cifras.
+- CPU: soportada para validacion de conectividad con la configuracion de muestra pequena por defecto.
+- DCU: requiere DTK 25.04.2 o una version compatible recomendada por OneScience.
+- Despliegue: scripts nativos de PyTorch (`scripts/train.py`, `scripts/inference.py`) y entrenamiento distribuido con `torchrun`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Coste computacional | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CLM5-Emulator (este modelo) | Emulador ML (dos redes feed-forward, PyTorch) | 6 parametros biofisicos normalizados | Componentes EOF de GPP y LHF; campos globales 46 x 72 | Muy bajo; entrenamiento DDP verificado con 2 procesos y ejecucion en CPU posible para validacion | Apache 2.0 (repositorio); paper CC BY 4.0 | Hugging Face (0 descargas, 0 likes a fecha de consulta) |
-| CLM5 (modelo fisico) | Modelo de superficie terrestre basado en procesos | Forzamiento meteorologico completo (por ejemplo GSWP3) y parametrizaciones | Estado completo del sistema tierra-superficie, incluidas GPP y LHF | Alto; requiere HPC para ensembles y calibracion | Sujeta a los terminos del propio modelo CLM5 | Distribucion fuera de Hugging Face; no disponible en el repositorio analizado |
-| Otros emuladores ML de CLM5 | no disponible | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas comparables en la informacion proporcionada |
+| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CLM5-Emulator (OneScience) | Emulador feed-forward de CLM5 | 6 parametros | EOF de GPP y LHF, campos 46x72 | Apache 2.0 | Hugging Face |
+| Emulador original NCAR/CERFACS (paper 2020) | Emulador feed-forward de CLM5 | 6 parametros | EOF de GPP y LHF | Paper CC BY 4.0; codigo no disponible en la informacion | Publicacion cientifica |
+| CLM5 (simulador fisico) | Modelo de superficie terrestre | Forzamientos climaticos completos | Multiples variables biofisicas | No disponible en la informacion | Codigo comunitario CESM |
+
+No se dispone de datos de rendimiento comparativo entre el emulador de OneScience y el emulador original del paper, por lo que no es posible establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a instrucciones, no soporta tool calling, agentes ni razonamiento multi-paso. Cualquier uso conversacional es un error de categoría.
-- Dominio muy restringido: solo emula dos variables (GPP y LHF) de CLM5 en función de seis parámetros biofísicos. No emula el resto del estado del modelo ni otras variables de superficie.
-- Riesgo de extrapolación: la estimación de parámetros opera en un espacio normalizado y acotado; los resultados fuera de ese rango no están validados y pueden degradarse sin aviso.
-- Resolución espacial fija: la reconstrucción se realiza sobre una rejilla lógica de 4 por 5 grados (46 x 72). No es adecuada para análisis regionales de alta resolución.
-- Dependencia del entrenamiento: el emulador se entrenó con ensembles de CLM5 forzados con GSWP3 y objetivos FLUXNET-MTE, por lo que hereda los sesgos de esas fuentes y no es fiable bajo condiciones de forzamiento distintas.
-- Procedencia: el repositorio se declara como una reproducción de ingeniería independiente de las especificaciones públicas del emulador, no como la implementación oficial de NCAR o CERFACS. La exactitud respecto al modelo original no está verificada en la información disponible.
-- Datos sintéticos en la validación: el flujo documentado (`scripts/fake_data.py`) usa datos sintéticos que preservan la estructura del problema; superar esa validación no implica que el modelo funcione con datos reales sin un reentrenamiento adecuado.
-- Licencias de los datos: aunque el repositorio es Apache 2.0 y el paper es CC BY 4.0, CLM5, GSWP3 y FLUXNET-MTE mantienen sus propias licencias y términos, lo que puede condicionar el uso comercial de modelos derivados.
-- Falta de validación por la comunidad: 0 descargas y 0 likes en Hugging Face a fecha de consulta; no hay evidencia externa de reproducibilidad ni de rendimiento en producción.
-- Ausencia de métricas publicadas en la model card: no se pueden citar errores de emulación concretos sin acudir al paper original.
+- El modelo solo es valido dentro del rango de parametros y de las condiciones climaticas representadas en el ensemble de entrenamiento (forzamiento GSWP3); extrapolar fuera de ese dominio no esta garantizado.
+- Emula unicamente GPP y LHF mediante tres modos EOF; no reproduce el resto de variables de CLM5 ni procesos no representados en esos campos.
+- La salida espacial esta ligada a una rejilla logica fija de 4x5 grados (46x72 celdas); no admite resoluciones arbitrarias.
+- Es una reproduccion de ingenieria independiente de las especificaciones publicas, no el codigo original de los autores del paper; puede haber divergencias no documentadas respecto al emulador de referencia.
+- La licencia Apache 2.0 cubre este repositorio, pero el paper original (CC BY 4.0) y los datos CLM5, GSWP3 y FLUXNET-MTE estan sujetos a sus propias licencias y terminos, que deben respetarse en uso comercial o redistribucion.
+- No es un modelo de lenguaje: no admite prompts, tool calling ni generacion de texto; cualquier uso en ese sentido es un error de categoria.
+- No hay datos publicados de benchmarks, error de emulacion ni metricas de fidelidad frente a CLM5 en la informacion disponible, lo que impide evaluar su precision antes de desplegarlo.
+- El numero de descargas (33) y de likes (0) es muy bajo, lo que sugiere poca validacion externa por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OneScience-Group/CLM5-Emulator
-- Paper de referencia: https://doi.org/10.5194/ascmo-6-223-2020
-- Repositorio principal en GitHub: https://github.com/onescience-ai/OneScience
+- Paper original (ASCIMO, 2020): https://doi.org/10.5194/ascmo-6-223-2020
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
 - Repositorio de skills en GitHub: https://github.com/onescience-ai/oneskills
-- Repositorio principal en Gitee: https://gitee.com/onescience-ai/onescience
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
 - Repositorio de skills en Gitee: https://gitee.com/onescience-ai/oneskills
-
-Nota: la búsqueda web realizada no devolvió resultados relevantes sobre este modelo (los resultados obtenidos eran foros de soporte técnico sin relación). Todos los enlaces listados proceden de la model card del autor.

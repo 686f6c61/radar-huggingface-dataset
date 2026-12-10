@@ -2,120 +2,114 @@
 
 ## Resumen
 
-Devseis Endpoint Auditor 0.5B es un modelo de lenguaje pequeno (SLM) ajustado por Devseis para redactar hallazgos de auditoria de endpoints conforme a ISO 27001, GDPR y el Reglamento europeo de IA (EU AI Act) a partir de evidencias recogidas automaticamente. Se apoya en Qwen2.5-0.5B-Instruct como modelo base (Apache-2.0) mediante un adaptador LoRA de rango 16, y se distribuye ya convertido al formato MLC con cuantizacion q4f16_1 para su ejecucion en el navegador mediante WebLLM. La version publicada es la v0.1, un piloto que valida la cadena de conversion, cuantizacion e inferencia en dispositivo.
+Devseis Endpoint Auditor 0.5B es un modelo de lenguaje pequeno (0.5B parametros) afinado por Devseis a partir de Qwen/Qwen2.5-0.5B-Instruct mediante LoRA. Su proposito es redactar hallazgos de auditoria de seguridad en endpoints (ordenadores y telefonos) alineados con ISO 27001, GDPR y el Reglamento Europeo de IA (EU AI Act). El modelo no decide veredictos: recibe evidencia ya recogida por codigo y se limita a explicar cada hallazgo, puntuar el riesgo, redactar pasos de correccion y verificacion para el sistema operativo del dispositivo, mapear referencias normativas y generar el resumen ejecutivo.
 
-El proposito central no es tomar decisiones de cumplimiento, sino explicar en lenguaje natural los veredictos que ya calcula el codigo de la aplicacion: describe cada hallazgo, estima el riesgo, redacta pasos de correccion y verificacion adaptados al sistema operativo (Windows, Linux, macOS), mapea los hallazgos a referencias normativas y clasifica herramientas de IA segun el AI Act. Todas las respuestas se validan contra la evidencia (numeros, identificadores de check, estado, referencias y nombres de herramientas) y, si fallan esa comprobacion, la aplicacion recurre a una plantilla interna.
+La version publicada aqui es la v0.6, cuantizada en q4f16_1 para ejecutarse en el navegador mediante WebLLM y MLC-LLM, con un peso aproximado de 300 MB en 4 bits. La v0.6 es un reentrenamiento de la v0.5 disenado especificamente para sobrevivir al redondeo a 4 bits: la v0.5 respondia bien en precision completa pero generaba salidas degeneradas al cuantizar. El entrenamiento incluyo QAT (quantization-aware training) con el redondeo exacto q4f16_1 en cada forward pass.
 
-Su relevancia actual radica en el enfoque de privacidad por diseno: al ejecutarse localmente en el equipo o el telefono, la evidencia de auditoria nunca sale del dispositivo. Con 0.5 mil millones de parametros y un repositorio de 0.3 GB, es un caso practico de despliegue de un modelo de dominio muy especifico en hardware de consumo, sin GPU dedicada.
+La relevancia del modelo radica en su enfoque de privacidad por diseno: la inferencia ocurre en el dispositivo (aplicacion de escritorio Arx y comprobacion en telefono), de modo que la evidencia de auditoria nunca sale del equipo. Es un caso de uso muy acotado y con salvaguardas externas (validacion de grounding y plantillas de respaldo), no un asistente generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) |
-| Parametros totales | ~0.5 mil millones |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32 768 tokens (heredada del modelo base Qwen2.5-0.5B-Instruct; el entrenamiento uso secuencias de 2048 tokens) |
-| Tipos de cuantizacion | q4f16_1 (4 bits con grupo de cuantizacion y activaciones FP16); layout compatible con los builds oficiales de mlc-ai |
+| Arquitectura | Transformer decoder-only (Qwen2.5), adaptado con LoRA |
+| Parametros totales | 0.5B (modelo base Qwen2.5-0.5B-Instruct) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 3072 tokens (longitud de entrenamiento); contexto nativo del base Qwen2.5-0.5B: no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | q4f16_1 (publicada), q4f32_1 y q0f16 (mencionadas para despliegue en la app) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLC (compilado para MLC-LLM / WebLLM); el adaptador original es LoRA sobre safetensors de Qwen2.5-0.5B-Instruct |
-
-Datos adicionales: tamano del repositorio 0.3 GB; libreria declarada mlc-llm; pipeline text-generation; autor Devseis; fecha de creacion 2026-10-08.
+| Formato de pesos | MLC-LLM (runtime WebLLM); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only identico al de Qwen2.5-0.5B-Instruct. El ajuste se realizo mediante LoRA con rango 16 y alpha 32, lo que supone 8,8 millones de parametros entrenables sobre el modelo base. La receta de entrenamiento fue de 1 epoca, learning rate 2e-4 y 124 pasos de 8 ejemplos, ejecutada unicamente en CPU (un MacBook Pro Intel de 4 nucleos, con PyTorch 2.2 y atencion en modo eager). La perdida de validacion final fue de 0.0173.
+El modelo reutiliza la arquitectura de Qwen2.5-0.5B-Instruct (transformer decoder-only), por lo que WebLLM puede reutilizar la libreria de runtime precompilada del Qwen2.5-0.5B q4f16_1; solo cambian los pesos. El ajuste se realizo con LoRA de rango 16 y alpha 32 (8,8 millones de parametros entrenables), learning rate 2e-4, una epoca y 100 pasos de 8 ejemplos, sobre 800 ejemplos sinteticos balanceados por tarea, sistema operativo y estado, con 3072 tokens de longitud. El entrenamiento se ejecuto solo en CPU (un MacBook Pro Intel de 4 nucleos, PyTorch 2.2, atencion eager), con una perdida de validacion final de 0.0149.
 
-Los datos proceden del dataset sintetico Devseis/endpoint-auditor-synthetic (revision v0.1, licencia CC BY 4.0), con 988 ejemplos balanceados por tarea, sistema operativo y estado, con una longitud de 2048 tokens. Las tareas entrenadas son `finding`, `summary` y `ai_classification`, y el modelo responde siempre con un unico objeto JSON segun esquemas definidos en la aplicacion. La innovacion mas destacable del despliegue es la combinacion de conversión MLC-LLM con decodificacion restringida (constrained decoding) basada en esos esquemas: segun la model card, los builds de 4 bits producen JSON invalido sin ella (0 de 6 respuestas con base anclada) y respuestas correctamente ancladas con ella (5 de 6). La cuantizacion fue verificada contra los builds oficiales de mlc-ai del modelo base: layout de tensores identico, q0f16 byte-identico y entre el 99,6 y el 99,8 por ciento de los valores de 4 bits identicos, con diferencias de un solo paso en empates de redondeo.
+La innovacion tecnica principal es el entrenamiento consciente de cuantizacion (QAT) con el redondeo exacto q4f16_1 aplicado en cada forward pass (`train_lora.py --qat4`). La conversion se hizo con `training/mlc_quantize.py` y se verifico contra las builds oficiales de mlc-ai del modelo base: mismo layout de tensores, q0f16 byte a byte identico, escalas de 4 bits identicas bit a bit y entre el 99,6 % y el 99,8 % de valores de 4 bits identicos (el resto difiere en un paso por empates de redondeo). Los datos de entrenamiento son sinteticos (dataset `Devseis/endpoint-auditor-synthetic`, revision v0.5, licencia CC BY 4.0); no se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto especializada en redaccion de hallazgos de auditoria de endpoints.
-- Redaccion de resumenes ejecutivos de auditoria (`summary`) y clasificacion de herramientas de IA bajo el EU AI Act (`ai_classification`).
-- Salida estructurada en JSON conforme a esquemas de respuesta predefinidos por tarea.
-- Mapeo de hallazgos a referencias de ISO 27001, GDPR y EU AI Act (cita titulos de controles, no reproduce el texto de la norma).
-- Redaccion de pasos de correccion y verificacion adaptados al sistema operativo del dispositivo auditado.
-- Inferencia en dispositivo mediante MLC-LLM / WebLLM, sin envio de datos a servidores externos.
-- Capacidad de anclaje (grounding) verificada contra la evidencia aportada, con verificacion posterior de numeros, identificadores de check, estado, referencias y nombres de herramientas.
-- Idiomas: unicamente ingles.
-- No realiza razonamiento aritmetico ni ranking fiable (los scores y las principales brechas los aporta el codigo de la aplicacion).
+- Redaccion de hallazgos de auditoria (`finding`): explicacion del hallazgo, valoracion de riesgo, pasos de correccion y verificacion adaptados al sistema operativo del dispositivo.
+- Mapeo de hallazgos a referencias de ISO 27001, GDPR y EU AI Act (cita titulos de controles ISO 27001, sin reproducir el texto de la norma).
+- Generacion de resumen ejecutivo (`summary`) a partir de la evidencia recogida.
+- Clasificacion de herramientas de IA bajo el EU AI Act (`ai_classification`), incluyendo herramientas y flags de aprobacion.
+- Salida estructurada: responde con un unico objeto JSON validado contra esquemas (`ANSWER_SCHEMAS`); se recomienda decodificacion restringida (`response_format` con `json_object` y schema).
+- Conversacion (`chat`) en ingles, con formato de prompt tipo retrieval construido por la app.
+- No realiza tool calling ni function calling de proposito general; no es multimodal; no tiene modo thinking.
+- Multilingue: solo ingles.
 
 ## Casos de uso
 
-- Auditoria de cumplimiento en dispositivo: la aplicacion recoge evidencias del endpoint y el modelo redacta los hallazgos en ISO 27001 y GDPR sin que la evidencia salga del equipo, algo critico en sectores regulados.
-- Verificacion de conformidad con el EU AI Act: clasifica las herramientas de IA detectadas en el dispositivo y justifica su categorizacion normativa dentro del informe.
-- Informes ejecutivos de seguridad: genera resumenes legibles a partir de datos tecnicos crudos, con los scores y brechas prioritarias tomados del codigo y no inventados por el modelo.
-- Auditoria de flotas de escritorio y movil: al ejecutarse via WebLLM en navegador, puede desplegarse en Windows, Linux, macOS y telefonos sin infraestructura de GPU ni backend de inferencia.
-- Correccion guiada por sistema operativo: produce instrucciones de remediacion y verificacion especificas para cada plataforma, reduciendo el trabajo manual del equipo de IT.
-- Prototipado de pipelines de auditoria asistida por IA: sirve como ejemplo reproducible de fine-tuning LoRA, cuantizacion MLC y decodificacion restringida para dominios verticales regulados.
-- Asistencia a equipos de compliance: redacta borradores de hallazgos y referencias normativas que un auditor humano revisa y firma, actuando como acelerador documental y no como autoridad decisoria.
-- Aplicaciones de escritorio offline: integrable como motor embebido en herramientas de seguridad que deben operar sin conexion.
+- Auditoria de cumplimiento en escritorio: la app Arx recoge la evidencia del endpoint y el modelo redacta cada hallazgo con su referencia ISO 27001, de forma que el informe se genera sin que la evidencia salga del ordenador.
+- Comprobacion de privacidad en telefono: ejecucion en el dispositivo (WebLLM) para generar hallazgos GDPR a partir de la evidencia local, manteniendo los datos personales fuera de servidores externos.
+- Clasificacion de herramientas de IA bajo el EU AI Act: el modelo etiqueta herramientas detectadas en el equipo y propone flags de aprobacion, apoyandose en el codigo para los veredictos.
+- Generacion de resumen ejecutivo para direccion: convierte el conjunto de hallazgos en un resumen con puntuacion y principales carencias, aunque los numeros los aporta el codigo.
+- Guias de remediacion por sistema operativo: redacta pasos de correccion y verificacion especificos del SO del dispositivo para cada hallazgo.
+- Informes en entornos con GPU sin matematicas de 16 bits: la build q4f32_1 permite ejecutar en chips graficos donde la v0.3 fallaba, cubriendo equipos de gama baja.
+- Prototipado de asistentes de cumplimiento offline: sirve como ejemplo de pipeline LoRA + QAT + MLC para desplegar modelos pequenos en navegador con salida JSON validada.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son la evaluacion propia de la model card sobre ejemplos de test reservados (`training/evaluate.py`, decodificacion greedy). No se trata de benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no se dispone de resultados en esos conjuntos. Las metricas usadas son: JSON valido, anclaje (grounding, misma comprobacion de fidelidad que usa la aplicacion) y coincidencia de campos (check id / estado / riesgo, score y principales brechas, herramientas y flags de aprobacion).
+Evaluacion sobre ejemplos de test reservados (`training/evaluate.py`, decodificacion greedy). *Grounded* = supera la misma comprobacion de fidelidad que usa la app; *fields match* = coinciden check id / estado / riesgo (hallazgos), puntuacion y principales carencias (resumenes), herramientas y flags de aprobacion (IA).
 
-Modelo base Qwen2.5-0.5-Instruct sin ajustar:
+Modelo base (Qwen2.5-0.5B-Instruct, sin afinar):
 
-| Tarea | n | JSON valido | Anclaje | Campos coincidentes |
+| Tarea | n | JSON valido | Grounded | Fields match |
 |---|---|---|---|---|
-| ai_classification | 5 | 0% | 0% | 0% |
-| finding | 21 | 0% | 0% | 0% |
-| summary | 4 | 0% | 0% | 0% |
-| todas | 30 | 0% | 0% | 0% |
+| ai_classification | 4 | 0% | 0% | 0% |
+| chat | 38 | 100% | 95% | 0% |
+| finding | 15 | 0% | 0% | 0% |
+| summary | 3 | 0% | 0% | 0% |
+| **total** | 60 | **63%** | **60%** | **0%** |
 
-Este modelo (v0.1):
+Este modelo (v0.6, build de 4 bits):
 
-| Tarea | n | JSON valido | Anclaje | Campos coincidentes |
+| Tarea | n | JSON valido | Grounded | Fields match |
 |---|---|---|---|---|
-| ai_classification | 5 | 100% | 100% | 100% |
-| finding | 21 | 100% | 100% | 100% |
-| summary | 4 | 100% | 100% | 0% |
-| todas | 30 | 100% | 100% | 87% |
+| ai_classification | 4 | 100% | 100% | 100% |
+| chat | 38 | 100% | 100% | 92% |
+| finding | 15 | 100% | 100% | 100% |
+| summary | 3 | 100% | 100% | 100% |
+| **total** | 60 | **100%** | **100%** | **95%** |
 
-No se han publicado resultados en benchmarks estandar en la informacion disponible.
+Sin decodificacion restringida, las builds de 4 bits producen JSON invalido (0 de 6 con grounding); con ella, 5 de 6 (el sexto se corto por limite de tokens, ya elevado). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. Con cuantizacion q4f16_1, los pesos de un modelo de 0.5B ocupan del orden de 0.3 GB (el repositorio completo es de 0.3 GB); con cache KV y overhead de runtime, cabe comodamente en menos de 1 GB en estimaciones tipicas, aunque no se publica una cifra oficial de VRAM.
-- GPU recomendadas: no requiere GPU dedicada. La model card indica que el entrenamiento se hizo en CPU (MacBook Pro Intel de 4 nucleos), y el despliegue objetivo es en dispositivo via WebLLM, por lo que funciona con GPU integrada o aceleracion WebGPU/WebAssembly en navegador.
-- Cabe en GPU de consumo: si, en cualquier GPU de consumo e incluso sin GPU dedicada; el cuello de botella no es la memoria sino el ancho de banda y el runtime de WebLLM.
-- Opciones de despliegue: MLC-LLM y WebLLM (formato nativo del repositorio, con pesos ya convertidos y libreria de runtime reutilizada de Qwen2.5-0.5B q4f16_1). No se documentan builds oficiales para vLLM, llama.cpp, Ollama o TGI en la informacion disponible; al ser un peso MLC, requeriria reconversion para otros motores.
-- Latencia y throughput: no disponible (no se publican cifras de latencia ni tokens por segundo).
+- VRAM estimada: unos 300 MB en 4 bits; la build q0f16 en precision completa ocupa mas (no se indica cifra exacta).
+- Ejecucion en navegador via WebLLM, que requiere WebGPU; tambien puede desplegarse con el runtime MLC-LLM.
+- Cabe en GPU de consumo y en chips graficos integrados; la build q4f32_1 esta pensada para chips sin matematicas de 16 bits.
+- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion proporcionada; el caso de uso es cliente, no servidor.
+- Opciones de despliegue: WebLLM / MLC-LLM (libreria `@mlc-ai/web-llm`), app de escritorio Arx y comprobacion en telefono. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible modelos de auditoria de endpoints comparables publicados. La referencia mas directa es su propio modelo base.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Devseis Endpoint Auditor 0.5B | 0.5B | 3072 (entrenamiento) | Auditoria ISO 27001/GDPR/AI Act, salida JSON, on-device | Apache-2.0 | Hugging Face (MLC/WebLLM) |
+| Qwen2.5-0.5B-Instruct | 0.5B | no disponible en la informacion | Asistente generalista | Apache-2.0 | Hugging Face |
+| Otros modelos de auditoria/compliance de 0.5B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Ajuste | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Devseis Endpoint Auditor 0.5B (v0.1) | ~0.5B | 32 768 tokens (heredado) | LoRA r=16 sobre Qwen2.5-0.5B-Instruct, dominio ISO 27001 / GDPR / EU AI Act | en | Apache-2.0 | Hugging Face, formato MLC/WebLLM |
-| Qwen2.5-0.5B-Instruct (base) | ~0.5B | 32 768 tokens | ajuste general de instrucciones | multilingue | Apache-2.0 | Hugging Face, formatos multiples |
-| Qwen2.5-0.5B-Instruct-q4f16_1-MLC (mlc-ai) | ~0.5B | 32 768 tokens | build oficial MLC de 4 bits del base | multilingue | Apache-2.0 | Hugging Face, MLC/WebLLM |
+La comparacion directa con alternativas especializadas en cumplimiento no esta disponible en la informacion proporcionada. Frente a su modelo base, la diferencia medible es el salto en JSON valido (63 % a 100 %), grounding (60 % a 100 %) y coincidencia de campos (0 % a 95 %) en el conjunto de test propio.
 
 ## Limitaciones y advertencias
 
-- Entrenado con evidencia sintetica: la redaccion real del mundo puede variar; la comprobacion de anclaje y el fallback a plantilla de la aplicacion mitigan este riesgo, pero no lo eliminan.
-- Con 0.5B de parametros, el modelo frasea y selecciona bien hechos recuperados, pero no es fiable para aritmetica ni ranking; en la tarea `summary` obtuvo 0% de coincidencia de campos, por lo que scores y brechas principales deben aportarse desde codigo.
-- No constituye asesoramiento legal ni certificacion: cita titulos de controles de ISO 27001, pero no reproduce el texto de la norma.
-- El modelo no decide veredictos (Compliant / Non-Compliant) ni coincidencias de vulnerabilidades; eso lo hace el codigo. Usarlo como decisor seria un uso indebido.
-- Riesgo de alucinacion inherente a un SLM: mitigado por la verificacion contra evidencia y el fallback a plantilla, pero presente en cualquier despliegue sin esas salvaguardas.
-- Limitacion idiomatica: solo ingles.
-- Es un piloto v0.1 explicitamente superado por v0.3; no conviene usarlo como referencia de produccion cuando existe una version posterior.
-- Sin decodificacion restringida, los builds de 4 bits producen JSON invalido; la propia model card documenta 0 de 6 respuestas ancladas sin constrained decoding.
-- Restricciones de licencia: Apache-2.0 permite uso comercial; se solicita atribucion ("Devseis Endpoint Auditor by Devseis"). El dataset sintetico asociado es CC BY 4.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion externa de la comunidad.
+- Entrenado sobre evidencia sintetica; la redaccion del mundo real varia. La comprobacion de grounding y la plantilla de respaldo de la app mitigan el riesgo.
+- Con 0,5B parametros no es fiable para aritmetica ni ranking; la app aporta puntuaciones y carencias principales desde codigo.
+- No es asesoramiento legal ni certificacion; cita titulos de controles ISO 27001 pero no reproduce el texto de la norma.
+- Solo ingles.
+- Requiere decodificacion restringida con esquema JSON para producir salidas validas en 4 bits.
+- Las versiones q4f16_1 y q4f32_1 estan pensadas para la app Arx; en precision completa (q0f16) los resumenes de la v0.6 son mas debiles que los de la v0.3, por lo que la app usa v0.3 en ese caso.
+- El chat web de Arx para el que se entreno la v0.5/v0.6 se retiro el 2026-10-14.
+- Riesgo de alucinacion en referencias y pasos de remediacion si se usa fuera del pipeline de validacion previsto.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Devseis/endpoint-auditor-0.5b-q4f16_1-MLC
-- Version no cuantizada / referencia del autor: https://huggingface.co/Devseis/endpoint-auditor-0.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/Devseis/endpoint-auditor-synthetic
-- Aplicacion (Space): https://huggingface.co/spaces/Devseis/endpoint-auditor
-- Documentacion del modelo en la app: https://huggingface.co/spaces/Devseis/endpoint-auditor/blob/main/docs/MODEL_LLM.md
-- Build oficial MLC del modelo base: https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC
-- Repositorio MLC-LLM: https://github.com/mlc-ai/mlc-llm
-- Documentacion de MLC-LLM: https://llm.mlc.ai/
-- Introduccion a MLC-LLM (documentacion): https://llm.mlc.ai/docs/get_started/introduction
+- Space de la app Arx: https://huggingface.co/spaces/Devseis/Arx
+- Documentacion del modelo en la app: https://huggingface.co/spaces/Devseis/Arx/blob/main/docs/MODEL_LLM.md
+- WebLLM (MLC-LLM): https://github.com/mlc-ai/web-llm

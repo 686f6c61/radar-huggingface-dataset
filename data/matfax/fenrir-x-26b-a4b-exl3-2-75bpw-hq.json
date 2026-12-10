@@ -5,10 +5,10 @@
   "author": "matfax",
   "url": "https://huggingface.co/matfax/Fenrir-X-26B-A4B-exl3-2.75bpw-hq",
   "created_at": "2026-10-02T14:19:55.000Z",
-  "updated_at": "2026-10-02T15:25:17.000Z",
+  "updated_at": "2026-12-07T15:24:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "image-text-to-text",
+  "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [],
   "tags": [
@@ -20,6 +20,7 @@
     "storytelling",
     "exl3",
     "6hb",
+    "text-generation",
     "conversational",
     "base_model:Vortex5/Fenrir-X-26B-A4B",
     "base_model:quantized:Vortex5/Fenrir-X-26B-A4B",
@@ -28,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 5938379214,
   "parameters_human": "5.94B",
@@ -48,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FKK Saunaclub — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/FKK_Saunaclub",
-      "snippet": "Un FKK Saunaclub est, en Allemagne, un lieu de prostitution de type sauna ou hammam. Le mot dérive de la « Freikörperkultur » …"
-    },
-    {
-      "title": "Geschichte der Freikörperkultur Ein Leben lang nackt",
-      "url": "https://www.spiegel.de/sptv/extra/a-110106.html",
-      "snippet": "Jan 2, 2001 · Ob die Befreiung von konventionellen Zwängen oder Zweck-FKK der nahtlosen Bräune: Der gesellschaftliche Umgang …"
-    },
-    {
-      "title": "Why Germans love getting naked in public - BBC Travel",
-      "url": "https://www.bbc.co.uk/travel/article/20201108-why-germans-love-getting-naked-in-public",
-      "snippet": "Nov 9, 2020 · “Free-body culture” promotes harmony with nature, and today some Germans sunbathe nude, strip down to play …"
-    },
-    {
-      "title": "List of social nudity places in Europe - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/List_of_social_nudity_places_in_Europe",
-      "snippet": "Naturism is popular in Austria, with social nudity places typically indicated by FKK signs. Designated locations include camping …"
-    },
-    {
-      "title": "Accueil - Accueil",
-      "url": "https://ffn-naturisme.com/",
-      "snippet": "Avantages licence Les centres de vacances agréés par la fédération ont signé un contrat d’agrément dans lequel ils peuvent …"
-    }
-  ]
+  "sources": []
 }

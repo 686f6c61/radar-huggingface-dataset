@@ -2,81 +2,85 @@
 
 ## Resumen
 
-Layars-1-MLX es la variante en formato MLX de Layars-1, un modelo desarrollado por el usuario Lucasgitguy-co. Segun la model card, no se trata de un modelo de lenguaje al uso, sino de un adaptador pequeno entrenado que se aplica sobre un modelo base fijado (Lucasgitguy-co/Layars-1) mediante el script `adapter_runtime.py`. La model card advierte explicitamente de que ni llama.cpp ni mlx-lm pueden ejecutar esta arquitectura directamente, lo que lo aleja de los flujos habituales de inferencia de LLM.
+Layars-1-MLX es la conversión al formato MLX del modelo Layars-1, un modelo de capas de imagen (image-layers) con salida RGBA orientado a la generación y manipulación de capas con canal alfa. Lo desarrolla el usuario Lucasgitguy-co y se distribuye bajo licencia MIT. El repositorio contiene únicamente el adaptador entrenado (2 tensores en 1 fichero) junto con `adapter_runtime.py`, que lo aplica sobre el modelo base fijado en `adapter.json`. No es un modelo de lenguaje: la arquitectura es de tipo VAE aplicada a capas de imagen, y ni llama.cpp ni mlx-lm pueden ejecutarla directamente.
 
-Los tags del repositorio (image-layers, rgba, vae) apuntan a un uso orientado a capas de imagen y espacio de color RGBA, con un componente de tipo VAE, mas que a generacion de texto. El repositorio tiene un tamano de 0.0 GB y cero descargas en el momento de la consulta, y la informacion publica disponible es muy escasa: no hay pipeline declarado, no se listan idiomas y la model card es fundamentalmente un puntero a otros repositorios (original, GGUF y MLX) y a un repositorio de GitHub con codigo y scripts de entrenamiento.
+La relevancia de esta ficha es acotada: se trata de una conversión de formato (de PyTorch/GGUF a MLX) de un adaptador pequeño, verificada tensor a tensor contra el checkpoint original en el commit `fafaeb8`. El repositorio tiene 12 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB, coherente con un adaptador de dos tensores. Los resultados de evaluación del modelo original son los que aplican a esta copia, ya que los pesos son idénticos salvo el orden de ejes en una convolución.
 
-Por tanto, esta ficha se limita a lo que puede verificarse en la informacion proporcionada. Cualquier dato sobre parametros, contexto, benchmarks o capacidades que no aparezca en la model card se marca como no disponible.
+La ficha se limita a lo que consta en la información disponible. No hay datos sobre parámetros totales, longitud de contexto, idiomas ni benchmarks numéricos, por lo que esos campos se marcan como no disponibles en lugar de estimarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador pequeno sobre modelo base fijado (Layars-1); segun la model card, no ejecutable directamente en llama.cpp ni mlx-lm |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (existe variante GGUF y variante MLX) |
-| Idiomas soportados | no disponible |
+| Arquitectura | VAE para capas de imagen con salida RGBA (image-layers); no es un transformer de lenguaje |
+| Parametros totales | no disponible (el repo contiene 2 tensores en 1 fichero) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de texto) |
+| Tipos de cuantizacion | no disponible; el repo MLX almacena los pesos en formato MLX nativo |
+| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
 | Licencia | MIT |
-| Formato de pesos | MLX (variante MLX); existe tambien variante GGUF y el repositorio original |
+| Formato de pesos | MLX (1 fichero, 2 tensores); existe variante GGUF en Layars-1-GGUF y original en Layars-1 |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el artefacto como un adaptador pequeno entrenado que se aplica al modelo base indicado en `adapter.json` mediante `adapter_runtime.py`. No se detalla la arquitectura interna del modelo base ni del adaptador: no se especifica si es transformer, MoE, SSM o hibrido, ni el numero de parametros. Los tags (image-layers, rgba, vae) sugieren un componente relacionado con capas de imagen y un VAE, pero la model card no confirma la funcion exacta.
+La model card describe el modelo como un VAE orientado a capas de imagen con canal alfa (tags `image-layers`, `rgba`, `vae`). El repositorio MLX no contiene el modelo completo, sino un adaptador pequeño entrenado que se aplica sobre el modelo base fijado en `adapter.json` mediante `adapter_runtime.py`. La conversión a MLX ha reordenado un tensor a formato channels-last para las convoluciones, manteniendo los valores idénticos al original.
 
-Sobre el entrenamiento, la model card remite a `training/` para explicar como se entreno el modelo y como hacer fine-tuning, y a `calibration/README.md` para saber que calibracion aplica a este repositorio. No se indican numero de tokens, composicion del dataset, ni si hubo RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica concreta (decodificacion especulativa, atencion lineal, etc.). El unico dato operativo relevante es la advertencia de que llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente, lo que implica que el despliegue requiere el runtime propio del autor.
+La verificación publicada el 2026-12-08 confirma que los 2 tensores del repo son idénticos, valor a valor, al checkpoint original de Layars-1 en el commit `fafaeb8`. El entrenamiento y el procedimiento de fine-tuning se documentan en el directorio `training/` del repositorio de código, y la calibración aplicable en `calibration/README.md`. No se detallan en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO, lo que es esperable en un modelo de imagen de este tipo.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision en la informacion disponible.
-- No se menciona soporte de tool calling ni function calling.
-- No se menciona soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- Los tags del repositorio (image-layers, rgba, vae) apuntan a un posible uso relacionado con capas de imagen y espacio RGBA, pero la model card no describe la funcionalidad de forma verificable.
-- La model card indica que el artefacto es un adaptador que se aplica a un modelo base fijado, no un modelo autonomo.
+- Generación y manipulación de capas de imagen con canal alfa (RGBA), según los tags del repositorio.
+- Aplicación como adaptador sobre el modelo base Layars-1 mediante `adapter_runtime.py`.
+- Compatibilidad con el ecosistema MLX (Apple Silicon) para la variante de este repo.
+- Variante GGUF disponible en el repositorio Layars-1-GGUF para otros entornos.
+- No soporta tool calling ni function calling: no es un modelo de lenguaje.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no aplica.
+- Capacidades especiales: no disponible más allá de la salida RGBA por capas.
 
 ## Casos de uso
 
-Dado que la informacion publica no describe la funcionalidad del modelo, los siguientes casos se plantean como escenarios plausibles a partir de los tags y del mecanismo de adaptador, no como capacidades confirmadas:
-
-- Investigacion sobre adaptadores: usar el repositorio como referencia para estudiar como se empaqueta un adaptador pequeno con su `adapter.json` y `adapter_runtime.py`, y como se aplica a un modelo base fijado.
-- Experimentacion con capas de imagen RGBA: si los tags reflejan la funcion real, el modelo podria emplearse en flujos que manipulan capas de imagen con canal alfa, aunque la model card no lo confirma.
-- Reproduccion de entrenamiento: el repositorio de GitHub enlazado incluye scripts de entrenamiento, lo que permite reproducir o extender el proceso descrito en `training/`.
-- Calibracion de modelos: el enlace a `lvw-calibrate` y a `calibration/README.md` sugiere un uso orientado a calibrar el modelo antes de su aplicacion.
-- Despliegue en ecosistema Apple: la variante MLX esta pensada para el stack MLX de Apple, por lo que encaja en entornos macOS con silicio de Apple, siempre que se use el runtime propio.
-- Comparacion de formatos: disponer de variantes original, GGUF y MLX permite comparar el mismo adaptador en distintos formatos de empaquetado.
+- Edición de imágenes por capas en pipelines de diseño: el modelo genera capas RGBA que pueden componerse directamente en herramientas de diseño, evitando el recorte manual de fondos.
+- Extracción de primer plano con alfa: al producir canal alfa de forma nativa, es adecuado para separar sujetos del fondo en flujos de postproducción.
+- Integración en aplicaciones macOS/iOS: la variante MLX permite ejecutar el adaptador en Apple Silicon dentro de apps nativas sin depender de CUDA.
+- Prototipado de investigación en VAEs de imagen: el adaptador pequeño y el runtime explícito facilitan experimentar con la arquitectura sobre el modelo base fijado.
+- Automatización de assets en entornos de diseño generativo: la salida por capas encaja en la generación de recursos reutilizables (PNG con transparencia) para catálogos o banners.
+- Reproducción y auditoría de pesos: al estar verificada la equivalencia tensor a tensor con el original, sirve para validar conversiones de formato en pipelines propios.
+- Despliegue en entornos con restricciones de licencia: la licencia MIT permite uso comercial sin las restricciones de licencias copyleft o de uso limitado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados de la tarjeta de Layars-1 aplican sin cambios a esta copia MLX porque los pesos son idénticos, pero no se incluyen cifras numéricas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen parametros ni tamano del adaptador; el repositorio ocupa 0.0 GB).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; la variante MLX esta orientada al stack MLX de Apple, no a CUDA.
-- Opciones de despliegue: segun la model card, llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente; el despliegue requiere `adapter_runtime.py` con el modelo base fijado en `adapter.json`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el repositorio ocupa 0.0 GB y contiene solo el adaptador, por lo que el consumo real depende del modelo base Layars-1.
+- GPU recomendadas: no disponible. La variante MLX está pensada para Apple Silicon (memoria unificada), no para GPUs NVIDIA.
+- ¿Cabe en GPU de consumo? No disponible para la variante MLX; la variante GGUF podría ejecutarse en hardware de consumo, pero no se especifican requisitos.
+- Opciones de despliegue: `adapter_runtime.py` con MLX para esta variante; llama.cpp para la variante GGUF. Ni llama.cpp ni mlx-lm ejecutan la arquitectura directamente según la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion fundamentada.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (VAEs de capas de imagen con alfa) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente, lo que limita su integracion en los pipelines habituales de inferencia.
-- El artefacto es un adaptador que depende de un modelo base fijado (Lucasgitguy-co/Layars-1); no es un modelo autonomo y requiere el runtime propio del autor.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion.
-- El repositorio presenta cero descargas y cero likes en el momento de la consulta, y un tamano de 0.0 GB, lo que sugiere que el contenido puede no estar subido o ser minimo; conviene verificar la integridad antes de usarlo.
-- La licencia es MIT, que permite uso comercial, pero al tratarse de un adaptador sobre un modelo base, deben revisarse tambien las condiciones del modelo base.
-- No hay informacion sobre calidad, evaluacion ni validacion en produccion; no se recomienda su uso en entornos criticos sin una evaluacion propia.
-- La fecha de creacion indicada (2026-12-06) es posterior a la fecha habitual de consulta; conviene verificar la autenticidad y vigencia del repositorio.
+- No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto (MMLU, HumanEval, GSM8K) ni usarse para generación de texto o código.
+- Requiere el runtime específico `adapter_runtime.py` y el modelo base fijado en `adapter.json`; no funciona en llama.cpp ni en mlx-lm de forma directa.
+- El repositorio contiene solo el adaptador (2 tensores), no el modelo completo; el tamaño real de despliegue depende del base.
+- Riesgo de alucinación: no aplica en el sentido de texto, pero no hay evaluación publicada sobre fidelidad de las capas generadas.
+- Sesgos: no disponible; no se documentan sesgos del dataset de entrenamiento.
+- Limitaciones de idioma: no aplica (modelo de imagen).
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar la licencia del modelo base Layars-1 antes de redistribuir.
+- Madurez baja: 12 descargas y 0 likes; no hay evidencia de uso en producción ni de soporte de la comunidad.
+- Fechas del repositorio (creado y actualizado en diciembre de 2026) poco habituales; conviene verificar la integridad de los artefactos antes de usarlos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Layars-1-MLX
+- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/Layars-1-MLX
 - Modelo original: https://huggingface.co/Lucasgitguy-co/Layars-1
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/Layars-1-GGUF
-- Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/layars-1
-- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/layars-1
+- Herramientas de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Scripts de verificación (verify_container.py / verify_pair.py): https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep

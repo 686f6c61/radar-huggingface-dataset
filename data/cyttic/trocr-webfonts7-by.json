@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Anis",
-      "url": "https://www.anis.ch/fr",
-      "snippet": "Anis est un service d'enregistrement et de recherche pour les animaux de compagnie, permettant de signaler des disparitions ou …"
-    },
-    {
-      "title": "cyttic/trocr-webfonts5 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-webfonts5",
-      "snippet": "Instructions to use cyttic/trocr-webfonts5 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Anis",
-      "url": "https://www.anis.ch/auth",
-      "snippet": "Anis ... Anis"
-    },
-    {
-      "title": "cyttic/trocr-webfonts3 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-webfonts3",
-      "snippet": "trocr-webfonts3 This model is a fine-tuned version of cyttic/exp2-frozen-benyehuda-cont on an unknown dataset. It achieves the following results on the evaluation set:"
-    },
-    {
-      "title": "Anis",
-      "url": "https://www.identitas.ch/fr/produits/anis-fr",
-      "snippet": "Anis sert à l'enregistrement de tous les animaux de compagnie, à l'exclusion des chiens, en Suisse."
-    }
-  ]
+  "sources": []
 }

@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Omar 0.2 es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify bajo el paraguas del proyecto Kucing TTS. Se trata de un modelo compacto de 3,65 millones de parámetros (aproximadamente 4M) que convierte texto malayo en audio a 24 kHz, empleando una arquitectura de decodificador source-filter Paradee con una cabecera de conversión de voz basada en Chatterbox. El front-end de texto es un sistema G2P (grafema a fonema) propio del proyecto.
+Kucing TTS: Omar es un modelo de sintesis de voz (text-to-speech) en malayo, desarrollado por Suarify como parte de la serie Kucing TTS. Se trata de un modelo extremadamente compacto: el archivo ONNX cuantizado ocupa 8,46 MB y contiene aproximadamente 7,9 millones de pesos en int8. Su objetivo es ofrecer TTS de calidad aceptable en entornos con recursos muy limitados, incluyendo navegadores web (WebGPU o WASM) y una sola hebra de CPU en Node.js o Python.
 
-La relevancia del modelo reside en su extrema ligereza: el archivo ONNX cuantizado en int8 ocupa 8,06 MB, lo que permite inferencia en CPU a aproximadamente 24 veces tiempo real con una sola hebra, y en navegador vía WASM a unas 4,4 veces tiempo real. Esto lo posiciona como una opción viable para despliegues en dispositivos con recursos limitados y aplicaciones web sin backend dedicado.
+El modelo emplea una arquitectura de tipo source-filter con una cabeza decodificadora estilo Paradee, entrenada sobre audio profesor en malayo clonado con Chatterbox. El front-end de texto es un G2P (grafema a fonema) basado en reglas desarrollado por el propio proyecto. La voz Omar es una voz masculina dentro de la serie, y el modelo se distribuye como un unico archivo ONNX por voz.
 
-La voz objetivo es la voz Eleanor de Kitten TTS 2, clonada al malayo mediante conversión de voz con Chatterbox. Cabe destacar que el paquete no redistribuye pesos, código ni vectores de voz de Kitten TTS: únicamente se empleó audio de referencia sintetizado a partir de su vector de voz Apache-2.0 para entrenar el decodificador sobre audio docente clonado al malayo. El modelo se distribuye con licencia Apache-2.0.
+Es relevante por su perfil de despliegue: permite sintesis de voz en malayo a unas 24 veces tiempo real en una sola hebra de CPU y unas 4,4 veces en navegador sobre WASM, con licencia Apache 2.0. No es un producto oficial de Kitten TTS ni esta afiliado a sus autores; solo se uso audio de referencia sintetizado a partir del vector de voz pico-en de Kitten TTS (Apache 2.0), sin incluir pesos, codigo ni vectores de voz de Kitten.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador source-filter Paradee con cabecera de conversión de voz Chatterbox; front-end G2P para malayo |
-| Parametros totales | 3,65M (aproximadamente 4M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | int8 (pesos) con constantes fp16 y bases DFT generadas; archivo ONNX cuantizado de 8,06 MB |
-| Idiomas soportados | malayo (ms) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (model_quantized.onnx); repositorio total de aproximadamente 8,7 MB incluyendo G2P, configuración y código de inferencia |
+| Arquitectura | Source-filter con cabeza decodificadora estilo Paradee; front-end G2P basado en reglas |
+| Parametros totales | Aproximadamente 7,9 M (7.795.388 pesos int8) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (TTS por fragmentos; el texto largo se divide en trozos) |
+| Tipos de cuantizacion | int8 (pesos), fp16 (constantes), bases DFT generadas |
+| Idiomas soportados | Malayo (ms) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (model_quantized.onnx, 8.456.811 bytes) |
+| Frecuencia de muestreo | 24 kHz, salida float32 |
+| Tamano del repo | Aproximadamente 8,7 MB (incluye G2P, config y codigo de inferencia) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un decodificador source-filter Paradee, una arquitectura de síntesis de voz que separa la fuente glotal del filtro vocal, combinada con una cabecera de conversión de voz basada en Chatterbox. El front-end de texto es un sistema G2P específico para malayo desarrollado por el proyecto. La voz objetivo se obtuvo clonando la voz Eleanor de Kitten TTS 2 (vector `voices_en.npz["eleanor"][64]`) al malayo mediante conversión de voz con Chatterbox; el decodificador se entrenó sobre ese audio docente clonado al malayo, no sobre pesos de Kitten TTS.
+El modelo sigue un esquema de sintesis source-filter: un decodificador con cabeza estilo Paradee genera la senal a partir de representaciones derivadas del texto, con bases DFT generadas para el modelado frecuencial. El front-end linguistico es un G2P basado en reglas especifico para malayo, desarrollado por el proyecto, que convierte grafemas en fonemas antes de la sintesis. Los pesos se distribuyen cuantizados a int8 con constantes en fp16, lo que explica el reducido tamano de 8,46 MB.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La versión 0.2 introduce un grafo compatible con WebGPU (sin operaciones en float64 y con límites de slice int64 acotados), manteniendo los pesos sin cambios respecto a la versión 0.1. El modelo sintetiza audio float32 a 24 kHz.
+El entrenamiento se realizo sobre audio profesor en malayo clonado con Chatterbox, usando como referencia unicamente audio sintetizado a partir del vector de voz pico-en de Kitten TTS 2 Otis (Apache 2.0). No se incluyen pesos, codigo ni vectores de voz de Kitten TTS. La version 0.2 mantiene los pesos de 0.1 sin cambios y solo modifica el grafo para hacerlo compatible con WebGPU: elimina operaciones en float64 y acota los limites de slice en int64. No se especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto malayo, con salida de audio float32 a 24 kHz.
-- Conversión de grafemas a fonemas específica para malayo mediante el front-end G2P del proyecto.
-- Clonación de voz: la voz sintetizada imita el timbre de la voz Eleanor de Kitten TTS 2, transferido al malayo.
-- Inferencia en CPU: aproximadamente 24 veces tiempo real con una sola hebra usando ONNX Runtime.
-- Inferencia en navegador: aproximadamente 4,4 veces tiempo real mediante WASM.
-- Compatibilidad con WebGPU gracias al grafo seguro introducido en la versión 0.2.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión, audio de entrada); es exclusivamente un modelo TTS.
+- Sintesis de voz en malayo a partir de texto, con salida float32 a 24 kHz.
+- Voz masculina (Omar) dentro de la serie Kucing TTS; un archivo ONNX por voz.
+- Ejecucion en navegador mediante WebGPU o WASM.
+- Ejecucion en Node.js y Python sobre una sola hebra de CPU con ONNX Runtime.
+- Front-end G2P basado en reglas para malayo, incluido en el repositorio.
+- API Python (`kucing`) y JavaScript (`@suarify/kucing-tts`).
+- No soporta tool calling, agentes, vision, audio de entrada ni modo de razonamiento; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Lectura de contenido en malayo para aplicaciones de accesibilidad: el modelo puede convertir artículos, noticias o documentos a audio en tiempo real en CPU, adecuado para lectores de pantalla en dispositivos de gama baja.
-- Asistentes de voz embebidos en navegador: gracias a su compatibilidad con WASM y WebGPU y su tamaño de 8 MB, puede integrarse en aplicaciones web para respuestas habladas en malayo sin necesidad de backend de inferencia.
-- Sistemas de anuncios y avisos automatizados: con un throughput de 24 veces tiempo real en una sola hebra de CPU, puede generar avisos pregrabados o dinámicos para transporte público, comercios o servicios de atención telefónica en malayo.
-- Prototipado rápido de interfaces conversacionales: su API Python sencilla (`Omar("onnx/model_quantized.onnx")`) permite integrar síntesis de voz en prototipos de chatbots o sistemas de IVR sin infraestructura GPU.
-- Generación de audiolibros o pódcasts en malayo: el modelo puede narrar textos largos por lotes en CPU, con la ventaja de no requerir hardware especializado y un coste computacional mínimo.
-- Educación y aprendizaje de idiomas: puede generar pronunciaciones de frases en malayo para aplicaciones de aprendizaje, aprovechando el front-end G2P para una conversión fonética controlada.
-- Despliegue en dispositivos edge: con 8,06 MB de pesos int8, cabe en dispositivos con memoria muy limitada (Raspberry Pi, móviles, microcontroladores con ONNX Runtime) para síntesis de voz local sin conexión.
+- Sintesis de voz en aplicaciones web sin backend: el modelo corre en el navegador via WebGPU o WASM, lo que permite generar audio en malayo en el cliente sin enviar texto a un servidor y sin coste de inferencia en la nube.
+- Lectura por voz en dispositivos de bajos recursos: con 8,46 MB y unas 24 veces tiempo real en una hebra de CPU, puede integrarse en Raspberry Pi, routers o sistemas embebidos para anuncios y avisos hablados en malayo.
+- Accesibilidad en interfaces: conversion de texto a voz para lectores de pantalla o asistencia a personas con discapacidad visual en aplicaciones de habla malaya, donde el tamano reducido permite incluirlo en el propio paquete de la app.
+- Generacion de avisos y notificaciones pregrabadas: sintesis por lotes de mensajes cortos (alertas, recordatorios, confirmaciones) en malayo para sistemas de mensajeria o telefonia, aprovechando el bajo coste computacional.
+- Prototipado rapido de asistentes conversacionales en malayo: usar Omar como capa TTS en pipelines de demostracion donde el resto del sistema (ASR, LLM) ya existe, sin necesidad de GPU ni servicios externos.
+- Educacion y aprendizaje de idiomas: generacion de audio de pronunciacion para frases en malayo en aplicaciones de aprendizaje, con la advertencia de que nombres, acronimos y prestamos del ingles pueden pronunciarse incorrectamente por el G2P basado en reglas.
+- Integracion en herramientas de linea de comandos o scripts en Node.js/Python: conversion de texto a WAV en pipelines de automatizacion (por ejemplo, generar audios de un catalogo de contenidos) sin dependencias pesadas.
 
 ## Benchmarks y rendimiento
 
-Evaluación con Whisper large-v3 sobre 40 frases malayas reservadas (nunca usadas en entrenamiento):
+Evaluacion con Whisper large-v3 sobre 40 frases en malayo no usadas en entrenamiento, solo para la voz Omar:
 
-| Metrica | Omar 0.2 (estudiante) | Referencia docente |
+| Metrica | Omar (estudiante) | Referencia profesor |
 |---|---|---|
-| CER medio | 8,43% | 11,64% |
-| CER mediana | 4,0% | 4,85% |
+| CER medio | 16,78 % | 12,01 % |
+| CER mediana | 12,60 % | 4,13 % |
 
-Nota: se mide CER (tasa de error de caracteres), no WER; la transcripción con Whisper es un proxy imperfecto de la escucha humana. En velocidad, el modelo alcanza aproximadamente 24 veces tiempo real en una hebra de CPU con ONNX Runtime y aproximadamente 4,4 veces tiempo real en navegador con WASM. No se han publicado resultados de benchmarks adicionales (MOS, similitud de voz, etc.) en la información disponible.
+Notas: se mide CER, no WER; la transcripcion de Whisper es un proxy imperfecto de la escucha humana y tiende a transcribir con menos fiabilidad tonos masculinos graves, por lo que la escucha se considera la prueba de calidad principal. No se han publicado resultados de UTMOS ni de pruebas de escucha humana.
+
+Rendimiento de velocidad (medido en el modelo Elena, no cronometrado por voz): aproximadamente 24 veces tiempo real en una hebra de CPU con ONNX Runtime y aproximadamente 4,4 veces en navegador sobre WASM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo corre en CPU. El archivo ONNX cuantizado ocupa 8,06 MB, por lo que la memoria necesaria es mínima (del orden de decenas de MB incluyendo runtime y buffers).
-- GPU recomendadas: no aplica; cualquier GPU compatible con ONNX Runtime o WebGPU puede ejecutarlo, pero no es necesario.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU; también en navegador vía WASM/WebGPU.
-- Opciones de despliegue: ONNX Runtime (CPU), navegador mediante WASM y WebGPU, y el paquete Python `kucing` con `Omar.from_pretrained("Suarify/kucing-tts-omar-0.2")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: aproximadamente 24 veces tiempo real en una hebra de CPU y 4,4 veces tiempo real en navegador con WASM.
+- VRAM estimada: no requiere GPU; el modelo pesa 8,46 MB y puede ejecutarse en CPU.
+- GPU recomendadas: no necesarias; opcionalmente cualquier GPU compatible con WebGPU para acelerar en navegador.
+- Cabe en cualquier GPU de consumo, pero no es su caso de uso principal; el objetivo es CPU y navegador.
+- Despliegue: ONNX Runtime (Python y Node.js), navegador via WebGPU o WASM; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este modelo.
+- Latencia y throughput: aproximadamente 24x tiempo real en una hebra de CPU y aproximadamente 4,4x en navegador sobre WASM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Formato | Notas |
+| Modelo | Parametros | Idioma | Contexto | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Omar 0.2 (Suarify) | 3,65M | malayo | Apache-2.0 | ONNX int8 | TTS compacto, 24x tiempo real en CPU, CER 8,43% |
-| Kitten TTS 2 (Eleanor) | no disponible | ingles | Apache-2.0 | no disponible | Voz de referencia empleada para clonación; no se redistribuyen sus pesos |
-| Chatterbox | no disponible | multilingue | no disponible | no disponible | Empleado como herramienta de conversión de voz para generar el audio docente |
-| Whisper large-v3 | no disponible | multilingue | no disponible | no disponible | Usado como evaluador ASR en el benchmark, no como TTS comparable |
+| Kucing TTS: Omar 0.2 | Aprox. 7,9 M (int8) | Malayo | No disponible | Apache 2.0 | ONNX, CPU, navegador |
+| Kitten TTS 2 (pico-en) | No disponible | Ingles | No disponible | Apache 2.0 | No disponible |
+| Piper TTS | No disponible | Multiples | No disponible | MIT (segun variante) | ONNX, CPU, embebido |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con otros modelos TTS en malayo de tamaño similar; la información proporcionada no incluye alternativas directas con parámetros, contexto y rendimiento comparables.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros, idioma, licencia y opciones de despliegue; no se han publicado metricas cruzadas.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta malayo (código `ms`); no se ha validado para otros idiomas y el front-end G2P es específico de malayo.
-- Riesgo de errores de pronunciación y prosodia en textos con préstamos lingüísticos, siglas, números o nombres propios no cubiertos por el G2P.
-- El CER de 8,43% medido con Whisper es un proxy imperfecto; la calidad percibida por oyentes humanos puede diferir y no se han publicado evaluaciones MOS.
-- La voz sintetizada imita el timbre de la voz Eleanor de Kitten TTS 2; aunque la licencia Apache-2.0 permite construir sobre ella con atribución, no concede derechos sobre marcas ni implica respaldo. El autor declara no estar afiliado a Kitten TTS.
-- Posibles sesgos acústicos derivados del audio docente clonado con Chatterbox, que pueden afectar a la naturalidad en determinados registros o estilos.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, el usuario debe verificar que el uso de la voz clonada no infrinja derechos de terceros en su jurisdicción.
-- El modelo no incluye capacidades de razonamiento, tool calling ni procesamiento multimodal; su uso está acotado a síntesis de voz.
-- La versión 0.2 solo modifica el grafo para compatibilidad WebGPU; los pesos son idénticos a la 0.1, por lo que los resultados de calidad no cambian.
+- Calidad no de estudio: el propio autor indica que no es calidad de estudio.
+- Nombres, acronimos y prestamos del ingles pueden pronunciarse mal debido al G2P basado en reglas.
+- No hay puntuacion publicada de code-switching (mezcla de idiomas).
+- El texto largo se divide en fragmentos, lo que puede alterar el ritmo de la locucion.
+- Riesgo de alucinacion acustica: como todo TTS, puede generar pronunciaciones erroneas o artefactos en entradas fuera de distribucion.
+- Sesgos: al entrenarse sobre una voz profesor concreta, la prosodia y el timbre pueden no representar la diversidad de hablantes de malayo.
+- La evaluacion se basa en CER con Whisper large-v3, un proxy imperfecto; no hay prueba de escucha humana ni UTMOS.
+- Licencia Apache 2.0 permite uso comercial, pero se debe indicar que la voz es sintetica al usarla.
+- No es un producto oficial de Kitten TTS ni esta afiliado a sus autores; solo se uso audio de referencia sintetizado a partir de su vector de voz pico-en.
+- Solo soporta malayo; no es multilingue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Suarify/kucing-tts-omar-0.2
-- Demo Gradio Space: https://huggingface.co/spaces/Suarify/kucing-tts-omar-0.2
-- Repositorio del proyecto Kucing TTS: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
-- Repositorio de código de inferencia (`infer.py`, paquete `kucing`): incluido en el repositorio de Hugging Face
+- Modelo en Hugging Face: https://huggingface.co/Suarify/kucing-tts-omar-0.2
+- Demo en navegador: https://huggingface.co/spaces/Suarify/kucing-tts-web
+- Repositorio del proyecto (referenciado en la model card): no disponible como enlace directo
+- Paper: no disponible
+- Blog: no disponible

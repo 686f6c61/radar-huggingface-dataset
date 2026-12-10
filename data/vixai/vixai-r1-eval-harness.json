@@ -5,7 +5,7 @@
   "author": "Vixai",
   "url": "https://huggingface.co/Vixai/Vixai-R1-Eval-Harness",
   "created_at": "2026-12-09T12:22:09.000Z",
-  "updated_at": "2026-12-09T12:22:10.000Z",
+  "updated_at": "2026-12-09T13:52:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,10 +14,11 @@
   "tags": [
     "evaluation",
     "benchmarks",
+    "pass-at-1",
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 95,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

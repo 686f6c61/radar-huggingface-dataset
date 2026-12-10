@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "موقع جو اكاديمي | رواد التعليم الإلكتروني دوسيات ودروس مصورة",
-      "url": "https://www.joacademy.com/",
-      "snippet": "1هل منصة جو أكاديمي خاصة بالتوجيهي فقط أم لجميع الصفوف والمراحل الدراسية؟ 2هل أستطيع حضور حصص جو أكاديمي من خلال أكثر من جهاز؟ 3هل بقدر ارجع اعيد الحصص التفاعلية؟ 4كيف …"
-    },
-    {
-      "title": "الصفحة الرئيسية - التوجيهي | joacademy.com",
-      "url": "https://www.joacademy.com/home/tawjihi",
-      "snippet": "الصفحة الرئيسية - التوجيهي مرحبا بكم في الصفحة الرئيسية لجواكاديمي، هنا ستجد كل ما تحتاجه عن التوجيهي"
-    },
-    {
-      "title": "انضم الي فريق جو أكاديمي",
-      "url": "https://careers.joacademy.com/ar/careers_page",
-      "snippet": "اكتشف فرص العمل المتاحة في أكاديمية جو. استكشف مجموعة من الأدوار وكن جزءًا من فريقنا المحترف."
-    },
-    {
-      "title": "JoAcademy Admin - جو اكاديمي توجيهي",
-      "url": "https://content-v2.joacademy.com/login",
-      "snippet": "Password Login Login via JoAcademy"
-    },
-    {
-      "title": "توجيهي 2009 | joacademy.com - جو أكاديمي",
-      "url": "https://www.joacademy.com/home/category/tawjihi-2009",
-      "snippet": "توجيهي 2009 الحصة عند جو أكاديمي تفاعلية بالكامل، وما بتكمّل إلا وإنت فاهم فعلياً. أسئلة فورية، متابعة مباشرة، وتصحيح خطوة بخطوة لحد ما تثبّت المعلومة. تعليم جو أكاديمي، تعليم يضمن …"
-    }
-  ]
+  "sources": []
 }

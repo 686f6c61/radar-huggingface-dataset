@@ -2,56 +2,55 @@
 
 ## Resumen
 
-PRISM-Spectra es un modelo ONNX de regresion espectral desarrollado por el usuario sevden123. Su funcion es estimar, a partir de un pixel RGB y sus coordenadas cromaticas CIE (x, y), la distribucion de potencia espectral (SPD) completa en 401 bandas entre 380 y 780 nm, con un paso de 1 nm. Es, por tanto, un modelo de estimacion espectral, no un modelo de lenguaje: no genera texto ni razona, sino que produce una curva fisica de luz a partir de una entrada de cinco valores float32.
+PRISM-Spectra es un modelo ONNX de regresión espectral que estima la distribución de potencia espectral (SPD) en 401 bandas (380-780 nm, paso de 1 nm) a partir de cinco valores de entrada: los componentes normalizados R, G y B de un píxel y sus coordenadas cromáticas x, y. Lo desarrolla el usuario sevden123 y se publica bajo licencia MIT. El modelo resuelve un problema muy concreto: obtener una aproximación de la SPD de una fuente de luz a partir de una representación RGB+xy, algo que normalmente requiere espectrorradiómetros físicos, y derivar de ella métricas de carga circadiana según CIE S 026 (EDI melanópico, lux fotópico, ratio mp, estímulo circadiano CS, supresión de melatonina y desplazamiento de fase).
 
-El modelo se enmarca en el ambito de la iluminacion circadiana y la fotometria. A partir de la SPD estimada, el autor deriva metricas como la iluminancia fotopica, la melanopic EDI (equivalent daylight illuminance) segun CIE S 026, la relacion mp_ratio, el estimulo circadiano CS, el porcentaje de supresion de melatonina y el desplazamiento de fase circadiana, ademas de un nivel de riesgo. Resulta relevante para aplicaciones de diseno de iluminacion, monitorizacion de exposicion luminica en pantallas y estudios de higiene circadiana en tiempo real.
+El modelo es extremadamente ligero (el repositorio ocupa 0,0 GB y se distribuye como un único `model.onnx` sin dependencias `.data`), con una latencia declarada de 0,35 ms y un r2_score de 0,954 según la model card. Está pensado para ejecutarse en tiempo real, incluso en navegador mediante `onnxruntime-web` con CORS abierto, lo que lo hace adecuado para aplicaciones interactivas de iluminación, visualización o monitorización circadiana.
 
-La model card reporta un r2_score de 0,954 y una latencia de 0,35 ms, lo que lo situa como una pieza ligera y desplegable en navegador mediante onnxruntime-web. No se especifican arquitectura interna, numero de parametros ni datos de entrenamiento.
+No es un modelo de lenguaje ni un transformer generativo: es un regresor numérico especializado. La información disponible sobre arquitectura interna, datos de entrenamiento y composición del dataset es muy limitada, por lo que varias especificaciones se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ONNX de regresion; arquitectura interna no declarada) |
+| Arquitectura | Red neuronal de regresión empaquetada en ONNX (detalle interno no disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo no autoregresivo) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no linguistico) |
+| Longitud de contexto | no aplica (entrada fija de 5 valores por muestra) |
+| Tipos de cuantizacion | no disponible (se distribuye un único `model.onnx` en float32 según el contrato de entrada) |
+| Idiomas soportados | no aplica (modelo numérico, sin procesamiento de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (fichero unico `model.onnx` o `prism.onnx`, sin dependencia de `.data`) |
+| Formato de pesos | ONNX (`model.onnx` o `prism.onnx`), sin ficheros `.data` externos; incluye `cie_curves.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento. Se trata de un modelo ONNX de inferencia pura con una unica entrada `input_rgb_xy` de forma `[batch_size, 5]` que codifica `[R/255, G/255, B/255, x, y]` y una unica salida `output_spd_log` de forma `[batch_size, 401]` que representa `log(SPD + 1e-4)` para longitudes de onda de 380 a 780 nm con paso de 1 nm. El modelo se distribuye como un fichero ONNX autocontenido, sin pesos externos.
+La model card no detalla la arquitectura interna de la red. El contrato del modelo especifica una entrada `input_rgb_xy` de tipo `float32` con forma `[batch_size, 5]`, correspondiente a `[R/255, G/255, B/255, x, y]`, y una salida `output_spd_log` de tipo `float32` con forma `[batch_size, 401]`, que representa `log(SPD + 1e-4)` para las longitudes de onda de 380 a 780 nm en pasos de 1 nm. Se trata, por tanto, de un regresor que mapea una representación cromática compacta a un espectro completo en escala logarítmica, lo que estabiliza la predicción de bandas de baja energía.
 
-El calculo de las metricas circadianas y fotometricas se realiza fuera del modelo, a partir de la SPD reconstruida y de las curvas CIE incluidas en `cie_curves.json` (`v_lambda`, `s_mel_curve`, `melanopic_edi_weights`). No se documentan tokens de entrenamiento, composicion del dataset, ni uso de RLHF, DPO u otras tecnicas de alineacion, que en este dominio no aplican.
+El repositorio incluye `cie_curves.json` con las curvas `v_lambda` (eficiencia luminosa fotópica), `s_mel_curve` (curva de sensibilidad melanópica) y `melanopic_edi_weights`, que se usan para derivar las métricas fotométricas y circadianas a partir de la SPD estimada. No se especifican en la información disponible el número de tokens, la composición del dataset de entrenamiento, ni si se aplicaron técnicas de RLHF/DPO (no aplicables a este tipo de modelo). Tampoco se documentan innovaciones como decodificación especulativa o atención lineal, al no ser un modelo generativo.
 
 ## Capacidades
 
-- Estimacion de la distribucion de potencia espectral (SPD) en 401 bandas de 1 nm entre 380 y 780 nm a partir de un pixel RGB y coordenadas cromaticas CIE (x, y).
-- Reconstruccion de la SPD real mediante la transformacion inversa `spd = max(0, exp(out_log) - 1e-4)`.
-- Calculo derivado de iluminancia fotopica (lux) a partir de la curva `v_lambda`.
-- Calculo de melanopic EDI y de la relacion mp_ratio segun CIE S 026.
-- Estimacion de estimulo circadiano (CS), porcentaje de supresion de melatonina y desplazamiento de fase circadiana en horas.
-- Clasificacion de nivel de riesgo circadiano (en la prueba de referencia: "GÜVENLİ (Düşük)", es decir, seguro/bajo).
-- Extraccion de pico de longitud de onda (peak_wavelength_nm) y parametros auxiliares como angular_scale y g_t.
-- Ejecucion en navegador mediante onnxruntime-web con CORS habilitado desde la URL de Hugging Face.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; no es un modelo generativo.
+- Estimación de la distribución de potencia espectral (SPD) en 401 bandas de 380 a 780 nm a partir de entradas RGB+xy.
+- Cálculo de métricas fotópicas: lux fotópico (referencia de 52,11 lux en el test de entrada).
+- Cálculo de métricas circadianas según CIE S 026: EDI melanópico (0,87 en la referencia), ratio mp (0,0168), estímulo circadiano CS (0,0015), supresión de melatonina (1,23 %) y desplazamiento de fase (0,323 h).
+- Clasificación de nivel de riesgo circadiano (en la referencia: "GÜVENLİ (Düşük)", es decir, seguro/bajo).
+- Detección de pico de longitud de onda (444,0 nm en la referencia) y escala angular (0,9659).
+- Ejecución en tiempo real con latencia declarada de 0,35 ms.
+- Ejecución en navegador mediante `onnxruntime-web` desde URL con CORS abierto.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Diseno de iluminacion circadiana: dado el color de una fuente o pixel de pantalla, el modelo estima la SPD y permite calcular melanopic EDI y supresion de melatonina para evaluar si una instalacion es adecuada para uso diurno o nocturno.
-- Monitorizacion de exposicion luminica en pantallas: integrado en un pipeline de captura de pantalla o analisis de imagen, permite estimar en tiempo real la carga circadiana que recibe un usuario frente a un monitor.
-- Aplicaciones web de higiene del sueno: al ejecutarse en navegador con onnxruntime-web y una latencia de 0,35 ms, puede incorporarse a herramientas que recomienden ajustes de color de pantalla segun la hora del dia.
-- Investigacion en cronobiologia: permite generar estimaciones rapidas de SPD y metricas CIE S 026 sobre grandes volumenes de muestras de color sin necesidad de espectrorradiometro fisico.
-- Validacion de calibraciones de camara: comparar la SPD estimada a partir de pixeles RGB con mediciones espectrales reales para detectar desviaciones en la calibracion cromatica.
-- Sistemas de iluminacion adaptativa en automocion o interiorismo: uso embebido en controladores que ajustan la temperatura de color de luminarias LED en funcion del objetivo circadiano calculado por el modelo.
-- Preprocesado en pipelines de vision: generar caracteristicas espectrales de 401 bandas a partir de imagenes RGB para modelos posteriores de analisis de escena o colorimetria.
+- Diseño de iluminación circadiana: dado el color de una fuente (RGB+xy), el modelo estima su SPD y las métricas EDI, CS y supresión de melatonina para evaluar si una luminaria es adecuada para espacios de trabajo diurnos o para entornos nocturnos de bajo impacto circadiano.
+- Monitorización en tiempo real de pantallas: integrado en un pipeline de captura de píxeles, permite calcular en 0,35 ms por muestra la carga melanópica de un display y ajustar el balance de color dinámicamente.
+- Aplicaciones web interactivas: al ejecutarse con `onnxruntime-web` desde una URL con CORS abierto, puede desplegarse en el navegador sin backend para visualizar espectros y métricas circadianas a partir de una imagen o un selector de color.
+- Investigación en cronobiología: permite generar estimaciones rápidas de SPD y métricas CIE S 026 para grandes volúmenes de muestras de color sin necesidad de espectrorradiómetro, como paso previo o complementario a mediciones físicas.
+- Fotografía y postproducción: estimación de la SPD de fuentes de luz en una escena a partir de valores RGB+xy para corrección de color o simulación de condiciones lumínicas.
+- Sistemas de alerta de higiene del sueño: integrado en una app de bienestar, el modelo puede clasificar el riesgo circadiano de la iluminación ambiental (nivel de riesgo incluido en la salida) y recomendar ajustes.
+- Automatización de edificios (smart lighting): uso del modelo como componente de control que adapta la temperatura de color y la intensidad según la carga melanópica estimada.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los reportados por el autor en la model card. No se aportan comparaciones con otros modelos.
+La model card reporta las siguientes métricas de rendimiento y resultados del test de entrada de referencia. No se dispone de comparaciones con otros modelos.
 
 | Metrica | Valor |
 |---|---|
@@ -59,7 +58,7 @@ Los unicos datos disponibles son los reportados por el autor en la model card. N
 | latency_ms | 0,35 |
 | bands | 401 |
 
-Resultado de la prueba de referencia aportada por el autor:
+Resultados del test de entrada de referencia:
 
 | Salida | Valor |
 |---|---|
@@ -74,35 +73,39 @@ Resultado de la prueba de referencia aportada por el autor:
 | phase_shift_hours | 0,323 |
 | risk_level | GÜVENLİ (Düşük) |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no son aplicables a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,0 GB, lo que sugiere un modelo muy pequeno, probablemente de pocos MB o menos.
-- GPU recomendadas: no se especifican; por su perfil (ONNX ligero, 0,35 ms de latencia) es viable en CPU y en GPU de gama baja.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer e incluso en CPU; no se dispone de cifras exactas de memoria.
-- Opciones de despliegue: onnxruntime (Python), onnxruntime-web (navegador), y cualquier runtime compatible con ONNX (por ejemplo, ONNX Runtime GenAI no aplica por no ser generativo). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: 0,35 ms por inferencia segun el autor; no se especifica el hardware de medida ni el throughput agregado.
+- VRAM estimada: muy baja; el repositorio ocupa 0,0 GB y el modelo se distribuye como un único fichero ONNX, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se requieren GPU dedicadas; cualquier GPU moderna (RTX 4090, A100, H100) ejecutará la inferencia con latencia despreciable. En CPU, la latencia declarada de 0,35 ms sugiere que es viable en tiempo real.
+- Cabe en GPU consumer: sí, en cualquier modelo (incluso integradas) y en CPU.
+- Opciones de despliegue: `onnxruntime` (Python), `onnxruntime-web` (navegador), y cualquier runtime compatible con ONNX. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: latencia declarada de 0,35 ms por inferencia; el throughput no se especifica, pero al ser un modelo de tamaño mínimo y soportar batch, se espera un throughput alto en GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de estimacion espectral RGB a SPD con metricas circadianas CIE S 026. La model card no incluye comparaciones con alternativas.
+No se dispone de información sobre modelos comparables de estimación espectral RGB a SPD en la documentación proporcionada. Se indica "no disponible".
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PRISM-Spectra | no disponible | no aplica (entrada fija de 5 valores) | r2_score 0,954; latencia 0,35 ms | MIT | Hugging Face (ONNX) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La arquitectura interna, el tamano y los datos de entrenamiento no estan documentados, lo que impide evaluar su robustez fuera del dominio de entrenamiento.
-- El r2_score de 0,954 es una metrica agregada reportada por el autor; se desconoce el conjunto de validacion, su composicion y su representatividad.
-- El modelo estima SPD a partir de solo cinco valores de entrada (RGB y coordenadas cromaticas); la SPD reconstruida es una estimacion, no una medicion fisica, y puede desviarse en fuentes con distribuciones espectrales no convencionales (LED con picos estrechos, fluorescencia, etc.).
-- Las metricas circadianas derivadas (melanopic EDI, CS, supresion de melatonina, phase_shift_hours) dependen de las curvas CIE incluidas y de las formulas aplicadas por el autor, que no se detallan; no deben tratarse como equivalentes a una medicion con espectrorradiometro certificado.
-- La salida se entrega en escala logaritmica (`log(SPD + 1e-4)`); un uso incorrecto de la transformacion inversa puede producir valores negativos o distorsiones.
-- El modelo no es linguistico ni generativo: no soporta texto, codigo, tool calling ni agentes, por lo que no debe evaluarse con benchmarks de LLM.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero no se ofrece garantia alguna sobre la precision de las estimaciones.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque no aplican en el sentido habitual; el riesgo principal es la extrapolacion a condiciones de iluminacion fuera del dominio de entrenamiento.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion independiente por parte de la comunidad.
+- La información sobre arquitectura interna, datos de entrenamiento y proceso de validación es muy escasa; no es posible evaluar la robustez fuera de la distribución de entrenamiento.
+- El modelo estima la SPD a partir de RGB+xy, una representación de muy baja dimensionalidad; la reconstrucción es una aproximación y puede fallar en fuentes de luz con espectros no representables por ese espacio cromático (por ejemplo, LED con picos estrechos o luces con alto contenido en UV/IR fuera del rango 380-780 nm).
+- El r2_score de 0,954 se declara sin detallar el conjunto de validación ni la métrica por banda; el error puede concentrarse en bandas de baja energía.
+- Las métricas circadianas derivadas (EDI, CS, supresión de melatonina) dependen de las curvas CIE incluidas en `cie_curves.json`; su validez está acotada a la implementación de CIE S 026 que se haya usado.
+- El nivel de riesgo se reporta en turco ("GÜVENLİ (Düşük)"); no se documenta una API de localización.
+- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües.
+- Licencia MIT: permite uso comercial y modificación, pero no se ofrece garantía alguna ni se documentan sesgos; al ser un modelo numérico, el riesgo de sesgo se refiere a la cobertura del espacio cromático de entrenamiento, no a sesgos sociales.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de extrapolación incorrecta fuera del rango de colores visto en entrenamiento.
+- El número de descargas (14) y de likes (0) es muy bajo, lo que sugiere poca validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sevden123/prism-spectra
-- Fichero ONNX directo: https://huggingface.co/sevden123/prism-spectra/resolve/main/model.onnx
-- Curvas CIE: `cie_curves.json` en el repositorio (https://huggingface.co/sevden123/prism-spectra)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Fichero ONNX (acceso directo): https://huggingface.co/sevden123/prism-spectra/resolve/main/model.onnx
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

@@ -2,116 +2,109 @@
 
 ## Resumen
 
-Inkling-2-Mini Uncensored fast GGUF es una cuantizacion personalizada del modelo Inkling-2-Mini de Thinking Machines, en su variante "uncensored" afinada por AtomicChat. El modelo original es un transformer de tipo Mixture-of-Experts (MoE) con capacidad de vision, y esta version ha sido reempaquetada y recuantizada por el usuario nahcmon para que quepa integra (pesos, proyector de vision y cache KV de 128k tokens) en una sola GPU de 12 GB, algo que el archivo original de 15,5 GB no permite.
+Inkling-2-Mini Uncensored fast es una cuantizacion GGUF personalizada del modelo thinkingmachines/Inkling-2-Mini, un transformer de tipo mezcla de expertos (MoE) con capacidad de vision y 26.976 millones de parametros totales. La variante "uncensored" procede de un fine-tune de AtomicChat que elimina la capa de rechazo del modelo original mediante una LoRA de rango 1 aplicada sobre las proyecciones de salida de atencion, las proyecciones down de los expertos y el embedding de tokens. Este repositorio, publicado por nahcmon, redistribuye ese modelo en un unico fichero de 9,24 GB que, junto con el proyector de vision (0,35 GB), cabe integramente en una GPU de 12 GB de VRAM con cache KV de 128k tokens.
 
-La innovacion principal no esta en los pesos sino en el motor de inferencia: los tensores estan "plegados" (folded) para un fork especifico de llama.cpp denominado inkling-fast, que fusiona proyecciones, kernels de atencion con sesgo de posicion relativa y operaciones de mezcla de profundidad. Segun el autor, esto multiplica por mas de seis la velocidad de decodificacion respecto a llama.cpp estandar con el mismo hardware, y permite servir hasta 8 peticiones concurrentes sobre una unica cache KV compartida.
+La relevancia de esta ficha esta en la ingenieria de cuantizacion: el autor combina cuantizacion con compensacion de error estilo GPTQ, escalas de bloque aprendidas por capa, pesos "plegados" (folded) que fusionan proyecciones que leen la misma entrada y un motor llama.cpp modificado (inkling-fast) para lograr velocidades de decodificacion de 73-82 tok/s en una RTX 3080 Ti, frente a 12,2 tok/s del modelo original con cuantizacion UD-Q4_K_M en llama.cpp estandar. El modelo base es de noviembre de 2026 y la licencia es Apache 2.0.
 
-El modelo cuenta con 26.976.357.376 parametros totales segun los safetensors del modelo base, contexto de 128k tokens, soporte de entrada de imagenes mediante un proyector multimodal separado y licencia Apache 2.0. La variante uncensored elimina la capa de rechazo del modelo original, por lo que su uso responsable recae enteramente en quien lo despliega.
+El modelo esta pensado para despliegue local en hardware de consumo con contexto largo y entrada de imagenes, y su naturaleza "uncensored" implica que responde a peticiones que el original rechaza (lenguaje soez, ficcion oscura y otros), sin capa de seguridad adicional. Los pesos estan repackados para el motor inkling-fast y no cargan en llama.cpp estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con vision; pesos plegados para el motor inkling-fast |
+| Arquitectura | Transformer MoE con vision (proyector multimodal), atencion con sesgo de posicion relativa ("banded flash attention") |
 | Parametros totales | 26.976.357.376 (26,98 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (128k) |
-| Tipos de cuantizacion | Mezcla por capas: expert gate/up en IQ2_XXS..IQ2_S, expert down en IQ2_XXS..IQ3_XXS, atencion en Q5_K; cache KV en q4_0; proyector de vision en Q8_0 |
+| Longitud de contexto | 128.000 tokens (128k) |
+| Tipos de cuantizacion | Fichero unico de 9,24 GB con expertos gate/up en IQ2_XXS..IQ2_S y expertos down en IQ2_XXS..IQ3_XXS por grupo de capas, atencion en Q5_K, cache KV en q4_0; proyector de vision en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (requiere el fork nahcmon/inkling-fast-llama.cpp; no carga en llama.cpp estandar) |
+| Formato de pesos | GGUF (repackado/folded para el motor inkling-fast; no carga en llama.cpp estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con capacidad multimodal de vision, desarrollado por Thinking Machines. La variante uncensored de AtomicChat introduce un ajuste de rango 1 (LoRA rank-1) aplicado sobre la salida de atencion, las proyecciones down de los expertos y el embedding de tokens, que relaja los rechazos del modelo original. El autor de esta cuantizacion fusiono ese ajuste en los pesos Q8 a precision completa y recuantizo unicamente esos tensores, dejando intactos los expertos gate/up.
+El modelo es un transformer de mezcla de expertos (MoE) con modulos de vision, derivado de thinkingmachines/Inkling-2-Mini. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base; esa informacion no esta disponible en el material proporcionado. Lo que si se documenta es el proceso de cuantizacion y ajuste, que constituye la innovacion tecnica principal de este repositorio.
 
-El proceso de cuantizacion incorpora varias tecnicas medibles: compensacion de error estilo GPTQ en los expertos gate/up usando la covarianza de entrada de cada capa (KLD de 0,0491 a 0,0428 al mismo tamano), escalas de bloque aprendidas por capa con codigos congelados (KLD de 0,0428 a 0,0391) y asignacion de bits guiada por sensibilidad medida por capa. El resultado es un archivo de 9,24 GB con un KLD medio de 0,0376 frente a la referencia Q8 uncensored y un acierto top-1 del 93,3%. No se dispone de informacion sobre el numero de tokens de entrenamiento ni la composicion del dataset del modelo original.
+El pipeline de cuantizacion aplica, por este orden: cuantizacion por sensibilidad medida por capa (expertos gate/up en IQ2_XXS..IQ2_S ponderados por matriz de importancia, expertos down en IQ2_XXS..IQ3_XXS por grupo de capas con filas rellenadas, atencion en Q5_K); compensacion de error estilo GPTQ sobre los expertos gate/up usando la covarianza de entrada de la capa (KLD de 0,0491 a 0,0428 al mismo tamano); escalas de bloque aprendidas por capa con codigos congelados y recalibracion con un conjunto 3x mayor de chat y documentos (KLD de 0,0428 a 0,0391); y fusion del edit uncensored de AtomicChat a precision completa (LoRA de rango 1 sobre salida de atencion, proyecciones down de expertos y embedding), recuantizando solo esos tensores. El motor inkling-fast anade pesos plegados (una matmul en lugar de varias), kernel fusionado de mezcla de profundidad, atencion "banded flash" con sesgo relativo calculado dentro del kernel y tiles KV q4_0 descomprimidos al cargar, una mascara de atencion compartida por grafo, kernels fusionados de activacion SiTU, convolucion corta con actualizacion de estado y residual, convolucion dinamica de K/V, clip L2 por fila y router MoE, y un kernel MoE sin gate para multiples conversaciones.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 128k tokens.
-- Razonamiento y respuesta a instrucciones (modelo de tipo conversacional).
-- Entrada de imagenes mediante el proyector multimodal `mmproj-Inkling-2-Mini-Q8_0.gguf` (0,35 GB).
-- Procesamiento de capturas de pantalla y pegado de contenido visual, segun las pruebas del autor.
-- Servicio concurrente de hasta 8 peticiones simultaneas sobre una cache KV compartida.
-- Reutilizacion de prefijos de prompt compartidos (util en arquitecturas de subagentes).
-- Modo uncensored: responde a peticiones que el modelo original rechaza (lenguaje soez, ficcion oscura y otros).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Entrada de imagenes mediante proyector de vision (fotos, capturas de pantalla, pegado de imagenes).
+- Procesamiento de contexto largo: 128k tokens con cache KV q4_0 en 12 GB de VRAM.
+- Servicio concurrente: hasta 8 peticiones simultaneas con cache KV compartida.
+- Modo "uncensored": responde a peticiones que el modelo original rechaza (lenguaje soez, ficcion oscura y contenidos similares).
+- Compatible con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de consumo: el modelo completo, incluido el proyector de vision y una cache KV de 128k, cabe en una RTX 3080 Ti de 12 GB, lo que permite desplegar un asistente privado sin depender de la nube.
-- Analisis de capturas de pantalla y documentos escaneados: con el proyector de vision cargado, el modelo procesa imagenes a velocidades de 855-1001 tok/s en lectura, adecuado para tareas de extraccion o descripcion de contenido visual.
-- Servicio multiusuario ligero: con 8 slots concurrentes y una cache KV compartida, puede atender a un pequeno equipo (8 subagentes o usuarios) con un rendimiento agregado medido de 196,5 tok/s.
-- Chat de seguimiento en sesiones largas: la latencia al primer token de un mensaje de seguimiento se situa entre 131 ms (historial corto) y 219 ms (historial de 42k tokens), lo que lo hace viable para interfaces interactivas con historial extenso.
-- Generacion de ficcion sin restricciones de contenido: la variante uncensored esta pensada para escritura creativa con tematicas que el modelo original rechazaria, siempre bajo responsabilidad del operador.
-- Prototipado e investigacion sobre cuantizacion extrema: el repositorio documenta tecnicas de GPTQ, escalas aprendidas y plegado de tensores, util como referencia para quienes investigan compresion de modelos MoE.
-- Despliegue en entornos con hardware limitado: al evitar el offload de expertos a CPU, se elimina la dependencia de RAM del sistema y se reduce la latencia en inferencia por token.
+- Asistente local con contexto largo: con 128k tokens de ventana y cache KV q4_0 en 12 GB de VRAM, permite cargar documentacion extensa, historiales de chat largos o bases de codigo completas en una sola GPU de consumo, sin depender de la nube.
+- Analisis de imagenes y capturas: el proyector de vision Q8_0 permite procesar fotos, capturas de pantalla y pegado de imagenes a velocidades de 855-1842 tok/s de lectura en una RTX 3080 Ti, adecuado para tareas de descripcion, OCR asistido o interpretacion de diagramas.
+- Servicio multi-usuario en hardware modesto: con 8 peticiones concurrentes y 196,5 tok/s agregados, puede desplegarse como backend de un pequeno equipo o de una aplicacion interna con un unico servidor de 12 GB de VRAM.
+- Escritura creativa sin restricciones: la variante uncensored esta orientada a ficcion oscura, dialogos con lenguaje soez y generos que el modelo original rechaza, con el usuario como unico responsable del contenido generado.
+- Prototipado de pipelines de agentes conversacionales: el tiempo hasta el primer token de 131-219 ms en conversaciones en curso (con historiales de hasta 42k tokens) lo hace viable para interfaces interactivas que requieren respuesta percibida como inmediata.
+- Investigacion sobre cuantizacion extrema: el repositorio documenta el proceso completo (GPTQ, escalas aprendidas, KLD medido, top-1) y sirve como referencia reproducible para estudiar el impacto de cuantizaciones agresivas en modelos MoE con vision.
+- Despliegue en entornos sin conectividad: al caber en una GPU de consumo y funcionar con llama.cpp, es apto para escenarios de borde o air-gapped donde no se puede usar un servicio en la nube.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor en una RTX 3080 Ti de 12 GB con Windows 11, contexto de 128k, 8 slots, cache KV q4_0 y vision cargada:
+Rendimiento medido en RTX 3080 Ti 12 GB con Windows 11, contexto de 128k, 8 slots, KV q4_0 y vision cargada:
 
-| Metrica | Uncensored fast | Release anterior |
+| Metrica | Uncensored fast | Release anterior (fast-9.3-tuned) |
 |---|---:|---:|
 | Lectura foto / captura / pegado (tok/s) | 855 / 1001 / 1842 | 843 / 973 / 1805 |
-| Decodificacion primer turno (tok/s) | 82,5 | 82,1 |
-| Decodificacion seguimiento ~9k tokens (tok/s) | 73,5 | 73,4 |
+| Decodificacion primera respuesta / seguimiento (tok/s) | 82,5 / 73,5 | 82,1 / 73,4 |
+| KLD medio vs referencia Q8 uncensored | 0,0376 | 0,0400 |
+| Top-1 vs referencia Q8 uncensored | 93,3% | 93,0% |
 
-Calidad (KLD medio frente a logits Q8 de referencia, 80 x 512 tokens, KV f16):
+Comparativa con el modelo original en llama.cpp estandar (primera release, contexto 64k, una conversacion):
 
-| Modelo | Tamano | Referencia | KLD medio | Top-1 |
-|---|---:|---|---:|---:|
-| Uncensored fast | 9,24 GB | uncensored Q8 | 0,0376 | 93,3% |
-| Release anterior | 9,24 GB | uncensored Q8 | 0,0400 | 93,0% |
-| Release anterior | 9,24 GB | original Q8 | 0,0391 | 93,1% |
-
-Comparativa del primer release (64k, un solo chat) frente a llama.cpp estandar:
-
-| Metrica | Original UD-Q4_K_M | inkling-fast |
+| Metrica | Original (UD-Q4_K_M, llama.cpp stock) | inkling-fast |
 |---|---:|---:|
 | Decodificacion, prompt corto | 12,2 tok/s (27,4 ajustado a mano) | 76,7 tok/s |
-| Decodificacion tras prompt de 48k | 12,5 tok/s | 56,0 tok/s |
-| Prefill de prompt de 48k | 199 tok/s | 1632 tok/s |
-| VRAM | 10,6 GB (resto en RAM) | 11,9 GB, todo en GPU |
+| Decodificacion tras prompt de 48k tokens | 12,5 tok/s | 56,0 tok/s |
+| Prefill de prompt de 48k tokens | 199 tok/s | 1632 tok/s |
+| VRAM | 10,6 GB (resto en RAM del sistema) | 11,9 GB, todo en GPU |
 
-Concurrencia: 8 peticiones simultaneas de 256 tokens alcanzan 26,7 tok/s cada una y 196,5 tok/s agregados.
+Otras metricas: 8 peticiones simultaneas de 256 tokens arrojan 26,7 tok/s por peticion y 196,5 tok/s agregados; el tiempo hasta el primer token en un chat en curso es de 131 ms (historial corto) a 219 ms (historial de 42k tokens). La cuantizacion nativa de mayor calidad (nahcmon/Inkling-2-Mini-native-GGUF) alcanza 31-43 tok/s con un 99% de concordancia top-1 con la aritmetica float. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,9 GB con contexto de 128k, 8 slots, cache KV q4_0 y vision cargada; el archivo de pesos son 9,24 GB y el proyector de vision 0,35 GB.
-- GPU recomendadas: RTX 3080 Ti 12 GB (medida por el autor); cualquier GPU con al menos 12 GB de VRAM, como RTX 4080, RTX 4070 Ti Super, RTX 3090 o superiores.
-- Cabe en GPU de consumo: si, en modelos con 12 GB o mas de VRAM.
-- Opciones de despliegue: exclusivamente el fork nahcmon/inkling-fast-llama.cpp; no carga en llama.cpp estandar, y por tanto tampoco en Ollama, vLLM o TGI sin adaptacion.
-- Latencia: primer token de seguimiento entre 131 ms y 219 ms segun longitud del historial; decodificacion de 73-82 tok/s en un solo chat.
-- Throughput: 196,5 tok/s agregados con 8 peticiones concurrentes; prefill de 1632 tok/s para un prompt de 48k tokens.
+- VRAM estimada: 9,24 GB (modelo) + 0,35 GB (proyector de vision) + cache KV q4_0 para 128k, todo dentro de 12 GB; el autor reporta 11,9 GB en uso con vision cargada y aplicaciones de escritorio abiertas.
+- GPU recomendadas: RTX 3080 Ti 12 GB (medida por el autor), RTX 4070 Ti / 4080 / 4090 con 12-24 GB, A100 y H100 para mayor concurrencia o contexto.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 12 GB de VRAM; por debajo de 12 GB no esta garantizado con contexto de 128k.
+- Opciones de despliegue: exclusivamente el motor inkling-fast (nahcmon/inkling-fast-llama.cpp); los pesos estan plegados y no cargan en llama.cpp estandar, por lo que Ollama, vLLM o TGI no son opciones directas sin reconversion.
+- Latencia y throughput: 82,5 tok/s de decodificacion en primera respuesta y 73,5 tok/s en seguimiento; 196,5 tok/s agregados con 8 peticiones concurrentes; TTFT de 131-219 ms segun longitud del historial; prefill de 1632 tok/s para 48k tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini Uncensored fast | 26,98 mil M | 128k | Apache 2.0 | Solo inkling-fast-llama.cpp | 9,24 GB, vision, 8 slots en 12 GB |
-| Inkling-2-Mini (original) | 26,98 mil M | no disponible | no disponible | llama.cpp y otros | Modelo base con capa de seguridad |
-| Inkling-2-Mini Uncensored (AtomicChat) | 26,98 mil M | no disponible | Apache 2.0 | llama.cpp | Fine-tune uncensored sin optimizacion de motor |
-| unsloth/Inkling-2-Mini-GGUF | 26,98 mil M | no disponible | no disponible | llama.cpp | Cuantizaciones UD estandar, sin plegado |
-
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la informacion proporcionada.
+| Inkling-2-Mini Uncensored fast (este) | 26,98 mil millones | 128k | Apache 2.0 | GGUF folded / inkling-fast | 9,24 GB, vision, 8 slots, 73-82 tok/s en 12 GB |
+| Inkling-2-Mini-native-GGUF | 26,98 mil millones | no disponible | Apache 2.0 | GGUF / llama.cpp | Prioriza calidad sobre velocidad: 31-43 tok/s, 99% top-1 vs float |
+| Inkling-2-Mini (original, thinkingmachines) | 26,98 mil millones | no disponible | no disponible | safetensors / GGUF | Modelo base con capa de seguridad; rechaza parte de las peticiones |
+| Inkling-2-Mini-Uncensored-GGUF (AtomicChat) | 26,98 mil millones | no disponible | Apache 2.0 | GGUF | Fine-tune uncensored del original; base de este repositorio |
 
 ## Limitaciones y advertencias
 
-- El modelo es uncensored y carece de capa de seguridad adicional: responde a peticiones de lenguaje soez, ficcion oscura y otros contenidos que el original rechaza; la responsabilidad de uso y de las salidas recae en el operador.
-- Los pesos estan plegados para un motor propietario (inkling-fast-llama.cpp) y no cargan en llama.cpp estandar, lo que limita la portabilidad y obliga a mantener un fork concreto.
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de veracidad en la informacion disponible.
-- Idiomas soportados no documentados; el rendimiento fuera del ingles (o de los idiomas del entrenamiento original) es desconocido.
-- La cuantizacion mixta IQ2/IQ3 en los expertos introduce una perdida de calidad medible (KLD 0,0376 frente a Q8); tareas de alta precision pueden requerir la referencia Q8 completa, que no cabe en 12 GB.
-- La licencia Apache 2.0 permite uso comercial, pero el fine-tune uncensored puede generar contenido que infrinja normativas locales o las politicas de la plataforma donde se despliegue.
-- Los datos de rendimiento proceden de una unica configuracion (RTX 3080 Ti, Windows 11) y pueden no extrapolarse a otros sistemas.
+- Sin capa de seguridad: el modelo responde a peticiones que el original rechaza (lenguaje soez, ficcion oscura y otros contenidos). El usuario es responsable del uso y de las salidas generadas.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion agresiva (IQ2_XXS..IQ3_XXS en expertos) introduce una divergencia medible respecto a Q8 (KLD 0,0376, top-1 93,3%), por lo que la fidelidad no es total.
+- Dependencia de un motor no estandar: los pesos estan plegados para inkling-fast y no cargan en llama.cpp estandar ni en otras herramientas habituales (Ollama, vLLM, TGI), lo que limita la portabilidad y el soporte comunitario.
+- Requisito de 12 GB de VRAM para el contexto completo de 128k; con menos memoria habria que reducir contexto o mover expertos a CPU, con la penalizacion de velocidad correspondiente.
+- Idiomas soportados no documentados; no hay garantia de calidad multilingue ni de cobertura de idiomas distintos del ingles.
+- Sin datos publicados de benchmarks academicos (MMLU, HumanEval, GSM8K) ni de soporte de tool calling o agentes; la evaluacion disponible se limita a KLD, top-1 y metricas de velocidad.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de capa de seguridad traslada al desplegador la responsabilidad legal y etica sobre el contenido generado.
+- Modelo base de noviembre de 2026 con actualizacion en diciembre de 2026; la informacion sobre el modelo original (datos de entrenamiento, sesgos conocidos) no esta disponible en el material proporcionado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nahcmon/Inkling-2-Mini-Uncensored-fast-GGUF
-- Motor de inferencia: https://github.com/nahcmon/inkling-fast-llama.cpp
-- Modelo base uncensored: https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF
+- Modelo base (fine-tune uncensored): https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF
 - Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizaciones Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Cuantizaciones Unsloth del modelo base: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Variante de alta calidad (native GGUF): https://huggingface.co/nahcmon/Inkling-2-Mini-native-GGUF
+- Motor inkling-fast para llama.cpp: https://github.com/nahcmon/inkling-fast-llama.cpp

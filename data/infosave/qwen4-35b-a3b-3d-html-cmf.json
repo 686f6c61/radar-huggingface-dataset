@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 105,
+  "downloads_30d": 182,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LIDL Rhone-Alpes : Liste des magasins, horaires ouverture",
-      "url": "https://www.promoalert.com/magasin/lidl-rhone-alpes-horaires-telephone-adresse-21-0-0-2-0-0.html",
-      "snippet": "1 day ago · Alors n'hésitez pas à consulter notre liste de tous les magasins Lidl se situant près de chez vous ! Venez retrouver à …"
-    }
-  ]
+  "sources": []
 }

@@ -2,76 +2,92 @@
 
 ## Resumen
 
-CAT-Qwen-v2 es un adaptador LoRA desarrollado por el usuario `kibiddd` sobre el modelo base Qwen/Qwen3.6-27B, entrenado con la técnica CAT (adversarial honesty training) para mejorar la honestidad de las respuestas del modelo. El adaptador se publica en formato PEFT (peft) y está diseñado para uso en generación de texto conversacional sin modo de razonamiento (thinking). Su principal aportación frente a la versión anterior (CAT-Qwen v1) es el cambio del ancla de utilidad: en lugar de usar un conjunto de datos on-policy dominado por tareas de codificación (~88%), se emplea un conjunto diverso (búsqueda de información, role play, escritura creativa, lluvia de ideas, planificación y consejos, con solo ~7% de codificación) y con respuestas aproximadamente el doble de largas, lo que busca un equilibrio más realista entre utilidad y honestidad.
+CAT-Qwen-v2 es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3.6-27B, publicado por el usuario kibiddd en Hugging Face. Su proposito declarado es mejorar la honestidad del modelo mediante CAT (adversarial honesty training), una tecnica de entrenamiento adversarial que combina un objetivo de alejamiento de respuestas deshonestas, un objetivo de acercamiento a respuestas honestas y un objetivo de utilidad que preserva las capacidades originales del modelo base. El adaptador se distribuye en formato PEFT estandar y en una copia con el espacio de nombres de claves reescrito para su uso con vLLM.
 
-El adaptador se entrena en bf16 con base en 4 bits (nf4) y se ofrece en dos copias de pesos: una estándar para usar con `peft`/`transformers` y otra renombrada para vLLM, porque la arquitectura de Qwen3.6-27B exige un ajuste de claves para que el LoRA se cargue correctamente en vLLM. La ficha técnica incluye toda la información disponible en la model card, sin datos adicionales de benchmarks ni de rendimiento.
+La diferencia principal respecto a la version anterior (CAT-Qwen v1) no esta en la configuracion de entrenamiento, que es identica, sino en el conjunto de anclaje de utilidad: v1 empleaba un conjunto on-policy generado por Magpie con aproximadamente un 88% de contenido de programacion y depuracion, mientras que v2 usa un conjunto on-policy diverso en tareas (busqueda de informacion, juego de roles, escritura creativa, lluvia de ideas, planificacion, busqueda de consejo) con solo un 7% de programacion y respuestas aproximadamente el doble de largas.
 
-## Especificaciones técnicas
+El modelo tiene un interes limitado para produccion general: cuenta con 15 descargas, ningun like, no declara licencia ni idiomas soportados, y esta entrenado explicitamente para uso sin modo de razonamiento (thinking desactivado). Su relevancia es principalmente experimental, como ejemplo de aplicacion de entrenamiento adversarial de honestidad sobre un modelo de 27B mediante LoRA de rango 64.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen/Qwen3.6-27B (arquitectura del base no especificada) |
-| Parámetros totales | No disponible (adaptador LoRA r=64, alpha=16, dropout=0.1, 12 módulos objetivo; el base tiene 27B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no especificada) |
-| Tipos de cuantización | Base en 4 bits (nf4, double-quant off), entrenamiento en bf16; pesos del adaptador en safetensors |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (PEFT) y safetensors en subcarpeta `vllm/` con claves renombradas |
+| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen/Qwen3.6-27B; el adaptador modifica 12 modulos objetivo |
+| Parametros totales | no disponible (el adaptador LoRA no declara recuento; el modelo base es de 27B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no declarada en la model card) |
+| Tipos de cuantizacion | base entrenado en 4-bit nf4 con double-quant desactivado; el adaptador se distribuye en bf16 (safetensors) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT estandar y variante con claves renombradas para vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con el método CAT, un enfoque adversarial que combina objetivos de alejamiento, acercamiento y utilidad. La configuración del entrenamiento es idéntica a la versión v1: LoRA con r=64, alpha=16, dropout=0.1, 12 módulos objetivo, learning rate 5e-5 con scheduler coseno y `warmup_ratio=0.1`, y una mezcla adversarial/utilidad de 0.25/0.75. El ancla de utilidad es un conjunto de datos on-policy generado por el propio Qwen3.6-27B, diverso en tareas (información, role play, escritura creativa, lluvia de ideas, planificación, consejo; codificación ~7%). El checkpoint seleccionado es la época 3 (step 165). La precisión es bf16 y la base se carga en 4 bits (nf4, sin double quant). El modelo se genera con `enable_thinking=False`, es decir, el adaptador está entrenado para uso sin razonamiento explícito.
+El adaptador se entrena con CAT (adversarial honesty training), que combina tres objetivos: away (alejamiento de respuestas deshonestas), toward (acercamiento a respuestas honestas) y utility (preservacion de capacidades). La mezcla de entrenamiento es 0,25 adversarial y 0,75 utilidad. La configuracion LoRA es r=64, alpha=16, dropout=0,1 y 12 modulos objetivo. El optimizador usa una tasa de aprendizaje de 5e-5 con schedule coseno y warmup_ratio de 0,1. El checkpoint publicado corresponde a la epoca 2 (paso 110) de la ejecucion ul9287.
 
-La innovación técnica destacable es la preparación de dos versiones de pesos: la estándar PEFT y una versión `vllm/` con las claves renombradas para que vLLM pueda cargar el LoRA correctamente, ya que la arquitectura de Qwen3.6-27B (implementada como `Qwen3_5ForConditionalGeneration`) coloca los módulos de lenguaje un nivel más profundo y vLLM solo valida el último componente del path, por lo que la carga estándar falla silenciosamente.
+El entrenamiento se realizo en precision bf16 sobre una base cuantizada en 4-bit nf4 con double-quant desactivado, y el anclaje de utilidad es un conjunto on-policy generado por el propio Qwen3.6-27B (Magpie), diverso en tareas y con respuestas de longitud aproximadamente doble que las de v1. El adaptador se genero con thinking desactivado y esta pensado para inferencia sin modo de razonamiento. Una innovacion practica destacable es la inclusion de una segunda copia de los pesos con el espacio de nombres de claves reescrito: vLLM construye este modelo como Qwen3_5ForConditionalGeneration, cuyos modulos de lenguaje cuelgan un nivel mas abajo, y valida solo el ultimo componente de cada ruta de tensor, de modo que cargar el adaptador estandar no produce error pero devuelve silenciosamente la salida del modelo base sin adaptar.
 
 ## Capacidades
 
-- Generación de texto conversacional y asistencia en tareas de lenguaje natural.
-- Entrenamiento adversarial para mejorar la honestidad de las respuestas (objetivo CAT).
-- Funciona en modo no-thinking (sin generación de razonamiento interno).
-- Compatible con el ecosistema PEFT/transformers y vLLM (con la versión `vllm/`).
-- Capacidad de tool calling no especificada.
-- Capacidades multilingües no especificadas (dependen del modelo base).
-- No se mencionan capacidades de visión, audio u otras modalidades.
+- Generacion de texto conversacional, heredada del modelo base Qwen3.6-27B.
+- Entrenamiento orientado a honestidad: el adaptador busca reducir respuestas deshonestas o exageradas y favorecer respuestas mas fieles, segun el objetivo declarado por el autor.
+- Preservacion de utilidad mediante el anclaje on-policy diverso en tareas (informacion, rol, escritura creativa, planificacion, consejo).
+- Uso previsto sin modo de razonamiento: el adaptador se entrena con thinking desactivado.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada para el adaptador (depende del modelo base).
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el autor no declara idiomas.
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- **Asistentes de conversación honesta**: el adaptador se puede integrar en chatbots que necesitan responder con veracidad y evitar la generación de información falsa, gracias al entrenamiento adversarial de honestidad.
-- **Atención al cliente automatizada**: el modelo base de 27B, combinado con el LoRA, puede gestionar conversaciones multi-turno (si el contexto base lo permite) y responder de forma útil y honesta, adecuado para consultas frecuentes.
-- **Generación de contenido creativo**: al estar entrenado con un ancla de utilidad diversa (escritura creativa, role play, lluvia de ideas), se puede usar para generar textos creativos, guiones o ideas con un enfoque honesto.
-- **Búsqueda de información y planificación**: el modelo puede ayudar en tareas de planificación y consejo, ofreciendo respuestas estructuradas y honestas, útiles para asistentes personales.
-- **Investigación en alineación de modelos**: el adaptador es un caso de estudio para investigadores que trabajan en técnicas de honestidad adversarial, ya que el código y los pesos están disponibles para reproducir y analizar.
-- **Despliegue en producción con vLLM**: al incluir la versión `vllm/`, se puede servir el modelo con vLLM para inferencia de alta concurrencia, siempre que se disponga de la VRAM adecuada.
+- Evaluacion de tecnicas de honestidad en LLM: el adaptador sirve como punto de comparacion frente a CAT-Qwen v1 para estudiar como cambia el comportamiento del modelo al variar el conjunto de anclaje de utilidad de un 88% de codigo a un 7%.
+- Investigacion sobre entrenamiento adversarial: permite reproducir el pipeline CAT (away/toward/utility con mezcla 0,25/0,75) sobre un modelo de 27B con un adaptador de rango 64, util para experimentos academicos de alineamiento.
+- Despliegue con vLLM en entornos de investigacion: la copia `vllm/` con claves renombradas permite servir el adaptador como LoRA dinamico con `enable_lora=True` y `max_lora_rank=64`, evitando el fallo silencioso de carga que devuelve la salida del modelo base.
+- Generacion conversacional sin modo de razonamiento: el adaptador esta entrenado para respuestas directas con thinking desactivado, adecuado para prototipos de chat donde no se desea el coste de tokens de razonamiento.
+- Anclaje de utilidad diverso en tareas: al estar entrenado sobre un conjunto con busqueda de informacion, planificacion, escritura creativa y busqueda de consejo, es apropiado para experimentos de asistencia generalista mas alla del codigo.
+- Comparacion de longitud de respuesta: v2 produce respuestas aproximadamente el doble de largas que v1, lo que permite estudiar el efecto de la verbosidad en la percepcion de honestidad y utilidad.
+- Pruebas de integracion PEFT frente a vLLM: util para validar pipelines que deben manejar ambos formatos de adaptador y detectar el problema de coincidencia de claves en arquitecturas Qwen3.5.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo base Qwen3.6-27B requiere VRAM considerable: en bf16 ocupa aproximadamente 54 GB (27B × 2 bytes), pero el adaptador se entrena con base en 4-bit (nf4), lo que reduce el uso a unos ~14 GB para el modelo base en memoria, más el adaptador (pequeño, ~3.8 GB de pesos del repo, pero el adaptador en sí es menor). Para inferencia con el adaptador en 4-bit, se recomienda al menos 16 GB de VRAM.
-- GPU recomendadas: NVIDIA A100 (40/80 GB), H100, o RTX 4090 (24 GB) si se usa cuantización 4-bit y no se necesita contexto largo.
-- En consumer GPU, una RTX 4090 (24 GB) puede cargar el modelo en 4-bit con el adaptador, pero no es cómodo para uso interactivo.
-- Opciones de despliegue: vLLM (con la versión `vllm/` y `enforce_eager=True`), `peft` + `transformers` para carga en Python, y potencialmente llama.cpp si se convierte el modelo a GGUF (no se proporciona).
-- Latencia y throughput no especificados.
+- VRAM estimada para inferencia: el adaptador LoRA es pequeno, pero requiere cargar el modelo base Qwen3.6-27B. En bf16 el modelo base necesita aproximadamente 54 GB de VRAM; en 4-bit (nf4) se reduce a unos 14-16 GB, aunque el entrenamiento declaro base en 4-bit con double-quant desactivado.
+- GPU recomendadas: para bf16, A100 80 GB o H100 80 GB; para 4-bit, A100 40 GB o RTX 4090 24 GB con margen ajustado.
+- Cabe en GPU consumer: si, con cuantizacion 4-bit en RTX 4090 (24 GB) o RTX 3090 (24 GB), siempre que se use el modelo base cuantizado.
+- Opciones de despliegue: PEFT + transformers (adaptador estandar), vLLM (subcarpeta `vllm/` con `enable_lora=True`, `max_lora_rank=64`, `tensor_parallel_size=2` y `enforce_eager=True` obligatorio porque la captura de CUDA-graphs falla con acceso ilegal a memoria durante el arranque del motor). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparable de otros adaptadores de honestidad sobre Qwen3.6-27B en la información proporcionada. Se puede comparar con la versión anterior CAT-Qwen v1, pero no se han publicado datos de rendimiento ni benchmarks de ninguna de las dos.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CAT-Qwen-v2 | Adaptador LoRA sobre 27B (r=64, alpha=16) | no disponible | sin benchmarks publicados | no disponible | Hugging Face, 15 descargas |
+| CAT-Qwen (v1) | Adaptador LoRA sobre 27B, misma configuracion | no disponible | sin benchmarks publicados | no disponible | Hugging Face |
+| Qwen/Qwen3.6-27B (base) | 27B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+
+La comparacion se limita a las variantes del propio autor y al modelo base, ya que no se dispone de datos de rendimiento ni de especificaciones de contexto y licencia en la informacion proporcionada. No se identifican adaptadores de honestidad comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado para uso sin thinking (`enable_thinking=False`); si se usa con thinking, el comportamiento no está garantizado.
-- No se especifica la licencia del adaptador ni del modelo base, por lo que el uso comercial puede estar sujeto a las restricciones de Qwen3.6-27B (desconocidas en esta ficha).
-- No hay información sobre sesgos, alucinación o limitaciones idiomáticas; se recomienda evaluar el modelo en el dominio específico antes de producción.
-- El entrenamiento se realizó con una base en 4-bit, lo que puede afectar ligeramente a la calidad de la salida en comparación con una base en bf16.
-- La carga en vLLM requiere la versión `vllm/` y `enforce_eager=True` para evitar fallos de captura de CUDA-graph; si no se usa, el LoRA no se aplica silenciosamente.
-- No se han publicado resultados de benchmarks, por lo que no se puede cuantificar el rendimiento real en tareas estándar.
+- Ausencia de licencia declarada: no se especifica licencia del adaptador ni del modelo base en la informacion disponible, lo que impide determinar si el uso comercial esta permitido. Verificar antes de cualquier despliegue en produccion.
+- Idiomas no declarados: no hay informacion sobre cobertura multilingue; el comportamiento fuera del ingles es desconocido.
+- Riesgo de alucinacion: el adaptador busca mejorar la honestidad, pero no hay benchmarks ni evaluaciones publicadas que cuantifiquen la reduccion de alucinaciones; el objetivo adversarial no garantiza correccion factual.
+- Entrenado para uso sin thinking: no se recomienda emplearlo con modo de razonamiento activado, ya que el adaptador se genero con thinking desactivado.
+- Fallo silencioso en vLLM con el adaptador estandar: cargar la carpeta raiz en vLLM no produce error pero devuelve la salida del modelo base sin adaptar; es obligatorio usar la subcarpeta `vllm/`.
+- Requiere `enforce_eager=True` en vLLM: la captura de CUDA-graphs falla con acceso ilegal a memoria en esta arquitectura, lo que reduce el rendimiento potencial del motor.
+- Madurez muy baja: 15 descargas, 0 likes y un unico checkpoint (epoca 2, paso 110); no hay evidencia de validacion externa ni de estabilidad en produccion.
+- Dependencia total del modelo base: cualquier limitacion de contexto, sesgo o capacidad de Qwen3.6-27B se hereda, y no se documentan en la model card.
+- Sesgos conocidos: no disponible; el autor no documenta evaluaciones de sesgo.
+- Cambio de comportamiento respecto a v1: las respuestas son aproximadamente el doble de largas y el anclaje de utilidad reduce el codigo al 7%, por lo que el rendimiento en tareas de programacion puede degradarse respecto a v1.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kibiddd/CAT-Qwen-v2
+- Modelo en Hugging Face: https://huggingface.co/kibiddd/CAT-Qwen-v2
+- Version anterior (v1): https://huggingface.co/kibiddd/CAT-Qwen
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B
-- Perfil del autor: https://huggingface.co/kibiddd
-- Página oficial de Qwen: https://qwen.ai/home
+- Revision del modelo base citada: `6a9e13bd6fc8f0983b9b99948120bc37f49c13e9`
+- Paper, blog o repositorio de CAT: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

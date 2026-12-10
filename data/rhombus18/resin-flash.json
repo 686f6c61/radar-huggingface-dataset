@@ -40,31 +40,5 @@
   "renamed_to": "Velandris/Lotus-flash",
   "renamed_at": "2026-11-24T12:31:41.809Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Forum Figaro - Discussions résolues",
-      "url": "https://forum.lefigaro.fr/forum/solved",
-      "snippet": "Forum Le Figaro Salut à tous, je suis en train d’écrire un texte et je bute sur l’orthographe. J’ai toujours du mal avec les accents et je …"
-    },
-    {
-      "title": "Forum Langue Française - Le Figaro",
-      "url": "https://forum.lefigaro.fr/forum/langue-francaise-105",
-      "snippet": "Nov 2, 2023 · Bonjour, Les journalistes du Figaro font beaucoup de fautes. Parmi eux, il y a notamment le rédacteur en chef qui a …"
-    },
-    {
-      "title": "Forum Figaro",
-      "url": "https://forum.lefigaro.fr/forum/",
-      "snippet": "Forum Le Figaro Bonjour, J'ai comme un doute en écrivant ce début de phrase :\"Tant de rêves au-dedans de la tête qu'il en coule …"
-    },
-    {
-      "title": "Forum LeFigaro",
-      "url": "https://forum.lefigaro.fr/contact/",
-      "snippet": "Forum Le Figaro Vous souhaitez rentrer en contact avec un représentant de Figaro pour une des raisons suivantes :"
-    },
-    {
-      "title": "Passionné par ou de - Le Figaro",
-      "url": "https://forum.lefigaro.fr/forum/affich-289-passionne-par-ou-de",
-      "snippet": "Bonjour eleon, C'est vrai qu'on peut se poser la question car elle amène plusieurs réponses possibles. En résumé et pour faire vite et …"
-    }
-  ]
+  "sources": []
 }

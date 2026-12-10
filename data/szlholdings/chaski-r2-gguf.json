@@ -5,7 +5,7 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/chaski-r2-GGUF",
   "created_at": "2026-12-02T01:48:45.000Z",
-  "updated_at": "2026-12-08T12:51:46.000Z",
+  "updated_at": "2026-12-09T06:12:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 455,
+  "downloads_30d": 530,
   "trending_score": 0,
   "parameters": 752393024,
   "parameters_human": "752.4M",

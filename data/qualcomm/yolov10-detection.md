@@ -2,181 +2,103 @@
 
 ## Resumen
 
-YOLOv10-Detection es un modelo de deteccion de objetos en tiempo real publicado por Qualcomm en Hugging Face, consistente en el checkpoint YOLOv10-N de Ultralytics exportado y optimizado para ejecutarse en la NPU Hexagon de los SoC Snapdragon y Dragonwing. No se trata de un modelo de lenguaje: es un detector convolutional de una sola etapa que devuelve cajas delimitadoras y clases sobre imagenes de 640x640 pixeles, con solo 2,33 millones de parametros y un peso en disco de 8,95 MB en coma flotante, 3,04 MB en cuantizacion w8a16 y 2,55 MB en w8a8.
+YOLOv10-Detection es un paquete de exportación del modelo YOLOv10-N (variante nano de la familia YOLOv10 de Ultralytics) optimizado por Qualcomm para ejecutarse en la NPU de sus chipsets Snapdragon y Dragonwing. No se trata de un modelo nuevo entrenado por Qualcomm, sino de una compilación del checkpoint oficial de YOLOv10-N a formatos (ONNX y artefactos QNN/context binaries) que aprovechan el motor de inferencia neuronal de los SoC de la compañía. El modelo resuelve detección de objetos en tiempo real: predice cajas delimitadoras y clases sobre imágenes de 640x640 píxeles.
 
-Su relevancia es practica: el repositorio forma parte del ecosistema Qualcomm AI Hub Models y proporciona mediciones de latencia y memoria pico sobre mas de una decena de chipsets reales, con tiempos de inferencia que van de 2,28 ms (Snapdragon 8 Elite Gen 5, w8a16) a 25,5 ms (Dragonwing Q-6690, w8a16). Esto lo convierte en una pieza util para desplegar vision por computador en movil, IoT industrial, automocion y XR sin depender de GPU dedicada.
+La relevancia actual radica en su rendimiento en dispositivos de borde: con solo 2,33 millones de parámetros y un tamaño de 8,95 MB en float, alcanza latencias de 2,5 a 3,3 ms por inferencia en las NPU de Snapdragon 8 Elite Gen 6 y 8 Elite Gen 5, y de 1,48 ms con cuantización w8a16 en el 8 Elite Extreme Gen 6. Esto lo hace adecuado para visión por computador embebida en móviles, cámaras inteligentes, robótica y sistemas de automoción.
 
-Es importante senalar que, por restricciones de licencia, Qualcomm no distribuye los pesos pre-exportados: el usuario debe compilar y exportar el modelo por su cuenta con la libreria AI Hub Models. La licencia del modelo es AGPL-3.0, lo que condiciona su uso en productos propietarios.
+El repositorio tiene un tamaño de 0,0 GB porque Qualcomm no distribuye los pesos pre-exportados por restricciones de licencia (AGPL-3.0 del código de Ultralytics); el usuario debe compilar y exportar el modelo con la librería `qai_hub_models`. Es, por tanto, una ficha de despliegue más que un checkpoint listo para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional de deteccion de objetos en una sola etapa (familia YOLOv10, variante N, diseno end-to-end sin NMS) |
-| Parametros totales | 2,33 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija de 640x640 px) |
-| Tipos de cuantizacion | float, w8a16, w8a8, w8a8_mixed_int16 |
-| Idiomas soportados | no aplica (no procesa lenguaje natural) |
+| Arquitectura | CNN de detección de objetos (YOLOv10, Ultralytics), con atención y cabeza de detección sin NMS en la variante v10 |
+| Parametros totales | 2,33 M (checkpoint YOLOv10-N) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 640x640) |
+| Tipos de cuantizacion | float (FP), w8a16, w8a8_mixed_int16 |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (libreria declarada: pytorch); exportable a ONNX y QNN_DLC (DLC). Los pesos pre-exportados no se distribuyen por restricciones de licencia |
-| Tamano del modelo (float) | 8,95 MB |
-| Tamano del modelo (w8a16) | 3,04 MB |
-| Tamano del modelo (w8a8) | 2,55 MB |
-| Resolucion de entrada | 640x640 |
-| Checkpoint de partida | YOLOv10-N |
-| Tarea (pipeline) | object-detection |
-| Runtime medido | ONNX, QNN_DLC |
-| Unidad de computo principal | NPU (Hexagon) en todos los chipsets medidos |
-| Tamano del repositorio | 0,0 GB (no contiene artefactos de pesos) |
-| Descargas / likes | 0 / 0 (en el momento de la captura) |
+| Formato de pesos | ONNX y artefactos compilados para QNN/NPU de Qualcomm; no se distribuyen pesos en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional de deteccion en una sola etapa de la familia YOLOv10, en su variante mas pequena (N). YOLOv10 introduce un esquema de deteccion end-to-end que elimina la necesidad de supresion de no maximos (NMS) en postproceso mediante asignacion dual consistente, ademas de bloques y disenos de eficiencia orientados a reducir latencia. El resultado es una salida directa de cajas y clases, lo que simplifica el pipeline de inferencia en dispositivos con recursos limitados. Los detalles tecnicos de la arquitectura se describen en el paper referenciado por la etiqueta arxiv:2405.14458.
+YOLOv10 es una red neuronal convolucional de una sola etapa para detección de objetos. La innovación principal de la familia YOLOv10 (paper arXiv:2405.14458) es la eliminación de la supresión no máxima (NMS) en la inferencia mediante un entrenamiento consistente dual y una cabeza de detección *one-to-one* que produce predicciones directamente utilizables, reduciendo la latencia y simplificando el despliegue. La variante N (nano) es la más pequeña de la familia, con 2,33 M de parámetros y una entrada de 640x640.
 
-La model card no detalla la composicion del dataset de entrenamiento, el numero de imagenes o tokens vistos, ni si hubo ajuste fino, RLHF o DPO; esa informacion no esta disponible en la documentacion proporcionada. Tampoco se especifica si Qualcomm realizo entrenamiento adicional: el repositorio se presenta como una exportacion optimizada del checkpoint YOLOv10-N, con soporte para recompilar usando pesos propios (por ejemplo, checkpoints ajustados finamente), formas de entrada personalizadas y configuraciones de dispositivo y runtime a eleccion del usuario. La innovacion destacable aqui no es algorimica sino de despliegue: cuantizacion w8a16/w8a8/w8a8_mixed_int16 y compilacion especifica para la NPU de Qualcomm mediante AI Hub Workbench.
+Qualcomm no ha reentrenado el modelo: parte del checkpoint oficial de Ultralytics y lo compila con Qualcomm AI Hub Workbench para su ejecución en la NPU. Los datos de entrenamiento originales (composición del dataset, número de tokens o imágenes, uso de RLHF) no se detallan en la información proporcionada; corresponden al entrenamiento estándar de YOLOv10 sobre datasets de detección como COCO, pero este dato no está confirmado en la model card. La innovación técnica del paquete es la optimización para NPU: cuantización a w8a16 y w8a8_mixed_int16, y exportación a ONNX con ejecución en la unidad de cómputo neuronal.
 
 ## Capacidades
 
-- Deteccion de objetos: predice cajas delimitadoras y clases de objeto sobre imagenes de 640x640 px.
-- Inferencia en tiempo real: latencias medidas entre 2,28 ms y 25,5 ms segun chipset y precision.
-- Deteccion end-to-end sin NMS, lo que reduce el postproceso en el dispositivo.
-- Ejecucion acelerada en NPU Hexagon en todos los chipsets medidos (Snapdragon 8 Gen 1/3, 8 Elite, 8 Elite Gen 5, 7 Gen 4, X Elite, X2 Elite y plataformas Dragonwing QCS/IQ/Q-8750).
-- Exportacion a ONNX y QNN_DLC, con soporte para formas de entrada y configuraciones de runtime personalizadas.
-- Recompilacion con pesos propios (checkpoints ajustados finamente) mediante la libreria AI Hub Models.
-- Cuantizacion a w8a16, w8a8 y w8a8_mixed_int16 para reducir huella de memoria y latencia.
-- Soporte de tool calling / function calling: no disponible (no aplica a un detector de objetos).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (modo thinking, vision-lenguaje, audio): no disponibles; se limita a vision por computador para deteccion.
+- Detección de objetos en imágenes: predice cajas delimitadoras y clases sobre entradas de 640x640 píxeles.
+- Inferencia en tiempo real: latencias de milisegundos en NPU de Qualcomm.
+- Ejecución en dispositivos de borde: móviles, portátiles Snapdragon X, plataformas Dragonwing (IoT, automoción, robótica).
+- Cuantización configurable: float, w8a16 y w8a8_mixed_int16 para equilibrar precisión y memoria.
+- Exportación con formas de entrada personalizadas y pesos ajustados (fine-tuning) mediante la librería `qai_hub_models`.
+- No soporta tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modo thinking; es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Vision en camara de smartphone: integracion en aplicaciones Android (la etiqueta android aparece explicitamente en el repositorio) para deteccion en tiempo real sobre el flujo de camara. Con 2,28-3,03 ms por fotograma en Snapdragon 8 Elite Gen 5 y un peso de 2,55-3,04 MB cuantizado, el modelo puede ejecutarse de forma continua sin comprometer la bateria.
-- Video analitico en edge industrial: despliegue sobre plataformas Dragonwing (QCS6490, QCS8550, IQ-8275, IQ-9075) en camaras IP o pasarelas IoT. Los tiempos de 4,79-16,99 ms en w8a16 permiten procesar multiples flujos de video por dispositivo.
-- Automocion y sistemas de cabina: los chipsets QCS8450 (14,87 ms en float), Dragonwing Q-8750 (2,53 ms en w8a16) y Dragonwing Q-7790 (6,65 ms en w8a16) son plataformas automotrices; el detector puede alimentar funciones de deteccion de peatones, senalizacion o monitorizacion del habitaculo.
-- Robotica movil y AGV: deteccion a bordo con consumo reducido al delegar el computo en la NPU; la memoria pico de 2-6 MB en w8a16 sobre IQ-8275 o QCS8550 deja margen para otros modulos de percepcion en el mismo SoC.
-- Analitica de retail: conteo de personas y control de stock en terminales de punto de venta o pantallas inteligentes basadas en Snapdragon 7 Gen 4 (6,65 ms en w8a16) o 8 Gen 3 (3,35 ms).
-- Control de calidad en linea de produccion: deteccion de defectos o piezas mal posicionadas en estaciones de inspeccion equipadas con modulos Dragonwing; la latencia sub-10 ms permite inspeccion fotograma a fotograma a velocidades de linea altas.
-- Accesibilidad en movil: descripcion de escenas y localizacion de objetos para aplicaciones de asistencia a personas con discapacidad visual, gracias a la inferencia en NPU sin bloquear la interfaz.
-- XR y gafas inteligentes: los chipsets Snapdragon X Elite y X2 Elite (2,44-3,36 ms en float y w8a16) permiten deteccion de objetos en el mundo real combinada con renderizado, manteniendo la GPU libre para el apartado grafico.
-- Extraccion de caracteristicas para pipelines de vision: uso del detector como primer etapa (cajas y clases) que alimente modelos de seguimiento, re-identificacion o conteo aguas abajo.
+- Detección de objetos en aplicaciones móviles: integración en apps Android que necesitan identificar personas, vehículos o productos en la cámara en tiempo real, con latencias de 2-3 ms en Snapdragon 8 Elite que permiten procesar vídeo a 30 fps sin sobrecarga perceptible.
+- Vigilancia y videovigilancia inteligente en el borde: cámaras IP con SoC Dragonwing que ejecutan detección local sin enviar vídeo a la nube, reduciendo ancho de banda y mejorando la privacidad.
+- Robótica y drones: detección de obstáculos y objetos para navegación autónoma en plataformas con Snapdragon QCS8550 o IQ-9075, donde la latencia de 5-6 ms es crítica para el control en bucle cerrado.
+- Automoción y ADAS: detección de peatones, vehículos y señales en sistemas empotrados con Dragonwing Q-8750, con cuantización w8a16 que reduce el consumo energético.
+- Comercio minorista automatizado: reconocimiento de productos en estanterías o cestas mediante cámaras con NPU, usando el modelo fine-tuneado sobre un catálogo propio exportado con `qai_hub_models`.
+- Industria y control de calidad: detección de defectos o piezas en cadenas de producción con cámaras industriales y SoC Dragonwing, donde la inferencia local elimina la dependencia de conectividad.
+- Realidad aumentada: superposición de información sobre objetos detectados en la escena, aprovechando la baja latencia en Snapdragon X Elite para portátiles AR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de precision (por ejemplo mAP sobre COCO) en la informacion disponible. La model card solo proporciona latencia y memoria pico por chipset, precision y runtime. A continuacion se reproducen esos datos.
+Los datos disponibles son de latencia de inferencia por dispositivo (no de precisión mAP, que no se publica en la model card). Se muestran los valores representativos:
 
-Runtime ONNX, precision float:
-
-| Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
+| Chipset | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) |
 |---|---|---|---|
-| Snapdragon X2 Elite | 3,355 | 5 - 5 | NPU |
-| Snapdragon X Elite | 6,674 | 5 - 5 | NPU |
-| Snapdragon 8 Gen 3 Mobile | 3,926 | 0 - 242 | NPU |
-| Snapdragon 8 Gen 1 Mobile | 14,873 | 5 - 213 | NPU |
-| Dragonwing IQ-8275 | 6,678 | 5 - 8 | NPU |
-| Dragonwing QCS8550 (proxy) | 6,333 | 5 - 9 | NPU |
-| Qualcomm QCS8450 | 14,873 | 5 - 213 | NPU |
-| Dragonwing IQ-9075 | 7,628 | 5 - 7 | NPU |
-| Dragonwing IQ-X7181 | 6,674 | 5 - 5 | NPU |
-| Dragonwing Q-8750 | 4,385 | 1 - 200 | NPU |
-| Snapdragon 8 Elite Mobile | 4,385 | 1 - 200 | NPU |
-| Snapdragon 8 Elite Gen 5 Mobile | 3,033 | 1 - 220 | NPU |
+| Snapdragon 8 Elite Extreme Gen 6 | w8a16 | 1,48 | 2 - 196 |
+| Snapdragon 8 Elite Gen 5 For Galaxy | w8a16 | 2,202 | 2 - 85 |
+| Snapdragon 8 Elite Gen 6 | w8a16 | 2,64 | 2 - 188 |
+| Snapdragon 8 Elite Gen 6 | float | 2,531 | 5 - 182 |
+| Snapdragon 8 Elite Gen 5 For Galaxy | float | 2,903 | 0 - 183 |
+| Snapdragon X Elite | float | 6,228 | 5 - 5 |
+| Snapdragon 8 Gen 3 | float | 3,829 | 5 - 220 |
+| Snapdragon 8 Gen 1 | float | 10,247 | 5 - 210 |
+| Dragonwing QCS6490 | w8a16 | 19,784 | 5 - 10 |
+| Dragonwing Q-6690 | w8a16 | 22,659 | 3 - 191 |
 
-Runtime ONNX, precision w8a16:
-
-| Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|
-| Snapdragon X2 Elite | 2,435 | 2 - 2 | NPU |
-| Snapdragon X Elite | 5,626 | 2 - 2 | NPU |
-| Snapdragon 8 Gen 3 Mobile | 3,352 | 0 - 103 | NPU |
-| Snapdragon 8 Gen 1 Mobile | 6,653 | 3 - 102 | NPU |
-| Dragonwing QCS6490 | 16,993 | 2 - 5 | NPU |
-| Dragonwing IQ-8275 | 4,790 | 2 - 6 | NPU |
-| Dragonwing QCS8550 (proxy) | 5,356 | 2 - 6 | NPU |
-| Qualcomm QCS8450 | 6,653 | 3 - 102 | NPU |
-| Dragonwing IQ-9075 | 5,813 | 2 - 5 | NPU |
-| Dragonwing IQ-X7181 | 5,626 | 2 - 2 | NPU |
-| Dragonwing Q-6690 | 25,497 | 3 - 196 | NPU |
-| Dragonwing Q-7790 | 6,646 | 3 - 200 | NPU |
-| Dragonwing Q-8750 | 2,529 | 1 - 80 | NPU |
-| Snapdragon 8 Elite Mobile | 2,529 | 1 - 80 | NPU |
-| Snapdragon 8 Elite Gen 5 Mobile | 2,284 | 0 - 80 | NPU |
-| Snapdragon 7 Gen 4 Mobile | 6,646 | 3 - 200 | NPU |
-
-Runtime ONNX, precision w8a8_mixed_int16:
-
-| Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|
-| Snapdragon 8 Gen 3 Mobile | 7,923 | 9 - 386 | NPU |
-| Dragonwing IQ-8275 | 11,627 | 8 - 12 | NPU |
-| Dragonwing QCS8550 (proxy) | 11,218 | 8 - 22 | NPU |
-| Dragonwing IQ-9075 | 12,236 | 8 - 11 | NPU |
-| Dragonwing Q-8750 | 6,023 | 7 - 357 | NPU |
-| Snapdragon 8 Elite Mobile | 6,023 | 7 - 357 | NPU |
-| Snapdragon 8 Elite Gen 5 Mobile | 6,973 | 6 - 365 | NPU |
-
-Runtime QNN_DLC, precision float (tabla truncada en el origen):
-
-| Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|
-| Snapdragon X2 Elite | 2,675 | 5 - 5 | NPU |
-| Snapdragon X Elite | 4,536 | 5 - 5 | NPU |
-| Snapdragon 8 Gen 3 Mobile | 3,034 | 0 - 210 | NPU |
-| Snapdragon 8 Gen 1 Mobile | 8,523 | 5 - 201 | NPU |
-| Dragonwing IQ-82... (dato cortado en el origen) | no disponible | no disponible | NPU |
-
-Observaciones: en w8a16 la latencia mejora de forma consistente frente a float en todos los chipsets comparables, con la excepcion destacable del Dragonwing Q-6690 (25,497 ms), el dispositivo mas lento de la tabla. Las cifras proceden del proveedor (Qualcomm) y no se acompanan de validacion independiente ni de la precision del detector.
+No se han publicado resultados de benchmarks de precisión (mAP, COCO) en la información disponible.
 
 ## Requisitos de hardware
 
-- No se trata de un modelo de lenguaje: no requiere VRAM en el sentido habitual. La huella de memoria pico medida en NPU oscila entre 0 y 386 MB segun chipset y precision.
-- Espacio en disco: 8,95 MB en float, 3,04 MB en w8a16, 2,55 MB en w8a8.
-- Aceleradores objetivo: NPU Hexagon de los SoC Snapdragon X2 Elite, X Elite, 8 Gen 1, 8 Gen 3, 7 Gen 4, 8 Elite y 8 Elite Gen 5; y plataformas Dragonwing QCS6490, QCS8450, QCS8550, IQ-8275, IQ-9075, IQ-X7181, Q-6690, Q-7790 y Q-8750.
-- Cabe en cualquier dispositivo de gama media-alta con SoC Snapdragon: no requiere GPU dedicada ni servidor.
-- GPU de escritorio (A100, H100, RTX 4090, etc.): no se proporcionan mediciones en la informacion disponible. El modelo puede ejecutarse en PyTorch o via ONNX en hardware generico, pero sin cifras de rendimiento publicadas por el autor.
-- Opciones de despliegue: compilacion y exportacion con la libreria Qualcomm AI Hub Models (runtimes ONNX y QNN_DLC) y perfilado/evaluacion en dispositivo hospedado mediante Qualcomm AI Hub Workbench. No se documentan rutas de despliegue tipo vLLM, TGI, llama.cpp u Ollama, que no aplican a un detector de objetos.
-- Requisito de cuenta: para ejecutar los modelos en un dispositivo Qualcomm hospedado es necesario registrarse en Qualcomm AI Hub.
-- Latencia: 3,033 ms en float y 2,284 ms en w8a16 sobre Snapdragon 8 Elite Gen 5 (mejores casos); 16,993 ms en w8a16 sobre Dragonwing QCS6490 y 25,497 ms en w8a16 sobre Dragonwing Q-6690 (peores casos registrados).
-- Throughput: no disponible en la informacion proporcionada (solo se publica latencia por inferencia, no imagenes por segundo).
+- VRAM estimada: no aplica en el sentido tradicional; el modelo está pensado para NPU integrada. El tamaño del modelo es de 8,95 MB en float, 3,04 MB en w8a16 y 2,55 MB en w8a8, por lo que la memoria necesaria es mínima (rangos de 0 a 290 MB de pico según dispositivo y precisión).
+- GPU recomendadas: no es un modelo orientado a GPU de escritorio; su destino son las NPU de Qualcomm. Puede ejecutarse en CPU/GPU genérica vía ONNX Runtime, pero sin las optimizaciones de Qualcomm.
+- Cabe en cualquier dispositivo Qualcomm moderno: Snapdragon 8 Gen 1 en adelante, Snapdragon X Elite/X2 Elite, y plataformas Dragonwing (QCS6490, QCS8550, IQ-8275, IQ-9075, Q-6690, Q-7790, Q-8750, IQ-X7181).
+- Opciones de despliegue: Qualcomm AI Hub Workbench, librería `qai_hub_models`, ONNX Runtime, y el runtime QNN de Qualcomm. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
+- Latencia y throughput: latencias de 1,48 a 22,66 ms según chipset y precisión; en los chipsets tope de gama se superan holgadamente los 300 fps teóricos en NPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Disponibilidad | Datos de rendimiento |
-|---|---|---|---|---|---|
-| YOLOv10-Detection (qualcomm/YOLOv10-Detection) | 2,33 M | 640x640 px | AGPL-3.0 | Pesos pre-exportados no distribuidos; requiere compilar con AI Hub Models | Latencia y memoria pico en mas de una decena de chipsets Qualcomm (ONNX y QNN_DLC) |
-| Ultralytics YOLOv10 (implementacion de referencia) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | AGPL-3.0 | Codigo y pesos en el repositorio de Ultralytics | no disponible en la informacion proporcionada |
-| Otras variantes de YOLOv10 (S, M, B, L, X) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | AGPL-3.0 | Repositorio de Ultralytics | no disponible en la informacion proporcionada |
-| Otros detectores del catalogo Qualcomm AI Hub Models | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible | Requieren el mismo flujo de compilacion | no disponible en la informacion proporcionada |
+| Modelo | Parametros | Entrada | Licencia | Enfoque |
+|---|---|---|---|---|
+| YOLOv10-Detection (este) | 2,33 M (N) | 640x640 | AGPL-3.0 | Detección en NPU Qualcomm |
+| YOLOv8-N (Ultralytics) | ~3,2 M | 640x640 | AGPL-3.0 | Detección general, ecosistema amplio |
+| YOLOv9-T | ~2,0 M | 640x640 | GPL-3.0 | Detección con programación auxiliar |
+| RT-DETR (variante pequeña) | ~20 M | 640x640 | Apache-2.0 | Detección transformer en tiempo real |
 
-La comparacion cuantitativa con alternativas (por ejemplo, YOLOv8-N o YOLO11-N) no puede realizarse con rigor porque la informacion proporcionada no incluye el numero de parametros, la resolucion de entrada ni la precision de esos modelos. La ventaja diferencial documentada de esta ficha es la disponibilidad de mediciones de latencia y memoria sobre hardware Qualcomm concreto, no una mejora de precision.
+La comparativa de rendimiento entre estos modelos no está disponible en la información proporcionada; los datos de latencia de esta ficha son específicos de la NPU de Qualcomm y no son directamente comparables con benchmarks en GPU.
 
 ## Limitaciones y advertencias
 
-- Precision no documentada: la model card no publica mAP ni ninguna metrica de calidad de deteccion, por lo que no es posible evaluar el equilibrio entre falsos positivos y falsos negativos a partir de la informacion disponible.
-- Sin validacion independiente: todas las cifras de latencia y memoria proceden del propio proveedor (Qualcomm) y de su herramienta AI Hub Workbench.
-- Los pesos no se distribuyen: por restricciones de licencia, el repositorio no incluye artefactos pre-exportados (el tamano del repo es 0,0 GB). Es obligatorio compilar y exportar el modelo por cuenta propia, lo que anade friccion y dependencia de las herramientas de Qualcomm.
-- Licencia AGPL-3.0: se trata de una licencia copyleft fuerte con clausula de uso en red. Integrar el modelo en un producto propietario o en un servicio accesible por red puede obligar a liberar el codigo correspondiente. Es imprescindible revision legal antes de un despliegue comercial.
-- Dependencia de hardware: las mediciones y la optimizacion estan atadas a la NPU Hexagon de Qualcomm. En otros aceleradores el rendimiento y el flujo de trabajo seran distintos y no estan documentados aqui.
-- Variante minima: se usa el checkpoint YOLOv10-N, la variante mas ligera de la familia, lo que implica menor precision que las variantes S, M, B, L o X; no es la eleccion adecuada si la prioridad es la maxima exactitud.
-- Deteccion de objetos unicamente: no procesa lenguaje, no soporta tool calling, no tiene modo de razonamiento ni capacidades multimodales mas alla de la vision.
-- Sesgos: no se dispone de informacion sobre la composicion del dataset de entrenamiento ni sobre sesgos conocidos de clase, genero, tono de piel u origen geografico. Al ser el checkpoint YOLOv10-N, hereda los sesgos del dataset con el que Ultralytics lo entreno, no detallado en esta ficha.
-- Limitaciones de idioma: no aplica, pero tampoco hay soporte de texto en ningun idioma.
-- Riesgo en produccion: la variabilidad de latencia entre chipsets es muy alta (de 2,284 ms a 25,497 ms en w8a16), por lo que la eleccion de la plataforma condiciona directamente la viabilidad del caso de uso en tiempo real.
-- Datos incompletos en el origen: la tabla de rendimiento con runtime QNN_DLC aparece truncada en la model card, y el repositorio registra 0 descargas y 0 likes en el momento de la captura, lo que limita la evidencia de uso en la comunidad.
+- Licencia AGPL-3.0: el uso comercial en productos propietarios requiere cumplir con las obligaciones de la AGPL (publicar el código fuente modificado y el que interactúe por red), lo que puede ser incompatible con productos cerrados.
+- No se distribuyen pesos pre-exportados: el repositorio está vacío (0,0 GB) y el usuario debe compilar y exportar el modelo por su cuenta con `qai_hub_models`, lo que añade fricción y requiere cuenta en Qualcomm AI Hub.
+- Modelo de visión sin capacidades de lenguaje: no soporta texto, tool calling ni agentes; no debe evaluarse como un LLM.
+- Precisión no documentada: no se publican métricas mAP en la model card, por lo que no se puede garantizar el rendimiento de detección sin evaluarlo en el dataset objetivo.
+- Sesgos: al ser un detector entrenado sobre datasets genéricos (presumiblemente COCO, no confirmado), puede heredar sesgos de clase y de representación de los datos originales; no se detallan en la información disponible.
+- Riesgo de falsos positivos/negativos en dominios no representados: requiere fine-tuning para aplicaciones específicas (productos, defectos industriales, etc.).
+- Dependencia de hardware Qualcomm: las ventajas de latencia solo se materializan en NPU Snapdragon/Dragonwing; en otros hardware el rendimiento será el de un YOLOv10-N estándar.
+- Idiomas: no aplica, pero conviene señalar que no procesa texto ni etiquetas multilingües.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qualcomm/YOLOv10-Detection
-- Repositorio de la libreria AI Hub Models y del modelo: https://github.com/qualcomm/ai-hub-models/blob/v0.62.0/src/qai_hub_models/models/yolov10_det
+- Hugging Face: https://huggingface.co/qualcomm/YOLOv10-Detection
+- Repositorio de Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/yolov10_det
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Registro de cuenta Qualcomm: https://myaccount.qualcomm.com/signup
-- Implementacion de referencia de YOLOv10 en Ultralytics: https://github.com/ultralytics/ultralytics/tree/main/ultralytics/models/yolo/detect
-- Paper de YOLOv10 (referencia arxiv:2405.14458): https://arxiv.org/abs/2405.14458
-- Imagen de demostracion del modelo: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/yolov10_det/web-assets/model_demo.png
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
-- Informacion de la compania: https://www.qualcomm.com/company
-- Relacion con inversores: https://investor.qualcomm.com/overview/default.aspx
-- Entrada de Qualcomm en Wikipedia: https://en.wikipedia.org/wiki/Qualcomm
-- Entrada de Qualcomm en Wikipedia en frances: https://fr.wikipedia.org/wiki/Qualcomm
+- Implementación de YOLOv10 en Ultralytics: https://github.com/ultralytics/ultralytics/tree/main/ultralytics/models/yolo/detect
+- Paper YOLOv10: https://arxiv.org/abs/2405.14458

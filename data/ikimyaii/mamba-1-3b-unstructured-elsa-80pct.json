@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Heller 1 400 - eBay",
-      "url": "https://www.ebay.fr/b/Heller-1-400/1189/bn_7005558827",
-      "snippet": "Heller 1 400 - Achetez une variété de produits à prix abordables sur eBay. Economisez avec notre option de livraison gratuite. …"
-    },
-    {
-      "title": "Téléphones mobiles - eBay",
-      "url": "https://www.ebay.fr/b/Telephones-mobiles/9355/bn_16576651",
-      "snippet": "Téléphones mobiles - Achetez une variété de produits à prix abordables sur eBay. Economisez avec notre option de livraison …"
-    },
-    {
-      "title": "eBay",
-      "url": "https://expeditions.ebay.fr/private/shipments",
-      "snippet": "Gérez vos expéditions facilement avec des tarifs préférentiels grâce à la Plateforme des expéditions eBay."
-    },
-    {
-      "title": "Fonctionnement de la plateforme eBay",
-      "url": "https://pages.ebay.fr/notre-plateforme/",
-      "snippet": "Découvrez le fonctionnement d’eBay : conditions de référencement, de déréférencement, classement par défaut, annonces …"
-    },
-    {
-      "title": "Plan du site | eBay",
-      "url": "https://pages.ebay.fr/sitemap.html",
-      "snippet": "Repérez-vous sur eBay.fr ! Toutes les Catégories Animalerie Apiculture Aquariophilie, bassins, mares Articles funéraires Articles …"
-    }
-  ]
+  "sources": []
 }

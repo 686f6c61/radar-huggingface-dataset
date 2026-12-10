@@ -5,7 +5,7 @@
   "author": "constructelligence",
   "url": "https://huggingface.co/constructelligence/construction-embed-base",
   "created_at": "2026-12-08T15:29:48.000Z",
-  "updated_at": "2026-12-08T15:43:42.000Z",
+  "updated_at": "2026-12-09T22:01:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": 109482240,
   "parameters_human": "109.5M",

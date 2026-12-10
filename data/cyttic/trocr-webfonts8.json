@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Rent-A-Fan \"Erfolg ist planbar\" mit dem richtigen Marketing",
-      "url": "https://www.rent-a-fan.de/",
-      "snippet": "Ob kurze, einmalige Fun-Einsätze, dauerhafte Fans, Akteure, Statisten – wir sind rund um die Uhr für Sie da und geben Ihnen, Ihren …"
-    },
-    {
-      "title": "cyttic/trocr-webfonts6 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-webfonts6",
-      "snippet": "Instructions to use cyttic/trocr-webfonts6 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Rent a Fan | Eventjoker – Fans mieten für Shows und Events",
-      "url": "https://eventjoker.eu/rent-a-fan/",
-      "snippet": "Rent a Fan mit Eventjoker: Begeisterte Fans für TV-Shows, Produktlaunches, Konzerte & Events. Authentische Stimmung, Applaus …"
-    },
-    {
-      "title": "cyttic/trocr-webfonts2-BY · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-webfonts2-BY",
-      "snippet": "trocr-webfonts2-BY This model is a fine-tuned version of cyttic/exp2-frozen-benyehuda-cont on an unknown dataset. It achieves the following results on the evaluation set:"
-    },
-    {
-      "title": "Fans mieten @ Stimmung und Erfolg gehen Hand in Hand und sind …",
-      "url": "https://www.rent-a-fan.de/publikum-und-fans-mieten/",
-      "snippet": "Gruppen von Fans, Autogrammjägern und Journalisten warten auf Sie. Es wird gejubelt, geklatscht, getrampelt, fotografiert, in …"
-    }
-  ]
+  "sources": []
 }

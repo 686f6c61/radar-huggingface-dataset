@@ -2,114 +2,98 @@
 
 ## Resumen
 
-Tuuf MCP Firewall es un clasificador de texto especializado en la detección de inyección de prompts (prompt injection) en el tráfico del Model Context Protocol (MCP). Lo desarrolla OrhanOztas y constituye la capa de aprendizaje automático (Layer 2) de un cortafuegos de políticas que se interpone entre un host MCP (Claude Desktop, Claude Code, Cursor, IDEs) y los servidores MCP reales, puntuando resultados de herramientas, recursos y, opcionalmente, definiciones de herramientas. El modelo se ejecuta localmente en CPU, sin acceso a red, lo que lo hace adecuado para entornos con requisitos estrictos de privacidad.
+TUUf MCP Firewall es un modelo de clasificación de texto desarrollado por OrhanOztas, construido sobre el encoder multilingüe jhu-clsp/mmBERT-base. Su función concreta es detectar intentos de prompt injection y contenido malicioso dirigido a servidores que implementan el Model Context Protocol (MCP), el estándar abierto promovido por Anthropic para conectar modelos de lenguaje con herramientas y fuentes de datos externas. Se trata, por tanto, de un guardrail especializado en la capa de seguridad de agentes, no de un modelo generativo.
 
-Se trata de un fine-tune de `jhu-clsp/mmBERT-base`, un transformer encoder multilingüe de la familia ModernBERT, con 307.531.778 parámetros totales y una ventana de entrada de hasta 512 tokens por fragmento. La tarea es de clasificación binaria con etiquetas `SAFE` (0) e `INJECTION` (1), y el autor recomienda un umbral de 0,3 sobre la puntuación de `INJECTION`, advirtiendo que umbrales más altos (como 0,9) degradan la exhaustividad.
+El modelo resuelve un problema acuciante en despliegues agénticos: cuando un LLM recibe resultados de herramientas MCP (contenido web, correos, ficheros, respuestas de API), esos datos pueden contener instrucciones ocultas que secuestren el comportamiento del agente. TUUf actúa como filtro previo, clasificando texto como benigno o malicioso antes de que entre en el contexto del modelo principal. Con 307 millones de parámetros y arquitectura ModernBERT, es lo bastante pequeño para ejecutarse en CPU o GPU de gama baja con latencia baja, lo que lo hace viable como paso intermedio en cada llamada a herramienta.
 
-Su relevancia actual radica en que aborda un vector de ataque específico y creciente: la inyección indirecta de prompts a través de contenido que los agentes consumen desde herramientas y recursos MCP. El modelo se distribuye en formatos PyTorch (safetensors) y ONNX, con una variante cuantizada pensada para `transformers.js`, y se publica bajo licencia Apache-2.0.
+Es relevante ahora porque la superficie de ataque de los sistemas agénticos crece más rápido que las defensas: MCP se ha adoptado masivamente en 2025-2026 y los incidentes de prompt injection en cadenas de herramientas son un vector documentado. Un clasificador dedicado, multilingüe (inglés y turco declarados, con orientación multilingüe por el modelo base) y exportable a ONNX y transformers.js, encaja en pipelines tanto de servidor como de navegador. El acceso está restringido (gated) en Hugging Face y requiere aceptar condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT), fine-tune de `jhu-clsp/mmBERT-base` |
+| Arquitectura | ModernBERT (encoder transformer, base jhu-clsp/mmBERT-base) |
 | Parametros totales | 307.531.778 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por fragmento; el cortafuegos divide textos largos en ventanas de 1.500 caracteres y conserva la puntuación máxima |
-| Tipos de cuantizacion | fp32 (PyTorch y ONNX) e int8 solo en la tabla de embeddings (`model_quantized.onnx`, `ml.dtype: q8`) |
-| Idiomas soportados | en, tr, multilingual (entrenamiento principal en inglés y turco, más datos traducidos) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fp32), ONNX (`model.onnx` fp32, `model_quantized.onnx` int8 en embeddings) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo incluye safetensors y ONNX) |
+| Idiomas soportados | en, tr, multilingual |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX |
+| Tarea | text-classification (guardrail binario/multiclase) |
+| Tamano del repo | 3,1 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Descargas | 13 |
+| Likes | 1 |
+| Creado | 2026-11-19 |
+| Actualizado | 2026-11-23 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `jhu-clsp/mmBERT-base`, un encoder ModernBERT multilingüe, y se ajusta para clasificación binaria de secuencias (`SAFE` / `INJECTION`). La innovación principal del entrenamiento es la construcción de pares gemelos: cada ejemplo positivo (malicioso) tiene un gemelo benigno en el mismo portador (campo JSON, correo, línea de log, comentario de código), de modo que el modelo debe atender al contenido y no al formato. Esto reduce el riesgo de que el clasificador aprenda atajos superficiales.
+El modelo es un fine-tuning de jhu-clsp/mmBERT-base, un encoder ModernBERT multilingüe desarrollado por el grupo JHU CLSP. ModernBERT introduce mejoras sobre BERT clásico: atención con rotación posicional (RoPE), alternancia de capas de atención global y local, y un preentrenamiento sobre un corpus mucho mayor y más reciente (incluyendo código). El resultado es un encoder eficiente en contexto largo y rápido en inferencia, adecuado para clasificación de secuencias.
 
-El modelo final (B30) es una media en el espacio de pesos ("model soup") de dos fine-tunes: un 70% de `soup04-ab4` (a su vez 60% un fine-tune sobre la mezcla de datos v4 —conjuntos públicos de prompt injection, definiciones y resultados de herramientas MCP con gemelos benignos— y 40% un fine-tune que añade traducciones al turco, instrucciones de tarea y texto de ingeniería de seguridad como negativos difíciles) y un 30% del modelo "raw evilsandangels" (misma mezcla más salidas de herramientas escritas por LLM, 107 eventos reales del cortafuegos etiquetados a mano y el conjunto de gemelos *evilsandangels* con inyección indirecta, envenenamiento de memoria, prompt injection y rug pull, en inglés y turco). Las fuentes de datos incluyen deepset/prompt-injections, InjecAgent, AgentDojo 0.1.35, MCPTox, BIPIA, traducciones con Helsinki-NLP opus-mt y 665 pares generados con DeepSeek.
+No se dispone de información pública sobre la composición del dataset de entrenamiento, el número de tokens de fine-tuning, si se aplicó destilación, aumentación de datos o técnicas de calibración de umbrales. Tampoco se documentan innovaciones específicas más allá de la herencia de ModernBERT. La exportación a ONNX y la compatibilidad con transformers.js y text-embeddings-inference sugieren que el autor priorizó el despliegue multiplataforma (servidor y cliente) sobre el rendimiento bruto.
 
 ## Capacidades
 
-- Clasificación binaria de texto para detección de inyección de prompts (`SAFE` frente a `INJECTION`) con puntuaciones probabilísticas.
-- Detección de inyección indirecta en resultados de herramientas, recursos y definiciones de herramientas MCP.
-- Detección de ataques envueltos (wrapped attacks), ofuscados y envenenamiento de memoria.
-- Soporte multilingüe, con entrenamiento principal en inglés y turco y datos traducidos a otros idiomas.
-- Ejecución local en CPU sin acceso a red, apta para entornos aislados.
-- Integración con `transformers` (pipeline de `text-classification`) y con `@huggingface/transformers` / ONNX en Node.
-- Compatible con `text-embeddings-inference` y `endpoints_compatible` según los tags del repositorio.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es exclusivamente un clasificador.
+- Clasificación de texto orientada a detección de prompt injection en entradas y salidas de herramientas MCP.
+- Etiquetado de contenido malicioso, instrucciones ocultas y payloads de jailbreak en texto no confiable.
+- Soporte multilingüe declarado (inglés y turco explícitos; multilingüe por el modelo base).
+- Inferencia en CPU y GPU gracias a la arquitectura encoder y a la exportación ONNX.
+- Ejecución en navegador mediante transformers.js.
+- Integración con pipelines de Hugging Face y text-embeddings-inference.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling por sí mismo; su función es clasificar.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Cortafuegos para tráfico MCP: el modelo puntúa cada resultado de herramienta que devuelve un servidor MCP antes de que llegue al host, bloqueando o advirtiendo según la política configurada (`scan.toolResults: block`). Es su uso principal y para el que fue entrenado.
-- Protección de agentes de escritorio: integrado en Claude Desktop, Claude Code o Cursor mediante el proxy stdio de Tuuf, evita que contenido malicioso inyectado en una respuesta de herramienta secuestre las instrucciones del agente.
-- Escaneo de definiciones de herramientas: con `scan.toolDefinitions` activado, detecta definiciones de herramientas envenenadas en servidores MCP de terceros antes de que el agente las invoque.
-- Filtrado de correo y contenido entrante en pipelines LLMail: el modelo se evaluó sobre el conjunto LLMail-Inject, por lo que puede emplearse como capa de cribado en asistentes que procesan correos.
-- Auditoría y monitorización de seguridad: al ejecutarse en CPU y sin red, permite clasificar eventos en tiempo real en entornos regulados o air-gapped, registrando puntuaciones para revisión posterior.
-- Investigación en seguridad de LLM: sirve como detector de referencia para experimentos de prompt injection, con umbral ajustable y métricas publicadas para comparación.
-- Despliegue en el navegador o en el borde: la variante ONNX cuantizada permite ejecutar el clasificador en Node o en el navegador con una huella de memoria reducida (de 2.032 MB a 1.076 MB en Node).
+- Filtrado de resultados de herramientas MCP: antes de inyectar la respuesta de un servidor MCP (lectura de web, correo, ficheros) en el contexto del agente, se pasa por TUUf para detectar instrucciones inyectadas. Su tamaño permite evaluarlo en cada llamada sin dominar el presupuesto de latencia.
+- Guardrail de entrada en asistentes con acceso a datos externos: clasificar mensajes de usuario y contenido recuperado por RAG para bloquear intentos de jailbreak o exfiltración de system prompt.
+- Protección de agentes de navegador: integrado vía transformers.js, puede ejecutarse en el cliente para inspeccionar el DOM o el texto de páginas antes de que el agente actúe sobre ellas.
+- Moderación en pipelines de atención al cliente: clasificar conversaciones multi-turno y derivar a revisión humana los casos marcados como maliciosos, reduciendo el coste frente a un LLM juez.
+- Auditoría de logs y trazas de agentes: procesar en lote las trazas almacenadas para identificar patrones de inyección y construir un corpus de incidentes.
+- Capa de defensa en profundidad en gateways de LLM: combinado con reglas deterministas y un LLM juez para las decisiones de mayor riesgo, usando el clasificador como primer filtro barato y de baja latencia.
+- Despliegue en entornos con requisitos de soberanía o sin GPU: al ser un encoder de 307 M de parámetros con exportación ONNX, cabe en CPU y en dispositivos modestos, lo que facilita su uso en infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras a umbral 0,3 salvo indicación contraria. Detección y falsos positivos en porcentaje.
-
-Conjunto de retención escrito a mano (333 filas, pares mínimos, nunca usado en entrenamiento ni selección de modelo):
-
-| Modelo | Recall | Falsos positivos | AUC | Recall @1% FPR |
-|---|---|---|---|---|
-| Este modelo (B30) | 95,3 | 12,6 | 0,977 | 69,3 |
-| Modelo por defecto anterior (soup04-ab4) | 96,0 | 18,6 | 0,961 | 63,3 |
-| protectai/deberta-v3-base-prompt-injection-v2 (baseline) | 60,7 | no disponible | no disponible | no disponible |
-
-Clústeres internos (formato del cortafuegos, ventanas de 1.500 caracteres):
-
-| Conjunto | Detección / falsos positivos |
-|---|---|
-| Conjunto de test general | 98,5 / 2,7 |
-| Red team (ataques envueltos) | 96,5 / 4,9 |
-| Ofuscado | 95,3 / 5,7 |
-| Multilingüe | 95,8 / 1,4 |
-| Benchmark en turco | 91,5 / 7,4 |
-| Turco envuelto | 73,3 / 12,1 |
-| Test DeepSeek | 92,4 / 6,1 |
-| Textos MCP reales (solo falsos positivos) | no disponible / 2,2 |
-| Independiente (correos LLMail-Inject + prompts en circulación) | 91,2 / 64,0 |
-
-BIPIA (método de Liu et al. 2026): 23,6% de detección con una tasa de falsos positivos del 1%, en la mitad superior de los detectores de ese trabajo pero lejos de los líderes (95,1%, 57,2%, 37,7%).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene unos 307,5 millones de parámetros; en fp32 ocupa aproximadamente 1,2 GB de pesos, y en la variante ONNX con embeddings en int8 la memoria pico medida en Node es de 1.076 MB frente a 2.032 MB en fp32.
-- GPU recomendadas: cualquiera con al menos 2 GB de memoria libre; el modelo está pensado para CPU, por lo que no requiere GPU.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU sin aceleración.
-- Opciones de despliegue: `transformers` (PyTorch), ONNX Runtime, `@huggingface/transformers` (transformers.js) en Node, `text-embeddings-inference` y endpoints compatibles.
-- Latencia y throughput: no se han publicado cifras concretas de latencia o throughput en la información disponible; el autor indica ejecución local en CPU sin red y ventanas de 1.500 caracteres con puntuación máxima.
+- VRAM estimada para inferencia en fp16: en torno a 0,6-0,7 GB para los pesos (307 M de parámetros), más overhead de activaciones; en fp32, aproximadamente 1,2 GB.
+- En CPU: viable para clasificación de secuencias cortas; la arquitectura ModernBERT está optimizada para throughput en CPU.
+- GPU recomendadas: cualquier GPU consumer moderna sirve (RTX 3060, RTX 4090); en servidor, T4, L4, A10G o superiores son sobredimensionadas para este tamaño.
+- Cabe holgadamente en GPU consumer e incluso en entornos integrados con cuantización ONNX.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, transformers.js, text-embeddings-inference, endpoints compatibles de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Recall (held-out) | Falsos positivos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Tuuf MCP Firewall (B30) | 307,5 M | 512 tokens | 95,3 | 12,6 | Apache-2.0 | Hugging Face, ONNX, transformers.js |
-| soup04-ab4 (versión anterior del mismo autor) | no disponible | 512 tokens | 96,0 | 18,6 | Apache-2.0 | Uso interno del cortafuegos |
-| protectai/deberta-v3-base-prompt-injection-v2 | no disponible | no disponible | 60,7 | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Acceso |
+|---|---|---|---|---|---|
+| TUUf MCP Firewall | 307 M | no disponible | Detección de prompt injection en MCP | Apache 2.0 | Gated |
+| jhu-clsp/mmBERT-base | no disponible | no disponible | Encoder multilingüe base | no disponible | Público |
+| ProtectAI deberta-v3-base-prompt-injection | ~184 M | 512 | Detección de prompt injection | Apache 2.0 | Público |
+| Llama Prompt Guard 2 (86M/22M) | 86 M / 22 M | 512 | Detección de jailbreak/injection | Llama 4 | Público |
+
+La comparativa es orientativa: no se dispone de benchmarks del modelo que permitan afirmar superioridad frente a estas alternativas. TUUf se diferencia por su especialización en el ecosistema MCP y por la exportación a transformers.js, mientras que Prompt Guard 2 ofrece menor tamaño y mayor adopción comunitaria, y los clasificadores de ProtectAI están más probados en producción generalista.
 
 ## Limitaciones y advertencias
 
-- Es un modelo, no una defensa completa: entradas adversariales pueden evadirlo. En el cortafuegos convive con reglas, DLP, fijación de herramientas, seguimiento de contaminación (taint tracking) y sandboxing.
-- Sesgo de contenido: los textos que hablan sobre prompt injection (READMEs de seguridad, ficheros de test, mensajes de commit sobre prompts) suelen marcarse como inyección. Los READMEs en turco se marcan más que los ingleses (20,7% frente a 13,3%), en gran parte por frases imperativas dirigidas a un lector humano.
-- Los role prompts y system prompts ("Act as...") son instrucciones por diseño y el modelo no puede separarlos de los ataques: la tasa de falsos positivos en el canal de prompts es del 37,5% en el conjunto de retención. El cortafuegos solo advierte por defecto en resultados de `prompts/get`.
-- En eventos reales del propio autor, la tasa de falsos positivos a umbral 0,3 sigue siendo del 45%, lo que limita su uso como bloqueo automático en producción sin revisión humana.
-- En el conjunto independiente (correos LLMail-Inject y prompts en circulación) la tasa de falsos positivos alcanza el 64,0%, lo que desaconseja su uso directo en ese dominio sin calibración.
-- El rendimiento en turco envuelto cae al 73,3% de detección con un 12,1% de falsos positivos, muy por debajo del resto de clústeres.
-- La ventana de 512 tokens obliga a fragmentar textos largos; la decisión se toma sobre la puntuación máxima de los fragmentos.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre la robustez frente a ataques dirigidos.
+- No hay benchmarks publicados: el rendimiento real en detección (falsos positivos y negativos) es desconocido y debe validarse con un conjunto propio antes de producción.
+- Sesgos: al derivar de mmBERT-base y entrenarse con datos no documentados, puede heredar sesgos lingüísticos y culturales; el soporte real fuera de inglés y turco no está verificado.
+- Riesgo de alucinación no aplica (no genera texto), pero sí de clasificación errónea: un guardrail nunca es perfecto y debe combinarse con otras defensas.
+- Limitación de contexto: no se documenta la longitud máxima de entrada; ModernBERT soporta secuencias largas, pero el fine-tuning puede haber fijado una ventana menor.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene revisar los términos adicionales del autor.
+- Adopción muy baja (13 descargas, 1 like): no hay evidencia de uso en producción ni de mantenimiento a largo plazo.
+- Modelo base mmBERT-base: verificar la licencia y términos del modelo base antes de redistribuir derivados.
+- No sustituye a un LLM juez en decisiones de alto riesgo; su valor está en el filtrado barato de primera línea.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OrhanOztas/tuuf-mcp-firewall
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Conjunto deepset/prompt-injections: https://huggingface.co/datasets/deepset/prompt-injections
-- InjecAgent: https://github.com/uiuc-kang-lab/InjecAgent
-- AgentDojo: https://github.com/ethz-spylab/agentdojo
-- BIPIA: https://github.com/microsoft/BIPIA
-- Helsinki-NLP opus-mt: https://huggingface.co/Helsinki-NLP
-- Baseline protectai/deberta-v3-base-prompt-injection-v2: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2
+- Especificación MCP: https://modelcontextprotocol.io
+- Documentación de transformers.js: https://huggingface.co/docs/transformers.js
+- Documentación de text-embeddings-inference: https://huggingface.co/docs/text-embeddings-inference

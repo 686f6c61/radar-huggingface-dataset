@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Qwen3-4B-Thinking-2507-GGUF es una familia de cuantizaciones GGUF del modelo Qwen/Qwen3-4B-Thinking-2507, publicada por Xylolabs para su uso con llama.cpp. El modelo base es un transformer denso de 4.022.468.096 parametros (aproximadamente 4B) desarrollado por Alibaba Qwen, especializado en razonamiento con modo thinking (etiquetas think) y orientado a generacion de texto conversacional. Esta version GGUF resuelve el problema de despliegue en hardware modesto: ofrece desde Q2_K (1,67 GB) hasta Q8_0 (4,28 GB), permitiendo ejecutar el modelo en GPU de consumo.
+Xylolabs/Qwen3-4B-Thinking-2507-GGUF es un conjunto de cuantizaciones GGUF del modelo base Qwen/Qwen3-4B-Thinking-2507, publicado por Xylolabs para su uso con llama.cpp. El modelo original, desarrollado por el equipo Qwen de Alibaba, es un transformer denso de 4.022.468.096 parametros (aproximadamente 4B) entrenado especificamente para razonamiento con modo thinking, es decir, generacion de cadenas de razonamiento internas antes de producir la respuesta final. Esta version cuantizada resuelve el problema de desplegar un modelo de razonamiento en hardware con memoria limitada, ofreciendo desde variantes de 1,055 GB (IQ1_S) hasta 4,28 GB (Q8_0).
 
-La relevancia de esta publicacion reside en la calibracion con imatrix y en la evaluacion de precision frente a la referencia BF16, con metricas de divergencia KL y acuerdo top-1 sobre WikiText-2 y prosa reservada. Esto permite elegir el nivel de cuantizacion con criterio cuantitativo en lugar de por intuicion. El repo ocupa 21,4 GB en total por incluir toda la escalera de cuantizaciones.
+La relevancia de esta publicacion radica en que todas las cuantizaciones han sido calibradas con imatrix (importance matrix) y evaluadas contra la referencia BF16 mediante divergencia KL y acuerdo top-1 sobre WikiText-2 y prosa reservada, lo que permite elegir el nivel de compresion con datos objetivos de degradacion. La licencia Apache 2.0 del modelo base se mantiene, lo que facilita su uso comercial.
 
-La licencia es Apache 2.0, lo que facilita el uso comercial. La informacion disponible no incluye detalles sobre la longitud de contexto nativa del modelo base, la composicion del dataset de entrenamiento ni resultados de benchmarks estandar (MMLU, HumanEval, GSM8K); solo se aportan metricas de fidelidad de cuantizacion.
+El repositorio ocupa 37,0 GB e incluye la escalera completa de cuantizaciones estandar (Q2_K a Q8_0) mas una serie de cuantizaciones IQ propias de Xylolabs (IQ1_S a IQ4_NL), algunas marcadas como pendientes de validacion. El modelo esta etiquetado como compatible con endpoints y orientado a generacion de texto conversacional.
 
 ## Especificaciones tecnicas
 
@@ -14,45 +14,46 @@ La licencia es Apache 2.0, lo que facilita el uso comercial. La informacion disp
 |---|---|
 | Arquitectura | Transformer denso (modelo base Qwen3-4B-Thinking-2507) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (las tablas de hardware citan 32K en las pruebas) |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ4_NL, IQ2_XXS, IQ3_M, IQ3_S, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ1_S, IQ1_M |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de aproximadamente 4B parametros de la familia Qwen3, en su variante Thinking-2507, que incorpora un modo de razonamiento explicito mediante etiquetas think antes de emitir la respuesta final. La model card de esta cuantizacion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion corresponde a la model card del modelo base, no incluida aqui.
+El modelo base es un transformer denso de aproximadamente 4B parametros perteneciente a la familia Qwen3 en su variante Thinking, version 2507. La model card del repositorio cuantizado no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO; esa informacion corresponderia a la model card del modelo original Qwen/Qwen3-4B-Thinking-2507, que no se incluye en la informacion proporcionada. La variante Thinking implica que el modelo genera etiquetas think internas con su cadena de razonamiento antes de emitir la respuesta final.
 
-La innovacion tecnica de esta publicacion es el proceso de cuantizacion: se generan ocho niveles GGUF calibrados con imatrix (matriz de importancia) y se evalua cada uno frente a una referencia BF16 en GGUF, midiendo divergencia KL media y acuerdo top-1 sobre WikiText-2 y un conjunto de prosa reservada. Los resultados muestran una degradacion controlada: Q4_K_M alcanza un 92,47% de acuerdo top-1 en WikiText-2, Q5_K_M sube al 95,20% y Q8_0 llega al 98,28%. El salto mas pronunciado se da entre Q2_K (76,69%) y Q3_K_M (86,38%), lo que desaconseja Q2_K para tareas sensibles a la precision.
+La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion: Xylolabs aplica calibracion con imatrix (importance matrix) para preservar los pesos mas relevantes durante la compresion, y valida cada nivel midiendo divergencia KL y acuerdo top-1 contra una referencia BF16 en GGUF sobre WikiText-2 y prosa reservada. Las cuantizaciones IQ de Xylolabs por debajo de 4,5 bits por peso estan marcadas como pendientes de validacion y orientadas a entornos con memoria muy limitada.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Razonamiento con modo thinking (etiquetas think) antes de la respuesta final.
-- Razonamiento matematico y resolucion de problemas de varios pasos (heredado del modelo base Thinking).
-- Generacion de codigo (capacidad del modelo base; no verificada con benchmarks en esta ficha).
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para esta cuantizacion.
-- Capacidades de agente y razonamiento multi-paso: previsible por el modo thinking, sin confirmacion explicita en la model card.
-- Capacidades multilingues: no disponibles.
-- Capacidades de vision o audio: no disponibles (el pipeline declarado es text-generation).
+- Razonamiento explicito en modo thinking: el modelo produce cadenas de razonamiento internas (etiquetas think) antes de la respuesta final.
+- Razonamiento matematico y logico derivado del entrenamiento del modelo base Qwen3.
+- Generacion de codigo, heredada de las capacidades del modelo base Qwen3.
+- Compatibilidad con llama.cpp y con endpoints compatibles (segun las etiquetas del repositorio).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles (el pipeline declarado es text-generation).
 
 ## Casos de uso
 
-- Asistente de razonamiento en local: desplegar Q4_K_M o Q5_K_M con llama.cpp en una estacion de trabajo para resolver problemas logicos y matematicos con traza de razonamiento visible, aprovechando el modo thinking.
-- Prototipado en GPU de consumo: usar Q4_K_M (2,50 GB) en una RTX 3060 o superior para iterar sobre prompts y flujos conversacionales sin coste de API.
-- Generacion de codigo en entornos con restricciones de red: ejecutar Q5_K_M o Q6_K en local para autocompletado y explicacion de fragmentos, manteniendo el codigo dentro de la infraestructura propia.
-- Educacion y tutoria: emplear el modo thinking para mostrar el razonamiento paso a paso en explicaciones de matematicas o fisica, con Q5_K_M como equilibrio entre calidad y tamano.
-- Evaluacion de cuantizaciones: usar la tabla de divergencia KL y acuerdo top-1 del repo para seleccionar el nivel adecuado segun la tolerancia a errores del caso de uso (Q8_0 para maxima fidelidad, Q4_K_M para uso general).
-- Despliegue en Apple Silicon: ejecutar Q8_0 (4,28 GB) en un Mac Studio con memoria unificada para inferencia local con contexto de 32K segun la tabla de hardware del autor.
-- Servicio de chat interno de baja latencia: servir Q4_K_S o IQ4_XS con llama.cpp server en una unica GPU para atencion interna con contexto moderado.
+- Despliegue en estaciones de trabajo con GPU de consumo: con la cuantizacion Q4_K_M (2,50 GB) el modelo cabe holgadamente en una RTX 4090 o 3090 de 24 GB y deja espacio para 32K de contexto, lo que permite ejecutar razonamiento local sin depender de la nube.
+- Razonamiento asistido en portatiles y equipos con poca VRAM: las variantes IQ2_XXS (1,247 GB) o IQ1_S (1,055 GB) permiten cargar el modelo en GPUs integradas o sistemas con menos de 4 GB de memoria, a costa de una mayor degradacion (la model card advierte que estan por debajo de 4,5 bits por peso).
+- Prototipado rapido de aplicaciones de razonamiento: mediante el comando `llama-cli -hf Xylolabs/Qwen3-4B-Thinking-2507-GGUF:Q4_K_M` se puede lanzar una sesion interactiva en segundos, util para validar prompts de cadena de pensamiento antes de invertir en infraestructura mayor.
+- Evaluacion comparativa de cuantizaciones: los datos de divergencia KL y acuerdo top-1 publicados permiten a un equipo de investigacion seleccionar el nivel de compresion que mantiene una calidad aceptable para su tarea concreta, por ejemplo Q5_K_M (95,20% top-1 en WikiText-2) como punto de equilibrio.
+- Educacion e investigacion sobre cuantizacion: el repositorio sirve como caso de estudio de calibracion imatrix y evaluacion KL, con graficas de precision incluidas.
+- Servicio de generacion de texto en CPU: al ser GGUF compatible con llama.cpp, puede desplegarse en servidores sin GPU usando la variante Q4_K_S (2,38 GB) para tareas de baja concurrencia.
+- Asistente de razonamiento embebido en aplicaciones de escritorio: la licencia Apache 2.0 y el tamano reducido de las cuantizaciones IQ permiten integrar el modelo en herramientas distribuidas sin restricciones de licencia comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente aporta metricas de fidelidad de cuantizacion frente a la referencia BF16:
+La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Lo que si publica es la evaluacion de fidelidad de cada cuantizacion frente a la referencia BF16:
 
-| Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL reservado | Top-1 reservado |
+| Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL prosa reservada | Top-1 prosa reservada |
 |---|---:|---:|---:|---:|---:|
 | Q2_K | 1,67 GB | 0,309184 | 76,69% | 0,376487 | 74,98% |
 | Q3_K_M | 2,08 GB | 0,098871 | 86,38% | 0,111466 | 86,72% |
@@ -63,38 +64,41 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) e
 | Q6_K | 3,31 GB | 0,004391 | 96,83% | 0,005375 | 96,82% |
 | Q8_0 | 4,28 GB | 0,001171 | 98,28% | 0,001327 | 98,22% |
 
+No se han publicado resultados de benchmarks de tareas en la informacion disponible. Las cuantizaciones IQ de Xylolabs (IQ4_NL, IQ3_M, IQ3_S, IQ3_XXS, IQ2_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ1_S, IQ1_M) figuran como pendientes de evaluacion.
+
 ## Requisitos de hardware
 
-- VRAM estimada: desde 1,67 GB (Q2_K) hasta 4,28 GB (Q8_0) solo para los pesos; anadir memoria para el contexto KV segun la ventana configurada.
-- GPU recomendadas por el autor: RTX 4090 / 3090 (24 GB) con Q8_0 y contexto de 32K; RTX 5090 (32 GB); RTX 6000 Ada (48 GB); H100 (80 GB); RTX PRO 6000 (96 GB); Mac Studio M5 Max (128 GB).
-- Cabe en GPU de consumo: si, todas las cuantizaciones caben en GPUs de 8 GB o mas; Q4_K_M (2,50 GB) es adecuado para tarjetas de 6-8 GB con contexto moderado.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y por compatibilidad de formato GGUF, frontends como Ollama o LM Studio que acepten GGUF de llama.cpp. vLLM y TGI no consumen GGUF de forma nativa.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: desde aproximadamente 1,1 GB (IQ1_S) hasta 4,3 GB (Q8_0) solo para los pesos; hay que sumar la memoria del contexto KV, que para 32K de contexto requiere espacio adicional.
+- GPU recomendadas segun la model card: RTX 4090 / 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), RTX PRO 6000 (96 GB) y Mac Studio M5 Max (128 GB), todas con Q8_0 y contexto de 32K.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 2-3 GB de VRAM para las cuantizaciones Q4 en adelante; incluso las IQ1/IQ2 caben en equipos muy limitados.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y por la etiqueta endpoints_compatible, servidores compatibles con la API de endpoints; Ollama y vLLM no se mencionan en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs Qwen3-4B-Thinking-2507-GGUF | 4,02B | no disponible (32K en pruebas) | Apache 2.0 | GGUF | Cuantizacion con imatrix y evaluacion KL publicada |
-| Qwen/Qwen3-4B-Thinking-2507 | 4,02B | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar |
-| Otras cuantizaciones GGUF del mismo base | 4,02B | no disponible | Apache 2.0 | GGUF | Sin datos de calibracion ni metricas KL en la informacion disponible |
+| Xylolabs/Qwen3-4B-Thinking-2507-GGUF | 4,02B | 32K | GGUF | Apache 2.0 | Cuantizaciones imatrix con evaluacion KL publicada |
+| Qwen/Qwen3-4B-Thinking-2507 (modelo base) | 4,02B | no disponible | safetensors | Apache 2.0 | Referencia BF16 sin cuantizar |
+| Otras cuantizaciones GGUF del mismo modelo base | 4,02B | 32K | GGUF | Apache 2.0 | Sin datos de evaluacion KL en la informacion disponible |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de tareas para comparar el rendimiento frente a alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base; deben evaluarse antes de un despliegue en produccion.
-- Riesgo de alucinacion inherente a modelos de 4B; el modo thinking no elimina este riesgo y puede aumentar la latencia.
-- Q2_K presenta una degradacion notable (76,69% de acuerdo top-1); no se recomienda para tareas que requieran precision.
-- No se especifican los idiomas soportados; el rendimiento fuera de ingles y chino es incierto.
-- La longitud de contexto nativa no se detalla; las tablas de hardware citan 32K, pero no se confirma como limite del modelo.
-- El soporte de tool calling y function calling no esta confirmado en esta cuantizacion.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia y los terminos del modelo base Qwen3-4B-Thinking-2507.
-- El repo incluye todas las cuantizaciones (21,4 GB); descargar solo el archivo necesario para evitar consumo innecesario de disco.
+- Las cuantizaciones por debajo de 4,5 bits por peso (IQ3_XXS, IQ2_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ1_S, IQ1_M) degradan la calidad de forma notable: Q2_K baja al 76,69% de acuerdo top-1 en WikiText-2 frente al 98,28% de Q8_0.
+- Las cuantizaciones IQ propias de Xylolabs estan marcadas como "pending", es decir, sin evaluacion KL publicada; su calidad no esta validada en la model card.
+- El modo thinking genera cadenas de razonamiento largas, lo que incrementa el consumo de tokens y la latencia frente a un modelo sin razonamiento explicito.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de 4B; no se documentan mitigaciones especificas en la informacion proporcionada.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento en castellano ni en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-4B-Thinking-2507 en su propia model card.
+- El contexto de 32K se cita en la tabla de hardware; no se confirma si es el maximo nativo del modelo base.
+- Para produccion, la eleccion de cuantizacion debe basarse en la tolerancia a la degradacion de la tarea concreta, no solo en el tamano del fichero.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- llama.cpp: no se incluye enlace en la model card; el comando de ejecucion usa `llama-cli -hf`.

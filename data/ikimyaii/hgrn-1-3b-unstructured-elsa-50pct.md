@@ -2,103 +2,116 @@
 
 ## Resumen
 
-HGRN-1.3B-unstructured-ELSA-50pct es un checkpoint de investigación publicado por el usuario ikimyaii: el modelo base fla-hub/hgrn-1.3B-100B (arquitectura HGRN, de la familia de attention lineal implementada en el paquete `fla`, 1.364.396.032 parámetros) podado al 50 % de esparsidad no estructurada con el código oficial de ELSA (arXiv:2510.01650). No es un modelo afinado para instrucciones ni un modelo listo para producto: es la línea base contra la que el autor compara sus modelos EHWS del mismo account.
+HGRN-1.3B-unstructured-ELSA-50pct es una variante podada del modelo base fla-hub/hgrn-1.3B-100B, desarrollada por el usuario ikimyaii. Aplica una poda no estructurada del 50% mediante el metodo ELSA (paper arXiv:2510.01650), un procedimiento basado en ADMM que busca umbrales de magnitud por capa y conserva los pesos con los valores mas altos. El resultado es un modelo de 1.364.396.032 parametros con una esparsidad medida del 50,00%, pensado como baseline para la investigacion en compresion de modelos y en metodos de poda semi-estructurada (EHWS).
 
-El interés es metodológico. El pruning se aplica con un único umbral de magnitud por capa, de modo que cada fila de cada matriz conserva un número distinto de pesos no nulos; se podan las capas lineales internas de los bloques (168 capas) y se dejan densos los embeddings y el `lm_head`. El resultado es un modelo que ocupa el mismo espacio de almacenamiento que el denso (5,5 GB en safetensors) pero con la mitad de pesos no nulos en el cómputo interno, lo que lo convierte en una pieza útil para estudiar métodos de poda, decodificación y aceleración con kernels dispersos.
+El modelo conserva la arquitectura HGRN (Hierarchically Gated Recurrent Network) del modelo original, una red recurrente con puertas jerarquicas que combina elementos de RNN y de atencion lineal. Al tratarse de una poda no estructurada, los ceros se almacenan fisicamente en los pesos y las filas no quedan balanceadas: la fila mas densa tiene de media 1,59 veces mas valores no nulos que la media, con un maximo de 1,98 veces en la peor capa. Embeddings y lm_head no se podan.
 
-La relevancia ahora es doble: por un lado, sirve para reproducir la receta de ELSA (4096 pasos ADMM sobre 32.768 secuencias de C4 de 2.048 tokens, 5,26 horas en una A100 de 40 GB) con un coste muy bajo; por otro, documenta explícitamente el coste en calidad: perplejidad de 19,58 en WikiText-2 y 19,59 en C4 con la evaluación propia de ELSA en fp16. Es, por tanto, un artefacto para experimentación sobre esparsidad, no un sustituto del modelo denso en producción.
+Su relevancia es fundamentalmente experimental: sirve como punto de comparacion para evaluar tecnicas de poda (ELSA frente a EHWS) sobre un mismo modelo base, y demuestra el coste en calidad de perplexity y en tareas zero-shot al aplicar una esparsidad del 50% no estructurada. No esta pensado como modelo de produccion, sino como artefacto de investigacion reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HGRN (red recurrente con puertas jerarquicas, familia de attention lineal de `flash-linear-attention`), podada a esparsidad no estructurada |
+| Arquitectura | HGRN (Hierarchically Gated Recurrent Network) |
 | Parametros totales | 1.364.396.032 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (la calibracion del pruning usa secuencias de 2.048 tokens) |
-| Tipos de cuantizacion | no se publican pesos cuantizados; el repositorio contiene safetensors (5,5 GB, consistente con fp32); el pruning se ejecuto en bf16 y la evaluacion en fp16 |
-| Idiomas soportados | no disponible; calibracion y evaluacion sobre C4 y WikiText-2, corpus predominantemente en ingles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en bf16/fp16; ceros almacenados en los pesos) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Esparsidad | 0,5000 medida sobre estos pesos; no estructurada, un umbral por capa |
-| Capas podadas | 168 capas lineales internas; embeddings y `lm_head` permanecen densos |
-| Modelo base | fla-hub/hgrn-1.3B-100B |
-| Requisito de carga | paquete `fla` instalado y `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es HGRN, un modelo recurrente con puertas jerarquicas que sustituye la attention cuadratica por una recurrencia de coste lineal en la longitud de secuencia; el nombre del checkpoint base (hgrn-1.3B-100B) sugiere un entrenamiento sobre del orden de 100.000 millones de tokens, aunque ese dato no se detalla en la informacion disponible. Sobre ese modelo denso, este checkpoint aplica exclusivamente poda: no hay afinado posterior ni alineacion (no se documenta RLHF, DPO ni SFT), por lo que el modelo conserva el comportamiento de un modelo de lenguaje base.
+El modelo base es fla-hub/hgrn-1.3B-100B, un HGRN de aproximadamente 1.300 millones de parametros entrenado sobre 100.000 millones de tokens. HGRN es una arquitectura recurrente con puertas jerarquicas que sustituye la atencion cuadratica por una recurrencia lineal, lo que reduce el coste computacional en secuencias largas. Sobre este modelo se aplico el codigo oficial de ELSA con la proyeccion por defecto (`--admm_comparison_group=layer`) y los ajustes recomendados para HGRN-1.3B al 80%.
 
-El pruning sigue la receta oficial de ELSA sin modificaciones respecto a su ejecucion de referencia a 80 % sobre el mismo HGRN-1.3B: 4096 pasos ADMM, un paso z cada 32 pasos, batch de 1 con 8 pasos de acumulacion, learning rate 2e-4, lambda 0,01, precision bf16, 32.768 secuencias de C4 de 2.048 tokens (aproximadamente 67 millones de tokens de calibracion) y semilla 0. La ejecucion completa consumio 5,26 horas en una unica A100 de 40 GB. La esparsidad se impone con un umbral de magnitud por capa, de forma que las filas quedan desbalanceadas: en las 168 capas podadas, la fila mas densa tiene de media 1,59 veces los no nulos de la fila media, y la peor capa llega a 1,98 veces. Los pesos finales verifican una esparsidad de 0,5000.
+El entrenamiento de poda consistio en 4.096 pasos ADMM con un paso z cada 32 pasos, learning rate 2e-4, lambda 1e-2, Adam con beta2 0.95, batch de 8 con acumulacion de 1x8, precision bf16 y 32.768 secuencias de C4 de 2.048 tokens cada una, semilla 0. La ejecucion completo en 5,3 horas sobre una unica A100 de 40 GB. La esparsidad resultante es no estructurada: cada capa usa un unico umbral de magnitud, de modo que las filas acaban con distinto numero de valores no nulos. Los embeddings y la lm_head se mantienen densos y los ceros se almacenan en los pesos, por lo que el ahorro de memoria no es directo sin un formato de almacenamiento disperso.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva como modelo de lenguaje base; no hay ajuste instructivo, por lo que no sigue instrucciones de forma fiable sin ejemplos en el prompt.
-- Modelado de lenguaje puro: la unica metrica publicada es perplejidad, no hay evaluaciones de razonamiento, codigo o matematicas.
-- Procesamiento de secuencias largas con coste lineal gracias a la recurrencia de HGRN, si bien no se documenta la longitud de contexto efectiva soportada.
-- Ejecucion con esparsidad no estructurada al 50 % en las capas internas, utilizable como objeto de estudio de kernels dispersos y de tecnicas de compresion.
-- No se documenta soporte de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue: no disponible; toda la evidencia empirica es en ingles.
+- Generacion de texto autoregresiva en el estilo del modelo base HGRN-1.3B-100B.
+- Razonamiento basico y respuesta a preguntas de conocimiento general (evaluado en ARC, BoolQ, HellaSwag, OpenBookQA, RTE y WinoGrande).
+- Modelado de lenguaje y calculo de perplexity sobre WikiText-2 y C4.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; la evaluacion se limita a tareas en ingles.
+- Capacidad especial: no dispone de modo thinking, vision ni audio. Su unica particularidad es la esparsidad no estructurada del 50%.
 
 ## Casos de uso
 
-- Linea base en experimentos de poda: sirve para comparar tecnicas de esparsidad estructurada, semiestructurada o metodos como EHWS frente a una poda de magnitud con ADMM ya validada, usando la perplejidad en WikiText-2 y C4 como metrica comun.
-- Reproduccion de resultados de ELSA: permite verificar la receta (4096 pasos ADMM, lambda 0,01, 32.768 secuencias de C4) con un coste de 5,26 horas de A100 40 GB, util para grupos con pocos recursos que quieran validar el pipeline antes de escalar.
-- Estudio del desbalanceo de filas: al estar documentado que la fila mas densa tiene 1,59 veces la media y la peor capa 1,98 veces, el checkpoint es un caso de prueba realista para medir el impacto del desbalanceo en kernels dispersos y en el rendimiento efectivo.
-- Investigacion sobre aceleracion hardware de esparsidad: permite medir la brecha entre la esparsidad nominal (0,50) y la aceleracion obtenida con librerias que solo aprovechan esparsidad estructurada 2:4 o con kernels genericos.
-- Experimentos de compresion y despliegue en hardware modesto: con 1,36 mil millones de parametros y pesos almacenados de forma dispersa, es un banco de pruebas para convertir a formatos cuantizados (int8, 4 bits) y evaluar la perdida de calidad adicional.
-- Analisis de degradacion por poda: comparando su perplejidad (19,58 en WikiText-2) con la del modelo denso original se puede cuantificar el coste de eliminar el 50 % de los pesos, un dato necesario antes de decidir si la poda es viable en un producto.
-- Docencia y divulgacion tecnica: el reducido coste de calibracion y la simplicidad del metodo lo hacen adecuado para practicas sobre ADMM, umbrales de magnitud y evaluacion de modelos de lenguaje.
+- Baseline de investigacion en poda: sirve para comparar tecnicas de compresion (ELSA, EHWS u otras) sobre el mismo modelo base HGRN-1.3B-100B, midiendo perplexity y precision zero-shot con protocolos reproducibles.
+- Estudio de esparsidad no estructurada frente a semi-estructurada: permite analizar el impacto del desbalanceo de filas (hasta 1,98x en la peor capa) en el rendimiento del modelo.
+- Evaluacion de pipelines de inferencia con pesos dispersos: util para probar kernels o librerias que explotan ceros almacenados en los pesos y medir ganancias reales de velocidad y memoria.
+- Reproduccion de experimentos de compresion: el autor documenta hiperparametros, semilla y coste computacional (5,3 horas en A100 40GB), lo que facilita replicar el resultado y validar metodologias.
+- Analisis de degradacion de calidad: el modelo permite cuantificar la caida de precision zero-shot (de 0,4376 a 0,4148 de media) al aplicar el 50% de esparsidad, informacion util para decidir umbrales de compresion en produccion.
+- Docencia y formacion en eficiencia de modelos: como ejemplo practico de poda con ADMM y de evaluacion con lm-evaluation-harness sobre un modelo recurrente de 1.300 millones de parametros.
 
 ## Benchmarks y rendimiento
 
-Unica ejecucion publicada, evaluada con el codigo propio de ELSA sobre sus conjuntos de test de WikiText-2 y C4 en fp16:
+Perplexity (fp16, codigo de evaluacion de ELSA, una ejecucion con semilla 0):
 
-| Metrica | Resultado |
-|---|---|
-| Perplejidad WikiText-2 | 19,58 |
-| Perplejidad C4 | 19,59 |
-| Esparsidad medida | 0,5000 |
+| Modelo | WikiText-2 | C4 |
+|---|---|---|
+| Denso (base) | 11,81 | 16,09 |
+| EHWS row-wise 50% | 17,48 | 16,92 |
+| ELSA row-wise 50% | 19,97 | 19,72 |
+| Este modelo (ELSA unstructured 50%) | 19,58 | 19,59 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de la perplejidad del modelo base denso en la informacion disponible, por lo que no es posible cuantificar aqui la degradacion respecto a fla-hub/hgrn-1.3B-100B ni establecer comparaciones numericas con alternativas.
+Reevaluacion con el pipeline de EHWS sobre los mismos pesos:
+
+| Metrica | WikiText-2 | C4 |
+|---|---|---|
+| Este modelo | 19,60 | 19,63 |
+
+Precision zero-shot (lm-evaluation-harness, 0-shot):
+
+| Tarea | Denso | Este modelo |
+|---|---|---|
+| arc_challenge | 0,2432 | 0,2201 |
+| arc_easy | 0,5644 | 0,4924 |
+| boolq | 0,5758 | 0,5801 |
+| hellaswag | 0,3828 | 0,3660 |
+| openbookqa | 0,2300 | 0,2040 |
+| rte | 0,5379 | 0,5343 |
+| winogrande | 0,5288 | 0,5067 |
+| media | 0,4376 | 0,4148 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,5 GB si se cargan los pesos tal como estan en el repositorio (compatible con fp32); en torno a 2,7-3 GB en bf16/fp16; cerca de 1,5 GB en int8 y 0,8-1 GB en cuantizacion de 4 bits, mas el estado recurrente y el overhead del runtime.
-- La poda no reduce el espacio de almacenamiento en safetensors densos: para obtener ventaja de memoria hay que usar formatos dispersos o cuantizar.
-- GPU recomendadas: A100 40 GB o H100 para entrenamiento y recalibracion; para inferencia bastan GPU de gama media-alta (RTX 4090 24 GB, RTX 3090, L40S, A10G) e incluso GPU de 8 GB en cuantizacion de 4 bits.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier tarjeta con 8 GB o mas en cuantizacion de 4 bits, y con 8-12 GB en fp16 considerando overhead.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)` y el paquete `fla` instalado (requisito explicito del autor). El soporte en vLLM, llama.cpp, Ollama o TGI no esta documentado en la informacion disponible y, al tratarse de una arquitectura HGRN con pesos dispersos, no puede asumirse.
-- Latencia y throughput: no disponibles. La esparsidad no estructurada no se traduce automaticamente en aceleracion con kernels densos, por lo que el rendimiento esperado es similar al del modelo denso salvo que se use un runtime con soporte real de dispersidad.
+- VRAM estimada para inferencia: el repo ocupa 5,5 GB en safetensors, coherente con pesos en bf16/fp16 de 1.364 millones de parametros. Al no aprovecharse la esparsidad sin kernels especificos, la memoria requerida es similar a la del modelo denso.
+- GPU recomendadas: A100 40GB (usada para el entrenamiento de poda), H100, o cualquier GPU con al menos 8-12 GB de VRAM para inferencia en fp16.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas (RTX 3060 12GB, RTX 4070, RTX 4090) en fp16; con cuantizacion a 8 bits o 4 bits cabria en GPUs de 6-8 GB, aunque no se han publicado pesos cuantizados.
+- Opciones de despliegue: requiere `flash-linear-attention` instalado y `trust_remote_code=True` en transformers. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor solo reporta el coste de la poda (5,3 horas en una A100 40GB), no metricas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Esparsidad | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WikiText-2 | C4 | Media zero-shot | Licencia |
 |---|---|---|---|---|---|---|
-| HGRN-1.3B-unstructured-ELSA-50pct (este) | 1.364.396.032 | no disponible | 50 % no estructurada | 19,58 | no disponible | safetensors en HF, requiere `fla` |
-| fla-hub/hgrn-1.3B-100B (base denso) | 1,3 B aprox. | no disponible | 0 % | no disponible | no disponible | safetensors en HF |
-| Otros modelos densos de ~1,3 B | no disponible | no disponible | 0 % | no disponible | no disponible | no disponible |
+| Este modelo (ELSA unstructured 50%) | 1.364 M | no disponible | 19,58 | 19,59 | 0,4148 | no disponible |
+| HGRN-1.3B-semi-structured-EHWS-50pct | ~1.364 M | no disponible | 17,48 | 16,92 | no disponible | no disponible |
+| HGRN-1.3B-semi-structured-ELSA-50pct | ~1.364 M | no disponible | 19,97 | 19,72 | no disponible | no disponible |
+| fla-hub/hgrn-1.3B-100B (denso) | ~1.300 M | no disponible | 11,81 | 16,09 | 0,4376 | no disponible |
 
-No hay datos suficientes en la informacion proporcionada para comparar rendimiento frente a alternativas de la misma categoria; la unica comparacion estructural fiable es con el modelo base denso, del que se desconoce la perplejidad de referencia.
+La comparativa se limita a las variantes del mismo modelo base documentadas por el autor. El modelo denso mantiene la mejor perplexity y precision; entre las variantes podadas al 50%, EHWS row-wise obtiene mejor perplexity en WikiText-2 (17,48 frente a 19,58) y en C4 (16,92 frente a 19,59), mientras que la variante ELSA no estructurada supera ligeramente a la ELSA row-wise en ambas metricas.
 
 ## Limitaciones y advertencias
 
-- Calidad degradada por la poda: una perplejidad de 19,58 en WikiText-2 es alta para un modelo de 1,3 B, lo que anticipa generaciones menos coherentes que las del checkpoint denso original.
-- La esparsidad es no estructurada, con umbral unico por capa: las filas quedan desbalanceadas (hasta 1,98 veces la media en la peor capa) y los runtimes convencionales no obtienen aceleracion, solo ahorro si se usa almacenamiento disperso.
-- Licencia no disponible: sin licencia explicita no hay autorizacion clara para uso comercial; conviene contactar con el autor o consultar la licencia del modelo base antes de cualquier despliegue productivo.
-- Requiere `trust_remote_code=True` y el paquete `fla`: esto implica ejecutar codigo remoto y anade una dependencia no estandar a la cadena de despliegue.
-- No es un modelo instructivo: no se documenta SFT, RLHF ni DPO, por lo que no cabe esperar seguimiento fiable de instrucciones ni formato conversacional.
-- Riesgo de alucinacion alto en tareas factuales, especialmente por la combinacion de modelo base sin alineacion y perdida de capacidad por poda.
-- Idiomas no documentados y calibracion en C4: el comportamiento fuera del ingles es incierto y no esta evaluado.
-- Resultados de una sola ejecucion con semilla 0: no hay intervalos de confianza ni repeticiones, de modo que diferencias pequenas de perplejidad no deben interpretarse como significativas.
-- Longitud de contexto no especificada: la calibracion usa 2.048 tokens y no hay evidencia de generalizacion mas alla de esa longitud.
-- Ausencia total de benchmarks de tareas (MMLU, HumanEval, GSM8K) y de datos de sesgo o toxicidad; no es posible evaluar su comportamiento en dominios sensibles.
-- La busqueda web realizada no devolvio resultados relevantes sobre este modelo (solo coincidencias espurias con la aplicacion de mensajeria homonima), por lo que no hay verificacion externa independiente de los resultados.
+- Degradacion de calidad notable: la perplexity en WikiText-2 sube de 11,81 a 19,58 y la precision media zero-shot cae de 0,4376 a 0,4148 respecto al modelo denso.
+- Esparsidad no estructurada con filas desbalanceadas: la fila mas densa tiene 1,59 veces mas valores no nulos que la media (hasta 1,98 veces en la peor capa), lo que complica la explotacion eficiente de la esparsidad.
+- Los ceros se almacenan en los pesos, por lo que el ahorro de memoria no es automatico sin un formato disperso o kernels especificos.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Conviene verificar la licencia del modelo base fla-hub/hgrn-1.3B-100B antes de cualquier uso en produccion.
+- Idiomas soportados no documentados; la evaluacion se limita a tareas en ingles y no hay datos sobre rendimiento en castellano.
+- Longitud de contexto no documentada en la informacion disponible.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de sesgos. Al ser un modelo pequeno (1.300 millones de parametros) y podado, cabe esperar una tasa de error superior a la de modelos mayores.
+- Resultados basados en una unica ejecucion con semilla 0, sin intervalos de confianza ni multiples semillas.
+- Modelo orientado a investigacion, no a produccion: no hay pipeline declarado, soporte de tool calling ni integraciones de despliegue documentadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ikimyaii/HGRN-1.3B-unstructured-ELSA-50pct
 - Modelo base: https://huggingface.co/fla-hub/hgrn-1.3B-100B
+- Variante EHWS row-wise: https://huggingface.co/ikimyaii/HGRN-1.3B-semi-structured-EHWS-50pct
+- Variante ELSA row-wise: https://huggingface.co/ikimyaii/HGRN-1.3B-semi-structured-ELSA-50pct
 - Paper de ELSA: https://arxiv.org/abs/2510.01650
-- Paquete `fla` (flash-linear-attention), dependencia obligatoria para cargar el modelo: https://github.com/fla-org/flash-linear-attention
-- La busqueda web no aporto enlaces adicionales relevantes sobre este checkpoint.
+- Repositorio de codigo EHWS: https://github.com/KimiaGholami/EHWS/tree/main/semi-structured

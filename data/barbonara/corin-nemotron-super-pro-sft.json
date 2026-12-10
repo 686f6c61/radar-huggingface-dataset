@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Nemotron AI Models | NVIDIA Developer",
-      "url": "https://developer.nvidia.com/topics/ai/nemotron",
-      "snippet": "The workshop guides developers in building a report generation agent using NVIDIA Nemotron and LangGraph, focusing on four core considerations of AI agents: model, tools, memory and state, and routing."
-    },
-    {
-      "title": "NVIDIA Nemotron 3 Super",
-      "url": "https://research.nvidia.com/labs/nemotron/Nemotron-3-Super/",
-      "snippet": "We are releasing NVIDIA Nemotron 3 Super, a 12B active 120B total parameter Mixture-of-Experts hybrid Mamba-Transformer model. Nemotron 3 Super is part of the Nemotron 3 series of models, and is the first model in the series that: Leverages LatentMoE for improved accuracy."
-    },
-    {
-      "title": "GitHub - NVIDIA-NeMo/Nemotron: Developer Asset Hub for NVIDIA Nemotron ...",
-      "url": "https://github.com/NVIDIA-NeMo/Nemotron",
-      "snippet": "Nemotron models excel at coding, math, scientific reasoning, tool calling, instruction following, and visual reasoning. Deploy across edge, single GPU, or data center environments with support for NeMo, TensorRT-LLM, vLLM, SGLang, and NIM microservices."
-    },
-    {
-      "title": "NVIDIA Nemotron AI | Open Multimodal Models for Agentic AI",
-      "url": "https://nemotron-ai.com/",
-      "snippet": "Combine Nemotron models with the NVIDIA software stack to build, optimize, and deploy AI agents in production. An end-to-end platform to build, customize, and deploy generative AI models with your own data. Optimized inference microservices for fast, secure deployment of Nemotron models anywhere."
-    },
-    {
-      "title": "Build Agentic AI with Multimodal Foundation Models | NVIDIA Nemotron",
-      "url": "https://www.nvidia.com/en-us/ai-data-science/foundation-models/nemotron/",
-      "snippet": "With transparent training data and broad platform support, including NVIDIA RTX PRO™ and NVIDIA DGX Spark™, Nemotron models are openly available and integrated across the AI ecosystem, enabling trusted, high‑performance AI agents to be deployed anywhere from edge to cloud."
-    }
-  ]
+  "sources": []
 }

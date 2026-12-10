@@ -2,88 +2,94 @@
 
 ## Resumen
 
-Solstice 80M es un modelo de difusion texto-a-imagen especializado en la generacion de sprites de pixel art de 32×32 en formato RGBA. Lo desarrolla ThalisAI y se distribuye bajo licencia Apache 2.0. Resuelve un problema muy concreto: producir assets graficos de pixel art coherentes y con canal alfa a partir de descripciones textuales cortas, algo que los modelos generativos de proposito general no hacen bien por su sesgo hacia imagenes naturales de alta resolucion.
+Solstice 80M es un modelo de difusion de texto a imagen especializado en la generacion de sprites de pixel art de 32x32 píxeles con canal alfa (RGBA). Lo desarrolla ThalisAI y se distribuye bajo licencia Apache 2.0. A diferencia de los modelos generativos de imagen de gran escala, Solstice dibuja el sprite directamente a su tamano final, con transparencia binaria limpia, sin reescalado ni eliminacion de fondo posterior. Esto lo hace especialmente practico para pipelines de videojuegos, donde el alfa correcto y la rejilla de pixeles son requisitos estrictos.
 
-Arquitectura y tamano: es un transformer de difusion con flujo rectificado (rectified flow) y estructura de reloj de arena (hourglass), con un codificador de texto T5Gemma-2b congelado. El modelo se denomina "80M" por su orden de magnitud de parametros, aunque la model card no desglosa el recuento exacto. La version actual es la r80-1202, que incluye el modelo profesor y estudiantes destilados de 20, 10 y 5 pasos, exportados tanto a Safetensors como a ONNX.
+El modelo de difusion tiene 61,6 millones de parametros y utiliza una arquitectura transformer con formulacion de rectified flow. Se acompana de un codificador de texto congelado basado en T5Gemma-2b, aunque el autor ofrece alternativas ligeras (Solstice Prism de 60M y 140M) que reducen el consumo de VRAM de unos 6 GB a aproximadamente 1 GB manteniendo una calidad de salida muy similar. La variante Turbo de 20 pasos genera un sprite en 0,4 segundos en una sola GPU y alcanza unos 50 sprites por segundo en lotes.
 
-Es relevante ahora porque el entrenamiento esta declarado como incompleto: se trata de una release interina cuyos pesos y prompts cambiaran. Aun asi, ofrece una via practica para generar sprites con transparencia en pipelines de desarrollo de videojuegos, con variantes destiladas que reducen el numero de pasos de muestreo y una exportacion ONNX pensada para ejecucion en navegador via WebGPU.
+La relevancia actual del modelo reside en su especializacion y eficiencia: no compite con modelos generativos de proposito general, sino que resuelve un problema concreto (generacion de assets pixel art con transparencia) con un coste computacional minimo, soporte ONNX y WebGPU para ejecucion en navegador, e integracion con ComfyUI mediante nodos dedicados. Se trata, ademas, de una release interina: el autor esta recaptionando los datos de entrenamiento y planea reentrenar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion con flujo rectificado, estructura hourglass (DiT) |
-| Parametros totales | no disponible (denominado "80M" por orden de magnitud) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de texto via T5Gemma-2b) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos fp32 en ONNX y Safetensors) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de difusion con rectified flow |
+| Parametros totales | 61,6 M (modelo de difusion) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (prompts en texto; idioma de entrenamiento no especificado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors y ONNX |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene el esquema hourglass de estilo Nyx: un stem y una cabeza convolucionales que operan a 32×32, bloques DiT sobre rejillas de tokens de 16×16 y 8×8, y conexiones residuales (skip connections) a 32×32 y 16×16. Respecto a la version anterior s80-1201 introduce tres cambios. Primero, rebalanceo de profundidad: la distribucion de bloques DiT pasa de 2 + 20 + 2 a 4 + 12 + 4, las etapas de 16×16 se ensanchan de 256 a 384 canales, el stem y la cabeza pasan de 64 a 128 canales, y el nucleo de 8×8 se mantiene en anchura 384. Segundo, prediccion de sprite limpio: la cabeza predice directamente x̂₀, aunque `forward()` sigue devolviendo una velocidad v = (x_t − x̂₀) / max(t, 0.05) para mantener compatibilidad con muestreadores de modelos de velocidad. Tercero, autocondicionamiento (self-conditioning): el stem recibe 8 canales, la imagen ruidosa mas la estimacion previa de sprite limpio del propio modelo.
+Solstice 80M es un modelo de difusion con arquitectura transformer y formulacion de rectified flow, cuyo punto de partida arquitectonico es Bhoidy/nyx-image-36m. El modelo de difusion propiamente dicho tiene 61,6 M de parametros y opera sobre imagenes de 32x32 píxeles con cuatro canales (RGBA), generando directamente la transparencia binaria sin postprocesado. El codificador de texto es google/t5gemma-2b-2b-ul2, que permanece congelado durante el entrenamiento; el autor ofrece variantes destiladas propias (Solstice Prism 60M y 140M) para reducir requisitos de memoria.
 
-El codificador de texto es T5Gemma-2b-2b-ul2, congelado durante el entrenamiento. La model card declara explicitamente que el entrenamiento esta incompleto: los datos se estan reetiquetando (recaptioning) manualmente bajo nuevas reglas y el modelo se reentrenara con esas etiquetas. El proyecto se desarrollo en paralelo con las LoRAs Krea 2 Pixel Art: las LoRAs se entrenan sobre los sprites de Solstice y, a su vez, Krea 2 con esas LoRAs genera nuevos sprites que, tras revision y etiquetado manual, se incorporan como datos de entrenamiento de Solstice. No se detalla el numero de tokens ni la composicion exacta del dataset.
+El modelo se distribuye en varias variantes de pasos (Regular y Turbo de 20, 10 y 5 pasos), lo que sugiere un proceso de destilacion por destilacion de pasos (step distillation) a partir del modelo base. Los datos de entrenamiento consisten en sprites de pixel art generados con Krea 2 y sus LoRAs de pixel art, revisados y recaptionados manualmente por el autor. La model card indica que se trata de una release interina y que los datos estan siendo recaptionados por ojo para un futuro reentrenamiento. Se incluyen nueve LoRAs de estilo con el script de entrenamiento, que permite entrenar una LoRA nueva en unos 15 minutos.
 
 ## Capacidades
 
-- Generacion de sprites de pixel art de 32×32 en RGBA (canal alfa incluido) a partir de texto.
-- Respuesta a descripciones cortas y descriptivas mejor que a nombres escuetos.
-- Plantilla de prompt recomendada: `pixel art, 32px, <prompt>`.
-- Variantes destiladas de 20, 10 y 5 pasos que reducen el coste de muestreo.
-- Exportacion ONNX del profesor y de los estudiantes, orientada a ejecucion en navegador (WebGPU).
-- Soporte de LoRAs de estilo, con triggers textuales (por ejemplo `spectral style` para la LoRA de textura fantasma).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni vision.
+- Generacion de texto a imagen especializada en sprites de pixel art de 32x32 píxeles en formato RGBA.
+- Transparencia binaria nativa: el canal alfa se genera directamente, sin necesidad de eliminacion de fondo.
+- Generacion a tamano real, sin reescalado ni downsizing posterior.
+- Variantes Turbo de 20, 10 y 5 pasos para distintos compromisos entre velocidad y calidad.
+- Soporte de LoRAs de estilo (nueve incluidas) para controlar la estetica de salida.
+- Generacion de tilesets: la LoRA Solstice Tileset dibuja un conjunto de 16 tiles de terreno a partir de dos nombres de materiales.
+- Ejecucion en navegador mediante WebGPU (Space oficial).
+- Exportacion a ONNX para despliegue optimizado.
+- Integracion con ComfyUI mediante el repositorio comfyui-pixel-art-nodes.
+- No se documentan capacidades de tool calling, agentes, vision ni audio; es un modelo exclusivamente de generacion de imagen.
 
 ## Casos de uso
 
-- Generacion de assets para videojuegos: producir sprites de objetos, armas, pociones y personajes directamente en 32×32 RGBA, listos para integrarse en tilesets o atlas de un motor 2D sin postproceso de recorte de fondo.
-- Prototipado rapido de arte: iterar sobre descripciones cortas para explorar variantes visuales de un mismo objeto (por ejemplo, distintas pociones o armaduras) antes de encargar el arte final.
-- Pipelines automatizados de contenido: usar la variante destilada de 5 o 10 pasos para generar lotes de sprites en un proceso por lotes, reduciendo el coste computacional por imagen.
-- Herramientas en navegador: desplegar la exportacion ONNX con WebGPU en una aplicacion web o un Space de Hugging Face para que artistas generen sprites sin infraestructura de servidor GPU.
-- Estilizado con LoRAs: aplicar la LoRA de textura (por ejemplo, la de fantasma con trigger `spectral style`) para dotar de un estilo coherente a conjuntos de sprites de un mismo juego.
-- Aumento de datos para arte pixelado: generar candidatos que, tras revision y etiquetado manual, alimenten el propio ciclo de entrenamiento del modelo o de LoRAs asociadas.
-- Generacion de iconos y objetos para interfaces retro: crear iconos de inventario (llaves, cofres, caliz, cristal) con transparencia para menus de juegos con estetica pixel art.
+- Generacion de assets para videojuegos indie: el modelo produce sprites de 32x32 con alfa limpio directamente utilizables en motores como Godot o Unity, eliminando el trabajo manual de recorte y ajuste a la rejilla de pixeles.
+- Prototipado rapido de personajes y objetos: con 0,4 s por sprite en la variante Turbo de 20 pasos, un disenador puede iterar decenas de variantes de un mismo concepto en segundos durante una sesion de ideacion.
+- Creacion de tilesets para mapas: la LoRA Solstice Tileset genera un conjunto coherente de 16 tiles de terreno a partir de dos materiales, lo que acelera la construccion de escenarios con estilo consistente.
+- Generacion por lotes en pipelines de contenido: con un throughput de unos 50 sprites por segundo, el modelo puede alimentar procesos automatizados de generacion de catalogos de assets o variaciones masivas para tiendas de recursos.
+- Entrenamiento de LoRAs de estilo propio: el script incluido permite entrenar una LoRA nueva en unos 15 minutos, de modo que un estudio puede adaptar el modelo a su paleta y estetica concreta sin grandes recursos.
+- Ejecucion en el navegador para demos y herramientas ligeras: el Space con WebGPU permite probar el modelo sin instalacion, util para herramientas de diseno accesibles o demos para clientes.
+- Integracion en flujos de trabajo de ComfyUI: los nodos de pixel art permiten encadenar Solstice con otras etapas del pipeline (upscaling, composicion, etc.) dentro de la interfaz de ComfyUI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una muestra visual de 36 sprites generados con el estudiante de 20 pasos (fp32 ONNX, 20 pasos Euler, guidance 4, semilla 42, alfa binario) y una comparativa cualitativa de la LoRA de textura a fuerzas 0.5 y 1.0, pero sin metricas numericas.
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, etc.) en la informacion disponible. La model card incluye datos de velocidad: 0,4 s por sprite con la variante Turbo de 20 pasos en ONNX sobre una GPU, y aproximadamente 50 sprites por segundo en lotes. Tambien se documenta el consumo de memoria: unos 6 GB de VRAM con el codificador T5Gemma-2b y aproximadamente 1 GB con los codificadores Prism de 60M o 140M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con un modelo del orden de 80M de parametros y un codificador T5Gemma-2b, el grueso del coste en memoria corresponde al codificador de texto.
-- GPU recomendadas: no especificadas por el autor; el codificador T5Gemma-2b condiciona los requisitos.
-- Compatibilidad con GPU de consumo: probable dada la escala del modelo de difusion, aunque no confirmado en la model card.
-- Opciones de despliegue: ONNX Runtime (incluido WebGPU para navegador), Safetensors para frameworks de difusion, y nodos de ComfyUI mediante el repositorio comfyui-pixel-art-nodes.
-- Latencia y throughput: no disponibles; la existencia de estudiantes de 5, 10 y 20 pasos sugiere una reduccion proporcional del coste de muestreo respecto al profesor.
+- VRAM estimada: aproximadamente 6 GB con el codificador de texto T5Gemma-2b; aproximadamente 1 GB con los codificadores Solstice Prism de 60M o 140M.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para la configuracion completa; para la configuracion ligera, una GPU consumer de gama media es suficiente.
+- Cabe en GPU consumer: si, tanto en la configuracion completa como en la ligera.
+- Opciones de despliegue: PyTorch (script generate.py incluido), ONNX, WebGPU en navegador, ComfyUI mediante nodos dedicados.
+- Latencia y throughput: 0,4 s por sprite con Turbo 20 pasos en ONNX; unos 50 sprites por segundo en lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / salida | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice 80M (r80-1202) | orden de 80M | sprites 32×32 RGBA | texto-a-pixel-art | Apache 2.0 | Hugging Face, ONNX, ComfyUI |
-| Nyx-36M (Bhoidy/nyx-image-36m) | 36M | sprites pixel art | texto-a-pixel-art | no disponible | Hugging Face (punto de partida arquitectonico) |
-| Krea 2 + LoRAs Pixel Art (ThalisAI) | no disponible | pixel art | texto-a-imagen con LoRA | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto / salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Solstice 80M | 61,6 M (difusion) | Sprites 32x32 RGBA | Apache 2.0 | Hugging Face, ONNX, WebGPU |
+| Bhoidy/nyx-image-36m | 36 M (punto de partida arquitectonico) | no disponible | no disponible | Hugging Face |
+| Krea 2 (con LoRAs de pixel art) | no disponible | no disponible | no disponible | Usado para generar datos de entrenamiento |
 
-La comparativa se limita a los modelos citados en la propia model card; no se dispone de datos de rendimiento cuantitativos para contrastarlos.
+No se dispone de datos de benchmarks comparativos con estos u otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento incompleto: los pesos, prompts y ejemplos cambiaran en futuras releases; no es aconsejable fijar esta version en produccion sin prever actualizaciones.
-- Modelo de nicho: solo genera sprites de 32×32; no es un modelo de imagen general.
-- Idiomas soportados no documentados; el comportamiento multilingue del codificador de texto no esta verificado para esta tarea.
-- Riesgo de alucinacion visual: puede producir sprites incoherentes o con detalles incorrectos, especialmente con prompts poco descriptivos.
-- Sesgos: no documentados; el dataset de pixel art puede infrarrepresentar ciertos estilos o tematicas.
-- Licencia Apache 2.0 permite uso comercial, pero la model card no ofrece garantias y el estado interino del entrenamiento traslada el riesgo al usuario.
-- Dependencia de un codificador de texto grande (T5Gemma-2b) que puede dominar los requisitos de memoria frente al propio modelo de difusion.
+- Release interina: el autor advierte que los pesos, prompts y ejemplos pueden cambiar, y que el modelo sera reentrenado sobre nuevas captions.
+- Dominio muy restringido: solo genera sprites de pixel art de 32x32; no es un modelo generativo de imagen de proposito general.
+- El codificador de texto T5Gemma-2b esta sujeto a los terminos de Gemma y requiere aceptacion previa y autenticacion en Hugging Face; las alternativas Prism evitan esta restriccion.
+- No se documentan sesgos especificos ni tasas de alucinacion; al ser un modelo de imagen, el riesgo principal es la generacion de sprites incoherentes o fuera de estilo.
+- No se especifican los idiomas de los prompts soportados; la model card solo muestra ejemplos en ingles.
+- La licencia Apache 2.0 permite uso comercial, pero el codificador T5Gemma subyacente tiene sus propios terminos que deben verificarse por separado.
+- El rendimiento de 0,4 s por sprite y 50 sprites/s corresponde a la variante Turbo de 20 pasos en ONNX sobre una GPU no especificada; los tiempos pueden variar segun el hardware.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-80m
-- Space de demostracion WebGPU: https://huggingface.co/spaces/ThalisAI/solstice-80m-webgpu
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRAs Krea 2 Pixel Art: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Modelo base arquitectonico Nyx-36M: https://huggingface.co/Bhoidy/nyx-image-36m
-- Codificador de texto T5Gemma: https://huggingface.co/google/t5gemma-2b-2b-ul2
+- Space WebGPU: https://huggingface.co/spaces/ThalisAI/solstice-80m-webgpu
+- Nodos ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- LoRA Tileset: https://huggingface.co/ThalisAI/solstice-tileset-lora
+- Codificador Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Codificador Prism 140M: https://huggingface.co/ThalisAI/solstice-prism-140m-t5gemma2b
+- LoRAs de pixel art Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Punto de partida arquitectonico: https://huggingface.co/Bhoidy/nyx-image-36m
+- Codificador de texto: https://huggingface.co/google/t5gemma-2b-2b-ul2

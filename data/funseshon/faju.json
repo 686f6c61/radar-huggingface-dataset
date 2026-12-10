@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "An AI Instagram Model Made $80,000 in a Week. Here Is How the Scam ...",
-      "url": "https://www.ledgerapp.app/blog/ai-instagram-model-fanvue-scam-80k",
-      "snippet": "A Reddit operator detailed how they built a fake AI Instagram model that pulled in $80K from Fanvue subscriptions before Instagram banned the account. The exact playbook, the tells, and what to do about it."
-    },
-    {
-      "title": "funseshon/mowa · Hugging Face",
-      "url": "https://huggingface.co/funseshon/mowa",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "funseshon · GitHub",
-      "url": "https://github.com/funseshon",
-      "snippet": "GitHub is where funseshon builds software. Prevent this user from interacting with your repositories and sending you notifications. Learn more about blocking users."
-    },
-    {
-      "title": "AI Face Generator (free, no sign-up, no limits) - Perchance",
-      "url": "https://perchance.org/ai-face-generator",
-      "snippet": "AI fake face generator. Realistic face generator, and can also do many other styles like anime, fantasy character faces for RPG/DnD/fantasy/fictional characters."
-    },
-    {
-      "title": "Generated Photos | Unique, worry-free model photos",
-      "url": "https://generated.photos/",
-      "snippet": "Unique, worry-free model photos Enhance your creative works with photos generated completely by AI. Search our gallery of high-quality diverse photos or create unique models by your parameters in real time"
-    }
-  ]
+  "sources": []
 }

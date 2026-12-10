@@ -2,96 +2,107 @@
 
 ## Resumen
 
-OpenVoiceOS presenta `ovos-m2v-intents-en`, un clasificador de intenciones para asistentes de voz basado en embeddings estáticos generados con la librería Model2Vec. El modelo está entrenado específicamente para el idioma inglés y forma parte del ecosistema OpenVoiceOS (OVOS), un asistente de voz open source. Su función principal es mapear una expresión oral o textual a una de las 209 etiquetas de intención del formato `<skill_id>:<intent_name>`, permitiendo que el sistema sepa qué acción debe ejecutar el usuario (por ejemplo, encender una luz, poner música, consultar el tiempo).
+ovos-m2v-intents-en es un clasificador de intenciones para el asistente de voz OpenVoiceOS (OVOS), desarrollado por el propio proyecto OpenVoiceOS. No es un modelo generativo: es un clasificador estático que mapea una frase de usuario a una de 217 etiquetas de intención con el formato `<skill_id>:<intent_name>`, que son las que el pipeline ovos-m2v registra en tiempo de ejecución. Resuelve el enrutamiento de comandos de voz hacia la skill correcta sin necesidad de un LLM generativo.
 
-El modelo utiliza como base el embedding `minishlab/potion-base-8M` (licencia MIT) y añade una cabeza de clasificación lineal estática. Con solo 7,56 millones de parámetros y un peso de 16,1 MB, es considerablemente más ligero que el modelo multilingüe de OVOS (aproximadamente un quinto de su tamaño) y ofrece una precisión similar en inglés, con una diferencia de solo 0,1 puntos de accuracy. La inferencia se reduce a una búsqueda vectorial y un promedio, por lo que puede ejecutarse en CPU sin necesidad de una red neuronal en tiempo de ejecución.
+Técnicamente se apoya en model2vec: la inferencia consiste en una búsqueda de vectores, un promedio y una única capa lineal, de modo que cualquier variante corre en CPU sin GPU. El modelo raíz parte de minishlab/potion-base-32M (32,3 millones de parámetros) y el repositorio incluye además versiones sobre potion-base-8M, 4M y 2M, más copias en float16, int8 y ONNX.
 
-Este modelo es relevante para desarrolladores que trabajan con asistentes de voz o sistemas de procesamiento de lenguaje natural en inglés y necesitan un clasificador de intenciones rápido, ligero y fácil de integrar en entornos con recursos limitados, como dispositivos domésticos o sistemas embebidos.
+Su relevancia práctica está en el despliegue en hardware modesto: la versión int8 ocupa 34 MB y mantiene una precisión sobre el conjunto gold de 0,8753 frente a 0,8767 del modelo raíz, lo que lo hace apto para dispositivos de bajos recursos dentro del ecosistema OVOS.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Model2Vec (embeddings estáticos) sobre base `potion-base-8M` |
-| Parametros totales | 7.559.168 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificador de embeddings, sin ventana de contexto) |
-| Tipos de cuantizacion | float16 |
-| Idiomas soportados | Inglés |
-| Licencia | Apache-2.0 (base MIT) |
-| Formato de pesos | safetensors (además de pipeline Model2Vec) |
+| Arquitectura | model2vec (StaticModelForClassification): embedding estático + promedio + capa lineal |
+| Parámetros totales | 32.302.592 (modelo raíz, safetensors) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | máximo 512 tokens en la ruta ONNX; sin contexto conversacional (clasificación de una sola frase) |
+| Tipos de cuantización | float32 (raíz), float16 (`fp16`), int8 (`int8`), más exportaciones ONNX |
+| Idiomas soportados | inglés (`en`, datos `en-US`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (model2vec), ONNX (`onnx/model.onnx`), tokenizer.json |
+| Etiquetas de salida | 217 intenciones con formato `<skill_id>:<intent_name>` |
+| Tamaños por variante | raíz 126 MB, fp16 65 MB, int8 34 MB, potion-base-8M 31 MB, 4M 16 MB, 2M 8 MB |
+| Modelo base | minishlab/potion-base-32M (y 8M, 4M, 2M) |
+| Librería | model2vec |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de embeddings estáticos construido con la librería Model2Vec. La base es un modelo de embeddings `potion-base-8M`, que genera representaciones vectoriales de frases de alta calidad. Sobre estos embeddings se entrena una cabeza de clasificación lineal (`StaticModelForClassification`) que asigna cada vector a una de las etiquetas de intención. No se trata de un modelo generativo ni de un transformer completo; la inferencia consiste en calcular el embedding de la frase de entrada y multiplicarlo por la matriz de pesos de la cabeza lineal.
+El modelo es un clasificador de embeddings estáticos: cada token se mapea a un vector preentrenado de potion, los vectores de la frase se promedian y el resultado pasa por una capa lineal que produce las probabilidades sobre las 217 clases. No hay atención ni transformer en tiempo de inferencia, lo que explica su velocidad y su huella mínima. Los embeddings se entrenaron junto con la cabeza clasificadora usando `StaticModelForClassification` de model2vec.
 
-El entrenamiento se realizó sobre un corpus derivado del pipeline reproducible `ovos-m2v-pipeline` (commit `173c1fe`). El corpus contiene 284.687 filas correspondientes a 210 etiquetas de intención y 54 locales (regiones). Se aplicó una partición estratificada 80/20 para entrenamiento y evaluación. El proceso de construcción incluye normalización, deduplicación y filtrado de etiquetas no atestiguadas por las revisiones de habilidades (skills) fijadas. No se emplearon técnicas de RLHF ni DPO; es un entrenamiento supervisado clásico sobre un corpus de ejemplos.
-
-La exportación final se realizó en formato float16, que reproduce exactamente las predicciones float32 en el conjunto de evaluación completo. Junto a los pesos se incluye un archivo `labels.json` que lista el conjunto de etiquetas soportadas, lo que permite al pipeline restringir el matching a las etiquetas que el modelo puede emitir.
+Los datos provienen del dataset OpenVoiceOS/ovos-intents (revisión `v7-preview2`, commit `e03197a`), solo filas `en-US`: 737.362 filas reducidas a 291.585 aplicando un tope de 10.000 filas por etiqueta, muestreo uniforme entre plantillas y repetición de etiquetas con menos de 100 filas. El entrenamiento usó AdamW con learning rate 0,001, entropía cruzada, batch 512, 8 épocas, semilla 13 y una partición de validación del 10% de las plantillas de cada etiqueta elegida por hash del texto (8.020 plantillas y 265.979 filas de entrenamiento; 825 plantillas y 25.578 filas reservadas). La precisión en la partición reservada fue de 0,9985 para potion-base-32M, 0,9925 para 8M, 0,9905 para 4M y 0,9895 para 2M.
 
 ## Capacidades
 
-- Clasificación de intenciones en inglés: mapea una frase a una etiqueta de intención del formato `<skill_id>:<intent_name>`.
-- Inferencia extremadamente rápida y ligera: al ser una búsqueda vectorial y un promedio, funciona en CPU sin GPU.
-- Integración directa con el ecosistema OpenVoiceOS: el modelo está diseñado para ser usado en el pipeline de intents de OVOS, que solo considera intenciones de skills cargadas en el sistema.
-- Soporte de múltiples intenciones: cubre 209 etiquetas, abarcando una amplia gama de acciones típicas de un asistente de voz (control de domótica, consultas de información, gestión de calendario, etc.).
-- No requiere red neuronal en tiempo de inferencia: el modelo es un conjunto de embeddings precalculados y una matriz lineal, lo que facilita su despliegue en dispositivos de bajo consumo.
-- Reproducibilidad: el corpus y el pipeline están versionados con hashes inmutables, lo que permite reconstruir el modelo de forma exacta.
+- Clasificación de intenciones de una sola frase en inglés sobre 217 etiquetas del ecosistema OVOS.
+- Inferencia en CPU pura: búsqueda de vectores, promedio y una capa lineal, sin necesidad de GPU.
+- Ejecución mediante model2vec (`StaticModelPipeline`) o mediante ONNX Runtime con `onnx/model.onnx`, que acepta `input_ids` y `attention_mask` int64 y devuelve `probabilities` float32 de dimensión batch por 217.
+- Equivalencia verificada entre las copias ONNX y sus modelos model2vec: mismo resultado top-1 en 1.513 frases.
+- Variantes de tamaño para ajustar precisión y huella: de 126 MB (raíz) a 8 MB (potion-base-2M).
+- Integración con el pipeline ovos-m2v mediante configuración JSON (`models`, `subfolder`, `revision`).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio; es exclusivamente un clasificador de texto.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos domésticos: el modelo puede ejecutarse en un Raspberry Pi o similar para clasificar comandos de voz como "turn off the kitchen light" y activar la skill correspondiente de control de iluminación.
-- Automatización del hogar con integración en Home Assistant: se puede usar como motor de intents para interpretar órdenes de control de temperatura, persianas o electrodomésticos, gracias a su baja latencia y requisitos mínimos de hardware.
-- Sistemas de atención al cliente por voz: en un centro de llamadas, el modelo puede clasificar la intención inicial del usuario (p. ej., "quiero cambiar mi tarifa") y enrutar la llamada al agente adecuado.
-- Desarrollo de skills para OpenVoiceOS: los desarrolladores pueden usar este modelo como referencia para probar y depurar sus propias skills, ya que el pipeline se integra directamente con el framework.
-- Aplicaciones de procesamiento de lenguaje natural en inglés con restricciones de recursos: cualquier sistema que necesite clasificar frases cortas en intenciones predefinidas sin depender de un LLM grande puede beneficiarse de su tamaño y velocidad.
-- Prototipado rápido de chatbots: al ser un modelo ligero y fácil de cargar con `StaticModelPipeline.from_pretrained()`, es ideal para validar flujos conversacionales antes de pasar a soluciones más pesadas.
+- Enrutamiento de comandos de voz en OpenVoiceOS: el pipeline ovos-m2v envía cada transcripción al clasificador y este devuelve la skill y la intención destino, con la variante int8 (34 MB) para dispositivos embebidos.
+- Asistentes de voz en Raspberry Pi y hardware de bajos recursos: la inferencia en CPU y el tamaño reducido permiten ejecutar el clasificador junto al resto del stack de voz sin GPU dedicada.
+- Clasificación por lotes de transcripciones: al ser un modelo estático, procesa grandes volúmenes de frases con bajo coste computacional, útil para etiquetar logs de interacciones.
+- Filtrado previo en pipelines híbridos: usar el clasificador como primera etapa para resolver intenciones claras y derivar solo los casos ambiguos a un LLM generativo, reduciendo latencia y coste.
+- Despliegue en contenedores ligeros o edge: la exportación ONNX permite servir el modelo con ONNX Runtime en entornos sin la librería model2vec, con un tokenizador propio y sin tokens especiales.
+- Sustitución del modelo multilingüe por defecto en instalaciones solo en inglés: configurando `models: {"en": "OpenVoiceOS/ovos-m2v-intents-en"}` se obtiene mejor precisión en inglés (0,8767 frente a 0,8400 del multilingüe sobre las 1.506 filas gold inglesas).
+- Migración desde la versión anterior: la revisión `f67cb4bcc411e10658a3cf00db8fdaf203791341` permite cargar el modelo previo (potion-base-8M, 209 etiquetas) para comparar; en las 637 filas gold con etiqueta común, el modelo raíz actual obtiene 0,8823 frente a 0,8226 del anterior.
 
 ## Benchmarks y rendimiento
 
-Según la información publicada en la model card, el modelo fue evaluado sobre un conjunto de validación en inglés de 7.504 filas (partición held-out). Los resultados son:
+| Modelo | Base | Formato | Tamaño | Gold, todas (1.500 filas) | Gold, sin `needs_manual` (472 filas) |
+|---|---|---:|---:|---:|---:|
+| raíz | potion-base-32M | float32 | 126 MB | 0,8767 | 0,8581 |
+| `fp16` | potion-base-32M | float16 | 65 MB | 0,8767 | 0,8581 |
+| `int8` | potion-base-32M | int8 | 34 MB | 0,8753 | 0,8538 |
+| `potion-base-8M` | potion-base-8M | float32 | 31 MB | 0,8680 | 0,8475 |
+| `potion-base-4M` | potion-base-4M | float32 | 16 MB | 0,8473 | 0,8305 |
+| `potion-base-2M` | potion-base-2M | float32 | 8 MB | 0,7940 | 0,7691 |
+| ovos-m2v-intents-multilingual (referencia) | no disponible | no disponible | 532 MB | 0,8400 (1.506 filas) | no disponible |
 
-| Metrica | Valor |
-|---|---|
-| Accuracy (split completo) | 0.9923 |
-| Weighted F1 (split completo) | 0.9915 |
-| Accuracy (golden rows, 117 ejemplos) | 0.9145 |
-
-No se han publicado comparaciones con otros modelos en la información disponible. El modelo card indica que en inglés se encuentra a 0.1 puntos de accuracy del modelo multilingüe, lo que justifica su existencia como alternativa ligera.
+Las frases gold son las locuciones doradas de las propias skills, no generadas a partir de las plantillas de entrenamiento; 1.506 son inglesas y 6 se excluyen por tener etiquetas sin filas de entrenamiento en inglés. El autor advierte que los ajustes se eligieron sobre la mitad de las filas gold, por lo que las cifras son ligeramente optimistas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo no requiere GPU. La carga del modelo y la clasificación se realizan mediante operaciones vectoriales simples.
-- Memoria RAM: aproximadamente 16 MB para los pesos en float16, más el overhead de la librería Model2Vec (mínimo).
-- GPU: no necesaria. Si se desea acelerar, cualquier GPU moderna serviría, pero no aporta ventaja significativa.
-- Almacenamiento: el repositorio ocupa menos de 20 MB, por lo que es viable en dispositivos con almacenamiento limitado.
-- Opciones de despliegue: se puede integrar en Python con `model2vec.inference.StaticModelPipeline`. También puede utilizarse en el pipeline de OVOS `ovos-m2v-pipeline`, que se ejecuta como plugin dentro del framework OVOS.
-- Latencia: al ser un promedio de embeddings, la latencia típica es del orden de microsegundos por frase, dependiendo del hardware. No se han publicado cifras exactas.
+- VRAM: no requiere GPU; la inferencia es en CPU. La variante raíz en float32 ocupa 126 MB en memoria, la fp16 65 MB y la int8 34 MB.
+- GPU recomendadas: ninguna necesaria. Cualquier GPU serviría solo para acelerar el procesamiento por lotes, pero no aporta ventaja frente a CPU por la naturaleza estática del modelo.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU; también en microcontroladores con suficiente RAM para la variante de 8 MB.
+- Opciones de despliegue: model2vec (`StaticModelPipeline.from_pretrained`), ONNX Runtime con `onnx/model.onnx` y el pipeline ovos-m2v de OpenVoiceOS.
+- Latencia y throughput: no se publican cifras concretas en la información disponible; el diseño (lookup, promedio y una capa lineal) implica coste muy bajo por frase frente a un transformer.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idioma | Precisión (inglés) | Licencia | Uso |
+| Modelo | Parámetros | Contexto | Precisión gold (inglés) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ovos-m2v-intents-en` | 7,56 M | Inglés | 0.9923 (accuracy) | Apache-2.0 | Clasificación de intenciones OVOS |
-| `ovos-m2v-intents-multilingual` | ~38 M (estimado, no confirmado) | Multilingüe | ~0.99 (según model card, 0.1 puntos menos) | Apache-2.0 | Clasificación de intenciones OVOS multilingüe |
-| `minishlab/potion-base-8M` | 8 M (embedding base) | Multilingüe | No aplica (embedding) | MIT | Generación de embeddings |
+| ovos-m2v-intents-en (raíz) | 32,3 M | 512 tokens (ONNX) | 0,8767 (1.500 filas) | Apache 2.0 | Hugging Face |
+| ovos-m2v-intents-en (int8) | 32,3 M (cuantizado) | 512 tokens (ONNX) | 0,8753 (1.500 filas) | Apache 2.0 | Hugging Face |
+| ovos-m2v-intents-en (`potion-base-8M`) | no disponible | 512 tokens (ONNX) | 0,8680 (1.500 filas) | Apache 2.0 | Hugging Face |
+| ovos-m2v-intents-multilingual | no disponible | no disponible | 0,8400 (1.506 filas) | no disponible en la información | Hugging Face |
 
-No se dispone de comparativas con clasificadores de intenciones comerciales o de otro tipo en la información proporcionada.
+No se dispone de datos de otros clasificadores de intenciones comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para inglés (locale `en`). Para otros idiomas se debe usar el modelo multilingüe.
-- Solo cubre un conjunto fijo de 209 etiquetas de intención definidas por las skills de OVOS. No puede clasificar intenciones fuera de ese vocabulario.
-- Al ser un clasificador de embeddings estáticos, no tiene capacidad de razonamiento ni de generación de texto; no es un LLM.
-- La precisión en frases reales de usuario (golden rows) es menor (0.9145) que en el conjunto de validación general, lo que sugiere cierta sensibilidad a variaciones naturales del habla.
-- El modelo no maneja contexto conversacional: cada frase se clasifica de forma independiente, sin memoria de interacciones previas.
-- La licencia Apache-2.0 permite uso comercial, pero se debe atribuir adecuadamente y no se ofrece garantía alguna.
-- El pipeline de OVOS solo considera intenciones de skills cargadas en el sistema; si una skill no está registrada, sus etiquetas se ignoran, lo que puede producir clasificaciones inesperadas si se usan etiquetas no cubiertas.
+- Solo inglés: el modelo se entrenó exclusivamente con filas `en-US`; no cubre otros idiomas.
+- Las frases gold de evaluación están escritas por un modelo de lenguaje, según advierte el autor en la model card, lo que puede introducir sesgo en las métricas.
+- Las cifras gold son ligeramente optimistas porque los hiperparámetros se eligieron sobre la mitad de esas filas.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificación errónea: frases fuera de las plantillas vistas pueden asignarse a la intención equivocada, especialmente con las variantes de 2M y 4M.
+- El conjunto de etiquetas está fijado a las 217 intenciones del ecosistema OVOS; no admite clases nuevas sin reentrenamiento.
+- Límite de 512 tokens en la ruta ONNX y clasificación de una sola frase, sin contexto conversacional multi-turno.
+- La licencia Apache 2.0 permite uso comercial, pero la utilidad práctica está ligada a las skills de OVOS.
+- `subfolder` en la configuración del pipeline se aplica a todos los modelos cargados, por lo que solo debe fijarse cuando todos tengan esa carpeta.
+- El modelo anterior (revisión `f67cb4bcc411e10658a3cf00db8fdaf203791341`) usa 209 etiquetas con nombres antiguos, incompatibles con las 217 actuales.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/OpenVoiceOS/ovos-m2v-intents-en)
-- [Repositorio del pipeline (GitHub)](https://github.com/OpenVoiceOS/ovos-m2v-pipeline)
-- [Documentación técnica sobre Model2Vec en OVOS](https://openvoiceos.github.io/ovos-technical-manual/m2v_pipeline/)
-- [Página de modelos multilingües en DeepWiki](https://deepwiki.com/OpenVoiceOS/ovos-m2v-pipeline/4.1-multilingual-models)
-- [Página de modelos ingleses y benchmarks en DeepWiki](https://deepwiki.com/OpenVoiceOS/ovos-m2v-pipeline/4.2-english-models-and-benchmarks)
+- Modelo en Hugging Face: https://huggingface.co/OpenVoiceOS/ovos-m2v-intents-en
+- Modelo multilingüe de referencia: https://huggingface.co/OpenVoiceOS/ovos-m2v-intents-multilingual
+- Pipeline OVOS m2v: https://github.com/OpenVoiceOS/ovos-m2v-pipeline
+- Dataset de entrenamiento: https://huggingface.co/datasets/OpenVoiceOS/ovos-intents
+- Modelo base potion-base-32M: https://huggingface.co/minishlab/potion-base-32M
+- Modelo base potion-base-8M: https://huggingface.co/minishlab/potion-base-8M
+- Modelo base potion-base-4M: https://huggingface.co/minishlab/potion-base-4M
+- Modelo base potion-base-2M: https://huggingface.co/minishlab/potion-base-2M

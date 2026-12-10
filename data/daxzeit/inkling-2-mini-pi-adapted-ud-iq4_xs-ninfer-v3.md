@@ -2,121 +2,123 @@
 
 ## Resumen
 
-Inkling 2 Mini pi-adapted UD-IQ4_XS NInfer v3 es una cuantizacion del adaptador pi de harness-hub sobre el modelo base Inkling 2 Mini de Thinking Machines, empaquetada por DAXZEIT en el formato propietario NInfer v3. El resultado fusiona el adaptador dentro del modelo base y combina pesos de texto en UD-IQ4_XS con las 96 matrices de atencion adaptadas en Q8_0, la torre de vision tambien en Q8_0 y los dos drafters de decodificacion especulativa (DSpark y DFlash2) en un unico fichero de 17,2 GB.
+Inkling-2-Mini-pi-adapted-UD-IQ4_XS-NInfer-v3 es una cuantizacion publicada por DAXZEIT del adaptador pi de harness-hub, fusionado sobre el modelo base Inkling 2 Mini de Thinking Machines. El artefacto combina los pesos de texto en formato UD-IQ4_XS con las 96 matrices de atencion adaptadas en Q8_0, la torre de vision tambien en Q8_0 y los dos drafters de decodificacion especulativa (DSpark y DFlash2) empaquetados en un unico fichero. El objetivo declarado es servir el modelo en GPUs de 24 GB, concretamente una RTX 3090, manteniendo contexto largo y vision residente en GPU.
 
-El modelo esta disenado para un proposito muy concreto: servir como agente de codificacion bajo el harness pi en GPUs de 24 GB. Segun la model card, en una RTX 3090 mantiene una ventana de contexto de 262.144 tokens con cache KV RK8V4, vision residente en GPU y decodificacion especulativa DFlash2, dejando 1,89 GiB libres y decodificando a 145 tok/s dentro de sesiones pi. La adaptacion reduce el numero de llamadas a herramientas y de tokens de razonamiento frente al modelo base.
+La propuesta tecnica se centra en la economia de tokens dentro de sesiones de agente de codigo. Segun las mediciones del autor, bajo el harness pi el modelo adaptado alcanza los mismos resultados que el base con un 31% menos de llamadas a herramientas, un 42% menos de tokens de salida y un 43% menos de tiempo total, a costa de razonar bastante menos antes de actuar. La velocidad de decodificacion se mantiene en torno a 145 tok/s en sesiones pi.
 
-La relevancia de esta ficha es doble: por un lado documenta un artefacto de inferencia de nicho (formato NInfer, no estandar en el ecosistema), y por otro ilustra el patron de adaptadores que optimizan el comportamiento agentico (menos pasos, menos tokens de pensamiento) a costa de perder robustez en tareas que requieren leer resultados intermedios antes de actuar.
+El modelo es relevante para quienes necesitan desplegar un agente de codigo multimodal con contexto muy largo en hardware de consumo. La model card documenta contexto de 262.144 tokens con cache KV RK8V4 en una RTX 3090, y arranque a 400.000 tokens con 5.402 MiB de KV y 224 MiB libres. La licencia es Apache 2.0. No se dispone de informacion sobre el numero de parametros ni sobre los idiomas soportados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y lazo (looped-transformer), con torre de vision y decodificacion especulativa |
+| Arquitectura | MoE con looped-transformer, vision y decodificacion especulativa (DSpark, DFlash2) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (perfil de servicio medido) |
-| Tipos de cuantizacion | UD-IQ4_XS (texto), Q8_0 (96 matrices de atencion adaptadas y torre de vision); cache KV RK8V4 |
+| Longitud de contexto | 262.144 tokens (perfil de servicio); arranque hasta 400.000 tokens |
+| Tipos de cuantizacion | UD-IQ4_XS (texto), Q8_0 (matrices de atencion adaptadas y torre de vision) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NInfer v3 (fichero unico `.ninfer`, 17,2 GB) |
-| Modelo base | harness-hub/Inkling-2-Mini-pi-adapted |
-| Modelo original | thinkingmachines/Inkling-2-Mini |
-| Runtime | NInfer-all (release 2026-11-30.3 o posterior) |
-| Drafters incluidos | DSpark y DFlash2 |
+| Formato de pesos | NInfer v3 (fichero unico con texto, vision y drafters) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling 2 Mini emplea una arquitectura de mezcla de expertos con componentes de transformer en lazo (looped-transformer), segun las etiquetas del repositorio. Sobre esa base, harness-hub entreno un adaptador pi orientado a sesiones de agente de codificacion con nivel de pensamiento alto, y DAXZEIT fusiono dicho adaptador en los pesos y lo cuantizo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La informacion disponible describe una arquitectura MoE con looped-transformer, torre de vision y dos drafters de decodificacion especulativa empaquetados en el mismo artefacto. El adaptador pi se fusiona sobre el modelo base Inkling 2 Mini de Thinking Machines, afectando a 96 matrices de atencion que se guardan en Q8_0 mientras el resto de pesos de texto queda en UD-IQ4_XS. La torre de vision tambien se mantiene en Q8_0 para permanecer residente en GPU.
 
-La innovacion tecnica principal del artefacto es el empaquetado: un unico fichero NInfer v3 que contiene pesos de texto UD-IQ4_XS, las 96 matrices de atencion adaptadas en Q8_0 (preservando la precision donde el adaptador modifica el comportamiento), la torre de vision en Q8_0 y ambos drafters de decodificacion especulativa. El runtime aplica cache KV con formato RK8V4 (claves a 8 bits, valores a 4 bits) y residencia de expertos en GPU, lo que permite sostener 262.144 tokens de contexto en 24 GB. La decodificacion especulativa con DFlash2 alcanza una tasa de aceptacion de borradores del 57,2% en sesiones pi y del 46,6% en banco general.
+No se detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El adaptador pi esta disenado para el harness pi 1.8.0 con nivel de razonamiento "high", que es el ajuste para el que fue entrenado. La innovacion destacable es la integracion de decodificacion especulativa con dos drafters (DSpark y DFlash2) y una cache KV en formato RK8V4 que permite sostener contextos de cientos de miles de tokens en una GPU de 24 GB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (nivel `high` en el harness pi).
-- Generacion y modificacion de codigo en tareas de agente, incluyendo lectura de repositorios y ejecucion de tests.
-- Tool calling y function calling a traves de la API `openai-completions`.
-- Razonamiento multi-paso y comportamiento agentico bajo el harness pi.
-- Vision: pipeline `image-text-to-text` con torre de vision residente en GPU.
-- Decodificacion especulativa integrada mediante los drafters DSpark y DFlash2.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento con modo de pensamiento configurable (nivel "high" en el harness pi).
+- Codigo y tareas de agente: correccion de bugs, implementacion de funcionalidades y escritura de scripts a partir de especificaciones.
+- Vision image-text-to-text mediante torre de vision residente en GPU.
+- Tool calling y function calling, con integracion en el harness pi a traves de la API `openai-completions`.
+- Razonamiento multi-paso y uso de agentes con sesiones largas de decenas de miles de tokens de prompt.
+- Decodificacion especulativa con los drafters DFlash2 y DSpark para acelerar la generacion.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reparacion de bugs en paquetes pequenos: el modelo localiza y corrige fallos partiendo de una suite de tests fallida, con un coste medido de 6,3 llamadas a herramientas y 2.574 tokens de salida por tarea en la RTX 3090 de referencia.
-- Implementacion de funcionalidades con snapshot de formato: anadir TTL por clave a un almacen clave-valor, incluyendo la serializacion, en 3,3 llamadas y 4.170 tokens de salida.
-- Generacion de scripts de analisis a partir de especificacion: escribir un script de analisis de logs en 8,3 llamadas y 3.033 tokens, adecuado para tareas de codificacion acotadas con criterio de exito claro.
-- Agente de codificacion en estacion de trabajo con GPU de 24 GB: desplegado con NInfer-all en una RTX 3090, sirve sesiones pi con prompts de 35.000 a 50.000 tokens a 145 tok/s.
-- Procesamiento de imagenes junto a codigo: la torre de vision permite pasar capturas de pantalla, diagramas o trazas visuales al agente en el mismo contexto de 262.144 tokens.
-- Evaluacion de adaptadores agenticos: util como referencia para medir el ahorro en llamadas a herramientas y tokens de razonamiento frente al modelo base en pipelines de investigacion.
-- Automatizacion de tareas con contexto largo: analisis de repositorios completos o trazas extensas que requieren decenas de miles de tokens de entrada sin truncar.
+- Agente de codigo autonomo en una sola GPU de 24 GB: el modelo puede ejecutar tareas de correccion de bugs y desarrollo con un suite de tests, como documenta la model card en tres tareas con `unittest`, manteniendo el contexto de la sesion en la RTX 3090.
+- Sustitucion de un agente base por uno con menos consumo de tokens: en pipelines donde el coste por sesion importa, el adaptador reduce llamadas a herramientas y tokens de salida con los mismos resultados, segun las mediciones del autor.
+- Analisis de repositorios grandes: con 262.144 tokens de contexto (y arranque hasta 400.000) puede cargar extractos extensos de codigo y documentacion en una sola sesion sin trocear.
+- Tareas de vision sobre capturas o diagramas: la torre de vision en Q8_0 permite procesar imagenes junto con texto en el mismo flujo image-text-to-text.
+- Diagnostico de trazas y errores: la model card incluye un benchmark con un traceback a diagnosticar, lo que encaja con flujos de triaje de incidencias en produccion.
+- Automatizacion de scripts de analisis de logs a partir de una especificacion, con tests unitarios como criterio de aceptacion.
+- Despliegue en estaciones de trabajo con una unica RTX 3090 o similar para equipos que no tienen acceso a clusters.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en una RTX 3090 de 24 GB con NInfer-all `2026-11-30.3`, harness pi 1.8.0, temperatura 1,0 y una peticion activa. Tres tareas de codificacion con tests unitarios, tres ejecuciones cada una.
+La model card reporta comparativas entre el modelo base y el adaptado bajo pi, sobre tres tareas de codigo con tests y tres ejecuciones cada una.
 
 | Metrica (9 ejecuciones) | Base UD-IQ4_XS | pi-adapted UD-IQ4_XS | Cambio |
 |---|---:|---:|---:|
-| Ejecuciones con todos los tests en verde | 9 / 9 | 9 / 9 | — |
+| Ejecuciones con todos los tests pasando | 9 / 9 | 9 / 9 | — |
 | Llamadas a herramientas | 78 | 54 | −31% |
 | Peticiones al servidor | 77 | 61 | −21% |
 | Tokens de salida | 50.657 | 29.329 | −42% |
-| — tokens de razonamiento | 30.778 | 13.022 | −58% |
-| — otros tokens de salida | 19.879 | 16.307 | −18% |
+| Tokens de razonamiento | 30.778 | 13.022 | −58% |
+| Otros tokens de salida | 19.879 | 16.307 | −18% |
 | Tiempo total | 427 s | 245 s | −43% |
 
-| Tarea | Llamadas (base → adaptado) | Tokens de salida | Tiempo |
+| Tarea | Llamadas a herramientas | Tokens de salida | Tiempo |
 |---|---:|---:|---:|
-| Localizar y corregir dos bugs | 8,7 → 6,3 | 5.196 → 2.574 | 47 s → 26 s |
-| TTL por clave con snapshot | 7,7 → 3,3 | 8.086 → 4.170 | 66 s → 32 s |
-| Script de analisis de logs | 9,7 → 8,3 | 3.604 → 3.033 | 30 s → 24 s |
+| Encontrar y corregir dos bugs en un paquete pequeno | 8,7 → 6,3 | 5.196 → 2.574 | 47 s → 26 s |
+| Anadir TTL por clave a un almacen clave-valor con formato de snapshot | 7,7 → 3,3 | 8.086 → 4.170 | 66 s → 32 s |
+| Escribir un script de analisis de logs a partir de una especificacion | 9,7 → 8,3 | 3.604 → 3.033 | 30 s → 24 s |
 
-| Rendimiento de decodificacion | Base | pi-adapted |
+| Carga de trabajo | Base UD-IQ4_XS | pi-adapted UD-IQ4_XS |
 |---|---:|---:|
 | Sesiones pi, todas las peticiones | 132,9 tok/s | 144,6 tok/s |
-| Peticiones de menos de 150 tokens | 162,3 tok/s | 162,3 tok/s |
-| Peticiones de 150 a 600 tokens | 141,7 tok/s | 137,1 tok/s |
+| Peticiones de menos de 150 tokens de salida | 162,3 tok/s | 162,3 tok/s |
+| Peticiones de 150 a 600 tokens de salida | 141,7 tok/s | 137,1 tok/s |
 | Peticiones de 600 tokens o mas | 129,7 tok/s | 145,4 tok/s |
-| Borradores DFlash2 aceptados (sesiones pi) | 53,5% | 57,2% |
-| Banco general, 700 tokens por peticion | 134,2 tok/s | 136,6 / 132,5 tok/s |
-| Borradores DFlash2 aceptados (banco general) | 44,9% | 46,6% / 43,8% |
+| Borradores DFlash2 aceptados en sesiones pi | 53,5% | 57,2% |
+| Benchmark general, 700 tokens por peticion | 134,2 tok/s | 136,6 tok/s / 132,5 tok/s |
+| Borradores DFlash2 aceptados en el benchmark general | 44,9% | 46,6% / 43,8% |
 
-La model card cita ademas cifras del adaptador original en Terminal-Bench 2.1 y SWE-bench Pro: 22–33% menos llamadas a herramientas, aproximadamente 40% menos tokens de salida y una mejora de 44,2% a 56,9% en Terminal-Bench 2.1 con limite de una hora por tarea. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+La model card tambien cita los resultados del adaptador original en Terminal-Bench 2.1 y SWE-bench Pro: entre 22 y 33% menos llamadas a herramientas, alrededor de 40% menos tokens de salida, y una mejora de 44,2% a 56,9% en Terminal-Bench 2.1 con limite de una hora por tarea.
+
+| Contexto | Prefill | Tiempo | Decodificacion a esa profundidad |
+|---|---:|---:|---:|
+| 150.000 tokens | 2.490 y 2.583 tok/s | 60 s | 118–133 tok/s |
+| 300.000 tokens | 1.898 y 1.924 tok/s | 158 s | 86–95 tok/s |
+| 399.470 tokens | 1.649 y 1.641 tok/s | 243 s | 64 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM: perfil medido en RTX 3090 de 24 GB con 15,6 GiB de pesos, 3.687 MiB de claves y valores RK8V4 para 262.144 tokens, 1.287 MiB de workspace, 147 MiB para el anillo y workspace de DFlash2 y 1,89 GiB libres.
-- GPU recomendadas: RTX 3090 (24 GB) es la referencia medida; cualquier GPU con 24 GB o mas deberia poder ejecutar el mismo perfil, aunque no se han publicado medidas en otras.
-- GPU de consumo: si cabe en tarjetas de 24 GB (RTX 3090, RTX 4090). No hay datos para tarjetas de 16 GB o menos.
-- Despliegue: exclusivamente mediante NInfer-all (release `2026-11-24.7` o posterior), con el comando `ninfer-serve`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI al tratarse de un formato `.ninfer` propietario.
-- Latencia y throughput: 145 tok/s en sesiones pi y 136,6 tok/s en banco general de 700 tokens, ambos medidos en RTX 3090 con una peticion activa.
+- GPU objetivo declarada: 24 GB de VRAM, probada en una NVIDIA RTX 3090.
+- Perfil de servicio de 262.144 tokens de contexto con cache KV RK8V4, vision residente en GPU, expertos en GPU y DFlash2 con `--draft-min-p 0.5`: deja 1,89 GiB libres en la tarjeta.
+- Perfil de 400.000 tokens: 5.402 MiB de claves y valores RK8V4 y 224 MiB libres en la RTX 3090. Un prompt de 403.390 tokens se rechaza de inmediato.
+- Tamano del repositorio: 17,2 GB, coherente con el empaquetado de pesos de texto, vision y drafters en un unico fichero.
+- Runtime: NInfer-all release `2026-11-30.3`, con la libreria `ninfer`.
+- Harness de referencia: pi 1.8.0 con API `openai-completions` y nivel de pensamiento "high".
+- Throughput medido en sesiones pi: 144,6 tok/s de media, con 145,4 tok/s en peticiones de 600 tokens o mas.
+- No se dispone de datos sobre otros backends de despliegue (vLLM, llama.cpp, Ollama, TGI) en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) para este artefacto ni para sus alternativas directas en la informacion proporcionada. La comparacion disponible es interna, frente al mismo artefacto sin adaptador.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento agentico |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling 2 Mini pi-adapted UD-IQ4_XS (este) | no disponible | 262.144 | Apache 2.0 | NInfer v3 | 54 llamadas, 29.329 tokens de salida en 245 s (9 ejecuciones) |
-| Inkling 2 Mini base UD-IQ4_XS | no disponible | 262.144 | Apache 2.0 | NInfer | 78 llamadas, 50.657 tokens de salida en 427 s (9 ejecuciones) |
-| harness-hub/Inkling-2-Mini-pi-adapted (adaptador sin cuantizar) | no disponible | no disponible | no disponible | safetensors (presumible) | Cifras de Terminal-Bench 2.1 y SWE-bench Pro citadas en su card |
+| Inkling-2-Mini-pi-adapted UD-IQ4_XS NInfer v3 | no disponible | 262.144 (hasta 400.000) | 144,6 tok/s en sesiones pi; 31% menos llamadas a herramientas que el base | Apache 2.0 | Hugging Face, formato NInfer |
+| Inkling-2-Mini-pi-adapted (base UD-IQ4_XS) | no disponible | 262.144 | 132,9 tok/s en sesiones pi; 78 llamadas a herramientas en el benchmark | Apache 2.0 | Hugging Face |
+| Inkling 2 Mini (modelo original) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+La informacion proporcionada solo permite comparar con el modelo base y su variante sin adaptador. No se dispone de datos de otros modelos de la misma categoria para una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- El adaptador pi prioriza la economia de pasos sobre la verificacion intermedia. En una partida de ajedrez por CLI, encadeno simulacion y jugada en una sola llamada de shell en 22 de 24 movimientos, jugo antes de leer el resultado y perdio en 24 movimientos; el modelo base mantuvo los pasos separados y aguanto 44. Para tareas de tipo comprobar-y-actuar, el artefacto base es mas seguro.
-- La reduccion del 58% en tokens de razonamiento implica menos deliberacion interna; puede degradar tareas que se benefician de un analisis extenso.
-- No hay informacion sobre sesgos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion no cuantificado; no se han publicado evaluaciones de fidelidad.
-- Idiomas soportados no documentados; el comportamiento multilingue es incierto.
-- Dependencia total del runtime NInfer-all: no es portable a vLLM, llama.cpp, Ollama ni TGI, lo que limita el despliegue en infraestructura estandar.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de las cifras del autor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el adaptador de origen deberian verificarse por separado antes de produccion.
-- El perfil medido asume una sola peticion activa; el throughput con concurrencia no esta documentado.
+- El adaptador puede fusionar pasos que la tarea pide mantener separados: en una partida de ajedrez por CLI encadeno simulacion y movimiento en una sola llamada de shell en 22 de 24 movimientos, jugando antes de poder leer la comprobacion. En otra sesion con el mismo brief mantuvo los pasos separados en los 196 movimientos, lo que indica variabilidad entre sesiones.
+- El ahorro de tokens proviene en gran parte de razonar menos (58% menos tokens de razonamiento), lo que puede afectar a tareas que requieren deliberacion extensa.
+- La model card no documenta sesgos conocidos, idiomas soportados ni riesgos de alucinacion especificos.
+- Las mediciones se realizaron con un unico perfil de servicio (RTX 3090, NInfer, pi 1.8.0, temperatura 1.0, una peticion activa); el rendimiento en otros entornos puede diferir.
+- El formato NInfer v3 y la libreria `ninfer` limitan la portabilidad a otros runtimes sin conversion previa.
+- El repositorio tiene 12 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del adaptador original antes de desplegar en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/DAXZEIT/Inkling-2-Mini-pi-adapted-UD-IQ4_XS-NInfer-v3
-- Modelo base con adaptador: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
-- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Runtime NInfer-all (releases): https://github.com/iamwavecut/ninfer-all/releases/latest
+- Modelo en Hugging Face: https://huggingface.co/DAXZEIT/Inkling-2-Mini-pi-adapted-UD-IQ4_XS-NInfer-v3
+- Modelo base (adaptador pi): https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
+- Modelo original Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Harness pi: https://github.com/earendil-works/pi

@@ -5,7 +5,7 @@
   "author": "gizai",
   "url": "https://huggingface.co/gizai/Qwen3-VL-4B-L35-Gizlang-Q8",
   "created_at": "2026-12-07T17:52:39.000Z",
-  "updated_at": "2026-12-08T17:32:51.000Z",
+  "updated_at": "2026-12-09T15:44:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 14,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 3949167360,
   "parameters_human": "3.95B",

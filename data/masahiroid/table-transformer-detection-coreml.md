@@ -2,109 +2,103 @@
 
 ## Resumen
 
-`masahiroid/table-transformer-detection-coreml` es una conversion no oficial a Core ML del modelo `microsoft/table-transformer-detection`, publicado por el usuario masahiroid en Hugging Face. Se trata de un detector de objetos especializado en localizar tablas dentro de imagenes de documentos (PDFs escaneados, fotografias de paginas, capturas), devolviendo cajas delimitadoras y la etiqueta correspondiente. La relevancia de esta ficha no esta en un nuevo modelo de lenguaje, sino en la disponibilidad del detector de tablas de Microsoft como artefacto Core ML ejecutable de forma local en iOS, iPadOS y macOS.
+`table-transformer-detection-coreml` es una conversión no oficial a Core ML del modelo `microsoft/table-transformer-detection`, desarrollada por el usuario masahiroid. El modelo original, creado por Microsoft Research, es un detector de tablas basado en la arquitectura DETR (ResNet-18 como backbone) que localiza tablas y tablas rotadas en imágenes de documentos. Esta versión empaqueta los pesos en formato Core ML (`mlprogram`) para su ejecución nativa en iOS y macOS, lo que permite integrar detección de tablas en aplicaciones Apple sin depender de PyTorch ni de un servidor remoto.
 
-El modelo base es un DETR con backbone ResNet18 y 28,8 millones de parametros, desarrollado por Microsoft como parte de la familia Table Transformer (TATR), asociada al conjunto de datos PubTables-1M y a la metrica de evaluacion GriTS. Esta version concreta se ha convertido con `torch.jit.trace` y `coremltools`, en precision float16 y con un formato de entrada fijo de 800x800 en NCHW. Al ser un detector DETR, no tiene decodificador autorregresivo ni cache KV: toda la inferencia es un unico paso forward.
+La relevancia de esta conversión es práctica: el modelo original está pensado para pipelines de Python, mientras que esta versión ofrece un artefacto de 0,1 GB con precisión float16 y entrada fija de 800x800 píxeles, listo para `coremltools` y para el runtime de Core ML en dispositivos Apple. Al tratarse de un modelo DETR de un solo paso (sin decodificador autorregresivo), la conversión es directa mediante `torch.jit.trace` y `coremltools`, sin necesidad de parches.
 
-Es relevante ahora porque permite integrar deteccion de tablas en aplicaciones Apple sin dependencia de servidores ni de frameworks de Python en tiempo de ejecucion, con un peso de repositorio de aproximadamente 0,1 GB y licencia MIT. El modelo acumula 0 descargas y 0 likes en el momento de redactar esta ficha, por lo que se trata de una publicacion muy reciente y sin adopcion registrada.
+El modelo tiene 28,8 millones de parámetros, detecta dos clases ("table" y "table rotated") y genera 15 consultas de objeto por imagen. Es una pieza especializada dentro de un pipeline de análisis documental, no un modelo generativo: su función es exclusivamente la detección de regiones de tabla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet18 (backbone) + DETR (encoder-decoder transformer, sin decodificador autorregresivo) |
-| Parametros totales | 28,8 millones (28.8M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de deteccion de objetos; entrada de imagen fija 800x800) |
-| Tipos de cuantizacion | float16 (fp16) |
-| Idiomas soportados | en (etiqueta declarada; el modelo es de vision, no procesa texto) |
+| Arquitectura | DETR (ResNet-18 backbone + transformer encoder-decoder de detección) |
+| Parametros totales | 28,8 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, sin contexto textual) |
+| Tipos de cuantizacion | float16 (única precisión publicada en el repo) |
+| Idiomas soportados | en, ja (etiquetas de la model card; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | Core ML (`mlpackage`, `mlprogram`, `minimum_deployment_target=macOS14`); modelo base en PyTorch |
-| Entrada | imagen RGB 800x800, NCHW, `pixel_values` float32 normalizado y `pixel_mask` int32 |
-| Salida | `logits` (15, 3) y `pred_boxes` (15, 4) normalizados (center_x, center_y, width, height) |
-| Etiquetas | `{0: "table", 1: "table rotated"}`, clase 2 = no object |
+| Formato de pesos | Core ML `mlpackage` (`mlprogram`, `minimum_deployment_target=macOS14`) |
+| Entrada | 800x800, NCHW, tamaño fijo, más `pixel_mask` de 800x800 |
+| Salidas | `logits` (15, 3) y `pred_boxes` (15, 4) normalizadas (cx, cy, w, h) |
+| Clases | 0: table, 1: table rotated, 2: no object |
+| Modelo base | microsoft/table-transformer-detection |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina un backbone convolucional ResNet18 con un transformer DETR. El backbone extrae caracteristicas de la imagen y el transformer, mediante un conjunto fijo de consultas (queries), predice simultaneamente las cajas y las clases en un unico paso forward, sin necesidad de anclas ni de supresion de no maximos dependiente del modelo. En esta conversion Core ML se exponen 15 consultas por imagen, con una tercera clase reservada para "no object". La ausencia de decodificador autorregresivo implica que no requiere cache KV, lo que simplifica la conversion y la ejecucion en dispositivos Apple.
+La arquitectura subyacente es DETR aplicado a detección de tablas: un backbone ResNet-18 extrae características de la imagen de entrada y un transformer encoder-decoder genera un conjunto fijo de 15 predicciones de objeto, cada una con logits de clase y una caja normalizada. Al no haber decodificador autorregresivo, la inferencia es un único forward pass, lo que simplifica tanto el despliegue como la conversión a Core ML. La conversión se realizó con `torch.jit.trace` y `coremltools`, sin monkeypatches, y asume que `pixel_mask` es siempre todo unos (una sola imagen, sin padding).
 
-El proceso de conversion descrito por el autor consistio en `torch.jit.trace` seguido de `coremltools`, sin necesidad de aplicar parches (monkey patches) al grafo. El resultado es un `mlprogram` en float16 con destino minimo macOS 14 y entrada fija de 800x800 en NCHW. En cuanto al entrenamiento del modelo original de Microsoft, la informacion proporcionada solo indica su vinculacion con el conjunto PubTables-1M y con la metrica GriTS; no se detallan el numero de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Estos datos figuran como no disponibles en la informacion consultada.
+No se dispone de información sobre los datos de entrenamiento del modelo original en la documentación proporcionada (número de tokens, composición del dataset, uso de RLHF/DPO). El modelo base fue publicado por Microsoft Research dentro del proyecto Table Transformer, orientado a comprensión de documentos. La conversión conserva los pesos originales en float16 y no aplica destilación ni fine-tuning adicional.
 
 ## Capacidades
 
-- Deteccion de tablas en imagenes de documentos: localiza regiones de tabla y devuelve cajas delimitadoras normalizadas.
-- Distincion entre tablas en orientacion normal y tablas rotadas mediante las etiquetas `table` y `table rotated`.
-- Salida estructurada por consulta: 15 grupos de `logits` y `pred_boxes` por imagen, con clase "no object" para consultas sin deteccion.
-- Inferencia en un unico paso forward, sin decodificacion autorregresiva ni cache KV.
-- Ejecucion local en dispositivos Apple a traves de Core ML.
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas.
+- Detección de tablas en imágenes de documentos, incluyendo tablas con orientación rotada.
+- Salida de cajas delimitadoras normalizadas (centro, ancho y altura) y puntuaciones de clase para 15 consultas por imagen.
+- Inferencia en un solo paso, apta para ejecución en dispositivo (on-device) en iOS y macOS.
+- Ejecución nativa mediante Core ML, sin dependencias de PyTorch en el runtime de destino.
 - No soporta tool calling ni function calling.
-- No implementa agentes ni razonamiento multi-paso.
-- No presenta capacidades multilingues en el sentido de procesamiento de lenguaje natural.
-- No incluye modo de pensamiento (thinking), vision-language, audio ni modos especiales adicionales.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No procesa texto ni lenguaje natural: las etiquetas de idioma (en, ja) corresponden a la documentación, no a capacidades lingüísticas.
+- No incluye visión general, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalizacion de documentos en aplicaciones iOS y macOS: la app carga una pagina escaneada, la redimensiona a 800x800 y usa el modelo para obtener las regiones de tabla antes de aplicar OCR u otro procesamiento.
-- Preprocesado en pipelines de extraccion de datos de PDFs: el detector identifica las zonas tabulares de cada pagina, que despues se recortan y se envian a un extractor de estructura o a un motor de OCR especializado.
-- Clasificacion y filtrado de documentos: en un flujo de ingesta masiva, el modelo permite descartar o priorizar paginas que contienen tablas frente a las que solo contienen texto corrido.
-- Deteccion de orientacion incorrecta: la etiqueta `table rotated` permite marcar paginas con tablas giradas para que un paso posterior las enderece antes de la extraccion.
-- Aplicaciones de escaneo de facturas, albaranes e informes financieros: la deteccion previa de tablas reduce el area que deben procesar los modulos de reconocimiento, mejorando el encuadre y el recorte.
-- Procesamiento on-device sin conexion: al ejecutarse como modelo Core ML, puede operar en el dispositivo sin enviar documentos a un servidor, lo que resulta util en entornos con requisitos de privacidad.
-- Asistentes de toma de notas y estudio: integrado en una app de camara o de captura de apuntes, puede resaltar automaticamente las tablas de un material escaneado para su posterior conversion a formato estructurado.
-- Automatizacion documental en macOS: scripts o apps de escritorio pueden invocar el modelo para clasificar grandes volumenes de documentos antes de decidir el pipeline de tratamiento.
+- Digitalización de documentos en apps iOS: integrar el `.mlpackage` en una app de escaneo para localizar tablas antes de recortarlas y enviarlas a un OCR o a un modelo de extracción de tablas.
+- Preprocesado en pipelines de OCR: usar las cajas detectadas para recortar regiones de tabla y alimentar un motor de reconocimiento estructurado, reduciendo el ruido de texto fuera de tabla.
+- Archivado documental en macOS: procesar lotes de PDF o imágenes renderizadas en una herramienta de escritorio para indexar páginas que contienen tablas.
+- Control de calidad de digitalizaciones: detectar páginas donde el detector no encuentra tablas esperadas para marcar revisiones manuales.
+- Extracción de tablas rotadas: el modelo distingue la clase "table rotated", útil en escaneos de documentos girados que requieren corrección de orientación previa.
+- Procesamiento offline y con privacidad: al ejecutarse on-device con Core ML, permite analizar documentos sensibles sin enviar imágenes a un servidor.
+- Filtrado previo en sistemas de gestión documental: descartar o priorizar páginas con tablas antes de aplicar modelos más costosos de comprensión de documentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, dado que se trata de un modelo de deteccion de objetos y no de lenguaje. El autor si documenta una validacion de precision comparando la salida fp16 de Core ML con la referencia PyTorch en fp32 sobre una unica imagen de validacion de COCO:
+La model card solo reporta una comparación de fidelidad de la conversión frente a la referencia PyTorch en fp32 sobre una imagen de validación de COCO:
 
 | Metrica | Resultado |
 |---|---|
-| Similitud coseno de `logits` | 0.9999995 |
-| Similitud coseno de `boxes` | 1.0 |
-| Coincidencia de etiquetas | 100% |
+| Similitud coseno de logits | 0,9999995 |
+| Similitud coseno de cajas | 1,0 |
+| Acuerdo de etiquetas | 100% |
 
-Esta comparacion se realizo sobre una sola imagen, por lo que constituye una comprobacion de fidelidad de la conversion, no una evaluacion exhaustiva de la calidad de deteccion del modelo.
+No se han publicado resultados de benchmarks estándar (mAP, precisión/recall en PubTables-1M u otros) en la información disponible. Tampoco se reportan latencia ni throughput.
 
 ## Requisitos de hardware
 
-- Peso del modelo: los 28,8 millones de parametros en float16 equivalen a aproximadamente 57,6 MB de pesos, coherente con el tamano de repositorio declarado de 0,1 GB.
-- Dispositivos objetivo: hardware Apple compatible con Core ML, con destino minimo de despliegue macOS 14. La inferencia puede ejecutarse en CPU, GPU o Apple Neural Engine segun lo decida Core ML.
-- VRAM estimada: no disponible de forma explicita; al ser un modelo de vision de 28,8M de parametros en fp16, la huella es reducida y esta pensada para ejecucion local en dispositivos Apple.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica a este artefacto, ya que el formato de pesos es Core ML y no esta orientado a CUDA.
-- Encaje en GPU de consumo: no aplica en el formato distribuido; el modelo base en PyTorch si es un modelo ligero que puede ejecutarse en GPU de consumo, pero ese caso no es el objetivo de esta conversion.
-- Opciones de despliegue: Core ML a traves de `coremltools` en Python, o integracion directa en aplicaciones iOS/macOS mediante Xcode y el framework Core ML.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no aplica en el sentido de GPU dedicada; el modelo está pensado para el runtime de Core ML en Apple Silicon y GPUs integradas.
+- Tamaño en disco: aproximadamente 0,1 GB para el repositorio; los pesos en float16 ocupan del orden de decenas de MB.
+- GPU recomendadas: no disponible para CUDA; el destino es Apple Silicon (M1 en adelante) y GPUs integradas de Mac, además de los SoC de iPhone e iPad compatibles con `minimum_deployment_target=macOS14`.
+- Cabe en hardware de consumo Apple: sí, por su tamaño (28,8 M de parámetros) y su entrada fija de 800x800.
+- Opciones de despliegue: Core ML (`coremltools` en Python, Core ML framework en Swift/Objective-C). No se distribuye en GGUF ni en safetensors, por lo que vLLM, llama.cpp, Ollama y TGI no son aplicables.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| masahiroid/table-transformer-detection-coreml (este) | 28,8M | Core ML (fp16, mlpackage) | 800x800 NCHW fija | MIT | Hugging Face |
-| microsoft/table-transformer-detection (base) | 28,8M | PyTorch | 800x800 (configurable) | no disponible en la informacion proporcionada | Hugging Face |
-| Variantes de Table Transformer para reconocimiento de estructura | no disponible en la informacion proporcionada | PyTorch | no disponible | no disponible | Hugging Face |
+| masahiroid/table-transformer-detection-coreml | 28,8 M | 800x800 fija | Core ML fp16 | MIT | Hugging Face |
+| microsoft/table-transformer-detection | 28,8 M | 800x800 | PyTorch (safetensors/bin) | MIT | Hugging Face |
+| microsoft/table-transformer-structure-recognition | no disponible | 1000x1000 | PyTorch | MIT | Hugging Face |
 
-La alternativa mas directa es el propio modelo base en PyTorch, que ofrece mayor flexibilidad de entrada y no impone el formato Core ML, a cambio de requerir un entorno Python y no estar optimizado para despliegue en dispositivos Apple. No se han identificado en la informacion disponible otras conversiones Core ML comparables de este mismo detector.
+La comparación directa más relevante es con el modelo base de Microsoft: misma arquitectura y pesos, pero distinto formato y runtime. La variante de reconocimiento de estructura resuelve una tarea complementaria (identificar filas, columnas y celdas), no la detección de tablas. No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Se trata de una conversion no oficial y no auditada por Microsoft; todo el merito del modelo original corresponde a sus autores.
-- La validacion de precision se realizo sobre una unica imagen de COCO, por lo que la evidencia sobre la fidelidad de la conversion es limitada.
-- La cuantizacion a float16 puede introducir pequenas desviaciones frente al modelo en fp32, aunque las metricas declaradas de similitud son muy altas.
-- La entrada es fija a 800x800 y `pixel_mask` se traza asumiendo siempre unos; el uso con padding tipo letterbox para preservar la relacion de aspecto no esta verificado.
-- El modelo solo detecta tablas; no reconoce la estructura interna de la tabla ni realiza OCR.
-- No procesa lenguaje natural ni texto: sus etiquetas y su comportamiento estan ligados a la deteccion visual.
-- La etiqueta de idioma es `en`, si bien se refiere a la metadata de la model card y no a una capacidad multilingue real del detector.
-- La licencia del artefacto es MIT, pero conviene verificar la licencia del modelo base antes de un uso comercial en produccion.
-- Con 0 descargas y 0 likes, no hay evidencia de adopcion ni de validacion por parte de la comunidad.
+- Conversión no oficial: no está publicada ni validada por Microsoft; el soporte y las garantías dependen del autor de la conversión.
+- Entrada fija de 800x800 y `pixel_mask` siempre a unos: el padding por lotes con preservación de aspecto no está verificado, lo que limita el procesamiento por lotes heterogéneo.
+- Solo detecta tablas: no reconoce estructura interna (filas, columnas, celdas) ni extrae contenido; requiere modelos complementarios.
+- Riesgo de falsos negativos y positivos en documentos con tablas parciales, muy pequeñas o con solapamientos; no se reportan métricas de precisión en producción.
+- Solo se ha validado la fidelidad numérica frente a PyTorch en una única imagen de COCO, no en un conjunto amplio.
+- Las etiquetas de idioma (en, ja) no implican capacidades multilingües del modelo, que no procesa texto.
+- Licencia MIT: permite uso comercial, pero conviene conservar los avisos de copyright del modelo base y de la conversión.
+- Al ser un artefacto Core ML, no es portable a entornos Linux/Windows con CUDA sin reconvertir el modelo original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masahiroid/table-transformer-detection-coreml
 - Modelo base: https://huggingface.co/microsoft/table-transformer-detection
-- Documentacion de Core ML: https://developer.apple.com/documentation/coreml
-- Herramienta de auditoria citada por el autor: https://github.com/masahirocom/model-audit-lite
-- Otra conversion Core ML del mismo autor: https://huggingface.co/masahiroid/ruri-v3-310m-coreml
-- Repositorio oficial de Table Transformer y PubTables-1M (referenciado en la busqueda): https://github.com/topics/table-detection
-- Listado de modelos Core ML: https://github.com/likedan/Awesome-CoreML-Models
-- Ficha del modelo base en theapplied.co: https://theapplied.co/models/microsoft-table-transformer-detection
+- Documentación de Core ML: https://developer.apple.com/documentation/coreml
+- Herramienta de auditoría del autor: https://github.com/masahiroid/model-audit-lite
+- README en japonés: https://huggingface.co/masahiroid/table-transformer-detection-coreml/blob/main/README.ja.md

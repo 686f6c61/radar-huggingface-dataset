@@ -2,88 +2,86 @@
 
 ## Resumen
 
-ESMC-300M es un modelo de lenguaje de proteinas desarrollado originalmente por Biohub (Chan Zuckerberg Initiative) y publicado en Hugging Face. Esta ficha concreta, `keiwoo/ESMC-300M`, es un espejo (mirror) de una revision especifica del modelo base `biohub/ESMC-300M`, fijada al commit `a59b831785f907e96e6a246b1d142bfb76df31ee`, que el autor utilizo como componente en su proyecto `keiwoo/HLA2Pep`, orientado a la prediccion de peptidos presentados por HLA.
+ESMC-300M es un modelo de embeddings de proteinas basado en la familia ESMC (EvolutionaryScale Modeling Cambrian), desarrollado originalmente por EvolutionaryScale y distribuido en el Hub por el usuario keiwoo. Esta ficha concreta corresponde a una revision fijada del modelo base `biohub/ESMC-300M`, empleada como componente en el pipeline del proyecto `keiwoo/HLA2Pep`, orientado a la prediccion de presentacion de peptidos por moleculas HLA. El modelo resuelve el problema de representar secuencias de aminoacidos como vectores densos utiles para tareas downstream de biologia computacional.
 
-El modelo pertenece a la familia ESMC (ESM Cambrian), la sucesora de la familia ESM-2 de Meta, y esta disenado para generar representaciones (embeddings) de secuencias de aminoacidos. Con aproximadamente 333 millones de parametros, se situa en el rango medio de la familia y esta pensado para tareas downstream de biologia computacional: prediccion de estructura, clasificacion de variantes, diseno de proteinas y, en este caso concreto, modelado de interacciones peptido-MHC.
+Tecnicamente se trata de un transformer de proteinas con aproximadamente 333 millones de parametros (332.997.184 segun los pesos en safetensors), almacenado en formato safetensors y con un tamano de repositorio de 1,3 GB. No es un modelo generativo de texto: su proposito es producir representaciones (embeddings) de secuencias proteicas que alimentan clasificadores, buscadores de similitud o modelos de prediccion estructural y funcional.
 
-Es relevante porque ofrece una licencia Apache 2.0 completamente permisiva (a diferencia de las restricciones de uso de algunas versiones de ESM-2), lo que facilita su integracion en pipelines comerciales de descubrimiento de farmacos y biotecnologia. El repositorio ocupa 1,3 GB y contiene unicamente pesos en formato safetensors.
+Su relevancia actual radica en que los modelos de lenguaje de proteinas de escala media como este ofrecen un equilibrio entre calidad de representacion y coste de inferencia, lo que los hace adecuados para pipelines de bioinformatica que necesitan procesar grandes volumenes de secuencias. Esta revision concreta es relevante para quienes quieran reproducir exactamente los resultados del proyecto HLA2Pep, ya que fija un commit especifico del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo ESM (encoder de proteinas), familia ESMC |
-| Parametros totales | 332.997.184 (~333 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente fp32/bf16) |
+| Arquitectura | Transformer de proteinas (familia ESMC, ESM Cambrian) |
+| Parametros totales | 332.997.184 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no aplica (modelo de secuencias de proteinas, no de lenguaje natural) |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-ESMC es la evolucion de la familia ESM de Meta AI, desarrollada por Biohub. La arquitectura es un transformer encoder (estilo BERT) adaptado a secuencias de aminoacidos, con tokenizacion a nivel de residuo. El modelo se entrena de forma auto-supervisada sobre grandes bases de datos de secuencias proteicas (UniRef y similares), mediante objetivos de enmascaramiento de residuos. La familia ESMC se entrena sobre un corpus de secuencias mas amplio y diverso que ESM-2, con mejoras en la representacion de proteinas remotamente relacionadas.
+La informacion disponible no detalla la arquitectura interna de esta revision mas alla de su pertenencia a la familia ESMC. Por la denominacion y el tamano (unos 333 millones de parametros), se corresponde con el modelo de escala 300M de la familia ESM Cambrian, que emplea una arquitectura transformer entrenada sobre secuencias de proteinas. Los detalles sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO (no aplicable en el sentido habitual de modelos de lenguaje) o innovaciones tecnicas concretas no estan disponibles en la informacion proporcionada.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero exacto de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de ajuste fino supervisado o RLHF. La model card del espejo es minima y solo indica la revision concreta utilizada. El modelo base `biohub/ESMC-300M` es la fuente autorizada para esos detalles.
+Esta ficha concreta es una revision fijada (commit `a59b831785f907e96e6a246b1d142bfb76df31ee`) del modelo `biohub/ESMC-300M`, publicada por el usuario keiwoo para garantizar la reproducibilidad del pipeline HLA2Pep. No se documentan cambios ni ajustes respecto al modelo base; se trata de una copia de referencia.
 
 ## Capacidades
 
-- Generacion de embeddings de alta calidad para secuencias de proteinas, utiles como features en tareas downstream.
-- Prediccion de propiedades estructurales y funcionales a partir de la secuencia (via probing o fine-tuning).
-- Clasificacion de variantes y prediccion de efectos de mutaciones.
-- Modelado de interacciones peptido-proteina (uso demostrado en HLA2Pep para presentacion de peptidos por HLA).
-- No soporta tool calling ni function calling: es un modelo de representacion, no un LLM conversacional.
-- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM de texto.
-- No tiene capacidades multilingues en lenguaje natural; su "lenguaje" es el alfabeto de aminoacidos.
-- No dispone de modo thinking, vision ni audio.
+- Generacion de embeddings de secuencias de proteinas para tareas downstream.
+- Representacion de secuencias de aminoacidos en espacio vectorial, util para similitud, clasificacion y regresion sobre proteinas.
+- Uso como extractor de caracteristicas congelado en pipelines de aprendizaje supervisado (por ejemplo, prediccion de union peptido-HLA).
+- Soporte de tool calling / function calling: no disponible (no es un modelo conversacional).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no aplica.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Prediccion de presentacion de peptidos por HLA: el modelo genera embeddings de peptidos que se combinan con representaciones del alelo HLA para predecir la afinidad de union, tal como se hace en el proyecto HLA2Pep que motiva este espejo.
-- Anotacion funcional de proteinas: usar los embeddings como entrada a clasificadores ligeros para asignar familias o funciones a secuencias no caracterizadas.
-- Prediccion de efectos de variantes missense: comparar embeddings de la secuencia wild-type y mutante para estimar patogenicidad, un flujo habitual en genomica clinica.
-- Filtrado en pipelines de diseno de proteinas: puntuar candidatos generados por modelos generativos antes de sintesis experimental, reduciendo coste de validacion.
-- Busqueda de homologos remotos: emplear las representaciones para recuperar proteinas estructuralmente similares con baja identidad de secuencia.
-- Extraccion de features para modelos de estructura: alimentar cabezas de prediccion de contacto o distancia en pipelines tipo AlphaFold-lite.
-- Investigacion en inmunologia computacional: modelar repertorios de peptidos y su interaccion con el sistema inmune.
+- Prediccion de presentacion de peptidos por HLA: el modelo se usa como codificador de secuencias en el pipeline HLA2Pep, generando embeddings que alimentan un clasificador de union peptido-MHC. Es adecuado porque captura dependencias contextuales entre residuos que los metodos basados en motivos no recogen.
+- Anotacion funcional de proteinas: extraer embeddings de secuencias desconocidas y entrenar un clasificador ligero sobre familias funcionales o localizaciones subcelulares.
+- Busqueda de similitud proteica: indexar embeddings de un proteoma de referencia y recuperar vecinos mas cercanos para secuencias query, como alternativa o complemento a BLAST.
+- Prediccion de propiedades fisicoquimicas: usar los embeddings como entrada a modelos de regresion para estabilidad termica, solubilidad o puntos de mutacion.
+- Priorizacion de variantes: representar variantes missense y comparar sus embeddings con la secuencia wild-type para priorizar variantes de efecto probable.
+- Filtrado en pipelines de diseno de proteinas: puntuar candidatos generados por modelos generativos mediante la distancia de sus embeddings a una referencia funcional.
+- Reproduccion de experimentos publicados: al fijar una revision concreta, permite replicar exactamente los resultados de HLA2Pep y otros trabajos que dependan de este commit.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del espejo no incluye metricas; para datos de rendimiento del modelo base habria que consultar la documentacion de `biohub/ESMC-300M`.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: ~1,3 GB de pesos mas activaciones; en la practica, 2-3 GB para secuencias de longitud moderada.
-- En bf16/fp16: ~0,7 GB de pesos; inferencia holgada en GPUs consumer.
-- Cabe en cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3050, RTX 4060, etc.); tambien en CPU para lotes pequenos.
-- GPU recomendadas para produccion: A100, H100 o L40S para alto throughput por lotes; RTX 4090 para desarrollo.
-- Opciones de despliegue: PyTorch nativo, Hugging Face Transformers, ONNX Runtime; no es compatible con vLLM ni llama.cpp porque no es un modelo generativo de texto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,3-1,5 GB en precision completa (fp32) para los pesos; en fp16 alrededor de 0,7 GB, mas memoria para activaciones segun la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para lotes pequenos; A100, H100 o RTX 4090 para procesar grandes volumenes de secuencias con alto throughput.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060 o superiores, e incluso en CPU para lotes reducidos.
+- Opciones de despliegue: al ser un modelo de embeddings, se integra mediante la libreria `transformers` de Hugging Face o `fair-esm`/ESM; no esta pensado para servidores de inferencia conversacional como vLLM o TGI, aunque puede servirse con un wrapper propio (FastAPI, TorchServe) o exportarse a ONNX.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| keiwoo/ESMC-300M (este) | 333 M | no disponible | Apache 2.0 | Hugging Face |
-| biohub/ESMC-300M | 333 M | no disponible | Apache 2.0 | Hugging Face |
-| facebook/esm2_t12_35M_UR50D | 35 M | 1024 residuos | MIT | Hugging Face |
-| facebook/esm2_t33_650M_UR50D | 650 M | 1024 residuos | MIT | Hugging Face |
+| keiwoo/ESMC-300M (esta ficha) | 332.997.184 | no disponible | apache-2.0 | Hugging Face |
+| biohub/ESMC-300M (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
+| ESM-2 650M (Meta) | 650M | 1024 residuos (tipico) | no disponible | Hugging Face |
+| ESM-2 150M (Meta) | 150M | 1024 residuos (tipico) | no disponible | Hugging Face |
 
-La comparativa con ESM-2 es la mas directa por tratarse de la generacion anterior de la misma linea. ESMC-300M ocupa un punto intermedio de tamano entre las variantes pequenas y grandes de ESM-2, con la ventaja de una licencia Apache 2.0 mas permisiva que la de algunas versiones de ESM-2 con restricciones de uso comercial.
+Los datos de la fila del modelo base y de los ESM-2 son de referencia general y no proceden de la informacion proporcionada; verifiquense antes de usarlos en produccion. No se dispone de comparativas de rendimiento publicadas para esta revision concreta.
 
 ## Limitaciones y advertencias
 
-- Es un espejo de una revision concreta del modelo base; no incorpora mejoras posteriores ni correcciones que Biohub pueda publicar en `biohub/ESMC-300M`.
-- La model card es minima: no documenta sesgos, datos de entrenamiento ni limitaciones especificas.
-- Riesgo de alucinacion en sentido figurado: los embeddings pueden producir predicciones erroneas si se usan fuera del dominio de entrenamiento (proteinas muy divergentes, peptidos no naturales).
-- No es un modelo generativo de texto: no debe usarse como LLM ni para tareas de lenguaje natural.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y las condiciones de los datos de entrenamiento originales.
-- Para produccion, se recomienda usar el modelo base oficial en lugar de este espejo, salvo que se necesite reproducibilidad exacta del commit referenciado.
-- No hay garantias de mantenimiento ni soporte por parte del autor del espejo.
+- Modelo de embeddings de proteinas: no genera texto ni mantiene conversaciones; cualquier uso como modelo de lenguaje seria incorrecto.
+- No se documentan sesgos especificos, pero al entrenarse sobre bases de datos de proteinas puede heredar el sesgo hacia organismos y familias sobrerrepresentadas.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero los embeddings pueden producir representaciones poco fiables para proteinas muy alejadas de la distribucion de entrenamiento.
+- Limitaciones de contexto e idioma: la longitud maxima de secuencia no esta documentada en la informacion disponible; secuencias muy largas pueden requerir truncamiento o segmentacion.
+- Licencia apache-2.0: permite uso comercial y modificacion, pero conviene verificar la licencia del modelo base `biohub/ESMC-300M` y los terminos de EvolutionaryScale para los pesos originales.
+- Repositorio con muy baja adopcion (38 descargas, 0 likes): no hay evidencia de validacion por parte de la comunidad; para produccion es preferible usar el modelo base oficial salvo que se requiera exactamente esta revision.
+- Al ser una copia de una revision concreta, no recibira actualizaciones ni correcciones del modelo original.
 
 ## Enlaces
 
-- Repositorio del espejo: https://huggingface.co/keiwoo/ESMC-300M
+- Modelo en Hugging Face: https://huggingface.co/keiwoo/ESMC-300M
+- Proyecto HLA2Pep: https://huggingface.co/keiwoo/HLA2Pep
 - Modelo base: https://huggingface.co/biohub/ESMC-300M
-- Proyecto que lo utiliza: https://huggingface.co/keiwoo/HLA2Pep

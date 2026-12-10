@@ -2,112 +2,114 @@
 
 ## Resumen
 
-BeeNara Big v0.5 es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-2B-Base, desarrollado por Kwokou, especializado en clasificación de documentos dentro de un árbol de carpetas completo. A diferencia de un clasificador convencional, el modelo recibe el documento (texto y, opcionalmente, la imagen de la página) junto con la jerarquía entera de carpetas del usuario, de 3 a varios cientos, y devuelve una probabilidad calibrada para cada carpeta y para la opción "ninguna encaja". Resuelve el problema del archivado automático de documentos personales y empresariales con control de riesgo explícito.
+BeeNara Big v0.6.1 es un modelo de clasificación de documentos zero-shot desarrollado por Kwokou, afinado a partir de Qwen/Qwen3.5-2B-Base. Su tarea es concreta y poco habitual: recibe un documento (texto y, opcionalmente, la imagen de la página) junto con el árbol de carpetas completo de un usuario, de 3 a varios cientos de carpetas, y devuelve una probabilidad calibrada para cada carpeta y para la opción "ninguna encaja". No genera texto libre: emite una distribución de probabilidad sobre un conjunto dinámico de etiquetas definido en tiempo de inferencia.
 
-La propuesta técnica se apoya en tres pilares: una pasada única sobre el árbol completo de carpetas codificado como rutas de texto, la incorporación de la imagen de página en la mitad de las tareas de entrenamiento, y una calibración que permite umbrales de riesgo para decidir cuándo ordenar de forma autónoma y cuándo pedir confirmación al usuario. El modelo se distribuye como adaptador de 164 MB que requiere el base de 4,6 GB.
+El modelo resuelve el problema de la clasificación documental cuando el esquema de carpetas es abierto, cambia por usuario y no se conoce de antemano, algo que los clasificadores supervisados tradicionales no cubren. La innovación principal es la abstención calibrada: para árboles de 3 a 199 carpetas existen umbrales de riesgo que permiten ordenar automáticamente con un objetivo de como máximo un 1 % de errores entre las decisiones automáticas; por encima de 199 carpetas el modelo solo sugiere y el usuario confirma.
 
-Es relevante ahora porque introduce la abstención calibrada como ciudadano de primera clase en clasificación documental: en árboles de 3 a 49 carpetas ordena solo con una tasa de error en torno al 1 %, y en árboles mayores sugiere en lugar de decidir. Frente a v0.4 mejora la exactitud global del 83,6 % al 87,4 % en las mismas 2.400 tareas de evaluación.
+La versión v0.6.1 consolida los pesos LoRA de v0.6 en las capas del lenguaje, conserva únicamente las 16 capas que el modelo utiliza y elimina la cabeza de predicción multi-token del modelo base. El resultado es un único archivo `model.safetensors` de 3,5 GB que no requiere `peft`, con 1.755.487.104 parámetros totales y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen3.5-2B-Base) |
-| Parametros totales | 2B en el modelo base; adaptador LoRA de 164 MB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en tokens; en pruebas, un árbol de 644 carpetas cupo en contexto y uno de ~750 no |
-| Tipos de cuantizacion | No disponible; el base carga en bf16 en GPU y fp32 en CPU |
-| Idiomas soportados | Aleman (de), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Adaptador PEFT/LoRA (safetensors) + modelo base Qwen3.5-2B-Base |
+| Arquitectura | Transformer decoder-only (Qwen3.5) con LoRA fusionada en las capas del lenguaje; 16 capas conservadas |
+| Parametros totales | 1.755.487.104 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la model card menciona soporte de árboles de 3 a varios cientos de carpetas y contexto largo, sin cifra de tokens) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; carga en bf16 en GPU y fp32 en CPU) |
+| Idiomas soportados | de, en (prompt interno conmutable entre alemán e inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bfloat16; `model.safetensors` de 3,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (paper arXiv:2106.09685) sobre Qwen3.5-2B-Base. La entrada combina el texto del documento, opcionalmente la imagen de la página, y el árbol completo de carpetas serializado como rutas tipo `Finanzen/Steuer/2025`; una sola pasada forward produce la distribución de probabilidad sobre todas las carpetas más la clase "ninguna encaja". El pipeline declarado es zero-shot-classification. La calibración se apoya en técnicas de calibración de probabilidades (referencia arXiv:1706.04599) y el control de riesgo en abstención selectiva (referencia arXiv:2110.01052); el tag arXiv:1910.09700 corresponde a la familia de métricas de calibración.
+El modelo parte de Qwen/Qwen3.5-2B-Base, un transformer decoder-only, y se afina mediante LoRA sobre las capas del lenguaje. En v0.6.1 los pesos LoRA se fusionan en float64 y se almacenan en bfloat16, se descartan las capas no utilizadas (quedan 16) y se elimina la cabeza de predicción multi-token del modelo base, que BeeNara nunca empleó. La entrada combina el texto del documento con la representación del árbol de carpetas completo, y el modelo produce una probabilidad por carpeta más una probabilidad para "ninguna encaja". La fusión se validó comparando con v0.6: en 12 tareas de prueba las probabilidades difieren como máximo 0,001 en CPU y 0,003 en GPU, con el mismo primer resultado en las 12.
 
-El entrenamiento se realizó sobre documentos sintéticos o reescritos por modelos profesor: en v0.5 se añadió Gemma 4 para reescribir los datos de propietario de los documentos existentes, que provienen de v0.4. Cada área del árbol (persona, familia, empresa, asociación) recibe una identidad y los documentos la nombran, de modo que el modelo aprende a distinguir áreas con subcarpetas homónimas (por ejemplo, dos `Steuer/2025`). Se entrenó dos veces con semillas distintas y se publica la semilla 1, elegida sobre un conjunto de selección separado del benchmark. El coste declarado es de 14.000 kg CO2eq como cota superior del ciclo v0.5 completo, con 1x RTX A6000 (48 GB) para este modelo y 2x RTX A6000 para el proyecto, en Alemania.
+El entrenamiento se realizó sobre datos propios de clasificación documental con árboles de carpetas y documentos; la model card indica que los datos de entrenamiento son los de v0.5 y que se contabilizan allí, sin detallar el número de tokens ni la composición exacta del dataset. No se menciona RLHF ni DPO. La calibración se rehizo para v0.6.1 porque está ligada a los pesos exactos mediante SHA-256, y es la pieza que habilita la abstención y el ordenamiento automático con umbrales de riesgo. El consumo declarado es de 7.900 kg CO2eq como cota superior para todo el ciclo v0.6 más la fusión, calibración y evaluación de v0.6.1, con 1x NVIDIA RTX A6000 (48 GB) para este modelo y 2x RTX A6000 para el proyecto, en Alemania.
 
 ## Capacidades
 
-- Clasificación zero-shot de documentos en árboles de carpetas de 3 a varios cientos de entradas, con rutas jerárquicas como etiquetas.
-- Abstención calibrada: devuelve la probabilidad de "ninguna carpeta encaja" con una recall del 85,8 % en las tareas de benchmark.
-- Decisión autónoma con umbrales de riesgo para árboles de 3–9, 10–24 y 25–49 carpetas (ordena el 72 %, 57 % y 49 % de las tareas con errores del 0,3 %, 0,9 % y 1,0 % respectivamente).
-- Sugerencia con confirmación del usuario en árboles de 50 carpetas en adelante.
-- Lectura multimodal: usa la imagen de la página (membrete, logotipo, maquetación) junto al texto en la mitad de las tareas de entrenamiento; también funciona solo con texto.
-- Desambiguación por área: distingue áreas con subcarpetas de nombre idéntico si los nodos superiores llevan el nombre del propietario.
-- Petición explícita de intervención cuando el texto no basta: reparte la probabilidad entre dos carpetas igual de plausibles (confianza mediana de 0,50 en esas tareas).
-- Estabilidad ante reordenación: barajar la lista de carpetas cambia la decisión en el 2,3 % de las tareas.
-- Soporte de nombres de carpeta libres, con descripción opcional tras un guion.
-- Cambio de idioma interno del prompt entre aleman e ingles mediante el parámetro `language`.
+- Clasificación zero-shot de documentos sobre un árbol de carpetas arbitrario, con nombres de carpeta en texto libre y rutas jerárquicas tipo `Finanzen/Steuer/2025`.
+- Descripciones opcionales por carpeta, pasadas en línea tras el nombre o mediante el parámetro `descriptions`, para mejorar la discriminación.
+- Abstención calibrada: probabilidad explícita de "ninguna de estas carpetas encaja".
+- Ordenamiento automático con umbrales de riesgo para árboles de 3 a 199 carpetas; por encima de 199 solo sugiere.
+- Entrada multimodal: acepta imágenes de página mediante `images=[...]` (rutas de archivo o imágenes PIL), además del texto.
+- Soporte de contexto largo para árboles de varios cientos de carpetas.
+- Distinción de áreas dentro de un mismo árbol (por ejemplo, hogar y empresa) si se nombran en las carpetas superiores.
+- Prompt interno conmutable entre alemán e inglés mediante `language="en"`.
+- No es un modelo generativo de texto libre ni soporta tool calling ni razonamiento multi-paso en el sentido de un agente conversacional.
 
 ## Casos de uso
 
-- Archivado automático de documentos fiscales personales: el modelo recibe el texto del justificante o de la declaración y el árbol `Finanzen/Steuer/2024`, `Finanzen/Steuer/2025`, etc., y asigna la carpeta con umbral de riesgo; en árboles de hasta 49 carpetas puede mover el fichero sin intervención con una tasa de error en torno al 1 %.
-- Gestión documental de despachos y asesorías: con árboles de 50 a 199 carpetas, donde alcanza el 90 % de exactitud, el modelo propone la carpeta y el gestor confirma, reduciendo el tiempo de clasificación manual en lotes grandes.
-- Separación de documentación de hogar y empresa: si el árbol nombra las áreas (`Familie Berger/...` y `Berger GmbH/...`), el modelo distingue a qué área pertenece un documento aunque las subcarpetas sean homónimas, evitando el error típico de archivar una factura de empresa en el área personal.
-- Digitalización con OCR y visión: en flujos donde el texto extraído es pobre o ambiguo (escaneos, facturas con membrete), se pasa también la imagen de la página mediante `images=[...]` para aprovechar logotipos y maquetación como señal adicional.
-- Enrutado en sistemas de gestión documental (DMS): integrado como paso previo a la indexación, el modelo clasifica cada documento entrante contra el árbol de carpetas del repositorio y deja en cola de revisión humana solo los casos con baja confianza o con "ninguna encaja" alto.
-- Detección de documentación huérfana: la clase "ninguna encaja" (recall del 85,8 %) permite detectar documentos que no corresponden a ninguna carpeta existente y proponer la creación de una nueva categoría en lugar de forzar una asignación incorrecta.
-- Despliegue en CPU para clasificación ligera: el hermano pequeño BeeNara decide entre hasta 9 carpetas en CPU; BeeNara Big, con base de 2B, cubre árboles mayores en GPU o CPU en fp32 cuando el volumen no exige latencia baja.
-- Clasificación multilingüe de correspondencia: soporta aleman e ingles, útil en entornos empresariales centroeuropeos con documentación en ambos idiomas.
+- Ordenación automática de documentos fiscales y financieros: con un árbol de hasta 199 carpetas, el modelo clasifica facturas, declaraciones y extractos bancarios y ordena sin intervención cuando la probabilidad supera el umbral de riesgo, con un objetivo de como máximo un 1 % de errores entre las decisiones automáticas.
+- Gestión documental personal en escritorios y unidades de red: el usuario define su propio árbol de carpetas y el modelo propone destino para cada archivo nuevo, pidiendo confirmación cuando la confianza es baja o cuando el árbol supera las 199 carpetas.
+- Digitalización de archivos administrativos: combinando `images=[...]` con el texto extraído por OCR, el modelo aprovecha la imagen de la página para desambiguar documentos con texto escaso, como formularios o certificados.
+- Separación de contextos mixtos en un mismo árbol: en árboles que mezclan un hogar y una empresa, nombrar las áreas en las carpetas superiores (`Familie Berger/Steuer/2025` frente a `Berger GmbH/Steuer/2025`) permite al modelo asignar cada documento al área correcta.
+- Enrutamiento en pipelines de ingesta documental: el modelo devuelve una distribución de probabilidad calibrada por carpeta, lo que permite integrarlo como paso de clasificación previo a un sistema de almacenamiento, con la opción de "ninguna encaja" como señal para enviar el documento a revisión humana.
+- Clasificación multilingüe alemán-inglés en entornos corporativos: con `language="en"` el prompt interno cambia de idioma, útil en organizaciones con documentación en ambas lenguas y árboles de carpetas con nombres en inglés.
+- Despliegue en CPU para volumen moderado: el modelo funciona en CPU en fp32 y en GPU en bf16, lo que permite integrarlo en estaciones de trabajo sin GPU dedicada para lotes pequeños.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre un "mundo" retenido: árboles, nombres de carpeta y documentos no vistos en entrenamiento. 2.400 tareas, 400 por tamaño de lista, incluyendo tareas sin carpeta válida, con solo una carpeta vecina similar y con la carpeta padre como respuesta correcta. Inferencia calibrada en PyTorch bf16.
+Resultados sobre un conjunto retenido de 2.400 tareas (árboles, nombres de carpeta y documentos nunca usados en entrenamiento, 400 por tamaño de lista), calibrado y en PyTorch bf16:
 
-| Metrica | BeeNara Big v0.5 | BeeNara Big v0.4 |
-|---|---|---|
-| Exactitud global (2.400 tareas) | 87,4 % | 83,6 % |
-| Exactitud en árboles de 3–199 carpetas | 89–95 % | No disponible |
-| Exactitud en árboles de 50–199 carpetas | 90 % | 84 % |
-| Exactitud en árboles de 200+ carpetas | 66 % | No disponible |
-| Recall de "ninguna encaja" | 85,8 % | 75,7 % |
-| Error de calibración esperado (ECE) | 0,019 | No disponible |
-| Cambio de decisión al barajar carpetas | 2,3 % | No disponible |
-| Tareas ordenadas automáticamente (3–9 / 10–24 / 25–49 carpetas) | 72 % / 57 % / 49 % | Solo 3–9 carpetas |
-| Tasa de error en ordenación automática (3–9 / 10–24 / 25–49) | 0,3 % / 0,9 % / 1,0 % | No disponible |
-| Confianza mediana en tareas ambiguas | 0,50 | 0,72 |
+| Carpetas en el arbol | Tareas | Precision v0.6.1 | Precision v0.6 | Precision v0.5 | Ordenado automatico v0.6.1 (errores) |
+|---|---|---|---|---|---|
+| 3–9 | 400 | 93,5 % | 93,3 % | 95,2 % | 53,5 % (0 %) |
+| 10–24 | 400 | 91,8 % | 91,8 % | 93,5 % | 39,0 % (0,6 %) |
+| 25–49 | 400 | 88,8 % | 89,0 % | 89,2 % | 42,8 % (0 %) |
+| 50–99 | 400 | 91,3 % | 91,3 % | 90,5 % | 28,0 % (0 %) |
+| 100–199 | 400 | 89,3 % | 89,3 % | 90,2 % | 43,3 % (0,6 %) |
+| 200 o mas | 400 | 65,8 % | 65,5 % | 65,8 % | sin umbral |
+| **Total** | 2.400 | **86,7 %** | 86,7 % | 87,4 % | — |
+
+| Metrica | v0.6.1 | v0.6 | v0.5 |
+|---|---|---|---|
+| Recall de "ninguna encaja" | 79,5 % | 79,5 % | 85,8 % |
+| Precision de "ninguna encaja" | 79,1 % | 78,8 % | 75,4 % |
+| Falsos "ninguna encaja" | 6,3 % | 6,5 % | 8,5 % |
+| Error de calibracion (ECE) | 0,025 | 0,024 | 0,019 |
+| AUROC acierto frente a error | 0,91 | 0,91 | 0,91 |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base Qwen3.5-2B ocupa 4,6 GB en bf16 y el adaptador 164 MB; en fp32 sobre CPU el consumo de memoria es aproximadamente el doble.
-- GPU recomendadas: el autor entrenó con 1x NVIDIA RTX A6000 (48 GB); para inferencia basta una GPU con al menos 6–8 GB de VRAM en bf16.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) en bf16.
-- CPU: funciona en fp32; el hermano pequeño BeeNara está pensado para CPU con hasta 9 carpetas, mientras que BeeNara Big con árboles grandes en CPU será notablemente más lento.
-- Opciones de despliegue: el autor proporciona el script `beenara_big.py` con la clase `BeeNaraBig` (requiere torch, transformers>=5.17, peft, safetensors, tokenizers, huggingface_hub y pillow). No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el archivo de pesos es de 3,5 GB en bfloat16; en GPU se carga en bf16 y en CPU en fp32 (aproximadamente 7 GB en memoria del sistema).
+- GPU recomendadas: el autor entrenó con 1x NVIDIA RTX A6000 (48 GB) para este modelo y 2x RTX A6000 para el proyecto; para inferencia basta con una GPU consumer con al menos 4-5 GB libres en bf16.
+- Cabe en GPU consumer: sí, en tarjetas con 6 GB o más (RTX 3060, RTX 4060, RTX 4090, etc.) en bf16.
+- Despliegue: carga mediante el script propio `beenara_big.py` con `transformers>=5.17`, `safetensors`, `tokenizers`, `huggingface_hub` y `pillow`; no requiere `peft` en v0.6.1. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: en las mediciones del autor, 113 s en CPU para un árbol de 630 carpetas (frente a 134 s de v0.6). No se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BeeNara Big v0.5 | 2B base + LoRA 164 MB | Árbol de hasta ~644 carpetas | Clasificación documental con abstención | Apache 2.0 | Ordena solo hasta 49 carpetas; sugiere en árboles mayores |
-| BeeNara (hermano pequeño) | No disponible | Hasta 9 carpetas | Clasificación documental en CPU | No disponible | Decide entre como máximo 9 carpetas en CPU |
-| Qwen3.5-2B-Base | 2B | No disponible | Modelo base generalista | No disponible | No incluye calibración ni abstención específica para árboles de carpetas |
+| BeeNara Big v0.6.1 | 1.755.487.104 | no disponible | Clasificacion zero-shot con arbol de carpetas y abstencion | apache-2.0 | Hugging Face |
+| BeeNara (hermano pequeno) | no disponible | no disponible | Hasta 9 carpetas, en CPU | no disponible | Hugging Face (Kwokou/BeeNara) |
+| Qwen/Qwen3.5-2B-Base | no disponible | no disponible | Modelo base generativo | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de terceros para establecer una comparación cuantitativa con otros clasificadores documentales zero-shot.
+No se dispone de datos de benchmarks comparativos con clasificadores zero-shot genéricos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta aleman e ingles; documentos en otros idiomas no están cubiertos por el entrenamiento declarado.
-- En árboles de 200 carpetas o más la exactitud cae al 66 % y la calibración no encuentra umbral de riesgo, por lo que el modelo solo sugiere y requiere confirmación humana.
-- El límite práctico de contexto se sitúa entre 644 y 750 carpetas; por encima, el árbol no cabe en una pasada.
-- La desambiguación entre áreas depende de que los nodos superiores lleven el nombre del propietario; si el árbol no nombra sus áreas, el modelo reparte la probabilidad y pide intervención.
-- Riesgo de alucinación de carpeta: aunque la calibración mitiga el problema, en árboles grandes puede asignar una carpeta plausible pero incorrecta; los umbrales de error del 0,3–1,0 % aplican solo a los rangos de 3–49 carpetas.
-- Los documentos de entrenamiento son reescritos por modelos profesor, lo que puede introducir un sesgo de estilo respecto a documentos reales de usuarios.
-- El rendimiento se ha medido en un "mundo" retenido sintético; no hay validación publicada sobre corpus documentales reales.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-2B-Base, no detallada en la información disponible.
-- El adaptador requiere instalar y cargar el modelo base completo; no es un artefacto autónomo.
-- No se documentan medidas específicas de mitigación de sesgos demográficos o culturales en la información disponible.
+- Por encima de 199 carpetas la calibración no encontró umbral de riesgo: el modelo solo sugiere y el usuario debe confirmar; no debe usarse para ordenamiento automático en árboles grandes.
+- La precisión cae de forma notable en árboles de 200 o más carpetas (65,8 % frente a 88-93 % en árboles menores).
+- El recall de "ninguna encaja" es del 79,5 %, con un 6,3 % de falsos "ninguna encaja": algunos documentos clasificables se marcarán como no encajables y viceversa.
+- Idiomas soportados limitados a alemán e inglés; no se documenta rendimiento en castellano ni en otras lenguas.
+- Modelo especializado: no es un generador de texto general ni un agente; no soporta tool calling ni razonamiento multi-paso conversacional.
+- La calibración está ligada a los pesos exactos mediante SHA-256; cualquier modificación de los pesos invalida los umbrales de riesgo.
+- Es necesario usar el `beenara_big.py` de esta versión: los cargadores anteriores no reconocen modelos fusionados (marcador `gemergt` en `big_config.json`).
+- Riesgo de alucinación en el sentido de asignar una carpeta con alta confianza cuando el documento es ambiguo; la abstención mitiga pero no elimina este riesgo.
+- No se detallan sesgos conocidos ni la composición del dataset de entrenamiento, lo que limita la evaluación de sesgos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las obligaciones de atribución y las condiciones del modelo base Qwen3.5-2B-Base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kwokou/BeeNara-Big
-- Modelo hermano BeeNara: https://huggingface.co/Kwokou/BeeNara
-- Modelo base Qwen3.5-2B-Base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Paper LoRA: https://arxiv.org/abs/2106.09685
-- Paper de calibración de redes neuronales: https://arxiv.org/abs/1706.04599
-- Paper de abstención selectiva: https://arxiv.org/abs/2110.01052
-- Paper de métricas de calibración: https://arxiv.org/abs/1910.09700
+- Modelo hermano pequeno: https://huggingface.co/Kwokou/BeeNara
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Paper de referencia sobre calibración (arXiv:1706.04599): https://arxiv.org/abs/1706.04599
+- Paper de referencia sobre LoRA (arXiv:2106.09685): https://arxiv.org/abs/2106.09685
+- Paper de referencia sobre mixup (arXiv:1710.09700): https://arxiv.org/abs/1710.09700
+- Paper de referencia (arXiv:2110.01052): https://arxiv.org/abs/2110.01052

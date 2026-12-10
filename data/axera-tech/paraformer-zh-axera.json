@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "AXERA-TECH/paraformer-zh.AXERA",
+  "slug": "axera-tech-paraformer-zh-axera",
+  "author": "AXERA-TECH",
+  "url": "https://huggingface.co/AXERA-TECH/paraformer-zh.AXERA",
+  "created_at": "2026-12-09T07:52:41.000Z",
+  "updated_at": "2026-12-10T09:42:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "axera",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "axera",
+    "ax650",
+    "ax8860",
+    "npu",
+    "asr",
+    "paraformer",
+    "funasr",
+    "streaming",
+    "python",
+    "cpp",
+    "automatic-speech-recognition",
+    "zh",
+    "en",
+    "base_model:funasr/paraformer-zh",
+    "base_model:finetune:funasr/paraformer-zh",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 980510873,
+  "storage_human": "981 MB",
+  "context_length": null,
+  "base_model": "funasr/paraformer-zh, funasr/paraformer-zh-streaming",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Axera.pl - Tibia OTS Android",
+      "url": "https://axera.pl/",
+      "snippet": "Mar 12, 2026 · 21.01.2016 - Axera.pl New Update! Author: Axera OTS ... 04.11.2015 - Axera.pl Quests, Raids, Tasks, System, Spells …Read more"
+    },
+    {
+      "title": "Société AXERA à VALLAURIS (06220). Chiffre d'affaires, extrait Kbis ...",
+      "url": "https://www.societe.com/societe/axera-398639484.html",
+      "snippet": "Trouver des clients dans ce secteur 10 391 sociétés exercent la même activité que AXERA dans les Alpes Maritimes (06)."
+    },
+    {
+      "title": "Axera Spa | TLC & ICT Business Solutions",
+      "url": "https://www.axera.it/",
+      "snippet": "AXERA affonda le sue radici in oltre 30 anni di storia ICT e TLC, affiancando le imprese del territorio con soluzioni personalizzate, …Read more"
+    }
+  ]
+}

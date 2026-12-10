@@ -5,13 +5,14 @@
   "author": "Thengbeo",
   "url": "https://huggingface.co/Thengbeo/titi-bot",
   "created_at": "2026-11-19T18:34:31.000Z",
-  "updated_at": "2026-12-09T00:45:46.000Z",
+  "updated_at": "2026-12-10T06:12:12.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "onnx",
     "titi_filter_bot",
     "region:us"
   ],
@@ -20,11 +21,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 291173009825,
-  "storage_human": "291.2 GB",
+  "storage_bytes": 324768900123,
+  "storage_human": "324.8 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": true,
   "disabled": false,

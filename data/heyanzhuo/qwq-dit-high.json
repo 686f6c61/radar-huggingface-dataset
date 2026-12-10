@@ -5,7 +5,7 @@
   "author": "heyanzhuo",
   "url": "https://huggingface.co/heyanzhuo/qwq-dit-high",
   "created_at": "2026-12-04T01:35:54.000Z",
-  "updated_at": "2026-12-08T01:35:52.000Z",
+  "updated_at": "2026-12-10T02:28:02.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 188,
+  "downloads_30d": 202,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

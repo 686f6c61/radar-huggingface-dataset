@@ -2,114 +2,96 @@
 
 ## Resumen
 
-turbovla_so101_bowls es una politica robotica de tipo Vision-Language-Action (VLA) entrenada con LeRobot y publicada en Hugging Face por el usuario ravediamond. No es un modelo de lenguaje: es un controlador de manipulacion que consume el estado articular y las imagenes de dos camaras de un brazo SO-101 (configuracion `so_follower`) y produce directamente un vector de accion continuo de 6 dimensiones. El checkpoint contiene 209.286.150 parametros y ocupa 0,8 GB en el repositorio, con pesos en safetensors.
+TurboVLA SO101 Bowls es una política de robótica (vision-language-action, VLA) entrenada con LeRobot para el robot seguidor SO101. La desarrolla el usuario ravediamond y está publicada en Hugging Face con licencia Apache 2.0. Resuelve una tarea de manipulación muy concreta: colocar un cuenco azul dentro de uno rosa y viceversa, a partir de dos cámaras (una frontal superior y otra en la muñeca) y del estado articular de seis dimensiones del robot.
 
-La politica esta especializada en dos tareas de pick-and-place: "Put the blue bowl in the pink bowl." y "Put the pink bowl in the blue bowl." Se entreno sobre el dataset `ravediamond/so101_bowls_all` (182 episodios, 69.897 frames a 30 FPS) durante 35.000 pasos con batch de 8, optimizador AdamW y learning rate de 5e-05. La arquitectura declarada en los metadatos es `turbovla_so101`, heredera del enfoque TurboVLA, que sustituye el uso de un LLM como interfaz central por una interaccion vision-lenguaje bidireccional ligera y un decodificador compacto que predice chunks de acciones.
+El modelo tiene 209.286.150 parámetros (unos 209 M) y un tamaño de repositorio de 0,8 GB en formato safetensors. Es, por tanto, una política compacta de imitación, no un modelo de lenguaje general: consume observaciones visuales de 480x640 y el estado del robot, y emite un vector de acción de seis dimensiones. Su relevancia es la de un ejemplo reproducible de entrenamiento VLA con LeRobot 0.6.1 sobre un dataset propio de 182 episodios y 69.897 fotogramas a 30 FPS.
 
-Su relevancia es la de un ejemplo reproducible de VLA eficiente sobre hardware de robotica de bajo coste: el SO-101 es un brazo de escritorio accesible y el modelo cabe en GPUs de consumo. En el momento de redactar esta ficha el repositorio no tiene descargas ni likes y el autor no ha publicado ninguna evaluacion en robot real, por lo que debe tratarse como un checkpoint de investigacion inicial, no como una politica lista para produccion.
+La model card no aporta información sobre arquitectura interna, idiomas ni evaluación real en hardware; los enlaces de write-up del autor (shissorobotics.com) apuntan a un análisis crítico del método, incluyendo un artículo titulado "TurboVLA: a policy that ignored its instruction", lo que sugiere limitaciones en el seguimiento de instrucciones que conviene tener en cuenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) tipo TurboVLA; codificacion independiente de vision e instruccion, interaccion vision-lenguaje bidireccional y decodificador compacto de chunks de accion |
-| Parametros totales | 209.286.150 (209,3 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica / no disponible: consume observaciones por paso (estado de 6 dimensiones y dos imagenes de 3x480x640) mas una instruccion de tarea en lenguaje natural |
-| Tipos de cuantizacion | No disponible. Solo se publican pesos en safetensors; el tamano del repo (0,8 GB) es coherente con precision fp32 |
-| Idiomas soportados | Ingles en las instrucciones de tarea del dataset; no se documenta soporte multilingue |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria `lerobot`) |
-| Tipo de robot | `so_follower` (brazo SO-101, 6 grados de libertad) |
-| Camaras | `front_top_camera` (3x480x640) y `wrist_camera` (3x480x640) |
-| Entradas | `observation.state` (6,), `observation.images.front_top_camera` (3,480,640), `observation.images.wrist_camera` (3,480,640) |
-| Salidas | `action` (6,) |
-| Dataset de entrenamiento | `ravediamond/so101_bowls_all` (182 episodios, 69.897 frames, 30 FPS) |
-| Pasos de entrenamiento | 35.000 |
-| Version de LeRobot | 0.6.1 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | no disponible (política VLA entrenada con LeRobot; tipo `turbovla_so101`) |
+| Parametros totales | 209.286.150 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (las tareas se especifican en inglés: "Put the blue bowl in the pink bowl.") |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una politica VLA denominada `turbovla_so101`, integrada en LeRobot como plugin de politica independiente. Segun la descripcion publica del proyecto TurboVLA, el enfoque evita usar un modelo de lenguaje grande como interfaz central entre percepcion y accion: en su lugar codifica por separado las observaciones visuales y la instruccion linguistica, intercambia informacion entre ambas representaciones mediante una interaccion vision-lenguaje bidireccional ligera y predice chunks de acciones continuas con un decodificador compacto. Con 209 M de parametros, se situa en el rango de las politicas de imitacion eficientes, muy por debajo de los VLA basados en LLM de miles de millones de parametros.
+La model card no detalla la arquitectura interna más allá de identificarla como una política `turbovla_so101` entrenada con LeRobot. Por los artefactos publicados se trata de un modelo de imitación que mapea observaciones multimodales (dos imágenes de 3x480x640 y un vector de estado de 6 dimensiones) a un vector de acción de 6 dimensiones. El nombre y los enlaces de write-up del autor indican que se basa en el método TurboVLA, pero no se especifican en la información disponible ni el backbone visual, ni el encoder de lenguaje, ni el mecanismo de fusión.
 
-El entrenamiento es de imitacion supervisada (behavior cloning) sobre demostraciones reales, no simulado: 35.000 pasos, batch size 8, optimizador AdamW, learning rate 5e-05 y semilla 1000, ejecutado con LeRobot 0.6.1. El dataset consta de 182 episodios y 69.897 frames grabados a 30 FPS para dos tareas de colocacion de boles (azul en rosa y rosa en azul). No se documenta en la model card el numero total de tokens o frames vistos, la composicion exacta del dataset, ni el uso de RLHF, DPO o aprendizaje por refuerzo. Tampoco se detalla la inicializacion de los pesos ni si el backbone visual procede de un modelo preentrenado.
+El entrenamiento se realizó sobre el dataset `ravediamond/so101_bowls_all`: 182 episodios, 69.897 fotogramas a 30 FPS, con dos tareas ("Put the blue bowl in the pink bowl." y "Put the pink bowl in the blue bowl."). La configuración reportada es de 35.000 pasos, batch size 8, optimizador AdamW, learning rate 5e-05, semilla 1000 y LeRobot 0.6.1. No se indica número de tokens, composición del dataset más allá de los episodios, ni si hubo RLHF/DPO (no aplica en el sentido habitual de un LLM).
 
 ## Capacidades
 
-- Control de manipulacion de 6 grados de libertad sobre un brazo SO-101 en configuracion `so_follower`, emitiendo acciones continuas de dimension 6.
-- Percepcion visual multi-camara: procesa de forma simultanea una vista superior frontal y una vista de muneca, ambas a 480x640 y 3 canales.
-- Condicionamiento por instruccion en lenguaje natural: la tarea se especifica como cadena de texto ("Put the blue bowl in the pink bowl.").
-- Prediccion de chunks de acciones continuas con un decodificador compacto, segun la descripcion del enfoque TurboVLA.
-- Ejecucion en bucle cerrado a partir de observaciones de estado y vision, con inferencia pensada para operar a la frecuencia del dataset (30 FPS).
-- Integracion nativa en LeRobot: se puede lanzar con `lerobot-rollout` y reentrenar con `lerobot-train`.
-- No soporta tool calling ni function calling: es una politica de control motor, no un modelo de lenguaje.
-- No soporta agentes, razonamiento multi-paso simbolico, generacion de texto, codigo, matematicas, vision general, audio ni modo "thinking".
-- Capacidad multilingue: no disponible; las unicas instrucciones documentadas estan en ingles.
+- Control robótico de manipulación: genera acciones de 6 dimensiones para el robot SO101 a partir de observaciones visuales y propioceptivas.
+- Percepción visual dual: procesa simultáneamente cámara frontal superior y cámara de muñeca, ambas a 480x640 y 30 FPS.
+- Ejecución de instrucciones de tarea en inglés: acepta el texto de la tarea ("Put the blue bowl in the pink bowl.") como condicionamiento.
+- Imitación de políticas: entrenado por imitation learning sobre demostraciones teleoperadas.
+- Despliegue con LeRobot: compatible con `lerobot-rollout` y `lerobot-train`.
+- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento general, matemáticas, código, audio ni modo thinking.
 
 ## Casos de uso
 
-- Automatizacion de pick-and-place de boles: la politica se entreno especificamente para colocar el bol azul dentro del rosa y viceversa, de modo que puede desplegarse directamente sobre una celda SO-101 con dos camaras para esa tarea concreta.
-- Base para fine-tuning en el mismo robot: con 209 M de parametros y licencia Apache-2.0, sirve como punto de partida para reentrenar con `lerobot-train` sobre nuevos objetos o nuevas consignas en un SO-101 ya calibrado.
-- Banco de pruebas de politicas VLA eficientes: permite comparar en robot real un enfoque sin LLM central frente a ACT, Diffusion Policy o SmolVLA dentro del mismo framework LeRobot y con el mismo dataset.
-- Reproducibilidad de investigacion: el repositorio de plugin `lerobot-policy-turbovla-so101` documenta el entrenamiento y la validacion end-to-end en un brazo SO-101 real, lo que facilita replicar el pipeline completo.
-- Docencia y laboratorios de robotica: el SO-101 es un brazo de bajo coste y el checkpoint cabe en GPUs de consumo, lo que lo hace util para practicas de imitation learning con hardware accesible.
-- Validacion de configuracion de sensores: al depender de dos flujos de camara con nombres concretos, es util para verificar calibracion, sincronizacion a 30 FPS y encuadre antes de escalar a tareas mas complejas.
-- Prototipado rapido de demos de manipulacion: permite grabar un video de una politica funcional en pocas horas sin entrenar desde cero, siempre que la tarea coincida con las dos consignas del dataset.
+- Automatización de pick-and-place en laboratorio: el modelo ejecuta la tarea de introducir un cuenco en otro sobre el robot SO101, útil como banco de pruebas de manipulación diestra con dos cámaras.
+- Reproducción de experimentos de imitation learning: sirve como referencia para comparar pipelines de entrenamiento con LeRobot 0.6.1 y validar configuraciones (pasos, batch, learning rate).
+- Base para fine-tuning en tareas de encajado: al ser una política compacta de 209 M de parámetros, se puede reentrenar con `lerobot-train` sobre nuevos datasets de objetos similares.
+- Docencia y formación en robótica: ejemplo completo y de bajo coste computacional para enseñar el flujo grabación-dataset-entrenamiento-despliegue con LeRobot.
+- Pruebas de robustez visual: permite evaluar cómo afectan cambios de iluminación, posición de objetos o distracciones a una política entrenada con 182 episodios.
+- Integración en pipelines de evaluación de VLA: útil como línea base para comparar políticas VLA en un montaje físico concreto (el rig del autor, documentado en shissorobotics.com).
+- Prototipado de control en tiempo real: con 209 M de parámetros y pesos safetensors de 0,8 GB, cabe en GPUs de consumo para inferencia a 30 FPS, lo que facilita iterar en un puesto de trabajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una seccion de evaluacion vacia con la nota explicita de que no se han proporcionado resultados para esta politica: no hay tasas de exito por tarea, ni numero de ensayos, ni condiciones de prueba documentadas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet." No se dispone de tasas de éxito en hardware real, MMLU, HumanEval ni métricas equivalentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1 GB para los pesos en fp32 (209,3 M de parametros) y aproximadamente 0,5 GB en fp16; con activaciones de dos flujos de 3x480x640 el consumo realista se situa en el rango de 1 a 2 GB. Es una estimacion, no un dato publicado.
-- GPU recomendadas: cualquier GPU con 4 GB de VRAM o mas es suficiente (GTX 1650, RTX 3050, RTX 3060, RTX 4090). Tarjetas como A100 o H100 no aportan ventaja para este tamano de modelo; el cuello de botella es la latencia de captura de camara, no el computo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en GPUs integradas con memoria compartida suficiente. La inferencia en CPU es plausible dado el tamano, aunque la latencia no esta documentada.
-- Entrenamiento: la configuracion publicada usa batch 8 sobre dos imagenes de 480x640; como referencia orientativa, ese regimen requiere del orden de 6 a 10 GB de VRAM, cifra estimada y no confirmada por el autor.
-- Opciones de despliegue: LeRobot (`lerobot-rollout` para ejecutar la politica y `lerobot-train` para reentrenar), con PyTorch y CUDA. vLLM, llama.cpp, Ollama y TGI no son aplicables: estan orientados a modelos de lenguaje y no ejecutan politicas roboticas.
-- Latencia y throughput: no disponibles. El dataset se grabo a 30 FPS y el enfoque TurboVLA se presenta como apto para tiempo real, pero no hay mediciones publicadas para este checkpoint.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 209 M de parámetros en fp32 los pesos ocupan aproximadamente 0,84 GB, y en fp16 unos 0,42 GB, a lo que hay que sumar el coste de los dos streams de imagen de 480x640.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente para inferencia; no se especifican modelos concretos en la información disponible.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares, aunque no hay confirmación oficial.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` para ejecución y `lerobot-train` para reentrenamiento). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput estimados: no disponibles; el dataset y las cámaras operan a 30 FPS, lo que marca un objetivo de ciclo de control de aproximadamente 33 ms, pero no se confirma que el modelo lo alcance.
 
 ## Comparativa con modelos similares
 
-Los datos numericos de los modelos alternativos no estan disponibles en la informacion proporcionada, por lo que la comparacion se limita a enfoque, encaje en el ecosistema y licencia.
+No se dispone de información suficiente para establecer una comparativa rigurosa con otras políticas VLA (por ejemplo, ACT, Diffusion Policy o pi0) en las mismas condiciones, ya que no hay benchmarks publicados para este modelo. A modo orientativo:
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| turbovla_so101_bowls | VLA sin LLM central, decodificador compacto de chunks de accion | 209,3 M | No aplica (observaciones por paso) | Apache-2.0 | Hugging Face, plugin LeRobot |
-| TurboVLA (repositorio base H-EmbodVis) | VLA con interaccion vision-lenguaje bidireccional ligera | No disponible | No disponible | No disponible | GitHub |
-| ACT (Action Chunking Transformer) | Transformer encoder-decoder con action chunking | No disponible | No aplica | No disponible en esta busqueda | Implementado en LeRobot |
-| Diffusion Policy | Politica generativa basada en difusion de acciones | No disponible | No aplica | No disponible en esta busqueda | Implementado en LeRobot |
-| SmolVLA | VLA compacto de la familia LeRobot | No disponible | No disponible | No disponible en esta busqueda | Hugging Face / LeRobot |
+| turbovla_so101_bowls | 209 M | no disponible | sin evaluación publicada | Apache 2.0 | Hugging Face |
+| ACT (LeRobot) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face / LeRobot |
+| Diffusion Policy | no disponible | no disponible | no disponible | MIT (referencia original) | Repositorios públicos |
 
-Nota: la distincion principal de este checkpoint frente a ACT o Diffusion Policy es la incorporacion de la instruccion en lenguaje natural, y frente a VLA basados en LLM, su tamano reducido (209 M) y la ausencia de un LLM como intermediario.
+Los datos de los modelos alternativos no están confirmados en la información proporcionada y deben verificarse antes de usarse en una decisión técnica.
 
 ## Limitaciones y advertencias
 
-- Alcance minimo: solo hay evidencia de entrenamiento para dos tareas concretas de colocacion de boles. No se ha demostrado generalizacion a otros objetos, posiciones o consignas.
-- Sin evaluacion publicada: la model card declara explicitamente que no hay resultados de evaluacion, por lo que se desconoce la tasa de exito real en robot.
-- Adopcion nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
-- Dependencia estricta de la configuracion: la politica espera un robot `so_follower` con exactamente dos camaras llamadas `front_top_camera` y `wrist_camera` a 480x640; cualquier cambio de calibracion, encuadre o nombre de camara invalida la inferencia.
-- Sensibilidad a la distribucion del dataset: cambios de iluminacion, posicion inicial de los objetos, distractores en la mesa o un brazo distinto del mismo modelo pueden degradar el comportamiento. La propia plantilla de la model card menciona estos factores como relevantes para la dificultad.
-- Riesgo de acciones fuera de distribucion: en una politica de imitacion el equivalente funcional a la alucinacion es la ejecucion de trayectorias no entrenadas; siempre debe operarse con supervision y limites de seguridad fisicos.
-- Idioma: las instrucciones de tarea documentadas estan en ingles; no hay soporte multilingue confirmado.
-- Sesgos: no se documenta analisis de sesgos. El comportamiento hereda los sesgos de las 182 demostraciones (disposicion de la mesa, posiciones de los boles, estilo de teleoperacion del operador).
-- Licencia y atribucion: el checkpoint es Apache-2.0, lo que permite uso comercial, pero la licencia del proyecto TurboVLA original (H-EmbodVis) y la del repositorio de plugin de ravediamond no se especifican en la informacion disponible; conviene verificarlas antes de un uso comercial.
-- Aviso de seguridad: no apto para aplicaciones criticas ni entornos sin supervision humana. No hay datos sobre tiempos de inferencia ni sobre comportamiento ante fallos.
+- Sesgos conocidos: no documentados; el dataset se limita a dos tareas y a un montaje concreto de robot y cámaras.
+- Riesgo de alucinación: en el sentido de acciones incorrectas o no solicitadas; el artículo del autor "TurboVLA: a policy that ignored its instruction" sugiere que la política puede ignorar la instrucción de tarea, un fallo grave en producción.
+- Limitaciones de contexto o idioma: las instrucciones de tarea están en inglés y limitadas a dos frases; no hay soporte multilingüe documentado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo depende de LeRobot y de sus dependencias, cuyas licencias deben revisarse por separado.
+- Caveat para producción: sin evaluación en hardware real publicada, no se recomienda desplegarlo en entornos críticos sin una validación propia con múltiples repeticiones por tarea.
+- Dependencia del montaje: las cámaras deben llamarse exactamente `front_top_camera` y `wrist_camera` y estar calibradas como en el entrenamiento; cualquier cambio de robot, iluminación o posición de objetos puede degradar el rendimiento.
+- Tamaño del dataset reducido: 182 episodios y dos tareas limitan la generalización a objetos y escenas nuevas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ravediamond/turbovla_so101_bowls
 - Dataset de entrenamiento: https://huggingface.co/datasets/ravediamond/so101_bowls_all
-- Visualizacion del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=ravediamond/so101_bowls_all
-- Repositorio del plugin LeRobot: https://github.com/ravediamond/lerobot-policy-turbovla-so101
-- Repositorio base TurboVLA: https://github.com/H-EmbodVis/TurboVLA
-- Repositorio de LeRobot: https://github.com/huggingface/lerobot
-- Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
-- Instalacion de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
-- Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Grabacion de datos y entrenamiento de politicas: https://huggingface.co/docs/lerobot/en/il_robots
-- Referencia rapida de comandos: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentacion de inferencia y rollout: https://huggingface.co/docs/lerobot/main/en/inference
-- Modelo relacionado: https://huggingface.co/ravediamond/turbovla_so101_pick_cups_v2
-- Dataset relacionado: https://huggingface.co/datasets/ravediamond/so101_bowl_blue_in_pink
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=ravediamond/so101_bowls_all
+- Repositorio LeRobot: https://github.com/huggingface/lerobot
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
+- Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
+- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference
+- Write-up del autor: https://shissorobotics.com/blog/2026/10/08/turbovla-a-policy-that-ignored-its-instruction/
+- Análisis paper vs hardware: https://shissorobotics.com/blog/2026/10/23/paper-vs-hardware-turbovla/
+- Registro de papers re-testeados: https://shissorobotics.com/papers/

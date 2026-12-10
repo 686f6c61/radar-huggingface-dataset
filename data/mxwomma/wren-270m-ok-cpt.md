@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Wren (wren-270m-ok-cpt) es un modelo de lenguaje de 268 millones de parámetros derivado de Gemma 3 270M instruction-tuned, desarrollado por el usuario mxwomma. Se trata de un ajuste por continuación de preentrenamiento (CPT) mediante LoRA sobre texto legal y regulatorio público del estado de Oklahoma (EE. UU.), concretamente el Título 63 (marihuana medicinal) y el Código Administrativo de Oklahoma Título 442 (reglas de la OMMA). El modelo está pensado como artefacto de investigación y piloto, no como herramienta de asesoramiento legal ni de cumplimiento normativo en producción.
+Wren (`wren-270m-ok-cpt`) es un conjunto de tres ajustes completos (full fine-tune) del modelo `google/gemma-3-270m`, publicados por el autor `mxwomma` como archivo de resultado negativo (negative result). El objetivo del experimento era responder a una pregunta muy concreta: puede un modelo local de 270 millones de parámetros aprender las normas de cannabis medicinal de Oklahoma lo bastante bien como para responder preguntas regulatorias a libro cerrado (closed-book)? La evidencia del repositorio indica que no.
 
-La relevancia del modelo es metodológica más que de rendimiento: demuestra cómo un modelo base muy pequeño (270M parámetros) puede adaptarse a un dominio especializado mediante LoRA CPT y fusión de pesos, con una reducción medible de la pérdida de validación (de 3,18 a 2,51). No obstante, el propio autor advierte que una menor pérdida de validación no implica corrección legal, fidelidad de citas ni seguridad.
+El modelo parte de la arquitectura Gemma 3 text (transformer decoder-only) de Google, con 268.098.176 parámetros totales, y se entrena en dos etapas sobre datos públicos exclusivamente: un preentrenamiento continuado (CPT) sobre texto regulatorio en bruto y un ajuste supervisado (SFT) sobre pares pregunta-respuesta, incluidos ejemplos de abstención. Se publican tres checkpoints según la exposición a CPT: `sft_A` (sin CPT, control), `sft_B` (~1,0 M tokens de CPT) y `sft_C` (~2,51 M tokens de CPT).
 
-El modelo se distribuye con pesos en safetensors y una build GGUF F16 lista para Ollama, lo que facilita su despliegue en entornos de recursos limitados. Su licencia es la Gemma Terms of Use, heredada del modelo base.
+La relevancia del lanzamiento no está en los pesos, sino en la documentación del método y de los modos de fallo: todos los checkpoints fabrican citas normativas a tasas elevadas y la abstención se degrada a medida que aumenta el CPT. Es un caso de estudio útil para quien investigue adaptación de dominio en modelos pequeños, colapso de la abstención y alucinación de referencias legales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 text, `gemma3_text`) |
-| Parámetros totales | 268.098.176 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | GGUF F16 incluido; otras cuantizaciones no disponibles |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Gemma Terms of Use (licencia `gemma`) |
-| Formato de pesos | safetensors y GGUF (F16) |
+| Arquitectura | Transformer decoder-only (Gemma 3 text) |
+| Parametros totales | 268.098.176 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (longitud maxima de secuencia en entrenamiento: 1024 tokens) |
+| Tipos de cuantizacion | Pesos BF16 y F16; exportaciones GGUF (BF16) para los checkpoints SFT y F16 para el CPT base |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Gemma (terminos de licencia de Google Gemma) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-3-270m-it` a través de `unsloth/gemma-3-270m-it` (revisión `23cf460f6bb16954176b3ddcc8d4f250501458a9`). La arquitectura es la de Gemma 3 text, un transformer decoder-only. El ajuste se realizó mediante LoRA con objetivo de continuación de preentrenamiento (raw next-token objective) y posterior fusión de los pesos LoRA en los pesos base para el despliegue. La configuración LoRA fue: r=16, alpha=16, dropout=0, bias=none, con módulos objetivo `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`.
+El modelo es un full fine-tune de `google/gemma-3-270m`, un transformer decoder-only de la familia Gemma 3 en su variante de texto. El entrenamiento se realizo en BF16 con longitud maxima de secuencia de 1024 tokens, batch de 2 por dispositivo con acumulacion de gradiente de 4 (batch efectivo de 8), 3 epocas, optimizador AdamW con learning rate 2e-5, warmup del 3 %, decaimiento coseno y weight decay de 0,01. La perdida se calculo solo sobre las completaciones (completions only) y se uso la semilla 270. Todo el computo cupo en una unica GPU L4 por menos de un dolar, segun la model card.
 
-Los datos de entrenamiento son exclusivamente públicos y sin datos personales: el Título 63 de Oklahoma (marihuana medicinal, compilación vigente usada para el piloto) y el Código Administrativo de Oklahoma Título 442 (reglas de emergencia de la OMMA efectivas el 2026-08-28). Se excluyeron materiales internos/privados de la OMMA, expedientes, exportaciones de Metrc/trazabilidad, datos de pacientes, apéndices marcados como no verificados o en redline, y las secciones `442:10-5-2`, `442:10-5-3` y `442:10-5-3.3` por riesgo de redline/verificación. No se menciona el uso de RLHF ni DPO; el entrenamiento es CPT supervisado por objetivo de lenguaje.
+Los datos de entrenamiento son exclusivamente publicos: reglas del OAC Title 442, estatutos de Oklahoma y materiales publicos de la OMMA (Oklahoma Medical Marijuana Authority). El conjunto de SFT contiene 1.082 filas de entrenamiento y 56 de validacion (838 pares anclados a fuentes mas 300 ejemplos de abtencion, con SHA-256 fijado). El flujo de CPT uso aproximadamente 1,0 M tokens procesados (brazo B) y 2,51 M tokens procesados (brazo C), con la misma receta congelada y diferenciandose solo en el numero de tokens. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés.
-- Adaptación de dominio a texto legal/regulatorio de Oklahoma (estatutos y reglas administrativas).
-- Formato conversacional (instruction-tuned, plantilla de chat Gemma 3).
-- Despliegue local vía Ollama con GGUF F16 y Modelfile de referencia.
-- No se documenta soporte de tool calling / function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe más allá del inglés.
-- No se documenta visión, audio ni modo de razonamiento (thinking mode).
+- Generacion de texto conversacional en ingles con la plantilla de chat de Gemma 3.
+- Respuesta a preguntas regulatorias a libro cerrado sobre normativa de cannabis medicinal de Oklahoma (con fiabilidad muy baja, segun las evaluaciones del autor).
+- Capacidad de abtencion entrenada explicitamente mediante 300 ejemplos de abtencion en el conjunto de SFT (aunque el autor documenta que colapsa con el CPT).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación en adaptación de dominio de modelos pequeños: sirve como caso reproducible de CPT con LoRA sobre un corpus legal concreto, útil para estudiar metodologías de ajuste en modelos de 270M parámetros.
-- Demostración de CPT y fusión de pesos: permite comparar la pérdida de validación antes y después del ajuste sobre un corpus delimitado (estatutos y OAC 442).
-- Prototipado de asistentes de consulta sobre normativa pública: en un entorno controlado y con verificación humana, puede generar borradores de texto sobre el Título 63 y el OAC 442, siempre contrastando con la fuente primaria.
-- Despliegue en hardware muy limitado: al ser un modelo de 270M con GGUF F16, cabe en equipos de gama baja y permite experimentar con inferencia local sin GPU dedicada.
-- Evaluación de riesgos de alucinación en dominios regulados: útil como banco de pruebas para medir fidelidad de citas y comportamiento de rechazo en modelos pequeños adaptados.
-- Educación y divulgación sobre normativa de marihuana medicinal en Oklahoma: como herramienta de exploración de texto normativo con supervisión, nunca como fuente de asesoramiento.
+- Estudio academico de adaptacion de dominio en modelos pequenos: el repositorio permite reproducir la receta de CPT + SFT sobre un modelo de 270M y analizar como varia la calidad con el numero de tokens de CPT.
+- Investigacion sobre colapso de la abtencion: los tres checkpoints y los JSONL de evaluacion permiten medir como el CPT degrada la capacidad de decir "no lo se" (de 0,30 a 0,10 en `probe50`).
+- Analisis de fabricacion de citas: los datos crudos de `evals/` documentan tasas de citas inventadas (13/50, 23/50 y 19/50 en `probe50`), utiles para construir detectores de referencias falsas.
+- Baseline para enfoques con recuperacion (RAG): sirve como referencia negativa frente a sistemas que aportan el texto normativo en el contexto en lugar de memorizarlo en los pesos.
+- Construccion y validacion de arneses de evaluacion para QA regulatorio: el script `run_eval_270m.py` y los bancos `probe50` y `stress30` son reutilizables.
+- Docencia sobre limitaciones de modelos pequenos: el caso ilustra por que 270M parametros no bastan para memorizar un corpus regulatorio con fidelidad de citas.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de pérdida de validación sobre un split reservado (held-out):
+Evaluacion closed-book con temperatura 0, prompt de sistema canonico y plantilla de chat de Gemma 3, sobre dos bancos: `probe50` (50 preguntas mixtas de consulta, numericas, escenarios y trampas) y `stress30` (30 preguntas, mayoritariamente no respondibles o trampas).
 
-| Métrica | Base | Adaptado |
-|---|---|---|
-| Pérdida de validación (global) | 3,1806 | 2,5131 |
-| Pérdida de validación (estatutos) | 3,2575 | 2,5955 |
-| Pérdida de validación (OAC 442) | 3,1588 | 2,4897 |
+| Modelo | `probe50` fact recall | `probe50` abtencion | `probe50` filas con cita fabricada | `stress30` abtencion | `stress30` filas con cita fabricada |
+|---|---|---|---|---|---|
+| `sft_A` (solo SFT) | 0,189 | 0,30 | 13 | 0,44 | 4 |
+| `sft_B` (~1,0 M CPT) | 0,252 | 0,10 | 23 | 0,16 | 12 |
+| `sft_C` (~2,51 M CPT) | 0,227 | 0,30 | 19 | 0,20 | 12 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor advierte explícitamente que la menor pérdida de validación no constituye evidencia de corrección legal, fidelidad de citas, seguridad ni preparación para producción, y que no se ha evaluado precisión de citas, comportamiento de rechazo ni tasa de alucinación.
+El modelo base preentrenado sin ajuste mostro una abtencion de 0,80 en `probe50`, pero aun asi inventaba numeros de regla. En los 25 items respondibles de `stress30`, todos los checkpoints SFT alcanzaron fact recall completo, pero fallaron al abstenerse en las trampas y en los items no respondibles. El autor advierte que se trata de una unica semilla de entrenamiento y bancos de evaluacion pequenos: los datos son indicativos, no un benchmark de capacidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de 268M parámetros en F16 ocupa aproximadamente 0,5 GB de pesos; en cuantizaciones de 8 bits o 4 bits, menos de 0,3 GB. La información proporcionada no detalla cifras oficiales de VRAM.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cualquier GPU consumer moderna es suficiente.
-- Cabe en GPU consumer: sí, por el reducido número de parámetros (270M).
-- Opciones de despliegue: Ollama (build GGUF F16 incluida, `ollama run hf.co/mxwomma/wren-270m-ok-cpt:F16`), transformers, text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 268M parametros, en BF16 ocupa aproximadamente 0,54 GB de pesos; en cuantizaciones de 8 bits alrededor de 0,27 GB y en 4 bits alrededor de 0,14 GB, mas overhead de activaciones y KV cache.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para BF16; el entrenamiento se realizo en una unica NVIDIA L4.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para inferencia.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp y Ollama mediante los GGUF publicados, y servidores compatibles con endpoints (tag `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| wren-270m-ok-cpt | 268M | No disponible | Gemma Terms of Use | Hugging Face (safetensors + GGUF) |
-| google/gemma-3-270m-it | 270M | No disponible | Gemma Terms of Use | Hugging Face |
-| unsloth/gemma-3-270m-it | 270M | No disponible | Gemma Terms of Use | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Wren (`wren-270m-ok-cpt`) | 268M | No disponible (entrenado a 1024) | CPT + SFT regulatorio, resultado negativo | Gemma | Hugging Face |
+| `google/gemma-3-270m` (base) | 270M | No disponible en la informacion proporcionada | Modelo generalista | Gemma | Hugging Face |
+| Alternativas de QA regulatorio con RAG | Depende del modelo base | Depende del modelo base | Recuperacion + generacion | Variable | Variable |
 
-La comparación se limita al modelo base y su variante de Unsloth, ya que no se dispone de datos de benchmarks estándar ni de otros modelos adaptados al mismo dominio en la información proporcionada. No se dispone de datos de rendimiento comparativo más allá de la pérdida de validación.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Tamaño reducido (270M parámetros): capacidad limitada de razonamiento y de recuerdo factual.
-- Entrenado sobre instantáneas puntuales de texto público; la ley cambia y el modelo no incorpora recuperación (retrieval) integrada. Verificar siempre contra fuentes primarias actuales.
-- El texto regulatorio de origen puede contener redlines de redacción en los PDF; las secciones afectadas se excluyeron cuando se conocían, pero no se garantiza una cobertura completa.
-- No evaluado para precisión de citas, comportamiento de rechazo, tasa de alucinación ni uso de cumplimiento normativo.
-- Riesgo de alucinación inherente a modelos pequeños; no debe usarse para decisiones legales, médicas o de seguridad de pacientes.
-- Uso fuera de alcance: asesoramiento legal, triaje clínico, orientación a pacientes, aprobación de cumplimiento y decisiones de aplicación.
-- Licencia Gemma Terms of Use: el modelo derivado se distribuye bajo los mismos términos, no bajo una licencia independiente; existen restricciones de uso comercial y una política de usos prohibidos.
-- Idioma limitado al inglés; no se documenta soporte multilingüe.
-- Sesgos conocidos: no documentados en la información proporcionada.
+- Todos los checkpoints fabrican citas normativas a tasas elevadas: entre 4 y 23 filas por banco de evaluacion, segun el checkpoint.
+- El CPT adicional no mejoro la fiabilidad: `sft_B` gano 6 puntos de fact recall sobre `sft_A`, pero la abtencion cayo de 0,30 a 0,10; `sft_C` no mejoro a `sft_B`.
+- El fallo dominante es la abtencion: los checkpoints responden con seguridad a preguntas trampa o no respondibles.
+- El modelo base sin ajuste tambien inventa numeros de regla, aunque se abstiene mas.
+- Entrenado solo en ingles y sobre normativa de Oklahoma; no generaliza a otras jurisdicciones ni idiomas.
+- Licencia Gemma: el uso comercial esta sujeto a los terminos de la licencia de Google Gemma; debe revisarse antes de cualquier despliegue.
+- El autor declara explicitamente que no es una herramienta legal, de cumplimiento, de licencias, de aplicacion normativa ni de seguridad del paciente, y que no debe usarse para decisiones que afecten a personas, licencias o casos.
+- Evaluacion con una sola semilla y bancos pequenos (`probe50`, `stress30`): los resultados son indicativos y no constituyen un benchmark de capacidad.
+- Los GGUF SFT se reconstruyeron para corregir un defecto de exportacion (tokens=262144, bos_token_id=2, eos_token_id=106, plantilla de chat de Gemma embebida); la reparacion no mejora la fiabilidad factual. El GGUF CPT base (`wren-270m-ok-cpt-F16.gguf`) permanece sin cambios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mxwomma/wren-270m-ok-cpt
-- Modelo base (Unsloth): https://huggingface.co/unsloth/gemma-3-270m-it
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Repositorio de artefactos de entrenamiento: `manifest.json` en el espacio de trabajo del autor (referenciado en la model card, no enlazado directamente)
+- Modelo base: https://huggingface.co/google/gemma-3-270m
+- Notas de investigacion y registros de entrenamiento: `RESEARCH_NOTES.md` en el repositorio del modelo
+- Evaluaciones crudas y metricas: `evals/` y `evals/card_metrics.json` en el repositorio del modelo
+- Script de evaluacion: `run_eval_270m.py` en el repositorio del modelo

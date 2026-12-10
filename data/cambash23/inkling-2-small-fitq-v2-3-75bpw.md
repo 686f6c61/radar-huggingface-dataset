@@ -2,59 +2,60 @@
 
 ## Resumen
 
-Inkling-2-Small-FITQ-V2-3.75bpw es una cuantizacion del modelo base thinkingmachines/Inkling-2-Small, un transformer de tipo Mixture of Experts (MoE) publicado por Thinking Machines bajo licencia Apache-2.0. El autor de esta version, cambash23, aplica el formato FITQ (Fewest-Instruction Trellis Quantization) a 3,75 bits por peso (bpw), partiendo de la version MXFP8 del modelo original. El resultado es un artefacto de 280,81 GB en disco que ocupa 261,193 GiB de pesos de texto en GPU y esta dimensionado para ejecutarse con tensor parallelism TP=4 en cuatro NVIDIA CMP 170HX de 80 GB (o cuatro A100 80 GB), dejando espacio para cache KV int8 y un drafter especulativo.
+Inkling-2-Small-FITQ-V2-3.75bpw es una cuantizacion de tipo trellis del modelo base thinkingmachines/Inkling-2-Small, publicada por el usuario cambash23. Se trata de un artefacto de pesos en formato propietario FITQ (Fewest-Instruction Trellis Quantization) a 3,75 bits por peso, derivado a su vez del checkpoint MXFP8 del modelo original. El objetivo no es otro que reducir el peso del modelo hasta 261,193 GiB de pesos de texto en GPU para que pueda servirse con paralelismo de tensor TP=4 en cuatro aceleradores de 80 GB, en concreto NVIDIA CMP 170HX o A100 80 GB, dejando margen para cache KV en int8 y un drafter especulativo.
 
-La relevancia de esta ficha es doble: por un lado documenta una tecnica de cuantizacion poco habitual (trellis quantization con evaluacion KL sistematica frente al modelo original), y por otro lado demuestra que un MoE de gran tamano puede servirse en hardware de mineria reconvertido (CMP 170HX) con throughputs de 241-402 tok/s en decodificacion especulativa. La evaluacion `fitq-eval/1` reporta una degradacion de perplejidad del +0,38% en agregado sobre 65.504 tokens held-out, con una tasa de flip de alta confianza del 0,0516%.
+El modelo base Inkling-2-Small es un transformer de tipo mezcla de expertos (MoE) desarrollado por Thinking Machines y publicado bajo licencia Apache-2.0. La model card de esta cuantizacion no detalla el numero total de parametros ni la longitud de contexto del original, aunque las pruebas de servicio incluyen ventanas de 32K tokens y prefills de hasta 29,3K tokens. La relevancia de esta ficha radica en que documenta un pipeline de cuantizacion agresiva (3,75 bpw) con evaluacion de calidad explicita frente al checkpoint MXFP8 de referencia, algo poco habitual en publicaciones de terceros.
 
-El modelo incluye un drafter especulativo emparejado (DSpark, 1,186 GB, 4,00 bpw) con un vocabulario caliente de 103.552 tokens que cubre el 100% de ASCII, base-256 y tokens anadidos. Esta pensado para despliegues de inferencia de produccion con TensorFold y el stack de parches `inkling2-small-tp`, no para uso en consumer GPU de gama alta.
+El repositorio ocupa 280,81 GB en disco y contiene 56.867 tensores en un unico fichero `model.fitq`. La cuantizacion se ha validado con la herramienta `fitq-eval/1` sobre 65.504 tokens retenidos, reportando una perplexity global de 3,5030 frente a 3,4897 del original (un incremento del 0,38%) y una tasa de coincidencia top-1 del 96,88%.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer |
-| Parametros totales | no disponible (pesos cuantizados: 261,193 GiB de texto) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32K (validado con pruebas needle a 19,3K y 29,3K) |
-| Tipos de cuantizacion | FITQ 1.0 trellis a 3,75 bpw (desde MXFP8); drafter a 4,00 bpw |
-| Idiomas soportados | no disponible (evaluacion multilingue presente en `fitq-eval/1`) |
+| Arquitectura | Transformer MoE (mezcla de expertos), segun tags del repo y notas de sharding EP=4 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (MoE; la nota de sharding menciona 96 expertos completos por rango en EP=4, con dimension intermedia 2304) |
+| Longitud de contexto | no disponible de forma explicita; las pruebas de servicio usan ventanas de 32K tokens |
+| Tipos de cuantizacion | FITQ 1.0 trellis a 3,75 bits por peso (derivado de MXFP8); tag adicional `fp8` |
+| Idiomas soportados | no disponible (la evaluacion incluye un dominio "Multilingual" sin especificar idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `model.fitq` (280.809.491.520 bytes, 56.867 tensores) |
+| Formato de pesos | `model.fitq` (formato propietario FITQ, 280.809.491.520 bytes, 56.867 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Small es un transformer MoE desarrollado por Thinking Machines. Esta version no es un reentrenamiento sino una cuantizacion post-entrenamiento: se parte de la version MXFP8 del modelo y se aplica FITQ 1.0, un esquema de trellis quantization que codifica los pesos con el minimo numero de instrucciones por bloque. El artefacto resultante contiene 56.867 tensores empaquetados en un unico fichero `model.fitq` de 280,81 GB, con un SHA-256 documentado (`6e5e19ed...`).
+El modelo base es un transformer con capas de mezcla de expertos. La model card de la cuantizacion no aporta detalles sobre el entrenamiento original (numero de tokens, composicion del dataset, uso de RLHF o DPO), por lo que esos datos deben consultarse en la ficha de thinkingmachines/Inkling-2-Small. Lo que si documenta esta publicacion es el diseno de servicio: los expertos se mantienen a tamano completo y se reparten mediante paralelismo de expertos EP=4 (96 expertos completos por rango) en lugar de trocear la dimension intermedia de cada experto con TP. El autor justifica esta decision porque, bajo verificacion especulativa con ventana w=8 y concurrencia c=4/c=8, el desequilibrio entre rangos baja de 1,77x (c=1) a aproximadamente 1,22x (w=8) y 1,12x (c=8), y cada rango planifica entre 15 y 20 expertos de ancho completo (2304) en lugar de cuatro veces mas expertos estrechos (576).
 
-La innovacion tecnica principal es el formato FITQ y su ecosistema: el conversor y el encoder CUDA trellis son de Morrowmake (spec CC BY 4.0, implementacion Apache-2.0), y el motor de inferencia es TensorFold de Ash Hart, con un stack de parches especifico para Inkling-2-Small en TP. El despliegue incluye decodificacion especulativa mediante el drafter DSpark (bloque de 2,19 ms), cache KV int8, prefix caching shardeado por TP y un modo `det=True` bit-exacto (sha `eb1f4e1dd858`) para validacion reproducible. No se documentan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF/DPO).
+La innovacion tecnica principal es el formato FITQ (Fewest-Instruction Trellis Quantization), especificado por Morrowmake bajo CC BY 4.0, con encoder CUDA en trellis y una suite de evaluacion propia. La cuantizacion se realizo desde el checkpoint MXFP8 del modelo base, no desde los pesos originales en BF16. El stack de inferencia es TensorFold, con un patch stack especifico para Inkling-2-Small en TP y un drafter especulativo DSpark de 1,186 GB con vocabulario caliente de 103.552 tokens (que cubre el 100% de ASCII, base-256 y tokens anadidos). Las mediciones de servicio reportan latencias por paso de w4 = 12,90 ms, w8 = 16,62 ms y bloque DSpark de 2,19 ms.
 
 ## Capacidades
 
-- Generacion de texto en dominios de chat, prosa y texto estructurado, con evaluacion especifica por dominio en `fitq-eval/1`.
-- Generacion de codigo: 98,00% de Top-1 Match frente al original y mejora de perplejidad de -0,17% en el dominio Code.
-- Razonamiento matematico: 97,73% de Top-1 Match y +0,44% de delta de perplejidad en el dominio Math.
-- Soporte de tool calling / function calling: dominio Tools evaluado con 98,04% de Top-1 Match.
-- Capacidades multilingues: dominio Multilingual evaluado (94,36% Top-1 Match, el mas degradado de los seis dominios).
-- Procesamiento de contexto largo: validado con pruebas needle a 19,3K y 29,3K tokens dentro de una ventana de 32K.
-- Decodificacion especulativa con drafter DSpark emparejado (vocabulario caliente de 103.552 tokens, cobertura 100% ASCII y base-256).
-- Modo de inferencia bit-exacto (`det=True`) para validacion y reproducibilidad.
-- No se documentan capacidades de vision, audio ni modo thinking en la informacion disponible.
+- Generacion de texto y conversacion multi-turno: la evaluacion de calidad incluye un dominio Chat con 12.282 tokens y un delta de perplexity de +0,65%.
+- Generacion de codigo: dominio Code evaluado con 12.282 tokens, delta de perplexity de -0,17% (ligera mejora) y top-1 match del 98,00%.
+- Razonamiento matematico: dominio Math con 10.235 tokens, delta de +0,44% y top-1 match del 97,73%.
+- Soporte multilingue: dominio Multilingual evaluado con 10.235 tokens, delta de +0,30%, aunque el peor en top-1 match (94,36%) y en KL media (0,028592).
+- Salidas estructuradas: dominio Structured con delta de perplexity practicamente nulo (-0,00%) y top-1 match del 96,72%.
+- Tool calling / function calling: dominio Tools con 10.235 tokens, top-1 match del 98,04% y delta de perplexity de +1,14% (el mayor de todos los dominios).
+- Decodificacion especulativa: soportada mediante el drafter DSpark emparejado, con tasas de aceptacion de 0,81 (code_256) y 0,88 (code_4k_ctx) y tpr de 3,94 y 3,66 respectivamente.
+- Cache de prefijos sharding por TP: el prefijo de 2,4K tokens pasa de 1.372 ms a 48 ms (aceleracion de 28,8x).
+- Recuperacion en contexto largo: pruebas needle de 19,3K y 29,3K tokens superadas (PASS) con ventana de 32K.
+- No disponible: vision, audio, modo thinking explicito u otras capacidades multimodales no se mencionan en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de generacion de codigo en produccion: el modelo se integra en pipelines con TensorFold y el stack `inkling2-small-tp`, con throughput medido de 241,3 tok/s medianos (254,9 pico) en `code_256` a concurrencia 1 y 197,3 tok/s con 4.510 tokens de prompt. Adecuado para autocompletado y generacion de parches en CI/CD.
-- Atencion al cliente multi-turno: la ventana de 32K y el prefix caching TP (reduccion de 1.372 ms a 48 ms, 28,8x) permiten mantener historicos largos de conversacion con latencia de prefill baja.
-- Agentes con tool calling: el 98,04% de Top-1 Match en el dominio Tools y la decodificacion especulativa con `acc=0,81` y `tpr=3,94` lo hacen viable para bucles de razonamiento multi-paso con llamadas a funciones.
-- Procesamiento de documentos largos y RAG: las pruebas needle a 19,3K (8,01 s) y 29,3K (12,15 s) confirman recuperacion fiable en contexto de 32K, util para resumen y QA sobre expedientes.
-- Razonamiento matematico asistido: el dominio Math mantiene 97,73% de Top-1 Match con delta de perplejidad de +0,44%, adecuado para tutoria y verificacion de calculos.
-- Despliegue en hardware de mineria reconvertido: dimensionado explicitamente para 4x CMP 170HX 80 GB a 180 W, lo que reduce el coste por token frente a A100/H100 en entornos con restricciones de presupuesto.
-- Servicio multilingue: a pesar de ser el dominio con mayor degradacion (94,36% Top-1 Match), sigue siendo util para traduccion y generacion en varios idiomas, con la cautela de validar calidad por idioma.
-- Batch de alta concurrencia: 402,4 tok/s agregados en soak `8x128` con 8/8 PASS, apto para colas de generacion offline.
+- Servicio de generacion de codigo en produccion: el modelo mantiene practicamente intacta la perplexity en el dominio Code (-0,17%) y alcanza 241,3 tok/s medianos con decodificacion especulativa en `code_256`, lo que permite integrarlo en asistentes de autocompletado o revision de parches con latencias interactivas.
+- Agentes con tool calling: el dominio Tools conserva un top-1 match del 98,04% frente al MXFP8, de modo que el modelo puede encadenar llamadas a funciones en pipelines de agentes sin degradacion apreciable en la seleccion de herramientas.
+- Atencion al cliente multi-turno: con 32K tokens de contexto y cache de prefijos acelerada 28,8x, resulta viable mantener historiales largos de conversacion y reutilizar el prefijo del sistema entre peticiones concurrentes.
+- Procesamiento de documentos largos y recuperacion: las pruebas needle de 19,3K y 29,3K tokens superadas permiten usar el modelo para question answering sobre contratos, informes o bases de conocimiento extensas.
+- Extraccion de datos estructurados: el dominio Structured no muestra degradacion medible (-0,00% de delta de perplexity), lo que lo hace apto para generar JSON, formularios o registros normalizados en pipelines ETL.
+- Razonamiento matematico asistido: el dominio Math mantiene un top-1 match del 97,73%, suficiente para tutoria, verificacion de calculos o generacion de problemas resueltos.
+- Despliegue on-premise en hardware reacondicionado: el stack esta dimensionado para 4x CMP 170HX de 80 GB a 180 W, una opcion de coste contenido frente a A100 para equipos que necesiten servir un MoE grande en infraestructura propia.
+- Traduccion y contenido multilingue: aunque es el dominio con mayor degradacion relativa (top-1 match del 94,36%), sigue siendo utilizable para traduccion asistida y generacion de contenido en varios idiomas.
 
 ## Benchmarks y rendimiento
 
-Calidad (`fitq-eval/1`, A8 frente a Inkling-2-Small-MXFP8, 65.504 tokens held-out):
+Evaluacion de calidad `fitq-eval/1` frente a Inkling-2-Small-MXFP8 sobre 65.504 tokens retenidos (32 filas x 2.048 tokens, 6 dominios, `in_sample_warning: false`):
 
-| Dominio | Tokens | KL Mean | Top-1 Match | Top-5 Match | HC Flip Rate (p>=0,9) | PPL orig -> quant | Delta PPL |
+| Dominio | Tokens | KL media | Top-1 match | Top-5 match | HC flip rate (p>=0,9) | PPL original -> cuantizado | Delta PPL |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Overall | 65.504 | 0,015234 | 96,88% | 99,94% | 0,0516% (19/36.794) | 3,4897 -> 3,5030 | +0,38% |
 | Chat | 12.282 | 0,015624 | 96,33% | 99,97% | 0,0677% | 3,5128 -> 3,5358 | +0,65% |
@@ -64,55 +65,58 @@ Calidad (`fitq-eval/1`, A8 frente a Inkling-2-Small-MXFP8, 65.504 tokens held-ou
 | Structured | 10.235 | 0,015231 | 96,72% | 99,95% | 0,0588% | 3,9967 -> 3,9965 | -0,00% |
 | Tools | 10.235 | 0,012652 | 98,04% | 99,99% | 0,0534% | 2,7433 -> 2,7746 | +1,14% |
 
-Rendimiento de servicio (4x CMP 170HX 80 GB, 180 W, PCIe Gen4 PIX, TP=4, `--kv-cache int8`):
+Rendimiento de servicio en 4x CMP 170HX 80 GB (PCIe 3.0 x16, 180 W, 440 SMs totales, TP=4, cache KV int8):
 
 | Benchmark | Modo | Throughput | Notas |
 |---|---|---:|---|
-| `code_256` (c=1) | Drafted (hv101k) | 241,3 med (254,9 pk) tok/s | acc=0,81, tpr=3,94 |
-| `code_4k_ctx` (4.510 tok prompt) | Drafted (hv101k) | 197,3 tok/s | acc=0,88, tpr=3,66 |
-| `prose_128` / `prose_256` (c=1) | Drafted (hv101k) | 154,7 / 134,2 tok/s | 160,9 / 138,6 pk |
-| c=4 / c=8 concurrente | Drafted (hv101k) | 248,6 / 364,8 tok/s | soak `8x128`: 402,4 tok/s agg (8/8 PASS) |
-| c=1 / c=8 sin draft | Plain (det=True) | 112,0 / 394,8 tok/s | bit-exact (sha=eb1f4e1dd858) |
-| Prefill frio 2,4K | TP=4 | 2.293 tok/s (1.065 ms) | prefix cache TP: 1.372 -> 48 ms (28,8x) |
-| Needle 19,3K / 29,3K | 32K ctx | PASS / PASS | 8,01 s / 12,15 s |
+| code_256 (c=1) | Drafted (hv101k) | 241,3 med (254,9 pk) tok/s | acc=0,81, tpr=3,94 |
+| code_4k_ctx (4.510 tokens de prompt) | Drafted (hv101k) | 197,3 tok/s | acc=0,88, tpr=3,66 |
+| prose_128 / prose_256 (c=1) | Drafted (hv101k) | 154,7 / 134,2 tok/s | 160,9 / 138,6 pk |
+| c=4 / c=8 concurrente | Drafted (hv101k) | 248,6 / 364,8 tok/s | soak 8x128: 402,4 tok/s agregados (8/8 PASS) |
+| c=1 / c=8 sin drafter | Plain (det=True) | 112,0 / 394,8 tok/s | bit-exact (sha=eb1f4e1dd858) |
+| Prefill en frio de 2,4K | TP=4 | 2.293 tok/s (1.065 ms) | cache de prefijos TP: 1.372 -> 48 ms (28,8x) |
+| Needle 19,3K / 29,3K | contexto 32K | PASS / PASS | 8,01 s / 12,15 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 261,193 GiB de pesos de texto repartidos en TP=4, es decir 68,86 GiB por tarjeta, mas espacio para cache KV int8, el drafter (1,186 GB) y prefix caching.
-- GPU recomendadas: 4x NVIDIA CMP 170HX 80 GB (objetivo declarado, 180 W) o 4x A100 80 GB.
-- No cabe en consumer GPU: requiere 4 tarjetas de 80 GB como minimo para el despliegue TP=4 documentado.
-- Opciones de despliegue: TensorFold con el stack de parches `inkling2-small-tp`, formato `model.fitq`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 12,90 ms (w4) y 16,62 ms (w8) por paso, drafter DSpark 2,19 ms por bloque; 241,3 tok/s en `code_256` y 402,4 tok/s agregados en soak `8x128`.
-- Prefill: 2.293 tok/s en 2,4K tokens frios; prefix caching TP reduce la latencia de 1.372 ms a 48 ms.
+- VRAM estimada: 261,193 GiB de pesos de texto en GPU, repartidos en 68,86 GiB por tarjeta a TP=4. El fichero en disco ocupa 280,81 GB.
+- GPU recomendadas: 4x NVIDIA CMP 170HX de 80 GB o 4x A100 80 GB. El autor indica que el stack esta dimensionado especificamente para TP=4 sobre estos aceleradores.
+- GPU de consumo: no cabe en ninguna GPU de consumo. El modelo requiere agregar al menos unos 275 GiB de VRAM solo para pesos, mas cache KV y el drafter (1,186 GB).
+- Opciones de despliegue: TensorFold con el patch stack `inkling2-small-tp` y el drafter DSpark FITQ-4.00bpw-hv101k. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato `model.fitq` es propietario y requiere el runtime FITQ/TensorFold.
+- Cache KV: soporta `--kv-cache int8` y cache de prefijos sharding por TP.
+- Latencia y throughput: 112,0 tok/s en c=1 sin drafter y 241,3 tok/s medianos con drafter en `code_256`; 402,4 tok/s agregados en soak 8x128. Prefill en frio de 2,4K a 2.293 tok/s.
+- Consumo: las mediciones se realizaron con las tarjetas limitadas a 180 W.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Small-FITQ-V2-3.75bpw | no disponible (261,193 GiB cuantizados) | 32K | FITQ 3,75 bpw | Apache-2.0 | Hugging Face (cambash23) |
-| Inkling-2-Small-MXFP8 (base de referencia) | no disponible | 32K | MXFP8 | Apache-2.0 | Hugging Face (thinkingmachines) |
-| Inkling-2-Small-DSpark-FITQ-4.00bpw-hv101k (drafter) | no disponible (1,186 GB) | no disponible | FITQ 4,00 bpw | Apache-2.0 | Hugging Face (cambash23) |
+| Inkling-2-Small-FITQ-V2-3.75bpw | no disponible (MoE) | 32K en pruebas | FITQ 3,75 bpw | Apache-2.0 | Hugging Face (18 descargas) |
+| thinkingmachines/Inkling-2-Small-MXFP8 | no disponible (MoE) | no disponible | MXFP8 | Apache-2.0 | Hugging Face (modelo base) |
+| thinkingmachines/Inkling-2-Small | no disponible (MoE) | no disponible | BF16 presumiblemente | Apache-2.0 | Hugging Face (modelo original) |
 
-No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos de la misma categoria para una comparacion cuantitativa; la unica referencia directa es el modelo base MXFP8 frente al que se mide la degradacion.
+No se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) ni de comparativas con modelos de otros autores en la informacion proporcionada. La unica comparacion cuantitativa disponible es la evaluacion de calidad frente al checkpoint MXFP8 del mismo modelo, recogida en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce degradacion medible: +0,38% de perplejidad agregada, con el dominio Tools como el mas afectado (+1,14%) y Multilingual como el de menor Top-1 Match (94,36%).
-- Tasa de flip de alta confianza del 0,0516% (19 de 36.794 tokens): en produccion puede producirse un cambio de token en decisiones de alta probabilidad, relevante en generacion de codigo o tool calling critico.
-- El modelo esta dimensionado exclusivamente para TP=4 en 4x 80 GB; no hay ruta de despliegue documentada para una sola GPU ni para consumer.
-- Dependencia de un stack propietario de parches (`inkling2-small-tp`) y del motor TensorFold; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- La evaluacion de calidad se realizo sobre 65.504 tokens en seis dominios; no sustituye a una evaluacion de benchmarks estandar (MMLU, HumanEval, GSM8K), que no se publican en la informacion disponible.
-- No se documentan sesgos conocidos, idiomas soportados ni composicion del dataset de entrenamiento del modelo base.
-- La licencia Apache-2.0 permite uso comercial, pero el formato FITQ tiene spec CC BY 4.0 de Morrowmake; conviene revisar la atribucion requerida al redistribuir.
-- El SHA-256 del fichero debe verificarse antes del despliegue (280,81 GB); una descarga corrupta invalida el modo bit-exacto.
+- La cuantizacion introduce una degradacion medible: perplexity global +0,38%, con el peor caso en el dominio Tools (+1,14%) y el mejor en Code (-0,17%). El top-1 match global es del 96,88%, lo que implica que aproximadamente 3 de cada 100 tokens predichos difieren del modelo original.
+- El dominio Multilingual es el mas afectado en coincidencia top-1 (94,36%) y en divergencia KL (0,028592), por lo que no se recomienda para tareas de traduccion de alta precision sin validacion adicional.
+- La tasa de HC flip con p>=0,9 es del 0,0516% global (19 de 36.794 tokens), lo que indica que en raras ocasiones el modelo cuantizado invierte decisiones de alta confianza del original.
+- El formato `model.fitq` es propietario y requiere el runtime TensorFold con el patch stack especifico; no es compatible con ecosistemas estandar como llama.cpp, vLLM u Ollama. Esto limita la portabilidad y ata el despliegue a un stack mantenido por terceros.
+- El checkpoint se cuantizo desde MXFP8, no desde los pesos originales, por lo que acumula la perdida de precision de dos etapas de cuantizacion.
+- El modelo requiere 4 GPU de 80 GB en TP=4; no hay variante documentada para menos tarjetas o para GPU de consumo.
+- No se dispone de informacion sobre sesgos, datos de entrenamiento, idiomas soportados ni restricciones adicionales de la licencia Apache-2.0 mas alla de las habituales de atribucion.
+- El autor documenta un desequilibrio de hasta 1,77x entre rangos en el modo sin drafter a c=1, lo que penaliza el throughput en ese escenario concreto (112,0 tok/s).
+- La fecha de creacion del repositorio (2026-12-06) y el bajo numero de descargas (18) sugieren que el artefacto no ha sido ampliamente validado por la comunidad.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; debe asumirse el comportamiento del modelo base, no documentado en esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cambash23/Inkling-2-Small-FITQ-V2-3.75bpw
+- Repositorio Hugging Face: https://huggingface.co/cambash23/Inkling-2-Small-FITQ-V2-3.75bpw
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Small
 - Organizacion Thinking Machines: https://huggingface.co/thinkingmachines
-- Repositorio FITQ (Morrowmake): https://github.com/Morrowmake/fitq
-- Repositorio TensorFold (Ash Hart): https://github.com/ashhart/TensorFold
-- Stack de parches Inkling-2-Mini-CMP-170HX-TensorFold: https://github.com/Morrowmake/Inkling-2-Mini-CMP-170HX-TensorFold
-- Perfil X de Morrowmake: https://x.com/Morrowmake
-- Perfil X de TensorFold: https://x.com/tensorfold_dev
+- Repositorio FITQ (formato y converter): https://github.com/Morrowmake/fitq
+- Motor de inferencia TensorFold: https://github.com/ashhart/TensorFold
+- Patch stack FITQ para TensorFold y recetas CMP 170HX: https://github.com/Morrowmake/Inkling-2-Mini-CMP-170HX-TensorFold
+- Perfil de X de Morrowmake: https://x.com/Morrowmake
+- Perfil de X de TensorFold: https://x.com/tensorfold_dev

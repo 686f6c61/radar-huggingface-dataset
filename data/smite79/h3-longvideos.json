@@ -5,7 +5,7 @@
   "author": "Smite79",
   "url": "https://huggingface.co/Smite79/H3-Longvideos",
   "created_at": "2026-08-14T23:10:54.000Z",
-  "updated_at": "2026-12-09T04:33:52.000Z",
+  "updated_at": "2026-12-09T20:23:02.000Z",
   "license": "gpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",
@@ -14,10 +14,17 @@
     "en"
   ],
   "tags": [
+    "minimax-h3",
+    "comfyui",
+    "comfyui-custom-node",
+    "text-to-video",
+    "image-to-video",
+    "video-generation",
+    "license:gpl-3.0",
     "region:us"
   ],
   "likes": 142,
-  "downloads_30d": 486,
+  "downloads_30d": 255,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "steven0226/vlm-receipt-extractor · Hugging Face",
-      "url": "https://huggingface.co/steven0226/vlm-receipt-extractor",
-      "snippet": "steven0226 / vlm-receipt-extractor like 0 Image-Text-to-Text PEFT Safetensors naver-clova-ix/cord-v2 Indonesian English lora qlora unsloth vision-language-model document-ai receipt qwen3-vl conversational License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "README.md · steven0226/vlm-receipt-extractor at main",
-      "url": "https://huggingface.co/steven0226/vlm-receipt-extractor/blob/main/README.md",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "vlm-receipt-extractor/notebooks at main · tun0000/vlm-receipt ... - GitHub",
-      "url": "https://github.com/tun0000/vlm-receipt-extractor/tree/main/notebooks",
-      "snippet": "Qwen3-VL-8B QLoRA fine-tuning for receipt image to structured JSON extraction, with rigorous before/after evaluation on CORD-v2 (field-level F1 0.744 -> 0.930) - tun0000/vlm-receipt-extractor"
-    },
-    {
-      "title": "GitHub - tun0000/vlm-receipt-extractor: Qwen3-VL-8B QLoRA fine-tuning ...",
-      "url": "https://github.com/tun0000/vlm-receipt-extractor",
-      "snippet": "Qwen3-VL-8B QLoRA fine-tuning for receipt image to structured JSON extraction, with rigorous before/after evaluation on CORD-v2 (field-level F1 0.744 -> 0.930) - tun0000/vlm-receipt-extractor"
-    },
-    {
-      "title": "receipt-ocr — VLM-powered receipt extraction",
-      "url": "https://arslankazmi.github.io/receipt-ocr/",
-      "snippet": "Held-out evaluation of 11 OCR / VLM pipelines on a personal dataset of 19 grocery-and-pharmacy receipts captured in Lahore, PK (PKR currency). The annotator captures ground truth — store, date, line items with qty & total, currency, and overall total — and the benchmark scores each model against it via fuzzy field matching (rapidfuzz ≥80 ..."
-    }
-  ]
+  "sources": []
 }

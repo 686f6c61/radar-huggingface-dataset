@@ -2,56 +2,54 @@
 
 ## Resumen
 
-voxprint-mirror-qwen3-tts-12hz-1.7b-base es un espejo (mirror) de respaldo del modelo Qwen/Qwen3-TTS-12Hz-1.7B-Base, publicado por el usuario Mitroshenkov87 para la aplicacion Voxprint, dedicada a clonacion de voz y generacion de audiolibros. No se trata de un modelo entrenado por el autor del repositorio, sino de una copia byte a byte del checkpoint original de Qwen, con el mismo commit (`fd4b254389122332181a7c3db7f27e918eec64e3`) y los pesos identicos. El unico archivo que difiere respecto al original es la propia model card.
+voxprint-mirror-qwen3-tts-12hz-1.7b-base es un espejo de respaldo sin modificaciones del modelo Qwen3-TTS-12Hz-1.7B-Base, publicado por el desarrollador independiente Mitroshenkov87 para la aplicación de clonación de voz y audiolibros Voxprint. No se trata de un modelo nuevo ni de un fine-tuning: los pesos son idénticos byte a byte al commit `fd4b254389122332181a7c3db7f27e918eec64e3` del repositorio original de Qwen, y solo difiere la model card. Su función es servir como fuente de descarga alternativa si el repositorio original no está accesible.
 
-El modelo subyacente es un sistema de sintesis de voz (texto a voz) de Qwen basado en una arquitectura de lenguaje de libros de codigos discretos (discrete multi-codebook LM), disenada para modelado de voz extremo a extremo. Cuenta con aproximadamente 1.928 millones de parametros (1,93B) en formato safetensors y un tamano de repositorio de 4,5 GB. Forma parte de la familia Qwen3-TTS, que cubre diez idiomas principales y perfiles de voz dialectales.
+El modelo subyacente es un sistema de texto a voz (TTS) de Qwen (Alibaba) basado en una arquitectura de lenguaje discreto multi-codebook, con 1.928.677.440 parámetros (aproximadamente 1.9B) y un tokenizador acústico propio, Qwen3-TTS-Tokenizer-12Hz, que comprime la señal de voz a 12 Hz. Está diseñado para clonación rápida de voz a partir de 3 segundos de audio de referencia y para servir de base a fine-tunings posteriores.
 
-Su relevancia radica en dos aspectos: por un lado, la variante Base permite clonacion rapida de voz a partir de una muestra de audio de tan solo tres segundos y sirve como punto de partida para fine-tuning; por otro, ofrece generacion en streaming con una latencia de sintesis de extremo a extremo declarada de hasta 97 ms, lo que la hace apta para interacciones en tiempo real. Este repositorio concreto funciona como fuente de descarga alternativa dentro del ecosistema de la aplicacion Voxprint.
+Su relevancia actual radica en la latencia: mediante una arquitectura híbrida de streaming de doble pista, el modelo puede emitir el primer paquete de audio tras un solo carácter de entrada, con una latencia extremo a extremo declarada de 97 ms. Cubre diez idiomas principales, entre ellos el español, y se distribuye con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LM discreto de libros de codigos multiples (discrete multi-codebook LM), extremo a extremo; tokenizer Qwen3-TTS-Tokenizer-12Hz |
-| Parametros totales | 1.928.677.440 (aprox. 1,93B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | LM discreto multi-codebook (end-to-end) con tokenizador acústico Qwen3-TTS-Tokenizer-12Hz; streaming híbrido de doble pista |
+| Parametros totales | 1.928.677.440 (~1.9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repositorio distribuido en safetensors) |
-| Idiomas soportados | 10 idiomas segun el modelo original: chino, ingles, japones, coreano, aleman, frances, ruso, portugues, espanol e italiano, mas perfiles dialectales |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Chino, inglés, japonés, coreano, alemán, francés, ruso, portugués, español e italiano |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen3-TTS-12Hz-1.7B-Base (commit `fd4b254389122332181a7c3db7f27e918eec64e3`) |
-| Tamano del repositorio | 4,5 GB |
-| Autor del mirror | Mitroshenkov87 (modelo original: Qwen / Alibaba) |
-| Pipeline declarado | no disponible |
+| Tamano del repo | 4.5 GB |
+| Modelo base | Qwen/Qwen3-TTS-12Hz-1.7B-Base |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un modelo de lenguaje extremo a extremo con arquitectura de libros de codigos discretos multiples (discrete multi-codebook LM). Segun la documentacion del modelo original, esta aproximacion evita los cuellos de botella de informacion y los errores en cascada propios de los esquemas tradicionales LM + DiT, mejorando la versatilidad, la eficiencia de generacion y el techo de rendimiento. La representacion de voz se apoya en el tokenizer propio Qwen3-TTS-Tokenizer-12Hz, que realiza compresion acustica eficiente y modelado semantico de alta dimension, preservando informacion paralinguistica y caracteristicas del entorno acustico para reconstruir la voz a alta fidelidad mediante una arquitectura ligera no DiT.
+El modelo emplea una arquitectura de lenguaje discreto multi-codebook que modela la voz de extremo a extremo, evitando el esquema clásico de LM más DiT y sus cuellos de botella de información y errores en cascada. La señal de voz se representa mediante el tokenizador Qwen3-TTS-Tokenizer-12Hz, que realiza compresión acústica eficiente y modelado semántico de alta dimensión, preservando información paralingüística y características del entorno acústico; la reconstrucción se hace con una arquitectura ligera no DiT. La generación usa un esquema híbrido de streaming de doble pista que permite tanto modo streaming como no streaming con el mismo modelo.
 
-El sistema incorpora una arquitectura de generacion en streaming hibrida de doble pista (Dual-Track), que permite a un mismo modelo operar tanto en modo streaming como no streaming, emitiendo el primer paquete de audio inmediatamente tras introducir un solo caracter. La documentacion declara una latencia de sintesis de extremo a extremo de hasta 97 ms. En cuanto a los datos de entrenamiento concretos (numero de tokens, composicion del dataset, uso de RLHF o DPO), no se proporciona informacion en el material disponible. Este repositorio es un espejo sin modificaciones; no se ha realizado entrenamiento adicional sobre los pesos.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; la model card del espejo no los detalla. La innovación técnica destacada es la latencia: salida del primer paquete de audio tras un único carácter de entrada y 97 ms de latencia extremo a extremo, orientada a interacción en tiempo real. También se menciona una mayor robustez frente a texto de entrada ruidoso.
 
 ## Capacidades
 
-- Sintesis de voz (texto a audio) de extremo a extremo en diez idiomas principales: chino, ingles, japones, coreano, aleman, frances, ruso, portugues, espanol e italiano.
-- Clonacion rapida de voz a partir de una muestra de audio de tan solo tres segundos (caracteristica especifica de la variante Base).
-- Generacion en streaming con primera emision de audio inmediata y latencia declarada de hasta 97 ms.
-- Comprension contextual para ajuste adaptativo de tono, velocidad de habla y expresion emocional segun las instrucciones y la semantica del texto.
+- Síntesis de voz (texto a audio) en diez idiomas: chino, inglés, japonés, coreano, alemán, francés, ruso, portugués, español e italiano.
+- Clonación rápida de voz a partir de 3 segundos de audio de referencia del usuario.
+- Generación en streaming y no streaming con el mismo modelo.
+- Comprensión contextual del texto para adaptar tono, velocidad de habla y expresión emocional según las instrucciones y la semántica del texto.
+- Control de atributos acústicos multidimensionales (timbre, emoción, prosodia) mediante instrucciones en lenguaje natural en las variantes que lo soportan; la variante Base no incluye instruction control según la tabla de la model card.
 - Robustez mejorada frente a texto de entrada con ruido.
-- Uso como modelo base para fine-tuning de otros modelos de la familia.
-- En esta variante Base no se declara soporte de control por instrucciones (instruction control), a diferencia de las variantes VoiceDesign y CustomVoice.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso, ya que se trata de un modelo especializado en sintesis de voz, no de proposito general.
+- Servir como base para fine-tuning de otros modelos TTS.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni audio de entrada más allá de la referencia de clonación.
 
 ## Casos de uso
 
-- Clonacion de voz personalizada: el modelo puede generar locuciones con la voz del usuario a partir de una muestra de audio de tres segundos, util para asistentes personales o contenido narrado.
-- Produccion de audiolibros: la aplicacion Voxprint emplea este checkpoint (incluido como fuente de descarga alternativa) para convertir texto largo en narracion hablada con una voz coherente.
-- Asistentes de voz en tiempo real: gracias a la generacion en streaming y a la latencia declarada de 97 ms, es adecuado para dialogos interactivos donde la respuesta hablada debe empezar casi de inmediato.
-- Accesibilidad: conversion de documentos, articulos o interfaces a voz para personas con discapacidad visual, con soporte en diez idiomas.
-- Doblaje y localizacion de contenido: sintesis multilingue con control de prosodia y emocion para adaptar material audiovisual a distintos idiomas.
-- Sistemas de atencion telefónica automatizada: generacion de respuestas habladas naturales con control de tono y ritmo segun el contexto de la conversacion.
-- Punto de partida para fine-tuning: al ser la variante Base, permite ajustar el modelo a dominios o voces concretas mediante entrenamiento adicional.
-- Investigacion en sintesis de voz: sirve como referencia reproducible (pesos identicos al commit original) para experimentos academicos.
+- Clonación de voz para audiolibros: la aplicación Voxprint usa este espejo como fuente de descarga de respaldo; el modelo permite generar narración con la voz del usuario a partir de una muestra de 3 segundos, adecuado para producir horas de audio con timbre consistente.
+- Asistentes de voz en tiempo real: con 97 ms de latencia extremo a extremo y salida del primer paquete tras un carácter, encaja en agentes conversacionales por voz donde la respuesta debe empezar antes de completar la frase.
+- Atención al cliente telefónica automatizada: el soporte de diez idiomas y el control de tono y velocidad permiten adaptar la locución al contexto de la conversación y al perfil del cliente.
+- Doblaje y localización de contenido: la cobertura de español, inglés, francés, alemán, italiano, portugués, ruso, chino, japonés y coreano permite generar pistas de voz en varios idiomas manteniendo el timbre clonado.
+- Accesibilidad y lectura de textos: conversión de documentos, artículos o interfaces a voz con prosodia adaptada al contenido, útil para lectores de pantalla y aplicaciones de accesibilidad.
+- Prototipado de productos de voz: al ser un modelo Base con licencia Apache-2.0, sirve como punto de partida para fine-tuning sobre dominios o timbres concretos antes de pasar a producción.
+- Generación de contenido para medios: creación de locuciones para vídeo, pódcast o publicidad con control de emoción y ritmo, sin depender de grabaciones de estudio.
 
 ## Benchmarks y rendimiento
 
@@ -59,41 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 1,93B parametros, la inferencia en precision completa requiere aproximadamente entre 4 y 8 GB solo para pesos, a lo que hay que sumar el tokenizer y los activaciones propias del streaming.
-- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, cabria esperar ejecucion en GPUs de consumo (por ejemplo, serie RTX 30/40) y en aceleradores de datacenter (A100, H100).
-- GPU de consumo: probablemente viable en GPUs de consumo con suficiente VRAM, aunque no se confirma con datos oficiales.
-- Opciones de despliegue: la model card menciona el paquete `qwen-tts` y vLLM para la carga de pesos, con descarga automatica o manual desde ModelScope. No se detallan otras integraciones (llama.cpp, Ollama, TGI).
-- Latencia y throughput: latencia de sintesis de extremo a extremo declarada de hasta 97 ms; no se proporcionan cifras de throughput.
+- VRAM estimada para inferencia: no disponible de forma oficial; con ~1.9B parámetros en safetensors y un repo de 4.5 GB, la inferencia en precisión completa requiere del orden de 4-5 GB solo para pesos, más memoria para el tokenizador acústico y buffers de audio; las cifras exactas no están documentadas.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8-16 GB de VRAM para cuantizaciones o precisión reducida, aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: el paquete `qwen-tts` y vLLM se citan en la model card como vías de carga del modelo; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia extremo a extremo declarada de 97 ms y salida del primer paquete de audio tras un solo carácter en modo streaming; el throughput no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Streaming | Control por instrucciones | Clonacion de voz | Licencia |
+| Modelo | Parametros | Idiomas | Streaming | Clonacion de voz | Instruction control | Licencia |
 |---|---|---|---|---|---|---|
-| Qwen3-TTS-12Hz-1.7B-Base (este mirror) | 1,93B | 10 | Si | No | Si (3 s) | apache-2.0 |
-| Qwen3-TTS-12Hz-1.7B-VoiceDesign | no disponible | 10 | Si | Si | no indicado | no disponible |
-| Qwen3-TTS-12Hz-1.7B-CustomVoice | no disponible | 10 | Si | Si | no indicado | no disponible |
-| Qwen3-TTS-12Hz-0.6B-Base | no disponible (0,6B aprox.) | 10 | Si | No | Si (3 s) | no disponible |
-| Qwen3-TTS-12Hz-0.6B-CustomVoice | no disponible (0,6B aprox.) | 10 | Si | No | no indicado | no disponible |
+| Qwen3-TTS-12Hz-1.7B-Base (este espejo) | ~1.9B | 10 | Sí | Sí (3 s) | No | Apache-2.0 |
+| Qwen3-TTS-12Hz-1.7B-VoiceDesign | ~1.9B | 10 | Sí | No documentada | Sí (diseño por descripción) | Apache-2.0 |
+| Qwen3-TTS-12Hz-1.7B-CustomVoice | ~1.9B | 10 | Sí | No documentada | Sí (9 timbres) | Apache-2.0 |
+| Qwen3-TTS-12Hz-0.6B-Base | ~0.6B | 10 | Sí | Sí (3 s) | No | Apache-2.0 |
 
-Nota: los datos de parametros y licencia de las variantes comparadas no figuran en la informacion proporcionada; se indican como no disponibles cuando corresponde. No se dispone de comparativas con modelos de otros fabricantes.
+Los tres modelos comparables pertenecen a la misma familia Qwen3-TTS y comparten tokenizador y arquitectura; las diferencias están en el tamaño y en el tipo de control. No se dispone de datos de benchmarks para comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Se trata de un espejo no oficial: el autor declara no estar afiliado a los creadores originales y todos los derechos pertenecen a los autores del modelo.
-- No se documentan sesgos especificos en la informacion disponible; al ser un modelo multilingue y de sintesis de voz, puede heredar sesgos acusticos de sus datos de entrenamiento (no cuantificados).
-- Riesgo de alucinacion en el sentido de artefactos acusticos o pronunciaciones incorrectas, especialmente con texto ruidoso o idiomas poco representados; no se aportan tasas de error.
-- La variante Base no admite control por instrucciones, a diferencia de VoiceDesign y CustomVoice, lo que limita el control fino de estilo sin fine-tuning.
-- No se proporcionan datos sobre longitud de contexto soportada, lo que dificulta planificar la sintesis de textos muy largos en una sola pasada.
-- Los datos de idiomas del repositorio figuran como "no disponibles"; los diez idiomas indicados proceden de la model card del modelo original y no de este mirror.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene verificar el texto de licencia y la atribucion en el repositorio original, ya que este mirror solo replica el contenido.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: carece de validacion por parte de la comunidad, por lo que para produccion es preferible contrastar con el repositorio original de Qwen.
-- No se especifican requisitos de hardware ni opciones de despliegue mas alla de `qwen-tts` y vLLM.
+- Es un espejo no oficial: no está afiliado a los autores del modelo y solo debe usarse como fuente de descarga alternativa; el mantenimiento y las actualizaciones dependen de Mitroshenkov87.
+- Riesgo de uso indebido de la clonación de voz: la capacidad de clonar con 3 segundos de audio exige consentimiento explícito de la persona cuya voz se replica y cumplimiento de la normativa aplicable (por ejemplo, el Reglamento europeo de IA en lo relativo a deepfakes).
+- Riesgo de alucinación o artefactos acústicos: no hay datos publicados sobre tasas de error de pronunciación, omisiones o ruido en la síntesis.
+- Cobertura de idiomas limitada a diez lenguas; no se documenta soporte de dialectos más allá de los perfiles dialectales mencionados en la model card original.
+- La variante Base no incluye control por instrucciones de estilo ni timbres predefinidos; para esas funciones hay que usar las variantes VoiceDesign o CustomVoice.
+- Licencia Apache-2.0: permite uso comercial y modificación, pero se debe conservar la atribución y el aviso de licencia; verificar el texto completo en el repositorio original.
+- No se documentan límites de longitud de contexto ni de duración máxima de audio generado, lo que dificulta planificar producciones largas sin pruebas previas.
+- La información de benchmarks y de requisitos de hardware es inexistente en la documentación disponible, por lo que cualquier despliegue en producción requiere una evaluación propia.
 
 ## Enlaces
 
-- Hugging Face (mirror): https://huggingface.co/Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base
+- Repositorio del espejo: https://huggingface.co/Mitroshenkov87/voxprint-mirror-qwen3-tts-12hz-1.7b-base
 - Modelo original: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
-- Repositorio de la aplicacion Voxprint: https://github.com/Mitroshenkov87/voxprint
-- Articulo de referencia (tag arxiv): arxiv:2601.15621
-- Imagen de introduccion (Qwen3-TTS): https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-TTS-Repo/qwen3_tts_introduction.png
-- Imagen de arquitectura (Qwen3-TTS): https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-TTS-Repo/overview.png
+- Aplicación Voxprint: https://github.com/Mitroshenkov87/voxprint
+- Paper de referencia citado en los tags: arxiv:2601.15621 (https://arxiv.org/abs/2601.15621)
+- Tokenizador acústico: https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz

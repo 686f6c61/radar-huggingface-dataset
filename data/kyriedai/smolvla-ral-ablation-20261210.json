@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "KyrieDai/smolvla-ral-ablation-20261210",
+  "slug": "kyriedai-smolvla-ral-ablation-20261210",
+  "author": "KyrieDai",
+  "url": "https://huggingface.co/KyrieDai/smolvla-ral-ablation-20261210",
+  "created_at": "2026-12-10T07:09:23.000Z",
+  "updated_at": "2026-12-10T07:31:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "robotics",
+    "smolvla",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 68353656023,
+  "storage_human": "68.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "uctnlp/omniASR-CTC-300m-Zulu-ORIG-with-ENG",
+  "renamed_at": "2026-12-10T08:12:18.277Z",
   "benchmarks": [],
   "sources": [
     {

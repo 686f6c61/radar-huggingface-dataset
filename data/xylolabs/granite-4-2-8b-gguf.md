@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Granite-4.2-8b-GGUF es la colección de cuantizaciones GGUF del modelo base ibm-granite/granite-4.2-8b, publicada por Xylolabs para su uso con llama.cpp. No se trata de un modelo nuevo, sino de una redistribución optimizada del modelo de IBM en formato GGUF, calibrada con imatrix y evaluada frente a la referencia BF16 mediante divergencia KL. El modelo subyacente cuenta con 8.791.592.960 parámetros y está orientado a generación de texto conversacional.
+Xylolabs/granite-4.2-8b-GGUF es un conjunto de cuantizaciones GGUF del modelo base ibm-granite/granite-4.2-8b, publicado por Xylolabs para su uso con llama.cpp y otros runtimes compatibles con el formato GGUF. El modelo base es un transformer denso de IBM con 8.791.592.960 parámetros (aproximadamente 8,8 mil millones), orientado a generación de texto y conversación. Esta ficha describe la distribución cuantizada, que es lo que el usuario descarga realmente desde el repositorio.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~8.800 millones de parámetros en hardware de consumo, desde GPUs de 24 GB hasta equipos Apple Silicon, con distintos niveles de fidelidad respecto al original. La model card documenta ocho niveles de cuantización (de Q2_K a Q8_0) con métricas de divergencia KL y acuerdo top-1 sobre WikiText-2 y prosa reservada, lo que facilita elegir el compromiso entre tamaño y calidad.
+El repositorio ofrece una escalera de cuantizaciones que va desde Q2_K (3,41 GB) hasta Q8_0 (9,35 GB), pasando por variantes K-quant e I-quant, todas calibradas con imatrix. La calibración con imatrix es relevante porque mejora la fidelidad de las cuantizaciones de baja precisión respecto a una cuantización estándar, y el autor publica métricas de divergencia KL y de coincidencia top-1 frente a la referencia BF16, lo que permite elegir el nivel de cuantización con datos objetivos en lugar de a ciegas.
 
-La licencia es Apache 2.0, lo que habilita uso comercial sin restricciones adicionales. La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks de tareas no está incluida en la model card de esta cuantización; se indica como no disponible cuando corresponde.
+La relevancia actual del artefacto es práctica: permite ejecutar un modelo de 8,8B en hardware de consumo (una RTX 4090 o 3090 de 24 GB puede alojar la variante Q8_0 con 32K de contexto según la tabla del autor) sin renunciar a una licencia Apache 2.0, lo que facilita su integración en productos comerciales. La información disponible no incluye detalles sobre la arquitectura interna, el dataset de entrenamiento ni los idiomas del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | no disponible (modelo base transformer denso; no se detalla en la informacion) |
 | Parametros totales | 8.791.592.960 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32K (segun la tabla de hardware del autor) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, IQ4_NL (Xylolabs), Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp); repo de 45,8 GB con todos los niveles |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta cuantización no describe la arquitectura interna del modelo base granite-4.2-8b. Se trata de una redistribución en formato GGUF del checkpoint ibm-granite/granite-4.2-8b (referencia `a7042144`), por lo que las decisiones de arquitectura, dataset y alineación corresponden al autor original (IBM) y no se detallan aquí.
+No se dispone de información sobre la arquitectura interna del modelo base ibm-granite/granite-4.2-8b en la información proporcionada: no se detalla si es un transformer denso estándar, qué tipo de atención emplea ni si incorpora innovaciones como decodificación especulativa o atención lineal. El dato verificable es el recuento de parámetros (8.791.592.960) y que se trata de un modelo denso, no de una mezcla de expertos. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La innovación técnica documentada en esta ficha es el proceso de cuantización: las ocho variantes están calibradas con imatrix y evaluadas mediante divergencia KL media y acuerdo top-1 frente a la referencia BF16, sobre WikiText-2 y prosa reservada. Los resultados muestran una degradación progresiva y controlada: Q8_0 alcanza 97,44% de acuerdo top-1 en WikiText-2 y 97,56% en prosa reservada, mientras que Q2_K cae a 72,28% y 68,00% respectivamente. No se dispone de información sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+Lo que sí está documentado es el proceso de cuantización de Xylolabs: las cuantizaciones están calibradas con imatrix y evaluadas frente a una referencia BF16 en GGUF mediante divergencia KL media y coincidencia top-1, tanto en WikiText-2 como en un corpus de prosa reservado (held-out). Esta metodología de evaluación es la innovación destacable del repositorio, ya que permite cuantificar la pérdida de fidelidad de cada nivel de compresión.
 
 ## Capacidades
 
-- Generación de texto conversacional, segun el pipeline declarado (text-generation) y la etiqueta conversational.
-- Compatible con endpoints (etiqueta endpoints_compatible), lo que facilita su integración en servicios de inferencia.
-- Ejecutable con llama.cpp mediante `llama-cli -hf Xylolabs/granite-4.2-8b-GGUF:Q4_K_M`.
-- Soportado por el ecosistema GGUF, lo que permite su uso en herramientas compatibles con este formato (Ollama, llama.cpp, entre otras).
-- Capacidades específicas del modelo base (razonamiento, código, matemáticas, tool calling, agentes, multilingüismo) no están documentadas en esta model card: no disponible.
+- Generación de texto y conversación: el pipeline declarado es text-generation y el tag conversacional está presente.
+- Compatibilidad con llama.cpp y endpoints compatibles (tag endpoints_compatible).
+- No se documentan en la información disponible capacidades de razonamiento explícito, código, matemáticas, visión, audio ni modo thinking.
+- No se documenta soporte de tool calling o function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo con GPU de 24 GB: cargar Q8_0 (9,35 GB) con contexto de 32K en una RTX 4090 o 3090, aprovechando la máxima fidelidad documentada (97,44% top-1 en WikiText-2).
-- Prototipado rápido en portátil con Apple Silicon: usar Q4_K_M (5,35 GB) en un Mac con memoria unificada suficiente, manteniendo un 89,21% de acuerdo top-1 y un tamaño manejable.
-- Servicio de generación de texto conversacional en producción: integrar el GGUF en un endpoint compatible con llama.cpp, eligiendo Q5_K_M (6,25 GB) como equilibrio entre calidad (92,88% top-1) y huella de memoria.
-- Evaluación comparativa de cuantizaciones: emplear la escalera Q2_K–Q8_0 para medir el impacto de la compresión en una tarea concreta antes de fijar un nivel en producción.
-- Inferencia en hardware de gama alta con contexto largo: en H100 (80 GB) o RTX PRO 6000 (96 GB), cargar Q8_0 con 32K de contexto para conversaciones multi-turno extensas.
-- Experimentación académica reproducible: al estar calibrado con imatrix y con métricas KL publicadas, sirve como referencia para estudiar el efecto de la cuantización en modelos de ~8.800 millones de parámetros.
-- Sustitución de un modelo mayor en entornos con restricciones de VRAM: desplegar Q4_K_S (5,09 GB, 88,14% top-1) en GPUs de 8–12 GB para tareas de generación de texto con requisitos moderados de fidelidad.
+- Despliegue local en estación de trabajo: usar la variante Q4_K_M (5,35 GB) con llama.cpp en una GPU de 24 GB permite ejecutar el modelo con contexto amplio y un equilibrio razonable entre tamaño y fidelidad (89,21 % de coincidencia top-1 en WikiText-2).
+- Prototipado de asistentes conversacionales: el tag conversacional y el pipeline text-generation permiten montar un chatbot multi-turno local sin depender de APIs externas, útil para pruebas de concepto con datos sensibles que no deben salir de la infraestructura.
+- Generación de texto por lotes en CPU o GPU modesta: la variante Q2_K (3,41 GB) o Q3_K_M (4,35 GB) permite ejecutar el modelo en equipos con poca VRAM, aceptando la pérdida de fidelidad documentada (72,28 % y 82,00 % de top-1 respectivamente) para tareas de baja exigencia como clasificación o resumen aproximado.
+- Evaluación comparativa de cuantizaciones: las métricas KL y top-1 publicadas permiten a un equipo de investigación medir el impacto de la cuantización en su propio dominio antes de comprometerse con un nivel concreto.
+- Integración en pipelines con llama.cpp: el formato GGUF y el tag endpoints_compatible facilitan servir el modelo detrás de una API compatible con OpenAI mediante herramientas como llama-server.
+- Distribución en entornos con licencia permisiva: al ser Apache 2.0, el artefacto puede incorporarse a productos comerciales sin las restricciones de licencias copyleft o de uso limitado.
+- Ejecución en Apple Silicon: la tabla del autor indica que un Mac Studio M5 Max con 128 GB puede ejecutar Q8_0 con 32K de contexto, lo que habilita desarrollo local en macOS sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Sí publica métricas de fidelidad de cuantización frente a la referencia BF16:
+El autor publica métricas de fidelidad de cuantización (no benchmarks de tareas como MMLU o HumanEval). Se reproducen a continuación:
 
-| Quant | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL held-out | Top-1 held-out |
 |---|---:|---:|---:|---:|---:|
-| Q2_K | 3,41 GB | 0,528974 | 72,28% | 0,646606 | 68,00% |
-| Q3_K_M | 4,35 GB | 0,248784 | 82,00% | 0,238110 | 81,22% |
-| IQ4_XS | 4,82 GB | 0,119851 | 87,97% | 0,097859 | 87,69% |
-| Q4_K_S | 5,09 GB | 0,111676 | 88,14% | 0,090314 | 88,72% |
-| Q4_K_M | 5,35 GB | 0,097330 | 89,21% | 0,073322 | 89,34% |
-| Q5_K_M | 6,25 GB | 0,050171 | 92,88% | 0,031393 | 93,10% |
-| Q6_K | 7,22 GB | 0,023382 | 95,43% | 0,013117 | 95,47% |
-| Q8_0 | 9,35 GB | 0,011274 | 97,44% | 0,003813 | 97,56% |
+| Q2_K | 3,41 GB | 0,528974 | 72,28 % | 0,646606 | 68,00 % |
+| Q3_K_M | 4,35 GB | 0,248784 | 82,00 % | 0,238110 | 81,22 % |
+| IQ4_XS | 4,82 GB | 0,119851 | 87,97 % | 0,097859 | 87,69 % |
+| Q4_K_S | 5,09 GB | 0,111676 | 88,14 % | 0,090314 | 88,72 % |
+| Q4_K_M | 5,35 GB | 0,097330 | 89,21 % | 0,073322 | 89,34 % |
+| Q5_K_M | 6,25 GB | 0,050171 | 92,88 % | 0,031393 | 93,10 % |
+| Q6_K | 7,22 GB | 0,023382 | 95,43 % | 0,013117 | 95,47 % |
+| Q8_0 | 9,35 GB | 0,011274 | 97,44 % | 0,003813 | 97,56 % |
+| IQ4_NL (Xylolabs) | 5,077 GB | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde 3,41 GB (Q2_K) hasta 9,35 GB (Q8_0) solo para los pesos; hay que añadir la memoria del contexto (32K tokens) y el overhead de llama.cpp.
-- GPUs recomendadas segun la model card: RTX 4090 / 3090 (24 GB) y RTX 5090 (32 GB) con Q8_0 y 32K de contexto; RTX 6000 Ada (48 GB), H100 (80 GB) y RTX PRO 6000 (96 GB) también con Q8_0 a 32K.
-- Cabe en GPU de consumo: sí. Con 24 GB se puede usar Q8_0 a 32K; con 8–12 GB son viables Q4_K_M o Q4_K_S con contexto reducido.
-- Apple Silicon: Mac Studio M5 Max (128 GB) listado para Q8_0 con 32K de contexto.
-- Opciones de despliegue: llama.cpp (comando documentado), y por extensión cualquier runtime compatible con GGUF (Ollama, entre otros); la etiqueta endpoints_compatible sugiere integración en servicios de inferencia.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: desde aproximadamente 3,4 GB (Q2_K) hasta 9,4 GB (Q8_0) solo para los pesos; hay que sumar la memoria para el contexto KV, que crece con la ventana utilizada.
+- GPU recomendadas por el autor: RTX 4090, RTX 3090, RTX 5090, RTX 6000 Ada, H100 y RTX PRO 6000, todas con Q8_0 y contexto de 32K.
+- Cabe en GPU de consumo: sí. Una RTX 4090 o 3090 de 24 GB ejecuta Q8_0 con 32K de contexto según la tabla del autor; variantes menores como Q4_K_M (5,35 GB) dejan margen amplio para contexto y otros procesos.
+- Apple Silicon: Mac Studio M5 Max con 128 GB ejecuta Q8_0 a 32K de contexto.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y cualquier runtime compatible con GGUF; el tag endpoints_compatible sugiere compatibilidad con servidores de endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables en la informacion proporcionada. La comparación solo puede establecerse frente al propio modelo base:
+| Modelo | Parametros | Contexto | Formato / licencia | Notas |
+|---|---|---|---|---|
+| Xylolabs/granite-4.2-8b-GGUF | 8,79B | 32K | GGUF, Apache 2.0 | Cuantizaciones calibradas con imatrix y evaluadas con KL/top-1 |
+| ibm-granite/granite-4.2-8b (base) | 8,79B | no disponible | safetensors, Apache 2.0 | Modelo original sin cuantizar |
+| Otras cuantizaciones GGUF del mismo base | 8,79B | 32K | GGUF, Apache 2.0 | No se dispone de datos comparativos en la información |
 
-| Modelo | Parametros | Contexto | Formato | Licencia |
-|---|---:|---|---|---|
-| Xylolabs/granite-4.2-8b-GGUF (Q8_0) | 8.791.592.960 | 32K | GGUF | Apache 2.0 |
-| ibm-granite/granite-4.2-8b (BF16) | 8.791.592.960 | no disponible | safetensors | Apache 2.0 |
-
-Comparativa con alternativas de la misma categoria: no disponible.
+No se dispone de información sobre modelos alternativos de otros desarrolladores con los que comparar parámetros, contexto y rendimiento de forma rigurosa.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida de fidelidad medible: Q2_K baja a 72,28% de acuerdo top-1 en WikiText-2 y 68,00% en prosa reservada, lo que puede degradar tareas sensibles.
-- Para producción se recomienda Q5_K_M o superior si la calidad es crítica; Q2_K y Q3_K_M son adecuados solo para pruebas o entornos con memoria muy limitada.
-- No hay información sobre sesgos del modelo base ni sobre su comportamiento en idiomas distintos del inglés; los idiomas soportados figuran como no disponibles.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en esta ficha.
-- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base deben verificarse en su repositorio original.
-- El contexto máximo documentado es de 32K; superar ese límite puede provocar errores o degradación.
-- Las métricas KL y top-1 miden fidelidad respecto al BF16, no calidad absoluta en tareas; no sustituyen a una evaluación propia.
-- El repositorio ocupa 45,8 GB por incluir todos los niveles de cuantización; conviene descargar solo el fichero necesario.
+- La información sobre el modelo base es muy escasa: no se documentan idiomas, sesgos, dataset de entrenamiento ni alineación, por lo que no es posible evaluar riesgos de sesgo con datos.
+- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluación específica publicada en la información disponible.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K_M) muestran una degradación notable: 72,28 % y 82,00 % de coincidencia top-1 en WikiText-2, lo que puede traducirse en respuestas menos fieles en producción.
+- La variante IQ4_NL de Xylolabs figura como "pending" en la model card y no tiene métricas de fidelidad publicadas.
+- La longitud de contexto de 32K aparece en la tabla de hardware del autor, no en una especificación formal del modelo base; conviene verificarla contra la model card de ibm-granite/granite-4.2-8b antes de confiar en ella.
+- Licencia Apache 2.0: permisiva para uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
+- El repositorio tiene 0 likes y unas 4.990 descargas en la fecha de consulta; es un artefacto de un tercero, no una publicación oficial de IBM, por lo que la trazabilidad del proceso de cuantización depende de la documentación del autor.
 
 ## Enlaces
 

@@ -2,93 +2,109 @@
 
 ## Resumen
 
-PosterSentry es un clasificador multimodal ligero y optimizado para CPU que determina si un PDF es un póster científico o un documento que no lo es (artículos, actas, boletines, libros de resúmenes, etc.). Desarrollado por el FAIR Data Innovations Hub (CalMI²) como parte del pipeline de control de calidad de la plataforma posters.science, su objetivo es hacer que los pósters de congresos sean localizables, accesibles, interoperables y reutilizables (FAIR). El modelo se sitúa al inicio del pipeline, filtrando los PDFs entrantes antes de la extracción de metadatos con un LLM más costoso.
+PosterSentry es un clasificador multimodal ligero desarrollado por el FAIR Data Innovations Hub del California Medical Innovations Institute (CalMI²) para determinar si un PDF es un poster científico o un documento no-poster (artículo, actas, boletín, libro de resúmenes, etc.). Forma parte del pipeline de control de calidad de posters.science, una plataforma que busca hacer los posters de conferencias Findables, Accessibles, Interoperables y Reutilizables (FAIR). El modelo actúa como filtro previo a la extracción estructurada con Llama-3.1-8B-Poster-Extraction, evitando costes computacionales innecesarios en documentos que no son posters.
 
-Arquitectónicamente, no es un modelo generativo ni un transformer de gran tamaño, sino un clasificador basado en regresión logística sobre un vector de características de 542 dimensiones que combina tres canales: texto (embeddings model2vec), visual (estadísticas de color, densidad de bordes, complejidad espacial) y estructural (geometría del PDF). La inferencia se realiza con numpy puro, sin necesidad de torch, y el modelo completo ocupa unos pocos megabytes. La versión actual (1.1.0) alcanza una precisión del 89,2% en un conjunto de validación independiente.
+Técnicamente no es un transformer generativo, sino un clasificador de dos etapas basado en regresión logística apilada sobre un embedding de texto model2vec (potion-base-32M) y 30 features visuales y estructurales extraídas del PDF. La etapa 1 puntúa el embedding de 512 dimensiones y su probabilidad de poster se convierte en la feature `text_score` de la etapa 2, que clasifica 31 features en total. Los pesos completos caben en un fichero numpy `.npz` de unos 20 KB y la inferencia es numpy puro, sin necesidad de torch.
+
+La versión actual 1.4.0 (28 de octubre de 2026) se entrenó sobre un corpus de 3.235 documentos con licencias permisivas (CC0, CC-BY o equivalentes) y alcanza una precisión held-out del 94,4% (IC 95%: 92,0 a 96,2). Es relevante para equipos que necesiten un filtro de documentos barato, interpretable y ejecutable en CPU dentro de pipelines de gestión de publicaciones científicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica sobre vector de caracteristicas multimodales (texto, visual, estructural) de 542 dimensiones |
-| Parametros totales | No disponible (modelo ligero, cabezas almacenadas en archivo numpy .npz de 10 KB) |
-| Parametros activos | No aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | No aplica (clasificador, no modelo generativo) |
-| Tipos de cuantizacion | No aplica (inferencia con numpy, sin pesos cuantizados) |
-| Idiomas soportados | Ingles (segun model card) |
+| Arquitectura | Clasificador de dos etapas (stacked logistic regression) sobre embedding model2vec + features visuales y estructurales |
+| Parametros totales | No disponible (cabecera numpy `.npz` de ~20 KB; el embedding base potion-base-32M tiene 32M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa la primera página del PDF mediante el motor de layout poster2json) |
+| Tipos de cuantizacion | No aplica (pesos en numpy, sin cuantizacion) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | numpy .npz (cabezas clasificadoras) y archivos del modelo base model2vec (potion-base-32M) |
+| Formato de pesos | `.npz` (numpy); el embedding base se distribuye como model2vec |
+| Dimension de features | 31 (1 text_score + 15 visuales + 15 estructurales) |
+| Dimension del embedding de texto | 512 |
+| Modelo de embedding base | model2vec potion-base-32M |
+| Libreria | model2vec |
+| Pipeline | text-classification |
 
 ## Arquitectura y entrenamiento
 
-PosterSentry no es un transformer ni un modelo de lenguaje de gran tamano, sino un clasificador clasico sobre caracteristicas extraidas de tres canales. El canal de texto utiliza embeddings de model2vec (potion-base-32M) de 512 dimensiones para capturar el contenido semantico. El canal visual (15 dimensiones) incluye estadisticas de color, densidad de bordes, complejidad espacial FFT y proporcion de espacio en blanco. El canal estructural (15 dimensiones) recoge el numero de paginas, area, diversidad de fuentes, bloques de texto y densidad. Estos tres vectores se concatenan en uno de 542 dimensiones que alimenta una unica regresion logistica.
+La arquitectura es un clasificador apilado de dos etapas. La etapa 1 aplica una regresión logística sobre el embedding de texto de 512 dimensiones generado por model2vec (potion-base-32M); su probabilidad de poster se convierte en una única feature `text_score` para la etapa 2. La etapa 2 clasifica 31 features: la text_score, 15 visuales (estadísticas de color, densidad de bordes, complejidad espacial por FFT, espacio en blanco) y 15 estructurales (número de páginas, área, diversidad de fuentes, bloques de texto, densidad). La etapa 2 se entrena con text_scores out-of-fold de una validación cruzada interna de 5 folds para evitar que la feature de texto sea optimista in-sample. Ambas etapas (pesos y escaladores) viven en un único `.npz` de unos 20 KB y la inferencia es numpy puro.
 
-El entrenamiento se realizo sobre un corpus de 3.381 documentos etiquetados por tres revisores humanos (Krippendorff's alpha 0,79) con adjudicacion ciega de los 439 documentos disputados. La version 1.0.0 (agosto de 2026) entreno la cabeza sobre estas etiquetas. La version 1.1.0 (agosto de 2026) sustituyo la extraccion de caracteristicas basada en PyMuPDF (licencia AGPL) por pdfplumber y pypdfium2, ambas con licencias permisivas, y reentreno la cabeza sobre las caracteristicas re-extraidas. No se menciona el uso de RLHF ni DPO; el proceso es de aprendizaje supervisado clasico.
+El entrenamiento de la versión 1.4.0 usó un corpus de 3.235 documentos con licencias permisivas (CC0, CC-BY o equivalentes), con el texto de la primera página leído por el motor de layout poster2json incluido en el paquete. La versión 1.0.0 se entrenó sobre 3.381 documentos etiquetados por una encuesta de tres revisores (alfa de Krippendorff 0,79) con adjudicación ciega de los 439 documentos en disputa. La versión 1.3.0 eliminó 84 documentos cuyas licencias no permitían redistribución y reentrenó sobre 3.298 documentos. La versión 1.1.0 migró la extracción de features de PyMuPDF (AGPL) a pdfplumber y pypdfium2 (permisivas), haciendo toda la pila compatible con MIT. La versión 1.2.0 introdujo la cabecera apilada y corrigió un problema de doble logit que inflaba las confidencias reportadas.
 
 ## Capacidades
 
-- Clasificacion binaria de PDFs: determina si un documento es un poster cientifico o no (articulo, actas, boletin, libro de resumenes, etc.).
-- Analisis multimodal: combina informacion textual, visual y estructural del PDF para tomar la decision.
-- Inferencia rapida en CPU: menos de un segundo por archivo (el analisis del PDF es el cuello de botella, no la clasificacion).
-- Integracion en pipelines de control de calidad: disenado para colocarse al inicio de un flujo de procesamiento de documentos.
-- Compatibilidad con la pila MIT: al usar pdfplumber y pypdfium2, todo el codigo es compatible con licencias permisivas.
-- No requiere GPU ni torch en tiempo de prediccion: la inferencia se realiza con numpy puro.
+- Clasificación binaria de PDFs como poster científico o no-poster (artículo, actas, boletín, libro de resúmenes).
+- Procesamiento multimodal: combina señal textual (embedding semántico), visual (layout, color, densidad de bordes) y estructural (geometría del PDF).
+- Ejecución en CPU sin GPU, con inferencia en numpy puro y sin dependencia de torch en tiempo de predicción.
+- Integración como etapa de filtrado previa a pipelines de extracción más costosos (Llama-3.1-8B-Poster-Extraction).
+- Interpretabilidad: cada coeficiente de la etapa 2 corresponde a una feature nombrada y comprensible.
+- Salida de probabilidad calibrada para umbral de decisión configurable (por defecto 0,5).
+- Capacidad multilingüe limitada: solo inglés declarado.
 
 ## Casos de uso
 
-- Control de calidad en repositorios de posters cientificos: plataformas como posters.science pueden filtrar automaticamente los PDFs subidos para asegurar que solo los posters reales pasen a la fase de extraccion de metadatos, ahorrando costes computacionales.
-- Cribado de documentos en bibliotecas digitales: instituciones academicas pueden usar PosterSentry para separar posters de articulos y actas en sus colecciones, facilitando la catalogacion.
-- Automatizacion de metadatos FAIR: al identificar posters de forma fiable, se puede activar automaticamente el flujo de extraccion de metadatos estructurados (con Llama-3.1-8B-Poster-Extraction) y la generacion de JSON conforme al esquema DataCite.
-- Monitorizacion de repositorios abiertos (Zenodo, Figshare): el modelo puede escanear lotes de PDFs descargados de estos repositorios para localizar posters cientificos que no esten etiquetados como tales.
-- Preprocesamiento en pipelines de analisis de literatura: antes de aplicar modelos de lenguaje grandes a un corpus, PosterSentry puede filtrar los documentos que no son posters, reduciendo el ruido y el coste de computo.
-- Evaluacion de calidad de colecciones: permite auditar la proporcion de posters frente a otros tipos de documentos en un repositorio, ayudando a medir la cobertura de la plataforma.
+- Control de calidad en repositorios de posters científicos: el modelo filtra PDFs entrantes en posters.science y descarta artículos o actas antes de la extracción estructurada, reduciendo coste y latencia del pipeline.
+- Pre-filtrado en pipelines de extracción con LLM: al clasificar primero con PosterSentry (CPU, ~20 KB de pesos), solo los documentos positivos pasan a Llama-3.1-8B-Poster-Extraction, lo que evita invocar un modelo de 8B sobre documentos irrelevantes.
+- Gestión de envíos en conferencias: los organizadores pueden clasificar automáticamente los ficheros subidos por autores y separar posters de comunicaciones orales o artículos completos antes de la revisión.
+- Indexación y curación de bibliotecas institucionales: repositorios universitarios pueden etiquetar automáticamente su colección de PDFs y enrutar los posters a un flujo FAIR específico con metadatos DataCite.
+- Enriquecimiento de datasets de investigación: investigadores que construyen corpus de posters pueden usar el clasificador para limpiar y validar sus colecciones con una precisión held-out del 94,4%.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con dependencias ligeras (pdfplumber, pypdfium2, numpy, model2vec), puede integrarse en funciones serverless o contenedores pequeños sin GPU.
+- Automatización de flujos editoriales: integración en sistemas de gestión de publicaciones para separar tipos documentales antes de asignar revisores o plantillas de metadatos.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card se basan en un conjunto de validacion independiente de 508 documentos con etiquetas humanas (tres revisores, adjudicacion ciega de los disputados):
+| Version | Fecha | Corpus | Precision held-out | Notas |
+|---|---|---|---|---|
+| 1.4.0 | 2026-10-28 | 3.235 documentos | 94,4% (IC 95%: 92,0-96,2) | Nested out-of-fold 94,4%; 80,4% posters en despliegue |
+| 1.3.0 | 2026-09-21 | 3.298 documentos | 93,1% | Reentrenamiento con cribado de licencias |
+| 1.2.0 | 2026-09-01 | No disponible | 92,9% | Cabecera apilada de 31 features |
+| 1.1.0 | 2026-08-28 | No disponible | 89,2% | Migracion a pdfplumber y pypdfium2 |
+| 1.0.0 | 2026-08-18 | 3.381 documentos | No disponible | Etiquetado humano, alfa de Krippendorff 0,79 |
 
-| Metrica | Valor |
-|---|---|
-| Precision (held-out) | 89,2% (IC 95%: 86,2 a 91,6) |
-| Macro F1 (held-out) | 0,892 |
-| Precision / Recall / F1 (poster) | 0,887 / 0,897 / 0,892 |
-| Precision / Recall / F1 (no-poster) | 0,897 / 0,886 / 0,892 |
-| Precision out-of-fold (5-fold, 3.381 documentos) | 88,0% |
-| Velocidad de clasificacion | Menos de 1 segundo por archivo en CPU |
-
-Los errores se concentran en documentos donde el panel humano tambien estaba dividido: el acuerdo out-of-fold es del 90,3% en documentos con decision unanime y del 73,2% en documentos decididos por dos a uno.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo es un clasificador binario de documentos y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo esta optimizado para CPU y no requiere GPU. La clasificacion tarda menos de un segundo por archivo, siendo el analisis del PDF (extraccion de texto y renderizado) la parte mas lenta.
-- Memoria: el modelo completo ocupa unos pocos megabytes (el archivo de pesos es de 10 KB, aunque el modelo base model2vec puede requerir algo mas). No se especifican requisitos minimos de RAM, pero al ser numpy puro, cualquier maquina moderna con mas de 1 GB de RAM deberia ser suficiente.
-- GPU: no necesaria. No se ha probado en GPU, pero no aportaria ventaja dado el tamano del modelo.
-- Opciones de despliegue: al ser una libreria Python instalable (paquete `poster-sentry` en GitHub), se puede integrar en servicios web, funciones serverless o pipelines de procesamiento por lotes. No se mencionan integraciones con vLLM, llama.cpp u Ollama, ya que no es un LLM.
-- Latencia: dominada por el parsing del PDF; la clasificacion en si es practicamente instantanea.
+- VRAM: no requiere GPU; la inferencia es en CPU con numpy puro.
+- Pesos: cabecera `.npz` de ~20 KB más el embedding model2vec potion-base-32M (32M parámetros).
+- GPU recomendadas: ninguna necesaria; funciona en cualquier CPU moderna.
+- Cabe en cualquier equipo consumer: portátil, contenedor pequeño, función serverless.
+- Opciones de despliegue: paquete Python `poster-sentry` (PyPI/GitHub), integración directa con model2vec y numpy; no requiere vLLM, llama.cpp ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; la naturaleza del modelo (numpy puro sobre 31 features) sugiere latencias muy bajas por documento, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. PosterSentry es un clasificador especializado en un dominio muy concreto (deteccion de posters cientificos) y no compite directamente con LLMs generalistas. Se podria comparar con clasificadores de documentos genericos (p. ej., basados en BERT), pero no se han publicado datos al respecto en las fuentes consultadas.
+| Modelo | Tipo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PosterSentry 1.4.0 | Clasificador apilado (model2vec + features) | ~20 KB cabecera + 32M embedding | No disponible | 94,4% held-out | MIT | Hugging Face, GitHub, PyPI |
+| Llama-3.1-8B-Poster-Extraction | LLM generativo para extraccion | 8B | No disponible | No disponible | No disponible | Hugging Face |
+| Clasificadores de documentos genericos (p. ej. layout classifiers) | Vision/texto | Variable | Variable | No disponible | Variable | Variable |
+
+No se dispone de comparativas directas con otros clasificadores de posters científicos en la información proporcionada. La alternativa más cercana en el mismo ecosistema es Llama-3.1-8B-Poster-Extraction, que resuelve una tarea distinta (extracción estructurada) y es mucho más costoso computacionalmente.
 
 ## Limitaciones y advertencias
 
-- Sesgo hacia caracteristicas visuales y estructurales: el modelo depende en gran medida de la densidad de bordes, el numero de lineas de texto y la anchura de pagina, por lo que posters con disenos minimalistas o muy diferentes a los tipicos podrian clasificarse incorrectamente.
-- Errores en documentos ambiguos: la precision cae al 73,2% en documentos donde los revisores humanos no se ponen de acuerdo, lo que indica que hay una frontera difusa entre posters y otros formatos.
-- Idioma: el modelo esta entrenado principalmente con documentos en ingles (segun la model card). Su rendimiento en otros idiomas no esta documentado.
-- Dependencia de la calidad del PDF: la extraccion de caracteristicas depende de pdfplumber y pypdfium2; PDFs escaneados o con texto no extraible pueden degradar el rendimiento.
-- Version antigua superada: los pesos anteriores a abril de 2026 (entrenados con etiquetas heuristicas) quedan obsoletos y no deben usarse en produccion.
-- Licencia MIT: permite uso comercial, pero el modelo base model2vec (potion-base-32M) tiene su propia licencia (MIT tambien, segun la informacion disponible), por lo que no hay restricciones adicionales conocidas.
+- Solo declara soporte de inglés; el rendimiento en documentos en otros idiomas no está caracterizado.
+- Clasificador binario específico de dominio: no distingue subtipos de posters ni extrae contenido, solo decide poster vs. no-poster.
+- Riesgo de falsos positivos y negativos: la precisión held-out es del 94,4%, con un intervalo de confianza del 92,0 al 96,2%; en producción la proporción de posters es del 80,4%, lo que puede afectar a la calibración según la distribución real.
+- Depende de la calidad de extracción de texto y layout del motor poster2json (pdfplumber y pypdfium2); PDFs escaneados sin capa de texto podrían degradar el rendimiento.
+- Los pesos de versiones anteriores (abril de 2026, etiquetado heurístico) están obsoletos y no deben usarse.
+- Licencia MIT: permite uso comercial, pero conviene verificar las licencias de los documentos de entrada y del embedding base model2vec.
+- No es un modelo generativo: no produce texto, metadatos ni explicaciones; solo una probabilidad de poster.
+- La corrección del doble logit en 1.2.0 implica que confidencias reportadas por versiones anteriores estaban infladas; las decisiones a umbral 0,5 no cambiaban, pero las probabilidades sí.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fairdataihub/poster-sentry
-- Repositorio del paquete instalable: https://github.com/fairdataihub/poster-sentry
-- Codigo de entrenamiento: https://github.com/fairdataihub/poster-sentry-training
+- Paquete instalable (GitHub): https://github.com/fairdataihub/poster-sentry
+- Código y replicación de entrenamiento: https://github.com/fairdataihub/poster-sentry-training
 - Dataset de entrenamiento validado por humanos: https://huggingface.co/datasets/fairdataihub/poster-sentry-training-data
-- Codigo del paper de evaluacion: https://github.com/fairdataihub/poster-sentry-evaluation-paper-code
-- Modelo de extraccion de posters (Llama-3.1-8B): https://huggingface.co/fairdataihub/Llama-3.1-8B-Poster-Extraction
-- Libreria poster2json: https://pypi.org/project/poster2json/ · https://fairdataihub.github.io/poster2json/ · https://github.com/fairdataihub/poster2json
+- Código del paper de evaluación: https://github.com/fairdataihub/poster-sentry-evaluation-paper-code
+- Modelo de extracción Llama-3.1-8B-Poster-Extraction: https://huggingface.co/fairdataihub/Llama-3.1-8B-Poster-Extraction
+- Librería poster2json (PyPI): https://pypi.org/project/poster2json/
+- Documentación de poster2json: https://fairdataihub.github.io/poster2json/
+- Repositorio poster2json (GitHub): https://github.com/fairdataihub/poster2json
 - Esquema de metadatos poster-json-schema: https://github.com/fairdataihub/poster-json-schema
 - Plataforma posters.science: https://posters.science
-- Blog de presentacion: https://fairdataihub.org/blog/meet-postersentry
-- Material de la charla BOSC 2026: https://github.com/fairdataihub/postersentry-BOSC-2026
+- FAIR Data Innovations Hub: https://fairdataihub.org/

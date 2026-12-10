@@ -44,29 +44,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "SmolVLA + LeRobot · Paper Guide · AI Research Lab",
-      "url": "https://chippy1520.github.io/ai-research-lab/papers-smolvla.html",
-      "snippet": "Complete reading guide for SmolVLA (arXiv 2506.01844) and LeRobot: prerequisites, knowledge graph, architecture, flow matching, asynchronous inference."
-    },
-    {
-      "title": "SmolVLA · Hugging Face",
-      "url": "https://huggingface.co/docs/lerobot/smolvla",
-      "snippet": "SmolVLA SmolVLA is Hugging Face&#x27;s lightweight foundation model for robotics. Designed for easy fine-tuning on LeRobot datasets, it helps accelerate your development! Figure 1. SmolVLA takes as input (i) multiple cameras views, (ii) the robot&#x27;s current sensorimotor state, and (iii) a natural language instruction, encoded into contextual features used to condition the action expert when ..."
-    },
-    {
-      "title": "SmolVLA: Efficient Vision-Language-Action Model trained on Lerobot ...",
-      "url": "https://huggingface.co/blog/smolvla",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "SmolVLA: An Open-Source Vision-Language-Action Model for Modern Robotics",
-      "url": "https://smolvla.net/index_en",
-      "snippet": "SmolVLA A compact, efficient, and powerful vision-language-action model for modern robotics. 🚀 Meet SmolVLA SmolVLA is a groundbreaking Vision-Language-Action (VLA) model with only 450 million parameters, developed by Hugging Face. It&#x27;s carefully designed for cost-effective deployment on consumer-grade hardware, making advanced robotics technology accessible to more developers and ..."
-    },
-    {
-      "title": "SmolVLA: A vision-language-action model for affordable and efficient ...",
-      "url": "https://arxiv.org/html/2506.01844v1",
-      "snippet": "$π0$: one initialized from a vision-language model (Paligemma-3B), and another further pretrained on robotics datasets (intitialized from the weights released by the authors). Despite not being pretrained on robotics data, SmolVLA consistently outperforms the VLM-initialized π 0 $π0$ and performs competitively with the robotics-pretrained ..."
+      "title": "How to Wash Pillows in a Washing Machine Safely",
+      "url": "https://pillowinsight.com/pillow-basics/how-to-wash-pillows-in-washing-machine/",
+      "snippet": "Feb 20, 2026 · Q: Is it safe to wash pillows in the washing machine? Ans: Yes, most synthetic and down pillows can be safely …"
     }
   ]
 }

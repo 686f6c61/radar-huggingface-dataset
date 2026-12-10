@@ -2,81 +2,88 @@
 
 ## Resumen
 
-SicoreAI/Qwen3.8-27B-NVFP4 es una version de los pesos del modelo Qwen/Qwen3.8-27B cuantizada en formato NVFP4, creada por SicoreAI para su ejecucion en NVIDIA Jetson Thor T5000 mediante el runtime TensorRT-Edge-LLM. El modelo base, Qwen3.8-27B, es un modelo denso de 27.000 millones de parametros, nativo de vision-lenguaje, capaz de comprender imagenes y videos, con control flexible del pensamiento y orientado a tareas agnticas complejas.
+SicoreAI/Qwen3.8-27B-NVFP4 es una version cuantizada en NVFP4 del modelo Qwen/Qwen3.8-27B, publicada por SicoreAI. Se trata de una conversion de precision reducida (8 bits segun los tags, formato NVFP4) pensada especificamente para su despliegue sobre NVIDIA Jetson Thor T5000 mediante TensorRT-Edge-LLM. El objetivo no es ofrecer un modelo de proposito general, sino un artefacto listo para ejecutar inferencia optimizada en hardware de borde con aceleracion de NVIDIA.
 
-Esta cuantizacion reduce el espacio en memoria y aprovecha las instrucciones NVFP4 del hardware de Jetson Thor, lo que permite desplegar un modelo de 27B en entornos embebidos de alto rendimiento. La principal advertencia es que no es compatible con vLLM y solo se puede servir con TensorRT-Edge-LLM en la plataforma indicada. La informacion publica sobre especificaciones detalladas, benchmarks y capacidades exactas es muy limitada.
+El repositorio pesa 18,9 GB y los pesos en safetensors suman 14.557.547.760 parametros. La model card advierte de forma explicita de que vLLM puede no cargar este modelo, lo que lo convierte en un artefacto de despliegue muy especifico: la ruta prevista es el contenedor TensorRT-Edge-LLM 0.10.1 con compilacion de motor TensorRT y cache persistente.
+
+La relevancia actual viene de la combinacion de un modelo de la familia Qwen3 con un formato de cuantizacion de cuarta generacion (NVFP4) y un runtime de borde. Segun la model card, el modelo soporta tool calling, parser de razonamiento qwen3, decodificacion especulativa con MTP y entrada de imagenes, lo que sugiere capacidades multimodales en el modelo base. No obstante, la ficha del autor no documenta arquitectura interna, composicion del dataset ni resultados de benchmarks mas alla de una captura de rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, vision-lenguaje (base Qwen3.8-27B) |
-| Parametros totales | 27B (redondeado, no disponible el valor exacto) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 |
+| Arquitectura | no disponible (etiqueta qwen3_5; el modelo base es Qwen/Qwen3.8-27B) |
+| Parametros totales | 14.557.547.760 |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 32.768 tokens de entrada segun la configuracion de ejemplo (--max-input-len 32768); capacidad nativa del modelo base no disponible |
+| Tipos de cuantizacion | NVFP4 (8 bits segun tags; cuantizacion de 4 bits de coma flotante con escalas, segun el formato NVFP4) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | NVFP4 (pesos cuantizados para TensorRT-Edge-LLM) |
+| Formato de pesos | safetensors, optimizado para TensorRT-Edge-LLM (motor TensorRT compilado en destino) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion NVFP4 del modelo base Qwen/Qwen3.8-27B, que se describe como un modelo denso, nativo de vision-lenguaje y construido sobre la fundacion arquitectonica de Qwen3.5. La cuantizacion no modifica la arquitectura de red, pero transforma los pesos a un formato de precision reducida optimizado para las unidades de computo de NVIDIA Jetson Thor T5000.
+No se dispone de informacion sobre la arquitectura interna del modelo base Qwen/Qwen3.8-27B en la informacion proporcionada. La etiqueta de la libreria es qwen3_5, lo que apunta a la familia Qwen3, pero no se detalla si se trata de un transformer denso, un MoE o una arquitectura hibrida. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-Sobre el entrenamiento del modelo base no se han proporcionado datos verificables, como la composicion del dataset, el numero de tokens o si se emplearon tecnicas tipo RLHF o DPO. En la configuracion de despliegue proporcionada por el autor se aprecia el uso de decodificacion especulativa basada en MTP (multi-token prediction), con arboles de verificacion y borradores de tamano 9 y hasta 5 tokens especulativos por paso.
+Lo que si describe la model card es el proceso de cuantizacion y despliegue: el modelo se ha convertido a NVFP4 y se ejecuta mediante TensorRT-Edge-LLM, que compila un motor TensorRT la primera vez y lo reutiliza desde cache en arranques posteriores. La configuracion de ejemplo habilita decodificacion especulativa con el metodo MTP (multi-token prediction), con 5 tokens especulativos, tamanos de arbol de verificacion y borrador de 6, y un lote maximo de 4. Tambien se habilita batching y una capacidad de cache KV de 65.536 tokens. Estos parametros indican que el artefacto esta afinado para latencia baja en un dispositivo con recursos limitados, no para maximizar throughput en servidor.
 
 ## Capacidades
 
-- Comprension de imagenes y videos al ser un modelo vision-lenguaje nativo.
-- Generacion de texto y razonamiento para tareas de programacion, trabajo profesional e investigacion.
-- Control flexible del pensamiento (thinking mode) segun la descripcion del modelo base.
-- Diseñado para tareas agnticas de multiples pasos y horizonte largo.
-- No se ha documentado explicitamente soporte de tool calling o function calling en la informacion disponible.
-- No se dispone de datos sobre idiomas soportados.
+- Generacion de texto conversacional multi-turno mediante una API compatible con OpenAI (chat completions).
+- Razonamiento con parser dedicado qwen3, segun el flag --reasoning-parser qwen3 de la configuracion de ejemplo. La model card menciona etiquetas think en el flujo de respuesta.
+- Tool calling y function calling: la configuracion incluye --enable-auto-tool-choice y --tool-call-parser auto.
+- Procesamiento de imagenes: la model card incluye un ejemplo de inferencia con imagen codificada en base64 y una peticion de OCR, lo que implica soporte de vision en el modelo base.
+- Decodificacion especulativa con MTP para acelerar la generacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente, aunque el tool calling y el parser de razonamiento son compatibles con flujos de agente.
 
 ## Casos de uso
 
-- Analisis de video en tiempo real en camaras de seguridad perimetrales: el modelo puede recibir tramas de video y generar descripciones, alertas o clasificaciones de eventos mientras se ejecuta en el propio Jetson Thor T5000.
-- Robots autonomos en almacenes: combina la entrada de camaras con instrucciones en lenguaje natural para tomar decisiones de navegacion o manipulacion sin depender de un servidor central.
-- Asistente multimodal para mantenimiento industrial: un operario toma una foto de una maquina y el modelo genera pasos de diagnostico basados en la imagen y en el contexto.
-- Diagnostico asistido en entornos remotos: analisis de imagenes medicas con soporte de texto para personal sanitario que trabaja en zonas sin conexion a internet.
-- Generacion de codigo en entornos embebidos: un desarrollador sobre el terreno redacta o revisa scripts de automatizacion con el modelo ejecutandose localmente.
-- Agente conversacional para atencion al cliente en dispositivos locales: el modelo mantiene conversaciones multi-turno y maneja solicitudes complejas sin enviar datos a la nube.
+- Inferencia en dispositivo de borde con Jetson Thor T5000: el modelo esta empaquetado para ejecutarse en el hardware de NVIDIA con TensorRT-Edge-LLM, de modo que se puede desplegar un asistente local sin depender de la nube. Es adecuado porque el artefacto ya incluye el motor compilado y la cache de ejecucion.
+- OCR y extraccion de texto de imagenes en local: el ejemplo de la model card envia una imagen en base64 y solicita OCR. Encaja en escenarios de digitalizacion de documentos en entornos con conectividad limitada o requisitos de privacidad.
+- Asistente conversacional con tool calling: gracias a --enable-auto-tool-choice y al parser automatico, se puede conectar a funciones externas (consultas a bases de datos, APIs internas) en un flujo de chat.
+- Razonamiento asistido con modo de pensamiento: el parser qwen3 permite separar el razonamiento del texto final, util para tareas de analisis donde se quiere auditar el proceso.
+- Prototipado rapido de aplicaciones con API compatible con OpenAI: el contenedor expone un endpoint /v1 que permite reutilizar clientes existentes (por ejemplo, la libreria openai de Python) sin cambios.
+- Despliegue en robots o sistemas embebidos con NVIDIA: al ejecutarse sobre Jetson, sirve para interacciones por voz o texto en dispositivos fisicos con presupuesto energetico y de memoria acotado.
+- Evaluacion de cuantizacion NVFP4 en hardware de borde: util para equipos que quieran medir la perdida de calidad frente al modelo base en FP16/BF16 antes de adoptar el formato.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una imagen de prueba de rendimiento y una referencia a un test de rendimiento interno, pero los valores numericos no son accesibles en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una captura de pantalla de una prueba de rendimiento, pero no se proporcionan los valores numericos en texto, por lo que no se pueden reproducir en esta ficha.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NVIDIA Jetson Thor T5000.
-- Runtime necesario: TensorRT-Edge-LLM, version recogida en la imagen `harbor.sicoreai.com/thor/tensorrt-edge-llm:0.10.1`.
-- VRAM estimada: no disponible. Dado que el modelo es de 27B en NVFP4, el peso de los tensores se situaria en el orden de 13,5 GB, pero esto es una estimacion no confirmada por el autor y depende del runtime y del cache KV.
-- No es compatible con vLLM, segun el propio autor.
-- Despliegue recomendado: contenedor Docker con el comando proporcionado en la model card, que incluye parametros como `--max-batch-size 4`, `--max-input-len 32768` y `--max-kv-cache-capacity 65536`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 18,9 GB, por lo que se necesita al menos esa cantidad de memoria para los pesos, mas la cache KV. La configuracion de ejemplo reserva una capacidad de cache KV de 65.536 tokens, lo que incrementa el consumo.
+- GPU recomendadas: NVIDIA Jetson Thor T5000, segun la model card. El tag T5000 y la mencion a Jetson confirman que el destino es esa plataforma.
+- GPU de consumo: no hay informacion que confirme compatibilidad con GPUs de consumo tipo RTX 4090. El formato NVFP4 y el runtime TensorRT-Edge-LLM estan orientados a hardware de borde de NVIDIA.
+- Opciones de despliegue: TensorRT-Edge-LLM 0.10.1 mediante contenedor Docker (imagen harbor.sicoreai.com:12802/thor/tensorrt-edge-llm:0.10.1). La model card advierte de que vLLM puede no cargar el modelo. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuracion usa lote maximo de 4 y decodificacion especulativa con 5 tokens, lo que sugiere un enfoque en latencia interactiva mas que en throughput agregado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SicoreAI/Qwen3.8-27B-NVFP4 | 27B | no disponible | NVFP4 | MIT | Solo TensorRT-Edge-LLM en Jetson Thor T5000 |
-| Qwen/Qwen3.8-27B | 27B | no disponible | Sin cuantizar (probable) | no disponible | Modelo base de Hugging Face |
-| unsloth/Qwen3.8-27B-NVFP4 | 27B | no disponible | NVFP4 | no disponible | Modelo equivalente publicado por Unsloth |
+| SicoreAI/Qwen3.8-27B-NVFP4 | 14.557.547.760 | hasta 32.768 tokens de entrada en la config de ejemplo | NVFP4 | MIT | Hugging Face, 31 descargas |
+| Qwen/Qwen3.8-27B (modelo base) | no disponible en la informacion | no disponible | original (probablemente BF16/FP16) | no disponible | Hugging Face |
+| Alternativas de borde de NVIDIA | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos.
+No se dispone de datos de benchmarks ni de especificaciones del modelo base en la informacion proporcionada, por lo que la comparativa cuantitativa no es posible. La comparacion mas directa es con el propio modelo base sin cuantizar, que ofreceria mayor fidelidad numerica pero mayor huella de memoria y sin el motor TensorRT precompilado.
 
 ## Limitaciones y advertencias
 
-- El modelo solo puede cargarse con TensorRT-Edge-LLM en NVIDIA Jetson Thor T5000. vLLM no puede cargarlo, por lo que no es portable a otros runtimes o GPUs convencionales.
-- Al ser una cuantizacion NVFP4, la precision puede verse afectada respecto al modelo original, aunque no se han publicado evaluaciones de este efecto.
-- No se han documentado sesgos, riesgos de alucinacion ni comportamientos bajo entradas adversas en la model card.
-- La licencia MIT cubre el modelo, pero el uso del runtime y del hardware requiere sus propias licencias.
-- No hay informacion clara sobre la longitud de contexto, los idiomas soportados ni datos de entrenamiento, lo que limita la evaluacion previa al despliegue.
-- El nombre "Qwen3.8-27B" puede inducir a error al parecer una serie 3.8 de 27B; no implica 3,8 billones de parametros.
+- El modelo esta pensado exclusivamente para TensorRT-Edge-LLM sobre NVIDIA Jetson Thor T5000. La model card advierte de que vLLM puede no cargarlo, por lo que no es un artefacto portable a otros runtimes sin conversion adicional.
+- La cuantizacion NVFP4 introduce perdida de precision respecto al modelo base; no se documenta la degradacion en tareas de razonamiento, codigo o vision.
+- No se documentan sesgos conocidos, pero al ser una cuantizacion de un modelo base no auditado en esta ficha, los sesgos del original se heredan sin cuantificar.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingue.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B, que no se detallan en la informacion proporcionada.
+- El contexto de 32.768 tokens corresponde a la configuracion de ejemplo, no necesariamente al maximo nativo del modelo base.
+- El repositorio tiene solo 31 descargas y 2 likes, lo que indica una validacion comunitaria muy limitada.
+- La fecha de creacion indicada (2026-09-09) y la de actualizacion (2026-12-09) deben tomarse con cautela, ya que no se han podido contrastar con otras fuentes.
 
 ## Enlaces
 
-- https://huggingface.co/SicoreAI/Qwen3.8-27B-NVFP4
-- https://huggingface.co/Qwen/Qwen3.8-27B
-- https://huggingface.co/unsloth/Qwen3.8-27B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/SicoreAI/Qwen3.8-27B-NVFP4
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Imagen de contenedor: harbor.sicoreai.com:12802/thor/tensorrt-edge-llm:0.10.1
+- Captura de rendimiento: https://cdn-uploads.huggingface.co/production/uploads/6aa13f41d7bb14ed26fcdb83/QpHXZB78JO99RNymc3STj.png

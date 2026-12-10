@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Context-ContArgA (reader) es un clasificador multietiqueta de emociones desarrollado por BamNLP (Universidad de Bamberg) y publicado en el ecosistema emotionanalysis.de. Se construye mediante fine-tuning del encoder multilingüe FacebookAI/xlm-roberta-base sobre el corpus ContArgA, un conjunto de argumentos contextualizados en el que se modelan las emociones y valoraciones que un receptor experimenta al recibir un argumento de otra persona. El modelo no clasifica texto libre: solo opera sobre textos encajados en una plantilla fija que describe hablante, tema, postura y familiaridad del receptor.
+Context-ContArgA (reader) es un clasificador multi-etiqueta de emociones desarrollado por BamNLP (Universidad de Bamberg) y publicado en el ecosistema emotionanalysis.de. Se construye mediante fine-tuning del encoder multilingue FacebookAI/xlm-roberta-base y predice las emociones del receptor de un argumento dentro de un marco textual fijo: quien argumenta, sobre que tema, con que postura y con que familiaridad previa. Resuelve un problema especifico de la investigacion en analisis de emociones y argumentacion: estimar la respuesta emocional de la audiencia ante un argumento contextualizado, no la emocion del autor del texto.
 
-Con 278 millones de parámetros y pesos en float16, es un modelo compacto orientado a inferencia ligera. Su salida es multi-etiqueta: una probabilidad por cada una de ocho emociones (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust) tras aplicar una sigmoide sobre los logits, con umbrales ajustados por clase. Si ninguna emoción supera su umbral, se devuelve la más probable.
+El modelo tiene 278.049.800 parametros (arquitectura XLM-RoBERTa base, 12 capas, 768 dimensiones ocultas) y pesos almacenados en float16. Se distribuye como un clasificador de secuencias con 8 etiquetas (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust) y umbrales de decision ajustados por etiqueta. Su relevancia actual es acotada pero clara: es una pieza de investigacion reproducible del corpus ContArgA (LREC 2026), no un modelo de proposito general.
 
-Es relevante en el contexto de la investigación en análisis emocional computacional y en el estudio de la recepción de argumentos, ya que formaliza un marco de evaluación contextualizado (Contextualized Argument Appraisal Framework) y publica los pesos junto con los umbrales en un fichero card.json. Su ámbito es limitado y experimental: solo inglés, un único dominio de plantilla y un rendimiento moderado en validación.
+El rendimiento publicado es modesto (macro-F1 de 0,277 en validacion), lo que refleja la dificultad intrinseca de la tarea: predecir emociones de terceros a partir de una descripcion estructurada del escenario argumentativo. Es adecuado para investigacion, prototipado de sistemas de analisis argumentativo y experimentos academicos, no para produccion de alta exigencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificación multietiqueta |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificacion multi-etiqueta |
 | Parametros totales | 278.049.800 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en float16) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (maximo de XLM-RoBERTa base); el ejemplo de uso trunca a 256 |
+| Tipos de cuantizacion | no disponible (pesos publicados en float16); compatible con cuantizacion estandar de transformers/GGUF via herramientas externas, no documentada por el autor |
+| Idiomas soportados | en (ingles) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (float16), con tokenizer y card.json de etiquetas y umbrales |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de FacebookAI/xlm-roberta-base, un encoder transformer de tipo RoBERTa entrenado de forma multilingüe, al que se añade una cabeza de clasificación con activación sigmoide para predicción multietiqueta. Los pesos se distribuyen en float16 y el repositorio ocupa aproximadamente 0,6 GB. La inferencia se realiza con AutoModelForSequenceClassification y AutoTokenizer de transformers, aplicando truncamiento a 256 tokens en el ejemplo oficial.
+El modelo es un XLM-RoBERTa base afinado como clasificador de secuencias multi-etiqueta. Sobre el encoder se anade una cabeza lineal que produce 8 logits, uno por emocion; la probabilidad se obtiene con una sigmoide independiente por etiqueta, y cada emocion se activa si supera su umbral ajustado (anger 0,20; disgust 0,40; fear 0,65; joy 0,30; sadness 0,20; surprise 0,15; shame_guilt 0,20; trust 0,25). Si ninguna etiqueta supera su umbral, se devuelve la mas probable. Los pesos se almacenan en float16.
 
-El entrenamiento se llevó a cabo sobre el corpus ContArgA (Greschner, Weber y Klinger, 2026, LREC), en el marco del Contextualized Argument Appraisal Framework. La model card indica una semilla de entrenamiento (seed 13) y un macro-F1 de validación de 0,277. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF, DPO u otras optimizaciones posteriores. Los umbrales por emoción están ajustados y se publican en card.json: anger 0,20; disgust 0,40; fear 0,65; joy 0,30; sadness 0,20; surprise 0,15; shame_guilt 0,20; trust 0,25.
+El entrenamiento se realizo sobre el corpus Context-ContArgA (reader), descrito en Greschner, Weber y Klinger (2026), "Trust Me, I Can Convince You: The Contextualized Argument Appraisal Framework and the ContArgA Corpus" (LREC 2026), con semilla 13. Los textos de entrada siguen un marco fijo que describe al hablante, el tema, la postura del receptor y su familiaridad con el tema, seguido del argumento entre comillas. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO (no aplicable en un clasificador de este tipo).
 
 ## Capacidades
 
-- Clasificación multietiqueta de emociones sobre textos en una plantilla fija: devuelve una probabilidad por emoción y aplica umbrales ajustados por clase.
-- Etiquetas soportadas: anger, disgust, fear, joy, sadness, surprise, shame_guilt y trust.
-- Predicción de la emoción más probable cuando ninguna supera su umbral, garantizando siempre al menos una etiqueta.
-- Modelado del receptor de un argumento a partir de metadatos estructurados (hablante, tema, postura, familiaridad).
-- No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
-- Capacidad multilingüe limitada al inglés, pese a partir de un encoder multilingüe.
-- No dispone de modo thinking, visión ni audio.
+- Clasificacion multi-etiqueta de 8 emociones: anger, disgust, fear, joy, sadness, surprise, shame_guilt y trust.
+- Prediccion de la respuesta emocional del receptor de un argumento, no del emisor.
+- Manejo de contexto estructurado: postura del receptor (desde "strongly disagrees" hasta "strongly agrees") y familiaridad con el tema (de "not at all" a "very familiar").
+- Salida con probabilidades por etiqueta y umbrales calibrados por emocion.
+- Entrada restringida a un unico marco textual en ingles; no admite texto libre.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidad multilingue limitada al ingles, pese a partir de un encoder multilingue.
 
 ## Casos de uso
 
-- Análisis de recepción de argumentos en investigación: el modelo permite estimar qué emociones experimenta un receptor ante un argumento concreto, siempre que el texto se introduzca en la plantilla fija, lo que facilita estudios controlados sobre persuasión y appraisal.
-- Evaluación de campañas de comunicación: dado un mensaje y un perfil de audiencia descrito en la plantilla, se puede estimar la respuesta emocional esperada y comparar variantes de encuadre.
-- Moderación y análisis de foros: para textos que encajen en el marco (por ejemplo, discusiones sobre un tema con postura declarada), el modelo puede etiquetar la carga emocional predominante del receptor.
-- Investigación en psicología social computacional: permite cuantificar diferencias emocionales según familiaridad y postura del receptor, integrando el modelo en pipelines de análisis estadístico.
-- Docencia y experimentación con modelos de emoción: al ser compacto y con licencia CC BY 4.0, sirve como base para prácticas y réplicas en entornos académicos.
-- Filtrado previo en sistemas de análisis de opinión: puede actuar como señal auxiliar en pipelines que ya dispongan de la estructura de plantilla, aportando una capa emocional sobre la argumentación.
-- Validación de hipótesis en corpus anotados: útil para comparar las predicciones del modelo con anotaciones humanas de emoción en el marco ContArgA.
+- Investigacion en analisis de emociones y argumentacion: permite reproducir y extender los experimentos del corpus ContArgA evaluando la respuesta emocional del receptor ante argumentos descritos en el marco fijo.
+- Modelado de audiencias en estudios de persuasion: dado un argumento y un perfil de receptor (postura y familiaridad), el modelo estima que emociones probablemente se activan, util para disenar experimentos controlados.
+- Analisis de discurso en ciencia politica: evaluacion de como distintos encuadres de un mismo argumento (por ejemplo, "banning fast food") modulan la respuesta emocional de receptores con posturas opuestas.
+- Generacion de datos sinteticos etiquetados: el modelo puede anotar automaticamente escenarios argumentativos en el marco fijo para preentrenar o aumentar datasets de emociones, con supervision humana posterior.
+- Prototipado de sistemas de recomendacion de mensajes: en un pipeline de comunicacion asistida, estimar la carga emocional de un argumento antes de presentarlo a un publico descrito por su postura y familiaridad.
+- Docencia y divulgacion en PLN: ejemplo compacto (0,6 GB de repo) de clasificacion multi-etiqueta con umbrales por etiqueta, adecuado para practicas de fine-tuning y evaluacion con macro-F1.
+- Baseline en benchmarks academicos de appraisal emocional: punto de comparacion para modelos mas grandes o generativos en tareas de prediccion de emociones contextualizadas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
+| Metrica | Valor |
 |---|---|
-| Validación macro-F1 (ContArgA) | 0,277 |
+| Validation macro-F1 | 0,277 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos en la model card.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numericas con otros modelos. El unico dato de rendimiento reportado por el autor es el macro-F1 de validacion de 0,277 sobre el corpus Context-ContArgA (reader).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float16, aproximadamente 0,6 GB de pesos más memoria de activaciones; en la práctica cabe en GPUs con 2-4 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU para lotes pequeños; también A100/H100 si se integra en un servicio a gran escala.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs con al menos 2 GB de VRAM.
-- Opciones de despliegue: transformers (referencia oficial), Text Embeddings Inference (el tag text-embeddings-inference y endpoints_compatible indica compatibilidad con endpoints), así como despliegues estándar de Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en GPU, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: en float16, aproximadamente 0,6 GB de pesos mas activaciones; en la practica cabe en cualquier GPU con 2 GB o mas. En CPU es viable para lotes pequenos.
+- GPU recomendadas: no requiere GPU dedicada; funciona en RTX 3060, RTX 4090, A100 o H100 sin aprovechar su capacidad. Para lotes grandes, cualquier GPU consumer reciente es suficiente.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (referencia del autor), Text Embeddings Inference (tag text-embeddings-inference), endpoints compatibles, y exportacion a ONNX o GGUF mediante herramientas externas (no documentada por el autor).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, la latencia por lote pequeno en GPU moderna sera de milisegundos, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-xlmr-base-context-contarga-reader | 278 M | no disponible (truncado a 256 en el ejemplo) | Clasificación multietiqueta de emociones en plantilla fija | CC BY 4.0 | Hugging Face |
-| FacebookAI/xlm-roberta-base | 278 M | 512 tokens | Encoder base multilingüe (fine-tuneable) | MIT | Hugging Face |
-| Modelos de emoción tipo GoEmotions (fine-tunes de RoBERTa) | ~125-355 M | 512 tokens | Clasificación multietiqueta de emociones en texto libre | variable (MIT/Apache en la mayoría) | Hugging Face |
+| bamnlp/emotionhub-xlmr-base-context-contarga-reader | 278 M | 512 | Clasificacion multi-etiqueta de emociones del receptor de argumentos | CC BY 4.0 | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278 M | 512 | Encoder multilingue de proposito general | MIT | Hugging Face |
+| Modelos GoEmotions (p. ej., RoBERTa fine-tuned en GoEmotions) | ~125-355 M | 512 | Clasificacion multi-etiqueta de emociones en texto libre | variable (a menudo Apache 2.0 o MIT) | Hugging Face |
 
-La comparación con fine-tunes de emoción sobre texto libre es solo orientativa: este modelo está restringido a una plantilla concreta y no es intercambiable con clasificadores de emoción genéricos. No se dispone de comparaciones de rendimiento publicadas entre estos modelos en la información disponible.
+La comparativa directa con clasificadores de emociones de proposito general no es estrictamente equivalente: este modelo predice emociones de un receptor descrito en un marco fijo, mientras que los modelos tipo GoEmotions clasifican la emocion expresada en el propio texto. No se dispone de datos de benchmarks comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Restricción de entrada estricta: el modelo solo debe aplicarse a textos en la plantilla fija; usarlo con texto libre produce predicciones no fiables.
-- Rendimiento moderado: macro-F1 de validación de 0,277, lo que indica dificultad para discriminar emociones en el corpus de entrenamiento.
-- Solo inglés: aunque el encoder base es multilingüe, el fine-tuning se limita al inglés.
-- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre un corpus académico concreto, puede heredar sesgos de anotación y de composición del corpus.
-- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede asignar emociones con confianza no calibrada fuera de su dominio.
-- Licencia CC BY 4.0: permite uso comercial con atribución; es necesario citar los papers de los corpus de entrenamiento según indica la model card.
-- Uso en producción: los umbrales están ajustados a un conjunto de validación concreto; conviene recalibrarlos si se aplica a una distribución distinta.
-- Advertencia de despliegue: el ejemplo oficial aplica truncamiento a 256 tokens; textos más largos pueden perder información relevante.
+- Rendimiento bajo: macro-F1 de validacion de 0,277, insuficiente para decisiones automatizadas de alto impacto sin supervision humana.
+- Entrada restringida: solo debe aplicarse a textos en el marco fijo documentado; usarlo con texto libre produce predicciones no validas.
+- Solo ingles: aunque el encoder base es multilingue, el modelo se entreno unicamente con datos en ingles.
+- Riesgo de sesgo: los umbrales y el corpus de entrenamiento pueden reflejar sesgos culturales o demograficos de los anotadores; no se documenta analisis de sesgo en la informacion disponible.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero el modelo puede producir etiquetas con alta confianza en escenarios fuera de distribucion.
+- Licencia CC BY 4.0: permite uso comercial con atribucion; es obligatorio citar los papers de los corpus de entrenamiento (Greschner, Weber y Klinger, 2026).
+- No apto para produccion de alta exigencia sin validacion adicional en el dominio objetivo.
+- Fecha de creacion y actualizacion muy recientes (noviembre-diciembre de 2026) y solo 12 descargas: ecosistema de validacion externa practicamente inexistente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-context-contarga-reader
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- emotionanalysis.de: https://www.emotionanalysis.de/
-- Referencia del corpus: Greschner, Weber, Klinger (2026). Trust Me, I Can Convince You: The Contextualized Argument Appraisal Framework and the ContArgA Corpus. LREC.
+- Paper del corpus (LREC 2026): https://aclanthology.org/2026.lrec-main.659/
+- Datos en formato unificado: https://www.emotionanalysis.de/datasets/#context-contarga@reader
+- Portal del grupo: https://www.emotionanalysis.de/

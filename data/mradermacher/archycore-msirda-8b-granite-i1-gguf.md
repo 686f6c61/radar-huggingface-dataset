@@ -2,50 +2,51 @@
 
 ## Resumen
 
-ArchyCore-Msirda-8B-Granite-i1-GGUF es un repositorio de cuantizaciones GGUF generado por mradermacher a partir del modelo base ArchyCore-Msirda-8B-Granite, publicado por el usuario medismera en Hugging Face. No se trata de un modelo original, sino de una distribucion de pesos cuantizados en multiples formatos (Q2_K, IQ3_M, Q4_K_M, Q5_K_M, Q6_K, entre otros) pensada para facilitar la inferencia en hardware con recursos limitados mediante llama.cpp y herramientas compatibles.
+ArchyCore-Msirda-8B-Granite-i1-GGUF es una recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo base medismera/ArchyCore-Msirda-8B-Granite. El modelo original es un fine-tune de la familia IBM Granite, con 8.791.592.960 parámetros totales (aproximadamente 8,8 mil millones), orientado a tareas de agente autónomo, tool calling, programación, ciberseguridad y razonamiento multilingüe (inglés y árabe). El autor lo etiqueta explícitamente como "uncensored", "abliterated" y "zero-refusal", lo que indica que se ha eliminado o reducido el comportamiento de rechazo ante peticiones sensibles.
 
-El nombre del repositorio sugiere un modelo de aproximadamente 8.000 millones de parametros de la familia Granite, aunque el campo de parametros totales del safetensors asociado indica 2.993.720, un dato inconsistente con la denominacion "8B". Esta discrepancia no puede resolverse con la informacion disponible y debe tratarse con cautela: podria corresponder a un modelo base distinto o a un error en los metadatos.
+Este repositorio concreto no contiene los pesos originales en safetensors, sino un conjunto de cuantizaciones en formato GGUF (desde IQ1_S hasta Q6_K) pensadas para su uso con llama.cpp, Ollama y otros motores de inferencia local. Las cuantizaciones son de tipo "i1" (imatrix), es decir, generadas usando una matriz de importancia para preservar mejor la calidad en tasas de compresión agresivas. El repositorio ocupa 101,4 GB en total y acumula 2.861 descargas.
 
-La relevancia de este repositorio es practica: ofrece variantes cuantizadas con y sin imatrix (matriz de importancia ponderada) para distintos niveles de compresion, lo que permite desplegar el modelo en GPUs de consumo. No obstante, la ausencia de model card descriptiva, licencia explicita, idiomas declarados y benchmarks limita seriamente su evaluacion para entornos de produccion.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 8,8B con capacidades de agente y tool calling en hardware de consumo, algo atractivo para desarrolladores que quieren probar flujos autónomos sin depender de API externas. No obstante, la ausencia de model card detallada, benchmarks y licencia explícita en el repositorio de cuantización limita seriamente su evaluación rigurosa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, familia Granite) |
-| Parametros totales | 2.993.720 segun safetensors; el nombre indica 8B (dato inconsistente) |
+| Arquitectura | Transformer (derivada de IBM Granite; detalles no disponibles) |
+| Parametros totales | 8.791.592.960 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (más fichero imatrix) |
+| Idiomas soportados | inglés y árabe (según etiquetas de la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye en safetensors y bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. El nombre "Granite" apunta a la familia de modelos de IBM, que emplea arquitecturas transformer decoder-only con entrenamiento sobre grandes corpus de texto y codigo, pero no hay confirmacion en la informacion disponible de que este repositorio corresponda exactamente a esa familia ni de sus detalles de entrenamiento.
+El modelo base medismera/ArchyCore-Msirda-8B-Granite es un fine-tune de la familia IBM Granite, según las etiquetas "granite" e "ibm-granite". Se trata, por tanto, de un transformer decoder-only de aproximadamente 8,8 mil millones de parámetros. La model card del repositorio de cuantización no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o abliteration (aunque las etiquetas "abliterated" y "zero-refusal" sugieren que se ha realizado algún proceso de eliminación de la dirección de rechazo en el espacio de activaciones o pesos).
 
-El proceso documentado en la model card es exclusivamente de cuantizacion: se indica el uso de quantize_version 2, output_tensor_quantised 1, convert_type hf y la generacion de cuantizaciones ponderadas con imatrix (weighted/imatrix quants). Esto significa que los pesos se han comprimido usando una matriz de importancia calculada a partir de datos de calibracion, lo que habitualmente mejora la calidad de las cuantizaciones de baja precision (IQ1, IQ2, IQ3) frente a la cuantizacion uniforme. No hay informacion sobre el dataset de calibracion ni sobre el entrenamiento original del modelo.
+La innovación técnica destacable de este repositorio es el uso de cuantizaciones i1 con imatrix, que emplean una matriz de importancia calculada a partir de datos de calibración para asignar más bits a los pesos más relevantes. Esto permite que las cuantizaciones de baja tasa (IQ2, IQ3) mantengan una calidad superior a las cuantizaciones estáticas equivalentes. No se dispone de información sobre innovaciones arquitectónicas adicionales (atención lineal, decodificación especulativa, etc.) en la documentación proporcionada.
 
 ## Capacidades
 
-- Generacion de texto: capacidad presumible por tratarse de un modelo de lenguaje, aunque no se documenta explicitamente.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Inferencia local mediante llama.cpp: soportada por el formato GGUF y las cuantizaciones publicadas.
+- Generación de texto conversacional en inglés y árabe.
+- Razonamiento multi-paso y modo agente autónomo (etiquetas "ai-agent", "autonomous-agent", "reasoning").
+- Tool calling y function calling, según las etiquetas del repositorio.
+- Generación de código y tareas de programación (etiqueta "coding").
+- Ciberseguridad y red team (etiquetas "cybersecurity", "red-team").
+- Comportamiento "uncensored" y "zero-refusal": el modelo está diseñado para no rechazar peticiones, incluidas las sensibles.
+- Capacidades multilingües limitadas a inglés y árabe según la model card.
+- No se indica soporte de visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de ~8B en GPUs con 6-8 GB de VRAM, util para prototipado offline sin depender de APIs.
-- Despliegue en entornos con memoria limitada: las variantes IQ2 e IQ3 reducen el peso a un rango de 2-4 GB, adecuadas para dispositivos con poca memoria o para servir multiples instancias en un mismo servidor.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye mas de veinte variantes, lo que permite medir la degradacion de calidad entre Q2 y Q6 sobre una misma tarea y elegir el punto de equilibrio.
-- Pruebas de concepto de asistentes conversacionales: con llama.cpp u Ollama se puede montar un chatbot local para validar flujos antes de invertir en infraestructura.
-- Investigacion sobre cuantizacion con imatrix: util para estudiar el efecto de las matrices de importancia en modelos de esta familia, comparando variantes ponderadas y no ponderadas.
-- Pipelines de generacion de texto por lotes en CPU: las cuantizaciones Q4_0 y Q4_1 estan optimizadas para ejecucion en CPU, lo que permite procesar documentos sin GPU.
+- Agente autónomo de automatización de tareas: el modelo puede encadenar llamadas a herramientas y razonamiento multi-paso, adecuado para orquestar flujos de trabajo en entornos controlados donde se requiera poca supervisión.
+- Asistente de programación en local: con cuantizaciones Q4_K_M o Q5_K_M (5,4-6,4 GB) puede ejecutarse en una GPU de consumo y usarse para autocompletar código, explicar fragmentos o generar tests, integrándose en editores mediante llama.cpp.
+- Pruebas de seguridad ofensiva: las etiquetas "red-team" y "cybersecurity" sugieren su uso en laboratorios de pentesting para generar payloads, analizar vulnerabilidades o redactar informes técnicos, siempre dentro de un marco legal y ético.
+- Procesamiento de documentación en árabe e inglés: su soporte bilingüe permite resumir, traducir o extraer información de documentos en ambos idiomas, útil en entornos corporativos con presencia en Oriente Medio.
+- Chat de atención al cliente sin filtros: en escenarios donde se necesita un tono directo y sin rechazos (por ejemplo, soporte técnico especializado), el modelo puede gestionar conversaciones multi-turno, aunque se desconoce su ventana de contexto exacta.
+- Investigación sobre alineación y seguridad: al ser un modelo "abliterated", sirve como caso de estudio para analizar cómo la eliminación de rechazos afecta a la calidad y seguridad de las respuestas, comparándolo con el Granite original.
+- Despliegue en dispositivos con poca VRAM: las cuantizaciones IQ2 e IQ3 (2,6-4,8 GB) permiten ejecutar el modelo en GPUs de 4-6 GB o incluso en CPU con llama.cpp, útil para prototipos rápidos en portátiles.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +54,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~8B, estimacion orientativa):
-  - Q2_K / IQ2_XXS: aproximadamente 2,5-3,5 GB.
-  - Q3_K_M / IQ3_M: aproximadamente 3,5-4,5 GB.
-  - Q4_K_M / IQ4_XS: aproximadamente 4,5-5,5 GB.
-  - Q5_K_M: aproximadamente 5,5-6,5 GB.
-  - Q6_K: aproximadamente 6,5-7,5 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 para despliegues de mayor escala.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 6 GB o mas para cuantizaciones Q4 e inferiores; las variantes Q6 requieren 8 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF (por ejemplo, text-generation-webui). vLLM y TGI no consumen GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - i1-IQ1_S: ~2,2 GB.
+  - i1-IQ2_M: ~3,3 GB.
+  - i1-IQ3_M: ~4,2 GB.
+  - i1-Q4_K_M: ~5,4 GB.
+  - i1-Q5_K_M: ~6,4 GB.
+  - i1-Q6_K: ~7,3 GB.
+- GPU recomendadas: para cuantizaciones Q4/Q5, una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 de 24 GB permiten ejecutar el modelo con contexto amplio. Para Q6_K se recomienda al menos 8-10 GB de VRAM libre.
+- Cabe en GPU de consumo: sí, desde una GTX 1650 de 4 GB con IQ2 hasta una RTX 4090 con Q6_K y contexto extendido.
+- Opciones de despliegue: llama.cpp, Ollama, y motores compatibles con GGUF como LM Studio. El modelo base también es compatible con vLLM y SGLang según las etiquetas, pero esas herramientas no consumen GGUF directamente.
+- Latencia y throughput estimados: no disponibles. Dependen en gran medida del hardware y de la cuantización elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ArchyCore-Msirda-8B-Granite-i1-GGUF | 8B (segun nombre; safetensors indica ~3M) | no disponible | no disponible | GGUF | Hugging Face |
-| Llama 3.1 8B Instruct (cuantizado GGUF) | 8B | 128K | Llama 3.1 Community License | GGUF, safetensors | Amplia, con benchmarks publicados |
-| Mistral 7B Instruct (cuantizado GGUF) | 7,3B | 32K | Apache 2.0 | GGUF, safetensors | Amplia, con benchmarks publicados |
-| Qwen2.5 7B Instruct (cuantizado GGUF) | 7,6B | 128K | Apache 2.0 (mayoria de variantes) | GGUF, safetensors | Amplia, con benchmarks publicados |
+| ArchyCore-Msirda-8B-Granite (este) | 8,79B | no disponible | no disponible | GGUF (i1) | Fine-tune de Granite, uncensored, tool calling |
+| IBM Granite 8B (base) | ~8B | no disponible en esta ficha | Apache 2.0 (habitual en Granite) | safetensors, GGUF | Modelo original, alineado y con rechazos |
+| Llama 3.1 8B | 8,03B | 128K | Llama 3.1 Community License | safetensors, GGUF | Referencia en agentes y tool calling |
+| Qwen2.5 7B | 7,62B | 128K | Apache 2.0 | safetensors, GGUF | Fuerte en código y multilingüe |
 
-La comparacion es limitada: el modelo carece de documentacion sobre contexto, licencia y rendimiento, mientras que las alternativas citadas publican estos datos y cuentan con ecosistemas de evaluacion consolidados.
+No se dispone de datos de rendimiento comparativo para ArchyCore-Msirda-8B-Granite, por lo que la comparación se limita a parámetros, contexto y licencia. El modelo base Granite y sus alternativas tienen contextos y licencias documentados, mientras que este fine-tune carece de esa información en el repositorio de cuantización.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, lo que impide confirmar si se permite uso comercial; debe consultarse el modelo base antes de cualquier despliegue productivo.
-- Existe una inconsistencia grave entre el nombre (8B) y los parametros del safetensors (2.993.720); no se puede verificar el tamano real del modelo con la informacion disponible.
-- No hay model card descriptiva: se desconocen arquitectura, datos de entrenamiento, idiomas y capacidades reales.
-- No se han publicado benchmarks, por lo que no hay evidencia de calidad frente a alternativas.
-- Las cuantizaciones de muy baja precision (IQ1, IQ2) degradan notablemente la coherencia y la fidelidad factual; no son recomendables para tareas sensibles.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje y no cuantificado para este modelo en concreto.
-- Sesgos: no documentados; al no conocerse el dataset de entrenamiento no se pueden evaluar sesgos de genero, idioma o dominio.
-- El repositorio tiene 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
-- Fecha de creacion indicada como 2026-12-07, posterior a la fecha actual en muchos contextos; conviene verificar la integridad del repositorio.
+- Ausencia de licencia explícita: no se indica la licencia del modelo base ni de las cuantizaciones, lo que impide determinar si el uso comercial está permitido. Es imprescindible contactar con el autor antes de usarlo en producción.
+- Modelo "uncensored" y "zero-refusal": no incorpora filtros de seguridad, por lo que puede generar contenido dañino, ilegal o éticamente cuestionable. No es adecuado para aplicaciones de cara al público sin una capa de moderación externa.
+- Riesgo de alucinación: al ser un fine-tune de 8B sin benchmarks publicados, se desconoce su tasa de alucinación; en tareas de razonamiento y código puede inventar APIs o hechos.
+- Contexto desconocido: no se especifica la longitud de contexto, lo que dificulta planificar su uso en conversaciones largas o documentos extensos.
+- Idiomas limitados: solo inglés y árabe según la model card; no hay evidencia de soporte para castellano.
+- Sesgos: al derivar de Granite y haber sido sometido a abliteration, puede amplificar sesgos presentes en los datos de entrenamiento y carece de ajuste fino de seguridad.
+- Repositorio de cuantización sin model card detallada: la información sobre entrenamiento, datos y evaluación es mínima, lo que reduce la trazabilidad y la confianza para uso académico o industrial.
+- Tamaño del repositorio: 101,4 GB, lo que requiere espacio en disco considerable si se descargan varias cuantizaciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/ArchyCore-Msirda-8B-Granite-i1-GGUF
+- Repositorio Hugging Face de las cuantizaciones: https://huggingface.co/mradermacher/ArchyCore-Msirda-8B-Granite-i1-GGUF
 - Modelo base: https://huggingface.co/medismera/ArchyCore-Msirda-8B-Granite
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Cuantizaciones estáticas del mismo autor: https://huggingface.co/mradermacher/ArchyCore-Msirda-8B-Granite-GGUF
+- Página de overview del autor para este modelo: https://hf.tst.eu/model#ArchyCore-Msirda-8B-Granite-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

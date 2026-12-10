@@ -33,8 +33,8 @@
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",
-  "storage_bytes": 3098889310,
-  "storage_human": "3.1 GB",
+  "storage_bytes": 9273823598,
+  "storage_human": "9.3 GB",
   "context_length": null,
   "base_model": "unsloth/Qwen2.5-1.5B-Instruct",
   "formats": [

@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen2.5-VL-7B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "huihui-ai/Qwen2.5-VL-7B-Instruct-abliterated · Hugging Face",
-      "url": "https://huggingface.co/huihui-ai/Qwen2.5-VL-7B-Instruct-abliterated",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "huihui_ai/qwen2.5-vl-abliterated:7b-instruct - ollama.com",
-      "url": "https://ollama.com/huihui_ai/qwen2.5-vl-abliterated:7b-instruct",
-      "snippet": "Flagship vision-language model of Qwen and also a significant leap from the previous Qwen2-VL."
-    },
-    {
-      "title": "Qwen 2.5-VL 7B Instruct | Intel® Software Catalog",
-      "url": "https://aiswcatalog.intel.com/models/qwen-qwen2-5-vl-7b-instruct",
-      "snippet": "Overview Qwen2.5-VL-7B-Instruct is a cutting-edge vision-language model that transforms how servers process visual data. By integrating visual understanding with high-performance CPU inference, it enables scalable, automated analysis of images, documents, and video content in the data center. Key Features Visual Intelligence: advanced capabilities in recognizing objects, interpreting complex ..."
-    },
-    {
-      "title": "huihui-ai/Qwen2.5-VL-7B-Instruct-abliterated",
-      "url": "https://featherless.ai/models/huihui-ai/Qwen2.5-VL-7B-Instruct-abliterated",
-      "snippet": "The huihui-ai/Qwen2.5-VL-7B-Instruct-abliterated model is a 7 billion parameter multimodal instruction-tuned model based on Qwen/Qwen2.5-VL-7B-Instruct. Developed by huihui-ai, this version has undergone \"abliteration\" to remove refusal behaviors from its text generation capabilities, while retaining its original vision processing. It is primarily designed for applications requiring an ..."
-    }
-  ]
+  "sources": []
 }

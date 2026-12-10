@@ -2,100 +2,94 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-GPTQ-W4A16-PTQ-LSS es un checkpoint cuantizado del modelo meta-llama/Llama-3.1-8B-Instruct publicado por el usuario Sultang116. Se trata de una cuantizacion de solo pesos (weight-only) en 4 bits enteros con activaciones en bfloat16 (esquema W4A16) generada con GPTQ mediante la libreria llm-compressor. El resultado se almacena en formato compressed-tensors `pack-quantized` y esta pensado para servirse con vLLM.
+Este checkpoint es una cuantizacion GPTQ de solo pesos (W4A16) del modelo meta-llama/Llama-3.1-8B-Instruct, publicada por el usuario Sultang116. No se trata de un modelo nuevo entrenado desde cero, sino de una version comprimida del Llama 3.1 8B Instruct de Meta, pensada como una celda dentro de un estudio controlado sobre el impacto de la cuantizacion post-entrenamiento (PTQ) en simulaciones sociales basadas en LLM.
 
-El modelo no introduce arquitectura nueva: hereda el transformer decoder-only denso de Llama 3.1 con 8.030.261.248 parametros y una ventana de contexto de 128.000 tokens. Su proposito declarado es servir como artefacto de investigacion para medir como la cuantizacion post-entrenamiento afecta al comportamiento de LLMs empleados en simulacion social (prediccion de respuestas a encuestas y de efectos de tratamiento), comparandolo con la version bfloat16 de referencia.
+El modelo conserva la arquitectura transformer decoder-only del Llama 3.1 original, con 8.030.261.248 parametros totales, pero almacena los pesos en enteros de 4 bits con grupo de 128 y simetria, dejando las activaciones en bfloat16. La capa `lm_head` se mantiene en bfloat16 para preservar la calidad de la proyeccion final. El resultado es un repositorio de 5,7 GB frente a los aproximadamente 16 GB del modelo en bfloat16.
 
-Su relevancia es doble: por un lado demuestra una receta reproducible de cuantizacion GPTQ W4A16 con calibracion C4 y verificacion de integridad mediante hashes SHA-256; por otro, documenta el coste de calidad de la cuantizacion (aumento de perplejidad del 5,73% y recuperacion del 96,49% en MMLU). El autor advierte explicitamente de que no esta ajustado ni evaluado para otros usos distintos del estudio para el que fue creado.
+Su relevancia es fundamentalmente metodologica: forma parte de una coleccion (PTQ-LSS) donde todos los checkpoints comparten receta, datos de calibracion y versiones de herramientas, variando solo el metodo (RTN, GPTQ, AWQ), el numero de bits y el modelo base. Esto permite aislar el efecto de la cuantizacion sobre el comportamiento del modelo. Esta etiquetado explicitamente como checkpoint de investigacion y no esta ajustado ni evaluado para otros usos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.1), pesos cuantizados con GPTQ |
+| Arquitectura | Transformer decoder-only (Llama 3.1) |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1; no se indica en la model card) |
-| Tipos de cuantizacion | GPTQ W4A16: pesos int4, grupo de 128, simetrico, observer `memoryless_minmax`; activaciones bfloat16; `lm_head` en bfloat16 |
-| Idiomas soportados | no disponible (calibracion en ingles C4; el modelo base es multilingue) |
-| Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | safetensors con compressed-tensors `pack-quantized` (repo de 5,7 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Llama 3.1, 128k, no confirmada en la card) |
+| Tipos de cuantizacion | GPTQ W4A16: pesos int4, grupo 128, simetrico, observer memoryless_minmax; activaciones bfloat16 |
+| Idiomas soportados | no disponible (calibrado con C4 en ingles) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | safetensors con compressed-tensors `pack-quantized` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.1 8B Instruct: un transformer decoder-only denso con atencion por grupos (GQA) y RoPE, sin mezcla de expertos. El checkpoint no se ha reentrenado; se ha obtenido aplicando cuantizacion post-entrenamiento GPTQ de solo pesos sobre la revision `0e9e39f249a16976918f6564b8830bc894c89659` del modelo base. Los pesos se almacenan como enteros de 4 bits con estrategia de grupo de tamano 128, simetricos, con observer `memoryless_minmax`; las activaciones permanecen en bfloat16 y la capa `lm_head` se excluye de la cuantizacion y se conserva en bfloat16.
+El modelo base es Llama 3.1 8B Instruct en su revision `0e9e39f249a16976918f6564b8830bc894c89659`, un transformer decoder-only con atencion causal estandar. Sobre el se aplico cuantizacion GPTQ de solo pesos: los pesos se almacenan en enteros de 4 bits con tamaño de grupo 128, simetria activada, observer `memoryless_minmax`, `actorder: static`, `block_size: 128` y `dampening_frac: 0.01`. Las activaciones permanecen en bfloat16 (A16) y la capa `lm_head` queda excluida de la cuantizacion, manteniendose en bfloat16.
 
-Los hiperparametros GPTQ documentados son `actorder: static`, `block_size: 128` y `dampening_frac: 0.01`. La calibracion emplea 128 secuencias de 2048 tokens extraidas de C4 en ingles (`allenai/c4`, `en/c4-train.00000-of-01024.json.gz`), con ventanas aleatorias de 2048 tokens segun el cargador C4 del paper de GPTQ. La receta exacta esta en `recipe.yaml` y los metadatos de construccion en `agent30_build.json`. Se uso llm-compressor 0.14.0.1 y compressed-tensors 0.19.0, y se verifico la carga y generacion con vLLM 0.25.0. El autor publica un fingerprint del checkpoint (`ckpt_sha`: `3b02a1a660d5ebcedb57f01672d11bd07b2ca0ac2a3547e42b3cb929504a09a4`) y hashes SHA-256 por fichero en `SHA256SUMS`.
+La calibracion se realizo con el dataset C4 en ingles (`allenai/c4`, fichero `en/c4-train.00000-of-01024.json.gz`), usando 128 secuencias de 2048 tokens en ventanas aleatorias, siguiendo el cargador C4 del paper de GPTQ. Las herramientas empleadas fueron llm-compressor 0.14.0.1 y compressed-tensors 0.19.0, y el checkpoint se verifico para cargar y generar con vLLM 0.25.0. No hubo entrenamiento adicional, RLHF ni DPO: es exclusivamente un proceso de compresion post-entrenamiento sobre el modelo ya instruido de Meta.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional heredados de Llama 3.1 8B Instruct, con perdida acotada por la cuantizacion (recuperacion del 96,49% en MMLU).
-- Generacion de codigo y matematicas propias del modelo base; no se han publicado evaluaciones especificas de este checkpoint cuantizado en esas tareas.
-- Soporte de tool calling y function calling heredado del formato de chat de Llama 3.1 Instruct.
-- Capacidad de razonamiento multi-turno y uso en agentes, limitada por el comportamiento del modelo base.
-- Capacidades multilingues del modelo base; la calibracion se hizo solo en ingles, por lo que el deterioro en otros idiomas no esta medido.
-- Modo de razonamiento explicito: no disponible.
-- Vision y audio: no disponibles (modelo solo texto).
-- Inferencia eficiente en memoria mediante pesos int4, con descompresion a bfloat16 en tiempo de ejecucion.
+- Generacion de texto y conversacion multi-turno, heredadas del Llama 3.1 8B Instruct original.
+- Razonamiento y respuesta a instrucciones en formato chat (el base es un modelo instruct).
+- Generacion de codigo y matematicas, en la medida en que lo soporta el modelo base.
+- Soporte de tool calling y function calling, heredado del base Instruct.
+- Capacidades multilingues del base Llama 3.1 (no verificadas ni documentadas en esta card).
+- No incluye vision, audio ni modo thinking explicito.
+- Orientado a simulacion social: respuesta a encuestas y prediccion de efectos de tratamiento, segun el uso previsto declarado.
 
 ## Casos de uso
 
-- Estudio de cuantizacion en simulacion social: replicar experimentos de prediccion de respuestas a encuestas y de efectos de tratamiento comparando este checkpoint W4A16 con el base bfloat16, que es el uso para el que fue creado.
-- Evaluacion comparativa de metodos de cuantizacion: servir como punto GPTQ 4 bits dentro de un banco de pruebas junto a variantes RTN y AWQ a 8 y 4 bits, midiendo perplejidad en WikiText-2 y MMLU 5-shot.
-- Despliegue de bajo coste en vLLM: usar `vllm serve` para exponer un endpoint compatible con la API de OpenAI con menor huella de VRAM que el modelo bfloat16, adecuado para entornos de prototipado.
-- Generacion de codigo asistida en pipelines internos: integrar el endpoint en herramientas de autocompletado o revision, aceptando la ligera perdida de calidad a cambio de menor memoria.
-- Atencion al cliente y chat multi-turno: aprovechar la ventana de contexto larga de Llama 3.1 para conversaciones con historial extenso en escenarios de demo o investigacion.
-- Canalizacion de agentes con tool calling: construir flujos de razonamiento por pasos que invoquen funciones externas, siempre que se validen las salidas por la mayor tasa de error esperable frente al modelo sin cuantizar.
-- Banco de pruebas de infraestructura: validar configuraciones de compressed-tensors y vLLM 0.25.0 antes de mover cargas a produccion.
+- Estudio de cuantizacion controlada: usar este checkpoint como una celda del grid PTQ-LSS para medir como el metodo y el numero de bits afectan al comportamiento del modelo frente al bfloat16, manteniendo constantes receta y calibracion.
+- Simulacion social y de encuestas: replicar experimentos de respuesta a encuestas y prediccion de efectos de tratamiento, el escenario para el que fue creado, comparando resultados con el base bf16.
+- Despliegue con vLLM en memoria reducida: servir el modelo con `vllm serve` aprovechando el formato compressed-tensors para ocupar menos VRAM que el bf16.
+- Prototipado de agentes conversacionales: usar el modelo como backend de chat multi-turno en entornos de desarrollo donde el ahorro de memoria importa mas que la calidad maxima.
+- Evaluacion de robustez a la compresion: medir la degradacion en perplejidad y MMLU (+5,73% de PPL, 96,49% de recuperacion en MMLU) y extrapolarla a otras tareas.
+- Reproducibilidad de pipelines de cuantizacion: servir de referencia verificable gracias al fingerprint `ckpt_sha` y a los hashes por fichero en `SHA256SUMS`.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (perplejidad de tokens en WikiText-2 raw test con ventanas no solapadas de 2048 tokens y exactitud MMLU 5-shot):
+Datos publicados en la model card, medidos sobre WikiText-2 raw test (ventanas de 2048 tokens) y MMLU 5-shot:
 
 | Modelo | Token PPL | Aumento de PPL | MMLU | Recuperacion MMLU |
 |---|---|---|---|---|
 | Llama-3.1-8B-Instruct (bf16) | 7,216 | — | 0,6827 | — |
-| Este modelo (GPTQ W4A16) | 7,629 | +5,73% | 0,6587 | 96,49% |
+| Este modelo | 7,629 | +5,73% | 0,6587 | 96,49% |
 
-No se han publicado resultados de HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+No se han publicado otros resultados de benchmarks (HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB solo para pesos int4; con cache KV y overhead de vLLM, un despliegue realista parte de unos 8-10 GB para contextos moderados, y crece con la longitud de contexto hasta decenas de GB en contextos cercanos a 128.000 tokens.
-- GPU recomendadas: A100 40/80 GB o H100 para contextos largos y alto throughput; L40S o A10G para servicio de contexto medio.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) para contextos cortos o medios; en 8 GB el margen es muy ajustado.
-- Opciones de despliegue: vLLM 0.25.0 es el runtime verificado por el autor (`vllm serve`); el formato compressed-tensors requiere soporte de esta libreria, por lo que llama.cpp, Ollama y TGI no estan confirmados para este checkpoint concreto.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: el repositorio pesa 5,7 GB en int4; con overhead de activaciones y cache KV en bfloat16, el consumo practico ronda los 7-9 GB segun longitud de contexto y batch.
+- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090, RTX 3090 o RTX 4080 para uso individual.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM para contextos moderados.
+- Opciones de despliegue: vLLM (verificado con 0.25.0, formato compressed-tensors); llama.cpp y Ollama no estan confirmados para este formato `pack-quantized`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | MMLU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (GPTQ W4A16) | 8,03 B | 128k (heredado) | int4 pesos / bf16 activaciones | 0,6587 | Llama 3.1 Community | Hugging Face, 24 descargas |
-| meta-llama/Llama-3.1-8B-Instruct (bf16) | 8,03 B | 128k | ninguna | 0,6827 | Llama 3.1 Community | Hugging Face, ampliamente usado |
-| Variantes AWQ / RTN 4 bits del mismo base | 8,03 B | 128k | int4 | no disponible | Llama 3.1 Community | no disponible |
-| Gemma 2 9B Instruct | 9,24 B | 8k | bf16 / int4 | no disponible en esta ficha | Gemma Terms | Hugging Face |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (GPTQ W4A16) | 8,03B | no disponible | safetensors compressed-tensors int4 | Llama 3.1 Community | Hugging Face, 25 descargas |
+| meta-llama/Llama-3.1-8B-Instruct (bf16) | 8,03B | 128k (segun Meta) | safetensors bf16 | Llama 3.1 Community | Hugging Face, ampliamente usado |
+| Otras celdas de la coleccion PTQ-LSS (RTN / AWQ, 4 y 8 bits) | 8,03B | no disponible | safetensors compressed-tensors | Llama 3.1 Community | Coleccion Sultang116 en Hugging Face |
 
-La comparacion directa mas fiable es contra el modelo base bfloat16, del que este checkpoint pierde 2,4 puntos de MMLU y gana en huella de memoria. No se dispone de datos de benchmarks de las alternativas cuantizadas en la informacion proporcionada.
+No se dispone de datos de rendimiento de las alternativas dentro de la informacion proporcionada mas alla de la comparacion con el base bf16.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigacion: el autor indica que no esta ajustado ni evaluado para usos distintos del estudio de cuantizacion en simulacion social.
-- Perdida de calidad medible: +5,73% de perplejidad y 96,49% de recuperacion en MMLU respecto al base bfloat16; en tareas sensibles a errores finos el deterioro puede ser mayor.
-- Riesgo de alucinacion: inherente al modelo base y potencialmente amplificado por la cuantizacion; requiere validacion en produccion.
-- Calibracion solo en ingles: el comportamiento en castellano u otros idiomas no esta medido y puede degradarse mas que en ingles.
-- Sesgos: no documentados especificamente para este checkpoint; hereda los del modelo base de Meta.
-- Licencia Llama 3.1 Community: uso comercial permitido con condiciones, obligacion de incluir el aviso "Built with Llama" y de respetar la Acceptable Use Policy; no es una licencia open source OSI.
-- Runtime restringido: el formato compressed-tensors limita el despliegue a stacks con soporte verificado (vLLM 0.25.0); otras herramientas pueden no cargarlo.
-- Trazabilidad limitada: 24 descargas y 0 likes en el momento de la consulta; conviene verificar los hashes SHA-256 antes de usarlo en cualquier entorno.
+- Checkpoint de investigacion: no esta ajustado ni evaluado para usos distintos de la simulacion social; su uso en produccion no esta validado.
+- Degradacion medible frente al bf16: +5,73% de perplejidad y 96,49% de recuperacion en MMLU, con posible perdida adicional en tareas no medidas.
+- Riesgo de alucinacion heredado del modelo base, potencialmente amplificado por la cuantizacion.
+- Idiomas: la calibracion se hizo solo con C4 en ingles; el comportamiento multilingue no esta documentado ni verificado.
+- Sesgos: no se documentan evaluaciones de sesgo; se heredan los del Llama 3.1 Instruct de Meta.
+- Licencia Llama 3.1 Community: uso comercial permitido bajo condiciones, con obligacion de cumplir la Acceptable Use Policy y mantener los avisos de licencia.
+- Formato especifico `pack-quantized` de compressed-tensors: puede no ser compatible con todos los runtimes; verificado solo con vLLM 0.25.0.
+- Longitud de contexto no confirmada en la card; conviene validar el comportamiento en contextos largos antes de usarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sultang116/Llama-3.1-8B-Instruct-GPTQ-W4A16-PTQ-LSS
+- Hugging Face: https://huggingface.co/Sultang116/Llama-3.1-8B-Instruct-GPTQ-W4A16-PTQ-LSS
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Coleccion PTQ-LSS: https://huggingface.co/collections/Sultang116/ptq-lss-quantized-checkpoints-6b0ea34609df1e0aa919a10a
 - Codigo del estudio: https://anonymous.4open.science/r/ptq-lss-6112
 - Politica de uso de Llama 3.1: https://llama.meta.com/llama3_1/use-policy
-- Dataset de calibracion C4: https://huggingface.co/datasets/allenai/c4
-- Libreria llm-compressor: https://github.com/vllm-project/llm-compressor
-- Libreria compressed-tensors: https://github.com/neuralmagic/compressed-tensors
-- vLLM: https://github.com/vllm-project/vllm

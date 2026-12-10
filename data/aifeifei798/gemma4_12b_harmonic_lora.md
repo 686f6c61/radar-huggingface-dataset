@@ -2,100 +2,97 @@
 
 ## Resumen
 
-`aifeifei798/gemma4_12b_harmonic_lora` es un adaptador LoRA (PEFT) publicado por el usuario aifeifei798 sobre el modelo base `google/gemma-4-12B-it-qat-q4_0-unquantized`. No es un modelo completo, sino un conjunto de pesos de bajo rango (rank 16, alpha 32) que se acoplan a las proyecciones `q_proj` y `o_proj` de la atención, acompañado de un mecanismo de filtrado DCT-II por bloques que debe aplicarse en tiempo de inferencia. El autor lo presenta como una demostración de "regularización armónica" del estado KV: en lugar de cuantizar el cache de claves/valores de forma escalar, se proyectan bloques de 8 tokens sobre una base ortonormal de coseno discreto (DCT-II) y se cuantizan los coeficientes por fila de frecuencia.
+Gemma-4-12B-Harmonic-LoRA es un adaptador LoRA (PEFT) entrenado sobre el modelo base `google/gemma-4-12B-it-qat-q4_0-unquantized`, un Gemma-4 de 12.000 millones de parametros en su variante instruct con cuantizacion QAT. Lo desarrolla el usuario independiente aifeifei798 y su propuesta es poco convencional: en lugar de mejorar el modelo con mas datos o RLHF, introduce un filtrado frecuencial en el eje de secuencia de las proyecciones de atencion mediante una DCT-II por bloques de 8 tokens, aplicada durante el entrenamiento con un estimador de gradiente recto (STE). El autor sostiene que este filtrado actua como un regularizador cognitivo en tiempo de inferencia que reduce la "charla generica" y mejora la profundidad de razonamiento en decodificacion voraz.
 
-El problema que dice resolver es el denominado "AI slop": la deriva de los modelos autoregresivos hacia respuestas genéricas y clichés cuando se decodifica con búsqueda voraz. La hipótesis del autor es que los picos de atención localizados dominan la softmax y sesgan la generación hacia n-gramas triviales; suavizar la componente de alta frecuencia del eje de secuencia forzaría a la atención a seguir flujos semánticos de baja frecuencia. Es relevante ahora únicamente como experimento metodológico reproducible (100 pasos, ~6 minutos en una RTX 5090 D), no como artefacto listo para producción.
+El modelo es relevante ahora por dos motivos. Primero, por la economia de recursos: el adaptador se entrena en 100 pasos (unos 6 minutos) sobre una unica RTX 5090 D de 32 GB, con un dataset pequeno y curado (`HuggingFaceH4/no_robots`). Segundo, porque propone una hipotesis tecnica concreta y verificable sobre los picos de atencion y el sobreajuste a tokens outliers, algo que la comunidad puede reproducir o refutar con el codigo publicado en `flashcodec-kv`.
 
-El entrenamiento se hizo con el dataset `HuggingFaceH4/no_robots`, con contexto de 512 tokens, y la evaluación publicada es anecdótica: una única tarea de generación de código (`RingBuffer` en Python) bajo decodificación greedy con presupuesto de 384 tokens. La model card disponible está truncada, por lo que no se pueden verificar los resultados completos.
+Conviene leerlo con cautela: la evidencia presentada es una comparacion cualitativa en un unico prompt de generacion de codigo, no un conjunto de benchmarks estandarizados. El repositorio pesa 0,1 GB (solo pesos del adaptador) y esta etiquetado exclusivamente en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer causal decoder-only; el modelo base se describe como "Gemma-4 12B unified multimodal / causal LM". Incluye proyección DCT-II blockwise (r = 8 tokens) sobre las proyecciones K y V con cuantización armónica de 8 bits y estimador de gradiente directo (STE) |
-| Parametros totales | No disponible para el adaptador (el repositorio ocupa 0,1 GB); el modelo base se denomina 12B en el nombre del repositorio |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens durante el entrenamiento (con gradient checkpointing); contexto nativo del modelo base: no disponible |
-| Tipos de cuantizacion | El adaptador se publica sin cuantizar en safetensors; el base es una variante QAT `q4_0`. No se publican GGUF ni otras variantes cuantizadas del adaptador |
-| Idiomas soportados | `en` (ingles) segun la model card |
-| Licencia | apache-2.0 (el uso del modelo base queda sujeto, ademas, a los terminos de Google para Gemma) |
+| Arquitectura | Transformer decoder-only (Gemma-4) con adaptador LoRA y filtros DCT-II/STE en proyecciones K y V |
+| Parametros totales | 12.000 millones (modelo base); el adaptador LoRA no declara recuento propio |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens durante el entrenamiento; la del modelo base no se especifica en la informacion disponible |
+| Tipos de cuantizacion | Base en QAT q4_0 (segun el identificador del modelo base); adaptador en safetensors sin cuantizar |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se engancha a un transformer causal estándar (Gemma-4 12B) modificando únicamente las proyecciones `q_proj` y `o_proj`; las proyecciones K y V se interceptan con filtros DCT-STE diferenciables en los 88 módulos de atención activos. En cada paso hacia delante, las proyecciones K y V se trocean en bloques de 8 tokens, se proyectan sobre la base ortonormal DCT-II completa (k = 8, con `M[j, n] = c_j · cos(π/8 · (n + ½) · j)`), se aplica cuantización simétrica de 8 bits por fila de frecuencia (separando la componente DC de las componentes AC) y se reconstruyen mediante DCT inversa con STE para que el gradiente atraviese el paso de cuantización. En esencia, es un QAT de cuantización armónica del estado KV combinado con LoRA.
+El modelo base es un Gemma-4 de 12B en variante instruct, descrito por el autor como "Unified Multimodal / Causal LM", con cuantizacion aware training en q4_0. Sobre el se entrena un LoRA de rango 16, alpha 32 y dropout 0,05 sobre los modulos `q_proj` y `o_proj`, mientras que las proyecciones K y V se interceptan con filtros DCT-STE diferenciables en los 88 modulos de atencion activos. El entrenamiento usa AdamW con learning rate 1e-4, warmup lineal, batch efectivo de 8 (batch 1 x 8 pasos de acumulacion), contexto de 512 tokens con gradient checkpointing y 100 pasos totales en una RTX 5090 D.
 
-Los hiperparámetros de entrenamiento son: rank 16, alpha 32, dropout 0,05, optimizador AdamW con `learning_rate=1e-4` y warmup lineal, batch efectivo de 8 (batch 1 × 8 pasos de acumulación), contexto de 512 tokens y 100 pasos totales (~6 minutos) en una única NVIDIA RTX 5090 D de 32 GB. El dataset es `HuggingFaceH4/no_robots`, descrito por el autor como demostraciones humanas en inglés sin artefactos de traducción automática. No se documenta ningún pipeline de RLHF o DPO adicional sobre el adaptador.
+La innovacion tecnica es el llamado Harmonic-QAT: en cada forward pass, las proyecciones K y V se trocean en bloques de 8 tokens, se proyectan sobre una base ortonormal DCT-II de 8 coeficientes, se cuantizan simetricamente a 8 bits por fila de frecuencia (separando la componente DC de las componentes AC) y se reconstruyen por IDCT con un estimador de gradiente recto para que el gradiente atraviese la cuantizacion. El autor afirma que el resultado es un "temporal noise shaping" que reparte el jitter de alta frecuencia en paquetes de coseno suaves, forzando a la atencion a mirar flujos semanticos de baja frecuencia en lugar de coincidencias de tokens aisladas. No se documentan etapas de RLHF ni DPO; el dataset es unicamente `HuggingFaceH4/no_robots`, demostraciones humanas en ingles.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés sobre el modelo base Gemma-4 12B.
-- Generación de código: el único caso evaluado en la model card es una clase `RingBuffer` en Python con presupuesto estricto de 384 tokens.
-- "Anti-slop" / regularización de estilo: el autor afirma que el filtrado frecuencial reduce clichés corporativos y mejora la profundidad argumental bajo decodificación greedy determinista (`do_sample=False`).
-- Razonamiento multi-paso: declarado por el autor como efecto indirecto del suavizado de atención; no hay evaluación cuantitativa publicada.
-- Capacidades multimodales: atribuidas al modelo base ("unified multimodal"), no verificadas ni evaluadas para el adaptador.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card; el dataset de entrenamiento es exclusivamente en inglés.
-- Modo "thinking" explícito: no disponible.
+- Generacion de texto conversacional en ingles sobre el modelo base Gemma-4 instruct.
+- Razonamiento y generacion de codigo, con enfasis declarado en completitud funcional bajo presupuestos de tokens ajustados.
+- Escritura creativa y estilistica: el autor reporta metaforas literarias sostenidas y humor seco en decodificacion voraz.
+- Hereda las capacidades del modelo base (segun el autor, arquitectura multimodal unificada), aunque el adaptador se entrena solo con texto.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada; depende del modelo base y no se valida en el adaptador.
+- Soporte de agentes y razonamiento multi-paso: no evaluado en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre regularización de atención: reproducir el experimento de filtrado DCT-II del estado KV para medir su efecto sobre la perplejidad, la diversidad léxica y la tasa de repetición en decodificación greedy. Requiere el código de `flashcodec-kv`, no basta con `peft` estándar.
-- Generación de código con presupuesto de tokens ajustado: el escenario evaluado por el autor (implementar una estructura de datos completa en menos de 384 tokens sin truncarse) es representativo de pipelines donde el coste por llamada está acotado, por ejemplo en autocompletado dentro de un IDE.
-- Estudio comparativo de QAT sobre el cache KV: sirve como referencia para contrastar cuantización escalar por fila (`-ctk q8_0 -ctv q4_0` en `llama.cpp`) frente a cuantización en base frecuencial, con la salvedad de que los resultados de compresión fueron negativos según el propio autor.
-- Experimentos de estilometría y detección de "slop": usar el adaptador como condición experimental frente al base para cuantificar deriva estilística en tareas de escritura larga con decodificación determinista.
-- Base para ablaciones de bajo coste: al entrenarse en ~6 minutos sobre una GPU de consumo, permite iterar sobre rank, tamaño de bloque (r) y número de coeficientes retenidos sin presupuesto de clúster.
-- Docencia y divulgación técnica: ejemplo compacto y reproducible de STE, QAT y transformadas DCT aplicadas a tensores de atención, adecuado para materiales formativos.
-- Fine-tuning ligero sobre dominio en inglés: reutilizar el adaptador como punto de partida (rank 16 sobre q/o) para ajustes posteriores con datasets pequeños en inglés.
+- Generacion de codigo con presupuesto de tokens estricto: el autor demuestra que el adaptador completa una clase `RingBuffer` entera (con `append()`, `get_all()` y `__len__()`) dentro de 384 tokens nuevos, mientras que el base trunca la salida. Encaja en pipelines donde el coste por token es critico.
+- Asistentes conversacionales con tono no corporativo: el filtrado frecuencial busca evitar cliches y respuestas de manual, util para productos de marca con voz propia.
+- Escritura creativa y copy publicitario: la preservacion de metaforas multicapa sin romper el registro es adecuada para generacion de narrativa corta y textos de marketing.
+- Prototipado rapido de variantes de modelo: el coste de entrenamiento (6 minutos en una GPU consumer) permite iterar sobre el adaptador para experimentar con estilos o tareas concretas sin reentrenar el base.
+- Investigacion sobre atencion y KV-cache: el codigo de `flashcodec-kv` sirve como banco de pruebas para estudiar picos de atencion y cuantizacion por frecuencia.
+- Educacion y demostraciones tecnicas: ejemplo reproducible de QAT con STE sobre LoRA en hardware de consumo, util en cursos y talleres.
+- Evaluacion comparativa de decodificacion voraz: escenario controlado para medir si el filtrado DCT reduce el sobreajuste a n-gramas genericos.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye únicamente una comparación cualitativa, y la tabla está truncada en el material proporcionado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible. El unico dato empirico es una comparacion cualitativa en un prompt de generacion de codigo con `max_new_tokens=384` y decodificacion voraz:
 
-| Prueba | Modelo base (`gemma-4-12B-it`) | Adaptador armónico (100 pasos) |
+| Metrica / aspecto | Gemma-4-12B-it base | Harmonic-QAT LoRA (100 pasos) |
 |---|---|---|
-| Generación de `RingBuffer` en Python, greedy, `max_new_tokens=384` | Fallo con truncamiento: consume el presupuesto en docstrings y termina a media frase dentro de `get_all()`; `__len__()` no llega a generarse | Resultado descrito como "100% completo y ejecutable" con `append()`, `get_all()` y `__len__()`; el resto de la comparación no está disponible en el material recibido |
-| Compresión de cache KV (objetivo original del proyecto) | No aplica | Resultados "mayoritariamente negativos": el sobrecoste de transformar y materializar vistas anula la ganancia en contextos cortos y medios |
-| Métricas cuantitativas (MMLU, HumanEval, GSM8K, perplejidad) | No disponible | No disponible |
+| Completitud funcional | Fallo / truncado; consume el presupuesto en docstrings y termina a mitad de `get_all()`; no genera `__len__()` | Completo y ejecutable al 100%; implementa `append()`, `get_all()` y `__len__()` |
+| Presupuesto de tokens | Agotado antes de terminar | Ajustado al limite de 384 tokens |
+
+Esta tabla refleja una unica evaluacion del autor y no constituye evidencia estadistica. No hay mediciones de latencia, throughput ni calidad agregada.
 
 ## Requisitos de hardware
 
-- Para aplicar el adaptador: el repositorio pesa 0,1 GB, por lo que el requisito dominante es el del modelo base.
-- VRAM estimada para el modelo base de 12B: ~24 GB en FP16/BF16; ~7-8 GB en cuantización de 4 bits (la variante publicada es QAT `q4_0`). Cifras estimadas por tamaño, no publicadas por el autor.
-- GPU recomendadas: RTX 5090 D (32 GB) es la usada en el entrenamiento; A100 40/80 GB, H100 o L40S para inferencia en precisión completa. Una RTX 4090 de 24 GB queda al límite en BF16 y holgada con el base cuantizado a 4 bits.
-- Cabe en GPU de consumo: sí, con el base en 4 bits (RTX 3090/4090/5090 y equivalentes de 24 GB o más).
-- Opciones de despliegue: `transformers` + `peft` para cargar el adaptador, con la salvedad de que el filtrado DCT-STE sobre K/V requiere el código de `github.com/aifeifei798/flashcodec-kv`; `llama.cpp`/Ollama/vLLM servirían para el modelo base, pero no hay GGUF ni integración documentada del adaptador en esos runtimes.
-- Latencia y throughput: no disponibles. El filtrado DCT añade coste por bloque de 8 tokens; el autor señala explícitamente que el sobrecoste de transformación canceló las ganancias de memoria.
+- VRAM estimada para inferencia: el adaptador ocupa 0,1 GB; el modelo base en q4_0 ronda los 7-8 GB de pesos, mas overhead de contexto y activaciones. Con contexto de 512 tokens, cabe holgadamente en 12 GB.
+- GPU recomendadas: RTX 5090 D (usada para entrenar), RTX 4090, RTX 4080, A100 y H100 para despliegues de mayor concurrencia.
+- Cabe en GPU consumer: si, en tarjetas de 12 GB o mas en cuantizacion q4_0; en 8 GB puede requerir cuantizaciones adicionales del adaptador o del base.
+- Opciones de despliegue: carga via PEFT sobre el base en Hugging Face Transformers; el autor menciona `llama.cpp` en el contexto del KV-cache, aunque no se documenta una ruta GGUF del adaptador. vLLM y TGI no estan validados en la informacion disponible.
+- Latencia y throughput: no disponibles. El entrenamiento completo tarda unos 6 minutos en una RTX 5090 D, dato que no extrapola a inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `aifeifei798/gemma4_12b_harmonic_lora` | LoRA r=16 sobre base 12B | 512 tokens (entrenamiento) | Evaluación anecdótica en una tarea de código; sin benchmarks estándar | apache-2.0 (adaptador) | Hugging Face, 0 descargas, 1 like; requiere repo auxiliar |
-| `google/gemma-4-12B-it-qat-q4_0-unquantized` | 12B | No disponible en la información | Base de referencia; falló la tarea de código evaluada por el autor | Términos de Gemma (Google) | Hugging Face, mantenido por Google |
-| Otros adaptadores LoRA comunitarios sobre Gemma-4 12B | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
+| Gemma-4-12B-Harmonic-LoRA | 12B (base) + LoRA | 512 en entrenamiento | LoRA con filtrado DCT-II en atencion | Apache 2.0 | Hugging Face (23 descargas) |
+| google/gemma-4-12B-it-qat-q4_0-unquantized | 12B | No disponible | Instruct QAT q4_0 | Gemma Terms (segun modelo base) | Hugging Face |
+| Adaptadores LoRA convencionales sobre Gemma-4 | 12B (base) + LoRA | Depende del entrenamiento | Fine-tuning estandar supervisado | Variable | Hugging Face |
 
-No se dispone de datos suficientes para comparar con alternativas de la misma categoría (adaptadores de regularización de atención o compresores de cache KV como H2O, SnapKV o StreamingLLM); no disponibles en la información proporcionada.
+No se dispone de datos de rendimiento comparables entre estas opciones en la informacion proporcionada. La comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento extremadamente corto: 100 pasos y ~6 minutos. No hay garantía de que el efecto observado sea estable ni de que generalice más allá de la única prompt evaluada.
-- Evaluación anecdótica: un solo caso (clase `RingBuffer`), decodificación greedy, presupuesto fijo de 384 tokens y comparación cualitativa; sin repeticiones, sin intervalos de confianza y con la tabla truncada en la información disponible.
-- Dependencia de código externo: las proyecciones K y V se interceptan con filtros DCT-STE de `flashcodec-kv`; cargar el adaptador solo con `peft` no reproduce el comportamiento descrito.
-- El objetivo original (compresión del cache KV) no se cumple: el propio autor califica los resultados de compresión como mayoritariamente negativos.
-- Idioma: solo inglés; el dataset `no_robots` es exclusivamente en inglés y no se documenta evaluación en castellano ni en otros idiomas.
-- Contexto de entrenamiento de 512 tokens: no hay evidencia de comportamiento correcto en ventanas largas, que es precisamente donde el filtrado por bloques de 8 podría tener más efecto.
-- Riesgo de alucinación: no evaluado. El suavizado de alta frecuencia podría reducir la precisión en tareas que dependen de correspondencias exactas token a token (copia literal, extracción de entidades, tablas, código con identificadores largos).
-- Sesgos: no evaluados; heredados del modelo base y del corpus `no_robots`, sin documentación al respecto.
-- Licencia: el adaptador es apache-2.0, pero el modelo base está sujeto a los términos de uso de Gemma de Google, que prevalecen sobre el uso comercial del conjunto. Verificar antes de desplegar.
-- Repositorio con 0 descargas y 1 like, creado y actualizado en octubre de 2026: madurez y mantenimiento no contrastados.
-- Cambios en la interfaz de atención del modelo base o en el formato de las proyecciones pueden romper la compatibilidad del adaptador.
+- Evidencia empirica minima: la mejora se demuestra con un unico prompt y sin benchmarks estandarizados; el resultado puede no generalizar.
+- Entrenamiento muy corto: 100 pasos sobre un dataset pequeno limitan la cobertura de dominios y estilos.
+- Solo ingles: el repositorio declara exclusivamente `en`; el rendimiento en castellano no esta validado.
+- Contexto de entrenamiento de 512 tokens: aunque el base soporte mas, el adaptador no se ha expuesto a secuencias largas y puede degradarse fuera de ese rango.
+- Riesgo de alucinacion: heredado del modelo base; el filtrado frecuencial no lo mitiga y podria enmascararlo con un tono mas seguro.
+- Sesgos: el dataset `no_robots` es curado y humano, pero no se documenta analisis de sesgos del adaptador.
+- Licencia: el adaptador es Apache 2.0, pero el uso comercial depende de los terminos del modelo base Gemma, que pueden imponer restricciones adicionales.
+- Tool calling y agentes: no validados; no asumir su funcionamiento en produccion sin pruebas propias.
+- Reproducibilidad: requiere el codigo de `flashcodec-kv` y la implementacion exacta del STE para replicar el comportamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aifeifei798/gemma4_12b_harmonic_lora
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-unquantized
-- Repositorio de código y mecanismo (`flashcodec-kv`): https://github.com/aifeifei798/flashcodec-kv
+- Codigo y mecanismo (flashcodec-kv): https://github.com/aifeifei798/flashcodec-kv
 - Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceH4/no_robots
-- DOI de la ficha: https://doi.org/10.57967/hf/11235
+- DOI de la model card: https://doi.org/10.57967/hf/11235

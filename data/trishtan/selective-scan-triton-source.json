@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "trishtan/selective-scan-triton-source",
+  "slug": "trishtan-selective-scan-triton-source",
+  "author": "trishtan",
+  "url": "https://huggingface.co/trishtan/selective-scan-triton-source",
+  "created_at": "2026-12-10T09:18:14.000Z",
+  "updated_at": "2026-12-10T09:18:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "kernels",
+  "languages": [],
+  "tags": [
+    "kernels",
+    "triton",
+    "mamba",
+    "selective-scan",
+    "state-space-model",
+    "arxiv:2312.00752",
+    "arxiv:2603.02641",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Crypto KYC Requirements Explained - microblink.com",
+      "url": "https://microblink.com/resources/blog/kyc-crypto/",
+      "snippet": "Nov 17, 2026 · Crypto businesses operate in a different regulatory environment than banks or payment providers, which means their …"
+    }
+  ]
+}

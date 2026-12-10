@@ -2,72 +2,88 @@
 
 ## Resumen
 
-El modelo `ted88168/colorlogo_value_round1` es una política robótica denominada **pistar06**, entrenada con el framework LeRobot de Hugging Face mediante aprendizaje por imitación. Está diseñada para controlar un robot manipulador a partir de observaciones de estado (posición de articulaciones, 6 dimensiones) y dos cámaras RGB (handeye y frontal) de 480x640 píxeles, generando acciones de control de 6 dimensiones. El modelo cuenta con aproximadamente 1.150 millones de parámetros y se distribuye bajo licencia Apache 2.0.
+Colorlogo Pi0.5 ACP Round 1 Value Model es un modelo de estimacion de valor de trayectoria desarrollado por el usuario ted88168 (vinculado al repositorio BurningDawn8888/lerobot-pi05-acp) para el entrenamiento de una politica robótica Advantage-Conditioned Policy (ACP) sobre la base de Pi0.5. No es una politica de control de robot: su funcion es estimar el progreso de tarea por fotograma, calcular ventajas a n pasos y generar etiquetas binarias de condicionamiento ACP que despues se usan para afinar Pi0.5.
 
-Este tipo de modelos es relevante en robótica porque permite transferir demostraciones humanas a políticas de control robustas sin necesidad de programación explícita. Al estar integrado en el ecosistema LeRobot, puede desplegarse directamente en robots compatibles y reentrenarse con nuevos datos. Aunque no se han publicado resultados de evaluación, su arquitectura y tamaño lo sitúan en la categoría de políticas de imitación a escala media-alta.
+El modelo se ha entrenado sobre el dataset ted88168/rollout_colorlogo_rl_round1, compuesto por 120 episodios y 137.200 fotogramas de una tarea de manipulacion de bloques de color con un brazo SO-101, con camara frontal y camara mano-ojo. La composicion de resultados incluye 51 exitos autononomos, 33 recuperaciones exitosas tras intervencion y 36 fallos, lo que proporciona senal tanto positiva como negativa para el aprendizaje de valor.
+
+Con 1.147.607.163 parametros y un tamano de repositorio de 2,3 GB, se distribuye en formato safetensors bajo licencia Apache 2.0 y esta etiquetado como pipeline de robotica dentro de la libreria LeRobot. Su relevancia actual radica en que documenta un bucle experimental completo de RL offline con etiquetado de ventaja, una tecnica poco frecuente en el ecosistema open source de robotica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | pistar06 (política robótica basada en transformer, implementada en LeRobot) |
+| Arquitectura | no disponible (modelo de valor de trayectoria sobre base Pi0.5; detalles de capas no publicados) |
 | Parametros totales | 1.147.607.163 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de control robótico, no de lenguaje) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (no procesa lenguaje natural) |
-| Licencia | apache-2.0 |
+| Idiomas soportados | no disponible (modelo de robotica, no linguistico) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Biblioteca | LeRobot (compatibilidad 0.6.2) |
+| Pipeline | robotics |
+| Tamano del repositorio | 2,3 GB |
+| Entradas | camara frontal y camara mano-ojo |
+| Dataset de entrenamiento | ted88168/rollout_colorlogo_rl_round1 (120 episodios, 137.200 fotogramas) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura **pistar06** es una política de aprendizaje por imitación implementada en LeRobot. Aunque no se detallan los componentes internos en la documentación disponible, por el nombre y el contexto se trata de un modelo basado en transformer que procesa simultáneamente observaciones de estado (vector de 6 dimensiones) e imágenes de dos cámaras, y produce acciones de control continuas de 6 dimensiones. El entrenamiento se realizó con 8000 pasos, batch size de 8, optimizador AdamW, learning rate de 5e-5 y semilla 1000, utilizando el dataset `ted88168/rollout_colorlogo_rl_round1`. No se menciona el uso de RLHF ni DPO; el método es puramente de imitación supervisada.
+La model card no detalla la arquitectura interna del modelo de valor: no se especifica si reutiliza el backbone de Pi0.5, si es un transformer de vision-lenguaje adaptado a regresion de valor o una cabeza separada sobre representaciones visuales. Lo que si se documenta es su papel funcional: recibe observaciones de dos camaras (frontal y mano-ojo) y produce una estimacion de valor por fotograma, a partir de la cual se derivan ventajas a n pasos y una etiqueta binaria ACP.
+
+El entrenamiento se realizo durante 8.000 pasos con batch size de 8, optimizador AdamW, learning rate de 5e-5 y precision bfloat16, sobre 137.200 fotogramas procedentes de 120 episodios. La senal de supervision proviene de los resultados de episodio (exito autonomo, recuperacion tras intervencion humana y fallo), lo que constituye un esquema de RL offline basado en resultados. El bucle ACP completo contempla la recogida de episodios, el entrenamiento de este modelo de valor, la inferencia de valor y ventaja, la generacion de etiquetas binarias, el fine-tuning de Pi0.5 con prompts condicionados por ventaja y dropout de indicador, y la comparacion contra una linea base congelada en una matriz de robot real.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera acciones de 6 grados de libertad (posición y orientación del efector final) a partir de observaciones visuales y de estado.
-- Aprendizaje por imitación: puede reproducir tareas demostradas previamente, como colocar o manipular objetos (el nombre "colorlogo" sugiere una tarea de posicionamiento de un logotipo de color).
-- Procesamiento multimodal: integra dos flujos de imagen (cámara handeye y frontal) junto con el estado del robot.
-- Inferencia en tiempo real: diseñado para ejecutarse en bucle de control con LeRobot, con latencia adecuada para robótica.
-- No soporta tool calling, agentes conversacionales ni generación de texto, al ser un modelo puramente robótico.
+- Estimacion de valor de trayectoria por fotograma para tareas de manipulacion robotica.
+- Calculo de ventajas a n pasos a partir de las estimaciones de valor.
+- Generacion de etiquetas binarias de condicionamiento ACP para el fine-tuning de Pi0.5.
+- Procesamiento de observaciones multimodales de dos camaras (frontal y mano-ojo).
+- Inferencia offline sobre copias de datasets compatibles mediante el flujo `lerobot-value-infer`.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los LLM.
+- No es un modelo linguistico: no tiene capacidades multilingues ni de generacion de texto.
+- No dispone de modo thinking, vision general, audio ni otras capacidades fuera del dominio robotico.
 
 ## Casos de uso
 
-- **Manipulación de objetos en entornos industriales**: el modelo puede controlar un brazo robótico para tareas de pick-and-place, utilizando las cámaras para localizar el objeto y el estado para ajustar la posición.
-- **Montaje automatizado de componentes**: con demostraciones previas, la política puede aprender a insertar piezas o alinear elementos, como un logotipo de color sobre una superficie.
-- **Investigación en aprendizaje por imitación**: sirve como punto de partida para estudiar la transferencia de políticas entre entornos o la robustez frente a variaciones de iluminación y posición de cámara.
-- **Despliegue en robots educativos**: al ser compatible con LeRobot, puede ejecutarse en plataformas como SO-101 u otros brazos soportados, facilitando la docencia en robótica.
-- **Generación de datos sintéticos para entrenamiento**: el modelo puede usarse en modo rollout para recopilar nuevas trayectorias que alimenten futuros entrenamientos (como se observa en los datasets de rollout asociados).
-- **Evaluación de políticas en simulación**: antes del despliegue físico, puede integrarse en entornos simulados para validar el comportamiento y ajustar hiperparámetros.
+- Etiquetado de ventaja para RL offline: el modelo se usa con `lerobot-value-infer` para anadir campos de valor, ventaja e indicador ACP a una copia de un dataset de rollouts, habilitando el entrenamiento de politicas condicionadas por ventaja sin recompensas densas.
+- Fine-tuning de Pi0.5 con ACP: las etiquetas binarias generadas alimentan el entrenamiento de la politica con prompts condicionados por ventaja y dropout de indicador, comparando despues contra una linea base congelada.
+- Filtrado de episodios de baja calidad: las estimaciones de valor permiten identificar trayectorias con progreso bajo o nulo y excluirlas de la mezcla de entrenamiento de la politica.
+- Analisis de recuperaciones tras intervencion: al haberse entrenado con 33 recuperaciones exitosas, el modelo puede asignar valor a segmentos posteriores a una intervencion humana y estudiar como se recupera el progreso de tarea.
+- Deteccion temprana de fallos en evaluacion offline: la curva de valor por fotograma permite marcar episodios que no progresan antes de desplegar la politica en el robot real.
+- Investigacion reproducible en robotica open source: sirve como referencia metodologica para implementar bucles ACP sobre LeRobot en tareas de manipulacion con SO-101.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no hay resultados de evaluación para esta política.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con 1.147 millones de parámetros en precisión fp32, el modelo requiere aproximadamente 4,6 GB de VRAM solo para los pesos. En la práctica, con las imágenes de entrada y el framework LeRobot, se recomienda al menos 8 GB de VRAM.
-- **GPU recomendadas**: una NVIDIA RTX 3060 (12 GB) o superior es suficiente para inferencia. Para entrenamiento, se recomienda una GPU con 16 GB o más (RTX 4080, A100, etc.).
-- **Compatibilidad con GPU de consumo**: sí, cabe en GPUs de consumo con 8-12 GB de VRAM, como RTX 3060, RTX 4060 o RTX 4070.
-- **Opciones de despliegue**: se ejecuta mediante LeRobot, que soporta inferencia local con `lerobot-rollout`. También puede integrarse en entornos ROS a través de los adaptadores de LeRobot.
-- **Latencia y throughput**: no se proporcionan datos oficiales. En una GPU moderna, se espera una frecuencia de control de al menos 10-30 Hz, suficiente para tareas de manipulación estándar.
+- VRAM estimada para inferencia: no disponible en la model card; con 1.147.607.163 parametros, en bfloat16 el peso ronda los 2,3 GB, por lo que la inferencia cabe previsiblemente en GPU consumer con 8 GB o mas, aunque no se confirma oficialmente.
+- GPU recomendadas: no disponible; por tamano, una RTX 3090, RTX 4090 o A100 serian suficientes para inferencia, pero no hay validacion publicada.
+- Cabe en GPU consumer: probablemente si, dado el tamano de 2,3 GB del repositorio, sin confirmacion del autor.
+- Opciones de despliegue: flujo `lerobot-value-infer` del repositorio BurningDawn8888/lerobot-pi05-acp sobre LeRobot 0.6.2; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (políticas robóticas tipo pistar06) en la documentación proporcionada. LeRobot ofrece otras arquitecturas como ACT, Diffusion Policy o VLA, pero no hay datos públicos de comparación con este modelo concreto.
+No disponible. La informacion proporcionada no incluye modelos comparables de estimacion de valor de trayectoria para robotica con los que contrastar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- **Sesgos y alucinación**: al ser un modelo de control robótico, no genera texto, por lo que los riesgos de alucinación lingüística no aplican. Sin embargo, puede producir acciones erróneas si las observaciones difieren mucho de los datos de entrenamiento.
-- **Dependencia del entorno**: la política está entrenada para un robot y configuración de cámaras específicos. Cambios en la posición de la cámara, iluminación o calibración pueden degradar el rendimiento.
-- **Sin resultados de evaluación**: no hay métricas de éxito en tareas reales, por lo que su fiabilidad en producción no está verificada.
-- **Licencia**: Apache 2.0 permite uso comercial y modificación, pero el modelo se distribuye tal cual, sin garantías.
-- **Requisitos de calibración**: para un despliegue correcto, es necesario que las cámaras y el robot estén calibrados según las especificaciones de LeRobot.
-- **Contexto limitado**: al no ser un modelo de lenguaje, no procesa instrucciones verbales; la tarea debe estar implícita en las demostraciones.
+- Entrenado con un unico montaje SO-101 y una unica familia de tareas (bloques de color), por lo que la generalizacion a otros robots, tareas o entornos no esta garantizada.
+- Puede aprender correlaciones espurias con el punto de vista de camara, la iluminacion, el fondo, el comportamiento de intervencion o la distribucion de tareas.
+- Debe validarse sobre episodios reservados (held-out) antes de cualquier uso en produccion.
+- No es un controlador de seguridad y no hace seguro el despliegue en robot real.
+- Cualquier politica derivada requiere calibracion independiente, validacion de rangos de accion, pose de reinicio, mapeo de camaras y parada de emergencia.
+- No debe pasarse directamente a `lerobot-rollout`: no es una politica de control.
+- El modelo es experimental y no forma parte de las funcionalidades oficiales de Pi0.5.
+- El numero de descargas (13) y de likes (0) indica una validacion comunitaria muy limitada.
+- Licencia Apache 2.0: permite uso comercial, pero no hay garantias implicitas ni soporte del autor.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/ted88168/colorlogo_value_round1)
-- [LeRobot (GitHub)](https://github.com/huggingface/lerobot)
-- [Documentación de LeRobot](https://huggingface.co/docs/lerobot/index)
-- [Dataset de entrenamiento](https://huggingface.co/datasets/ted88168/rollout_colorlogo_rl_round1)
+- Modelo en Hugging Face: https://huggingface.co/ted88168/colorlogo_value_round1
+- Dataset de entrenamiento: https://huggingface.co/datasets/ted88168/rollout_colorlogo_rl_round1
+- Codigo fuente del bucle ACP: https://github.com/BurningDawn8888/lerobot-pi05-acp
+- Evaluacion de etapa 6: https://huggingface.co/datasets/ted88168/rollout_colorlogo_stage6_eval
+- Pool de entrenamiento de ronda 2: https://huggingface.co/datasets/ted88168/rollout_colorlogo_rl_round2_combined

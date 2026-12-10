@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El modelo `emotionhub-xlmr-base-full-contarga-reader` es un clasificador de emociones multietiqueta desarrollado por BamNLP (Universidad de Bamberg) dentro del ecosistema EmotionHub de emotionanalysis.de. Se construye mediante fine-tuning del encoder multilingüe FacebookAI/xlm-roberta-base sobre el corpus ContArgA (Greschner, Weber y Klinger, 2026), un conjunto de argumentos contextualizados anotados con emociones. El modelo resuelve la tarea de asignar una o varias emociones a un texto corto, devolviendo una probabilidad independiente por cada etiqueta mediante una sigmoide sobre los logits.
+El modelo `bamnlp/emotionhub-xlmr-base-full-contarga-reader` es un clasificador de emociones multi-etiqueta desarrollado por BamNLP (Universidad de Bamberg) dentro del ecosistema emotionanalysis.de. Se trata de un ajuste fino (fine-tuning) del modelo base `FacebookAI/xlm-roberta-base` sobre el corpus ContArgA (reader), orientado a la deteccion de emociones en textos argumentativos en ingles. El modelo resuelve el problema de identificar simultaneamente multiples emociones presentes en un mismo texto, devolviendo una probabilidad independiente por emocion mediante una activacion sigmoide sobre los logits.
 
-La relevancia de esta ficha es acotada pero concreta: se trata de un modelo de 278 millones de parámetros, con contexto de 512 tokens, entrenado exclusivamente en inglés y publicado bajo licencia CC BY 4.0, lo que permite uso comercial con atribución. Su valor reside en la combinación de etiquetas compartidas del ecosistema EmotionHub (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, pride, relief) con umbrales de decisión ajustados por etiqueta, un detalle poco habitual que mejora el control de precisión frente a un umbral global de 0,5.
+Con 278 millones de parametros (arquitectura XLM-RoBERTa base), el modelo se posiciona como una solucion ligera y desplegable en infraestructura modesta, adecuada para tareas de analisis emocional en produccion con requisitos de latencia bajos. Es relevante en el contexto de la investigacion en analisis de emociones y argumentacion, ya que forma parte de la familia EmotionHub, que unifica etiquetas de emociones compartidas entre distintos corpus.
 
-No es un modelo generativo ni un LLM: es un clasificador de secuencias que requiere un pipeline de `text-classification` con post-procesado manual (sigmoide y umbrales). Su macro-F1 de validación es 0,435, un valor moderado que refleja la dificultad del corpus y la naturaleza multietiqueta con etiquetas raras. Está pensado para integrarse en analítica de opinión, investigación en psicología computacional y anotación asistida, no para conversación.
+El modelo emplea umbrales de decision ajustados por emocion (por ejemplo, 0.10 para surprise y 0.45 para shame_guilt), lo que permite calibrar la sensibilidad del clasificador segun la emocion. Su licencia CC BY 4.0 facilita el uso comercial con atribucion, si bien el rendimiento reportado (macro-F1 de validacion de 0.435) indica que se trata de un modelo especializado y experimental mas que de un clasificador de proposito general.
 
 ## Especificaciones tecnicas
 
@@ -15,87 +15,88 @@ No es un modelo generativo ni un LLM: es un clasificador de secuencias que requi
 | Arquitectura | Transformer encoder (XLM-RoBERTa base) |
 | Parametros totales | 278.051.338 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite de XLM-RoBERTa base; el ejemplo de uso trunca a 256) |
+| Longitud de contexto | 512 tokens (maximo de XLM-RoBERTa base; la model card usa truncacion a 256) |
 | Tipos de cuantizacion | no disponible (pesos publicados en float16) |
-| Idiomas soportados | en (inglés) |
+| Idiomas soportados | en (ingles) |
 | Licencia | CC BY 4.0 |
 | Formato de pesos | safetensors |
-| Tarea | Clasificación de texto multietiqueta (10 emociones) |
+| Tarea | Clasificacion de texto multi-etiqueta (emociones) |
 | Etiquetas | anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust, pride, relief |
 | Umbrales ajustados | anger 0.20, disgust 0.20, fear 0.20, joy 0.15, sadness 0.30, surprise 0.10, shame_guilt 0.45, trust 0.20, pride 0.25, relief 0.25 |
-| Macro-F1 (validación) | 0.435 |
+| Macro-F1 (validacion) | 0.435 |
 | Tamano del repo | 0.6 GB |
-| Libreria | transformers |
-| Pipeline | text-classification |
+| Modelo base | FacebookAI/xlm-roberta-base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer XLM-RoBERTa base con una cabeza de clasificación de secuencias (`AutoModelForSequenceClassification`) que emite 10 logits, uno por emoción. Sobre esos logits se aplica una sigmoide independiente por etiqueta, lo que convierte el problema en multietiqueta en lugar de multiclase: un texto puede activar varias emociones simultáneamente. La decisión final combina umbrales por etiqueta (ajustados y almacenados en `card.json`) con una regla de respaldo que selecciona la emoción más probable si ninguna supera su umbral.
+El modelo se basa en XLM-RoBERTa base, un transformer encoder con 12 capas, 768 dimensiones ocultas y 12 cabezas de atencion, preentrenado de forma multilingue sobre datos de CommonCrawl. Sobre esta base se anade una cabeza de clasificacion con 10 salidas (una por emocion) y se ajusta mediante fine-tuning supervisado sobre el corpus ContArgA (reader). La funcion de perdida es de tipo sigmoide por etiqueta (multi-label), de modo que cada emocion se predice de forma independiente con su propio umbral ajustado.
 
-El entrenamiento se realizó mediante fine-tuning sobre el corpus ContArgA (reader), con semilla 13, según la model card. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (improcedentes en un clasificador de este tipo). Los pesos se publican en float16. La innovación técnica destacable no está en la arquitectura, sino en el esquema de umbrales por etiqueta, que permite calibrar de forma asimétrica emociones con distinta frecuencia y dificultad (por ejemplo, shame_guilt con umbral 0,45 frente a surprise con 0,10).
+El corpus de entrenamiento es ContArgA (reader), presentado en Greschner, Weber y Klinger (2026) en LREC, centrado en la evaluacion de argumentos contextualizados. El entrenamiento se realizo con semilla 13 y los pesos se publican en float16. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables tipicamente a un clasificador de este tipo). La innovacion principal reside en la unificacion de etiquetas de emociones compartidas del ecosistema emotionanalysis.de con etiquetas propias del corpus, y en el ajuste individual de umbrales por emocion para compensar el desbalance de clases.
 
 ## Capacidades
 
-- Clasificación multietiqueta de emociones en texto inglés: devuelve una probabilidad por cada una de las 10 etiquetas.
-- Detección de emociones con umbrales calibrados por etiqueta, con regla de respaldo a la etiqueta más probable.
-- Procesamiento de textos cortos y medios (argumentos, opiniones, mensajes) hasta el límite de contexto del encoder.
-- Integración nativa con `transformers` y con `text-embeddings-inference` / endpoints compatibles.
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades de agente.
-- No soporta visión ni audio.
-- Multilingüe limitado: aunque el modelo base XLM-RoBERTa es multilingüe, el fine-tuning y la evaluación se declaran solo para inglés.
+- Clasificacion de emociones multi-etiqueta: devuelve una probabilidad independiente por cada una de las 10 emociones.
+- Deteccion simultanea de multiples emociones en un mismo texto (por ejemplo, joy y trust a la vez).
+- Umbrales calibrados por emocion para controlar la sensibilidad de cada etiqueta.
+- Procesamiento de textos en ingles con truncacion configurable (la model card usa 256 tokens).
+- Salida determinista y ligera, apta para integracion en pipelines de inferencia por lotes.
+- No soporta tool calling ni function calling (es un clasificador, no un modelo generativo).
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada al ingles segun la model card, pese a partir de un modelo base multilingue.
 
 ## Casos de uso
 
-- Análisis de opinión emocional en reseñas y redes sociales: el modelo etiqueta cada mensaje con una o varias emociones (por ejemplo, joy y trust en una reseña positiva), permitiendo agregar métricas emocionales por producto o campaña.
-- Moderación de contenido sensible: la detección de anger, disgust o fear con umbrales bajos (0,20) sirve como señal temprana para priorizar revisión humana en foros y comentarios.
-- Investigación en psicología computacional y análisis del discurso: el esquema multietiqueta con etiquetas como shame_guilt, pride o relief encaja en estudios sobre argumentación y appraisal emocional, donde una misma intervención puede evocar emociones mixtas.
-- Anotación asistida (human-in-the-loop): el modelo preetiqueta grandes volúmenes de texto en inglés y los anotadores corrigen, reduciendo el coste de construir corpus emocionales.
-- Monitorización de satisfacción en soporte al cliente: clasificar tickets y conversaciones por emoción para enrutar casos con sadness o anger elevados a agentes especializados.
-- Análisis de campañas de marketing y comunicación: medir la respuesta emocional a mensajes persuasivos (trust, surprise, pride) en tests A/B de copy.
-- Filtrado y enriquecimiento de datasets para entrenar modelos generativos: usar las etiquetas emocionales como metadatos en pipelines de curación de datos.
+- Analisis de sentimiento emocional en redes sociales: el modelo puede procesar lotes de tuits o comentarios en ingles y etiquetar emociones como anger, joy o sadness, util para monitorizacion de reputacion de marca con latencia baja gracias a sus 278M de parametros.
+- Investigacion en argumentacion: integrado en estudios sobre el corpus ContArgA para analizar la carga emocional de argumentos, ya que fue entrenado especificamente sobre ese dominio.
+- Moderacion de contenido: deteccion de emociones negativas intensas (anger, disgust, fear) en foros y comunidades para priorizar revision humana, usando los umbrales ajustados para reducir falsos positivos en shame_guilt (0.45).
+- Analisis de opinion de productos: clasificacion de resenas en ingles para extraer emociones asociadas a la experiencia de compra (joy, trust, relief) y alimentar dashboards de customer experience.
+- Filtrado y enriquecimiento de datasets: etiquetado automatico de grandes volumenes de texto en ingles para construir corpus anotados emocionalmente, aprovechando el formato safetensors y la compatibilidad con text-embeddings-inference.
+- Investigacion academica en psicologia computacional: estudio de la coocurrencia de emociones (por ejemplo, pride y relief) en textos argumentativos, gracias a la naturaleza multi-etiqueta del modelo.
+- Deteccion de crisis en atencion al cliente: identificacion de mensajes con sadness o fear en tickets de soporte para escalado prioritario, con despliegue en CPU o GPU consumer.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Macro-F1 (validación) | 0.435 | Corpus ContArgA (reader), 10 etiquetas, umbrales ajustados |
+| Metrica | Valor |
+|---|---|
+| Macro-F1 (validacion) | 0.435 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Tampoco se ofrecen comparaciones con modelos similares en la model card.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8G u otros) en la informacion disponible. El unico dato de rendimiento reportado es el macro-F1 de validacion de 0.435, que debe interpretarse en el contexto de una tarea multi-etiqueta con 10 clases y umbrales ajustados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 (278 M de parámetros); en float32, alrededor de 1,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una NVIDIA T4, L4 o RTX 3060 es más que suficiente. Para lotes grandes, A10G o A100 aportan margen.
-- Cabe holgadamente en GPU de consumo: RTX 3050, RTX 3060, RTX 4060, GTX 1660 y superiores.
-- Opciones de despliegue: `transformers` (PyTorch), `text-embeddings-inference` (compatible según tags), endpoints de Hugging Face, y exportación a ONNX para servir con `optimum`. No se documenta soporte GGUF/llama.cpp en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; con 278 M de parámetros y secuencias de 256 tokens, se espera un throughput alto en GPU moderna, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: aproximadamente 0.6 GB en float16 (pesos) y en torno a 1.1 GB en float32; el pico de memoria depende del tamano de lote y de la longitud de secuencia.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en NVIDIA T4, RTX 3060, RTX 4090, A100 y H100 para despliegues de alto throughput.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference (etiqueta endpoints_compatible), vLLM no aplica (no es generativo), llama.cpp no aplica (no hay GGUF), TGI no aplica directamente para clasificacion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos por lote en GPU y decenas de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-xlmr-base-full-contarga-reader | 278 M | 512 | Multietiqueta, 10 emociones, inglés | CC BY 4.0 | Hugging Face |
-| FacebookAI/xlm-roberta-base (base sin fine-tuning) | 278 M | 512 | Representaciones generales multilingües | MIT | Hugging Face |
-| `j-hartmann/emotion-english-distilroberta-base` | ~82 M | 512 | Multiclase, 7 emociones, inglés | Apache 2.0 (según su card) | Hugging Face |
-| `cardiffnlp/twitter-roberta-base-emotion` | ~125 M | 512 | Multiclase, 4 emociones, inglés | No disponible en la información | Hugging Face |
+| bamnlp/emotionhub-xlmr-base-full-contarga-reader | 278M | 512 | Clasificacion multi-etiqueta (10 emociones) | CC BY 4.0 | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278M | 512 | Modelo base (representaciones) | MIT | Hugging Face |
+| j-hartmann/emotion-english-distilroberta-base | ~82M | 512 | Clasificacion multi-clase (7 emociones) | MIT | Hugging Face |
+| bhadresh-savani/distilbert-base-uncased-emotion | ~67M | 512 | Clasificacion multi-clase (6 emociones) | Apache 2.0 | Hugging Face |
 
-La comparación con los dos clasificadores de emociones citados es orientativa: no se dispone en la información proporcionada de sus métricas para contrastar con el macro-F1 de 0,435. La principal diferencia cualitativa de este modelo es el conjunto ampliado de 10 etiquetas con umbrales por etiqueta y el enfoque multietiqueta, frente a los esquemas multiclase de 4 o 7 emociones de las alternativas.
+La comparativa con alternativas de la misma categoria muestra que este modelo ofrece 10 etiquetas y salida multi-etiqueta, frente a los clasificadores multi-clase mas comunes (una sola emocion por texto). Su tamano es mayor que las alternativas destiladas, lo que puede implicar mayor coste computacional pero potencialmente mejor cobertura de emociones complejas como shame_guilt o pride. No se dispone de comparaciones directas de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento moderado: un macro-F1 de 0,435 en validación indica margen de error considerable, especialmente en etiquetas poco frecuentes (pride, relief, shame_guilt).
-- Solo inglés: aunque el encoder base es multilingüe, el fine-tuning se declara únicamente para `en`; no hay garantías de calidad en castellano u otros idiomas.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y negativos: la salida es probabilística y depende de umbrales ajustados a un corpus concreto, que pueden no transferirse a otros dominios.
-- Sensibilidad al dominio: entrenado sobre argumentos del corpus ContArgA; el rendimiento puede degradarse en textos conversacionales, informales o de otros géneros.
-- Contexto limitado a 512 tokens; el ejemplo oficial trunca a 256, lo que puede perder información en documentos largos.
-- Licencia CC BY 4.0: permite uso comercial con atribución; es obligatorio citar los papers de los corpus de entrenamiento según indica la model card.
-- Desbalance de etiquetas: los umbrales asimétricos (de 0,10 a 0,45) reflejan distinta frecuencia y dificultad; modificarlos sin revalidar altera la precisión y el recall de forma significativa.
-- Advertencia de producción: requiere post-procesado manual (sigmoide y umbrales desde `card.json`); usar directamente `argmax` sin umbrales cambia el comportamiento previsto.
+- Rendimiento moderado: macro-F1 de validacion de 0.435, lo que indica precision limitada y riesgo de errores en produccion sin validacion adicional.
+- Entrenado unicamente en ingles; aunque el modelo base es multilingue, la model card declara solo `en`, por lo que el rendimiento en otros idiomas no esta garantizado.
+- Sesgos potenciales derivados del corpus ContArgA (textos argumentativos de un dominio especifico), lo que puede reducir la generalizacion a otros generos textuales.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos/negativos en la clasificacion, especialmente en emociones con umbrales bajos (surprise 0.10) o altos (shame_guilt 0.45).
+- Limitacion de contexto a 512 tokens; la model card recomienda truncar a 256, por lo que textos largos pierden informacion.
+- Licencia CC BY 4.0 permite uso comercial con atribucion, pero exige citar los papers de los corpus de entrenamiento (Greschner, Weber y Klinger, 2026).
+- El modelo devuelve al menos la emocion mas probable si ninguna supera su umbral, lo que puede forzar una etiqueta en textos neutros.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-full-contarga-reader
+- Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-full-contarga-reader
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Plataforma EmotionHub / emotionanalysis.de: https://www.emotionanalysis.de/
-- Referencia del corpus: Greschner, Weber, Klinger (2026), "Trust Me, I Can Convince You: The Contextualized Argument Appraisal Framework and the ContArgA Corpus", LREC.
-- Organización BamNLP: https://huggingface.co/bamnlp
+- Paper del corpus (LREC 2026): https://aclanthology.org/2026.lrec-main.659/
+- Datos en formato unificado: https://www.emotionanalysis.de/datasets/#contarga@reader
+- Plataforma emotionanalysis.de: https://www.emotionanalysis.de/

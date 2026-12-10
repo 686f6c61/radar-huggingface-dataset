@@ -2,123 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-27B-EXL3-INT8-4bpw es una cuantizacion del modelo Qwen/Qwen3.8-27B realizada por kusuriya-labs. No se trata de una cuantizacion convencional: emplea el formato EXL3 trellis de ExLlamaV3 con un codebook modificado que fuerza a que cada peso decodificado caiga en una rejilla INT8 fija, de modo que los pesos alimentan directamente instrucciones `iu8` (dot-product y WMMA) con activaciones INT8. El checkpoint resultante ocupa unos 16 GB y esta pensado para ejecutarse en GPUs AMD RDNA4 (R9700, `gfx1201`) mediante el runtime propio `shelf` del autor.
+Qwen3.8-27B-EXL3-INT8-4bpw es una cuantización de 4 bits del modelo multimodal Qwen/Qwen3.8-27B, publicada por el usuario kusuriya-labs. No se trata de un modelo entrenado desde cero, sino de un checkpoint derivado que aplica el formato propietario EXL3-INT8 de ExLlamaV3, modificando el codebook del trellis EXL3 para que cada peso decodificado caiga sobre una rejilla INT8 fija. El objetivo es habilitar inferencia con instrucciones INT8 (dot-product y WMMA) sobre hardware AMD, en concreto GPUs RDNA4 como la R9700 (gfx1201), con una pérdida de calidad medida frente a BF16 de aproximadamente 0,0217 de divergencia KL.
 
-El modelo base es multimodal (pipeline `image-text-to-text`) y, segun los metadatos reales de safetensors, contiene 8.294.323.584 parametros, un dato que no concuerda con el "27B" del nombre y que conviene tratar con cautela. La relevancia de esta ficha es doble: por un lado documenta una tecnica de cuantizacion poco habitual (INT8 de rejilla fija sobre trellis EXL3); por otro, advierte de que estos pesos no son cargables por Transformers, vLLM ni ExLlamaV3 upstream, lo que limita seriamente su portabilidad.
+El modelo base, Qwen3.8-27B, es un modelo de la familia Qwen con pipeline image-text-to-text, lo que indica capacidades multimodales de entrada imagen y texto. La cuantización conserva las lineales del modelo de lenguaje en EXL3-INT8 4.0 bpw, la LM head y el módulo de visión en 6 bits, y el módulo MTP en 4 bits, dejando embeddings, normas y controles recurrentes sin cuantizar. El resultado ocupa unos 16 GB en disco, con un repositorio de 23,8 GB que incluye los archivos auxiliares.
 
-La licencia es Apache-2.0, heredada del modelo base, y el autor publica el codigo del runtime y mediciones de rendimiento y calidad (divergencia KL frente a BF16) en su repositorio de GitHub. El checkpoint incluye componentes de vision y MTP (multi-token prediction) cuantizados a 6 y 4 bits respectivamente.
+La relevancia de esta ficha es doble: por un lado documenta un formato de cuantización poco habitual y específico de un runtime (shelf), no cargable por ExLlamaV3 estándar ni por vLLM; por otro, advierte de que el repositorio está programado para su eliminación el 2026-12-31 tras consolidarse en un repositorio unificado con revisión `4bpw`. Cualquier evaluación debe hacerse con el runtime correcto y con la revisión correcta del repositorio unificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.8-27B), pesos cuantizados en formato EXL3-INT8 trellis |
-| Parametros totales | 8.294.323.584 (dato real de safetensors; el nombre del repo indica 27B, discrepancia no aclarada) |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.8-27B; el checkpoint es una cuantización EXL3-INT8 |
+| Parametros totales | 8.294.323.584 (según safetensors del checkpoint cuantizado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3-INT8 4.0 bpw (lineales del LM); LM head y vision a 6 bits; MTP a 4 bits; embeddings en `int8_w32_fp16_g32` (grupo 32, escalas FP16); normas y controles recurrentes sin cuantizar |
-| Idiomas soportados | no disponible (la model card incluye texto en ingles y japones en sus ejemplos) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | EXL3-INT8 4.0 bpw en lineales del LM; LM head 6 bit; visión 6 bit; MTP 4 bit; embeddings en Int8W32 (int8_w32_fp16_g32, grupo 32); normas y controles recurrentes sin cuantizar |
+| Idiomas soportados | no disponible (la model card menciona tareas de edición de código en inglés y japonés en los benchmarks, pero no declara lista oficial de idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (EXL3-INT8; no compatible con Transformers, vLLM ni ExLlamaV3 upstream) |
+| Formato de pesos | safetensors (EXL3-INT8, requiere runtime compatible; no cargable por Transformers, vLLM ni ExLlamaV3 upstream) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de Qwen con capacidad de procesamiento image-text-to-text. Sobre el se aplica una cuantizacion post-entrenamiento con el cuantizador EXL3 (misma calibracion, misma asignacion de bits que el formato estandar) pero con el codebook sustituido: el estado trellis se multiplica por la constante de 24 bits `0xDCD12D` (`v_mul_u32_u24`), se suman los cuatro bytes del producto y se obtiene `q = (B - 509) >> 2` como peso INT8; el valor real es `q * 4 * 887 * 2^-17`. El multiplicador se almacena en el tensor `.mul1` de cada capa lineal con valor `0x00DCD12D` (frente al `0x83DCD12D` estandar) y `quantization_config.json` declara `"codebook": "exl3-int8"`.
+El checkpoint no aporta entrenamiento nuevo: es una cuantización del modelo base Qwen/Qwen3.8-27B. El pipeline declarado es image-text-to-text, por lo que el modelo base combina un codificador visual con un modelo de lenguaje; la cuantización trata de forma diferenciada las lineales del LM (EXL3-INT8 4.0 bpw), la LM head y el módulo de visión (6 bits) y el módulo MTP (4 bits), dejando embeddings, normas y controles recurrentes en precisión original. Los embeddings se pre-cuantizan en formato Int8W32 con grupo 32 y escalas FP16, reduciendo su tamaño de 2.425,0 MiB a 1.288,3 MiB.
 
-La calibracion empleo 250 secuencias de 2048 tokens. No se dispone de informacion sobre el numero de tokens de preentrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO; la model card remite a `SOURCE_MODEL_CARD.md`, que no se incluye en la informacion disponible. La innovacion tecnica diferencial es el acoplamiento directo de los pesos decodificados a instrucciones INT8 de dot-product y WMMA, con activaciones INT8 (escala por grupo de 128 y epilogo fp32 con el `svh` original). El checkpoint no es convertible desde un EXL3 estandar, ya que el codebook forma parte de la propia cuantizacion. Ademas, los `embed_tokens` vienen pre-cuantizados en `int8_w32_fp16_g32`, reduciendo su tamano de 2.425,0 MiB a 1.288,3 MiB.
+La innovación técnica central es el codebook EXL3-INT8. Sobre el formato trellis EXL3 de ExLlamaV3, se cambia el multiplicador por la constante de 24 bits `0xDCD12D` (en lugar del `0x83DCD12D` estándar), se multiplica el estado del trellis, se suman los cuatro bytes del producto y se obtiene el peso INT8 como `q = (B - 509) >> 2`, con valor real `q * 4 * 887 * 2^-17`. Esto permite alimentar directamente instrucciones `iu8` de dot-product y WMMA con activaciones INT8 (escala por grupo de 128, epílogo fp32). La calibración usó 250 secuencias de 2.048 tokens y el mismo quantizer, calibración y asignación de bits que el formato estándar. No se documentan datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag `conversational`).
-- Procesamiento image-text-to-text, con torre de vision cuantizada a 6 bits.
-- Razonamiento y codificacion: las mediciones del autor incluyen tareas de edicion de codigo en ingles y japones.
-- Decodificacion especulativa mediante un drafter DFlash2 (4 bpw) integrado en el runtime `shelf`.
-- Multi-token prediction (MTP), componente presente y cuantizado a 4 bits.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible; los ejemplos de rendimiento usan ingles y japones.
+- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen3.8-27B.
+- Procesamiento de entrada imagen-texto (pipeline image-text-to-text), con módulo de visión cuantizado a 6 bits.
+- Edición y generación de código, evidenciada por los benchmarks de tareas de edición de código en inglés y japonés usados para medir el drafter DFlash2.
+- Razonamiento multi-paso y modo agente: no confirmado explícitamente en la información disponible; el módulo MTP sugiere soporte de decodificación especulativa, no de agentes.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no declaradas oficialmente; los benchmarks mencionan inglés y japonés.
+- Decodificación especulativa: soportada mediante el drafter DFlash2 y el módulo MTP incluido en el checkpoint.
+- Cuantización INT8 con activaciones INT8: permite aceleración por hardware en GPUs AMD con instrucciones INT8.
 
 ## Casos de uso
 
-- Edicion de codigo asistida en local sobre GPU AMD: el checkpoint esta medido en tareas de edicion de codigo a 2k, 8k y 16k tokens de entrada, con decodificacion especulativa que eleva el throughput a unos 94 tok/s en una R9700.
-- Despliegue de inferencia multimodal en hardware RDNA4: al ocupar unos 16 GB, cabe en una GPU de consumo o workstation AMD de gama alta y permite procesar imagen y texto en el mismo pipeline.
-- Servicio de chat con contexto largo: la ventana de contexto no esta documentada, pero las pruebas a 16k tokens de entrada sugieren uso viable en conversaciones extensas y resumen de documentos.
-- Prototipado de pipelines de vision-lenguaje: la torre de vision a 6 bits permite experimentar con tareas image-text-to-text sin el coste de memoria del modelo en BF16.
-- Evaluacion de tecnicas de cuantizacion: util como referencia practica para estudiar el equilibrio entre KLD, acuerdo top-1 y velocidad del formato EXL3-INT8 frente al EXL3 estandar.
-- Investigacion en decodificacion especulativa: el par target mas drafter DFlash2 y los experimentos de DFlash2 adaptativo con prefijo cacheado sirven de banco de pruebas para tecnicas de aceleracion.
-- Inferencia por lotes en un unico nodo AMD: las mediciones con 4 y 32 peticiones concurrentes (hasta unos 236 tok/s agregados) indican viabilidad para cargas de servicio moderadas.
+- Inferencia multimodal en hardware AMD RDNA4: el checkpoint está diseñado para ejecutarse en GPUs como la R9700 (gfx1201) mediante el runtime shelf, aprovechando las instrucciones INT8 para prefill y decode. Es adecuado cuando el objetivo es desplegar un modelo image-text-to-text de 27B en una GPU AMD de consumo o workstation.
+- Edición de código asistida en inglés y japonés: los benchmarks del drafter DFlash2 se midieron sobre seis tareas de edición de código en estos idiomas con longitudes de 2k, 8k y 16k tokens, lo que indica un uso realista en asistentes de código con contexto medio-largo.
+- Servicio de chat con decodificación especulativa: con el drafter DFlash2 se alcanzaron 93,98 tok/s de media en decode sobre seis tareas, lo que lo hace apto para aplicaciones interactivas donde la latencia importa, siempre que se acepte el ecosistema shelf.
+- Investigación en cuantización: el formato EXL3-INT8 es un caso de estudio para medir el impacto de rejillas INT8 fijas frente a trellis estándar, con métricas de KLD y acuerdo top-1 publicadas (0,02167 y 94,03% respectivamente).
+- Despliegue con caché de prefijo en cargas concurrentes: las mediciones del PR #53 muestran mejoras de throughput agregado de 160,19 a 173,12 tok/s con 4 peticiones concurrentes y de 190,60 a 205,91 tok/s con 32, usando caché de prefijo; útil en servicios con prompts repetidos.
+- Prototipado de pipelines image-text-to-text en entornos con VRAM limitada: al ocupar unos 16 GB en disco, el checkpoint es viable en GPUs con 24 GB o más, permitiendo experimentar con un modelo de 27B multimodal sin infraestructura de datacenter.
+- Evaluación comparativa de runtimes: sirve para comparar el rendimiento de shelf frente a ExLlamaV3 estándar y llama.cpp en términos de KLD, throughput y latencia, dado que la model card publica métricas de las tres rutas.
 
 ## Benchmarks y rendimiento
 
-Calidad medida como divergencia KL frente a BF16 (referencia llama.cpp), 8 casos y 2.632 posiciones, con la build ROCm de ExLlamaV3:
+Divergencia KL frente a BF16 (referencia llama.cpp), 8 casos y 2.632 posiciones, medidas con la build ROCm de ExLlamaV3:
 
 | Configuracion | KLD media | Acuerdo top-1 |
 |---|---|---|
-| EXL3 4 bpw estandar (mismo cuantizador) | 0,01927 | 0,9457 |
-| EXL3-INT8 4 bpw, activaciones FP16 | 0,01973 | 0,9472 |
-| EXL3-INT8 4 bpw, activaciones INT8 (rejilla fija) | 0,02167 | 0,9403 |
+| EXL3 4 bpw estándar (mismo quantizer) | 0,01927 | 94,57% |
+| EXL3-INT8 4 bpw, activaciones FP16 | 0,01973 | 94,72% |
+| EXL3-INT8 4 bpw, activaciones INT8 (rejilla fija) | 0,02167 | 94,03% |
 
-Mediciones posteriores del runtime `shelf` en una R9700 (casos-v1, 2.632 posiciones teacher-forced):
+Mediciones posteriores del runtime shelf en una R9700 (casos-v1, 8 casos, 2.632 posiciones teacher-forced):
 
-| Ruta de prefill | KLD media | Acuerdo top-1 |
+| Ruta de prefill | KLD media vs BF16 | Acuerdo top-1 |
 |---|---|---|
-| Ruta A (por defecto) | 0,021176 | 94,7568 % |
-| Ruta B | 0,020745 | 94,8708 % |
+| Ruta A (por defecto) | 0,021176 | 94,7568% |
+| Ruta B | 0,020745 | 94,8708% |
 
-Rendimiento en R9700 (gfx1201):
-
-| Metrica | Valor |
-|---|---|
-| Prefill a 2.048 tokens (ROCm 10.2, KV BF16) | 2.324,6 tok/s |
-| Decodificacion a contexto 2.048 | 31,78 tok/s |
-| Decodificacion con drafter DFlash2 4 bpw (media, 6 tareas, 2k-16k) | 93,98 tok/s |
-| Prefill `shelf` con hipBLASLt int8 GEMM (medicion previa) | 1.112 ms a 2.048 tokens (~1.840 tok/s), 7-15 % mas rapido que W16A16 |
-| Decodificacion en V620 | ~22 tok/s (igual que el formato estandar) |
-| Throughput agregado, 4 peticiones, con cache de prefijo | 160,19 -> 173,12 tok/s (DFlash2 adaptativo) |
-| Throughput agregado, 32 peticiones, con cache de prefijo | 190,60 -> 205,91 tok/s |
-| Throughput agregado, 32 peticiones, sin cache | 215,07 -> 235,98 tok/s |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento en R9700 con ROCm 10.2, KV en BF16 y una petición: prefill ordinario a 2.048 tokens a 2.324,6 tok/s; decode ordinario a contexto 2.048 a 31,78 tok/s. Con el drafter DFlash2 EXL3-INT8 4 bpw, decode medio de 93,98 tok/s en seis tareas de edición de código en inglés y japonés a 2k, 8k y 16k de entrada. En el PR #53 (sin fusionar), con drafter BF16 original y 48 tokens por petición, K máximo 5: throughput agregado de 160,19 a 173,12 tok/s con 4 peticiones concurrentes y de 190,60 a 205,91 tok/s con 32 (caché de prefijo activada); sin caché, de 215,07 a 235,98 tok/s con 32 peticiones. En V620, decode de aproximadamente 22 tok/s, igual que el formato estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 16 GB para los pesos cuantizados, mas overhead de KV cache y activaciones; el repo completo ocupa 23,8 GB.
-- GPU verificadas por el autor: AMD Radeon R9700 (RDNA4, `gfx1201`) y AMD V620 con la build ROCm parcheada de ExLlamaV3.
-- GPU NVIDIA (A100, H100, RTX 4090): no disponibles; el formato depende de instrucciones INT8 y del runtime `shelf` orientado a ROCm.
-- Cabe en GPU de consumo AMD de gama alta; no hay datos para GPUs de consumo NVIDIA.
-- Opciones de despliegue: exclusivamente `shelf` (runtime del autor) o la build ROCm parcheada de ExLlamaV3 con el multiplicador `0xDCD12D`. No funciona en Transformers, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 2.324,6 tok/s a 2.048 tokens y decodificacion de 31,78 tok/s sin drafter; hasta 93,98 tok/s con DFlash2 en una R9700.
-- Requiere ROCm 10.2 para las cifras de rendimiento publicadas.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 23,8 GB y el checkpoint descomprimido unos 16 GB en disco, por lo que se requiere una GPU con al menos 24 GB para cargar el modelo completo con margen para KV y activaciones.
+- GPU recomendadas: AMD R9700 (gfx1201, RDNA4) es el objetivo principal documentado; también se reportan resultados en AMD V620 con la build ROCm parcheada de ExLlamaV3.
+- GPU consumer: sí, en GPUs AMD RDNA4 de gama alta con 24 GB o más; no hay soporte documentado para GPUs NVIDIA en la información disponible.
+- Opciones de despliegue: runtime shelf (https://github.com/kusuriya-labs/shelf), con soporte nativo del formato EXL3-INT8; la build ROCm parcheada de ExLlamaV3 para V620. No es cargable por ExLlamaV3 upstream, Transformers ni vLLM.
+- Latencia y throughput: prefill de 2.324,6 tok/s a 2.048 tokens y decode de 31,78 tok/s a contexto 2.048 en R9700; con drafter DFlash2, 93,98 tok/s de decode medio. En V620, unos 22 tok/s de decode. El prefill con shelf y hipBLASLt int8 GEMM fue un 7-15% más rápido que la ruta W16A16 estándar (2.048 tokens: 1.112 ms, unos 1.840 tok/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-EXL3-INT8-4bpw | 8.294.323.584 (safetensors) | no disponible | EXL3-INT8 4 bpw, solo `shelf`/ExLlamaV3 parcheado | Apache-2.0 | Hugging Face, 206 descargas |
-| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | BF16 safetensors | Apache-2.0 | Hugging Face |
-| EXL3 4 bpw estandar (mismo cuantizador) | mismo modelo base | no disponible | EXL3 trellis estandar | Apache-2.0 | no disponible como checkpoint concreto |
+| Qwen3.8-27B-EXL3-INT8-4bpw (este) | 8.294.323.584 en checkpoint | no disponible | EXL3-INT8 4 bpw | Apache-2.0 | Hugging Face, runtime shelf |
+| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | BF16 original | Apache-2.0 | Hugging Face |
+| EXL3 4 bpw estándar del mismo base | no disponible | no disponible | EXL3 trellis 4 bpw | Apache-2.0 (heredada) | Hugging Face, ExLlamaV3 |
 
-La comparativa con alternativas de otros fabricantes (Llama, Mistral, Gemma) no esta disponible en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base porque la información proporcionada no incluye datos de modelos alternativos de otros autores. El checkpoint EXL3-INT8 4 bpw presenta una KLD media de 0,02167 frente a 0,01927 del EXL3 estándar, es decir, una pérdida de calidad ligeramente mayor a cambio de soporte de instrucciones INT8 y aceleración en hardware AMD.
 
 ## Limitaciones y advertencias
 
-- Los pesos no son cargables por Transformers, vLLM ni ExLlamaV3 upstream; cargarlos con el multiplicador estandar produce salida basura.
-- No es convertible desde un checkpoint EXL3 estandar: hay que recuantizar con el codebook INT8.
-- Dependencia de un runtime propio (`shelf`) o de una build ROCm parcheada de ExLlamaV3, lo que reduce la portabilidad y el soporte de la comunidad.
-- Discrepancia entre el nombre del repo (27B) y los parametros reales de safetensors (8.294.323.584): conviene verificar antes de dimensionar infraestructura.
-- La model card original no se incluye en la informacion; las capacidades del modelo base (contexto, idiomas, tool calling) no estan verificadas aqui.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se heredan del modelo base.
-- La evaluacion de calidad se limita a 8 casos y 2.632 posiciones, una muestra pequena que no cubre todos los dominios.
-- Las cifras de rendimiento proceden de un unico tipo de GPU (R9700) y de builds concretas; no hay datos de escalado a otros aceleradores.
-- Licencia Apache-2.0 permite uso comercial, pero la viabilidad practica en produccion queda condicionada por la madurez de `shelf` y del soporte ROCm.
+- El repositorio está programado para su eliminación después del 2026-12-31; debe usarse el repositorio unificado `kusuriya-labs/Qwen3.8-27B-EXL3-INT8` con `--revision 4bpw`.
+- El checkpoint no es cargable por ExLlamaV3 upstream: el multiplicador `0xDCD12D` es parte del codebook y ExLlamaV3 estándar decodificaría los pesos con el multiplicador estándar, produciendo resultados corruptos.
+- No es convertible desde un checkpoint EXL3 estándar; requiere el quantizer específico.
+- Dependencia de un runtime propietario (shelf) y de builds ROCm parcheadas; el soporte en GPUs NVIDIA no está documentado.
+- La model card original se conserva en `SOURCE_MODEL_CARD.md` y sus afirmaciones describen el modelo base, no esta cuantización.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; deben evaluarse sobre el modelo base.
+- Idiomas soportados no declarados oficialmente; los benchmarks solo cubren inglés y japonés.
+- Contexto máximo no especificado en la información disponible; los benchmarks llegan a 16k tokens de entrada, pero no confirman el límite del modelo.
+- Uso comercial permitido por licencia Apache-2.0, sujeta a las condiciones del modelo base.
+- Los archivos `config.json`, `quantization_config.json`, `model.safetensors.index.json` y los del tokenizer/preprocesador deben mantenerse juntos para que el checkpoint funcione.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kusuriya-labs/Qwen3.8-27B-EXL3-INT8-4bpw
+- Hugging Face (este checkpoint): https://huggingface.co/kusuriya-labs/Qwen3.8-27B-EXL3-INT8-4bpw
+- Repositorio unificado: https://huggingface.co/kusuriya-labs/Qwen3.8-27B-EXL3-INT8/tree/4bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio del runtime shelf: https://github.com/kusuriya-labs/shelf
+- Runtime shelf: https://github.com/kusuriya-labs/shelf
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - Informe de calidad de prefill EXL3-INT8: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/perf/exl3-int8-prefill-quality.md
 - Benchmark en R9700: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/perf/engine-compare-qwen38-27b-r9700.en.md
-- PR #53 (DFlash2 adaptativo): https://github.com/kusuriya-labs/shelf/pull/53
+- PR #53 de shelf: https://github.com/kusuriya-labs/shelf/pull/53
 - Registro de mediciones DFlash2: https://github.com/kusuriya-labs/shelf/blob/2e5e9d68b1a985598defb43c95455d059ee8fe09/docs/research/20261125/qwen4exp_hy4_port_audit.md

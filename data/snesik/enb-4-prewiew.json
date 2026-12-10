@@ -5,7 +5,7 @@
   "author": "Snesik",
   "url": "https://huggingface.co/Snesik/ENB-4-PREWIEW",
   "created_at": "2026-12-09T16:17:34.000Z",
-  "updated_at": "2026-12-09T16:32:05.000Z",
+  "updated_at": "2026-12-09T17:31:37.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,12 @@
     "ru"
   ],
   "tags": [
+    "russian",
+    "dialogue",
+    "pretrain-from-scratch",
+    "gpt",
+    "nanoGPT",
+    "raw-preview",
     "ru",
     "dataset:IlyaGusev/ru_turbo_saiga",
     "dataset:rdev12/test_corpus",
@@ -25,8 +31,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 791377903,
-  "storage_human": "791 MB",
+  "storage_bytes": 791617361,
+  "storage_human": "792 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -36,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Snesik/ENB-4-PREVIEW",
+  "renamed_at": "2026-12-10T06:01:28.271Z",
   "benchmarks": [],
   "sources": []
 }

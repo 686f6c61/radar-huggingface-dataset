@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenVINO/Qwen3.8-27B-int4-ov · Hugging Face",
-      "url": "https://huggingface.co/OpenVINO/Qwen3.8-27B-int4-ov",
-      "snippet": "Description This is the Qwen3.8-27B model converted to the OpenVINO™ IR (Intermediate Representation) format with weights compressed to INT4 by NNCF. Qwen3.8-27B is a native vision-language model with image and video understanding, flexible thinking control, and support for complex multi-step tasks."
-    },
-    {
-      "title": "Run Qwen 3.8 27B on AMD Ryzen™ AI Max Agentic PCs and Radeon ™ GPUs",
-      "url": "https://www.amd.com/en/blogs/2026/run-qwen-3-8-27b-on-amd-ryzen-ai-max-and-radeon-graphics-cards-day-0.html",
-      "snippet": "Qwen3.8 27B arrives with Day 0 support on AMD Ryzen™ AI processors and Radeon™ graphics cards. Run the latest Qwen model locally with LM Studio on supported AMD hardware. Build and ship local AI applications with Lemonade and first-class AMD inference support."
-    },
-    {
-      "title": "README.md · OpenVINO/Qwen3.8-27B-int4-ov at main - Hugging Face",
-      "url": "https://huggingface.co/OpenVINO/Qwen3.8-27B-int4-ov/blob/main/README.md",
-      "snippet": "Description This is the Qwen3.8-27B model converted to the OpenVINO™ IR (Intermediate Representation) format with weights compressed to INT4 by NNCF. Qwen3.8-27B is a native vision-language model with image and video understanding, flexible thinking control, and support for complex multi-step tasks."
-    },
-    {
-      "title": "Qwen3.8-27B-int4-ov · Models",
-      "url": "https://www.modelscope.cn/models/OpenVINO/Qwen3.8-27B-int4-ov",
-      "snippet": "This is the Qwen3.8-27B model converted to the OpenVINO™ IR (Intermediate Representation) format with weights compressed to INT4 by NNCF. Qwen3.8-27B is a native vision-language model with image and video understanding, flexible thinking control, and support for complex multi-step tasks."
-    },
-    {
-      "title": "Qwen3.8 - lmstudio.ai",
-      "url": "https://lmstudio.ai/models/qwen3.8",
-      "snippet": "Qwen3.8-27B is a dense 27B vision-language model for coding, professional work, research, and long-horizon agentic tasks, with configurable reasoning and a native 262K-token context window."
-    }
-  ]
+  "sources": []
 }

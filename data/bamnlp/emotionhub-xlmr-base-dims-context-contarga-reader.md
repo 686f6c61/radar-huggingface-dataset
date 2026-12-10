@@ -2,93 +2,93 @@
 
 ## Resumen
 
-EmotionHub XLM-R Base Dims Context-ContArgA Reader es un modelo de clasificación de texto multi-etiqueta especializado en el análisis de emociones y valoraciones cognitivas (appraisals) de receptores de argumentos. Lo desarrolla el grupo bamnlp y se distribuye bajo licencia CC BY 4.0. Se construye mediante fine-tuning del modelo base FacebookAI/xlm-roberta-base y predice, para un texto formateado en una plantilla fija, ocho categorías emocionales (anger, disgust, fear, joy, sadness, surprise, shame_guilt, trust) y quince dimensiones de appraisal del esquema contarga-15.
+EmotionHub XLM-R Base Dims Context-ContArgA Reader es un modelo de clasificación de texto desarrollado por el grupo bamnlp, orientado a la predicción de dimensiones emocionales y valoraciones cognitivas (appraisals) sobre textos argumentativos. Se construye mediante fine-tuning de FacebookAI/xlm-roberta-base, un transformer encoder multilingüe de 278 millones de parámetros, y se publica con licencia CC BY 4.0.
 
-El modelo no es un generador de propósito general: es un extractor de señales afectivas y cognitivas diseñado para investigación en análisis del discurso argumentativo. Su relevancia radica en que operacionaliza el marco Contextualized Argument Appraisal Framework y el corpus ContArgA (Greschner, Weber y Klinger, 2026, LREC), permitiendo cuantificar cómo un receptor percibe un argumento en función de variables contextuales como el tema, la postura previa y la familiaridad.
+El modelo no predice emociones de forma genérica sobre texto libre: está diseñado para operar exclusivamente sobre un marco de entrada fijo que describe un escenario argumentativo (quién plantea un argumento, sobre qué tema, cuál es la postura del receptor y su familiaridad con el tema). A partir de ese marco, estima ocho categorías emocionales (ira, asco, miedo, alegría, tristeza, sorpresa, vergüenza/culpa y confianza) y quince dimensiones de appraisal del esquema contarga-15, todas normalizadas en el rango 0..1.
 
-Con 278 millones de parámetros y una ventana de entrada de 256 tokens, es un modelo compacto orientado a inferencia sobre CPU o GPU de gama baja. Su uso está restringido a textos en inglés y exclusivamente al formato de plantilla definido por los autores.
+Es relevante por su carácter especializado: forma parte del ecosistema emotionanalysis.de, que unifica distintos corpus emocionales bajo un formato común y publica cabezas de salida ligeras sobre un backbone compartido. Su utilidad es fundamentalmente de investigación en análisis emocional contextualizado de argumentos, no de despliegue generalista. El rendimiento reportado es modesto (Pearson r / macro-F1 agregado de 0,139 en validación), lo que conviene tener en cuenta antes de usarlo en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabezas lineales por tarea |
-| Parámetros totales | 278.049.800 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (truncación indicada en el ejemplo de uso) |
-| Tipos de cuantización | no disponible (pesos safetensors en fp32; admite cuantización estándar de transformers) |
-| Idiomas soportados | en |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (modelo) y heads.pt (cabezas auxiliares) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabezas lineales de clasificación multi-etiqueta |
+| Parametros totales | 278.049.800 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite de XLM-R base); el ejemplo de uso trunca a 256 |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantización estándar de transformers) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors (modelo) y heads.pt (cabezas auxiliares en PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM-RoBERTa base, un transformer encoder de 12 capas y 768 dimensiones ocultas. Sobre la representación del primer token (posición [CLS]) de la última capa oculta se aplican pequeñas cabezas de salida independientes por tipo de tarea: una para las categorías emocionales (clasificación multi-etiqueta con sigmoid y umbrales definidos en `card.json`) y otra para las quince dimensiones de appraisal del esquema contarga-15, cuyas escalas originales de 1 a 5 se reescalan al rango 0..1. Cada cabeza auxiliar es un perceptrón de dos capas lineales con dropout y activación tanh.
+El modelo reutiliza el backbone de XLM-RoBERTa base, un transformer encoder de 12 capas y 278 millones de parámetros. Sobre la representación del primer token (último estado oculto de la posición 0) se aplican cabezas de salida pequeñas: para cada tarea de appraisal, una red secuencial con dropout (0,1), capa lineal de tamaño hidden_size, activación tanh, segundo dropout y capa lineal final con una dimensión por atributo. Las categorías emocionales se obtienen aplicando sigmoide sobre los logits y umbralizando según los valores definidos en card.json.
 
-El entrenamiento se realizó sobre un único corpus, Context-ContArgA (reader), procedente de Greschner, Weber y Klinger (2026) en LREC, con semilla 13. La model card no detalla el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, por lo que esos datos no están disponibles. La innovación principal no es arquitectónica sino metodológica: el modelo exige que la entrada respete una plantilla fija que describe hablante, tema, postura y familiaridad del receptor, y predice las emociones y appraisals de ese receptor.
+El entrenamiento se realizó sobre un único corpus, Context-ContArgA (reader), descrito en Greschner, Weber y Klinger (2026), con semilla 13. Los datos siguen el formato unificado de emotionanalysis.de. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en un modelo encoder de clasificación). Las quince dimensiones de appraisal del esquema contarga-15 (súbita, supresión, familiaridad, agradabilidad, desagradabilidad, importancia consecuencial, consecuencialidad positiva y negativa, manejabilidad de consecuencias, comprobación interna y externa, urgencia de respuesta, esfuerzo cognitivo y comprobaciones internas/externas del argumento) se mapean desde su escala original 1-5 a 0..1.
 
 ## Capacidades
 
 - Clasificación multi-etiqueta de ocho emociones: anger, disgust, fear, joy, sadness, surprise, shame_guilt y trust.
-- Predicción de quince dimensiones de appraisal: suddenness, suppression, familiarity, pleasantness, unpleasantness, consequencial_importance, positive_consequentiality, negative_consequentiality, consequence_manageability, internal_check, external_check, response_urgency, cognitive_effort, argument_internal_check y argument_external_check.
-- Salidas normalizadas en el rango 0..1, con umbrales de decisión configurables vía `card.json`.
-- Procesamiento de textos en inglés dentro de una plantilla fija que parametriza hablante, tema, postura y familiaridad.
+- Predicción de quince dimensiones de appraisal del esquema contarga-15, con valores continuos en 0..1.
+- Procesamiento de textos en inglés dentro de un marco fijo que describe un escenario argumentativo.
+- Salida simultánea de emociones (con umbrales) y appraisals (valores continuos) en una sola pasada.
 - No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
+- No está orientado a razonamiento multi-paso ni a comportamiento agente.
 - No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada al inglés, pese a partir de un modelo base multilingüe.
+- Capacidad multilingüe limitada: aunque el backbone XLM-R es multilingüe, el fine-tuning y la evaluación se restringen al inglés.
 
 ## Casos de uso
 
-- Investigación en análisis del discurso argumentativo: el modelo permite medir cómo varía la respuesta emocional y las appraisals de un receptor ante un mismo argumento al modificar la postura previa o la familiaridad con el tema, generando variables cuantitativas para estudios empíricos.
-- Modelado de opinión y persuasión: integrado en un pipeline que genere variantes de un argumento con distintas posturas y familiaridades, permite estimar la receptividad emocional esperada y priorizar mensajes.
-- Anotación asistida de corpus: sirve como preanotador de emociones y appraisals sobre corpus argumentativos en inglés, reduciendo el esfuerzo de anotación humana y sirviendo de base para revisión manual.
-- Análisis de contenido en redes sociales o foros: aplicado a textos reformateados en la plantilla, permite caracterizar la carga emocional y la urgencia de respuesta percibida en debates sobre temas concretos.
-- Evaluación de sistemas de generación de argumentos: puede usarse como métrica auxiliar para puntuar la respuesta afectiva que un argumento generado por otro modelo provocaría en un receptor simulado.
-- Filtrado y priorización en moderación de comunidades: las dimensiones de urgencia de respuesta y consequentialidad permiten señalar hilos con mayor probabilidad de escalada emocional, siempre con supervisión humana.
-- Docencia y experimentación en psicología cognitiva: facilita reproducir experimentos sobre appraisal sin necesidad de participantes, usando el modelo como aproximación computacional del juicio del receptor.
+- Investigación en appraisal emocional de argumentos: el modelo permite estimar cómo un receptor hipotético valora un argumento (urgencia, esfuerzo cognitivo, consecuencialidad) en estudios de psicología cognitiva o lingüística computacional, siempre que los textos se construyan en el marco fijo.
+- Análisis de recepción de mensajes persuasivos: dado un argumento sobre un tema concreto y un perfil de receptor (postura y familiaridad), se obtienen las emociones y appraisals esperados, útil para diseñar o evaluar campañas de comunicación.
+- Generación de datos sintéticos etiquetados: al aplicar el modelo sobre plantillas del marco, se pueden producir anotaciones emocionales y de appraisal a escala para aumentar corpus pequeños, con la cautela de la baja fiabilidad reportada.
+- Evaluación de modelos generativos: comparar las emociones y appraisals que un LLM atribuye a un receptor con las predicciones de este modelo como referencia especializada.
+- Docencia y experimentación en NLP emocional: el reducido tamaño (0,6 GB de repo) y su API sencilla con transformers lo hacen adecuado para prácticas sobre clasificación multi-etiqueta y cabezas auxiliares.
+- Análisis de debates y foros estructurados: si se reformulan las intervenciones al marco requerido, se puede estimar la carga emocional y la valoración cognitiva de argumentos en hilos de discusión.
+- Filtrado y priorización de contenido argumentativo: usar las dimensiones de urgencia de respuesta o consecuencialidad para ordenar argumentos en un pipeline de revisión humana.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Validación, esquema contarga-15 (Pearson r para dimensiones valoradas, macro-F1 para sí/no) | 0,139 |
+| Validación (Pearson r para dimensiones valoradas, macro-F1 para sí/no), esquema contarga-15 | 0,139 |
 
-No se han publicado otros resultados de benchmarks en la información disponible. El valor de validación de 0,139 es bajo y debe interpretarse con cautela: indica una capacidad predictiva limitada sobre el corpus de validación.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única métrica reportada es el score agregado de validación de 0,139, que indica un rendimiento bajo y debe interpretarse con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB para los pesos del modelo (278 M de parámetros), más overhead de activaciones y tokenizador.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, así como en CPU.
-- GPU recomendadas para producción: T4, L4 o A10 para lotes grandes; A100/H100 no aportan ventaja significativa dado el tamaño del modelo.
-- Opciones de despliegue: transformers (referencia), Text Embeddings Inference (el repo incluye el tag `text-embeddings-inference`), endpoints compatibles; llama.cpp y Ollama no son adecuados porque el modelo requiere cabezas personalizadas cargadas desde `heads.pt`.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño y la longitud máxima de 256 tokens, se espera latencia de milisegundos por muestra en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB (278 M parámetros × 4 bytes) más activaciones y cabezas auxiliares; en fp16 alrededor de 0,6 GB.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para lotes pequeños.
+- GPU recomendadas para mayor throughput: A100, H100 o L4 si se procesan grandes volúmenes; para uso individual, cualquier GPU con 4 GB o más es suficiente.
+- Opciones de despliegue: transformers (vía AutoModelForSequenceClassification), text-embeddings-inference (el repo incluye el tag endpoints_compatible) y serving estándar de Hugging Face Endpoints. No se documenta soporte específico para vLLM, llama.cpp u Ollama, que no están orientados a este tipo de encoder de clasificación.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU y aceptable en CPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Notas |
 |---|---|---|---|---|---|
-| EmotionHub XLM-R Base Dims Context-ContArgA Reader | 278 M | 256 tokens | Emociones + appraisals sobre plantilla fija | CC BY 4.0 | Hugging Face |
-| FacebookAI/xlm-roberta-base | 278 M | 512 tokens | Representaciones generales (sin cabezas de emoción) | MIT | Hugging Face |
-| Modelos de emoción tipo GoEmotions (variantes RoBERTa) | ~125-355 M | 512 tokens | Clasificación de emociones en texto libre | variable | Hugging Face |
+| bamnlp/emotionhub-xlmr-base-dims-context-contarga-reader | 278 M | 512 | Emociones + appraisals (marco fijo) | CC BY 4.0 | Score de validación 0,139 |
+| FacebookAI/xlm-roberta-base | 278 M | 512 | Modelo base (representaciones) | MIT | Requiere fine-tuning para clasificación |
+| Modelos de emoción genéricos basados en RoBERTa/XLM-R | ~125-278 M | 512 | Clasificación de emociones en texto libre | Variable | No cubren dimensiones de appraisal |
 
-No se dispone de comparativas de rendimiento publicadas frente a alternativas en la información proporcionada. La diferencia clave frente a clasificadores de emoción convencionales es la exigencia de plantilla fija y la salida de quince dimensiones de appraisal, que no ofrecen los modelos genéricos de emociones.
+No se dispone en la información proporcionada de comparativas numéricas con alternativas equivalentes; los modelos de la tabla son referencias estructurales, no una comparación de rendimiento medida.
 
 ## Limitaciones y advertencias
 
-- El modelo solo debe aplicarse a textos en la plantilla exacta definida por los autores; usarlo con texto libre degrada gravemente sus predicciones.
-- El rendimiento de validación es bajo (0,139 en el esquema contarga-15), por lo que las salidas deben tratarse como señales débiles y no como etiquetas fiables sin validación adicional.
-- Entrenado sobre un único corpus, lo que limita su generalización a otros dominios, registros o poblaciones.
-- Solo admite inglés; aunque el modelo base es multilingüe, el fine-tuning se realizó únicamente en inglés.
-- Riesgo de sesgos derivados del corpus de entrenamiento: las plantillas con hablantes como "a young woman" o "an old man" pueden inducir asociaciones estereotipadas no controladas.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración deficiente: las probabilidades no están necesariamente bien calibradas y los umbrales de `card.json` deben revisarse para cada caso de uso.
-- Licencia CC BY 4.0 permite uso comercial con atribución; es obligatorio citar los trabajos del corpus de entrenamiento según indica el autor.
-- Requiere cargar `heads.pt` y `card.json` además del modelo principal; un uso naive con `AutoModelForSequenceClassification` sin las cabezas auxiliares no reproduce las predicciones de appraisal.
-- No apto para decisiones automatizadas de alto impacto (por ejemplo, moderación sin revisión humana) dado su bajo rendimiento validado.
+- Rendimiento bajo reportado: el score de validación de 0,139 (Pearson r / macro-F1) sugiere predicciones poco fiables; no debería usarse como único criterio en decisiones sensibles.
+- Uso restringido al marco de entrada: el modelo solo debe aplicarse a textos con la plantilla exacta descrita; fuera de ella, las predicciones carecen de validez.
+- Entrenado sobre un único corpus y una única semilla (13), lo que limita la generalización y aumenta el riesgo de sobreajuste.
+- Solo inglés: aunque el backbone es multilingüe, el fine-tuning no cubre otros idiomas.
+- Riesgo de sesgos: al modelar emociones de receptores hipotéticos descritos por edad, género o postura, puede reproducir estereotipos presentes en el corpus de entrenamiento.
+- Riesgo de alucinación en el sentido de asignar emociones o appraisals no fundamentados, dado el bajo rendimiento medido.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero exige citar los trabajos del corpus de entrenamiento (Greschner, Weber y Klinger, 2026).
+- No apto para despliegues de propósito general ni como sustituto de anotación humana en contextos de alto riesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-dims-context-contarga-reader
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Referencia del corpus: Greschner, Weber, Klinger (2026). Trust Me, I Can Convince You: The Contextualized Argument Appraisal Framework and the ContArgA Corpus. LREC.
-- Sitio del proyecto: https://emotionanalysis.de
+- Paper del corpus (LREC 2026): https://aclanthology.org/2026.lrec-main.659/
+- Datos en formato unificado: https://www.emotionanalysis.de/datasets/#context-contarga@reader
+- Portal del proyecto: https://www.emotionanalysis.de

@@ -2,101 +2,90 @@
 
 ## Resumen
 
-SadikAI 1.5B es un empaquetado en formato GGUF del modelo Qwen2.5-Coder-1.5B-Instruct, desarrollado originalmente por Alibaba Cloud (equipo Qwen) y redistribuido por Sadik Nawaz (SadikNawazAI) bajo licencia Apache-2.0. No se trata de un modelo entrenado por Sadik Nawaz: los pesos son una cuantizacion Q4_K_M sin modificaciones del checkpoint original de Qwen, y el autor lo declara explicitamente en la model card. El repositorio incluye el GGUF, un Modelfile para Ollama, la licencia y un fichero de sumas de verificacion.
+SadikAI 1.5B es una cuantizacion GGUF Q4_K_M del modelo Qwen2.5-Coder-1.5B-Instruct, desarrollado originalmente por Alibaba Cloud y empaquetado por Sadik Nawaz bajo la etiqueta SadikNawazAI. No se ha aplicado ningun ajuste fino, destilacion ni modificacion de pesos: es una conversion directa a formato GGUF para facilitar su ejecucion en entornos locales y de bajos recursos. El autor lo presenta explicitamente como un "puente" dentro de su linea SadikAI, cuyo modelo propio desde cero (SadikAI Medium, 7.9M parametros) sigue en desarrollo.
 
-El modelo resuelve el problema de desplegar un asistente de codigo de 1.500 millones de parametros en hardware modesto: el fichero Q4_K_M ocupa 940 MiB y se carga en aproximadamente 1,2 GB de RAM en CPU, lo que permite ejecutarlo en equipos sin GPU dedicada. La arquitectura es un transformer denso decoder-only de la familia Qwen2, con una longitud de contexto nativa de 32.768 tokens.
+El modelo resuelve el problema de desplegar un asistente de codigo pequeno y ligero en hardware modesto: el archivo GGUF ocupa 940 MiB y requiere aproximadamente 1.2 GB de RAM en CPU, lo que permite ejecutarlo en portatiles, contenedores Docker e incluso en entornos gratuitos de Google Colab. Es relevante ahora porque ofrece una via probada y documentada para usar Qwen2.5-Coder-1.5B-Instruct en Ollama, LM Studio, llama.cpp y servidores compatibles con la API de OpenAI sin necesidad de infraestructura GPU.
 
-Su relevancia actual es la de servir como sustituto de gama baja en la linea de producto SadikAI (sucediendo a SadikAI Medium, un modelo propio de 7,9 millones de parametros) y como opcion practica para entornos locales con llama.cpp, Ollama o LM Studio. La atribucion es transparente: el autor no reclama autoria sobre los pesos y recomienda revisar el codigo generado antes de usarlo en produccion.
+La arquitectura subyacente es Qwen2 densa decoder-only, con 1.543.714.304 parametros totales y una longitud de contexto nativa de 32.768 tokens (aunque las pruebas locales documentadas se limitan a 4.096 tokens). La licencia Apache-2.0 del modelo base se mantiene en este empaquetado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer denso, decoder-only) |
-| Parametros totales | 1.543.714.304 (1,5B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens nativos; 4.096 tokens usados en la prueba de velocidad |
-| Tipos de cuantizacion | Q4_K_M (unica incluida en el repositorio) |
-| Idiomas soportados | ingles y codigo (segun la model card) |
+| Arquitectura | Qwen2 (densa, decoder-only) |
+| Parametros totales | 1.543.714.304 (1.5B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens nativos; 4.096 tokens usados en pruebas locales |
+| Tipos de cuantizacion | Q4_K_M (unica publicada) |
+| Idiomas soportados | en, code |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base esta en safetensors |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Qwen2.5-Coder-1.5B-Instruct original: un transformer denso decoder-only de la familia Qwen2, con atencion multi-cabeza estandar y sin mecanismos de mezcla de expertos. El repositorio no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden a la model card del modelo base de Qwen, que no se incluye en la informacion proporcionada.
+El modelo es una cuantizacion Q4_K_M del checkpoint Qwen2.5-Coder-1.5B-Instruct, que emplea una arquitectura transformer densa decoder-only de la familia Qwen2. No se ha realizado ningun entrenamiento adicional, ajuste fino, destilacion ni poda sobre los pesos: la model card lo declara explicitamente como "unmodified Q4_K_M GGUF quantization". Por tanto, las caracteristicas de entrenamiento (datos, tokens, RLHF/DPO) corresponden al modelo base de Alibaba Cloud y no se detallan en la informacion disponible.
 
-La unica transformacion aplicada por SadikNawazAI es la cuantizacion a Q4_K_M con llama.cpp. No hay fine-tuning, destilacion, poda ni modificacion de pesos, tal como declara el autor. El repositorio incluye un Modelfile con la plantilla de chat de Qwen para su importacion en Ollama y un fichero de checksums con el SHA-256 del GGUF. La innovacion tecnica destacable es, por tanto, la del modelo base (no descrita en esta informacion) y la del propio pipeline de cuantizacion, que reduce el checkpoint a 940 MiB manteniendo la plantilla de chat.
+La innovacion tecnica de este empaquetado es la conversion a GGUF con cuantizacion Q4_K_M, que reduce el peso a 986.048.576 bytes (940 MiB) manteniendo la plantilla de chat de Qwen2. El autor incluye un Modelfile para Ollama, un docker-compose.yml con llama.cpp y Open WebUI, un notebook de Colab y checksums SHA-256. No se documentan tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y codigo en ingles, con soporte de la plantilla de chat instruct de Qwen.
-- Razonamiento basico y respuesta a instrucciones conversacionales multi-turno.
-- Generacion de funciones y fragmentos de codigo en lenguajes habituales (el ejemplo de la model card usa Python).
-- Ejecucion local mediante llama.cpp, Ollama, LM Studio, Jan y koboldcpp.
-- Compatibilidad con la API de endpoints de Hugging Face y con el tag `endpoints_compatible`.
-- Capacidades multilingues limitadas: la model card solo declara ingles y codigo.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Generacion de texto y codigo: el modelo base esta especializado en tareas de programacion (Qwen2.5-Coder).
+- Razonamiento y matematicas: capacidades heredadas del modelo base, no verificadas de forma independiente en este empaquetado.
+- Soporte de tool calling / function calling: no documentado en la informacion disponible para este empaquetado.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Capacidades multilingues: limitadas a ingles y codigo segun los tags del repositorio.
+- Capacidad especial: no se documenta modo thinking, vision ni audio.
+- Compatibilidad con plantilla de chat Qwen2 para conversaciones multi-turno.
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores sin GPU: el GGUF Q4_K_M se carga en unos 1,2 GB de RAM y responde a peticiones de generacion de funciones y explicaciones, por lo que puede ejecutarse en un portatil con CPU moderna usando Ollama o llama.cpp.
-- Autocompletado y generacion de snippets en el editor: la plantilla de chat de Qwen y el formato GGUF permiten integrarlo en LM Studio o en un servidor llama.cpp local para sugerencias de codigo en tiempo real.
-- Chat de soporte tecnico de bajo coste: con 32.768 tokens de contexto nativo puede mantener conversaciones multi-turno con historial de codigo y errores, aunque la prueba de velocidad se realizo con 4.096 tokens.
-- Prototipado rapido de pipelines de IA: al ser compatible con la API de endpoints de Hugging Face, sirve para validar integraciones antes de migrar a un modelo mayor.
-- Educacion y aprendizaje de programacion: el modelo puede explicar fragmentos de codigo y proponer ejemplos, con la advertencia de que el codigo generado debe revisarse.
-- Despliegue en entornos con recursos restringidos: el tamano de 940 MiB y la licencia Apache-2.0 permiten redistribuirlo dentro de productos o imagenes de contenedor sin coste de licencia.
-- Pruebas de humo de infraestructura de inferencia: util para verificar que un servidor llama.cpp, Ollama o un runtime compatible con GGUF funciona correctamente antes de cargar modelos mayores.
+- Asistente de codigo local en portatil: el GGUF de 940 MiB se carga en Ollama o LM Studio con unos 1.2 GB de RAM en CPU, permitiendo autocompletado y generacion de funciones en equipos sin GPU.
+- Generacion de scripts en pipelines de CI/CD: mediante el servidor OpenAI-compatible de llama.cpp (`http://localhost:8080/v1`) se puede invocar el modelo desde herramientas de automatizacion para generar o revisar fragmentos de codigo.
+- Prototipado rapido en Google Colab: el notebook incluido permite ejecutar el modelo en un runtime gratuito de CPU o en una T4 para pruebas de prompts y evaluacion de calidad.
+- Despliegue containerizado con interfaz web: el docker-compose.yml levanta llama.cpp junto a Open WebUI en `http://localhost:3000`, util para equipos que quieren un chat interno de codigo sin depender de la nube.
+- Educacion y aprendizaje de programacion: el modelo puede explicar fragmentos de codigo y proponer soluciones en ingles, adecuado para entornos docentes con hardware limitado.
+- Integracion via API OpenAI en aplicaciones existentes: usando el endpoint de Ollama (`http://localhost:11434/v1`) se puede sustituir un proveedor cloud por este modelo local en prototipos y herramientas internas.
+- Pruebas de concepto de agentes de codigo: al ser un modelo pequeno y rapido de cargar (4.6 s en frio en el hardware probado), sirve para validar flujos antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una medicion de velocidad en una unica prueba de CPU:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor |
-|---|---|
-| Hardware | Intel Core i5-6500T (4 nucleos), 16 GB RAM, sin GPU |
-| Runtime | Ollama 0.40.16, solo CPU, Q4_K_M |
-| Contexto usado | 4.096 tokens |
-| Velocidad | 6,9 tokens/s en una respuesta de codigo de 120 tokens |
-| Carga en frio | 4,6 s |
-| RAM cargada | aproximadamente 1,2 GB |
-
-El autor advierte que es una medicion puntual y no una garantia; se esperan velocidades mayores en Apple Silicon, CPU x86 modernas o cualquier GPU.
+La unica medida de rendimiento documentada es una prueba de velocidad en CPU: Intel Core i5-6500T (4 nucleos), 16 GB de RAM, sin GPU, Ollama 0.40.16, Q4_K_M, contexto de 4.096 tokens, con un resultado de 6.9 tokens/segundo para una respuesta de codigo de 120 tokens y 4.6 s de carga en frio. El autor indica que se esperan velocidades mayores en Apple Silicon, CPU x86 modernas o cualquier GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; en CPU consume aproximadamente 1,2 GB de RAM con Q4_K_M.
-- GPU recomendadas: no se especifican en la informacion; por tamano, cualquier GPU consumer con 2 GB o mas de VRAM puede alojar el modelo cuantizado.
-- Cabe en GPU consumer: si, en tarjetas con al menos 2 GB de VRAM (por ejemplo, GTX 1050 Ti, RTX 3050 o superiores), aunque no hay mediciones publicadas.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/SadikNawazAI/sadik-ai-1.5b-gguf:Q4_K_M`), LM Studio, Jan y koboldcpp.
-- Latencia y throughput: 6,9 tokens/s y 4,6 s de carga en frio en la prueba de CPU citada; sin datos para GPU.
+- VRAM/RAM estimada para inferencia: aproximadamente 1.2 GB de RAM en CPU con Q4_K_M (medido por el autor en Ollama).
+- GPU recomendadas: no se especifican; el autor solo documenta pruebas en CPU. Cualquier GPU consumer con al menos 2 GB de VRAM deberia poder alojar el modelo, aunque no se ha verificado.
+- Cabe en GPU consumer: si, por tamano (940 MiB), en tarjetas como RTX 3060, RTX 4060 o superiores; no verificado en la informacion disponible.
+- Opciones de despliegue: Ollama (probado), LM Studio, llama.cpp (llama-cli y llama-server), Docker con llama.cpp + Open WebUI, Google Colab, vLLM mediante `vllm-gguf-plugin` (experimental, no probado con este archivo exacto), Jan, GPT4All y koboldcpp.
+- Latencia y throughput: 6.9 tokens/s en CPU Intel i5-6500T con Ollama; 4.6 s de carga en frio. No hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SadikAI 1.5B (este) | 1,5B | 32.768 tokens | Q4_K_M (GGUF) | Apache-2.0 | Hugging Face, Ollama, LM Studio |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5B | 32.768 tokens | safetensors y otras | Apache-2.0 | Hugging Face |
-| SadikAI Medium | 7,9M | no disponible | no disponible | no disponible | sadik.totalh.net |
+| SadikAI 1.5B (este) | 1.5B | 32.768 nativos (4.096 en pruebas) | GGUF Q4_K_M | Apache-2.0 | Hugging Face, Ollama, LM Studio |
+| Qwen2.5-Coder-1.5B-Instruct | 1.5B | 32.768 | safetensors | Apache-2.0 | Hugging Face |
+| SadikAI Medium | 7.9M | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa con otros modelos de la misma categoria (por ejemplo, alternativas de 1 a 2 mil millones de parametros orientadas a codigo) no esta disponible en la informacion proporcionada. El modelo base Qwen2.5-Coder-1.5B-Instruct es la referencia directa, ya que este repositorio es una copia cuantizada del mismo.
+La comparativa se limita a los modelos mencionados en la informacion proporcionada. SadikAI 1.5B es funcionalmente equivalente a Qwen2.5-Coder-1.5B-Instruct en cuanto a pesos, diferenciandose solo por el formato GGUF y el empaquetado. SadikAI Medium es un modelo base desde cero de 7.9M parametros, mucho menor y no orientado especificamente a codigo.
 
 ## Limitaciones y advertencias
 
-- Los pesos no han sido entrenados por Sadik Nawaz; el termino "sucesor" describe la linea de producto, no el origen de los pesos.
-- El chat alojado en sadik.totalh.net funciona en un host CPU gratuito, por lo que las respuestas pueden ser lentas y la primera peticion tras un arranque en frio puede tardar alrededor de un minuto.
-- El codigo generado puede ser incorrecto, inseguro o estar desactualizado; debe revisarse antes de usarlo en produccion.
-- No incluye capa de moderacion ni filtro de contenido adicional: es el modelo instruct base.
-- Soporte idiomatico limitado a ingles y codigo; el castellano no esta declarado.
-- Riesgo de alucinacion inherente a un modelo de 1,5B, especialmente en razonamiento complejo y matematicas.
-- La licencia Apache-2.0 permite uso comercial y redistribucion, pero exige mantener la atribucion a Alibaba Cloud y el aviso de licencia; si se modifican los pesos, debe indicarse en la model card propia.
-- Qwen y Qwen2.5-Coder son marcas de sus propietarios; este repositorio no esta afiliado ni respaldado por Alibaba Cloud.
-- Solo se distribuye la cuantizacion Q4_K_M; no hay otras variantes en el repositorio.
+- Los pesos no fueron entrenados por Sadik Nawaz: son Qwen2.5-Coder-1.5B-Instruct; "SadikAI 1.5B" es solo el nombre del producto.
+- Solo se publica una cuantizacion Q4_K_M; no hay variantes Q5, Q8 ni FP16 en este repositorio.
+- Idiomas limitados a ingles y codigo; no se garantiza un buen rendimiento en castellano ni en otros idiomas.
+- Riesgo de alucinacion inherente a un modelo de 1.5B, especialmente en tareas de razonamiento complejo o codigo de gran extension.
+- El contexto probado localmente es de 4.096 tokens, muy inferior a los 32.768 nativos; usarlo con contextos mayores no esta verificado en este empaquetado.
+- El chat alojado en sadik.totalh.net funciona en un host CPU gratuito, por lo que las respuestas pueden ser lentas y la primera peticion tras un arranque en frio puede tardar.
+- La integracion con vLLM es experimental y el archivo Q4_K_M exacto no ha sido probado en GPU con vLLM.
+- No se documentan capacidades de tool calling ni de agentes para este empaquetado.
+- La licencia Apache-2.0 permite uso comercial, pero se debe conservar la atribucion a Alibaba Cloud y el aviso de empaquetado incluido en el repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SadikNawazAI/sadik-ai-1.5b-gguf
+- Hugging Face: https://huggingface.co/SadikNawazAI/sadik-ai-1.5b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Descarga directa del GGUF: https://huggingface.co/SadikNawazAI/sadik-ai-1.5b-gguf/resolve/main/sadik-ai-1.5b-Q4_K_M.gguf
-- Sitio web: https://sadik.totalh.net
-- Pagina de descarga: https://sadik.totalh.net/pages/sadik-ai-1-5b.html
-- SadikAI Medium (primera generacion): https://sadik.totalh.net/pages/ai.html
+- Modelo propio del autor: https://huggingface.co/SadikNawazAI/sadik-ai-medium-multilingual
+- Chat en vivo: https://sadik.totalh.net/pages/ai.html

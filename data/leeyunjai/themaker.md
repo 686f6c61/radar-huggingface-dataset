@@ -2,101 +2,105 @@
 
 ## Resumen
 
-themaker es un paquete de modelos empaquetados para un robot educativo de sobremesa (denominado "paivo" / "paibrain" en la model card) que funciona de forma totalmente offline. Lo publica el usuario leeyunjai en Hugging Face y no es un modelo único, sino una colección de artefactos: dos LLM conversacionales en formato GGUF (coreano e inglés), un modelo de texto a voz, un modelo de voz a texto, y varios modelos de visión para detección de objetos, caras, manos y mascarillas. El conjunto está pensado para copiarse tal cual en el directorio `/home/pi/.model` de un Raspberry Pi y ejecutarse con llama.cpp.
+themaker es un paquete de modelos orientado a robotica educativa de bajo consumo, publicado por el usuario leeyunjai (Circulus) en Hugging Face. No se trata de un unico modelo entrenado desde cero, sino de una coleccion de artefactos cuantizados en formato GGUF y ONNX que se copian directamente en el directorio `/home/pi/.model` de un robot que opera sin conexion. El nucleo conversacional son dos ajustes finos de Qwen3.5-0.8B (variantes en coreano y en ingles) bautizados como `themaker-ko` y `themaker-en`, acompanados de un modelo de clasificacion emocional (`themaker-emotion`), un LLM generico de respaldo (Gemma 3 1B IT) y modulos de vision, voz y deteccion.
 
-El componente central es `themaker-ko` / `themaker-en` v3.1, un ajuste fino de Qwen3.5-0.8B (aproximadamente 1.000 millones de parámetros) orientado a diálogo breve y a invocar herramientas físicas del robot (luces, movimiento). El paquete incluye además `general.gguf`, que es Gemma 3 1B IT sin modificar y sirve como modelo de conversación general de referencia.
+El proposito declarado es el de un asistente conversacional para ninos en un robot fisico: respuestas cortas, llamada a herramientas (luces, movimientos) y clasificacion de emociones en una sola frase infantil. La version 3.1 documentada reduce la longitud media de respuesta (42 a 36 caracteres en coreano, 88 a 70 en ingles) y mejora la retencion de contexto conversacional en pruebas internas. El conjunto pesa 6,3 GB y declara 999.885.952 parametros en los tensores safetensors del repositorio, cifra coherente con un backbone de 0,8B mas cabezas auxiliares.
 
-La relevancia de este lanzamiento es práctica más que de investigación: demuestra un patrón de despliegue completo en hardware de bajo coste, con cuantización Q4_K_M, ventana de contexto de 2.048 tokens y verificación de integridad por sha256. No hay información publicada sobre arquitectura interna propia, datos de entrenamiento ni benchmarks estándar; las únicas métricas son pruebas internas hechas por el autor.
+La relevancia actual reside en su enfoque de despliegue: inferencia 100% local sobre hardware tipo Raspberry Pi mediante `llama-server` de llama.cpp con `--ctx-size 2048`, sin dependencia de API externa. Es un caso practico de ajuste fino pequeno y cuantizacion agresiva (Q4_K_M, int8, FP16) para un producto embebido, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-0.8B para themaker-ko/en; base Gemma 3 1B IT para general.gguf) |
-| Parametros totales | 999.885.952 (dato de safetensors del repo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens (configurado en llama.cpp con `--ctx-size 2048`) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el repo incluye además artefactos ONNX e int8 para los modelos auxiliares |
-| Idiomas soportados | Coreano (themaker-ko) e inglés (themaker-en); el resto no disponible |
-| Licencia | other (compuesta: Apache-2.0 para el ajuste sobre Qwen3.5-0.8B, Gemma Terms of Use para general.gguf, OpenRAIL-M para TTS, FunASR/MIT para STT) |
-| Formato de pesos | GGUF, ONNX, task (MediaPipe), safetensors en el repo |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-0.8B para los modelos themaker; Gemma 3 1B IT para `general.gguf`) |
+| Parametros totales | 999.885.952 (segun safetensors del repo); backbone de 0,8B en los modelos themaker |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | 2048 tokens (configurado en `llama-server`) |
+| Tipos de cuantizacion | Q4_K_M (LLM GGUF), int8 (TTS/STT), FP16 (modelos OpenVINO de vision), ONNX (deteccion, gestos, mascarilla) |
+| Idiomas soportados | Coreano e ingles (modelos `themaker-ko` y `themaker-en`); `themaker-emotion` conmuta coreano/ingles segun presencia de hangul |
+| Licencia | `other` a nivel de repo; componentes: Apache-2.0 (Qwen3.5-0.8B, modelos de vision), Gemma Terms of Use (`general.gguf`), OpenRAIL-M (TTS Supertonic 3), licencia FunASR (STT SenseVoice) |
+| Formato de pesos | GGUF, ONNX, safetensors, `.task` (MediaPipe), FP16 OpenVINO IR |
 
 ## Arquitectura y entrenamiento
 
-No se documenta la arquitectura interna del ajuste. Por la información disponible, `themaker-ko` y `themaker-en` son ajustes finos de Qwen3.5-0.8B, un transformer denso de aproximadamente 0,8 mil millones de parámetros, mientras que `general.gguf` es Gemma 3 1B IT sin modificar. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron RLHF, DPO u otras técnicas de alineamiento.
+Los modelos conversacionales son ajustes finos de Qwen3.5-0.8B, un transformer decoder-only denso de aproximadamente 0,8 mil millones de parametros. La model card no documenta el volumen de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; unicamente describe el comportamiento esperado tras el ajuste: respuestas breves, llamada a herramientas (luces y movimientos) y continuidad conversacional entre turnos. Los datos de evaluacion se generaron con el mismo esquema que los datos de entrenamiento de la v3.1, lo que el propio autor advierte como posible ventaja.
 
-La innovación documentada es de producto y de evaluación: el ajuste v3.1 reduce las llamadas espurias a herramientas (de 18/20 a 20/20 en coreano y de 19/20 a 20/20 en inglés en la categoría de "no invocar"), mejora la memoria conversacional multi-turno (pasa del 42% al 87% en la prueba de continuidad en coreano) y acorta las respuestas (de 42 a 36 caracteres de media en coreano, de 88 a 70 en inglés). El despliegue usa llama.cpp build b11889 con `llama-server` y una ventana fija de 2.048 tokens.
+La innovacion tecnica no esta en la arquitectura sino en el empaquetado: un unico repositorio que integra LLM (GGUF Q4_K_M), TTS (Supertonic 3 convertido a int8 con vocoder en FP32, voces F1-F5 y M1-M5), STT (SenseVoiceSmall int8 via sherpa-onnx mas silero_vad), deteccion de objetos (easydetect ed-s COCO 80, `ed-s-320.onnx`), reconocimiento facial (OpenVINO Open Model Zoo 2023.0: deteccion, edad/genero, emociones, reidentificacion, mas MediaPipe face_landmarker), gestos de mano (MediaPipe gesture_recognizer y rps_recognizer) y clasificacion de mascarilla. Cada fichero lleva su sha256 en `.model/VERSION` para verificacion tras la descarga.
 
 ## Capacidades
 
-- Generación de texto conversacional breve en coreano e inglés, orientada a diálogos de pocos turnos.
-- Memoria de conversación a corto plazo: el modelo recupera información de turnos anteriores para responder preguntas posteriores (probado con 60 diálogos de continuidad).
-- Llamada a herramientas (tool calling) para acciones físicas del robot: luces y movimiento, con umbral de decisión aprendido para no invocar herramientas en conversación ordinaria.
-- Comprensión y generación limitada a los dos idiomas del ajuste; no hay soporte multilingüe declarado.
-- Capacidades auxiliares empaquetadas en el mismo repo: texto a voz (Supertonic 3 int8 con voces F1-F5 y M1-M5), voz a texto (SenseVoiceSmall int8 más silero_vad), detección de objetos COCO-80 (easydetect ed-s), detección y reconocimiento de caras (OpenVINO: detección, edad/género, emociones, reidentificación), reconocimiento de gestos y piedra-papel-tijera (MediaPipe) y detección de mascarillas (mask.onnx).
-- No se declara soporte de visión dentro del LLM, ni modo de razonamiento extendido, ni capacidades matemáticas o de código destacadas.
+- Generacion de texto conversacional breve en coreano e ingles, optimizada para turnos cortos (media de 36 y 70 caracteres respectivamente en v3.1).
+- Llamada a herramientas (tool calling) para acciones fisicas del robot: luces y movimientos, con una tasa declarada del 85% de acierto en coreano y 80% en ingles sobre 40 casos positivos.
+- Absteccion de herramienta: 100% en v3.1 sobre 20 casos en los que no debe invocar ninguna accion, en ambos idiomas.
+- Memoria conversacional multi-turno: retencion de informacion de turnos previos (87% de exito en coreano, 75% en ingles en la prueba de continuidad).
+- Clasificacion de emociones en JSON: 9 categorias (incluida "necesita ayuda") mas palabra objetivo, a partir de una sola frase infantil; el modelo solo emite el JSON y la aplicacion decide mensaje, color de luz y movimiento.
+- Vision por computador embebida: deteccion de objetos COCO, estimacion de edad/genero, reconocimiento de emociones faciales, reidentificacion facial, landmarks faciales, reconocimiento de gestos y de piedra-papel-tijera, y deteccion de mascarilla.
+- Voz: sintesis (TTS con 10 voces) y reconocimiento (STT con VAD) integrados.
+- Capacidades de razonamiento, matematicas, codigo o agentes multi-paso: no documentadas; el ajuste esta orientado a dominio educativo acotado.
 
 ## Casos de uso
 
-- Robot educativo de sobremesa offline: el paquete se copia en `/home/pi/.model` y el robot conversa y ejecuta acciones físicas sin conexión a internet, usando `themaker-ko` o `themaker-en` según el idioma del usuario.
-- Tutor de conversación para niños: las respuestas cortas (36 caracteres de media en coreano) y el control de invocación de herramientas encajan en interacciones breves de aula o hogar.
-- Control por voz de un dispositivo físico: la cadena STT (SenseVoiceSmall + VAD) transcribe la orden, el LLM decide si invoca una herramienta y el TTS responde, todo en local.
-- Demostración de despliegue en hardware de bajo consumo: sirve como referencia de pipeline completo (LLM + STT + TTS + visión) con cuantización Q4_K_M y verificación sha256 de artefactos.
-- Prototipado de asistentes con tool calling restringido: el ajuste v3.1 está entrenado para no invocar herramientas en conversación ordinaria (100% de acierto en la prueba de "no invocar"), lo que reduce falsos positivos en automatizaciones simples.
-- Reconocimiento visual en el borde: los modelos de cara, gesto y objeto del repo permiten construir interacciones reactivas (saludar al detectar una cara, jugar a piedra-papel-tijera) sin GPU dedicada.
-- Evaluación de memoria conversacional en modelos pequeños: los conjuntos de prueba internos (60 diálogos de continuidad, 60 preguntas de herramientas) pueden reutilizarse como banco de pruebas para ajustes de modelos de menos de 1B.
+- Robot educativo conversacional offline: el paquete se copia en `/home/pi/.model` y se sirve con `llama-server` a 2048 tokens de contexto, sin conexion a internet, lo que encaja en aulas o hogares con red restringida.
+- Asistente infantil con respuestas cortas: la reduccion a 36-70 caracteres por turno facilita la sintesis de voz posterior y mantiene la atencion del nino; el TTS Supertonic 3 incluido cierra el ciclo.
+- Control de actuadores por voz: el tool calling permite mapear frases como encender una luz o mover un brazo a funciones del robot, con una tasa de falsos positivos declarada del 0% en v3.1 sobre los casos de prueba.
+- Deteccion emocional para adaptar la interaccion: `themaker-emotion` clasifica la frase del nino en 9 estados y devuelve JSON; la aplicacion elige el tono de respuesta y el color del LED, util en acompanamiento socioemocional infantil.
+- Reconocimiento visual de personas y objetos en el aula: los modelos OpenVINO y MediaPipe permiten identificar caras, edades aproximadas, gestos y objetos, habilitando juegos interactivos o registro de asistencia.
+- Juegos de gestos: `rps_recognizer.task` y `gesture_recognizer.task` de MediaPipe habilitan dinamicas de piedra-papel-tijera o imitacion de gestos sin GPU dedicada.
+- Prototipado de producto embebido: sirve como referencia de empaquetado completo (LLM + TTS + STT + vision) con verificacion sha256 para pipelines de despliegue en flotas de robots.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son pruebas internas del autor, con preguntas propias y corrección por reglas; el propio autor advierte que no miden rendimiento absoluto y que la prueba de continuidad puede favorecer a v3.1 por compartir formato con sus datos de entrenamiento.
+Los unicos datos publicados son pruebas internas del autor, generadas con reglas sobre items propios; el propio autor advierte que no miden rendimiento absoluto y que la prueba de continuidad favorece a v3.1 por compartir esquema con sus datos de entrenamiento.
 
-| Modelo | General (global) | Continuidad (prueba general) | Continuidad (prueba específica) | Herramientas correctas | No invocar cuando no toca | Longitud media (caracteres) |
+| Modelo | General (global) | Continuidad en prueba general | Continuidad en prueba especifica | Acierto herramienta | Absteccion herramienta | Caracteres medios |
 |---|---|---|---|---|---|---|
 | gemma-3-1b-it (coreano) | 46 | 54% | - | 0% | 100% | 99 |
 | themaker-ko v2 | 88 | 75% | 42% | 80% | 90% | 42 |
 | themaker-ko v3.1 | 91 | 71% | 87% | 85% | 100% | 36 |
-| gemma-3-1b-it (inglés) | 59 | 54% | - | 0% | 100% | 182 |
+| gemma-3-1b-it (ingles) | 59 | 54% | - | 0% | 100% | 182 |
 | themaker-en v2 | 90 | 71% | 60% | 80% | 95% | 88 |
 | themaker-en v3.1 | 90 | 64% | 75% | 80% | 100% | 70 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El 0% de acierto de herramienta en Gemma 3 1B IT se atribuye a que ese modelo no fue entrenado con el formato de llamada a herramientas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: un modelo de aproximadamente 1.000 millones de parámetros en Q4_K_M ocupa del orden de 0,6-0,8 GB de pesos; con contexto de 2.048 tokens y overhead de llama.cpp, la inferencia cabe holgadamente en 2 GB de memoria.
-- El destino declarado es un Raspberry Pi (ruta `/home/pi/.model`), es decir, CPU ARM sin GPU dedicada; el rendimiento en ese hardware no está cuantificado en la información disponible.
-- GPU recomendadas: no disponibles. Cualquier GPU consumer con 4 GB o más (por ejemplo, RTX 3050 en adelante) puede alojar el modelo, pero el autor no publica cifras.
-- Cabe en GPU consumer: sí, por tamaño; no hay lista de modelos probados.
-- Opciones de despliegue: llama.cpp (`llama-server`, build b11889) es el método documentado; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo API. Los modelos auxiliares usan ONNX Runtime, sherpa-onnx y MediaPipe Tasks.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: los GGUF Q4_K_M de un backbone de 0,8B ocupan del orden de 0,5-0,7 GB en memoria; el conjunto completo del repositorio son 6,3 GB en disco, pero la inferencia solo carga el LLM activo.
+- GPU recomendadas: no se declara ninguna; el diseno apunta a CPU ARM (Raspberry Pi) con `llama-server` de llama.cpp (build b11889) y `--ctx-size 2048`.
+- Cabe en GPU de consumo: si, cualquier GPU con 2 GB o mas de VRAM puede ejecutar el LLM cuantizado; tambien en CPU modesta.
+- Opciones de despliegue: llama.cpp / `llama-server` (documentado), y por formato GGUF es compatible con Ollama y otros runners de llama.cpp; los modulos ONNX requieren sherpa-onnx (STT) u ONNX Runtime; los modelos OpenVINO requieren ese runtime; MediaPipe para las tareas `.task`.
+- Latencia y throughput: no disponibles; el autor no publica mediciones de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| themaker v3.1 (ko/en) | ~0,8B (base Qwen3.5-0.8B) | 2.048 | Apache-2.0 (base) / other (paquete) | Hugging Face, GGUF | Ajuste para robot educativo con tool calling físico |
-| Qwen3.5-0.8B | ~0,8B | no disponible | Apache-2.0 | Hugging Face | Modelo base; sin ajuste específico de herramientas ni diálogo breve |
-| Gemma 3 1B IT | ~1B | no disponible | Gemma Terms of Use | Hugging Face, incluido en el repo como general.gguf | Conversación general; 0% en la prueba de herramientas del autor |
-| themaker v2 | ~0,8B | 2.048 | Apache-2.0 (base) / other | Hugging Face (commit a67c83b1) | Versión anterior; peor continuidad y más invocaciones espurias |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| themaker (themaker-ko/en v3.1) | ~0,8B | 2048 | other (base Apache-2.0) | Robotica educativa offline, coreano/ingles, tool calling acotado |
+| Qwen3.5-0.8B (base) | ~0,8B | no disponible | Apache-2.0 | LLM generalista multilingue |
+| Gemma 3 1B IT | ~1B | no disponible | Gemma Terms of Use | LLM generalista, incluido en el repo como respaldo |
+| Qwen2.5-0.5B / 1.5B Instruct | 0,5B / 1,5B | 32k (familia Qwen2.5) | Apache-2.0 | Alternativas generalistas para despliegue embebido |
 
-La comparación se limita a los modelos que aparecen en la model card; no hay datos de benchmarks estándar que permitan contrastar con otras familias de tamaño similar.
+La comparacion con la familia Qwen2.5 se ofrece como referencia de categoria (LLM pequenos para inferencia local); no hay datos de benchmarks comunes que permitan comparar rendimiento directamente.
 
 ## Limitaciones y advertencias
 
-- Las métricas publicadas son pruebas internas del autor, con corrección por reglas y posible sesgo hacia v3.1; no son comparables con benchmarks estándar.
-- El autor reconoce que el modelo se muestra excesivamente precavido (aconseja descansar ante heridas leves), mezcla información de turnos anteriores produciendo frases torpes y comete errores factuales.
-- Los nombres de colores expresados con objetos ("color mandarina", "color césped") se fallan con frecuencia.
-- Contexto muy corto (2.048 tokens), insuficiente para documentos largos o conversaciones extensas.
-- Solo coreano e inglés; no hay soporte declarado de castellano.
-- Licencia compuesta y restrictiva en parte: el ajuste sobre Qwen3.5-0.8B es Apache-2.0, pero `general.gguf` queda bajo Gemma Terms of Use, el TTS bajo OpenRAIL-M y el STT bajo la licencia FunASR; el uso comercial exige revisar cada componente por separado.
-- El paquete está diseñado para un robot concreto y una ruta fija (`/home/pi/.model`); reutilizarlo fuera de ese contexto requiere adaptar la integración.
-- Riesgo de alucinación relevante en un modelo de menos de 1B orientado a conversación infantil; no se recomienda su uso en dominios donde la exactitud factual sea crítica.
-- No hay información sobre sesgos demográficos ni sobre evaluación de seguridad.
+- Sesgos: no documentados; al ser un ajuste sobre Qwen3.5-0.8B hereda los sesgos del modelo base, no evaluados por el autor.
+- Alucinacion: el autor reconoce errores factuales al mezclar contexto previo y fallos frecuentes en nombres de colores derivados de objetos ("color mandarina", "color cesped").
+- Exceso de cautela: el modelo tiende a recomendar descanso ante heridas leves, comportamiento no deseado en algunos contextos.
+- Contexto limitado a 2048 tokens: insuficiente para documentos largos o conversaciones extensas; el diseno asume turnos breves.
+- Cobertura idiomatica restringida a coreano e ingles; no hay soporte declarado de castellano.
+- Licencia `other` a nivel de repo con componentes de licencias heterogeneas (Gemma Terms of Use, OpenRAIL-M, FunASR): es obligatorio revisar cada subcarpeta antes de uso comercial y cumplir las condiciones de cada una.
+- Los benchmarks son internos, generados por el autor con reglas y con posible sesgo hacia la version evaluada; no deben tomarse como rendimiento absoluto.
+- El modelo esta disenado para un producto concreto (robot Circulus); su integracion fuera de ese entorno requiere adaptar el formato de tool calling y el esquema JSON de emociones.
+- No se documentan datos de entrenamiento, por lo que no es posible auditar la procedencia del corpus.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/leeyunjai/themaker
-- Términos de uso de Gemma 3: https://ai.google.dev/gemma/terms
-- Repositorio de llama.cpp (runtime documentado, build b11889): https://github.com/ggml-org/llama.cpp
-- Qwen3.5-0.8B (modelo base del ajuste): no disponible en la información proporcionada
-- Paper, blog o demo del modelo: no disponibles
+- Hugging Face: https://huggingface.co/leeyunjai/themaker
+- Terminos de uso de Gemma 3: https://ai.google.dev/gemma/terms
+- Repositorio llama.cpp (runner documentado, build b11889): https://github.com/ggml-org/llama.cpp
+- sherpa-onnx (conversion STT SenseVoiceSmall): https://github.com/k2-fsa/sherpa-onnx
+- OpenVINO Open Model Zoo: https://github.com/openvinotoolkit/open_model_zoo
+- MediaPipe (face_landmarker, gesture_recognizer, rps_recognizer): https://github.com/google-ai-edge/mediapipe
+- Qwen3.5-0.8B (modelo base, Apache-2.0): no disponible en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

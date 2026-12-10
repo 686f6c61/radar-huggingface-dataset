@@ -2,89 +2,108 @@
 
 ## Resumen
 
-El modelo `cyttic/trocr-webfonts2-BY` es un ajuste fino (fine-tune) del modelo base `cyttic/exp2-frozen-benyehuda-cont`, orientado al reconocimiento óptico de caracteres (OCR) sobre imágenes de texto, con especial atención a fuentes tipográficas web. Desarrollado por el usuario `cyttic`, se presenta como un modelo de tipo *vision-encoder-decoder* que procesa imágenes y genera texto, siguiendo la arquitectura TrOCR (Transformer-based Optical Character Recognition) popularizada por Microsoft. Con aproximadamente 299,5 millones de parámetros, es un modelo de tamaño moderado que puede ejecutarse en hardware de consumo.
+trocr-webfonts2-BY es un modelo de reconocimiento óptico de caracteres (OCR) basado en la arquitectura TrOCR, un esquema vision-encoder-decoder de tipo transformer. Lo desarrolla el usuario cyttic y se distribuye en Hugging Face con licencia MIT. El modelo parte de un checkpoint previo del mismo autor (cyttic/exp2-frozen-benyehuda-cont) y se ha afinado para transcribir texto renderizado con fuentes web, presumiblemente en hebreo (el sufijo "BY" y la referencia a "benyehuda" apuntan a un corpus en esa lengua).
 
-La relevancia de este modelo radica en su especialización: el nombre "webfonts2-BY" sugiere que ha sido entrenado para reconocer texto renderizado con fuentes web, un caso de uso habitual en la extracción de información de capturas de pantalla, documentos digitales o interfaces de usuario. Aunque la información pública es escasa (la model card está generada automáticamente y carece de descripción detallada), los resultados de evaluación reportados (WER 0.0836, CER 0.0294) indican un rendimiento razonable en la tarea de OCR. El modelo se distribuye bajo una licencia no especificada, lo que obliga a verificar su uso comercial antes de integrarlo en producción.
+El problema que resuelve es la transcripción automática de imágenes de texto a secuencia de caracteres, con un rendimiento declarado de CER 0.0294 y WER 0.0836 sobre el conjunto de evaluación. Es relevante para proyectos de digitalización documental, extracción de texto en capturas y pipelines de OCR especializados donde los motores genéricos fallan por tipografías poco comunes.
 
-## Especificaciones tecnicas
+Con 299.495.168 parámetros (aproximadamente 300 millones) y un repositorio de 3,6 GB, es un modelo de tamaño medio que puede ejecutarse en hardware modesto. La model card es escasa: el autor no documenta el dataset de entrenamiento ni los idiomas soportados, y no publica resultados de benchmarks en el model-index.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-encoder-decoder (tipo TrOCR, no confirmado explícitamente) |
-| Parametros totales | 299.495.168 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Vision-encoder-decoder (TrOCR, transformer) |
+| Parámetros totales | 299.495.168 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo safetensors) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors |
+| Tipos de cuantización | No disponible (pesos en safetensors, compatible con cuantización estándar de transformers) |
+| Idiomas soportados | No disponible (indicios de hebreo por el nombre del checkpoint base) |
+| Licencia | MIT |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de *encoder-decoder* visual, donde un encoder de visión procesa la imagen de entrada y un decoder autoregresivo genera la secuencia de texto correspondiente. Esta estructura es característica de la familia TrOCR, que combina un transformer de visión (ViT) para la extracción de características visuales con un transformer de texto para la generación de caracteres. El modelo base `cyttic/exp2-frozen-benyehuda-cont` ya incorpora esta arquitectura, y el ajuste fino se realizó sobre un dataset no especificado.
+El modelo sigue el diseño TrOCR: un encoder de visión transformer que procesa la imagen de entrada y un decoder autorregresivo de tipo transformer que genera la secuencia de texto. El checkpoint base es cyttic/exp2-frozen-benyehuda-cont, lo que sugiere que el encoder o parte de la red se mantuvo congelada ("frozen") durante una fase previa y que el corpus de referencia está vinculado al Proyecto Ben-Yehuda, un repositorio de textos en hebreo.
 
-El entrenamiento se llevó a cabo con los siguientes hiperparámetros: tasa de aprendizaje de 2e-05, tamaño de lote de 8 (con acumulación de gradientes de 2, resultando en un lote efectivo de 16), optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-08, scheduler lineal con 4650 pasos de calentamiento y 3 épocas. El proceso utilizó el framework Transformers 5.15.0, PyTorch 2.11.0+cu128 y Datasets 5.0.1. No se menciona el uso de técnicas como RLHF o DPO; el entrenamiento parece ser supervisado estándar con pérdida de entropía cruzada.
+El ajuste fino se realizó con los siguientes hiperparámetros: learning rate 2e-05, batch size de entrenamiento 8 con acumulación de gradientes de 2 (batch efectivo 16), optimizador AdamW fused con betas (0.9, 0.999) y epsilon 1e-08, scheduler lineal con 4.650 pasos de warmup y 3 épocas completas (46.500 pasos). La semilla fue 42. El entrenamiento se ejecutó con Transformers 5.15.0, PyTorch 2.11.0+cu128, Datasets 5.0.1 y Tokenizers 0.22.2. No se documenta el volumen de tokens, la composición del dataset ni si hubo RLHF o DPO; en un modelo OCR estos mecanismos no son habituales.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de texto, tanto impreso como posiblemente manuscrito, dado el origen TrOCR.
-- Generación de texto a partir de imágenes, con soporte para el pipeline `image-text-to-text` de Hugging Face.
-- Especialización en fuentes web (según el nombre del modelo), lo que sugiere buen rendimiento en capturas de pantalla, interfaces de usuario y documentos digitales con tipografías modernas.
-- No se han documentado capacidades adicionales como tool calling, agentes o razonamiento multi-paso; el modelo está enfocado exclusivamente en OCR.
-- El soporte multilingüe no está especificado; se desconoce si el modelo maneja más de un idioma.
+- Reconocimiento óptico de caracteres: convierte imágenes de texto en secuencias de caracteres.
+- Transcripción de texto renderizado con fuentes web, según indica el nombre del modelo.
+- Manejo de tipografías variadas dentro del dominio de entrenamiento.
+- Generación de texto condicionada a imagen (pipeline image-text-to-text).
+- Compatible con la librería transformers y con endpoints de inferencia estándar.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se documentan capacidades multimodales más allá de imagen a texto (sin audio ni vídeo).
+- Capacidades multilingües: no disponibles; el nombre del checkpoint base apunta a hebreo.
 
 ## Casos de uso
 
-- Digitalización de documentos: el modelo puede convertir imágenes de páginas escaneadas o fotografías de documentos en texto editable, útil para archivado y búsqueda de contenido.
-- Extracción de texto de capturas de pantalla: al estar orientado a fuentes web, es adecuado para extraer texto de capturas de páginas web, paneles de administración o aplicaciones de escritorio.
-- Automatización de procesos de negocio: integración en flujos de trabajo que requieren leer datos de formularios, facturas o etiquetas, reduciendo la intervención manual.
-- Accesibilidad: conversión de imágenes con texto a formato legible por lectores de pantalla, mejorando la accesibilidad para personas con discapacidad visual.
-- Indexación de archivos visuales: generación de metadatos textuales a partir de imágenes en bibliotecas digitales o repositorios de imágenes.
-- Verificación de contenido visual: comparación del texto extraído de una imagen con una referencia esperada, útil en control de calidad de interfaces o material impreso.
+- Digitalización de documentos con tipografías web: el modelo transcribe capturas o renderizados de páginas con fuentes no estándar, un escenario donde los OCR genéricos pierden precisión.
+- Extracción de texto en aplicaciones de accesibilidad: convertir imágenes de interfaces o artículos en texto legible para lectores de pantalla, aprovechando su bajo coste computacional.
+- Procesamiento por lotes de archivos de imagen en pipelines de datos: al ser un modelo de 300 M de parámetros, puede ejecutarse en GPU de consumo y procesar grandes volúmenes sin infraestructura dedicada.
+- Verificación de calidad de renderizado de fuentes: comparar el texto generado por el modelo con el texto esperado para detectar fallos de tipografía o codificación en entornos de diseño.
+- Indexación de capturas y archivos escaneados: alimentar motores de búsqueda internos con el texto extraído de imágenes almacenadas.
+- Investigación en OCR sobre hebreo: servir como punto de partida o línea base para experimentos de reconocimiento de escritura en ese idioma, dado su origen en el corpus Ben-Yehuda.
+- Preprocesado en sistemas de gestión documental: extraer texto de facturas, formularios o capturas antes de pasarlos a un modelo de lenguaje de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
-La model card reporta los siguientes resultados en el conjunto de evaluación (no se especifica el dataset):
+El model-index oficial no contiene resultados. Los únicos datos disponibles son las métricas de evaluación declaradas por el autor en la model card:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Loss | 0.5723 |
-| CER (Character Error Rate) | 0.0294 |
-| WER (Word Error Rate) | 0.0836 |
+| Loss (evaluación) | 0.5723 |
+| CER | 0.0294 |
+| WER | 0.0836 |
 
-La tabla de entrenamiento muestra una mejora progresiva desde un WER inicial de 0.3080 (paso 2000) hasta 0.0836 al final. No se han publicado comparaciones con otros modelos de OCR en la información disponible.
+Evolución durante el entrenamiento (selección de hitos):
+
+| Época | Paso | Validation loss | CER | WER |
+|---|---|---|---|---|
+| 0.129 | 2.000 | 1.4127 | 0.1299 | 0.3080 |
+| 0.774 | 12.000 | 0.9154 | 0.0588 | 0.1587 |
+| 1.548 | 24.000 | 0.7044 | 0.0372 | 0.1076 |
+| 2.323 | 36.000 | 0.6047 | 0.0317 | 0.0905 |
+| 3.000 | 46.500 | 0.5723 | 0.0294 | 0.0836 |
+
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- Con 299,5 millones de parámetros, el modelo en precisión FP32 ocupa aproximadamente 1,2 GB en memoria. El repositorio pesa 3,6 GB, lo que sugiere que puede incluir pesos en FP32 o múltiples archivos.
-- Para inferencia, una GPU con al menos 4 GB de VRAM sería suficiente (por ejemplo, NVIDIA GTX 1650, RTX 3050 o superior). En CPU, la inferencia es posible pero más lenta.
-- Se recomienda usar cuantización (por ejemplo, FP16 o INT8) para reducir el uso de memoria y acelerar la inferencia, aunque no se proporcionan archivos cuantizados en el repositorio.
-- Opciones de despliegue: al ser un modelo de Transformers, puede ejecutarse con bibliotecas como `transformers` (pipeline `image-to-text`), `vLLM` (si se adapta), `llama.cpp` (si se convierte a GGUF) u Ollama (con conversión previa). No se han publicado guías específicas de despliegue.
-- La latencia estimada para una imagen de tamaño típico (224x224 píxeles) en una GPU moderna sería del orden de decenas de milisegundos, aunque no hay datos oficiales.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB solo para pesos, más memoria para activaciones y el encoder de visión; en la práctica, entre 2 y 4 GB.
+- En fp16 o bf16: alrededor de 0,6 GB para pesos, con un total estimado de 1,5 a 2,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema.
+- Cabe holgadamente en GPU de consumo, incluidas GTX 1650 o RTX 3050 portátiles.
+- Opciones de despliegue: transformers con pipeline image-to-text, TGI, vLLM (soporte de encoder-decoder), ONNX Runtime y exportación a GGUF para llama.cpp si se convierte el modelo.
+- Latencia y throughput: no disponibles; por el tamaño, se espera inferencia de decenas de milisegundos por imagen en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa cuantitativa con otros modelos de OCR. Sin embargo, se puede contextualizar cualitativamente:
-
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| cyttic/trocr-webfonts2-BY | 299,5 M | No disponible | No disponible | Especializado en fuentes web |
-| TrOCR base (microsoft/trocr-base-printed) | 334 M | 512 tokens | MIT | OCR de texto impreso, ampliamente usado |
-| PaddleOCR (serie PP-OCRv4) | Variable | No aplica | Apache 2.0 | OCR multilingüe con detección y reconocimiento |
+| trocr-webfonts2-BY | 299 M | No disponible | MIT | Hugging Face |
+| TrOCR base (microsoft/trocr-base) | ~334 M | No disponible | MIT | Hugging Face |
+| TrOCR large (microsoft/trocr-large) | ~558 M | No disponible | MIT | Hugging Face |
+| Donut (naver-clova-ix/donut-base) | ~200 M | No disponible | MIT | Hugging Face |
 
-La comparación con TrOCR base es la más directa, dado que ambos comparten arquitectura. El modelo de `cyttic` tiene menos parámetros (299,5 M vs 334 M) y su especialización en fuentes web podría ofrecer ventajas en ese dominio, pero no hay datos que lo confirmen.
+La comparación de rendimiento con estas alternativas no está disponible, ya que el autor no publica evaluaciones cruzadas ni resultados en benchmarks estándar de OCR. La ventaja principal frente a TrOCR base es su especialización en fuentes web y su licencia MIT, idéntica a la de los modelos de Microsoft.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, por lo que el uso comercial puede estar restringido; se recomienda contactar al autor antes de integrarlo en productos.
-- No se han documentado sesgos conocidos, pero al ser un modelo de OCR, puede fallar en textos con estilos muy ornamentados, baja resolución o idiomas no contemplados en el entrenamiento.
-- El riesgo de alucinación es bajo en tareas de OCR, pero puede generar caracteres incorrectos en imágenes ambiguas o ruidosas.
-- La longitud de contexto no está especificada; se asume que sigue el estándar de TrOCR (512 tokens), pero no hay confirmación.
-- El dataset de entrenamiento es desconocido, lo que impide evaluar la cobertura de idiomas, estilos de fuente y dominios.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que sugiere que no ha sido validado por la comunidad; se recomienda probarlo exhaustivamente antes de usarlo en producción.
+- La model card está generada automáticamente y no documenta el dataset de entrenamiento, los idiomas ni los usos previstos; la evaluación es difícil de reproducir.
+- El dominio parece limitado a texto renderizado con fuentes web y, probablemente, a hebreo; el rendimiento en otros idiomas o en escritura manuscrita no está verificado.
+- Riesgo de alucinación en el decoder: puede generar caracteres plausibles que no aparecen en la imagen, especialmente en regiones borrosas o con poco contraste.
+- No hay información sobre sesgos; al ser un modelo OCR, los sesgos se manifestarían en el reconocimiento desigual de ciertas tipografías o alfabetos.
+- Aunque la licencia MIT permite uso comercial, la ausencia de documentación sobre el corpus de entrenamiento impide descartar problemas de derechos sobre los datos originales.
+- El modelo tiene solo 14 descargas y ningún "like", por lo que no cuenta con validación de la comunidad.
+- No se recomienda su uso en producción sin una evaluación propia sobre el dominio objetivo y sin un mecanismo de verificación posterior del texto extraído.
 
 ## Enlaces
 
-- [Hugging Face: cyttic/trocr-webfonts2-BY](https://huggingface.co/cyttic/trocr-webfonts2-BY)
-- [Modelo base: cyttic/exp2-frozen-benyehuda-cont](https://huggingface.co/cyttic/exp2-frozen-benyehuda-cont)
-- [Repositorio de TrOCR de Qualcomm AI Hub (referencia de arquitectura)](https://github.com/qualcomm/ai-hub-models/tree/main/src/qai_hub_models/models/trocr)
+- Modelo en Hugging Face: https://huggingface.co/cyttic/trocr-webfonts2-BY
+- Checkpoint base: https://huggingface.co/cyttic/exp2-frozen-benyehuda-cont
+- Repositorio TrOCR (Microsoft): https://github.com/microsoft/unilm/tree/master/trocr
+- Paper TrOCR: https://arxiv.org/abs/2109.10282
+- Proyecto Ben-Yehuda (corpus de hebreo): https://benyehuda.org/

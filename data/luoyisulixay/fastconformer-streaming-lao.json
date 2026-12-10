@@ -55,25 +55,20 @@
       "task": "Automatic Speech Recognition",
       "dataset": "Lao ASR v1 (meeting2",
       "metric": "CER (no spaces)",
-      "value": 10.62
+      "value": 10.06
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "Lao ASR v1 (test_blind",
       "metric": "CER (no spaces)",
-      "value": 3.3
-    }
-  ],
-  "sources": [
-    {
-      "title": "LuoYiSULIXAY (SULIXAY VILAIPHONE) - Hugging Face",
-      "url": "https://huggingface.co/LuoYiSULIXAY",
-      "snippet": "AI&ML updated a Space about 5 hours ago published a Space about 5 hours ago"
+      "value": 2.76
     },
     {
-      "title": "LuoYiSULIXAY (SULIXAY VILAIPHONE) - Hugging Face",
-      "url": "https://huggingface.co/LuoYiSULIXAY/models",
-      "snippet": "LuoYiSULIXAY/whisper-lao-finetuned_laonlp Automatic Speech Recognition • 0.8B • Updated about 8 hours ago"
+      "task": "Automatic Speech Recognition",
+      "dataset": "IARPA Babel Lao dev (conversational telephone",
+      "metric": "CER (no spaces)",
+      "value": 29.87
     }
-  ]
+  ],
+  "sources": []
 }

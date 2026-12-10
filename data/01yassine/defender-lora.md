@@ -2,74 +2,77 @@
 
 ## Resumen
 
-`01Yassine/defender-lora` es un detector de deepfakes en imágenes basado en un backbone DINOv3 ViT-H+ de Meta, al que se le ha aplicado una adaptación con LoRA sobre las proyecciones de atención. El modelo ha sido desarrollado por Yassine El Kheir, en el marco de un proyecto conjunto DFKI / GAI, y se distribuye bajo licencia MIT. Su propósito es clasificar imágenes reales frente a imágenes manipuladas o generadas, devolviendo una probabilidad de que la imagen sea falsa.
+Defender-LoRA es un adaptador LoRA publicado por el usuario 01Yassine sobre el repositorio de Hugging Face `01Yassine/defender-lora`. Se distribuye como un artefacto de clasificación de imágenes orientado a la detección de deepfakes, construido sobre DINOv3 (según la etiqueta `dinov3` del repositorio) y empaquetado en formato PyTorch. El modelo resuelve la tarea de distinguir imágenes reales de imágenes manipuladas o generadas sintéticamente, un problema de creciente relevancia tanto en verificación de contenido como en moderación de plataformas.
 
-El modelo se presenta como un paquete de inferencia autocontenido que incluye dos checkpoints (75k y 115k pasos), un script CLI y una clase Python para integración directa. La entrada se preprocesa con un letterbox que preserva la relación de aspecto hasta 512×512 píxeles, y la salida es un valor `prob_fake` en [0, 1], con umbral de decisión en 0,5. Es relevante ahora porque la detección de deepfakes es un problema creciente en moderación de contenido, verificación de identidad y análisis forense digital.
+El artefacto tiene un tamaño de repositorio de 13,6 GB, lo que sugiere que incluye los pesos completos del modelo base junto con el adaptador, y no únicamente la matriz de bajo rango. La licencia declarada es MIT, aunque el acceso está restringido y requiere aceptar condiciones en la plataforma. No se han publicado descargas ni interacciones, y la información disponible sobre el proceso de entrenamiento, los datos utilizados y el rendimiento es muy limitada.
 
-El repositorio pesa 6.8 GB e incluye los pesos de LoRA en formato PyTorch (`.pth`), junto con el código de inferencia. No se especifica el número total de parámetros del modelo completo, aunque el backbone DINOv3 ViT-H+ es de gran tamaño (aproximadamente 1.2 mil millones de parámetros para la variante H+).
+Se trata, por tanto, de un modelo de nicho con documentación escasa: no hay model card pública con detalles de arquitectura, dataset o métricas. Esta ficha recoge lo que puede inferirse de los metadatos y marca explícitamente como no disponible todo aquello que no se ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv3 ViT-H+ con LoRA en q/k/v/o_proj (r=16, alpha=32) + MMFuser + head lineal |
-| Parametros totales | no disponible (backbone ViT-H+ estimado en ~1.2B, sin verificar) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, entrada 512×512) |
+| Arquitectura | no disponible (se infiere un backbone DINOv3 con adaptador LoRA, según las etiquetas del repositorio) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (clasificación de imágenes) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision) |
-| Licencia | MIT (requiere aceptar licencia de DINOv3 para el backbone) |
-| Formato de pesos | PyTorch state dict (`.pth`) |
+| Idiomas soportados | no disponible (tarea no lingüística) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch (`.bin`/`.pt` o safetensors, no especificado); repositorio de 13,6 GB |
+| Tarea | clasificación de imágenes (detección de deepfakes) |
+| Acceso | restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un backbone DINOv3 ViT-H+ preentrenado en LVD-1689M (un dataset de imágenes masivo) con una adaptación LoRA en las proyecciones de atención (`q`, `k`, `v`, `o_proj`). La LoRA tiene rango `r=16` y escala `alpha=32`, lo que permite ajustar el modelo sin modificar los pesos originales. Sobre las características del backbone se aplica un módulo `MMFuser` que fusiona representaciones de varias capas del transformer, y finalmente una cabeza de clasificación que combina el token CLS normalizado con L2 y la media de los tokens de parche, seguida de una capa lineal y softmax binario.
+No se ha publicado información detallada sobre la arquitectura interna. Las etiquetas del repositorio (`dinov3`, `lora`, `deepfake-detection`, `image-classification`) apuntan a un esquema de ajuste eficiente: un backbone de visión DINOv3 congelado al que se le añade un adaptador LoRA de bajo rango y una cabeza de clasificación binaria o multiclase para la tarea de detección. DINOv3 es una familia de modelos de visión auto-supervisados de Meta, y su uso como extractor de características es coherente con la detección de artefactos de manipulación.
 
-El entrenamiento se realizó con augmentación de datos (configuración `HUGE_LORA_aug`) a resolución 512×512 píxeles, con dos checkpoints guardados a los 75.000 y 115.000 pasos. No se han publicado detalles sobre el dataset de entrenamiento, el número de imágenes ni si se usaron técnicas de hard negative mining o datos sintéticos. El proyecto es un trabajo conjunto entre DFKI y GAI, pero no se ha publicado un paper técnico asociado.
+No hay datos sobre el número de tokens, la composición del dataset de entrenamiento, si se aplicó RLHF/DPO (no aplica en clasificación de imágenes), ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. El tamaño del repositorio (13,6 GB) sugiere que se han subido los pesos del backbone completo junto con el adaptador, pero no puede confirmarse sin inspeccionar los ficheros, que están sujetos a acceso restringido.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes como reales o falsas, con salida probabilística en el rango [0, 1].
-- Preprocesamiento robusto mediante letterbox que preserva la relación de aspecto de la imagen de entrada.
-- Detección de manipulaciones faciales y generación de imágenes sintéticas (deepfakes) gracias al entrenamiento específico sobre este tipo de datos.
-- Integración sencilla en pipelines existentes mediante CLI (`infer.py`) o API Python (`Model.predict`).
-- Soporte de inferencia en CPU y GPU (CUDA), con selección de dispositivo explícita.
+- Clasificación de imágenes para detección de deepfakes: distingue entre imágenes reales y manipuladas o generadas sintéticamente.
+- Ajuste LoRA: el adaptador modifica un backbone preentrenado, lo que permite un ajuste ligero y un despliegue con menor coste de almacenamiento del adaptador (aunque el repo incluya el backbone).
+- Inferencia sobre imágenes individuales o lotes, según el pipeline `image-classification` de Hugging Face.
+- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a esta tarea).
+- No se ha documentado capacidad multilingüe (no aplica).
+- No se ha documentado visión más allá de la clasificación (no hay detección de objetos, segmentación ni OCR confirmados).
 
 ## Casos de uso
 
-- **Moderación de contenido en plataformas sociales**: el modelo puede integrarse en un pipeline de moderación para detectar imágenes manipuladas antes de su publicación. Su salida binaria y el umbral ajustable permiten configurar la sensibilidad según las políticas de la plataforma.
-- **Verificación de identidad en onboarding digital**: en procesos de alta de usuarios, puede usarse para comprobar que las imágenes de documentos o selfies no han sido alteradas o generadas sintéticamente. La baja latencia de inferencia permite su uso en tiempo real.
-- **Análisis forense de imágenes**: los investigadores pueden emplearlo como herramienta de primera línea para detectar indicios de manipulación en casos legales o periodísticos, combinándolo con otras técnicas de análisis de exif y consistencia de luz.
-- **Auditoría de contenido publicitario**: las marcas pueden verificar que las imágenes de campañas no contienen elementos generados por IA no declarados, cumpliendo normativas de transparencia publicitaria.
-- **Investigación académica en detección de deepfakes**: como modelo de referencia de código abierto con licencia MIT, puede servir como baseline en papers académicos para comparar métodos de detección más avanzados.
-- **Protección de identidad en servicios financieros**: en onboarding remoto (conocimiento del cliente, KYC), el modelo puede alertar sobre documentos de identidad falsificados o selfies manipulados en el proceso de verificación.
+- Moderación de contenido en plataformas: integrado como clasificador previo a la publicación, el modelo puede marcar imágenes sospechosas de manipulación facial o generación sintética para revisión humana, reduciendo el volumen de contenido falso que llega a los usuarios.
+- Verificación periodística: un redactor o fact-checker puede pasar una imagen sospechosa por el clasificador para obtener una señal adicional antes de publicar una verificación; el modelo actúa como apoyo, no como prueba definitiva.
+- Detección de identidades sintéticas en procesos KYC: en un pipeline de verificación de identidad, el modelo puede añadirse como capa de detección de imágenes de documento o selfies manipuladas, complementando la prueba de vida.
+- Filtrado en datasets de entrenamiento: antes de entrenar modelos generativos o de visión, el clasificador puede usarse para detectar y eliminar imágenes sintéticas de un corpus, evitando contaminación y sesgos.
+- Investigación en forense digital: como punto de partida para reproducir o comparar métodos de detección de deepfakes, dado que el adaptador LoRA permite ajustes rápidos sobre el backbone DINOv3.
+- Automatización de auditorías de contenido en redes sociales: procesamiento por lotes de imágenes subidas para generar alertas y priorizar la revisión manual según la puntuación del clasificador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de precisión, recall, AUC o comparaciones con otros detectores de deepfake. No es posible verificar el rendimiento real del modelo sin ejecutarlo sobre un dataset de evaluación estándar como FaceForensics++, DFDC o Celeb-DF.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible oficialmente. Dado que el backbone DINOv3 ViT-H+ tiene alrededor de 1.2 mil millones de parámetros (estimación no confirmada), se recomienda al menos 16 GB de VRAM para inferencia en FP16 y 24 GB para FP32.
-- **GPUs compatibles**: cualquier GPU NVIDIA con soporte CUDA, desde RTX 3080/3090/4090 hasta A100/H100 en entornos de servidor. En CPU es posible, pero la latencia será muy elevada para imágenes de 512×512.
-- **Despliegue**: el modelo se distribuye como paquete Python con `torch`; no se proporcionan integraciones nativas con vLLM, llama.cpp u Ollama, por lo que el despliegue se limita a scripts propios. La inferencia por lotes no está implementada en el código proporcionado.
-- **Latencia**: no disponible. Se espera una latencia de decenas de milisegundos en GPU de gama alta, pero no hay mediciones publicadas.
+- VRAM estimada: no disponible con precisión. El tamaño del repositorio (13,6 GB) sugiere que el backbone DINOv3 completo puede requerir entre 8 y 16 GB en FP16 para inferencia, pero no se ha confirmado.
+- GPU recomendadas: no disponible. Por el tamaño del artefacto, es probable que quepa en GPUs de consumo con 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080), aunque no está verificado.
+- Despliegue: al ser un modelo PyTorch con pipeline `image-classification`, puede servirse con `transformers`/`timm` o con un servidor de inferencia propio; no se ha documentado compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables con especificaciones públicas suficientes para una tabla comparativa rigurosa. Los modelos de detección de deepfakes más conocidos (como los basados en EfficientNet o Xception en FaceForensics++) no tienen una implementación estandarizada con LoRA y DINOv3, y no existen benchmarks públicos que permitan comparar este modelo con ellos. Se recomienda evaluar el modelo con un dataset de validación propio antes de su uso en producción.
+No se dispone de información suficiente para establecer una comparativa fiable con alternativas concretas. Existen clasificadores públicos de detección de deepfakes (por ejemplo, variantes basadas en EfficientNet o ViT entrenadas sobre FaceForensics++), pero no se han publicado métricas de este modelo que permitan una comparación rigurosa. Se indica, por tanto: no disponible.
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: no se ha publicado ningún estudio de sesgo del modelo. Los modelos de detección de deepfakes suelen tener tasas de error más altas en ciertos grupos étnicos o condiciones de iluminación, y no hay información que indique que este modelo haya mitigado ese problema.
-- **Riesgo de falsos positivos/negativos**: el umbral de 0.5 es fijo y no se ha documentado la curva ROC ni los errores por categoría. En entornos de alta seguridad, un falso negativo (no detectar un deepfake) puede ser crítico.
-- **Dependencia del backbone**: el modelo requiere aceptar la licencia de DINOv3 y estar autenticado con un token de Hugging Face para descargar el backbone. Esto añade una dependencia externa que debe gestionarse en producción.
-- **Formato de pesos**: los pesos se guardan como state dict de PyTorch, lo que requiere que la arquitectura del modelo se inicialice exactamente con el código proporcionado. No se incluyen pesos en formato ONNX o TensorFlow, lo que limita el despliegue en entornos que no usan PyTorch.
-- **Licencia**: aunque el modelo es MIT, el backbone DINOv3 tiene su propia licencia que puede imponer restricciones adicionales (por ejemplo, uso no comercial en ciertos casos). Hay que revisar la licencia de DINOv3 antes de un despliegue comercial.
-- **Sin datos de entrenamiento**: no se publica el dataset de entrenamiento ni su composición, lo que impide evaluar la generalización a dominios distintos de los vistos en el entrenamiento.
+- Documentación inexistente: no hay model card con detalles de entrenamiento, datos, métricas ni limitaciones conocidas, lo que impide evaluar su fiabilidad.
+- Riesgo de sesgo: al no conocerse el dataset de entrenamiento, no puede descartarse un sesgo hacia determinados generadores, demografías o tipos de manipulación.
+- Riesgo de falsos positivos y negativos: sin benchmarks publicados, no hay evidencia de su precisión en condiciones reales; no debe usarse como única fuente de decisión.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones, lo que puede limitar su uso en producción o en entornos automatizados.
+- Licencia MIT: permite uso comercial, pero al incluir posiblemente pesos de DINOv3, deben revisarse las condiciones del modelo base subyacente, que pueden ser distintas.
+- Tamaño del repositorio: 13,6 GB dificulta su despliegue en entornos con almacenamiento limitado; conviene verificar si el adaptador puede extraerse y usarse por separado.
+- Sin soporte lingüístico ni de texto: no es un modelo de lenguaje y no debe emplearse para tareas de generación o razonamiento textual.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/01Yassine/defender-lora)
-- [Perfil del autor 01Yassine en Hugging Face](https://huggingface.co/01Yassine/models)
-- [Backbone DINOv3 ViT-H+ en Hugging Face](https://huggingface.co/facebook/dinov3-vith16plus-pretrain-lvd1689m)
+- Repositorio en Hugging Face: https://huggingface.co/01Yassine/defender-lora
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

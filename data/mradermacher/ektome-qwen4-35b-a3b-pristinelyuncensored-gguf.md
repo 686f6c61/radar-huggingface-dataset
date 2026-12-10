@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Ektome-Qwen4-35B-A3B-PristinelyUncensored-GGUF es la distribucion en formato GGUF del modelo Zynerji/Ektome-Qwen4-35B-A3B-PristinelyUncensored, un derivado del modelo Qwen4 con 35B de parametros (segun la nomenclatura del autor) presentado como "abliterated" y "uncensored" con preservacion de capacidades. El trabajo de cuantizacion lo realiza mradermacher, un perfil conocido en Hugging Face por publicar versiones GGUF de modelos populares para su uso con llama.cpp y herramientas compatibles.
+Ektome-Qwen4-35B-A3B-PristinelyUncensored-GGUF es la version cuantizada en formato GGUF del modelo Zynerji/Ektome-Qwen4-35B-A3B-PristinelyUncensored, un modelo derivado de la familia Qwen4 con tecnicas de "abliteration" (eliminacion de mecanismos de rechazo) y preservacion de capacidades. Lo publica mradermacher, un conocido generador de cuantizaciones GGUF para llama.cpp, e incluye una amplia gama de niveles de cuantizacion (desde Q2_K hasta Q8_0) mas un modulo multimodal mmproj.
 
-La nomenclatura "35B-A3B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 35 mil millones de parametros totales y 3 mil millones activos por token, aunque los datos reales de safetensors del repositorio indican 56.376.690.560 parametros totales, una discrepancia que conviene tener en cuenta. El modelo base se presenta como una variante "desbloqueada" (abliterated) de Qwen4, es decir, con las capas de rechazo atenuadas mediante tecnicas de edicion de pesos, manteniendo supuestamente las capacidades originales del modelo.
+El modelo base presenta 56.376.690.560 parametros totales segun los safetensors, aunque su denominacion comercial indica 35B-A3B, lo que sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 3 mil millones de parametros activos por token. Esta orientado a generacion conversacional en ingles y se distribuye bajo licencia Apache 2.0.
 
-Este repositorio concreto solo contiene los ficheros multimodales auxiliares (mmproj) en formato GGUF, no los pesos completos del modelo en las cuantizaciones habituales (Q4_K_M, Q8_0, etc.), lo que limita su utilidad directa para inferencia. La licencia declarada es Apache 2.0 y el idioma soportado segun la model card es unicamente ingles.
+La relevancia actual de esta ficha radica en que ofrece una via practica para ejecutar un modelo de gran tamano en hardware de consumo mediante cuantizacion GGUF, con la particularidad de haber sido "abliterado" para eliminar rechazos de contenido, lo que lo hace adecuado para entornos de investigacion sin restricciones de moderacion, aunque con los riesgos asociados que se detallan mas abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MoE (inferida de la nomenclatura A3B); detalles no disponibles |
-| Parametros totales | 56.376.690.560 (dato real de safetensors); la nomenclatura indica 35B |
-| Parametros activos | Aproximadamente 3B segun la nomenclatura "A3B"; no confirmado |
+| Arquitectura | Transformer tipo MoE (inferido por la nomenclatura A3B; no confirmado en la informacion disponible) |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | ~3B (inferido del sufijo A3B; no confirmado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | mmproj-Q8_0 y mmproj-f16 (solo proyector multimodal); el autor lista x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS como planificados, pero no estan presentes en este repo |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (solo ficheros mmproj en este repositorio) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de la nomenclatura del nombre del modelo, que sugiere una arquitectura de mezcla de expertos con 35B parametros totales y 3B activos. Los datos de safetensors del repositorio apuntan a 56,37 mil millones de parametros, lo que contradice la cifra del nombre y podria deberse a que el conteo incluye el proyector multimodal o a un error de etiquetado del autor original.
+La informacion disponible no detalla la arquitectura interna mas alla de lo que se deduce del nombre: un modelo de la familia Qwen4 con aproximadamente 35B de parametros y 3B activos (MoE). El modelo base fue sometido a un proceso de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) descrito como "capability-preserving", es decir, que busca mantener las capacidades originales del modelo mientras se eliminan los comportamientos de rechazo.
 
-El modelo base se describe como "abliterated" y "capability-preserving", lo que indica que se ha aplicado una tecnica de edicion de pesos (abliteration) para eliminar o atenuar las direcciones de activacion asociadas al rechazo de peticiones, intentando preservar el rendimiento en tareas generales. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO en el modelo original Qwen4. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La model card del repositorio GGUF es una plantilla estandar de mradermacher centrada en las cuantizaciones y no aporta detalles sobre el entrenamiento del modelo base. El repositorio incluye un modulo mmproj, lo que indica soporte multimodal (vision) en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del repositorio.
-- Razonamiento y respuesta a instrucciones heredadas del modelo Qwen4 base (no verificable con la informacion disponible).
-- Capacidades multimodales: la presencia de ficheros mmproj (proyector multimodal) indica soporte de entrada de imagenes, aunque no se detalla que tipos de vision (imagen, video, documento) estan soportados.
-- Modo "uncensored"/"abliterated": el modelo esta disenado para reducir rechazos ante peticiones que el modelo base rechazaria, lo que puede afectar a la seguridad y al cumplimiento de politicas.
+- Generacion de texto conversacional en ingles.
+- Capacidades multimodales (vision) segun la presencia de ficheros mmproj en el repositorio.
+- Comportamiento "uncensored": ausencia de rechazos ante peticiones que otros modelos declinarian, gracias al proceso de abliteration.
+- Preservacion de capacidades ("capability-preserving") segun la etiqueta del autor, aunque no se aportan metricas que lo verifiquen.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades especiales (thinking mode, audio): no disponibles.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un modelo abliterated frente a uno alineado, comparando tasas de rechazo y calidad de respuesta en dominios sensibles, siempre en entornos controlados y con supervision.
-- Generacion creativa sin filtros editoriales: escritura de ficcion, guiones o narrativa que requiera tematicas adultas o controvertidas, donde los rechazos del modelo base resultarian un obstaculo, con la advertencia de que el contenido generado debe revisarse.
-- Analisis de textos sensibles: clasificacion, resumen o extraccion de informacion de documentos que contengan lenguaje explicito o temas delicados (informes medicos, expedientes legales) sin que el modelo se niegue a procesarlos.
-- Pruebas de robustez y red teaming: uso como modelo "sujeto de prueba" para evaluar filtros de seguridad, clasificadores de contenido o sistemas de moderacion en pipelines de produccion.
-- Experimentacion multimodal en local: gracias a los ficheros mmproj incluidos, se puede combinar con pesos GGUF del modelo base para probar tareas de vision-lenguaje en entornos con llama.cpp, aunque este repositorio por si solo no basta.
-- Desarrollo de asistentes conversacionales especializados en ingles: integracion en prototipos de chatbot donde se requiera baja latencia por token (si se confirma la arquitectura MoE con 3B activos) y no se necesite cumplimiento estricto de politicas de contenido.
-- Evaluacion comparativa de cuantizaciones: los ficheros mmproj permiten probar el impacto de la cuantizacion del proyector multimodal (Q8_0 frente a f16) en la calidad de las respuestas visuales.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, util para analizar sesgos, robustez y eficacia de tecnicas de abliteration en entornos controlados.
+- Generacion creativa sin restricciones de moderacion: escritura de ficcion, guiones o narrativa que aborde temas sensibles sin que el modelo decline la peticion, aprovechando la ausencia de rechazos.
+- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_S (35,3 GB) y Q4_K_M (36,7 GB) permiten ejecutar el modelo en estaciones de trabajo con 48 GB de VRAM o en configuraciones con offloading a RAM, usando llama.cpp u Ollama.
+- Analisis de documentos e imagenes: el modulo mmproj habilita el procesamiento de entradas visuales junto con texto, adecuado para tareas de descripcion de imagenes o extraccion de informacion en pipelines de investigacion.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece desde Q2_K hasta Q8_0, lo que permite medir el impacto de la cuantizacion en la calidad de salida para un modelo MoE de este tamano.
+- Prototipado de asistentes conversacionales en ingles: gracias a su naturaleza conversacional y a la licencia Apache 2.0, se puede integrar en demos internas sin restricciones de uso comercial.
+- Fine-tuning posterior sobre la version safetensors: el modelo base en formato Hugging Face permite ajuste fino con transformers para dominios especificos, aunque el repositorio GGUF solo contiene pesos cuantizados.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para los pesos completos, ya que este repositorio solo contiene los proyectores multimodales (0,7 GB para Q8_0 y 1,0 GB para f16). Para el modelo completo en cuantizaciones Q4_K_M o Q8_0 habria que consultar el repositorio del modelo base o los quants planificados por mradermacher.
-- GPU recomendadas: no disponible. Si se confirma la arquitectura MoE con 3B activos, la inferencia podria ser viable en GPUs de consumo como RTX 4090 o RTX 3090 con cuantizaciones bajas, pero no hay datos que lo confirmen.
-- Cabe en GPU de consumo: no confirmado.
-- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, LM Studio, koboldcpp) para los ficheros mmproj; para el modelo completo seria necesario descargar los pesos desde el repositorio base o esperar a que mradermacher publique los quants estaticos listados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada segun cuantizacion: Q2_K ~25,7 GB; Q3_K_M ~29,6 GB; IQ4_XS ~31,8 GB; Q4_K_M ~36,7 GB; Q5_K_M ~41,6 GB; Q6_K ~51,8 GB; Q8_0 ~60,4 GB. Anadir ~0,7-1,0 GB si se usa el modulo mmproj.
+- GPU recomendadas: para Q4_K_M en su totalidad, una A100 40GB o 80GB, H100 o una RTX 6000 Ada (48 GB). Para cuantizaciones Q2_K/Q3_K, una RTX 4090 (24 GB) no basta sin offloading parcial; se requeriria una GPU de 32 GB o superior (p. ej., V100 32GB) o bien offloading a RAM del sistema.
+- Cabe en consumer GPU: parcialmente. En una RTX 4090 de 24 GB solo caben las cuantizaciones mas agresivas con offloading de capas a RAM, lo que reduce el throughput. En una RTX 3090/4090 con 24 GB no es posible cargar el modelo completo en VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. El modelo base en safetensors puede servirse con vLLM o TGI si se dispone de hardware suficiente.
+- Latencia y throughput estimados: no disponible. Al ser un MoE con ~3B activos, el throughput deberia ser superior al de un denso de 56B, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ektome-Qwen4-35B-A3B-PristinelyUncensored (este) | 56,4B totales (nominal 35B-A3B) | no disponible | Apache 2.0 | GGUF (solo mmproj) | Derivado abliterated de Qwen4; solo ingles; repo incompleto |
-| Qwen4 base (referencia) | no disponible | no disponible | no disponible | no disponible | Modelo original del que deriva; no se dispone de ficha tecnica en la informacion |
-| Otras variantes abliterated de Qwen | no disponible | no disponible | variable | GGUF, safetensors | Existen multiples derivados abliterated de la familia Qwen en Hugging Face, pero no se dispone de datos concretos para comparar |
+| Ektome-Qwen4-35B-A3B-PristinelyUncensored (este) | 56,4B totales / ~3B activos (inferido) | no disponible | Apache 2.0 | GGUF, safetensors | Abliterado, multimodal, solo ingles |
+| Qwen4-35B-A3B (base original) | ~35B / ~3B activos | no disponible | no disponible | safetensors | Modelo original con alineacion estandar |
+| Otros GGUF abliterados de la familia Qwen | variable | variable | variable | GGUF | Depende del autor; sin datos verificables en esta busqueda |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa rigurosa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas. La comparativa se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo contiene los ficheros mmproj (proyector multimodal); no incluye los pesos del modelo en las cuantizaciones listadas, por lo que no es utilizable por si solo para inferencia de texto.
-- La etiqueta "uncensored"/"abliterated" implica que el modelo puede generar contenido nocivo, ofensivo o ilegal sin rechazo; no es apto para aplicaciones de cara al publico sin filtros adicionales.
-- La abliteration puede degradar capacidades generales (razonamiento, codigo, matematicas) respecto al modelo base, aunque el autor afirme "capability-preserving"; no hay benchmarks que lo verifiquen.
-- Idioma limitado al ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Discrepancia entre el nombre (35B-A3B) y el conteo real de parametros (56,4B); conviene verificar la arquitectura antes de planificar el despliegue.
-- Riesgo elevado de alucinacion, comun en modelos abliterated y en derivados no oficiales.
-- Licencia Apache 2.0 declarada, pero el modelo base Qwen4 puede tener terminos adicionales; conviene revisar la licencia del modelo original antes de uso comercial.
-- El modelo fue creado en diciembre de 2026 y no tiene descargas ni likes, lo que sugiere ausencia de validacion por parte de la comunidad.
-- No hay informacion sobre sesgos especificos, pero al ser un derivado de Qwen4 y entrenado principalmente en ingles, es probable que herede sesgos culturales y linguisticos del modelo original.
+- El modelo ha sido "abliterado": carece de mecanismos de rechazo, por lo que puede generar contenido ofensivo, ilegal o peligroso. No es apto para aplicaciones orientadas al publico sin capas de moderacion externas.
+- Riesgo elevado de alucinacion, especialmente en cuantizaciones bajas (Q2_K, Q3_K_S) donde la perdida de calidad es significativa.
+- Soporte unicamente en ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales; la responsabilidad recae en el desplegador.
+- No se documentan sesgos especificos, pero al derivar de un modelo entrenado principalmente con datos en ingles, es probable que presente sesgos culturales y linguisticos de ese corpus.
+- La cuantizacion introduce degradacion de calidad; para produccion se recomienda Q5_K_M o superior, con el consiguiente aumento de requisitos de VRAM.
+- No hay informacion sobre la longitud de contexto soportada, lo que impide planificar casos de uso con ventanas largas.
+- El repositorio tiene 0 likes y fue creado y actualizado el mismo dia (2026-12-07), lo que sugiere poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Ektome-Qwen4-35B-A3B-PristinelyUncensored-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Ektome-Qwen4-35B-A3B-PristinelyUncensored-GGUF
 - Modelo base: https://huggingface.co/Zynerji/Ektome-Qwen4-35B-A3B-PristinelyUncensored
-- Pagina de conveniencia del autor para este modelo: https://hf.tst.eu/model#Ektome-Qwen4-35B-A3B-PristinelyUncensored-GGUF
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Pagina de solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Web de nethype GmbH: https://www.nethype.de/
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Ektome-Qwen4-35B-A3B-PristinelyUncensored-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Ektome-Qwen4-35B-A3B-PristinelyUncensored-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

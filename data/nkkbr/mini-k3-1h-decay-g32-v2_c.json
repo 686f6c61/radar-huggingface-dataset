@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "PGA Tour - Tournament Schedule",
-      "url": "https://www.pgatour.com/schedule",
-      "snippet": "Oct 1, 2004 · Cognizant Classic in The Palm Beaches PGA National - Champion Course Palm Beach Gardens, FL • USA Past …"
-    },
-    {
-      "title": "PGA Tour - Tournament Schedule",
-      "url": "https://www.pgatour.com/player/schedule",
-      "snippet": "PGA Tour Overview Career Results News & Video Stats Bio Career"
-    },
-    {
-      "title": "Golf Scores and Leaderboards – ESPN",
-      "url": "https://www.espn.com/golf/leaderboard",
-      "snippet": "Find the latest live coverage, scores and leaderboards for all major golf tours, including the PGA, LPGA, LIV and TGL tours."
-    },
-    {
-      "title": "PGA Tour Schedule - 2026 - Golf Events, Cancellations, and ...",
-      "url": "https://www.cbssports.com/golf/schedules/",
-      "snippet": "Check out the full PGA Tour schedule, tournament locations, prize purses, and TV channel for the 2026 season"
-    },
-    {
-      "title": "PGA TOUR Schedule - 2026 Season - ESPN",
-      "url": "https://www.espn.com/golf/schedule",
-      "snippet": "The complete 2026 PGA TOUR season schedule on ESPN. Includes all golf tournaments with dates and previous winners."
-    }
-  ]
+  "sources": []
 }

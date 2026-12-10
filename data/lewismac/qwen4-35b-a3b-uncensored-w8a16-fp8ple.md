@@ -2,88 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-W8A16-FP8PLE es una cuantizacion INT8 de un modelo MoE derivado de Qwen/Qwen4-35B-A3B, publicado por el usuario lewismac. El modelo parte de los pesos base de Qwen, aplica una ablacion direccional (denominada "abliterated" o "uncensored") procedente de OpenUncensored/Qwen4-35B-A3B-Uncensored y reutiliza la tabla n-gram (PLE, probablemente "probabilistic lookup embedding" o modulo equivalente) del checkpoint oficial FP8 de Qwen, copiada byte a byte.
+Qwen4-35B-A3B-Uncensored-W8A16-FP8PLE es una cuantizacion derivada del modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen. El autor de esta version, lewismac, aplica una ablacion direccional (abliteration) sobre los pesos originales para eliminar los mecanismos de rechazo y censura del modelo, y despues cuantiza los expertos enrutados a INT8 por canal con la libreria compressed-tensors, manteniendo el resto de componentes en BF16 y la tabla n-gram (PLE) en FP8 E4M3.
 
-La relevancia de esta ficha es doble: por un lado, documenta un formato de cuantizacion mixta (expertos enrutados en INT8 W8A16, tabla PLE en FP8 E4M3 y el resto en BF16) compatible con vLLM y compressed-tensors; por otro, ilustra el fenomeno de los derivados "abliterated" que eliminan direcciones de activacion asociadas al rechazo, con las implicaciones eticas y de licencia que ello conlleva.
+El resultado es un checkpoint de 56.823.261.843 parametros totales con un tamano de repositorio de 68,4 GB (60,2 GB de pesos en 34 shards y 95.849 tensores), pensado para despliegue en vLLM con una build especifica del proyecto Qwen4. La relevancia de esta ficha radica en que combina tres transformaciones delicadas —abliteration, cuantizacion W8A16 y conservacion de una tabla PLE en FP8— sobre una arquitectura que aun no esta soportada en ninguna release etiquetada de vLLM.
 
-El modelo es multimodal (pipeline image-text-to-text), esta etiquetado solo en ingles y se distribuye bajo licencia Apache-2.0 heredada del modelo base. El repo figura con 0 GB y 0 descargas en el momento de la consulta, por lo que se trata de una publicacion reciente y practicamente sin validacion externa.
+El modelo es multimodal (pipeline image-text-to-text), declara soporte unicamente para ingles y se distribuye bajo licencia Apache-2.0. Su publico objetivo son desarrolladores que necesitan un modelo MoE de gran contexto sin restricciones de contenido y con throughput medido en hardware de consumo profesional (RTX 3090).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag qwen4_moe), con atencion, expertos compartidos, enrutadores, hyper-connections, cabecera MTP y tabla n-gram (PLE) |
-| Parametros totales | 35B (segun denominacion del modelo base; no se detalla desglose en la model card) |
-| Parametros activos | 3B (segun denominacion A3B del modelo base) |
+| Arquitectura | Transformer MoE (qwen4_moe) con atencion hibrida lineal, cabeza MTP y tabla n-gram (PLE) |
+| Parametros totales | 56.823.261.843 |
+| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, sin confirmar en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 per-channel simetrico en expertos enrutados (compressed-tensors pack-quantized, W8A16); FP8 E4M3 en tabla n-gram (PLE); BF16 en el resto de componentes |
-| Idiomas soportados | Ingles (etiqueta language: en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (34 shards, 95.849 tensores, 60,2 GB / 56,1 GiB) |
+| Tipos de cuantizacion | Expertos enrutados INT8 per-channel simetrico (pack-quantized); tabla PLE FP8 E4M3; resto en BF16 |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors), 34 shards, 95.849 tensores |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token. La model card de esta cuantizacion menciona explicitamente componentes como la cabecera MTP (multi-token prediction), expertos compartidos, atencion, enrutadores, hyper-connections, embeddings, lm_head y una tabla n-gram (PLE). No se aportan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni las fases de RLHF o DPO del modelo original.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con atencion hibrida: combina capas de atencion lineal con capas de atencion completa, e incorpora una cabeza MTP (multi-token prediction) para decodificacion especulativa y una tabla n-gram PLE (probablemente "predictive lookup embedding" o similar) que actua como memoria de n-gramas. Esta version concreta no entrena desde cero: parte de los pesos del modelo base, aplica una ablacion direccional extraida de `edit.safetensors` del checkpoint OpenUncensored/Qwen4-35B-A3B-Uncensored, y reemplaza la cabeza MTP por la de la revision `e45bb9529f2e6c3f4c2c91984926a3e1619f296d` del modelo original (actualizacion de pesos MTP del 7 de diciembre de 2026).
 
-El proceso de esta publicacion es de post-procesado, no de entrenamiento: se aplica una ablacion direccional a partir del fichero `edit.safetensors` del checkpoint OpenUncensored, se cuantizan los expertos enrutados a INT8 con una escala por fila de salida (simetrica, formato pack-quantized de compressed-tensors) y se sustituye la tabla n-gram por la del checkpoint oficial FP8 de Qwen. El resto de tensores permanece en BF16 para preservar la calidad de atencion, enrutadores y embeddings. La conversion se realizo en 4x RTX 3090 con la imagen `vllm/vllm-openai:qwen4`.
+La cuantizacion es selectiva: solo los expertos enrutados se cuantizan a INT8 con una escala por fila de salida (per-channel), mientras que la cabeza MTP, los expertos compartidos, la atencion, los routers, las hyper-connections, los embeddings y el lm_head permanecen en BF16. La tabla n-gram PLE se copia byte a byte desde Qwen/Qwen4-35B-A3B-FP8 y se mantiene en FP8 E4M3. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles, heredados del modelo base Qwen4-35B-A3B.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), segun la etiqueta del repo.
-- Prediccion multi-token mediante la cabecera MTP incluida en BF16.
-- Comportamiento "uncensored": la ablacion direccional reduce la tasa de rechazos ante peticiones que el modelo base declinaria.
-- Compatibilidad declarada con vLLM y con el formato compressed-tensors.
-- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta del modelo.
+- Generacion de texto y razonamiento multietapa sobre una arquitectura MoE con expertos enrutados.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), lo que permite entrada multimodal.
+- Codigo y matematicas: capacidades heredadas del modelo base Qwen4, sin datos de benchmark especificos en esta ficha.
+- Decodificacion especulativa mediante cabeza MTP con 2 drafts, segun la configuracion de medida del autor.
+- Tabla n-gram PLE en FP8 para acelerar la prediccion de tokens frecuentes.
+- Modo sin censura: la ablacion direccional elimina los rechazos aprendidos, lo que permite generar contenido que el modelo base declinaria.
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente.
+- Multilingue: limitado a ingles segun la model card.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: comparar las respuestas del modelo abliterated frente al Qwen4-35B-A3B original permite medir el efecto de la ablacion direccional sobre la tasa de rechazos y la calidad general, usando la misma tabla PLE y cuantizacion para aislar la variable.
-- Despliegue en servidores con 4x RTX 3090: el formato W8A16 con expertos INT8 reduce el peso a 60,2 GB, lo que permite servirlo en cuatro GPU de 24 GB con vLLM, un escenario inasumible para el checkpoint BF16 completo.
-- Generacion de contenido creativo sin filtros: escritura de ficcion, guiones o narrativa que requiera tematicas sensibles, aprovechando la reduccion de rechazos, siempre con revision humana y cumplimiento legal.
-- Evaluacion de pipelines multimodales: al conservar la entrada image-text-to-text, sirve para probar flujos de descripcion de imagenes o extraccion de informacion visual en entornos de laboratorio.
-- Benchmarking de cuantizacion: comparar este W8A16 contra el W4A16 del mismo autor (lewismac/Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE) para cuantificar la perdida de calidad y el ahorro de VRAM entre INT8 e INT4.
-- Prototipado de asistentes con prediccion multi-token: la cabecera MTP en BF16 permite experimentar con decodificacion especulativa o generacion acelerada en vLLM sin reentrenar.
-- Analisis de robustez de formatos compressed-tensors: validar la interoperabilidad de pesos pack-quantized INT8 con vLLM en un modelo MoE de 35B.
+- Investigacion sobre alineacion y seguridad: el checkpoint permite estudiar el efecto de la ablacion direccional comparando respuestas con el modelo base y con la version sin cuantizar, gracias a que conserva la cabeza MTP y los componentes criticos en BF16.
+- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa que el modelo base rechazaria por politicas de contenido; la licencia Apache-2.0 permite uso comercial.
+- Despliegue en vLLM con TP4 sobre 4x RTX 3090: el autor documenta throughput de 320 tok/s en decode con concurrencia 1 y 11.627 tok/s en prefill a 10K tokens, lo que lo hace viable para servir en hardware de consumo profesional.
+- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, puede extraer y razonar sobre contenido visual combinado con instrucciones textuales.
+- Evaluacion de tecnicas de cuantizacion: sirve como referencia para comparar INT8 per-channel frente a INT8 group-32 y INT4 group-32 en la misma familia (KL de primer token de 2,00e-02 frente a 2,29e-02 y 7,16e-02 respectivamente).
+- Experimentacion con decodificacion especulativa: la cabeza MTP actualizada y la tabla PLE en FP8 permiten medir el impacto de estas tecnicas en latencia y calidad.
+- Fine-tuning posterior sobre dominio especializado: al estar en safetensors y transformers, se puede adaptar con LoRA o QLoRA, aunque la cuantizacion INT8 de los expertos complica el entrenamiento directo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos de rendimiento publicados por el autor (4x RTX 3090, vLLM, TP4, PCIe4 con peer-to-peer, tarjetas limitadas a 250 W, MTP con 2 drafts, prompts de prosa):
+
+| Modelo | Expertos enrutados | KL primer token vs BF16 | Top-1 vs BF16 | Decode C=1 | Decode C=4 | Decode C=8 | Decode C=16 | Prefill @10K |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| W8A16G32-FP8PLE | int8, group 32 | 2,29e-02 | 23/24 | 334 | 833 | 1.159 | 1.773 | 11.660 |
+| **W8A16-FP8PLE (este)** | int8, per-channel | 2,00e-02 | 24/24 | 320 | 738 | 1.183 | 1.789 | 11.627 |
+| W4A16-FP8PLE | int4, group 32 | 7,16e-02 | 19/24 | 317 | 892 | 1.318 | 2.134 | 12.227 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 60,2 GB de pesos en BF16/INT8/FP8 mas overhead de cache KV y activaciones; en la practica, entre 64 y 80 GB segun longitud de contexto.
-- GPU recomendadas: 4x RTX 3090 (configuracion usada por el autor), 2x A100 40 GB, 1x H100 80 GB o 2x L40S.
-- Cabe en GPU consumer: si, en configuracion multi-GPU de 4x RTX 3090/4090; no cabe en una sola GPU consumer de 24 GB.
-- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:qwen4`, soporte de compressed-tensors); llama.cpp, Ollama y TGI no estan confirmados para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 60,2 GB de pesos, mas overhead de activaciones y cache KV; se necesitan al menos 64-68 GB de VRAM agregada para inferencia.
+- GPU recomendadas: 4x RTX 3090 (24 GB cada una) con TP4, configuracion validada por el autor; tambien viable en 2x A100 80GB o 1x H100 80GB si la arquitectura lo permite en TP1/TP2.
+- Cabe en consumer GPU: si, en 4x RTX 3090 (o equivalentes como 4x RTX 4090) mediante tensor parallelism.
+- Opciones de despliegue: exclusivamente vLLM con la imagen `vllm/vllm-openai:qwen4` (PR #71659); no hay soporte en releases etiquetadas de vLLM, llama.cpp, Ollama ni TGI segun la informacion proporcionada.
+- Latencia y throughput: decode de 320 tok/s con concurrencia 1 y 1.789 tok/s con concurrencia 16; prefill de 11.627 tok/s a 10K tokens en la configuracion descrita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| lewismac/Qwen4-35B-A3B-Uncensored-W8A16-FP8PLE | 35B totales / 3B activos | no disponible | INT8 expertos + FP8 PLE + BF16 resto | Apache-2.0 | Objeto de esta ficha |
-| lewismac/Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE | 35B totales / 3B activos | no disponible | INT4 expertos + FP8 PLE | Apache-2.0 | Misma ablacion, menor VRAM, mayor perdida de precision |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 | Modelo base alineado, sin ablacion |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 (heredada) | Fuente de la ablacion direccional |
+| Modelo | Parametros | Contexto | Calidad vs BF16 (top-1) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| W8A16-FP8PLE (este) | 56,8B | no disponible | 24/24 | Apache-2.0 | HF, vLLM qwen4 |
+| W8A16G32-FP8PLE | 56,8B | no disponible | 23/24 | Apache-2.0 | HF, vLLM qwen4 |
+| W4A16-FP8PLE | 56,8B | no disponible | 19/24 | Apache-2.0 | HF, vLLM qwen4 |
+| Qwen/Qwen4-35B-A3B (base) | 56,8B | no disponible | referencia | Apache-2.0 | HF, vLLM qwen4 |
 
 ## Limitaciones y advertencias
 
-- La ablacion direccional reduce los rechazos pero no elimina sesgos del modelo base; puede aumentar la probabilidad de contenido ofensivo, ilegal o danino.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la cuantizacion INT8 puede agravarlo ligeramente en tareas de razonamiento fino.
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Longitud de contexto no documentada; no debe asumirse la del modelo base sin verificacion.
-- El repo figura con 0 GB y 0 descargas: no hay evidencia de validacion independiente de la calidad de la cuantizacion ni de la ablacion.
+- La ablacion direccional puede degradar capacidades generales del modelo base; no se han publicado evaluaciones de calidad tras la ablacion.
+- Riesgo elevado de alucinacion y de generar contenido danino o inexacto al haberse eliminado los rechazos aprendidos; requiere filtrado externo en produccion.
+- Soporte unicamente de ingles; el rendimiento en castellano no esta validado.
+- Dependencia de una build no etiquetada de vLLM (`vllm/vllm-openai:qwen4`, PR #71659); no funciona en releases estables, lo que complica el mantenimiento en produccion.
+- La cuantizacion INT8 de los expertos enrutados complica el fine-tuning directo; se recomienda LoRA sobre capas BF16 o partir del modelo base.
+- El checkpoint requiere TP4 en 4x RTX 3090 segun la configuracion validada; no hay garantia de funcionamiento en otras topologias.
 - La licencia Apache-2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales; la responsabilidad recae en el desplegador.
-- El soporte de vLLM depende de la imagen `vllm/vllm-openai:qwen4`; otras versiones pueden no cargar el formato compressed-tensors correctamente.
-- El uso de la tabla PLE copiada del checkpoint FP8 oficial implica dependencia de la version concreta de dicho checkpoint.
+- Solo 155 descargas y 1 like en el momento de la ficha: ecosistema de validacion muy limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lewismac/Qwen4-35B-A3B-Uncensored-W8A16-FP8PLE
-- Variante INT4 del mismo autor: https://huggingface.co/lewismac/Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
+- Hugging Face: https://huggingface.co/lewismac/Qwen4-35B-A3B-Uncensored-W8A16-FP8PLE
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint FP8 oficial de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Fuente de la ablacion: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Version sin cuantizar con ablacion: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Version FP8 del base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Variante W8A16G32: https://huggingface.co/lewismac/Qwen4-35B-A3B-Uncensored-W8A16G32-FP8PLE
+- Variante W4A16: https://huggingface.co/lewismac/Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
+- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- vLLM PR #71659 (referenciado en la model card, sin URL directa disponible)

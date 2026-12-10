@@ -2,86 +2,111 @@
 
 ## Resumen
 
-CuttyMOA-1.3 es un modelo de lenguaje denso de 27.000 millones de parámetros, desarrollado por MD ABU SAYEED bajo DOTPROGRAMMERS y CUTEADMOA LAB. Se basa en el modelo Qwen/Qwen3.8-27B y constituye la tercera generación de la familia CuttyMOA. Su característica más destacada es una ventana de contexto de 262.144 tokens, que permite procesar documentos muy extensos en una sola pasada. El modelo se ha ajustado mediante QLoRA (4-bit) con LoRA r=64/alpha=128, y el entrenamiento está en curso: el checkpoint actual corresponde al paso 505 de 4000, con una pérdida de entrenamiento de 0,80. Está pensado como asistente generalista, con soporte multilingüe (más de 25 idiomas, incluidos inglés y bengalí) y se sirve en CPU mediante llama.cpp con cuantización Q4_K_M.
+CuttyMOA-1.3 es un ajuste fino por LoRA del modelo Qwen3.8-27B, desarrollado por MD ABU SAYEED dentro del ecosistema CUTEADMOA y publicado bajo la marca DOTPROGRAMMERS. Se presenta como el núcleo de razonamiento de una plataforma que combina un enrutador multi-motor, un playground, una API compatible con OpenAI y herramientas de scraping con extracción mediante IA. El modelo hereda del base una arquitectura densa de 27.356 millones de parámetros con atención híbrida (lineal y completa) y una ventana de contexto nativa de 262.144 tokens.
+
+El ajuste se centra en tres frentes: conversación y razonamiento multi-paso, generación y revisión de código (incluido SQL) y datos de inteligencia de seguridad con clasificación de severidad. A ello se suma el entrenamiento en corpus de tool calling (BFCL, xLAM, Glaive, Hermes) y en pares extraídos de sesiones reales de agentes en producción. La torre de visión del modelo base se conserva, por lo que mantiene capacidad image-text-to-text, aunque el entrenamiento se orientó al texto.
+
+Es relevante ahora por dos motivos. Primero, porque ejemplifica una tendencia habitual en el ecosistema open source: adaptaciones LoRA de un modelo denso grande con contexto muy largo, publicadas junto a una plataforma de servicio propietaria. Segundo, porque su model card documenta de forma inusualmente detallada el procedimiento de entrenamiento (600 pasos, pérdida de 5,33 a 0,73, 2 h 18 m en una RTX PRO 6000 Blackwell), lo que permite evaluar su reproducibilidad con bastante precisión.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Dense decoder-only LLM (basado en Qwen/Qwen3.8-27B) |
-| Parámetros totales | 27.000 millones (27B) |
-| Parámetros activos | No aplicable (arquitectura densa, no MoE) |
-| Longitud de contexto | 262.144 tokens (salida máxima: 32.768 tokens) |
-| Tipos de cuantización | Q4_K_M (mencionado para inferencia CPU con llama.cpp); no se especifican otros |
-| Idiomas soportados | Inglés, bengalí y multilingüe (25+ idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (según tags de Hugging Face) |
+| Arquitectura | Transformer denso con atención híbrida lineal/completa (base Qwen3.8-27B) |
+| Parámetros totales | 27.356.728.560 (~27,36 B) |
+| Parámetros activos | No aplica (modelo denso, no MoE pese a la etiqueta de la model card) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Salida máxima | 8.192 tokens |
+| Tipos de cuantización | bf16 (pesos publicados); GGUF Q4_K_M usado en la demo pública; otras cuantizaciones no documentadas |
+| Idiomas soportados | Inglés y bengalí declarados; la model card menciona rutas multilingües EN/BN/HI/AR/ZH/JA/KO/FR/DE/ES |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers) |
+| Método de ajuste | LoRA r=64, α=128, dropout 0,05, fusionado en bf16 |
+| Módulos objetivo | Atención (q/k/v/o), DeltaNet de atención lineal (in_proj_qkv, in_proj_z, out_proj) y MLP (gate/up/down) |
+| Tamaño del repositorio | 56,0 GB |
+| Precisión de entrenamiento | bf16 con gradient checkpointing y kernels Triton flash-linear-attention |
+| Descargas / likes | 17 / 0 |
 
 ## Arquitectura y entrenamiento
 
-CuttyMOA-1.3 es un transformer denso decoder-only, construido sobre el modelo base Qwen/Qwen3.8-27B. A diferencia de la generación anterior (CuttyMOA-1.2), que empleaba una arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token, esta versión adopta un diseño denso de 27.000 millones de parámetros. El ajuste fino se realizó con QLoRA en 4 bits, utilizando LoRA con r=64 y alpha=128, una tasa de aprendizaje de 1,5e-4, tamaño de lote 2x8 y longitud de secuencia de 4096 tokens. El entrenamiento se encuentra en el paso 505 de un total de 4000, con una pérdida de 0,80; el proceso está pausado pero es reanudable. La model card no especifica la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO.
+El modelo base es un transformer denso de 27 B con un esquema de atención híbrido que combina capas de atención lineal basadas en DeltaNet con capas de atención completa. Esa combinación es la que permite sostener una ventana de 262.144 tokens sin el coste cuadrático de una atención completa en todas las capas. El ajuste se aplicó sobre atención, proyecciones DeltaNet y bloques MLP mediante LoRA de rango 64, con α=128 y dropout 0,05, y los adaptadores se fusionaron en pesos bf16 para la publicación.
+
+El entrenamiento consistió en una única época de SFT con 600 pasos de optimizador, tasa de aprendizaje 1,5e-4 con decaimiento coseno y 200 pasos de warmup, batch efectivo de 16 filas (batch 2 × acumulación 8), grad-norm 1,0 y empaquetado de secuencias a 1.024 tokens. Se ejecutó en una NVIDIA RTX PRO 6000 Blackwell de 96 GB en vast.ai durante 2 h 18 m (13,5 s por paso), con pérdida registrada de 5,33 a 0,73. El corpus combina 204 datasets verificados (4,49 M de pares en total, de los que se muestrearon 40.652 filas estratificadas) con 2.337 pares extraídos de sesiones reales de agentes, sobremuestreados ×4 hasta representar cerca del 19 % del corpus. Cada fila incluye una inyección de identidad del sistema para que el modelo se autodenomine correctamente. No se documenta fase de RLHF ni DPO.
 
 ## Capacidades
 
-- Chat multi-turno y seguimiento de instrucciones.
-- Escritura, reescritura y resumen de textos.
-- Generación y explicación de código.
-- Razonamiento paso a paso.
-- Soporte multilingüe de más de 25 idiomas, incluidos inglés y bengalí.
-- Comprensión de contextos largos de hasta 262.144 tokens.
-- Análisis de seguridad y revisión de código.
-- Streaming de tokens mediante SSE (Server-Sent Events).
-- Integración con ScrapePower para automatización web con Selenium Chrome, 8 extractores y extracción mediante IA.
-- Generación de imágenes mediante 3 modelos alojados en Hugging Face (a través de la plataforma CUTEADMOA).
-- Reconocimiento de voz (speech-to-text) y síntesis de voz (text-to-speech) con 3 modelos de distintos proveedores.
-- Extracción de metadatos de vídeo y diapositivas.
-- Enrutamiento inteligente y agregación multi-modelo.
-- 24 intenciones (7 generales y 17 de seguridad) con generación de informes en HTML y DOCX.
+- Generación de texto y razonamiento multi-paso de horizonte largo, con seguimiento de instrucciones y resumen.
+- Generación, revisión y depuración de código, incluida consulta SQL; el código es la mayor categoría del corpus.
+- Tool calling y function calling, entrenado sobre BFCL, xLAM, Glaive y Hermes.
+- Razonamiento agéntico con modos de operación diferenciados en el playground (fast, auto, medium, thinking).
+- Comprensión de imagen y vídeo heredada del base Qwen3.8, con torre de visión conservada aunque no sea el foco del ajuste.
+- Clasificación de 17 intenciones de ciberseguridad con asignación de severidad, orientada a generación de informes HTML/DOCX.
+- Cobertura multilingüe declarada para inglés, bengalí y otras rutas (hindi, árabe, chino, japonés, coreano, francés, alemán, español).
+- Extracción de datos y diseño de esquemas JSON/CSV para tareas de scraping.
+- Contexto largo para procesar bases de código, contratos o libros completos en un solo prompt.
 
 ## Casos de uso
 
-- Asistente de atención al cliente multilingüe: gracias a su contexto de 262.144 tokens y soporte para más de 25 idiomas, puede gestionar conversaciones largas y documentos extensos, lo que lo hace adecuado para centros de contacto que atienden a usuarios en inglés y bengalí.
-- Análisis de seguridad y revisión de código: el modelo puede revisar código fuente en busca de vulnerabilidades y generar informes de seguridad en HTML o DOCX, integrándose en pipelines de CI/CD para auditorías automatizadas.
-- Generación de código y documentación técnica: al ser capaz de generar y explicar código, puede asistir a desarrolladores en tareas de programación, redacción de documentación y revisión de cambios.
-- Web scraping empresarial con extracción por IA: la integración con ScrapePower permite automatizar la extracción de datos de sitios web mediante Selenium Chrome, con 8 extractores y extracción inteligente, útil para monitorización de precios, análisis de competencia o recopilación de datos de investigación.
-- Procesamiento de documentos largos: con una ventana de contexto de 262K tokens, puede resumir, analizar o responder preguntas sobre informes, contratos o expedientes extensos sin necesidad de dividirlos en fragmentos.
-- Asistente de escritura y redacción: el modelo puede redactar, reescribir y resumir textos, lo que resulta útil para generar contenido editorial, informes empresariales o material didáctico en varios idiomas.
-- Despliegue en entornos sin GPU: al poder ejecutarse en CPU con llama.cpp y cuantización Q4_K_M, es una opción viable para servidores o VPS sin aceleradores gráficos, aunque con un rendimiento de 2-4 tokens por segundo.
+- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para proponer parches y revisar diffs, apoyándose en el entrenamiento específico en código y SQL y en su capacidad de tool calling para consultar el estado del repositorio.
+- Asistente de atención al cliente multi-turno: con 262.144 tokens de contexto puede mantener el historial completo de una conversación larga y consultar documentación extensa sin truncar, algo útil en soporte técnico especializado.
+- Triaje de incidentes de seguridad: clasifica eventos en 17 intenciones con severidad y redacta informes estructurados, lo que encaja en un SOC que necesite primeras valoraciones automatizadas antes de la revisión humana.
+- Análisis de contratos y documentación legal: la ventana larga permite cargar un contrato completo o un conjunto de anexos y extraer cláusulas, obligaciones y riesgos en una sola pasada.
+- Agente de automatización con herramientas: al haber sido entrenado en corpus de function calling, puede orquestar llamadas a APIs y encadenar pasos en flujos de operaciones o back-office.
+- Extracción estructurada para scraping: dado un HTML o un texto extraído, el modelo puede diseñar el esquema JSON o CSV de salida y planificar la extracción, integrándose en motores tipo Selenium.
+- Asistencia multilingüe para mercados del sur de Asia: con soporte declarado de inglés y bengalí, resulta adecuado para productos dirigidos a Bangladés y regiones con esas lenguas.
+- Procesamiento de bases de código completas: la ventana de 262K permite cargar un repositorio de tamaño medio para responder preguntas de arquitectura o localizar la causa de un fallo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que el modelo se sirve en CPU con llama.cpp y cuantización Q4_K_M, con una velocidad estimada de 2-4 tokens por segundo. No se proporcionan puntuaciones de MMLU, HumanEval, GSM8K ni otros conjuntos de evaluación.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye mediciones de velocidad:
+
+| Despliegue | Tokens/s |
+|---|---|
+| Demo pública (CPU de laboratorio, llama.cpp Q4_K_M) | 1,8–2,0 |
+| Servidor en GPU (bf16, gama RTX) | 25–45 (medido bajo carga cercana al entrenamiento) |
+| Hermano pequeño de 4B (estimación local en M4) | 25–55 |
+
+No se aportan cifras de MMLU, HumanEval, GSM8K ni BFCL para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El modelo se sirve en CPU, por lo que no se especifica un requisito de VRAM.
-- GPU recomendadas: no disponible; la model card menciona inferencia en CPU mediante llama.cpp.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: llama.cpp (con Q4_K_M), transformers + peft, systemd y nginx (según guías de instalación). También se integra en la plataforma CUTEADMOA a través del MOA Server (puerto 5400), el auto-router OpenAI-compatible (puerto 7005) y el Proxy Fleet (puertos 9001-9010).
-- Latencia y throughput: aproximadamente 2-4 tokens por segundo en CPU (según la model card).
+- VRAM estimada para inferencia en bf16: en torno a 55 GB solo para pesos, más caché KV; se recomienda un acelerador de 80 GB o superior para contexto largo.
+- Cuantización Q4_K_M: los pesos bajan a aproximadamente 15–17 GB, lo que permite ejecución en GPU de consumo de 24 GB, aunque con contexto reducido.
+- GPU recomendadas: A100 80 GB, H100 80 GB o RTX PRO 6000 Blackwell 96 GB para bf16 con contexto amplio; RTX 4090 o 5090 (24–32 GB) solo con cuantización agresiva y ventanas moderadas.
+- Despliegue: transformers con kernels flash-linear-attention para el modo bf16; llama.cpp y Ollama para GGUF; vLLM y TGI no están confirmados para esta arquitectura híbrida en la información disponible.
+- Throughput medido: 25–45 tokens/s en GPU bf16 y 1,8–2,0 tokens/s en CPU con Q4_K_M. No se documenta latencia de primer token.
+- El contexto completo de 262K exige planificación de memoria: la caché KV crece de forma lineal con la longitud, y las capas de atención completa son las que más presión ejercen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| CuttyMOA-1.3 | Dense decoder-only | 27B | 262.144 tokens | Apache-2.0 | Hugging Face |
-| CuttyMOA-1.2 | MoE | 35B totales (3B activos) | No disponible | No disponible | No disponible |
-| Qwen/Qwen3.8-27B (base) | Dense decoder-only | 27B | No disponible | Apache-2.0 (según tags) | Hugging Face |
+| CuttyMOA-1.3 | 27,36 B denso | 262.144 | Apache 2.0 | Hugging Face + API propia | Ajuste LoRA de Qwen3.8-27B, sin benchmarks publicados |
+| Qwen3.8-27B (base) | 27 B denso | 262.144 | según el base (no disponible en la información) | Hugging Face | Modelo original; el ajuste hereda su arquitectura y visión |
+| CuttyMOA-1.3-Small | ~4 B | no disponible | Apache 2.0 | Hugging Face (incluye GGUF) | Hermano pequeño sobre Qwen3-4B, mismo corpus e identidad |
+| CuttyMOA-1.2 | 35 B totales (MoE, A3B) | no disponible | Apache 2.0 | Hugging Face | Versión anterior sobre Qwen3.6-35B-A3B |
 
-Los datos de rendimiento de estos modelos no están disponibles en la información proporcionada, por lo que no es posible realizar una comparación basada en benchmarks.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un checkpoint intermedio (paso 505 de 4000) con entrenamiento pausado, por lo que sus capacidades pueden no estar completamente desarrolladas y podrían cambiar en futuras iteraciones.
-- No se especifica la composición del dataset de entrenamiento, lo que dificulta identificar posibles sesgos o problemas de calidad de los datos.
-- No se han publicado benchmarks, por lo que no hay evidencia empírica del rendimiento en tareas estándar.
-- La velocidad de inferencia en CPU es de 2-4 tokens por segundo, lo que puede ser insuficiente para aplicaciones interactivas en tiempo real.
-- Las capacidades de generación de imágenes, audio y extracción web pertenecen a la plataforma CUTEADMOA, no necesariamente al modelo en sí, por lo que el despliegue aislado de CuttyMOA-1.3 puede no incluir dichas funciones.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen3.8-27B y de los adaptadores LoRA para asegurar el cumplimiento.
-- No se especifica soporte formal de tool calling o function calling; las integraciones con ScrapePower y el auto-router son externas al modelo.
+- No hay benchmarks publicados: no es posible verificar empíricamente la mejora frente al modelo base ni comparar con alternativas.
+- La etiqueta "mixture-of-experts" de la model card es incorrecta: el modelo es denso, y la versión MoE corresponde a CuttyMOA-1.2.
+- El ajuste LoRA se entrenó solo 600 pasos y una época sobre 40.652 filas; el riesgo de sobreajuste al corpus y a la identidad inyectada es real, y el modelo puede repetir la autopresentación de marca en contextos donde no procede.
+- La inyección de identidad en todas las filas de entrenamiento puede sesgar las respuestas hacia la promoción de la plataforma CUTEADMOA.
+- Riesgo de alucinación no cuantificado; en dominios regulados (legal, médico, financiero) el corpus incluye datos de esas áreas pero no se documenta su verificación.
+- Cobertura multilingüe declarada pero no evaluada: solo inglés y bengalí figuran como idiomas oficiales del modelo; el resto de rutas son menciones de la plataforma.
+- Aunque conserva la torre de visión, el entrenamiento se centró en texto, por lo que el rendimiento visual puede haberse degradado respecto al base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.8-27B, no indicada en la información disponible.
+- El ecosistema que lo rodea (enrutador, API, playground, aplicaciones) es propietario y externo al repositorio; la ficha solo cubre los pesos.
+- El repositorio tiene 17 descargas y 0 likes, sin validación independiente de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sayeed105236/CuttyMOA-1.3
-- Sitio web de CUTEADMOA: https://cuteadmoa.site
-- LinkedIn del autor: https://www.linkedin.com/in/abu-sayeed-6296a1b9
+- Modelo en Hugging Face: https://huggingface.co/sayeed105236/CuttyMOA-1.3
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Hermano pequeño: https://huggingface.co/sayeed105236/CuttyMOA-1.3-Small
+- Versión GGUF del hermano: https://huggingface.co/sayeed105236/CuttyMOA-1.3-Small-GGUF
+- Plataforma y playground: https://cuteadmoa.site
+- Playground directo: https://cuteadmoa.site/#playground
+- Perfil del autor: https://www.linkedin.com/in/abu-sayed-6296a1b9

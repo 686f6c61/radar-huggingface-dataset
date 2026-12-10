@@ -5,7 +5,7 @@
   "author": "ThakiCloud",
   "url": "https://huggingface.co/ThakiCloud/FleetWorker-E4B",
   "created_at": "2026-10-27T00:17:14.000Z",
-  "updated_at": "2026-10-27T02:53:42.000Z",
+  "updated_at": "2026-12-10T04:12:18.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,6 +34,7 @@
     "base_model:nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
     "base_model:finetune:nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
     "license:other",
+    "model-index",
     "endpoints_compatible",
     "region:us",
     "imatrix"
@@ -59,6 +60,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Task-board project labelling",
+      "dataset": "Independent held-out set (206 items, internal)",
+      "metric": "Project accuracy",
+      "value": 0.5291
+    },
+    {
+      "task": "Task-board project labelling",
+      "dataset": "Larger held-out test set (594 items, internal)",
+      "metric": "Project accuracy",
+      "value": 0.5892
+    }
+  ],
   "sources": []
 }

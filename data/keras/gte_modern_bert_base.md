@@ -2,91 +2,101 @@
 
 ## Resumen
 
-`keras/gte_modern_bert_base` es un modelo de embeddings de texto (tarea `TextEmbedder`) construido sobre la arquitectura ModernBERT y empaquetado con la librería KerasHub. Lo publica la organizacion Keras en Hugging Face y su proposito es generar representaciones vectoriales densas de texto, utiles para busqueda semantica, recuperacion de informacion, clustering y similitud entre frases. El modelo forma parte del ecosistema GTE (General Text Embeddings) trasladado al formato multi-backend de Keras.
+`gte_modern_bert_base` es un checkpoint de embeddings de frases publicado por el equipo de Keras dentro de KerasHub. No es un modelo entrenado desde cero por Keras, sino un port a Keras del modelo `Alibaba-NLP/gte-modernbert-base` de Alibaba-NLP, a su vez un fine-tune de embeddings sobre el backbone encoder-only ModernBERT Base de Answer.AI y LightOn. El modelo produce representaciones vectoriales densas de 768 dimensiones para textos de hasta 8.192 tokens, pensadas para busqueda semantica, recuperacion de informacion, clustering y similitud entre textos.
 
-Tecnicamente se trata de un transformer encoder de 22 capas con `hidden_dim` de 768, 12 cabezas de atencion, `intermediate_dim` de 1152 y un vocabulario de 50.368 tokens. Incorpora atencion local con ventana de 128 tokens combinada con capas de atencion global cada 3 capas, ademas de embeddings rotatorios (RoPE) con longitud de onda maxima de 160.000, lo que es caracteristico de la familia ModernBERT.
+La relevancia practica esta en el contexto: la mayoria de modelos de embeddings clasicos (BERT base, MiniLM, E5) se quedan en 512 tokens, mientras que este hereda la ventana de 8.192 tokens de ModernBERT, lo que permite indexar documentos completos, contratos, articulos o fragmentos de codigo sin trocear. Ademas, al estar empaquetado en KerasHub, se puede ejecutar con backend JAX, PyTorch o TensorFlow usando la misma API, lo que simplifica el despliegue en entornos que ya usan Keras.
 
-Su relevancia radica en que permite ejecutar el mismo codigo Keras sobre backends JAX, TensorFlow y PyTorch, lo que facilita el despliegue en infraestructuras heterogeneas. No obstante, la model card es automatica y no incluye informacion sobre licencia, idiomas, datos de entrenamiento ni resultados de benchmarks, por lo que la evaluacion en produccion requiere validacion propia.
+El checkpoint ocupa 0,6 GB, tiene 149,01 millones de parametros y se distribuye como preset de `keras_hub.models.ModernBertTextEmbedder`. Es un modelo de embeddings, no generativo: no produce texto, solo vectores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder con atencion local y global alternada) |
-| Parametros totales | no disponible (repo de 0,6 GB en float32; estimacion aproximada de 110-150 M segun configuracion) |
+| Arquitectura | ModernBERT (encoder-only transformer) con embeddings de frases |
+| Parametros totales | 149,01 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; ventana de atencion local de 128 tokens y atencion global cada 3 capas |
-| Tipos de cuantizacion | no disponible (pesos en float32; compatible con tecnicas estandar de Keras/JAX/PyTorch) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | pesos KerasHub (no se especifica safetensors ni GGUF) |
+| Licencia | Apache 2.0 (pesos); codigo Keras bajo Apache 2.0 |
+| Formato de pesos | no disponible (repo de 0,6 GB en KerasHub) |
+| Dimension del embedding | 768 |
+| Pooling | `[CLS]` |
+| Normalizacion | no (comparar con similitud coseno) |
+| Prefijos de tarea | ninguno |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ModernBERT: un encoder transformer de 22 capas con 12 cabezas de atencion, dimension oculta de 768 y dimension intermedia de 1152. La innovacion principal frente a BERT clasico es la combinacion de atencion local con ventana deslizante de 128 tokens y capas de atencion global intercaladas cada 3 capas, lo que reduce el coste computacional en secuencias largas manteniendo capacidad de modelar dependencias globales. Emplea embeddings rotatorios (RoPE) con `rotary_max_wavelength` de 160.000 para la atencion global y 10.000 para la local, y normalizacion con epsilon de 1e-5.
+El backbone es ModernBERT Base, un transformer encoder-only de 22 capas que moderniza la receta original de BERT con embeddings posicionales rotatorios (RoPE), atencion alterna entre local y global, capas feed-forward GeGLU y una ventana de contexto de 8.192 tokens. El backbone fue entrenado sobre 2 billones de tokens de texto y codigo. Sobre esa base, Alibaba-NLP aplico un fine-tune de embeddings que produce vectores de 768 dimensiones mediante pooling `[CLS]`, sin normalizacion L2 y sin prefijos de tarea, a diferencia de otros modelos de la familia GTE.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste contrastivo especifico para la tarea de embeddings. La model card indica que el modelo es entrenable (`trainable: True`) y que se distribuye como backbone de ModernBERT adaptado a `TextEmbedder`, pero no detalla el proceso de entrenamiento ni la funcion de perdida utilizada.
+El checkpoint de Keras es un port de esos pesos al formato de KerasHub, con el codigo de modelo, preprocesador y tokenizador integrados en la libreria. La model card no detalla el dataset exacto de fine-tune, el numero de pares query-documento usados, ni si hubo entrenamiento con negativos duros o destilacion. Esa informacion deberia consultarse en la model card original de `Alibaba-NLP/gte-modernbert-base`.
 
 ## Capacidades
 
-- Generacion de embeddings de texto densos para similitud semantica y recuperacion.
-- Busqueda semantica y recuperacion aumentada (RAG) mediante representaciones vectoriales.
-- Clustering y clasificacion no supervisada de documentos a partir de embeddings.
-- Deteccion de duplicados y near-duplicates en corpus textuales.
-- Soporte multi-backend: el mismo modelo se ejecuta en JAX, TensorFlow y PyTorch a traves de KerasHub.
-- Capacidad de fine-tuning sobre la tarea `TextEmbedder` para dominios especificos.
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo thinking.
-- Capacidades multilingues: no disponibles (no se especifica cobertura de idiomas).
+- Generacion de embeddings de frases de 768 dimensiones para busqueda semantica y recuperacion.
+- Soporte de entradas de hasta 8.192 tokens, util para documentos largos sin trocear.
+- Pooling `[CLS]` con vectores sin normalizar; la similitud se calcula con producto escalar tras normalizar L2 o directamente con similitud coseno.
+- No requiere prefijos de tarea (`search_query:`, `search_document:`), a diferencia del preset hermano `modern_bert_embed_base`.
+- API de KerasHub: `ModernBertTextEmbedder`, `ModernBertBackbone` y `ModernBertTokenizer`.
+- Ejecutable con backend JAX, PyTorch o TensorFlow segun la instalacion de Keras 3.
+- No soporta generacion de texto, tool calling, agentes ni vision: es exclusivamente un encoder de embeddings.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Busqueda semantica en documentacion tecnica: indexar manuales y articulos como embeddings y recuperar los fragmentos mas relevantes para una consulta, aprovechando la ventana de atencion local y global para manejar parrafos de longitud media.
-- RAG en asistentes corporativos: generar embeddings de fragmentos de conocimiento interno y alimentar un motor de recuperacion vectorial antes de pasar el contexto a un LLM generador.
-- Deduplicacion de tickets de soporte: calcular similitud coseno entre embeddings de incidencias para agrupar casos equivalentes y reducir carga manual en mesas de ayuda.
-- Clustering de feedback de usuarios: agrupar resenas o comentarios por tematica sin etiquetas previas, usando los embeddings como entrada a algoritmos como k-means o HDBSCAN.
-- Moderacion de contenido asistida: comparar embeddings de mensajes entrantes con embeddings de referencia de contenido problematico para priorizar revision humana.
-- Fine-tuning para dominio juridico o medico: reentrenar el backbone `TextEmbedder` con pares (consulta, documento) especificos del sector para mejorar la recuperacion en jerga especializada.
-- Clasificacion de documentos por similitud: usar embeddings como caracteristicas de entrada a clasificadores ligeros en pipelines de enrutamiento documental.
+- Busqueda semantica en documentacion tecnica: indexar paginas completas de manuales o referencias de API de hasta 8.192 tokens y recuperar los fragmentos mas relevantes para una consulta en lenguaje natural, sin necesidad de chunking agresivo.
+- RAG sobre contratos o informes largos: generar embeddings de clausulas completas y recuperar las mas proximas a la pregunta del usuario antes de pasarlas a un modelo generativo.
+- Deduplicacion y clustering de articulos o tickets de soporte: agrupar textos por similitud coseno de sus vectores `[CLS]` para detectar duplicados o temas recurrentes.
+- Motor de recomendacion de contenido: calcular la similitud entre el historial de lectura de un usuario y el catalogo de articulos para ordenar recomendaciones.
+- Clasificacion zero-shot por prototipos: construir un vector medio por categoria a partir de ejemplos etiquetados y asignar nuevas entradas a la clase mas cercana.
+- Busqueda de codigo o fragmentos de repositorios: al haber sido entrenado el backbone sobre texto y codigo, permite recuperar funciones o bloques similares a una descripcion en lenguaje natural.
+- Filtrado previo en pipelines de moderacion: comparar mensajes entrantes contra un banco de ejemplos problematicos para priorizar la revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de Keras remite a la model card original de `Alibaba-NLP/gte-modernbert-base` para consultar benchmarks, fuentes de datos y casos de uso previstos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: en torno a 0,6 GB de pesos, mas overhead de activaciones; cabe holgadamente en GPUs consumer con 4 GB o mas.
-- GPU recomendadas: cualquier GPU moderna con al menos 4-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, A100, H100). Para lotes grandes, se recomienda A100 o H100 por ancho de banda de memoria.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer reciente e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: KerasHub con backend JAX, TensorFlow o PyTorch. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de embeddings y no generativo.
-- Latencia y throughput estimados: no disponibles. Dependeran del backend, del tamano de lote y de la longitud de secuencia; la atencion local de 128 tokens reduce el coste en secuencias largas.
+- VRAM estimada: en fp32, unos 0,6 GB solo para pesos; en fp16/bf16, unos 0,3 GB. Con activaciones para lotes grandes y secuencias de 8.192 tokens, el consumo puede crecer de forma notable por la atencion cuadratica en las capas globales.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia en fp16 con lotes pequenos; A100 o H100 para indexacion masiva con lotes grandes y secuencias largas.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, siempre ajustando el tamano de lote y la longitud de secuencia.
+- Despliegue: via KerasHub con backend JAX, PyTorch o TensorFlow. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible, ya que no es un modelo generativo.
+- Latencia y throughput: no disponible.
+- Recomendacion practica de la model card: reducir `sequence_length` (por ejemplo a 512) para textos cortos, ya que por defecto el preprocesador rellena hasta 8.192 tokens y eso penaliza el rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| keras/gte_modern_bert_base | no disponible (aprox. 110-150 M) | ventana local 128 + global cada 3 capas | Embeddings | no disponible | Hugging Face (KerasHub) |
-| BAAI/bge-base-en-v1.5 | 109 M | 512 tokens | Embeddings | MIT | Hugging Face |
-| intfloat/e5-base-v2 | 109 M | 512 tokens | Embeddings | MIT | Hugging Face |
-| sentence-transformers/all-MiniLM-L6-v2 | 22 M | 256 tokens | Embeddings | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Pooling | Prefijos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `keras/gte_modern_bert_base` | 149,01 M | 8.192 | `[CLS]` | no | Apache 2.0 | KerasHub |
+| `keras/modern_bert_embed_base` (Nomic) | 149,01 M | 8.192 | mean, L2 | `search_query:` / `search_document:` | Apache 2.0 | KerasHub |
+| `Alibaba-NLP/gte-modernbert-base` | 149,01 M | 8.192 | `[CLS]` | no | Apache 2.0 | Hugging Face (transformers) |
+| `answerdotai/ModernBERT-base` | 149,01 M | 8.192 | no aplica (backbone) | no aplica | Apache 2.0 | Hugging Face |
 
-La comparativa se ofrece como referencia de categoria; no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa fiable.
+La diferencia principal frente a `modern_bert_embed_base` esta en el pooling y los prefijos: el de Nomic usa media con normalizacion L2 y espera prefijos de tarea, mientras que este usa `[CLS]` sin normalizar y no requiere prefijos. Frente al checkpoint original de Alibaba, el de Keras ofrece la misma arquitectura y pesos portados a la API de KerasHub.
 
 ## Limitaciones y advertencias
 
-- La model card es automatica y no documenta sesgos conocidos, composicion del dataset ni evaluacion de robustez.
-- Riesgo de alucinacion no aplica directamente al ser un modelo de embeddings, pero los vectores generados pueden reflejar sesgos presentes en los datos de entrenamiento originales, no documentados.
-- No se especifican los idiomas soportados; el uso en castellano requiere validacion empirica previa.
-- La licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor o consultar el repositorio antes de desplegarlo en produccion.
-- No se documenta la longitud maxima de contexto efectiva; la ventana local de 128 tokens y la atencion global cada 3 capas condicionan el rendimiento en secuencias muy largas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion comunitaria.
-- No se ofrecen pesos en formatos GGUF ni safetensors estandar, lo que limita su integracion con herramientas de inferencia habituales fuera del ecosistema Keras.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Los embeddings no estan normalizados; si se compara con producto escalar sin normalizar L2, los resultados pueden ser incorrectos. Usar similitud coseno o normalizar antes.
+- El preprocesador rellena por defecto hasta 8.192 tokens, lo que dispara el coste computacional en textos cortos si no se ajusta `sequence_length`.
+- Idiomas soportados no documentados en la informacion disponible; conviene validar el rendimiento en castellano antes de usarlo en produccion.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de un backbone entrenado con 2 billones de tokens web, es probable que herede sesgos de ese corpus.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero la recuperacion puede devolver pasajes poco relevantes si el corpus no cubre el dominio.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del checkpoint original de Alibaba-NLP y del backbone ModernBERT.
+- No se documentan cuantizaciones oficiales ni formatos GGUF/ONNX en la informacion disponible.
+- El modelo tiene pocas descargas (29) y ningun like en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/keras/gte_modern_bert_base
-- Documentacion de ModernBert en KerasHub: https://keras.io/api/keras_hub/models/modern_bert
-- Documentacion de Keras: https://keras.io/
-- Keras 3 multi-backend: https://keras.io/keras_3/
-- Wikipedia Keras (EN): https://en.wikipedia.org/wiki/Keras
-- Wikipedia Keras (FR): https://fr.wikipedia.org/wiki/Keras
-- GeeksforGeeks, introduccion a Keras: https://www.geeksforgeeks.org/deep-learning/what-is-keras/
+- Modelo original: https://huggingface.co/Alibaba-NLP/gte-modernbert-base
+- Backbone ModernBERT: https://huggingface.co/answerdotai/ModernBERT-base
+- Preset hermano (Nomic): https://huggingface.co/nomic-ai/modernbert-embed-base
+- Documentacion de la API ModernBERT en KerasHub: https://keras.io/keras_hub/api/models/modern_bert/
+- Notebook de inicio rapido: https://www.kaggle.com/code/ruchithaxwf/modernbert-quickstart
+- Guia de inicio de KerasHub: https://keras.io/guides/keras_hub/getting_started/
+- Guia de publicacion de modelos en KerasHub: https://keras.io/guides/keras_hub/upload/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Codigo de KerasHub: https://github.com/keras-team/keras-hub

@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Reiseplanung Routenplaner",
-      "url": "https://reiseplanung.de/",
-      "snippet": "Mit dem Routenplaner von Reiseplanung können Sie Routen in ganz Europa von Tür zu Tür planen. Nutzen Sie den Routenplaner …"
-    }
-  ]
+  "sources": []
 }

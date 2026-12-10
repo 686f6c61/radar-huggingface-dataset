@@ -5,7 +5,7 @@
   "author": "hex-community",
   "url": "https://huggingface.co/hex-community/gemma4-26b-a4b-it-vision",
   "created_at": "2026-12-08T09:53:56.000Z",
-  "updated_at": "2026-12-08T09:57:22.000Z",
+  "updated_at": "2026-12-09T12:41:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

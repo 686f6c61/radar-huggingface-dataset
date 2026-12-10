@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El modelo `cdli/whisper-large-v3_finetuned_ghanian_ga_nonstandard_speech_v1.1` es un ajuste fino de Whisper large-v3 desarrollado por CDLI para el reconocimiento automático de habla (ASR) en ga (gaa), una lengua kwa hablada en Ghana, aplicado específicamente a habla no estándar: personas con alteraciones del habla de distinta severidad y etiología. El modelo parte de `cdli/whisper-large-v3_finetuned_ghanian_ga_standard_speech_v2.0`, un ajuste previo sobre habla estándar en ga, y se especializa en el subconjunto de habla con deterioro.
+El modelo `cdli/whisper-large-v3_finetuned_ghanian_ga_nonstandard_speech_v1.1` es un ajuste fino de Whisper large-v3 orientado al reconocimiento automatico del habla (ASR) de personas con habla no estandar en idioma ga (gaa), una lengua kwa hablada en Ghana. Lo desarrolla la organizacion CDLI (Cuneiform Digital Library Initiative), que mantiene una linea de trabajo para llevar tecnologia de voz a comunidades cuyo habla queda fuera del alcance de los sistemas ASR convencionales. El modelo parte del checkpoint `cdli/whisper-large-v3_finetuned_ghanian_ga_standard_speech_v2.0` y se especializa en habla con alteraciones por distintas etiologias (paralisis cerebral, fisura palatina, trastornos del desarrollo).
 
-La motivación es clara: los sistemas ASR comerciales y los modelos multilingües de propósito general rinden muy por debajo en lenguas de bajos recursos y, dentro de ellas, en hablantes con habla atípica. CDLI aborda este doble sesgo con un pipeline en dos etapas (habla estándar y luego habla no estándar) sobre la arquitectura encoder-decoder de Whisper large-v3, con 1.543.490.560 parámetros.
+Tecnicamente es un transformer encoder-decoder de tipo Whisper con 1.543.490.560 parametros (unos 1,54 mil millones), pesos en safetensors y un repositorio de 6,2 GB. La innovacion principal no esta en la arquitectura, que es la de Whisper large-v3 sin cambios estructurales, sino en el proceso de ajuste fino: se entrenaron todas las capas con SpecAugment y aumentacion de forma de onda (ruido, cambios de volumen y velocidad), y se decodifica usando el ajuste de idioma yoruba (`yo`), el mas proximo a ga entre los que soporta Whisper.
 
-El resultado es una mejora del 23 % de WER relativo a nivel de corpus (0,46 frente a 0,59 del modelo base) y del 22 % en WER promediado por enunciado. El modelo es relevante como referencia metodológica para adaptación de ASR a habla con discapacidad en lenguas africanas, aunque su generalización está limitada por el reducido número de hablantes del conjunto de evaluación.
+Su relevancia radica en que demuestra una mejora medible sobre el modelo base en habla no estandar: reduce el WER estandar de 0,59 a 0,46 (23% de mejora relativa) sobre 859 enunciados de 4 hablantes. Es un modelo de nicho, con un conjunto de evaluacion pequeno, pensado mas como base para personalizacion por hablante que como sistema ASR generalista.
 
 ## Especificaciones tecnicas
 
@@ -15,100 +15,100 @@ El resultado es una mejora del 23 % de WER relativo a nivel de corpus (0,46 fren
 | Arquitectura | Transformer encoder-decoder (Whisper large-v3) |
 | Parametros totales | 1.543.490.560 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de audio de 30 segundos por segmento (Whisper) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | ga (gaa); decodificado con el ajuste de idioma `yo` (yoruba) por ser el más próximo a ga entre los soportados por Whisper |
-| Licencia | no disponible |
+| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s; enunciados mas largos se excluyen de la evaluacion) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | ga (gaa); decodificacion con ajuste de idioma `yo` (yoruba) |
+| Licencia | cc-by-sa-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un Whisper large-v3 completo: encoder-decoder transformer con atención estándar, entrenado originalmente por OpenAI sobre audio débilmente supervisado y ajustado aquí por CDLI. El ajuste se realizó sobre el split *train* del dataset `cdli/ghanian_ga_nonstandard_speech_v1.0` y la selección del checkpoint se hizo con el split *dev*. Se entrenaron todas las capas, con SpecAugment (configuración por defecto) y aumentación de forma de onda (ruido añadido, cambios de volumen y de velocidad).
+La arquitectura es la de Whisper large-v3: un encoder de audio y un decoder autorregresivo de tipo transformer, sin modificaciones estructurales respecto al modelo original de OpenAI. El ajuste fino se realizo sobre el checkpoint `cdli/whisper-large-v3_finetuned_ghanian_ga_standard_speech_v2.0`, que a su vez deriva de Whisper large-v3 adaptado a ga estandar. Se entrenaron todas las capas, no solo las superiores.
 
-Un detalle técnico relevante es que el modelo se decodifica con `language=yo` (yoruba), no con un token específico para ga, porque Whisper no incluye ga entre sus lenguas de entrenamiento y el yoruba es la más cercana. Esto implica que el token de idioma del tokenizer no coincide con la lengua objetivo y que el modelo depende del ajuste fino para mapear acústica de ga a texto ga. No se documentan fases de RLHF o DPO; el entrenamiento es supervisado con pares audio-transcripción.
+El entrenamiento utilizo el split *train* del dataset `cdli/ghanian_ga_nonstandard_speech_v1.0`, con el split *dev* para seleccionar el mejor checkpoint. Se aplicaron SpecAugment con ajustes por defecto y aumentacion de forma de onda (ruido anadido, cambios de volumen y de velocidad). Un detalle tecnico relevante es que, pese a que el modelo esta especializado en ga, la decodificacion se fuerza con `language=yo` porque el yoruba es, entre los idiomas que Whisper soporta de forma nativa, el mas cercano a ga. No se documenta el numero de tokens de audio ni la composicion detallada del dataset mas alla de que contiene muestras de hablantes con distintos grados de severidad y etiologias de alteracion del habla.
 
 ## Capacidades
 
-- Reconocimiento automático de habla (transcripción) en ga, con especialización en habla no estándar (alteraciones leves y moderadas).
-- Transcripción de enunciados de hasta 30 segundos por segmento, conforme a la ventana nativa de Whisper.
-- Robustez frente a variabilidad de hablante derivada de patologías del habla (desarrollo, fisura palatina, parálisis cerebral en el conjunto de evaluación).
-- Aumentación de datos durante el entrenamiento orientada a ruido, volumen y velocidad, lo que aporta cierta tolerancia a condiciones acústicas variables.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada más allá de ASR, ni modo de razonamiento explícito.
-- Capacidad multilingüe: limitada a ga en la práctica; el token de idioma activo es `yo`, por lo que no debe esperarse un comportamiento multilingüe fiable.
+- Reconocimiento automatico del habla (transcripcion) en ga no estandar, incluyendo habla con alteraciones leves y moderadas.
+- Transcripcion de habla asociada a etiologias concretas: trastorno del desarrollo, fisura palatina y paralisis cerebral (las tres presentes en el conjunto de evaluacion).
+- Manejo de enunciados de hasta 30 segundos (los mas largos se excluyen del protocolo de evaluacion).
+- Robustez parcial ante variaciones acusticas gracias al entrenamiento con aumentacion de ruido, volumen y velocidad.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente ASR.
+- No dispone de modo de razonamiento (thinking mode), vision ni audio mas alla de la transcripcion.
+- Capacidad multilingue limitada: el modelo esta ajustado para ga y no se documenta comportamiento fiable en otros idiomas.
 
 ## Casos de uso
 
-- Transcripción de entrevistas clínicas o lingüísticas con hablantes de ga con alteraciones del habla: el modelo está entrenado específicamente sobre este dominio y supera al modelo base en habla leve y moderada, lo que lo hace adecuado para investigación sociolingüística y logopédica.
-- Subtitulado y documentación de corpus orales en ga: permite generar transcripciones preliminares de grabaciones de campo que después se revisan manualmente, reduciendo el coste de anotación frente a transcribir desde cero.
-- Investigación en accesibilidad de ASR: sirve como punto de partida y referencia para estudiar el efecto de la adaptación a habla no estándar en lenguas de bajos recursos, con métricas desglosadas por severidad y hablante.
-- Personalización por hablante: la propia model card señala que el dataset se presta más a personalización por hablante que a un modelo general; el modelo puede usarse como base para ajustes ligeros por usuario con pocos minutos de audio.
-- Evaluación comparativa de sistemas ASR: al publicar WER estándar y WER promediado por enunciado, el modelo facilita comparaciones metodológicamente controladas frente a otros sistemas en habla atípica.
-- Prototipos de asistencia a la comunicación para hablantes de ga con habla motora o estructural: con la advertencia de que el WER en severidad moderada sigue siendo alto (0,62 promediado), por lo que requiere revisión humana y no debe usarse como único canal en contextos críticos.
+- Transcripcion de entrevistas clinicas o linguisticas con hablantes de ga con alteraciones del habla: el ajuste fino sobre habla no estandar reduce el WER frente al modelo base, lo que lo hace util para documentar muestras de habla con fines de investigacion o diagnostico asistido.
+- Personalizacion por hablante en sistemas de comunicacion asistida: dado que el propio autor senala que el dataset se presta mas a personalizacion que a generalizacion, el modelo sirve como punto de partida para ajustar un reconocedor a un usuario concreto con el que se recojan muestras adicionales.
+- Investigacion en ASR inclusivo: sirve como referencia reproducible para estudiar el efecto del ajuste fino sobre habla no estandar, con metricas desglosadas por severidad y etiologia.
+- Preservacion y documentacion linguistica del ga: permite transcribir grabaciones de campo de hablantes diversos, ampliando la cobertura mas alla del habla estandar.
+- Prototipos de subtitulado o transcripcion en entornos con recursos limitados de habla ga: al ser un modelo de ~1,5 mil millones de parametros, puede desplegarse en infraestructura modesta comparado con modelos ASR de mayor tamano.
+- Evaluacion comparativa de tecnicas de aumentacion: el modelo documenta el uso de SpecAugment y aumentacion de forma de onda, por lo que es un caso practico para medir el impacto de estas tecnicas en dominios de habla atipica.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el split *test* de `cdli/ghanian_ga_nonstandard_speech_v1.0`, excluyendo enunciados de más de 30 segundos: 859 ejemplos, 4 hablantes. Decodificación con `language=yo`, `task=transcribe`, búsqueda greedy (`num_beams=1`, `do_sample=False`). Texto normalizado con `BasicTextNormalizer` de Whisper.
+Resultados sobre el split *test* de `cdli/ghanian_ga_nonstandard_speech_v1.0` (859 enunciados, 4 hablantes, decodificacion greedy con `language=yo`, `task=transcribe`, `num_beams=1`, `do_sample=False`, texto normalizado con `BasicTextNormalizer`):
 
-| Modelo | WER estándar (corpus) | WER promediado por enunciado |
+| Modelo | WER estandar (corpus) | WER medio por enunciado |
 |---|---|---|
 | Adaptado (este modelo) | 0,46 | 0,47 |
-| No adaptado (`..._standard_speech_v2.0`) | 0,59 | 0,60 |
-| Mejora relativa | 23 % | 22 % |
+| No adaptado (modelo base) | 0,59 | 0,60 |
+| Mejora relativa | 23% | 22% |
 
-Resultados por severidad (WER promediado por enunciado, agregado por hablante y luego por grupo):
+Desglose por severidad de la alteracion (WER medio por enunciado, promediado primero por hablante y luego por grupo):
 
-| Severidad | Hablantes | Enunciados | WER no adaptado | WER adaptado | Mejora relativa |
+| Severidad | Hablantes | Enunciados | WER no adaptado | WER adaptado | Mejora rel. |
 |---|---|---|---|---|---|
-| Leve | 2 | 443 | 0,44 | 0,33 | 24 % |
-| Moderada | 2 | 416 | 0,76 | 0,62 | 19 % |
+| Leve (mild) | 2 | 443 | 0,44 | 0,33 | 24% |
+| Moderada (moderate) | 2 | 416 | 0,76 | 0,62 | 19% |
 
-Resultados por hablante:
+Desglose por hablante (WER medio por enunciado):
 
-| Speaker ID | Severidad | Etiología | Enunciados | WER no adaptado | WER adaptado | Mejora relativa |
+| Speaker ID | Severidad | Etiologia | Enunciados | WER no adaptado | WER adaptado | Mejora rel. |
 |---|---|---|---|---|---|---|
-| 123 | Leve | Desarrollo | 191 | 0,38 | 0,34 | 10 % |
-| 800 | Leve | Fisura palatina | 252 | 0,50 | 0,32 | 36 % |
-| 124 | Moderada | Parálisis cerebral | 184 | 0,86 | 0,67 | 21 % |
-| 786 | Moderada | Fisura palatina | 232 | 0,67 | 0,56 | 16 % |
+| 123 | Leve | Desarrollo | 191 | 0,38 | 0,34 | 10% |
+| 800 | Leve | Fisura palatina | 252 | 0,50 | 0,32 | 36% |
+| 124 | Moderada | Paralisis cerebral | 184 | 0,86 | 0,67 | 21% |
+| 786 | Moderada | Fisura palatina | 232 | 0,67 | 0,56 | 16% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, algo esperable en un modelo exclusivamente ASR.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB solo para pesos (1,54 mil millones de parámetros), más memoria de activaciones y buffers de audio; en la práctica, entre 4 y 6 GB para lotes pequeños.
-- En fp32 la huella de pesos sube a unos 6,2 GB, coincidiendo con el tamaño del repositorio.
-- GPU recomendadas: A100, H100 o L40S para despliegues con concurrencia; RTX 4090, RTX 3090 o RTX A5000 para inferencia individual con holgura.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 4060 Ti, RTX 3070 y superiores) en fp16; en 6 GB puede requerir cuantización o lotes de tamaño 1.
-- Opciones de despliegue: transformers (librería nativa del modelo), vLLM con soporte de Whisper, TGI, y llama.cpp/Ollama solo si se generan pesos GGUF, algo que no está documentado en el repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada. Como referencia estructural, Whisper large-v3 procesa ventanas de 30 segundos; el rendimiento real depende de la GPU y del tamaño de lote.
+- VRAM estimada para inferencia en fp16: en torno a 3-4 GB para los pesos (1,54 mil millones de parametros), mas el coste de activaciones y del buffer de audio; en la practica cabe holgadamente en GPUs de 8 GB.
+- En cuantizacion de 8 bits o 4 bits (si se genera con herramientas externas, no documentadas por el autor) el modelo podria ejecutarse en GPUs de 4-6 GB, aunque no se publican variantes cuantizadas oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna con 8 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente; para lotes grandes o servicios concurrentes se recomienda A100 o H100.
+- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas de VRAM.
+- Opciones de despliegue: transformers (libreria declarada), y por compatibilidad con Whisper large-v3, tambien vLLM, TGI, llama.cpp (si se convierte a GGUF) u Ollama; el autor no documenta configuraciones especificas.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (CDLI, ga habla no estándar) | 1.543.490.560 | 30 s por segmento | ga (token `yo`) | no disponible | Hugging Face, safetensors |
-| `cdli/whisper-large-v3_finetuned_ghanian_ga_standard_speech_v2.0` | 1.543.490.560 | 30 s por segmento | ga (token `yo`) | no disponible | Hugging Face; modelo base de este ajuste, WER 0,59 en el test no estándar |
-| `openai/whisper-large-v3` | 1.550 millones | 30 s por segmento | multilingüe (sin ga) | MIT (según el modelo original de OpenAI; verificar) | Hugging Face, ampliamente soportado |
-| `openai/whisper-large-v3-turbo` | 809 millones | 30 s por segmento | multilingüe (sin ga) | MIT (según el modelo original de OpenAI; verificar) | Hugging Face; menor coste computacional, sin ajuste a ga |
+| Este modelo (ga no estandar) | 1.543.490.560 | ventanas de 30 s | ga (gaa), decodificado como `yo` | cc-by-sa-4.0 | Hugging Face |
+| `cdli/whisper-large-v3_finetuned_ghanian_ga_standard_speech_v2.0` | ~1,54 mil millones (Whisper large-v3) | ventanas de 30 s | ga estandar | no disponible en la informacion | Hugging Face |
+| Whisper large-v3 (OpenAI) | ~1,55 mil millones | ventanas de 30 s | multilingue (sin ga nativo) | MIT (modelo original) | Hugging Face / OpenAI |
 
-No se dispone de comparaciones publicadas con otros sistemas ASR específicos para habla no estándar en ga en la información proporcionada.
+La comparacion principal es contra el modelo base del que deriva: este ajuste mejora el WER de 0,59 a 0,46 en el mismo conjunto de prueba. Frente a Whisper large-v3 original, la diferencia es que este modelo esta adaptado a ga y a habla atipica, mientras que el original no cubre ga de forma nativa y no esta entrenado con habla no estandar. No se dispone de datos publicados que comparen este modelo con otros sistemas ASR especializados en habla atipica.
 
 ## Limitaciones y advertencias
 
-- Generalización limitada: solo 4 hablantes en el test y un número reducido de hablantes en el dataset; la model card advierte explícitamente que el conjunto se presta mejor a personalización por hablante que a un modelo general.
-- WER elevado en severidad moderada: 0,62 promediado por enunciado y hasta 0,67 en el hablante con parálisis cerebral, lo que hace inviable el uso autónomo en producción sin revisión humana.
-- El WER promediado por enunciado no es una tasa de error comparable directamente con otras publicaciones; para comparaciones externas debe usarse el WER estándar de corpus (0,46).
-- Token de idioma incorrecto: se decodifica con `yo` en lugar de un token para ga; cualquier cambio en el prompt o en el token de idioma puede degradar el rendimiento de forma no documentada.
-- Sesgos de dominio: el modelo está entrenado sobre un conjunto específico de hablantes ghaneses con alteraciones del habla; no hay garantía de comportamiento en otras variedades de ga, otros dialectos o hablantes sin alteraciones.
-- Riesgo de alucinación en ASR: Whisper puede generar texto plausible en segmentos con audio ruidoso o ininteligible, especialmente en lenguas de bajos recursos; se recomienda validación con puntuaciones de confianza y revisión humana.
-- Licencia no disponible: no se puede confirmar el uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
-- Fecha de creación futura en los metadatos (2026-10-25): conviene verificar la vigencia y el estado del repositorio antes de depender de él.
-- Sin datos de cuantización ni de formatos alternativos: el despliegue en entornos con restricciones de memoria requiere convertir los pesos, con el riesgo de degradación no evaluada.
+- Generalizacion limitada: el conjunto de prueba tiene solo 4 hablantes y 859 enunciados; el propio autor advierte que el dataset se presta mejor a personalizacion por hablante que a un modelo general de habla no estandar.
+- Riesgo de alucinacion: como todo modelo Whisper, puede generar texto no presente en el audio, especialmente en segmentos ruidosos o silenciosos; no se documenta ninguna mitigacion especifica.
+- Sesgos de dominio: el modelo solo se ha evaluado en ga y con las etiologias presentes en el dataset (desarrollo, fisura palatina, paralisis cerebral); el comportamiento en otras alteraciones o en hablantes fuera de ese perfil es desconocido.
+- Dependencia del ajuste de idioma yoruba: la decodificacion con `language=yo` es una aproximacion; puede introducir sesgos lexicos o errores sistematicos en la transcripcion de ga.
+- Limitacion de duracion: los enunciados de mas de 30 segundos quedan fuera del protocolo de evaluacion; el manejo de audio largo requiere segmentacion externa.
+- Licencia cc-by-sa-4.0: permite uso comercial, pero impone compartir bajo la misma licencia las obras derivadas y exige atribucion; conviene revisar las implicaciones para productos propietarios.
+- Sin datos de latencia ni throughput publicados: no se puede garantizar un rendimiento en produccion sin pruebas propias.
+- No es un modelo de proposito general: no soporta generacion de texto, codigo, razonamiento ni tool calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cdli/whisper-large-v3_finetuned_ghanian_ga_nonstandard_speech_v1.1
-- Modelo base (habla estándar en ga): https://huggingface.co/cdli/whisper-large-v3_finetuned_ghanian_ga_standard_speech_v2.0
-- Dataset de habla no estándar en ga: https://huggingface.co/datasets/cdli/ghanian_ga_nonstandard_speech_v1.0
-- Página de CDLI en Hugging Face: https://huggingface.co/cdli
-- Whisper large-v3 (modelo original de OpenAI): https://huggingface.co/openai/whisper-large-v3
+- Modelo base (ga estandar): https://huggingface.co/cdli/whisper-large-v3_finetuned_ghanian_ga_standard_speech_v2.0
+- Dataset de habla no estandar: https://huggingface.co/datasets/cdli/ghanian_ga_nonstandard_speech_v1.0
+- Pagina de CDLI en Hugging Face: https://huggingface.co/cdli
+- Cuneiform Digital Library Initiative: https://cdli.earth/
+- CDLI en Wikipedia: https://en.wikipedia.org/wiki/Cuneiform_Digital_Library_Initiative

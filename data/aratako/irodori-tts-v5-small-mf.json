@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Aratako/Irodori-TTS-v5-Small-MF",
+  "slug": "aratako-irodori-tts-v5-small-mf",
+  "author": "Aratako",
+  "url": "https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF",
+  "created_at": "2026-12-10T11:55:03.000Z",
+  "updated_at": "2026-12-10T11:55:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "speech",
+    "voice",
+    "tts",
+    "meanflow",
+    "text-to-speech",
+    "ja",
+    "base_model:Aratako/Irodori-TTS-v5-Small",
+    "base_model:finetune:Aratako/Irodori-TTS-v5-Small",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1194246705,
+  "parameters_human": "1.19B",
+  "storage_bytes": 4776804970,
+  "storage_human": "4.8 GB",
+  "context_length": null,
+  "base_model": "Aratako/Irodori-TTS-v5-Small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

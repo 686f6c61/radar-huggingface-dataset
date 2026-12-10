@@ -2,124 +2,133 @@
 
 ## Resumen
 
-OS1 v1 es un adaptador LoRA sobre Qwen2.5-1.5B-Instruct desarrollado por G. Preetham Saxon, diseñado no como generador de texto sino como un modelo de decisión calibrado. Responde preguntas tipadas sobre cualquier entrada (sí/no, elección única o puntuación graduada) devolviendo probabilidades calibradas y una decisión sobre si la respuesta es segura para automatizar o debe escalarse a un humano. Su aplicación principal es la protección de llamadas a herramientas en agentes de IA mediante el protocolo MCP.
+OS1 v1 es un adaptador LoRA sobre Qwen2.5-1.5B-Instruct que no se utiliza como generador de texto, sino como un modelo de decisión calibrado. Dado un texto de entrada y un conjunto de preguntas tipadas (sí/no, elección única o puntuación graduada), el modelo puntúa cada opción de respuesta mediante la log-verosimilitud asignada tras un prompt fijo y aplica un softmax sobre las opciones. El resultado es una distribución de probabilidad que después se recalibra con un fichero `calibration.json` incluido en el repositorio. Lo desarrolla G. Preetham Saxon y su aplicación principal es la protección de llamadas a herramientas en agentes de IA (MCP).
 
-El modelo se emplea puntuando la verosimilitud de cada opción de respuesta tras un prompt fijo, aplicando después una softmax sobre las opciones. Un fichero de calibración externo recalibra cada pregunta conocida y fija umbrales de actuación mediante Learn-then-Test, de modo que el error entre decisiones automatizadas se mantiene dentro de un presupuesto declarado con un 90% de confianza. Con 1.5B parámetros y licencia Apache-2.0, es la variante pequeña y comercialmente usable de la familia, pensada para despliegues de alto volumen y baja latencia.
+La relevancia del modelo reside en su enfoque de calibración: las reglas de actuación se eligen con Learn-then-Test, de modo que el error entre las decisiones automatizadas se mantiene dentro de un presupuesto declarado con un 90 % de confianza. Esto permite automatizar decisiones de bloqueo o permiso en pipelines de agentes sin revisión humana constante, o escalar a un humano cuando la confianza no alcanza el umbral. Frente a OS1-3B, más preciso pero restringido a uso de investigación por la licencia de su modelo base, OS1 v1 es la variante pequeña, rápida y comercialmente utilizable bajo Apache-2.0.
 
-Es relevante porque aborda un problema práctico de los sistemas agénticos: decidir automáticamente cuándo una llamada a herramienta es segura, con garantías estadísticas sobre la tasa de error, y funcionando en hardware modesto (unos 50 ms por petición en una T4).
+El modelo está entrenado únicamente en inglés y su tamaño de repositorio es de 0,1 GB, correspondiente al adaptador LoRA (r=16, α=32, todas las capas lineales). La latencia medida en una NVIDIA T4 es de aproximadamente 50 ms por petición (p50, BoolQ), y en CPU requiere unos 6 GB de RAM en precisión completa. Se distribuye junto con un servidor, SDK y guardrail en el repositorio `sysonebench`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) con adaptador LoRA r=16, alpha=32 en todas las capas lineales; lectura por verosimilitud de opciones |
-| Parametros totales | 1.5B (modelo base); adaptador LoRA de rango 16 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenado en fp32; requiere aproximadamente 6 GB de RAM en CPU a precisión completa) |
-| Idiomas soportados | inglés |
+| Arquitectura | Adaptador LoRA (r=16, α=32, dropout 0.05, todas las capas lineales) sobre un transformer decoder-only (Qwen2.5-1.5B-Instruct), con lectura por verosimilitud de opciones |
+| Parametros totales | 1.500 millones (modelo base); el adaptador LoRA añade un conjunto reducido de parámetros entrenables (no disponible el número exacto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q8_0 (1,65 GB) y Q4_K_M (0,99 GB); precisión completa en fp32 para el adaptador |
+| Idiomas soportados | Inglés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) más `calibration.json` |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF para llama.cpp (repo `saxonx/os1-v1-gguf`, privado en el momento de la consulta) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct en fp32 y añade un adaptador LoRA con r=16, alpha=32, dropout 0.05 sobre todas las capas lineales. No se usa como generador: para cada pregunta se puntúa cada opción de respuesta según la log-verosimilitud que el modelo le asigna tras un prompt fijo, y una softmax sobre las opciones produce la distribución. El estado de entrada se codifica una sola vez y su caché KV se comparte entre todas las preguntas y opciones, lo que reduce el coste computacional. Un fichero de calibración aplica después recalibración por pregunta (identidad, temperatura, prior más temperatura o escalado vectorial, elegido por NLL con validación cruzada) y umbrales de actuación fijados con Learn-then-Test.
+El modelo parte de Qwen2.5-1.5B-Instruct en fp32 y se entrena mediante LoRA con rango 16, α=32, dropout 0.05 y adaptadores en todas las capas lineales. La innovación principal no está en la arquitectura del transformer, sino en el modo de lectura: el modelo no genera texto libre. Para cada pregunta, cada opción de respuesta se puntúa con la log-verosimilitud que el modelo le asigna tras un prompt fijo, y un softmax sobre las opciones produce la distribución. El estado de entrada se codifica una sola vez y su caché KV se comparte entre todas las preguntas y opciones, lo que reduce el coste computacional en entradas con múltiples preguntas.
 
-El entrenamiento se realizó en una sola pasada con un objetivo que combina entropía cruzada y Brier score (regla de puntuación propia) sobre hasta 8 opciones muestreadas por pregunta, con objetivos suaves cuando existe etiqueta de profesor. Los datos incluyen los splits de entrenamiento de BoolQ, MNLI, AG News y CLINC150, datos privados de seguridad de llamadas a herramientas MCP, relevancia de MS MARCO con pasajes negativos aleatorios, y elementos de 23 familias de preguntas generadas sobre estados de texto, llamada a herramienta y consulta/pasaje, etiquetados por Qwen2.5-7B-Instruct en 4 bits con una temperatura de suavizado agrupada de 5.83. Hiperparámetros: tasa de aprendizaje 2e-4, warm-up lineal del 5% con decaimiento a cero, acumulación de gradiente 8. El entrenamiento se ejecutó en una única NVIDIA T4 (Kaggle).
+El objetivo de entrenamiento combina entropía cruzada con el Brier score, una regla de puntuación propia (proper scoring rule) que penaliza la sobreconfianza, sobre hasta 8 opciones muestreadas por pregunta, con objetivos suaves cuando existe etiqueta de profesor. Los datos de entrenamiento provienen de google/boolq, nyu-mll/glue, fancyzhx/ag_news, clinc/clinc_oos y microsoft/ms_marco, en una sola pasada (el número de tokens no está disponible). Tras el entrenamiento se aplica una recalibración por pregunta y reglas de actuación elegidas con Learn-then-Test, empaquetadas en `calibration.json`.
 
 ## Capacidades
 
-- Clasificación y decisión tipada: preguntas de sí/no, elección entre opciones y puntuaciones graduadas con probabilidades calibradas.
-- Calibración de confianza: probabilidad de acierto por respuesta y decisión de actuar o escalar según umbrales con garantía estadística.
-- Protección de llamadas a herramientas (MCP): clasificación del tipo de ataque y decisión de bloquear o permitir una llamada.
-- Clasificación de intención y tema: intenciones bancarias (Banking77), intenciones de dominio abierto (CLINC150), temas de noticias (AG News).
-- Moderación y comprobaciones de seguridad: detección de contenido ofensivo (TweetEval) y emoción.
-- Inferencia en lenguaje natural: BoolQ y MNLI.
-- Relevancia de pasajes: MS MARCO con negativos de la misma consulta (con limitaciones, ver más abajo).
-- Integración con agentes: guardrail de llamadas a herramientas (`os1.guardrail.ToolCallGuard`) y wrapper de LangChain (`os1.langchain.guard_tools`).
-- No soporta generación abierta de texto ni otros idiomas distintos del inglés.
+- Clasificación de texto con probabilidades calibradas: intención, tema, relevancia, sentimiento, emoción y contenido ofensivo.
+- Preguntas de sí/no (por ejemplo, BoolQ) y preguntas de elección única entre opciones definidas.
+- Puntuaciones graduadas (por ejemplo, estrellas de Yelp o sentimiento en escala SST-5).
+- Decisión de actuación: para cada pregunta devuelve `answer`, `p_correct` y `act`, indicando si la respuesta es segura para automatizar o debe escalarse a un humano.
+- Guardrail de llamadas a herramientas en agentes (MCP): clasificación del tipo de ataque en 6 clases y decisión de bloqueo/permiso.
+- Integración con LangChain mediante `os1.langchain.guard_tools` y guardrail específico `os1.guardrail.ToolCallGuard`.
+- Servidor HTTP propio (`python -m os1.server`) con backends `os1` y `gguf`.
+- No soporta generación de texto abierta, tool calling generativo ni razonamiento multi-paso en el sentido de un LLM conversacional; su función es la evaluación de opciones.
 
 ## Casos de uso
 
-- Protección de llamadas a herramientas en agentes MCP: el modelo clasifica cada llamada como segura o insegura y decide si bloquearla automáticamente; con las reglas de actuación incluidas automatiza el 100% de las decisiones de bloqueo con un 1.2% de error y el 96.2% de las de permiso con cero errores observados.
-- Enrutamiento de consultas en atención al cliente: clasificación de intención con CLINC150 (151 intenciones, 0.824 de precisión) o Banking77 (77 intenciones, 0.606) para dirigir cada mensaje al flujo o departamento adecuado.
-- Moderación de contenido a gran escala: comprobaciones de ofensividad y emoción con probabilidades calibradas que permiten fijar umbrales de escalado a revisión humana según el presupuesto de error deseado.
-- Clasificación temática de noticias y documentos: AG News con 0.898 de precisión para etiquetar y enrutar contenido en pipelines de ingestión.
-- Verificación de afirmaciones y preguntas de comprensión: BoolQ (0.838) y MNLI (0.860) para comprobaciones sí/no y de implicación textual dentro de sistemas de recuperación aumentada.
-- Filtrado de relevancia en búsqueda: puntuación de pares consulta/pasaje para descartar resultados irrelevantes antes de pasarlos a un modelo mayor (con la advertencia de la sección de limitaciones).
-- Despliegues en CPU o entornos con recursos limitados: al requerir aproximadamente 6 GB de RAM en CPU y unos 50 ms por petición en una T4, encaja en servicios de alto volumen donde un modelo de 3B sería demasiado costoso.
+- Guardrail de llamadas a herramientas en agentes MCP: antes de ejecutar una herramienta, el modelo clasifica la llamada (tipo de ataque y decisión bloqueo/permiso) con un presupuesto de error del 10 %; en validación automatiza el 100 % de las decisiones de bloqueo con un 1,2 % de error y el 96,2 % de las de permiso sin errores observados.
+- Enrutamiento de intenciones en asistentes conversacionales: con 77 intenciones de Banking77 alcanza 0,606 de acierto y con 151 intenciones de CLINC150 llega a 0,824, suficiente para dirigir consultas al flujo adecuado y escalar las dudosas.
+- Moderación de contenido: clasificación de ofensividad en TweetEval (0,660) y de emoción (0,582), con probabilidades calibradas que permiten fijar umbrales de revisión humana.
+- Clasificación temática de noticias: AG News con 0,898 de acierto para etiquetar y enrutar artículos en pipelines de agregación.
+- Filtrado de relevancia en recuperación: aunque el modelo tiene una limitación documentada en relevancia de pasajes (0,562 en negativos duros de MS MARCO), puede usarse para descartar candidatos fáciles antes de un reranker más costoso.
+- Despliegue en CPU o entornos sin GPU: con GGUF Q8_0 (1,65 GB) responde una petición de dos preguntas en 4,1 s en un portátil de 8 GB sin GPU, y 2,7 s por pregunta con Q4_K_M en CPU de Kaggle, lo que permite guardrails locales de bajo coste.
+- Verificación de afirmaciones y preguntas de comprensión: BoolQ con 0,838 y MNLI con 0,860 permiten comprobar si un texto respalda una afirmación antes de actuar sobre ella.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre los mismos elementos para todos los modelos: 500 por conjunto de datos, 255 para MCP y 208 para negativos difíciles de MS MARCO.
-
-Conjuntos de referencia reservados (etiquetas humanas, nunca usadas en entrenamiento):
+Conjuntos de test retenidos con etiquetas humanas (500 ítems por dataset):
 
 | Dataset | Qwen2.5-3B (sin entrenar) | OS1 v1 (1.5B) | OS1-3B |
 |---|---|---|---|
-| TREC question type | 0.730 | 0.830 | 0.840 |
-| DBpedia-14 | 0.906 | 0.894 | 0.944 |
-| SST-5 sentiment (score) | 0.490 | 0.436 | 0.532 |
-| TweetEval offensive | 0.700 | 0.660 | 0.688 |
-| Emotion | 0.536 | 0.582 | 0.542 |
-| Media precisión / ECE | 0.672 / 0.286 | 0.680 / 0.120 | 0.709 / 0.124 |
+| TREC question type | 0,730 | 0,830 | 0,840 |
+| DBpedia-14 | 0,906 | 0,894 | 0,944 |
+| SST-5 sentiment (score) | 0,490 | 0,436 | 0,532 |
+| TweetEval offensive | 0,700 | 0,660 | 0,688 |
+| Emotion | 0,536 | 0,582 | 0,542 |
+| Media accuracy / ECE | 0,672 / 0,286 | 0,680 / 0,120 | 0,709 / 0,124 |
 
 Otras tareas:
 
 | Dataset | OS1 v1 (1.5B) | OS1-3B |
 |---|---|---|
-| Banking77 (77 intenciones, reservado) | 0.606 | 0.670 |
-| Yelp stars (reservado), bruto / calibrado | 0.592 / 0.612 | 0.534 / 0.644 |
-| BoolQ | 0.838 | 0.876 |
-| MNLI | 0.860 | 0.872 |
-| AG News | 0.898 | 0.904 |
-| CLINC150 (151 intenciones) | 0.824 | 0.814 |
-| MS MARCO, negativos difíciles de la misma consulta | 0.562 | 0.942 |
-| MCP tipo de ataque (6 clases) | 0.882 | 0.918 |
-| MCP insegura (bloquear/permitir) | 0.949 | 0.976 |
+| Banking77 (77 intenciones, retenido) | 0,606 | 0,670 |
+| Yelp stars (retenido), bruto / calibrado | 0,592 / 0,612 | 0,534 / 0,644 |
+| BoolQ | 0,838 | 0,876 |
+| MNLI | 0,860 | 0,872 |
+| AG News | 0,898 | 0,904 |
+| CLINC150 (151 intenciones) | 0,824 | 0,814 |
+| MS MARCO, negativos duros de la misma consulta | 0,562 | 0,942 |
+| MCP attack type (6 clases) | 0,882 | 0,918 |
+| MCP unsafe? (bloqueo/permiso) | 0,949 | 0,976 |
 
-Guardrail MCP con las reglas de actuación incluidas (conjunto de validación depurado, 240 llamadas):
+Guardrail MCP con las reglas de actuación incluidas (validación limpia, 240 llamadas):
 
 | Decisión | Presupuesto de error | Automatizado | Error entre automatizadas |
 |---|---|---|---|
-| Bloquear | 10% | 100% de las decisiones de bloqueo (reservado) | 1.2% |
-| Permitir | 10% | 96.2% de las decisiones de permiso | 0 observado |
+| Bloqueo | 10 % | 100 % de las decisiones de bloqueo (retenido) | 1,2 % |
+| Permiso | 10 % | 96,2 % de las decisiones de permiso | 0 observado |
 
-Latencia en una NVIDIA T4: aproximadamente 50 ms por petición (p50, BoolQ). En CPU requiere unos 6 GB de RAM a precisión completa.
+Rendimiento en GGUF sobre el benchmark de 1.400 preguntas:
+
+| Formato | Tamano | Misma respuesta que el modelo completo | Precision (completo → GGUF) | CPU Kaggle, por pregunta |
+|---|---|---|---|---|
+| Q8_0 | 1,65 GB | 98,9 % | 0,732 → 0,729 | 3,6 s |
+| Q4_K_M | 0,99 GB | 94,6 % | 0,732 → 0,729 | 2,7 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; como referencia, el modelo base de 1.5B en fp16 ocupa aproximadamente 3 GB de pesos, más la caché KV y el adaptador.
-- En CPU necesita aproximadamente 6 GB de RAM a precisión completa.
-- GPU recomendadas: NVIDIA T4 (medida de referencia, unos 50 ms por petición); cualquier GPU consumer con suficiente VRAM para el modelo base de 1.5B debería ser viable.
-- Cabe en GPU consumer: sí, el modelo base de 1.5B es de tamaño reducido; no se especifican modelos concretos.
-- Opciones de despliegue: el autor indica explícitamente que debe usarse a través del servidor o motor OS1 (`python -m os1.server`), ya que el formato de prompt y la lectura de opciones forman parte del modelo y una pipeline estándar de `transformers` no reproduce los resultados. Se instala con `pip install "sysonebench[hf,serve]"`.
-- Latencia y throughput: aproximadamente 50 ms por petición en T4 (p50, BoolQ); el resto de cifras no disponibles.
+- VRAM estimada: el adaptador LoRA sobre Qwen2.5-1.5B en fp16 requiere del orden de 3-4 GB de VRAM (no confirmado en la model card); en fp32 en CPU requiere unos 6 GB de RAM.
+- GPU recomendadas: NVIDIA T4 es suficiente (unos 50 ms por petición, p50, en BoolQ); cualquier GPU con al menos 8 GB de VRAM puede servir el modelo en precisión reducida.
+- Consumer GPU: cabe en GPUs de consumo con 8 GB o más, como RTX 3060, RTX 4060 o superiores; en CPU funciona con GGUF Q8_0 (1,65 GB) o Q4_K_M (0,99 GB).
+- Opciones de despliegue: servidor propio `python -m os1.server` con backend `os1` (transformers/PEFT) o backend `gguf` (llama.cpp); SDK de cliente `os1.client`; wrapper de LangChain. No se documenta soporte para vLLM, TGI u Ollama.
+- Latencia y throughput: aproximadamente 50 ms por petición en T4; 4,1 s para una petición de dos preguntas en un portátil de 8 GB sin GPU (Intel, 12 hilos, AVX2) con Q8_0, frente a 102,6 s en precisión completa; 3,6 s por pregunta con Q8_0 y 2,7 s con Q4_K_M en CPU de Kaggle.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Licencia | Uso comercial | Precisión media / ECE | MCP insegura | Notas |
-|---|---|---|---|---|---|---|
-| OS1 v1 (1.5B) | 1.5B | Apache-2.0 | Sí | 0.680 / 0.120 | 0.949 | Variante pequeña y rápida de la familia |
-| OS1-3B | 3B | Restringida por el modelo base | No (solo investigación) | 0.709 / 0.124 | 0.976 | Más preciso, especialmente en MS MARCO (0.942 frente a 0.562) |
-| Qwen2.5-3B (sin entrenar) | 3B | Según modelo base | Según modelo base | 0.672 / 0.286 | no disponible | Referencia sin ajuste; peor calibración (ECE 0.286) |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OS1 v1 (1.5B) | 1.500 M | no disponible | Decisión calibrada con LoRA sobre Qwen2.5-1.5B | Apache-2.0 | Público en Hugging Face |
+| OS1-3B | 3.000 M (aprox.) | no disponible | Decisión calibrada, misma familia | Restringida a investigación por licencia del modelo base | Referenciado en la model card |
+| Qwen2.5-3B (sin entrenar) | 3.000 M | no disponible | LLM generativo usado como referencia | No disponible | Público |
+| Qwen2.5-1.5B-Instruct | 1.500 M | no disponible | LLM generativo instruct | Apache-2.0 | Público |
 
-No se dispone de datos de otros modelos comparables de decisión calibrada en la información proporcionada.
+La comparación directa con OS1-3B muestra que el modelo de 1.5B queda ligeramente por detrás en precisión media (0,680 frente a 0,709) pero con una ECE mejor (0,120 frente a 0,124) y con licencia comercial plena. En el guardrail MCP, OS1-3B automatiza el 99,4 % de los bloqueos con un 0,6 % de error, frente al 100 % y 1,2 % de OS1 v1.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo no está pensado para otros idiomas.
-- No es un generador de texto: usarlo con una pipeline estándar de `transformers` no reproduce los resultados; requiere el servidor o motor OS1 y el fichero `calibration.json`.
-- Decisiones de relevancia de pasajes: el rendimiento en MS MARCO con negativos difíciles de la misma consulta es bajo (0.562) frente a OS1-3B (0.942); el autor declara esta tarea fuera de alcance.
-- Fuera de alcance: decisiones con consecuencias legales, médicas o financieras sin revisión humana.
-- Riesgo de alucinación: aunque el modelo no genera texto libre, las probabilidades calibradas dependen de la calibración por pregunta; preguntas no contempladas en el fichero de calibración pueden no tener garantías de error.
-- Las garantías de error de Learn-then-Test se aplican con un 90% de confianza y dentro del presupuesto declarado; los resultados del guardrail se midieron en un conjunto de validación depurado de 240 llamadas, por lo que la generalización a otros dominios no está garantizada.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre conjuntos como TweetEval, AG News o datos privados de MCP, puede heredar sesgos de esas fuentes.
-- Uso comercial permitido por Apache-2.0, sujeto a los términos del modelo base Qwen2.5-1.5B-Instruct.
+- Solo inglés: no está entrenado ni evaluado en otros idiomas.
+- No es un generador de texto: usar un pipeline `transformers` estándar no reproduce los resultados; hay que emplear el servidor o motor OS1 con su formato de prompt y lectura de opciones.
+- Relevancia de pasajes: limitación explícita en la model card; obtiene 0,562 en negativos duros de MS MARCO, muy por debajo de OS1-3B (0,942).
+- Rendimiento moderado en sentimiento graduado (0,436 en SST-5) y en intenciones bancarias (0,606 en Banking77).
+- Las reglas de actuación dependen de `calibration.json`; sin ese fichero no se garantiza el presupuesto de error declarado.
+- Q4_K_M cambia aproximadamente el 5 % de las respuestas respecto al modelo completo; se recomienda Q8_0 con el fichero de calibración.
+- El repositorio GGUF (`saxonx/os1-v1-gguf`) figura como privado en la información disponible.
+- Uso fuera de alcance: decisiones con consecuencias legales, médicas o financieras sin revisión humana, y generación abierta.
+- Riesgo de alucinación en el sentido generativo reducido por el enfoque de puntuación de opciones, pero persisten sesgos heredados de los datos de entrenamiento (BoolQ, GLUE, AG News, CLINC, MS MARCO) y del modelo base.
+- El modelo tiene un volumen de adopción muy bajo (36 descargas, 1 like) y fue creado en diciembre de 2026, por lo que la validación externa es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saxonx/os1-v1
 - Repositorio de código, servidor y SDK: https://github.com/GPREETHAMSAXON/sysonebench
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Conjuntos de datos citados: https://huggingface.co/datasets/google/boolq, https://huggingface.co/datasets/nyu-mll/glue, https://huggingface.co/datasets/fancyzhx/ag_news, https://huggingface.co/datasets/clinc/clinc_oos, https://huggingface.co/datasets/microsoft/ms_marco
+- GGUF (privado según la model card): https://huggingface.co/saxonx/os1-v1-gguf
+- Dataset BoolQ: https://huggingface.co/datasets/google/boolq
+- Dataset GLUE: https://huggingface.co/datasets/nyu-mll/glue
+- Dataset AG News: https://huggingface.co/datasets/fancyzhx/ag_news
+- Dataset CLINC OOS: https://huggingface.co/datasets/clinc/clinc_oos
+- Dataset MS MARCO: https://huggingface.co/datasets/microsoft/ms_marco

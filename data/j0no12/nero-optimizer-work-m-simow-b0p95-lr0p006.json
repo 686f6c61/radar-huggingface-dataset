@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nerology/nero-optimizer-work-m-simow-b0p95-lr0p006",
+  "renamed_at": "2026-12-10T10:04:53.772Z",
   "benchmarks": [],
   "sources": [
     {

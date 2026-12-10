@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 15,
+  "downloads_30d": 42,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -51,21 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Rabinovitch — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Rabinovitch",
-      "snippet": "Salomon Rabinovitch (le plus souvent transcrit Cholem Naumovich Rabinovich, connu sous son nom de plume de Cholem Aleikhem) …"
-    },
-    {
-      "title": "Rabinovich - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Rabinovich",
-      "snippet": "Rabinovich or Rabinovitch (Рабино́вич, רבינוביץ), is a Russian Ashkenazi Jewish surname, Slavic for \"son of the rabbi \". The …"
-    },
-    {
-      "title": "Vadim Rabinovitch — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Vadim_Rabinovitch",
-      "snippet": "Entretien avec Vadim Rabinovich, président du Congrès juif panukrainien, 9 juillet 2004."
-    }
-  ]
+  "sources": []
 }

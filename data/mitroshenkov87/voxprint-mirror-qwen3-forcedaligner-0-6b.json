@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Outlook.com - Microsoft free personal email",
-      "url": "https://www.outlook.com/",
-      "snippet": "Get more done with partner apps and services Connect to your favorite apps and services, including Facebook, Dropbox, PayPal, …"
-    },
-    {
-      "title": "Outlook",
-      "url": "https://outlook.office.com/mail/?ui=fr-FR&rs=US",
-      "snippet": "Access your email and stay connected with Outlook, an efficient platform for managing communications and schedules."
-    },
-    {
-      "title": "Outlook Log In | Microsoft 365",
-      "url": "https://www.microsoft.com/en-us/microsoft-365/outlook/log-in?msockid=29b78d1ab31c68f2167c9afdb2ae699e",
-      "snippet": "Sign in to Outlook with Microsoft 365 to access your email, calendar, and more. Download the app or log in online for enhanced …"
-    },
-    {
-      "title": "Outlook",
-      "url": "https://outlook.office.com/mail/mini/opxdeeplink/mail/inbox",
-      "snippet": "Access your email, calendar, and contacts with Outlook."
-    },
-    {
-      "title": "Connexion à Outlook | Microsoft 365",
-      "url": "https://www.microsoft.com/fr-fr/microsoft-365/outlook/log-in?msockid=29b78d1ab31c68f2167c9afdb2ae699e",
-      "snippet": "Connectez-vous à Outlook avec Microsoft 365 pour accéder à vos e-mails, votre calendrier et plus encore. Téléchargez l’application …"
-    }
-  ]
+  "sources": []
 }

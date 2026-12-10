@@ -2,113 +2,99 @@
 
 ## Resumen
 
-EdenLive es un modelo de renderizado generativo en tiempo real desarrollado por VAST (Project Eden / VAST-AI-Research). Toma como entrada un flujo de vídeo de referencia o *proxy* (procedente de escenas 2D/3D, de un motor gráfico existente o de una grabación), un primer fotograma objetivo y un *prompt* de texto, y produce vídeo refinado o estilizado que mantiene la estructura y el movimiento de la referencia. El problema que resuelve es el de la renderización neural interactiva: en lugar de generar vídeo desde cero, el modelo actúa como un renderizador condicionado que respeta el estado de interacción que mantiene el código de la aplicación.
+EdenLive es un modelo de difusion para renderizado generativo en tiempo real desarrollado por VAST (Project Eden). Convierte una secuencia de video de referencia o proxy —procedente de escenas 2D/3D, motores graficos existentes o grabaciones— junto con un primer fotograma objetivo y un prompt de texto, en video refinado o estilizado. El modelo esta disenado para integrarse en pipelines interactivos donde el codigo upstream mantiene el estado de interaccion y EdenLive se encarga exclusivamente del renderizado visual.
 
-Técnicamente es un *diffusion transformer* (DiT) con control inyectado mediante un codificador visual DINOv3 post-entrenado: cada fotograma del *proxy* se embebe y esas características condicionan al transformer de difusión. Se distribuyen dos familias de pesos, 14B y 5B, cada una en variante bidireccional (offline) y en variante *few-step* con muestreo chunk-autorregresivo (4 pasos por chunk), pensada para el servicio en tiempo real. El modelo de 5B está declarado como desplegable en una sola GPU a 720P.
+Tecnicamente se apoya en una arquitectura de diffusion transformer (DiT) derivada de la familia Wan2.1/Wan2.2, con dos variantes de tamano (5B y 14B) y dos regimenes de inferencia: bidireccional y few-step con muestreo chunk-autoregresivo de 4 pasos por chunk. El control visual se inyecta mediante un encoder DINOv3 post-entrenado que embebe cada fotograma proxy y condiciona el DiT. La variante de 5B esta pensada para despliegue en una sola GPU a 720P.
 
-Su relevancia ahora es que acerca la generación de vídeo por difusión al régimen interactivo: la *project page* declara más de 24 FPS, generación a escala de minutos y salidas en 480P y 720P. El repositorio de pesos ocupa 290,4 GB (unos 210 GB tras la descarga del árbol `models/EdenLive`) y el paquete incluye text encoder UMT5, VAE de Wan2.1/Wan2.2, decoders TAEHV para el modo en tiempo real y un árbol Diffusers de FLUX con una LoRA `c2f` para el primer fotograma del *workbench*.
+El modelo es relevante porque aborda el renderizado generativo en tiempo real (mas de 24 FPS segun la pagina del proyecto, con generacion a escala de minutos y salidas en 480P/720P), un nicho donde la mayoria de los modelos de video generativo operan en modo offline por su elevado coste computacional. Se distribuye unicamente como pesos, con el codigo de inferencia y streaming en un repositorio separado de GitHub.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) con control visual por vision encoder DINOv3 post-entrenado; variantes bidireccional y few-step con muestreo chunk-autorregresivo |
-| Parametros totales | 14B (`dit-14b`, `dit-14b-bidir`) y 5B (`dit-5b`, `dit-5b-bidir`); el repositorio incluye ambas familias |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en tokens; la generación opera por chunks con 4 pasos por chunk en modo few-step y admite secuencias a escala de minutos |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors/.pth sin variantes cuantizadas publicadas) |
-| Idiomas soportados | no disponible (el text encoder es UMT5, pero la model card no lista idiomas) |
-| Licencia | `edenlive-mixed`, con licencia distinta por componente (ver limitaciones) |
-| Formato de pesos | safetensors (DiT, `projection.safetensors`), `.pth` (VAE Wan2.1/Wan2.2, decoders TAEHV LightTAE), árbol Diffusers para `flux-c2f` |
-| Resolucion de salida | 480P y 720P (según perfil de inferencia) |
-| Frecuencia declarada | más de 24 FPS en el servicio en tiempo real (dato de la project page, no verificado de forma independiente) |
-| Tarea / pipeline | image-to-video (`diffusers:EdenLivePipeline`), en la práctica vídeo-a-vídeo condicionado por proxy + primer fotograma + texto |
-| Tamano del repositorio | 290,4 GB en el Hub; ~210 GB el árbol `models/EdenLive` |
+| Arquitectura | Diffusion transformer (DiT) derivado de Wan2.1/Wan2.2, con encoder de vision DINOv3 para condicionamiento proxy |
+| Parametros totales | Dos variantes: 5B y 14B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en safetensors sin indicacion de variantes cuantizadas) |
+| Idiomas soportados | No disponible |
+| Licencia | Mixta (edenlive-mixed): componentes DiT, VAE, UMT5 y scheduler bajo Apache 2.0; otros componentes con licencia especifica por componente |
+| Formato de pesos | safetensors (DiT), .pth (VAE Wan2.1/Wan2.2, decoders TAEHV), arbol Diffusers FLUX para flux-c2f |
 
 ## Arquitectura y entrenamiento
 
-EdenLive se construye sobre los modelos base Wan2.1 (I2V-14B) y Wan2.2 (TI2V-5B) y conserva su pila de difusión: VAE de Wan (`Wan2.1_VAE.pth` para 14B, `Wan2.2_VAE.pth` para 5B), text encoder UMT5 con su tokenizador y, solo en el caso 14B de image-to-video, un codificador CLIP (ViT-H/14 de LAION entrenado con OpenCLIP). La innovación central es el mecanismo de control: un encoder DINOv3 post-entrenado embebe cada fotograma del flujo *proxy* y las características resultantes se proyectan (`vision-encoder/projection.safetensors`) para condicionar al DiT, de modo que el modelo hereda la geometría, la cámara y el movimiento de la referencia en lugar de inventarlos.
+EdenLive emplea un diffusion transformer con dos configuraciones de parametros (5B y 14B) y dos modos de muestreo: bidireccional y few-step con chunk-autoregressive sampling (4 pasos por chunk). El condicionamiento visual se realiza mediante un encoder DINOv3 post-entrenado que procesa cada fotograma del video proxy y cuyas caracteristicas alimentan al DiT. El texto se codifica con un encoder UMT5, y la variante I2V de 14B incorpora ademas un encoder de imagen CLIP (ViT-H/14 de LAION entrenado con OpenCLIP). La decodificacion usa VAEs de Wan2.1 (para 14B) y Wan2.2 (para 5B), con decoders TAEHV (LightTAE de LightX2V) para el modo en tiempo real. El componente flux-c2f incluye un arbol Diffusers de FLUX con una LoRA c2f para el primer fotograma en el workbench en tiempo real.
 
-Cada tamaño existe en dos variantes de inferencia. La bidireccional (`dit-*-bidir/`) usa el scheduler incluido en `scheduler-*/` y está pensada para generación offline de calidad. La variante *few-step* (`dit-14b/`, `dit-5b/`) aplica muestreo chunk-autorregresivo con 4 pasos por chunk, lo que permite el servicio en streaming; para la decodificación en tiempo real se sustituye el VAE por decoders TAEHV de LightTAE (`lighttaew2_1.pth` para 14B, `lighttaew2_2.pth` para 5B). El árbol `flux-c2f/` (FLUX.2 [klein] de Black Forest Labs más `c2f_lora.safetensors`) solo se usa en el *workbench* de primer fotograma del modo tiempo real.
-
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF/DPO; para un modelo de difusión de vídeo estos datos no se publican en la model card. Tampoco se especifica el coste de entrenamiento ni el régimen de datos utilizado para el post-entrenamiento del encoder DINOv3.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni sobre si se aplicaron tecnicas de RLHF o DPO. La innovacion principal declarada es el renderizado en tiempo real (mas de 24 FPS, generacion a escala de minutos, 480P/720P) mediante el esquema few-step chunk-autoregresivo y el uso de decoders ligeros TAEHV, que permiten sustituir el VAE completo en el pipeline de streaming.
 
 ## Capacidades
 
-- Renderizado generativo condicionado: transforma un flujo de vídeo *proxy* (motor 3D, escena 2D, captura de cámara) en vídeo refinado o estilizado preservando estructura y movimiento.
-- Control por primer fotograma objetivo más *prompt* de texto, lo que permite fijar la identidad visual y el estilo de la secuencia.
-- Generación en tiempo real declarada por encima de 24 FPS, con soporte de secuencias de duración de minutos.
-- Salidas en 480P y 720P según el perfil de inferencia elegido.
-- Dos regímenes de calidad: inferencia bidireccional para offline y *few-step* chunk-autorregresivo para streaming interactivo.
-- Integración con Diffusers mediante `EdenLivePipeline`, además de scripts de inferencia propios (`edenlive.scripts.infer`).
-- Paralelismo de secuencia para el modelo 14B (`runtime.sequence_parallel.size`), lo que permite repartir la generación entre varias GPU.
-- Servicio de tiempo real con configuración de despliegue propia (`realtime/deploy.conf`, variable `MODEL_ROOT`).
-- No se documentan en la información disponible capacidades de *tool calling*, agentes, audio o razonamiento multi-paso; no es un modelo de lenguaje.
+- Generacion de video condicionada por imagen (image-to-video) a partir de un primer fotograma objetivo y un prompt de texto.
+- Renderizado generativo en tiempo real: refinado o estilizacion de un flujo de video proxy o de referencia.
+- Condicionamiento por referencia visual de multiples fuentes: escenas 2D/3D, motores graficos existentes o grabaciones.
+- Dos regimenes de inferencia: bidireccional (calidad offline) y few-step chunk-autoregresivo (streaming en tiempo real).
+- Salidas en 480P y 720P.
+- Generacion a escala de minutos con interaccion mantenida por el codigo upstream.
+- Integracion con Diffusers mediante `EdenLivePipeline`.
+- Soporte de paralelismo de secuencia (`runtime.sequence_parallel`) para inferencia multi-GPU.
+- Capacidades multilingues: no disponibles.
+- Tool calling / function calling: no disponible.
+- Modo thinking, vision o audio: no disponible (el modelo es exclusivamente de generacion de video).
 
 ## Casos de uso
 
-- **Previsualización interactiva de escenas 3D en producción de animación**: el pipeline de render envía el *proxy* de baja fidelidad del DCC o del motor en tiempo real y EdenLive devuelve una versión estilizada a 720P por encima de 24 FPS, lo que permite validar iluminación y arte final sin esperar un render completo.
-- **Estilización de vídeo de videojuegos en directo**: el motor mantiene el estado de interacción y entrega el búfer de color; el modelo aplica un estilo pictórico coherente entre fotogramas gracias al condicionamiento por DINOv3 sobre el flujo *proxy*, evitando el parpadeo típico de la estilización por imagen.
-- **Remasterización y retoque de material de archivo**: se usa la grabación original como referencia y un primer fotograma restaurado como objetivo, de modo que el modelo rellena detalle y corrige color manteniendo la interpretación y el encuadre originales.
-- **Generación de datos sintéticos para visión por computador y robótica**: a partir de un *proxy* renderizado con parámetros conocidos (cámara, profundidad, segmentación) se generan vídeos fotorrealistas con anotaciones geométricas exactas, útiles para aumentar datasets de entrenamiento.
-- **Telepresencia y avatares volumétricos**: una captura de baja tasa o baja resolución se emplea como referencia y el modelo sintetiza un flujo continuo a 720P con apariencia estable, reduciendo el ancho de banda necesario en la transmisión.
-- **Prototipado rápido de *looks* en publicidad y videoclip**: se prueban distintos estilos sobre el mismo *proxy* cambiando solo el *prompt* y el primer fotograma, sin rehacer el rodaje ni el render.
-- **Doblaje y adaptación de plano a plano**: al conservar el movimiento de la referencia, el modelo permite regenerar un plano con otra estética o otro actor digital manteniendo la continuidad de acción con los planos vecinos.
+- Renderizado en tiempo real para videojuegos y motores 3D: el modelo recibe el flujo de un motor grafico como proxy y lo refina o estiliza a mas de 24 FPS, permitiendo estetica generativa sin rehacer el pipeline de render del juego.
+- Previsualizacion arquitectonica y de producto: a partir de una escena 3D y un primer fotograma objetivo, se genera video fotorrealista o estilizado para presentaciones interactivas, aprovechando la ventana de generacion a escala de minutos.
+- Postproduccion y estilizacion de metraje existente: se usa una grabacion como referencia proxy y se aplica un estilo definido por prompt de texto, manteniendo la estructura del metraje original.
+- Prototipado de experiencias interactivas: el codigo upstream gestiona el estado de interaccion y EdenLive renderiza la respuesta visual, adecuado para demos de instalaciones o entornos interactivos.
+- Entrenamiento y simulacion con datos sinteticos: generacion de video condicionado por referencias de simuladores para aumentar datasets de vision por computador.
+- Renderizado en produccion con una sola GPU: la variante de 5B a 720P permite desplegar el modelo en una unica GPU, util para estudios pequenos o entornos con recursos limitados.
+- Investigacion en diffusion transformers para video: los pesos separados por componente (DiT bidireccional y few-step, VAEs, decoders) facilitan experimentos de ablacion sobre el esquema de muestreo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card y la *project page* únicamente declaran prestaciones cualitativas: más de 24 FPS, generación a escala de minutos y salidas en 480P y 720P, además del despliegue en una sola GPU a 720P para el modelo de 5B. No hay tablas comparativas con métricas objetivas (FVD, VBench, CLIP-score, SSIM frente a la referencia) en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento declarada es la de la pagina del proyecto: mas de 24 FPS, generacion a escala de minutos y salidas en 480P/720P.
 
 ## Requisitos de hardware
 
-- **Peso en disco**: ~210 GB para el árbol completo `models/EdenLive`; el repositorio del Hub ocupa 290,4 GB. Es necesario descargarlo previamente porque en ejecución no se accede al Hub.
-- **VRAM estimada (cálculo a partir del número de parámetros, no dato oficial)**: el DiT de 5B en bf16/fp16 requiere del orden de 10 GB solo para pesos; el de 14B, del orden de 28 GB. A ello hay que sumar el text encoder UMT5, el VAE o el decoder TAEHV y las activaciones de vídeo, por lo que las cifras reales son superiores y no están publicadas.
-- **Modelo 5B**: la model card indica explícitamente que soporta despliegue en una sola GPU a 720P. La inferencia *few-step* se lanza con un único proceso (`python -m edenlive.scripts.infer`), sin paralelismo.
-- **Modelo 14B**: el ejemplo oficial de inferencia *few-step* a 480P usa dos procesos con `torchrun --nproc_per_node=2` y `runtime.sequence_parallel.size=2`. No se especifica una GPU mínima concreta; por tamaño de pesos, una GPU de 80 GB (A100/H100) o varias de 40-48 GB con paralelismo de secuencia son el escenario razonable.
-- **GPU de consumo**: no hay confirmación oficial de que quepa en tarjetas de 24 GB (RTX 4090) o 16 GB. Por el tamaño del DiT de 5B más el resto de componentes, el modo 720P en una 4090 es plausible solo con estrategias de *offload* o cuantización, y el proyecto no publica pesos cuantizados. El 14B no cabe en una GPU de consumo.
-- **Opciones de despliegue**: scripts propios `edenlive.scripts.infer` con ficheros de configuración (`wan21_14b_480p_bidir.yaml`, `wan21_14b_480p_few_step.yaml`, `wan22_5b_720p_bidir.yaml`, `wan22_5b_720p_few_step.yaml`), servicio de tiempo real con `realtime/deploy.conf` y `MODEL_ROOT`, e integración con Diffusers vía `EdenLivePipeline`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- **Latencia y throughput**: el único dato disponible es la declaración de más de 24 FPS en el servicio en tiempo real; no hay cifras de latencia por chunk ni de throughput en offline, ni mediciones independientes del hardware empleado.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio completo ocupa aproximadamente 210 GB (290,4 GB de tamano de repo en el Hub), e incluye pesos de 5B y 14B, dos VAEs, decoders, encoder de texto UMT5, CLIP y encoder de vision.
+- GPU recomendadas: no disponibles en la informacion proporcionada. La model card indica que el modelo de 5B soporta despliegue en una sola GPU a 720P.
+- Cabe en consumer GPU: no disponible; el modelo de 5B es el candidato, pero no se especifican requisitos de VRAM.
+- Opciones de despliegue: inferencia via el repositorio de GitHub (`edenlive.scripts.infer`) con configuraciones YAML por perfil; servicio en tiempo real mediante `realtime/deploy.conf` y la variable `MODEL_ROOT`; integracion con Diffusers (`EdenLivePipeline`). Soporte de paralelismo de secuencia multi-GPU con `torchrun`.
+- Latencia y throughput: mas de 24 FPS en el modo en tiempo real segun la pagina del proyecto; sin cifras adicionales de latencia por chunk.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EdenLive (VAST) | 14B y 5B | Chunks few-step de 4 pasos; escala de minutos declarada | Difusión vídeo-a-vídeo con control DINOv3 sobre proxy y primer fotograma | `edenlive-mixed` (por componente) | Pesos en Hugging Face + código en GitHub |
-| Wan2.1-I2V-14B (Alibaba) | 14B | no disponible en la informacion | Difusión image-to-video; base sobre la que se construye `dit-14b` | Apache 2.0 | Pesos públicos |
-| Wan2.2-TI2V-5B (Alibaba) | 5B | no disponible en la informacion | Difusión texto+imagen a vídeo; base sobre la que se construye `dit-5b` | Apache 2.0 | Pesos públicos |
-| FLUX.2 [klein] (Black Forest Labs) | no disponible | no disponible | Difusión de imagen, usada solo para el primer fotograma del workbench | no disponible en la informacion | Pesos públicos |
+| EdenLive (VAST) | 5B / 14B | No disponible | I2V con renderizado en tiempo real desde referencia proxy | Mixta (edenlive-mixed) | Pesos en Hugging Face, codigo en GitHub |
+| Wan2.1-I2V-14B | 14B | No disponible | Image-to-video offline | Apache 2.0 | Pesos publicos |
+| Wan2.2-TI2V-5B | 5B | No disponible | Text/image-to-video offline | Apache 2.0 | Pesos publicos |
 
-Frente a los modelos base de Wan, la diferencia no está en el tamaño sino en la capa de control: EdenLive añade el encoder de *proxy* y las variantes *few-step* que habilitan el uso interactivo. Conviene señalar que, al derivar de Wan2.1/Wan2.2, los pesos de `dit-*`, `vae-*`, `umt5/` y `scheduler-*` quedan bajo Apache 2.0, mientras que el resto de componentes del paquete tiene condiciones propias. La información disponible no permite comparar rendimiento numérico con alternativas de vídeo generativo en tiempo real.
+EdenLive se construye sobre Wan2.1/Wan2.2 y reutiliza sus VAEs, por lo que la comparacion directa con esos modelos es la mas pertinente: la diferencia principal es el modo de inferencia few-step chunk-autoregresivo y el condicionamiento por video proxy, orientados a streaming en tiempo real en lugar de generacion offline. No se dispone de datos de benchmarks que permitan comparar calidad entre ellos.
 
 ## Limitaciones y advertencias
 
-- **Licencia mixta y fragmentada**: el paquete se distribuye como `edenlive-mixed`. `dit-*`, `vae-*`, `umt5/` y `scheduler-*` son Apache 2.0 por derivación de Wan2.1/Wan2.2, y `decoder-*` es Apache 2.0 (LightTAE de lightx2v). Las condiciones de `clip/`, `vision-encoder/` y `flux-c2f/` no aparecen completas en la información disponible, por lo que es obligatorio revisar el fichero `LICENSE` antes de cualquier uso comercial.
-- **Dependencia del *proxy***: el modelo no genera movimiento libre; hereda la estructura de la referencia. Si el *proxy* tiene oclusiones, errores de geometría o mala cobertura de cámara, esos defectos se propagan al resultado.
-- **Coherencia temporal en secuencias largas**: el modo *few-step* es autorregresivo por chunks de 4 pasos, de modo que puede acumular *drift* de apariencia o color a lo largo de minutos; el modo bidireccional mitiga esto a costa de no ser interactivo.
-- **Riesgo de alucinación visual**: al ser un modelo generativo, puede inventar detalles finos (texto, caras, manos, reflejos) inconsistentes con la referencia, especialmente en zonas de baja resolución o movimiento rápido.
-- **Idiomas no documentados**: la model card no especifica qué lenguas entiende el text encoder UMT5 en este ajuste concreto, por lo que el comportamiento con *prompts* en castellano no está garantizado.
-- **Sesgos**: no hay información sobre la composición del dataset ni sobre evaluaciones de sesgo; los modelos derivados de Wan pueden reproducir estereotipos presentes en datos web a gran escala.
-- **Coste de despliegue elevado**: 210 GB de pesos y la necesidad de GPU de datacenter para el 14B limitan su uso a entornos con infraestructura dedicada; no hay pesos cuantizados publicados que abaraten el despliegue.
-- **Madurez**: 119 descargas y 13 *likes* en el momento de la consulta, con repositorio creado en octubre de 2026 y última actualización ocho días después. El código de inferencia y el servicio en tiempo real viven en un repositorio separado, por lo que la API puede cambiar sin aviso.
-- **Ausencia de benchmarks**: no se han publicado métricas objetivas que permitan validar las cifras de FPS y calidad declaradas de forma independiente.
+- Licencia mixta (edenlive-mixed): los pesos no estan cubiertos por una unica licencia; es necesario revisar el archivo LICENSE y la tabla de licencias por componente antes de cualquier uso comercial. La informacion proporcionada se interrumpe en la tabla de licencias, por lo que la cobertura exacta de componentes como los decoders y el encoder de vision no esta confirmada.
+- El modelo solo genera video condicionado por una referencia visual y un primer fotograma; no es un modelo de texto a video puro ni un modelo de lenguaje.
+- Requiere que el codigo upstream mantenga el estado de interaccion; el repositorio de Hugging Face solo contiene pesos, y la funcionalidad completa depende del repositorio de GitHub.
+- El repositorio es muy pesado (aproximadamente 210 GB en disco, 290,4 GB de tamano de repo), lo que supone una barrera de almacenamiento y descarga considerable.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion visual, idiomas soportados ni comportamiento en dominios fuera de los datos de entrenamiento.
+- No se dispone de datos de benchmarks que permitan estimar la calidad objetiva frente a alternativas.
+- Los requisitos exactos de VRAM no estan publicados; el despliegue en una sola GPU a 720P solo esta confirmado para la variante de 5B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VAST-AI/EdenLive
-- Project page: https://vast-eden.ai/?p=edenlive
-- Repositorio de código (inferencia y servicio en tiempo real): https://github.com/VAST-AI-Research/EdenLive
-- Configuración de despliegue en tiempo real: https://github.com/VAST-AI-Research/EdenLive/blob/main/realtime/deploy.conf
-- Organización VAST en Hugging Face: https://huggingface.co/VAST-AI
-- VAST / Tripo: https://www.tripo3d.ai/
-- Project Eden: https://vast-eden.ai/
-- Wan2.1 / Wan2.2 (modelos base): https://github.com/Wan-Video
+- Pagina del proyecto: https://vast-eden.ai/?p=edenlive
+- Codigo en GitHub: https://github.com/VAST-AI-Research/EdenLive
+- Paper (arXiv): https://arxiv.org/abs/2612.11880
+- Wan2.1 / Wan2.2: https://github.com/Wan-Video
 - Diffusers: https://github.com/huggingface/diffusers
 - DINOv3: https://github.com/facebookresearch/dinov3
 - FLUX.2 [klein] de Black Forest Labs: https://bfl.ai/models/flux-2-klein
-- Decoders LightTAE (LightX2V): https://huggingface.co/lightx2v/Autoencoders
+- Decoders LightTAE de LightX2V: https://huggingface.co/lightx2v/Autoencoders
 - CLIP ViT-H/14 de LAION: https://huggingface.co/laion/CLIP-ViT-H-14-laion2B-s32B-b79K
 - OpenCLIP: https://github.com/mlfoundations/open_clip
-
-Nota: la búsqueda web realizada no devolvió resultados pertinentes sobre este modelo; los enlaces anteriores proceden de la model card y de los metadatos de Hugging Face.
+- VAST / Tripo3D: https://www.tripo3d.ai/
+- Project Eden: https://vast-eden.ai/

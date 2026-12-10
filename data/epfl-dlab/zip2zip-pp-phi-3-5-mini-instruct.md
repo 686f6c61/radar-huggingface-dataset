@@ -1,77 +1,93 @@
 # epfl-dlab/zip2zip-pp-Phi-3.5-mini-instruct
 
 ## Resumen
-Zip2Zip++ es un checkpoint de investigación desarrollado por el EPFL Data Lab (epfl-dlab) a partir de microsoft/Phi-3.5-mini-instruct. Se trata de un ajuste fino que incorpora tokenización adaptativa Zip2Zip++, una técnica que modifica dinámicamente la tokenización para comprimir la secuencia de entrada y reducir el coste computacional en inferencia. El modelo se distribuye en dos revisiones: "main" contiene el checkpoint de entrenamiento original (paso 8000) para reanudar entrenamiento con zip2zip-core, mientras que "hf" ofrece un export autocontenido para inferencia con la librería zip2zip>=0.2.0.
 
-La relevancia actual radica en la creciente necesidad de optimizar la eficiencia de los LLM sin reentrenar desde cero. La tokenización adaptativa permite que el modelo procese texto con un número variable de tokens, lo que puede mejorar el throughput y reducir el uso de memoria en contextos largos. Al heredar la arquitectura transformer de Phi-3.5-mini-instruct, el modelo conserva las capacidades del base (generación de texto, razonamiento, código) aunque las especificaciones exactas de tamaño y contexto no se detallan en la información proporcionada. Es un artefacto orientado a investigación y experimentación más que a despliegue directo en producción.
+zip2zip-pp-Phi-3.5-mini-instruct es un checkpoint de investigación publicado por el laboratorio epfl-dlab (EPFL, Suiza) que aplica la técnica Zip2Zip++ de tokenización adaptativa sobre el modelo base microsoft/Phi-3.5-mini-instruct. No es un modelo nuevo entrenado desde cero, sino un ajuste fino del Phi-3.5-mini que modifica el vocabulario efectivo para comprimir secuencias de tokens frecuentes en tokens únicos, reduciendo la longitud de las secuencias de entrada y salida. Corresponde al paso de entrenamiento 8000.
+
+El modelo resuelve el problema de la ineficiencia de los tokenizadores estáticos: en lugar de tokenizar siempre con el mismo vocabulario fijo, Zip2Zip++ aprende a fusionar secuencias de tokens en tokens compuestos de forma dinámica. Esto puede reducir el número de tokens necesarios para representar texto y, por tanto, el coste computacional y la latencia en inferencia. Es relevante para investigadores que trabajan en eficiencia de tokenización y compresión de contexto, no tanto para uso productivo general.
+
+El repositorio (25,9 GB) mantiene en la rama `main` el checkpoint de entrenamiento original y en la rama `hf` la exportación autocontenida para inferencia con la librería zip2zip. La licencia es MIT, heredada del modelo base. No se dispone de información sobre idiomas soportados más allá de los del Phi-3.5-mini original.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de microsoft/Phi-3.5-mini-instruct) |
-| Parámetros totales | No disponible (heredados del modelo base) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (revisión "hf" para inferencia; revisión "main" para entrenamiento) |
+| Arquitectura | Transformer decoder-only (base: Phi-3.5-mini-instruct) con tokenización adaptativa Zip2Zip++ |
+| Parámetros totales | no disponible (heredados de Phi-3.5-mini-instruct, ~3.8B según el modelo base; no confirmado en la información proporcionada) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base; no confirmada en la información proporcionada) |
+| Tipos de cuantización | no disponible (la exportación usa `dtype="auto"`; no se documentan cuantizaciones específicas) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | checkpoint de entrenamiento en `main`; exportación para inferencia en `hf` (formato no especificado; librería zip2zip, no safetensors/GGUF estándar) |
+| Librería de inferencia | zip2zip >= 0.2.0 |
+| Paso de entrenamiento | 8000 |
+| Tamaño del repositorio | 25,9 GB |
 
 ## Arquitectura y entrenamiento
-El modelo es un checkpoint de Zip2Zip++ basado en la arquitectura transformer de Phi-3.5-mini-instruct. Zip2Zip++ es una evolución de la tokenización adaptativa que permite al modelo agrupar dinámicamente secuencias de caracteres o subpalabras en tokens compuestos, reduciendo la longitud efectiva de la secuencia de entrada. El entrenamiento se realizó hasta el paso 8000, según se indica en la model card, pero no se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovación principal es la tokenización adaptativa, que busca mejorar la eficiencia en inferencia y la compresión del contexto. El repositorio mantiene dos revisiones: "main" con el checkpoint de entrenamiento original para su uso con zip2zip-core, y "hf" con un export autocontenido para inferencia con la librería zip2zip. Esta separación implica que la revisión "main" no es directamente compatible con pipelines estándar de Transformers.
+El modelo parte de microsoft/Phi-3.5-mini-instruct, un transformer decoder-only de la familia Phi-3.5, y le aplica el esquema de tokenización adaptativa Zip2Zip++. En lugar de un vocabulario fijo, Zip2Zip++ permite que el modelo opere con tokens compuestos que representan secuencias de tokens del vocabulario original, de modo que una misma cadena de texto puede codificarse con menos unidades. El checkpoint corresponde al paso 8000 de un proceso de ajuste fino sobre el modelo base.
+
+No se proporciona en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO adicionales sobre el ajuste de tokenización. La innovación técnica principal es la tokenización adaptativa: el modelo y el tokenizador deben usarse conjuntamente a través de la librería zip2zip, y la exportación de la rama `hf` es la única apta para inferencia con Transformers/zip2zip. La rama `main` solo debe usarse con el repositorio zip2zip-plus-plus para reanudar entrenamiento o reproducir la exportación.
 
 ## Capacidades
-- Generación de texto: hereda las capacidades generativas del modelo base Phi-3.5-mini-instruct.
-- Razonamiento y matemáticas: se esperan capacidades similares a las del modelo base, aunque no se documentan en la información proporcionada.
-- Código: el modelo base incluye soporte para generación de código; se desconoce si el ajuste con Zip2Zip++ mantiene el mismo rendimiento.
-- Tokenización adaptativa: capacidad distintiva que permite comprimir la entrada mediante tokens dinámicos.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingües: no disponible (el modelo base soporta varios idiomas, pero no se especifica para este checkpoint).
-- Modo thinking o vision: no disponible.
+
+- Generación de texto autoregresiva, heredada de Phi-3.5-mini-instruct.
+- Tokenización adaptativa con compresión de secuencias mediante tokens compuestos Zip2Zip++.
+- Inferencia a través de la API `Zip2ZipModel` y `Zip2ZipTokenizer` de la librería zip2zip.
+- Compatibilidad con `device_map="auto"` y `dtype="auto"` para despliegue automático.
+- Razonamiento, código y matemáticas: capacidades heredadas del modelo base, no verificadas específicamente para este checkpoint.
+- Tool calling / function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas.
+- Modo thinking, visión o audio: no documentado.
 
 ## Casos de uso
-- Investigación en tokenización adaptativa: evaluar el impacto de Zip2Zip++ en la longitud de secuencia y la precisión en tareas de generación, comparando con la tokenización BPE estándar del modelo base.
-- Reanudación de entrenamiento: usar la revisión "main" con zip2zip-core para continuar el ajuste fino desde el paso 8000, por ejemplo, añadiendo datos de dominio específico.
-- Inferencia eficiente con presupuesto de tokens limitado: desplegar la revisión "hf" en entornos donde el coste por token es alto, aprovechando la compresión adaptativa para reducir el número de tokens generados.
-- Experimentación con contextos largos: probar si la tokenización adaptativa permite manejar secuencias más largas que el modelo base sin aumentar linealmente el coste computacional.
-- Generación de código asistida en investigación: utilizar el modelo para autocompletar fragmentos de código en entornos de desarrollo, validando previamente que las capacidades del base se conservan.
-- Prototipado de asistentes conversacionales: emplear el modelo en diálogos multi-turno para estudiar cómo la tokenización adaptativa afecta a la coherencia y al uso de memoria.
-- Comparación de tokenizadores en pipelines de NLP: integrar el modelo en un framework de evaluación para medir latencia y throughput frente a otros tokenizadores adaptativos.
+
+- Investigación en tokenización adaptativa: comparar la longitud de secuencia y el coste computacional de Zip2Zip++ frente al tokenizador estático de Phi-3.5-mini en corpus controlados, midiendo reducción de tokens y calidad de generación.
+- Compresión de contexto para prompts largos: usar los tokens compuestos para representar secuencias frecuentes con menos unidades y así aliviar la presión sobre la ventana de contexto en tareas de resumen o extracción.
+- Reproducción de experimentos académicos: el checkpoint del paso 8000 permite replicar los resultados del paper de Zip2Zip++ y servir como línea base en estudios de eficiencia.
+- Evaluación de latencia y throughput: medir el impacto real de la tokenización adaptativa en el tiempo por token generado frente al modelo base sin modificar.
+- Ajuste fino posterior sobre dominios específicos: al ser un checkpoint intermedio con licencia MIT, sirve como punto de partida para experimentos que combinen tokenización adaptativa con datos propios.
+- Docencia y formación: ilustrar en cursos de NLP cómo un tokenizador aprendido cambia la relación entre longitud de texto, número de tokens y coste de inferencia.
+- Pruebas de integración con la librería zip2zip: validar pipelines de exportación e inferencia antes de adoptar la técnica en proyectos mayores.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible. Depende del tamaño del modelo base Phi-3.5-mini-instruct y de la cuantización aplicada, pero no se proporcionan cifras.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? no disponible.
-- Opciones de despliegue: la librería zip2zip (>=0.2.0) es el método indicado. No se mencionan vLLM, llama.cpp, Ollama o TGI. La revisión "hf" está pensada para inferencia con Zip2ZipModel y Zip2ZipTokenizer.
-- Latencia y throughput: no disponible. La tokenización adaptativa podría reducir el número de tokens y, potencialmente, la latencia, pero no hay mediciones publicadas en la información proporcionada.
+
+- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 25,9 GB, lo que sugiere pesos en precisión alta; con cuantización a 8 bits o 4 bits el modelo base de ~3.8B cabría en GPUs de consumo, pero no se confirma para esta exportación.
+- GPU recomendadas: no documentadas. Por el tamaño del modelo base, una GPU con 16-24 GB de VRAM (RTX 4090, A10G, L4) sería suficiente en precisión reducida; A100/H100 para precisión completa y lotes grandes.
+- ¿Cabe en GPU de consumo? Probablemente sí en cuantización, pero no está confirmado en la información disponible.
+- Opciones de despliegue: librería zip2zip >= 0.2.0 con `Zip2ZipModel.from_pretrained(..., revision="hf", device_map="auto", dtype="auto")`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tokenización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zip2zip-pp-Phi-3.5-mini-instruct | No disponible (heredado) | No disponible | Zip2Zip++ adaptativa | No disponible | Hugging Face (epfl-dlab) |
-| microsoft/Phi-3.5-mini-instruct | No disponible en la información proporcionada | No disponible en la información proporcionada | BPE estándar | No disponible en la información proporcionada | Hugging Face (microsoft) |
-| Otros modelos con tokenización adaptativa | No disponible | No disponible | No disponible | No disponible | No disponible |
+| zip2zip-pp-Phi-3.5-mini-instruct | ~3.8B (base, no confirmado) | no disponible | Adaptativa Zip2Zip++ | MIT | Hugging Face (rama `hf` para inferencia) |
+| microsoft/Phi-3.5-mini-instruct | ~3.8B | 128K (según modelo base, no confirmado aquí) | Estática estándar | MIT | Hugging Face, ampliamente soportado |
+| Modelos con tokenización adaptativa comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre este checkpoint y el modelo base en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Licencia no disponible: no se puede confirmar si permite uso comercial. Se recomienda contactar con los autores.
-- Es un checkpoint de investigación (paso 8000), no una versión final optimizada para producción.
-- La revisión "main" no es compatible con inferencia estándar; solo la revisión "hf" está preparada para Zip2ZipModel.
-- No se especifican idiomas soportados; el modelo base es multilingüe, pero el ajuste puede haber alterado el equilibrio.
-- Riesgo de alucinación inherente a los modelos de lenguaje, no evaluado en esta ficha.
-- La tokenización adaptativa puede dificultar la integración con herramientas que asumen tokenizadores BPE estándar.
-- No hay benchmarks publicados que validen el rendimiento en tareas concretas.
-- El tamaño del repositorio (25.9 GB) implica requisitos de almacenamiento y transferencia considerables.
+
+- Es un checkpoint de investigación en el paso 8000, no un modelo final pulido para producción.
+- Requiere la librería zip2zip >= 0.2.0 y la rama `hf`; usar `main` para inferencia no es válido.
+- No es compatible con el ecosistema estándar de Transformers, vLLM, llama.cpp u Ollama según la información disponible.
+- Sesgos: heredados del modelo base Phi-3.5-mini-instruct; no documentados específicamente.
+- Riesgo de alucinación: presente como en cualquier modelo generativo; no cuantificado.
+- Idiomas soportados no documentados; no asumir cobertura multilingüe más allá del modelo base.
+- La licencia MIT permite uso comercial, pero el modelo base y las dependencias deben verificarse por separado.
+- El tamaño del repositorio (25,9 GB) implica costes de almacenamiento y descarga considerables.
+- No hay datos publicados de benchmarks que permitan validar la calidad frente al modelo base.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/epfl-dlab/zip2zip-pp-Phi-3.5-mini-instruct
 - Modelo base: https://huggingface.co/microsoft/Phi-3.5-mini-instruct
-- EPFL: https://www.epfl.ch/
-- No se encontraron enlaces a papers, blogs o repositorios adicionales en la búsqueda web proporcionada.
+- Repositorio zip2zip-plus-plus: https://github.com/epfl-dlab/zip2zip-plus-plus

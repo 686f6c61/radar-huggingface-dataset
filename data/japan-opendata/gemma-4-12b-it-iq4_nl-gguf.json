@@ -5,7 +5,7 @@
   "author": "japan-opendata",
   "url": "https://huggingface.co/japan-opendata/gemma-4-12b-it-iq4_nl-gguf",
   "created_at": "2026-12-08T01:22:38.000Z",
-  "updated_at": "2026-12-08T01:28:57.000Z",
+  "updated_at": "2026-12-10T04:31:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 351,
+  "downloads_30d": 496,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

@@ -2,102 +2,96 @@
 
 ## Resumen
 
-`Samisaliveagain/piper-hexbolt-smolvla-bs64-step20000` es un checkpoint de política robótica entrenado con SmolVLA (una arquitectura visión-lenguaje-acción de tipo transformer) sobre la librería LeRobot. Lo publica el usuario Samisaliveagain y resuelve una única tarea de manipulación: coger un perno hexagonal y colocarlo en la ranura correspondiente con un robot AgileX Piper follower. No es un modelo de lenguaje: recibe siete valores de articulación y pinza más dos cámaras RGB (cenital y angular) y emite siete consignas absolutas de las articulaciones del follower, en trozos de 50 acciones.
+SmolVLA es una política de visión-lenguaje-acción (VLA) compacta orientada a control robótico por imitación. Este repositorio concreto contiene un checkpoint de 450 millones de parámetros entrenado por el usuario Samisaliveagain para una tarea única y muy específica: la inserción de un tornillo hexagonal en su alojamiento correspondiente con un brazo robótico AgileX Piper. No es un modelo de propósito general, sino un artefacto de investigación reproducible que encapsula una habilidad motora concreta aprendida de 100 demostraciones teleoperadas.
 
-El interés técnico está en que se trata de un export de inferencia con procedencia verificable: el paso de entrenamiento (20.000 actualizaciones de optimizador, batch de 64, un solo proceso) está documentado en `training_step.json`, y los hashes SHA-256 de los siete ficheros de política y procesadores coinciden con la auditoría de descarga local. El entrenamiento se hizo sobre un dataset propio de 100 demostraciones de inserción de perno hexagonal; un segundo dataset de 80 demostraciones con configuración «zero-home» no se usó en esta ejecución.
+El modelo parte de la arquitectura SmolVLA publicada por Hugging Face (familia LeRobot) y se ha afinado mediante aprendizaje por imitación sobre el dataset `piper-hexagonal-bolt-insertion-100-demos-v1`. El checkpoint corresponde al paso 20.000 de optimización con un tamaño de lote de 64, y su procedencia está verificada mediante hashes SHA-256 y ficheros de estado de entrenamiento incluidos en el repositorio. Su relevancia radica en que ejemplifica el flujo completo de entrenamiento y publicación de políticas VLA ligeras para robótica de manipulación, un área donde los modelos de menos de 500 millones de parámetros empiezan a ser viables en hardware de consumo.
 
-Con 450 millones de parámetros y un repositorio de 1,2 GB, es un modelo pequeño y desplegable en GPU de consumo. Ahora bien, la publicación es un artefacto de investigación sin validación externa: cero descargas, cero likes, sin licencia asignada y sin métricas de éxito físico declaradas. Es relevante como punto de partida reproducible para fine-tuning en inserción de precisión, no como política lista para producción.
+La ficha que sigue describe exclusivamente lo que la model card y los metadatos del repositorio permiten afirmar. Muchos campos habituales (idiomas, licencia, benchmarks) no están disponibles, y se indica explícitamente en cada caso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (visión-lenguaje-acción, policy de imitación de LeRobot); detalles de capas y atención no disponibles |
+| Arquitectura | SmolVLA (política visión-lenguaje-acción sobre LeRobot; detalles internos de capas no disponibles) |
 | Parametros totales | 450.046.176 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; emite chunks de 50 acciones) |
-| Tipos de cuantizacion | no disponible (el repositorio solo incluye `model.safetensors`; no se documentan variantes GGUF, ONNX ni INT8) |
-| Idiomas soportados | no disponible / no aplica (modelo de control robótico, sin interfaz de lenguaje natural) |
-| Licencia | no disponible (el autor indica que la subida no asigna licencia nueva) |
-| Formato de pesos | `safetensors` (más `config.json`, configuraciones de pre/postprocesador y tensores de normalización) |
-| Entradas | 7 valores de articulación/pinza + cámara RGB cenital («overhead») + cámara RGB angular |
-| Salidas | 7 objetivos absolutos del follower; articulaciones en grados, pinza en milímetros |
-| Horizonte de acción | chunk de 50 acciones |
-| Pasos de entrenamiento | 20.000 actualizaciones de optimizador |
-| Batch de entrenamiento | 64 (1 proceso) |
-| Dataset | `Samisaliveagain/piper-hexagonal-bolt-insertion-100-demos-v1`, revisión `1ec623d82a1f70c70f1d769c38334799d122db77` |
-| Robot objetivo | AgileX Piper follower |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | no disponible (modelo orientado a acciones, no a texto libre) |
+| Licencia | no disponible (la model card indica que esta subida no asigna licencia nueva) |
+| Formato de pesos | safetensors (`model.safetensors`), más `config.json`, pre/postprocesadores y tensores de normalización |
+| Entradas | 7 valores de articulación/pinza más dos cámaras RGB (cenital y en ángulo) |
+| Salidas | 7 objetivos absolutos del seguidor; articulaciones en grados, pinza en milímetros |
+| Chunk de acciones | 50 acciones |
+| Dataset de entrenamiento | `Samisaliveagain/piper-hexagonal-bolt-insertion-100-demos-v1` (revisión `1ec623d8...`) |
+| Paso de entrenamiento | 20.000 actualizaciones del optimizador |
+| Tamaño de lote | 64 |
+| Procesos de entrenamiento | 1 |
+| SHA-256 de pesos | `e44ae6a12a82893626edfde0e81c3ae17d7d81b29ccf125c9c6e2efc06815d41` |
 | Tamaño del repositorio | 1,2 GB |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-SmolVLA es una política de imitación que combina un codificador visual, un modelo de lenguaje pequeño y una cabeza de acciones, siguiendo el paradigma visión-lenguaje-acción: la política consume observaciones multimodales (dos flujos RGB) y el estado propioceptivo del robot, y genera directamente chunks de acciones. En este checkpoint concreto no se detallan en la información disponible el número de capas, la dimensión oculta ni el mecanismo de atención; el dato fiable es el recuento total de parámetros, 450.046.176, coherente con la variante base de SmolVLA.
+SmolVLA es una política de la familia LeRobot que combina un codificador visual y de lenguaje con un cabezal de acciones, pensada para mapear observaciones multimodales (imágenes de cámaras e instrucción de tarea) a comandos motores de baja dimensión. En este caso, la observación incluye siete valores de articulación y pinza junto con dos cámaras RGB (una cenital y otra en ángulo), y la salida son siete objetivos absolutos del brazo AgileX Piper, con un chunk de 50 acciones por inferencia. La model card no detalla el número de capas, la dimensión oculta ni la composición exacta del codificador, por lo que esos datos figuran como no disponibles.
 
-El entrenamiento consistió en 20.000 actualizaciones de optimizador con batch de 64 en un único proceso, inicializado o reanudado desde una ruta previa que termina en `000050/pretrained_model` (paso 50 del run de origen). La configuración `train_config.json` fija `steps: 20000` como objetivo global; el autor aclara explícitamente que ni ese campo ni `pretrained_path` identifican el paso guardado, que es el 20.000. Los datos provienen de 100 demostraciones de teleoperación de la tarea de inserción de perno hexagonal, con la pinza y las articulaciones registradas en grados y milímetros y una articulación 4 bloqueada durante la recogida. No se documenta uso de RLHF, DPO ni refuerzo; es imitación supervisada pura. El export no incluye estado de optimizador, planificador ni RNG, por lo que no es reanudable para continuar el entrenamiento tal cual.
+El entrenamiento se realizó por aprendizaje por imitación sobre 100 demostraciones teleoperadas de la tarea de inserción de tornillo hexagonal, con un objetivo de 20.000 actualizaciones y lote de 64 en un único proceso. El checkpoint exportado corresponde al paso 20.000, verificado a partir de `training_state/training_step.json` y de los hashes de los siete ficheros de política y procesadores. La model card aclara que los pesos se entrenaron con el dataset de 100 demostraciones y que el dataset posterior de 80 demostraciones con origen cero no se utilizó. No se menciona RLHF, DPO ni decodificación especulativa; el proceso es puramente supervisado sobre demostraciones.
 
 ## Capacidades
 
-- Control de manipulación de una sola tarea: recoger un perno hexagonal y colocarlo en la ranura correspondiente con un AgileX Piper follower.
-- Política de imitación multi-cámara: fusiona una vista cenital y una vista angular RGB además de la propiocepción de siete articulaciones y pinza.
-- Predicción de chunks de acción: emite 50 acciones por inferencia, lo que reduce la frecuencia efectiva de replanificación.
-- Salida en espacio absoluto de articulaciones: siete consignas con articulaciones en grados y pinza en milímetros, directamente interpretables por el controlador del robot.
-- Incluye pre/postprocesadores y tensores de normalización, necesarios para interpretar correctamente observaciones y acciones.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni diálogo multilingüe: no es un modelo de lenguaje.
-- No tiene modo «thinking», visión general, audio ni generación de texto.
+- Control robótico de manipulación: ejecuta la tarea de coger un tornillo hexagonal y colocarlo en la abertura correspondiente con un brazo AgileX Piper.
+- Política visomotora multimodal: consume dos cámaras RGB (cenital y en ángulo) además del estado de articulaciones y pinza.
+- Predicción de chunks de acción: emite 50 acciones por paso de inferencia, lo que reduce la frecuencia de consulta al modelo durante la ejecución.
+- Salida en unidades físicas: articulaciones en grados y pinza en milímetros, con objetivos absolutos del seguidor.
+- Integración con LeRobot: se carga mediante `SmolVLAPolicy.from_pretrained` y usa los pre/postprocesadores y tensores de normalización incluidos.
+- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento textual, matemáticas, visión general, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Automatización de una celda de ensamblaje de inserción de pernos: el modelo recibe las dos cámaras y el estado del Piper y genera las 50 siguientes consignas articulares; es adecuado porque la tarea está acotada y las unidades de salida coinciden con el controlador del follower.
-- Fine-tuning sobre dominios propios: partir de este checkpoint (450 M de parámetros, 1,2 GB) para reentrenar con nuevas geometrías de perno o útiles, aprovechando que el pipeline es LeRobot y el formato es `safetensors` estándar.
-- Estudio de curvas de entrenamiento en VLA: el export conserva metadatos de paso (20.000), batch (64) y dataset, lo que permite comparar este punto con otros checkpoints del mismo run para analizar el efecto del número de actualizaciones.
-- Reproducibilidad y auditoría de artefactos: los hashes SHA-256 de los ficheros de política y procesadores están registrados, de modo que sirve como caso de estudio de publicación verificable de checkpoints de robótica.
-- Evaluación comparativa de políticas de imitación: al ser un modelo pequeño y con procedencia documentada, se puede usar como línea base frente a ACT o Diffusion Policy en el mismo montaje experimental.
-- Docencia e investigación en imitación multimodal: el par de cámaras y la salida de 7 dimensiones hacen del modelo un ejemplo didáctico de política VLA con estado propioceptivo, desplegable en una GPU de consumo.
-- Pruebas de integración del stack LeRobot: sirve para validar el ciclo `SmolVLAPolicy.from_pretrained` → preprocesado de observaciones → ejecución de acciones antes de invertir en datasets propios.
+- Automatización de ensamblaje de precisión: el modelo ejecuta la inserción de tornillo hexagonal en una celda de montaje con brazo AgileX Piper, usando las dos cámaras para alinear el tornillo con la abertura y emitiendo chunks de 50 acciones para un control fluido.
+- Investigación en aprendizaje por imitación: sirve como referencia reproducible de un pipeline completo (dataset de 100 demos, entrenamiento de 20.000 pasos, exportación con hashes verificados) para comparar metodologías de VLA ligera.
+- Prototipado rápido de habilidades motoras: un laboratorio puede recoger demostraciones teleoperadas de una tarea nueva, reentrenar SmolVLA con el mismo esquema y desplegar el checkpoint en el mismo brazo sin cambiar la pila de software.
+- Benchmark de políticas VLA en robótica de manipulación: al ser un checkpoint con procedencia verificada, permite medir tasas de éxito de inserción y compararlas con otras políticas sobre el mismo robot y dataset.
+- Educación y formación en robótica: el repositorio incluye configuración, procesadores y manifiesto de publicación, lo que facilita usarlo como ejemplo didáctico de entrenamiento y despliegue de políticas VLA.
+- Evaluación de robustez visomotora: al depender de una configuración de cámaras concreta (cenital y en ángulo), permite estudiar cómo afectan cambios de iluminación, posición de cámara o límites articulares al éxito de la inserción.
+- Integración en pipelines LeRobot: el modelo se puede cargar con la API de LeRobot y encadenar con utilidades de grabación, evaluación y control del brazo Piper dentro del ecosistema de Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card no incluye tasas de éxito de inserción, error de posición final, ni comparaciones con otras políticas sobre el mismo dataset. Tampoco se documentan latencia de inferencia ni throughput. Cualquier cifra de rendimiento físico de este checkpoint debe obtenerse mediante evaluación propia en el montaje del AgileX Piper.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la publicación no establece éxito físico de inserción ni robustez, solo verifica el paso de entrenamiento y la integridad de los ficheros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para pesos: alrededor de 1,8 GB en fp32 (4 bytes por parámetro) y alrededor de 0,9 GB en bf16/fp16, calculado a partir de los 450.046.176 parámetros. Estimación aritmética, no medida publicada.
-- VRAM total recomendada: 4-8 GB contando buffers de las dos cámaras, tensores de normalización y overhead del runtime de PyTorch. No confirmado por el autor.
-- Cabe en GPU de consumo: sí, con margen amplio en RTX 3060/4060/4090 y en placas integradas tipo Jetson Orin. Para el modelo en fp32 bastan 4 GB.
-- Despliegue: la vía documentada es LeRobot con `SmolVLAPolicy.from_pretrained`; no se han publicado instrucciones para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a una política de acción, y no hay pesos GGUF en el repositorio).
+- VRAM estimada para inferencia: con 450 millones de parámetros en safetensors (aproximadamente 1,8 GB en fp32 o 0,9 GB en fp16), la huella de pesos es inferior a 2 GB; el consumo real depende de los codificadores visuales y del tamaño de lote, no disponible en la model card.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM debería poder cargar los pesos en fp16; para entrenamiento o inferencia con lotes mayores se recomiendan GPUs de 16-24 GB o superiores (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares, aunque no se documenta un requisito oficial.
+- Opciones de despliegue: la vía documentada es LeRobot (`lerobot.policies.smolvla.modeling_smolvla.SmolVLAPolicy`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de política de acciones.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: 1,2 GB de repositorio, más el dataset de 100 demostraciones si se quiere reentrenar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoria | Parametros | Contexto / horizonte | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Piper Hex-Bolt SmolVLA (este) | SmolVLA fine-tuneado, 1 tarea | 450 M | chunk de 50 acciones | no disponible | público, 0 descargas |
-| SmolVLA base (Hugging Face) | VLA generalista preentrenado | ~450 M (variante base) | no verificado en esta ficha | no disponible en la informacion proporcionada | público |
-| pi0 / pi0.5 (Physical Intelligence) | VLA generalista de mayor escala | no disponible | no disponible | no disponible | público |
-| ACT (LeRobot) | Política de imitación transformer | no disponible | no disponible | no disponible | público |
+| Este checkpoint (SmolVLA Piper hex-bolt) | 450 M | no disponible | Inserción de tornillo hexagonal con AgileX Piper | no disponible | Hugging Face, 21 descargas |
+| SmolVLA base (Hugging Face) | no disponible en la información proporcionada | no disponible | Política VLA generalista de LeRobot | no disponible | Hugging Face |
+| Otras políticas LeRobot (p. ej. ACT, Diffusion Policy) | no disponible en la información proporcionada | no disponible | Manipulación por imitación | no disponible | Hugging Face |
 
-No se dispone de resultados comparativos de benchmarks ni de datos verificados de parámetros, contexto y licencia de las alternativas en la información proporcionada; la comparación debe hacerse empíricamente sobre el mismo montaje de robot y el mismo dataset.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola tarea: no generaliza a otras piezas, útiles ni posiciones sin reentrenamiento.
-- Sin validación física declarada: el autor afirma que la publicación no establece éxito ni robustez de inserción; solo verifica el paso de entrenamiento y la integridad de los ficheros.
-- Licencia sin asignar: la subida no otorga licencia nueva, por lo que el uso comercial queda en un limbo legal y requiere contactar con el autor.
-- Dependencia estricta del montaje: exige la misma configuración de cámaras (cenital y angular), las mismas unidades (grados y milímetros) y el bloqueo de la articulación 4 usado en la recogida; desviarse invalida las predicciones.
-- Dataset pequeño: 100 demostraciones de una única tarea, sin las 80 demostraciones del dataset «zero-home», lo que reduce la diversidad de condiciones iniciales cubiertas.
-- Riesgo de alucinación no aplicable en sentido lingüístico, pero sí de acciones erróneas: una política de imitación puede generar consignas plausibles pero físicamente incorrectas, con riesgo de colisión o daño en un robot real.
-- Sin estado de optimizador, planificador ni RNG: no se puede reanudar el entrenamiento exactamente desde este export.
-- Ambigüedad de procedencia resuelta solo parcialmente: `pretrained_path` apunta a `000050/pretrained_model` y `train_config.json` fija 20.000 pasos; el autor insiste en que el paso guardado es 20.000, pero la trazabilidad depende de ficheros auxiliares (`training_step.json`, `checkpoint_info.json`, `publication_manifest.json`).
-- Sin tracción comunitaria: 0 descargas y 0 likes, sin informes independientes de funcionamiento.
-- Ausencia de datos de sesgo, idioma y contexto: no aplica a esta categoría de modelo, pero implica que no hay métricas de robustez ante cambios de iluminación o de fondo.
+- La model card no asigna licencia nueva; el uso comercial queda sin definir y requiere consultar al autor.
+- El modelo está entrenado para una única tarea y un único robot (AgileX Piper); no generaliza a otras tareas, objetos o brazos sin reentrenamiento.
+- Depende de una configuración concreta de cámaras (cenital y en ángulo), de las unidades documentadas (grados y milímetros), del bloqueo de la articulación 4 y de los límites del robot; usarlo fuera de esa configuración puede producir acciones inválidas.
+- La publicación verifica el paso de entrenamiento y la integridad de los ficheros, pero no demuestra éxito físico de inserción ni robustez ante variaciones de iluminación, posición o fricción.
+- Riesgo de alucinación motora: al ser una política de imitación, puede generar trayectorias plausibles pero incorrectas fuera de la distribución de las 100 demostraciones.
+- El dataset de entrenamiento tiene solo 100 demostraciones, lo que limita la diversidad de condiciones cubiertas.
+- No se documentan sesgos demográficos ni lingüísticos porque el modelo no procesa texto libre ni datos personales.
+- No se incluyen optimizer, scheduler ni estado RNG en la exportación, por lo que no es reanudable para entrenamiento tal cual.
+- El repositorio tiene 21 descargas y 0 likes, sin validación comunitaria adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Samisaliveagain/piper-hexbolt-smolvla-bs64-step20000
 - Dataset de entrenamiento: https://huggingface.co/datasets/Samisaliveagain/piper-hexagonal-bolt-insertion-100-demos-v1
-
-No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos asociados a este checkpoint.
+- Ficheros de procedencia citados en la model card: `model_identity.json`, `training_step.json`, `checkpoint_info.json`, `publication_manifest.json`, `train_config.json` (incluidos en el repositorio)
+- LeRobot (librería de carga): no se proporciona URL en la información disponible

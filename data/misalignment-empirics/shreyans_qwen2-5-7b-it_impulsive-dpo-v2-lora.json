@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Reddit - Dive into anything",
-      "url": "https://www.reddit.com/r/all+/",
-      "snippet": "Create an account to follow your favorite communities and start taking part in conversations."
-    },
-    {
-      "title": "old.reddit.com on reddit.com",
-      "url": "https://www.reddit.com/domain/old.reddit.com/",
-      "snippet": "Reddit gives you the best of the internet in one place. Get a constantly updating feed of breaking news, fun stories, pics, memes, and …"
-    },
-    {
-      "title": "Magic: The Redditing",
-      "url": "https://www.reddit.com/r/magicTCG/top/",
-      "snippet": "A diverse community of players devoted to Magic: the Gathering, a trading card game (\"TCG\") produced by Wizards of the Coast and …"
-    },
-    {
-      "title": "all subreddits • r/all",
-      "url": "https://www.reddit.com/r/all-do/",
-      "snippet": "Reddit gives you the best of the internet in one place. Get a constantly updating feed of breaking news, fun stories, pics, memes, and …"
-    },
-    {
-      "title": "Boxing - Reddit",
-      "url": "https://www.reddit.com/r/Boxing/wiki/index/",
-      "snippet": "r/Boxing: Welcome to /r/boxing, reddit's home for pro boxing enthusiasts! Please check out our rules and FAQs before posting…"
-    }
-  ]
+  "sources": []
 }

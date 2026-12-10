@@ -2,104 +2,88 @@
 
 ## Resumen
 
-`awais61/mindsync-mental-health-phi4-mini-merged` es un ajuste fino del modelo Phi-4-mini de Microsoft (3.836.021.760 parametros, segun los pesos safetensors del repositorio) orientado a un asistente conversacional de salud mental denominado MindSync. Lo publica el desarrollador awais61 (Awais Ali Raza) bajo licencia Apache-2.0 y esta pensado exclusivamente para ingles. El problema que aborda es el de especializar un modelo pequeno y desplegable en local en conversaciones de apoyo emocional, en lugar de depender de APIs propietarias de mayor coste.
+mindsync-mental-health-phi4-mini-merged es un ajuste fino (fine-tuning) del modelo Phi-4-mini-instruct de Microsoft, publicado por el usuario awais61 en Hugging Face. El modelo parte de la version cuantizada en 4 bits de Unsloth (unsloth/Phi-4-mini-instruct-unsloth-bnb-4bit) y se ha entrenado con la libreria Unsloth junto con TRL de Hugging Face, segun indica el autor. Su proposito declarado, a juzgar por el nombre, es el de un asistente conversacional orientado a salud mental, aunque la model card no documenta el dataset de entrenamiento ni el proceso de alineacion.
 
-Tecnicamente es un transformer decoder-only denso de la familia Phi-3/Phi-4-mini (el repositorio declara `phi3` como arquitectura en transformers), derivado de `unsloth/phi-4-mini-instruct-unsloth-bnb-4bit` y entrenado con Unsloth y TRL. El repositorio contiene una version "merged", es decir, los pesos del adaptador LoRA ya fusionados con el modelo base, con un tamano de 7,7 GB que corresponde a una representacion en precision de 16 bits.
+Tecnicamente se trata de un transformer denso de tipo Phi-3/Phi-4-mini con 3.836.021.760 parametros (aproximadamente 3,8 mil millones), empaquetado en safetensors con un tamano de repositorio de 15,4 GB, lo que sugiere pesos en precision alta tras la fusion de los adaptadores LoRA sobre la base cuantizada. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
-Su relevancia practica es limitada pero concreta: se trata de un modelo de menos de 4.000 millones de parametros, ejecutable en GPUs de consumo, especializado en un dominio sensible donde el tono y la seguridad de las respuestas importan mas que el rendimiento bruto en benchmarks. No se ha publicado ninguna evaluacion cuantitativa, ficha de datos de entrenamiento ni comparativa de rendimiento en la informacion disponible.
+La relevancia de esta ficha es acotada: se trata de un modelo de nicho con 16 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica detallada. Resulta util como ejemplo de pipeline de fine-tuning ligero con Unsloth, pero no como modelo de referencia para produccion sin una evaluacion propia previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso, familia Phi-3 / Phi-4-mini (etiqueta `phi3` en transformers, con `custom_code`) |
-| Parametros totales | 3.836.021.760 (aproximadamente 3,84 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso (familia Phi-3/Phi-4-mini, `phi3` en transformers) |
+| Parametros totales | 3.836.021.760 (3,8 B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No se publican cuantizaciones oficiales; el repositorio solo contiene safetensors. El modelo base de partida estaba cuantizado en bitsandbytes 4-bit para el entrenamiento |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | no disponible (el modelo base de partida era bnb-4bit; los pesos publicados son safetensors) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Tamano del repositorio | 7,7 GB |
-| Modelo base | unsloth/phi-4-mini-instruct-unsloth-bnb-4bit |
-| Version | merged (adaptadores LoRA fusionados) |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
-| Fecha de creacion (metadatos) | 2026-10-01 |
+| Formato de pesos | safetensors (libreria transformers, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Phi-4-mini, un transformer decoder-only denso de menos de 4.000 millones de parametros desarrollado por Microsoft. El repositorio etiqueta la arquitectura como `phi3` y declara `custom_code`, lo que implica que la carga del modelo puede requerir `trust_remote_code=True` en transformers. El punto de partida del ajuste no es el modelo base original, sino la version ya cuantizada en 4 bits de Unsloth (`unsloth/phi-4-mini-instruct-unsloth-bnb-4bit`), sobre la que se aplico un entrenamiento LoRA eficiente en memoria.
+El modelo es un transformer decoder-only denso de la familia Phi-4-mini, con 3,8 mil millones de parametros. El pipeline de entrenamiento declarado por el autor consiste en un fine-tuning sobre la version de Phi-4-mini-instruct cuantizada en 4 bits por Unsloth, utilizando Unsloth y la libreria TRL de Hugging Face; el autor afirma que el entrenamiento fue "2x mas rapido" gracias a Unsloth, aunque no aporta detalles sobre hiperparametros, numero de pasos ni tamano del dataset. El sufijo "merged" del nombre indica que los adaptadores LoRA resultantes se fusionaron con los pesos base para producir un checkpoint unico en safetensors.
 
-El autor indica que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, con una velocidad declarada aproximadamente dos veces superior a la de un ajuste convencional. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, si hubo fases de RLHF o DPO, ni los hiperparametros del ajuste. Tampoco se detalla el proceso de fusion ni si la cuantizacion previa del modelo base introduce perdida adicional de calidad tras el merge. La denominacion "mental-health" y la descripcion del proyecto MindSync en el perfil del autor sugieren un corpus de conversaciones de apoyo psicologico, pero se trata de una inferencia, no de un dato confirmado.
+No se documenta en la informacion disponible la composicion del dataset de entrenamiento, si hubo RLHF, DPO o cualquier otra fase de alineacion, ni innovaciones tecnicas adicionales mas alla del uso de Unsloth para eficiencia de entrenamiento. Tampoco se especifica la longitud de contexto efectiva tras el fine-tuning, por lo que se desconoce si se mantiene la del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles, con enfasis declarado en tematicas de salud mental y apoyo emocional.
-- Ajuste instructivo heredado del modelo base Phi-4-mini-instruct, que aporta seguimiento de instrucciones y formateo de respuestas.
-- Razonamiento y matematicas basicas: capacidades heredadas del modelo base, sin evaluacion publicada en esta version ajustada.
-- Generacion de codigo: capacidad heredada del modelo base, no verificada tras el ajuste de dominio.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada para esta version ajustada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
-- Capacidad especial: no se declara modo de razonamiento explicito (thinking mode), vision ni audio en esta ficha.
+- Generacion de texto conversacional en ingles, heredada de Phi-4-mini-instruct.
+- Razonamiento y matematicas basicas, segun las capacidades del modelo base (no verificadas en este checkpoint).
+- Generacion de codigo, como capacidad heredada del modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada para este checkpoint.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidad especial de salud mental: el nombre del modelo sugiere un ajuste orientado a conversaciones de apoyo emocional o psicologico, pero no se documenta el alcance ni la metodologia.
 
 ## Casos de uso
 
-- Prototipo de asistente conversacional de salud mental: el modelo puede mantener dialogos de acompanamiento emocional en ingles dentro de una aplicacion tipo chatbot, gracias a su ajuste especifico de dominio y a su tamano reducido, que permite desplegarlo en un servidor modesto o incluso en local.
-- Triaje y derivacion a profesionales: puede usarse como primera capa de un flujo que detecte senales de riesgo y derive a un profesional humano, siempre con supervision y sin emitir diagnosticos.
-- Diario emocional con respuestas generadas: integrado en una aplicacion de registro de estado de animo, el modelo puede resumir entradas y ofrecer respuestas de apoyo redactadas en ingles, manteniendo la coherencia entre sesiones si se gestiona el historial desde la aplicacion.
-- Generacion de materiales psicoeducativos: redaccion de textos divulgativos sobre estres, ansiedad o higiene del sueno, revisados posteriormente por un profesional antes de su publicacion.
-- Investigacion en NLP clinico: servir como linea base ajustada por dominio para comparar tecnicas de fine-tuning en un modelo de 4B con licencia permisiva y pesos abiertos.
-- Despliegue on-premise con requisitos de privacidad: al ser un modelo pequeno y con pesos descargables, puede ejecutarse en infraestructura propia sin enviar conversaciones sensibles a APIs externas.
-- Preprocesado y clasificacion de texto de apoyo: uso del modelo junto a cabeceras de clasificacion (por ejemplo, `AutoModelForCausalLM` con prompts de etiquetado) para categorizar mensajes de usuarios en un sistema de monitorizacion.
-- Generacion de resumenes de conversaciones largas: condensar sesiones de chat en resumenes estructurados para el seguimiento por parte de un terapeuta, sujeto a los limites de contexto reales del modelo, que no se documentan.
+- Prototipado de asistentes conversacionales de apoyo emocional: el modelo puede generar respuestas en ingles en un contexto de escucha activa, aunque requiere validacion clinica antes de cualquier uso real.
+- Investigacion sobre fine-tuning ligero: sirve como ejemplo reproducible de pipeline Unsloth + TRL sobre un modelo de 3,8 B, util para estudiar costes y resultados de ajustes de bajo rango.
+- Generacion de texto en ingles para tareas generales: al heredar Phi-4-mini-instruct, puede emplearse en resumen, redaccion y respuesta a preguntas simples en ingles.
+- Base para experimentos de alineacion: investigadores pueden partir de este checkpoint para aplicar DPO o RLHF y comparar con el modelo base.
+- Chatbot de divulgacion en salud mental: con supervision humana y avisos claros, podria emplearse en entornos educativos para responder preguntas frecuentes sobre bienestar emocional.
+- Evaluacion de sesgos en modelos especializados: util para estudiar como un fine-tuning tematico afecta al comportamiento del modelo base en dominios sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de tareas especificas de salud mental, y no se ha publicado ninguna comparativa frente al modelo base Phi-4-mini-instruct que permita cuantificar el efecto del ajuste.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en el repositorio: 7,7 GB, correspondientes a 3.836.021.760 parametros en precision de 16 bits (3,84e9 x 2 bytes = 7,67 GB). A partir de este dato, la VRAM necesaria para inferencia en fp16 se situa en torno a 9-10 GB, incluyendo overhead del runtime y cache KV para contextos cortos. Es una estimacion aritmetica derivada del tamano de los pesos, no una medicion publicada.
-- Cuantizacion a 4 bits (por ejemplo, GGUF Q4_K_M o bitsandbytes NF4): reduciria los pesos a aproximadamente 2,2-2,5 GB, con un consumo total estimado en 3-4 GB de VRAM.
-- GPU recomendadas por escenario: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090 para inferencia en fp16 en una sola GPU de consumo; A100 40 GB u 80 GB y H100 para despliegue con concurrencia alta o lotes grandes.
-- Cabe en GPU de consumo: si, en fp16 en cualquier GPU con 12 GB o mas, y en cuantizacion de 4 bits en GPUs de 6-8 GB.
-- Opciones de despliegue: transformers (libreria declarada), vLLM, text-generation-inference (el repositorio incluye la etiqueta `text-generation-inference`) y, previa conversion manual a GGUF, llama.cpp u Ollama. No se publican artefactos GGUF en el repositorio.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de latencia en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16: aproximadamente 8 GB para los 3,8 B de parametros, mas overhead de activaciones y cache KV.
+- VRAM estimada en cuantizacion 4 bits (GGUF/AWQ): en torno a 3-4 GB, aunque no se distribuyen pesos cuantizados en el repositorio.
+- GPU recomendadas: A100 o H100 para despliegue en fp16 con lotes grandes; RTX 4090 o RTX 3090 para inferencia en fp16 de una sola peticion.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16 (por ejemplo RTX 3060 Ti, RTX 4060 Ti) y en tarjetas con 4-6 GB si se cuantiza a 4 bits.
+- Opciones de despliegue: transformers, text-generation-inference (tag declarado), vLLM y llama.cpp/Ollama tras conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Los datos de rendimiento de los modelos comparados no estan disponibles en la informacion proporcionada; la comparacion se limita a caracteristicas objetivas de sus fichas publicas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mindsync-mental-health-phi4-mini-merged | 3,8 B | no disponible | Apache 2.0 | Hugging Face (16 descargas) |
+| microsoft/Phi-4-mini-instruct | 3,8 B | no disponible | MIT | Hugging Face (ampliamente usado) |
+| Qwen2.5-3B-Instruct | 3,1 B | 32.768 tokens | Apache 2.0 | Hugging Face |
+| Llama-3.2-3B-Instruct | 3,2 B | 128.000 tokens | Llama 3.2 Community License | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
-|---|---|---|---|---|---|
-| awais61/mindsync-mental-health-phi4-mini-merged | 3,84B | no disponible | apache-2.0 | Ingles | Hugging Face, safetensors, 0 descargas |
-| microsoft/Phi-4-mini-instruct (modelo base) | 3,8B | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Multilingue segun su ficha publica | Hugging Face |
-| Qwen/Qwen2.5-3B | 3,09B | no disponible en la informacion proporcionada | Qwen Research (no apache-2.0) | Multilingue | Hugging Face |
-| meta-llama/Llama-3.2-3B-Instruct | 3,21B | no disponible en la informacion proporcionada | Llama 3.2 Community License | Multilingue (8 idiomas declarados) | Hugging Face con acceso aceptado |
-
-Nota: la ficha del modelo ajustado no aporta datos de contexto, licencia del base ni benchmarks, por lo que no es posible establecer una comparacion de rendimiento fiable. La ventaja diferencial de este modelo es la especializacion de dominio y su licencia Apache-2.0 en el artefacto publicado; su desventaja es la ausencia total de evaluacion y de historial de uso.
+El checkpoint aqui descrito comparte arquitectura y tamano con Phi-4-mini-instruct, del que deriva, pero carece de la documentacion y evaluacion publicas de las alternativas. Los datos de contexto y rendimiento de los modelos comparados no se han verificado en esta busqueda y deben consultarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Dominio sensible: se trata de un asistente de salud mental. No es un dispositivo medico ni una herramienta de diagnostico clinico. Las fuentes del proyecto MindSync advierten explicitamente de que es un prototipo de investigacion y de que cualquier senal de riesgo debe ser revisada por un profesional cualificado.
-- Riesgo de alucinacion: un modelo de 3,8B ajustado en un dominio sensible puede generar consejo terapeutico incorrecto, invalidante o potencialmente danino con un tono aparentemente seguro. No se ha publicado ninguna evaluacion de seguridad.
-- Ausencia de evaluacion: 0 descargas y 0 likes, sin benchmarks, sin ficha de datos ni analisis de sesgos. No hay evidencia empirica de que el ajuste mejore al modelo base.
-- Idioma: solo ingles. No hay soporte declarado de castellano ni de otras lenguas, lo que invalida su uso directo en productos en espanol.
-- Herencia del proceso de entrenamiento: el ajuste parte de una cuantizacion bitsandbytes 4-bit y se ha fusionado en safetensors de 16 bits. Este flujo puede degradar la calidad respecto a un ajuste sobre pesos completos, aunque no se ha cuantificado el impacto.
-- Limitaciones de contexto: la longitud de contexto efectiva no se documenta. Para conversaciones largas de acompanamiento, el truncado puede provocar perdida de informacion critica del historial.
-- Licencia: el artefacto se publica como apache-2.0, pero conviene verificar las condiciones del modelo base de Microsoft antes de un uso comercial, ya que la informacion disponible no aclara la licencia del Phi-4-mini subyacente.
-- Carga del modelo: la etiqueta `custom_code` implica que puede ser necesario `trust_remote_code=True`, lo que supone ejecutar codigo remoto no auditado.
-- Metadatos inconsistentes: la fecha de creacion registrada (2026-10-01) no es coherente con la fecha de publicacion descrita en el perfil del autor, lo que sugiere manipulacion o error en los campos del repositorio.
-- Uso en produccion: no se recomienda desplegar este modelo en un producto de salud real sin una fase de evaluacion clinica, filtros de seguridad en la salida y supervision humana.
+- Ausencia total de benchmarks y de documentacion del dataset de entrenamiento: no es posible evaluar la calidad ni la seguridad del ajuste fino.
+- Dominio sensible: un modelo orientado a salud mental sin validacion clinica ni salvaguardas documentadas no debe usarse para diagnostico, consejo terapeutico ni atencion a personas en crisis.
+- Riesgo de alucinacion: inherente a los modelos de 3,8 B, especialmente en dominios especializados donde el fine-tuning puede reforzar respuestas plausibles pero incorrectas.
+- Idiomas: solo se declara ingles; no hay evidencia de soporte para castellano.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni asume responsabilidad sobre el comportamiento del modelo.
+- Procedencia del checkpoint: al derivar de una base cuantizada en 4 bits y fusionarse los adaptadores, pueden existir perdidas de calidad respecto al modelo original.
+- Trazabilidad limitada: autor individual, sin repositorio de codigo, paper ni proceso de revision asociado.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: https://huggingface.co/awais61/mindsync-mental-health-phi4-mini-merged
-- Version previa del ajuste: https://huggingface.co/awais61/mindsync-mental-health-phi4-mini
-- Perfil del autor: https://huggingface.co/awais61
-- Modelo base en Unsloth: https://huggingface.co/unsloth/phi-4-mini-instruct-unsloth-bnb-4bit
-- Publicacion del autor sobre el ajuste en LinkedIn: https://www.linkedin.com/posts/awais-ali-raza-full-stack-developer264b9285_ai-machinelearning-llm-activity-7509869619478769664-bhya
-- Proyecto MindSync (repositorio de referencia): https://github.com/asitha171005/Mindsync
-- Documentacion del backend de MindSync: https://github.com/abuubaida2/mindsync-ai/blob/main/backend/README.md
-- Unsloth: https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/awais61/mindsync-mental-health-phi4-mini-merged
+- Modelo base: https://huggingface.co/unsloth/Phi-4-mini-instruct-unsloth-bnb-4bit
+- Modelo original de Microsoft: https://huggingface.co/microsoft/Phi-4-mini-instruct
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- TRL de Hugging Face: https://github.com/huggingface/trl

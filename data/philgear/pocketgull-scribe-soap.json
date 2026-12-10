@@ -52,32 +52,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "philgear/pocketgull-scribe-soap · Hugging Face",
-      "url": "https://huggingface.co/philgear/pocketgull-scribe-soap",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "task": "Ambient Clinical Voice Scribing & Structured EHR Formatting",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "Protocol Accuracy",
+      "value": 0.965
     },
     {
-      "title": "philgear - Hugging Face",
-      "url": "https://huggingface.co/philgear/philgear",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "task": "Ambient Clinical Voice Scribing & Structured EHR Formatting",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "HIPAA Safe Harbor Redaction",
+      "value": 0.981
     },
     {
-      "title": "pocketgull/README.md at main · philgear/pocketgull · GitHub",
-      "url": "https://github.com/philgear/pocketgull/blob/main/README.md",
-      "snippet": "An Integrative Health App to Assist Doctors and Patients. - pocketgull/README.md at main · philgear/pocketgull"
-    },
-    {
-      "title": "GitHub - philgear/pocketgull: An Integrative Health App to Assist ...",
-      "url": "https://github.com/philgear/pocketgull/",
-      "snippet": "Pocket Gull&#x27;s brand identity, structured logo, and custom marketing QR code (pointing to pocketgull.app) are showcased in our final paper-folded origami diorama social card."
-    },
-    {
-      "title": "Pocket Gull | Real-Time Clinical AI & FHIR Care Strategy",
-      "url": "https://pocketgull.app/",
-      "snippet": "Pocket Gull is a real-time medical care plan strategy and live AI consult engine powered by Google Gemini. Features 10D diagnostic paradigms, FHIR R4 interoperability, and 3D spatial anatomy."
+      "task": "Ambient Clinical Voice Scribing & Structured EHR Formatting",
+      "dataset": "PocketGull Clinical Verification Suite (Inspect AI)",
+      "metric": "ISMP Safety Audit Rate",
+      "value": 0.97
     }
-  ]
+  ],
+  "sources": []
 }

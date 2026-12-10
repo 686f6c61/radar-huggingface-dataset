@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Helios-Live/tiny-ro-diacritics",
+  "slug": "helios-live-tiny-ro-diacritics",
+  "author": "Helios-Live",
+  "url": "https://huggingface.co/Helios-Live/tiny-ro-diacritics",
+  "created_at": "2026-12-10T05:51:34.000Z",
+  "updated_at": "2026-12-10T06:10:13.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "pytorch",
+  "languages": [
+    "ro"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "romanian",
+    "diacritics",
+    "text-restoration",
+    "character-level",
+    "token-classification",
+    "ro",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2769030,
+  "parameters_human": "2.8M",
+  "storage_bytes": 11083640,
+  "storage_human": "11 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

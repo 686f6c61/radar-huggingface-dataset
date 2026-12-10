@@ -5,7 +5,7 @@
   "author": "grepcut",
   "url": "https://huggingface.co/grepcut/yunet-multiscale",
   "created_at": "2026-12-09T09:40:58.000Z",
-  "updated_at": "2026-12-09T09:41:03.000Z",
+  "updated_at": "2026-12-09T11:16:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -23,6 +23,8 @@
     "directml",
     "object-detection",
     "dataset:CUHK-CSE/wider_face",
+    "base_model:opencv/face_detection_yunet",
+    "base_model:quantized:opencv/face_detection_yunet",
     "license:mit",
     "model-index",
     "region:us"
@@ -35,7 +37,7 @@
   "storage_bytes": 4289455,
   "storage_human": "4 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "opencv/face_detection_yunet",
   "formats": [
     "onnx"
   ],

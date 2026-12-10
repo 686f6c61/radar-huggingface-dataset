@@ -2,104 +2,97 @@
 
 ## Resumen
 
-ScarletKc-3.0-Flash-EXL3-3.41bpw-hq es una cuantizacion EXL3 (ExLlamaV3) del modelo ScarletKc/ScarletKc-3.0-Flash, un modelo de acompanamiento emocional multimodal (image-text-to-text) afinado sobre OpenUncensored/Qwen4-35B-A3B-Uncensored. La publica el usuario Lazm0 como artefacto de inferencia optimizado para ejecutarse en una unica GPU de 24 GB manteniendo contexto de 131.072 tokens, vision, decodificacion especulativa MTP y la tabla Engram (PLE) de 20,5B parametros en 8 bits transmitida desde disco.
+ScarletKc-3.0-Flash-EXL3-3.41bpw-hq es una cuantizacion EXL3 del modelo ScarletKc-3.0-Flash, un modelo de lenguaje y vision de tipo Mixture-of-Experts (MoE) derivado de OpenUncensored/Qwen4-35B-A3B-Uncensored. La publica Lazm0 en Hugging Face como cuantizador, mientras que el modelo base lo desarrolla el usuario ScarletKc. El objetivo del checkpoint es empaquetar un modelo de aproximadamente 56.000 millones de parametros totales en una sola GPU de 24 GB, manteniendo contexto de 131.072 tokens, vision, decodificacion especulativa MTP y la tabla Engram de 8 bits en disco.
 
-El modelo base solo ajusto el 0,0290% de los parametros totales (capas de atencion y shared_expert) sobre el checkpoint Qwen4-35B-A3B-Uncensored, dejando congelados los 256 expertos enrutados del MoE, la torre de vision, la cabeza MTP y la tabla PLE. Esta cuantizacion aprovecha esa estructura: protege al 5,0 bpw todos los pesos afinados, calibra cada experto enrutado con Hessianos ponderados por afinidad y mantiene el resto del decodificador en 3,41 bpw.
+La relevancia practica reside en la receta de cuantizacion: protege al maximo los pesos ajustados del modelo base (un 0,0290% de los parametros, equivalente a 16,22 millones) a 5,0 bits por peso, mientras comprime los 256 expertos enrutados del MoE a 3,0-3,5 bpw con calibracion Hessiana ponderada por afinidad de enrutamiento. El resultado son 15,96 GiB de pesos en GPU mas una tabla PLE/Engram de 19,37 GiB transmitida por streaming desde NVMe sin consumir VRAM.
 
-Es relevante porque demuestra un empaquetado de inferencia de un MoE con atencion hibrida (QSA + Gated DeltaNet), vision y MTP que cabe en VRAM de consumo con un rendimiento medido de 95-133 tok/s en una RX 7900 XTX. El checkpoint upstream corresponde a la release inicial del 5 de diciembre de 2026; el autor anuncio un reentrenamiento posterior para corregir sesgos de longitud en DPO.
+El modelo esta orientado a compania emocional y conversacion (tag `emotional-companion`), con soporte multimodal image-text-to-text y capacidades multilingues en ingles, chino y japones. La licencia es Apache 2.0 y los pesos se distribuyen en safetensors en formato EXL3, por lo que requiere ExLlamaV3 v1.7.0 o superior, o TabbyAPI como backend.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (QSA full attention + Gated DeltaNet linear attention), con torre de vision y cabeza MTP especulativa |
-| Parametros totales | 8.558.622.336 (safetensors del repositorio cuantizado); el modelo base declara 35B-A3B con tabla PLE de 20,5B adicional |
-| Parametros activos | 3B (A3B, segun nomenclatura del modelo base) |
+| Arquitectura | Transformer MoE hibrido: 30 capas Gated DeltaNet (linear attention) + 10 capas Qwen Sparse Attention (QSA), con MTP draft head y torre de vision |
+| Parametros totales | 55.980 millones (8.558.622.336 en safetensors del checkpoint cuantizado) |
+| Parametros activos | No disponible en la informacion proporcionada (arquitectura A3B, 256 expertos enrutados + `shared_expert`) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | EXL3 3,41 bpw global; expertos enrutados a 3,50/3,00 bpw, atencion y shared_expert a 5,00 bpw, vision y MTP a 6,00 bpw, MTP expertos a 4,00 bpw, embeddings a 8,00 bpw, tabla PLE a 8,00 bpw |
-| Idiomas soportados | en, zh, ja |
+| Tipos de cuantizacion | EXL3 (`mul1` codebook), 3,41 bpw global; expertos enrutados 3,0-3,5 bpw; atencion y `shared_expert` 5,0 bpw; torre de vision y MTP 6,0 bpw; `embed_tokens` y tabla Engram 8,0 bpw |
+| Idiomas soportados | Ingles (en), chino (zh), japones (ja) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (EXL3, requiere ExLlamaV3 v1.7.0+) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 256 expertos enrutados y 40 capas de decodificador, combinando capas de atencion completa QSA con indexers y capas de atencion lineal Gated DeltaNet. Incluye una torre de vision de 27 bloques con merger, una cabeza MTP (multi-token prediction) para decodificacion especulativa y una tabla Engram/PLE de 20,5B parametros que actua como memoria n-gram. El finetuning del autor original ajusto solo atencion y shared_expert (0,0290% de los parametros) sobre OpenUncensored/Qwen4-35B-A3B-Uncensored, probablemente con DPO, segun la nota sobre sesgo de longitud en DPO.
+El modelo base es un MoE hibrido construido sobre Qwen4-35B-A3B: 40 capas de decodificador, de las cuales 30 son Gated DeltaNet (atencion lineal con estado recurrente) y 10 son Qwen Sparse Attention con solo 2 cabezas KV. Esta combinacion reduce drasticamente el coste de cache KV, permitiendo 131.072 tokens de contexto con cuantizacion Q4-Q6 de la cache. Incorpora 256 expertos enrutados mas un `shared_expert` por capa, una tabla PLE/Engram de 20.500 millones de parametros (n-gram embedding) y una cabeza MTP para decodificacion especulativa.
 
-La cuantizacion EXL3 usa codebook `mul1` con ExLlamaV3 v1.7.0. Aplica calibracion Hessiana ponderada por afinidad por experto (`--moe_affinity_eps 0.01`) sobre 262.144 de 501.280 tokens por capa, usando la traza de autocalibracion de Qwen4. Los pesos afinados se protegen al 5,0 bpw. La tabla PLE en 8 bits (19,37 GiB) se transmite desde NVMe sin ocupar VRAM. El SQNR por capa medido en una A100-40GB oscila entre 40,1 dB y 58,0 dB, con errores proxy de shared_expert del orden de 1e-5 a 5e-5.
+El ajuste fino de ScarletKc v2 modifica solo un 0,0290% de los parametros (16,22 millones sobre 55.980 millones) en 220 matrices siempre activas de atencion y `shared_expert`, dejando intactos los 256 expertos, la tabla Engram, la torre de vision y la cabeza MTP. Segun la model card, v2 sustituye el DPO por una proyeccion ortogonal de rango 2 (Step 1, `L27@1.00`) mas un SFT con LoRA BF16 de 132 filas, `label_smoothing = 0.0` y 3 epocas, para restaurar la longitud de respuesta larga y eliminar el sobreajuste de identidad.
+
+La cuantizacion EXL3 usa calibracion Hessiana por experto ponderada por afinidad (`--moe_affinity_eps 0.01`), con 262.144 de 501.280 tokens por capa enrutados a cada experto segun la traza de autocalibracion de Qwen4. La conversion se ejecuto en una A100-SXM4-40GB en 320,2 minutos con ExLlamaV3 v1.7.1, con SQNR por capa entre 37,80 dB y 65,92 dB (mediana 44,44 dB).
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a acompanamiento emocional y roleplay.
-- Entrada image-text-to-text: procesa imagenes mediante la torre de vision (soporta imagenes de hasta 4480x1440 en las pruebas del autor).
-- Razonamiento multi-turno con contexto largo de 131.072 tokens.
-- Decodificacion especulativa MTP integrada (hasta 4 tokens, `max_history=3`).
-- Capacidades multilingues limitadas a ingles, chino y japones.
-- Soporte de cuantizacion con offloading opcional de embeddings (`--embed_disk`) y de vision (`vision_offload`).
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
-- No se documenta modo thinking explicito ni etiquetas think en la model card.
+- Generacion de texto conversacional y de formato largo, orientada a rol y compania emocional.
+- Razonamiento multimodal image-text-to-text mediante torre de vision de 27 bloques mas merger, cuantizada a 6,0 bpw.
+- Decodificacion especulativa integrada mediante cabeza MTP a 4,0 bpw, que comparte `embed_tokens` y `lm_head` con el tronco.
+- Recuperacion lexica asistida por tabla Engram/PLE de 20.500 millones de parametros, transmitida desde disco.
+- Soporte multilingue en ingles, chino y japones.
+- Capacidad de contexto largo (131.072 tokens) con coste de cache KV reducido por el diseno hibrido de atencion.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Acompanamiento emocional conversacional: el modelo esta afinado especificamente para este dominio y mantiene coherencia en dialogos multi-turno gracias a los 131.072 tokens de contexto, adecuado para aplicaciones de bienestar o chat de soporte emocional.
-- Roleplay y narrativa interactiva: el ajuste sobre Qwen4-35B-A3B-Uncensored y el finetuning de atencion permiten respuestas de personaje largas; util en plataformas de ficcion interactiva.
-- Analisis de imagenes con conversacion: al ser image-text-to-text, puede describir o comentar imagenes enviadas por el usuario dentro de una conversacion, util en apps de diario visual o asistencia multimodal.
-- Despliegue en estacion de trabajo con GPU de 24 GB: el empaquetado EXL3 permite servir el modelo en una sola GPU de consumo con 131k de contexto, vision y MTP activos, lo que facilita prototipos locales sin infraestructura de datacenter.
-- Servicio de chat de baja latencia: con 95-133 tok/s medidos en RX 7900 XTX, es viable para atencion conversacional en tiempo real con un solo usuario concurrente o pocos.
-- Archivado y reproduccion de un checkpoint concreto: al fijar la release del 5 de diciembre de 2026, sirve para reproducir experimentos o evaluaciones sobre esa version exacta antes de que el autor publique el reentrenamiento.
-- Investigacion sobre cuantizacion MoE: el recetario (afinidad por experto, proteccion de pesos afinados, PLE en disco) es un caso de estudio para quienes cuantizan modelos con expertos y tablas de embeddings grandes.
+- Companero conversacional de larga duracion: el modelo esta afinado especificamente para compania emocional y puede mantener conversaciones multi-turno de hasta 131.072 tokens, lo que permite conservar historial extenso sin truncar el contexto.
+- Asistente multimodal de escritorio: al caber en una GPU de 24 GB con la torre de vision a 6,0 bpw y offloading a RAM fijada (`vision_offload`), permite procesar imagenes enviadas por el usuario en un equipo de gama alta consumer.
+- Despliegue en servidor de un solo nodo: mediante TabbyAPI o ExLlamaV3 se puede servir como API compatible con OpenAI en una unica GPU de 24 GB, con la tabla Engram en NVMe para no consumir VRAM.
+- Prototipado de agentes conversacionales en ingles, chino o japones: la cobertura de los tres idiomas permite construir bots de atencion al cliente o asistencia para esos mercados sin un modelo separado por idioma.
+- Investigacion sobre cuantizacion extrema de MoE: la receta documentada (afinidad por experto, proteccion de pesos finos a 5,0 bpw, streaming de PLE) sirve como referencia reproducible para comprimir modelos MoE de gran tamano.
+- Generacion creativa y narrativa: el ajuste v2 busca restaurar la longitud de respuesta larga, lo que encaja con escritura de ficcion, roleplay y continuacion de historias con contexto amplio.
+- Evaluacion de decodificacion especulativa: la cabeza MTP embebida permite medir ganancias de throughput frente a decodificacion autoregresiva estandar en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos medidos son de rendimiento de inferencia en una RX 7900 XTX (ROCm 7.2.4) con ExLlamaV3 v1.7.0, contexto 131.072, cache KV Q4, MTP 4 bits, `vision_offload` y `--embed_disk`:
-
-| Metrica | Valor medido |
-|---|---|
-| Tiempo de carga del modelo | 8,6 s |
-| VRAM en reposo (131k + MTP + vision) | 19,78 / 23,98 GiB (4,21 GiB libres) |
-| VRAM pico (imagen 4480x1440 + prompt 70k) | 21,25 / 23,98 GiB (2,74 GiB libres) |
-| RAM del sistema (RSS) | 3,16-3,74 GiB |
-| Decodificacion de prosa (MTP on) | 95,0 tok/s |
-| Decodificacion de codigo (MTP on) | 132,9 tok/s |
-| Tamano de shards en GPU | 15,96 GiB (15,45 GiB con `--embed_disk`) |
-| Tabla PLE en disco | 19,37 GiB (0 GiB VRAM) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas de calidad de cuantizacion: SQNR por capa entre 37,80 dB y 65,92 dB (mediana 44,44 dB) y 32,46 dB para `lm_head`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 19,78 GiB en reposo con 131k de contexto, MTP y vision; pico de 21,25 GiB con imagen grande y prompt de 70k. Objetivo declarado: una GPU de 24 GB con margen para el compositor de escritorio.
-- GPU recomendadas: RX 7900 XTX (medida por el autor, ROCm 7.2.4), NVIDIA A100-40GB (usada para calibracion), RTX 4090/3090 de 24 GB, y en general cualquier GPU de 24 GB o mas con soporte ExLlamaV3 v1.7.0+ (CUDA o ROCm/HIP).
-- Cabe en GPU de consumo de 24 GB (RTX 4090, RTX 3090, RX 7900 XTX) siempre que se reserve el margen indicado y se use `--embed_disk` para los embeddings.
-- Almacenamiento: NVMe SSD obligatorio para transmitir la tabla PLE de 19,37 GiB; no cabe en VRAM junto al resto.
-- Opciones de despliegue: ExLlamaV3 v1.7.0+ directamente o TabbyAPI respaldado por ExLlamaV3 v1.7.0+. No es compatible con llama.cpp, Ollama ni vLLM en el formato EXL3.
-- Latencia y throughput: 95,0 tok/s en prosa y 132,9 tok/s en codigo con MTP activo en RX 7900 XTX; carga en 8,6 s.
+- VRAM estimada: 15,96 GiB de pesos en GPU; aproximadamente 15,45 GiB con `--embed_disk`. La tabla Engram de 19,37 GiB reside en NVMe y consume 0 GiB de VRAM.
+- GPU objetivo: una sola GPU de 24 GB, con margen para el compositor de escritorio. La conversion se valido en NVIDIA A100-SXM4-40GB.
+- Cabe en GPU consumer de 24 GB (por ejemplo, RTX 4090 o RTX 3090) segun la model card; no se confirma compatibilidad con GPUs de 16 GB o menos.
+- Opciones de despliegue: ExLlamaV3 v1.7.0+ (CUDA o ROCm/HIP) o TabbyAPI respaldado por ExLlamaV3 v1.7.0+.
+- Cache KV: cuantizable a Q4-Q6; el diseno con 30 capas Gated DeltaNet y solo 10 capas QSA con 2 cabezas KV reduce el consumo frente a un transformer denso equivalente.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ScarletKc-3.0-Flash-EXL3-3.41bpw-hq (este) | 8,56B en safetensors cuantizados; base 35B-A3B | 131.072 | Apache 2.0 | Hugging Face, requiere ExLlamaV3 | Cuantizacion de un solo checkpoint, orientada a 24 GB |
-| ScarletKc/ScarletKc-3.0-Flash (base) | 35B-A3B declarado | no disponible | Apache 2.0 | Hugging Face | Pesos BF16 originales; sin cuantizar |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B-A3B declarado | no disponible | no disponible | Hugging Face | Modelo sobre el que se afino el base |
-| turboderp/Qwen4-35B-A3B-exl3 | 35B-A3B declarado | no disponible | no disponible | Hugging Face | Cuantizacion EXL3 de referencia; origen de la tabla PLE en 8 bits |
+| ScarletKc-3.0-Flash-EXL3-3.41bpw-hq | 55.980 M totales | 131.072 | EXL3 3,41 bpw | Apache 2.0 | Hugging Face |
+| ScarletKc/ScarletKc-3.0-Flash (base BF16) | 55.980 M totales | No disponible | BF16 | Apache 2.0 (segun derivado) | Hugging Face |
+| turboderp/Qwen4-35B-A3B-exl3 (`3.17bpw_h4_ng8`) | No disponible | No disponible | EXL3 3,17 bpw | No disponible | Hugging Face |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint upstream es la release inicial del 5 de diciembre de 2026; el autor original anuncio el 6 de diciembre un reentrenamiento para corregir sesgo de longitud en DPO (respuestas largas/RP mas cortas), sobreajuste de identidad y exceso de particulas coloquiales en chino. Esta cuantizacion no incluye esas correcciones.
-- Modelo orientado a acompanamiento emocional y contenido sin censura; puede generar respuestas inapropiadas o no alineadas con politicas de producto si no se filtran.
-- Riesgo de alucinacion inherente a modelos generativos; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- Cobertura linguistica limitada a ingles, chino y japones; no se documenta soporte de castellano.
-- Requiere ExLlamaV3 v1.7.0+ y NVMe para la tabla PLE; no funciona en llama.cpp, Ollama ni vLLM, lo que restringe el ecosistema de despliegue.
-- La VRAM en reposo (19,78 GiB) deja solo 4,21 GiB libres en una GPU de 24 GB; prompts o imagenes grandes pueden agotar la memoria (pico medido de 21,25 GiB).
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el checkpoint upstream pueden tener condiciones adicionales no detalladas en la informacion disponible; conviene verificar antes de produccion.
-- Solo 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria independiente del recetario de cuantizacion.
+- Modelo afinado para compania emocional y roleplay, no para tareas de precision como codigo, matematicas o recuperacion factual; el riesgo de alucinacion en esos dominios es alto.
+- El ajuste fino modifica solo el 0,0290% de los parametros, por lo que hereda sesgos y comportamiento del checkpoint base Qwen4-35B-A3B-Uncensored, incluida la ausencia declarada de censura en el nombre del modelo.
+- Cobertura idiomatica limitada a ingles, chino y japones; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Requiere ExLlamaV3 v1.7.0+ o TabbyAPI; no es compatible con llama.cpp, Ollama, vLLM ni TGI en el formato EXL3 publicado.
+- El despliegue depende de streaming desde NVMe para la tabla Engram: un SSD lento o saturado puede degradar la latencia.
+- La cuantizacion a 3,0-3,5 bpw en los expertos enrutados introduce perdida de calidad respecto al BF16; el SQNR mediano de 44,44 dB es aceptable pero no equivale al modelo original.
+- El checkpoint cuantizado tiene 12 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base y del checkpoint original antes de un uso comercial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lazm0/ScarletKc-3.0-Flash-EXL3-3.41bpw-hq
+- Hugging Face del checkpoint cuantizado: https://huggingface.co/Lazm0/ScarletKc-3.0-Flash-EXL3-3.41bpw-hq
+- Tag de la version inicial: https://huggingface.co/Lazm0/ScarletKc-3.0-Flash-EXL3-3.41bpw-hq/tree/v1-2026-12-05
 - Modelo base: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash
-- Commit de pesos BF16 inicial: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash/commit/05fe86441813
-- Snapshot del repositorio base: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash/commit/4ecb61b56eab
-- Anuncio de reentrenamiento: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash/commit/7c9eeb30ff0b
-- Modelo origen del finetuning: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Cuantizacion EXL3 de referencia (tabla PLE): https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3
+- Commit BF16 del modelo base: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash/commit/285da6f2bc91
+- Snapshot del modelo base: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash/commit/53302238166e
+- Modelo Qwen4 base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Tabla Engram reutilizada: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - TabbyAPI: https://github.com/theroyallab/tabbyAPI/

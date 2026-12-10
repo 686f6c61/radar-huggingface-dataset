@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Craftyskills17/DeepSeek-R1-Distill-Llama-8B-Abliterated-GGUF",
+  "slug": "craftyskills17-deepseek-r1-distill-llama-8b-abliterated-gguf",
+  "author": "Craftyskills17",
+  "url": "https://huggingface.co/Craftyskills17/DeepSeek-R1-Distill-Llama-8B-Abliterated-GGUF",
+  "created_at": "2026-12-10T09:45:53.000Z",
+  "updated_at": "2026-12-10T09:45:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:stepenZEN/DeepSeek-R1-Distill-Llama-8B-Abliterated",
+    "base_model:quantized:stepenZEN/DeepSeek-R1-Distill-Llama-8B-Abliterated",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8030261312,
+  "parameters_human": "8.03B",
+  "storage_bytes": 143640515328,
+  "storage_human": "143.6 GB",
+  "context_length": 131072,
+  "base_model": "stepenZEN/DeepSeek-R1-Distill-Llama-8B-Abliterated",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

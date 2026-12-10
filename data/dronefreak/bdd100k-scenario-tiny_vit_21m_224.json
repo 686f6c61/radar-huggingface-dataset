@@ -77,31 +77,5 @@
       "value": 66.21
     }
   ],
-  "sources": [
-    {
-      "title": "dronefreak/bdd100k-scenario-efficientvit_b0 · Hugging Face",
-      "url": "https://huggingface.co/dronefreak/bdd100k-scenario-efficientvit_b0",
-      "snippet": "Fine-tuned EfficientViT-B0 image classifier on the BDD100K Scenario Classification dataset, trained and evaluated as part of BDD100K-Toolkit, a dependency-clean toolkit for preparing BDD100K, training models on it and evaluating them with the same metrics on the same splits."
-    },
-    {
-      "title": "GitHub - dronefreak/bdd100k-toolkit · GitHub",
-      "url": "https://github.com/dronefreak/bdd100k-toolkit",
-      "snippet": "Unofficial, modern, dependency-clean toolkit for BDD100K tasks. It currently covers the three image-attribute classification tasks (period, weather, scenario). Further tasks will be added here once they are done and verified on real data. This project starts small and depends only on modern ..."
-    },
-    {
-      "title": "@dronefreak on Hugging Face: \" Open-sourcing the BDD100K Object ...",
-      "url": "https://huggingface.co/posts/dronefreak/988753800362571",
-      "snippet": "The \"test\" split here is BDD100K&#x27;s official validation set.🤖 Collection: dronefreak/bdd100k-object-detection-model-zoo-6aafc46f2f6c5e4d8676d894Feedback and contributions welcome."
-    },
-    {
-      "title": "GitHub - SysCV/bdd100k-models: Model Zoo of BDD100K Dataset",
-      "url": "https://github.com/SysCV/bdd100k-models",
-      "snippet": "Model Zoo of BDD100K Dataset. Contribute to SysCV/bdd100k-models development by creating an account on GitHub."
-    },
-    {
-      "title": "TinyViT Model | ChaoningZhang/MobileSAM | DeepWiki",
-      "url": "https://deepwiki.com/ChaoningZhang/MobileSAM/2.3-tinyvit-model",
-      "snippet": "This document provides a comprehensive technical overview of the TinyViT model architecture - the lightweight image encoder that serves as the backbone of MobileSAM. TinyViT replaces the heavyweight ViT-H encoder used in the original SAM model, achieving significant efficiency improvements while maintaining segmentation capabilities."
-    }
-  ]
+  "sources": []
 }

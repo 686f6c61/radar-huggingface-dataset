@@ -5,7 +5,7 @@
   "author": "kataguru",
   "url": "https://huggingface.co/kataguru/Qwen4-35B-A3B-No-CJK-Bleed-NVFP4",
   "created_at": "2026-12-09T23:50:47.000Z",
-  "updated_at": "2026-12-09T23:52:54.000Z",
+  "updated_at": "2026-12-10T09:21:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -49,8 +49,8 @@
     "et",
     "pl",
     "es",
-    "base_model:Qwen/Qwen4-35B-A3B",
-    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "base_model:kataguru/Qwen4-35B-A3B-No-CJK-Bleed",
+    "base_model:quantized:kataguru/Qwen4-35B-A3B-No-CJK-Bleed",
     "license:apache-2.0",
     "8-bit",
     "modelopt",
@@ -64,7 +64,7 @@
   "storage_bytes": 46909757225,
   "storage_human": "46.9 GB",
   "context_length": null,
-  "base_model": "Qwen/Qwen4-35B-A3B",
+  "base_model": "kataguru/Qwen4-35B-A3B-No-CJK-Bleed",
   "formats": [
     "safetensors"
   ],

@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tron - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tron",
-      "snippet": "Tron is a 1982 American science fiction action adventure film written and directed by Steven Lisberger from a story he co-wrote with …"
-    },
-    {
-      "title": "Tron (franchise) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tron_(franchise)",
-      "snippet": "Produced and distributed by Walt Disney Pictures, the franchise currently comprises three feature films: Tron (1982), Tron: Legacy …"
-    },
-    {
-      "title": "Tron — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tron",
-      "snippet": "Rechercher Rechercher Basculer la table des matières Tron 46 languesAjouter un sujet"
-    },
-    {
-      "title": "Tron (1982) - IMDb",
-      "url": "https://www.imdb.com/title/tt0084827/",
-      "snippet": "Jul 9, 1982 · Tron: Directed by Steven Lisberger. With Jeff Bridges, Bruce Boxleitner, David Warner, Cindy Morgan. A computer …"
-    },
-    {
-      "title": "TRONSCAN | TRON BlockChain Explorer | 波场区块链浏览器",
-      "url": "https://tronscan.org/",
-      "snippet": "TRONSCAN is the first blockchain explorer for the TRON network. It supports multiple login methods and provides a complete …"
-    }
-  ]
+  "sources": []
 }

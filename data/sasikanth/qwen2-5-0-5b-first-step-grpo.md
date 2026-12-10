@@ -2,101 +2,113 @@
 
 ## Resumen
 
-Este repositorio contiene los pesos resultantes de dos ejecuciones de GRPO (Group Relative Policy Optimization) sobre Qwen/Qwen2.5-0.5B-Instruct en el entorno Harbor "first-step memorization", vinculado al trabajo "How Diffusion Models Memorize" (NeurIPS 2026, arXiv:2509.25705). El autor, Sasikanth, publica el resultado como un "negative result" honesto: ninguno de los dos intentos produjo una mejora medible de recompensa en tareas held-out con un modelo de 0,5B y 60 pasos de optimizacion. Los pesos de este repositorio corresponden al intento 2 (recompensa por componentes con credito parcial).
+`Sasikanth/qwen2.5-0.5b-first-step-grpo` es un fine-tune de Qwen2.5-0.5B-Instruct realizado por el usuario independiente Sasikanth mediante GRPO (Group Relative Policy Optimization) con la librería TRL, sobre un entorno de RL (Harbor) construido a partir del paper "How Diffusion Models Memorize" (arXiv:2509.25705, NeurIPS 2026). El objetivo concreto era que el modelo aprendiera a estimar el primer paso del proceso de difusión, en particular el cálculo de la cantidad ‖x̂−x⋆‖₂/√d y operaciones con las constantes de schedule √ᾱ y √(1−ᾱ).
 
-El modelo no es un modelo nuevo en sentido estricto, sino un fine-tuning de Qwen2.5-0.5B-Instruct (494.032.768 parametros reales segun safetensors) orientado a una habilidad muy concreta: estimar el primer paso de memorizacion en modelos de difusion, lo que requiere aritmetica de coma flotante precisa (divisiones con √ᾱ ≈ 0,07 y operaciones elementales de varios digitos). El valor del artefacto es metodologico: documenta con rigor por que el RL a esta escala no aprende esa habilidad, e incluye controles anti-reward-hacking.
+El resultado es, según el propio autor, un **resultado negativo honesto**: dos intentos de GRPO de 60 pasos de optimización no produjeron ninguna mejora medible sobre el modelo base en tareas held-out. El repositorio contiene los pesos del segundo intento (recompensa por componentes con crédito parcial), que entrenó de forma estable pero sin lift (0,013 frente a 0,013 del base). El autor atribuye el fallo a que la habilidad requerida es aritmética de coma flotante precisa, que un modelo de 0,5B sin calculadora no puede adquirir por RL en ese presupuesto de pasos.
 
-Es relevante ahora como referencia negativa reproducible para quienes disenan entornos de RL y curriculos de razonamiento aritmetico, y como punto de partida para las variantes propuestas por el autor (integracion de calculadora/herramientas, modelo base mayor o curriculo aritmetico previo). No es un modelo para produccion.
+Por tanto, este modelo no es un artefacto pensado para producción, sino una pieza de investigación reproducible que documenta un experimento de RL fallido con controles anti-reward-hacking. Es relevante para quienes estudian el entrenamiento con GRPO, el diseño de entornos de RL y los límites de los modelos pequeños en tareas aritméticas. El tamaño real de pesos es de 494.032.768 parámetros y el repo ocupa 11,9 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), fine-tuning GRPO sobre Qwen2.5-0.5B-Instruct |
-| Parametros totales | 494.032.768 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-0.5B-Instruct) |
-| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
-| Idiomas soportados | no disponible (heredados del modelo base) |
+| Arquitectura | Transformer decoder-only (Qwen2), fine-tune de Qwen2.5-0.5B-Instruct |
+| Parámetros totales | 494.032.768 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | no disponible en la información proporcionada |
+| Idiomas soportados | no disponibles |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Librería | transformers |
+| Pipeline | text-generation |
+| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
+| Algoritmo de entrenamiento | GRPO (TRL) sobre entorno Harbor |
+| Pasos de optimización | 60 |
+| Descargas / likes | 58 / 0 |
+| Fecha de creación | 2026-12-07 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de aproximadamente 0,5B parametros. Sobre esa base se aplico GRPO mediante TRL, con un entorno Harbor (Sasikanth/first-step-memorization-harbor) que evalua la estimacion del primer paso de memorizacion de un modelo de difusion. El entrenamiento se realizo durante 60 pasos de optimizador en dos configuraciones distintas.
+El modelo es un transformer decoder-only de la familia Qwen2, heredado íntegramente de Qwen2.5-0.5B-Instruct (494 millones de parámetros). No se modificó la arquitectura; el trabajo consistió exclusivamente en un fine-tune con GRPO usando TRL sobre un entorno de RL llamado `Sasikanth/first-step-memorization-harbor`, derivado de la reproducción del paper sobre memorización en modelos de difusión.
 
-En el intento 1, la recompensa era la puntuacion del verificador sobre la distancia completa ‖x̂−x⋆‖₂/√d (1,0 dentro del 0,1% relativo, 0,25 dentro del 5%). La recompensa de entrenamiento se mantuvo plana en el suelo de formato de 0,05 con `frac_reward_zero_std = 1` en todos los pasos registrados: todas las completaciones puntuaban igual, de modo que GRPO carecia de senal de ventaja intra-grupo. En el intento 2 se reestructuro la recompensa segun la ecuacion 4 del entorno, con credito parcial por componentes (constantes de schedule √ᾱ y √(1−ᾱ) dadas numericamente y recompensa como fraccion de componentes de x̂ dentro de tolerancia, con granularidad 0,25). Este segundo entrenamiento fue estable (loss 0,17, sin colapso, ancla KL con `beta=0,04` tras la deriva del intento 1). No se mencionan decodificacion especulativa, atencion lineal ni otras innovaciones arquitectonicas; la innovacion es el diseno del entorno y de la funcion de recompensa.
+Se realizaron dos intentos. En el intento 1 la recompensa era la puntuación del verificador del entorno sobre la tarea de distancia completa (‖x̂−x⋆‖₂/√d, con 1,0 si el error relativo era menor que 0,1% y 0,25 si era menor que 5%). El entrenamiento quedó plano en el suelo de formato de 0,05 con `frac_reward_zero_std = 1` en todos los pasos registrados: todas las completaciones puntuaban igual, de modo que GRPO carecía de señal de ventaja dentro del grupo. En el intento 2 se reformuló la recompensa como crédito parcial por componente (fracción de componentes de x̂ dentro de tolerancia, granularidad 0,25), con anclaje KL `beta=0,04` para evitar la deriva del primer intento. Este segundo entrenamiento fue estable (loss 0,17, sin colapso), pero la evaluación held-out dio una recompensa primaria de 0,013, idéntica al 0,013 del base, y 0,0 en la tarea de transferencia de distancia.
+
+El autor documenta controles anti-reward-hacking: pool held-out disjunto del de entrenamiento (semillas 123.000 frente a 901.000), verificador que recalcula cada referencia a partir de los parámetros de la instancia, baseline de respuesta constante a 0,0, seguimiento de diversidad de respuestas (20–38 completaciones únicas por evaluación) e instancias generadas en el momento de evaluar. La conclusión es que no hubo evidencia de reward hacking ni de aprendizaje de la aritmética. Los pesos publicados corresponden al intento 2.
 
 ## Capacidades
 
-- Generacion de texto conversacional heredada de Qwen2.5-0.5B-Instruct.
-- Formato de respuesta aprendido: en el intento 1 el modelo alcanzo una tasa de parseo de 1,0, es decir, produce respuestas con el formato esperado por el verificador.
-- Estimacion del primer paso de memorizacion en el entorno de difusion: capacidad objetivo del entrenamiento, no adquirida de forma medible (recompensa held-out 0,013, identica a la base).
-- Diversidad de respuestas: se registraron entre 20 y 38 completaciones unicas por evaluacion, sin colapso degenerado tras el ancla KL.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional, heredada del modelo base Qwen2.5-0.5B-Instruct.
+- Razonamiento de varios pasos limitado por el tamaño de 0,5B.
+- Generación de código básico y matemáticas elementales (capacidad del base, no reforzada por este fine-tune).
+- Soporte de tool calling / function calling heredado del base (no verificado en este fine-tune).
+- Capacidades multilingües del base (no documentadas en esta model card).
+- No se ha demostrado ninguna capacidad nueva: el fine-tune GRPO no produjo mejora medible en la tarea objetivo.
+- No incluye modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Referencia negativa reproducible en investigacion de RL: sirve para documentar que GRPO a 0,5B y 60 pasos no aprende aritmetica de coma flotante precisa sin calculadora, con controles de reward hacking y pools held-out disjuntos (semillas 123.000 frente a 901.000).
-- Diseno de funciones de recompensa: el contraste entre el intento 1 (recompensa plana, `frac_reward_zero_std = 1`) y el intento 2 (credito parcial, loss estable) es un caso practico para estudiar como la granularidad de la recompensa afecta a la senal de ventaja en GRPO.
-- Auditoria de entornos Harbor: el repositorio incluye `eval_results.json` con resultados por intento, util para validar pipelines de evaluacion y verificar que el verificador recalcula las referencias desde los parametros de la instancia.
-- Baseline para comparaciones con el follow-up SFT: el modelo SFT (Sasikanth/qwen2.5-0.5b-first-step-sft) produjo una mejora pequena; este checkpoint GRPO sirve como control en esa comparacion.
-- Estudio de estabilidad del entrenamiento: la deriva observada en el intento 1 y su correccion con ancla KL (`beta=0,04`) son un ejemplo concreto de ajuste de hiperparametros en RL con TRL.
-- Pruebas de infraestructura de inferencia: al ser un checkpoint pequeno en safetensors compatible con text-generation-inference y endpoints, puede usarse para validar despliegues de TGI o transformers con modelos de 0,5B antes de escalar.
+- Reproducción de experimentos de GRPO: sirve como referencia de un caso de entrenamiento fallido con controles documentados, útil para comparar configuraciones de recompensa y detectar entornos sin señal de ventaja.
+- Estudio de diseño de entornos de RL: el repo ilustra cómo una recompensa demasiado gruesa (`frac_reward_zero_std = 1`) anula el aprendizaje en GRPO y cómo el crédito parcial por componente no basta si la habilidad subyacente es aritmética precisa.
+- Investigación sobre límites de modelos pequeños: permite analizar por qué un modelo de 0,5B no generaliza operaciones de coma flotante multi-dígito con 60 pasos de RL.
+- Docencia y divulgación: ejemplo didáctico de resultado negativo honesto, con verificación anti-reward-hacking y evaluación held-out disjunta.
+- Punto de partida para ablaciones: el autor sugiere continuar con rollouts integrados con calculadora, un modelo base mayor o un currículo aritmético previo al estimador; este checkpoint sirve como baseline de comparación.
+- Auditoría de metodología de evaluación: el `eval_results.json` y el diseño del verificador (que recalcula referencias y no almacena respuestas) son material reutilizable para diseñar evaluaciones robustas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las recompensas del entorno, no benchmarks estandar (MMLU, HumanEval, GSM8K no aparecen en la informacion disponible).
+Los únicos datos publicados son las recompensas del entorno de RL, no benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
 
-| Metrica | Intento 1 | Intento 2 | Baseline |
+| Métrica | Intento 1 | Intento 2 | Base |
 |---|---|---|---|
-| Recompensa de entrenamiento | Plana en 0,05 (suelo de formato), `frac_reward_zero_std = 1` | Loss 0,17, estable | no aplica |
-| Recompensa held-out (tarea principal) | 0,0039 | 0,013 | 0,013 (base) |
-| Tarea de transferencia (distancia) | no disponible | 0,0 | no disponible |
+| Recompensa de entrenamiento | plana en 0,05 (suelo de formato) | estable, loss 0,17 | no aplica |
+| `frac_reward_zero_std` | 1 en todos los pasos | no disponible | no aplica |
+| Recompensa held-out (tarea primaria) | 0,0039 | 0,013 | 0,013 |
+| Tarea de transferencia de distancia | no disponible | 0,0 | no disponible |
 | Baseline de respuesta constante | 0,0 | 0,0 | no aplica |
 | Tasa de parseo | 1,0 | no disponible | no disponible |
-| Completaciones unicas por evaluacion | 20 | 20–38 | no disponible |
+| Respuestas únicas por evaluación | 20 | 20–38 | no disponible |
 
-Conclusion del autor: no hay evidencia de reward hacking ni de aprendizaje de la aritmetica; el deficit es computacional, no motivacional.
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 494M parametros en fp16 el peso ocupa aproximadamente 1 GB, y el repo completo pesa 11,9 GB (incluye checkpoints de entrenamiento).
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU consumer moderna es suficiente en teoria.
-- Cabe en GPU consumer: si, por el tamano del modelo (0,5B), aunque no hay mediciones publicadas en la informacion disponible.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); no se mencionan vLLM, llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: en torno a 1 GB para los pesos (494 M de parámetros), más overhead de activaciones y contexto.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 0,5 GB de pesos; en 4 bits, en torno a 0,25 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también CPU para pruebas puntuales.
+- Cabe holgadamente en GPU consumer e incluso en iGPU con cuantización agresiva.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), llama.cpp/Ollama si se convierte a GGUF (no se distribuye GGUF en el repo), vLLM.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sasikanth/qwen2.5-0.5b-first-step-grpo | 494M | no disponible | GRPO, 60 pasos, resultado negativo | apache-2.0 | Hugging Face |
-| Sasikanth/qwen2.5-0.5b-first-step-sft | no disponible | no disponible | SFT, mejora pequena | no disponible | Hugging Face |
-| Qwen/Qwen2.5-0.5B-Instruct | ~0,5B | no disponible en esta ficha | Instruct general | no disponible en esta ficha | Hugging Face |
+| Este modelo (GRPO first-step) | 494 M | no disponible | Sin lift sobre el base en la tarea objetivo (0,013 vs 0,013) | apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens (según el modelo base, no confirmado en esta ficha) | Base de referencia; mismo rendimiento en la tarea evaluada | apache-2.0 | Hugging Face |
+| Sasikanth/qwen2.5-0.5b-first-step-sft | 494 M | no disponible | Según el autor, produjo una pequeña mejora (lift) en la tarea | apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparables entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks estándar para comparar con otros modelos de 0,5B de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No supera a su modelo base en la tarea objetivo: recompensa held-out 0,013 frente a 0,013 de la base; transferencia a la tarea de distancia 0,0.
-- No aprende la aritmetica de coma flotante requerida; el autor lo atribuye a un deficit computacional a 0,5B sin calculadora.
-- No usar en produccion para estimacion de memorizacion ni para calculo numerico: el checkpoint no aporta mejora medible.
-- Sesgos conocidos: no documentados en la informacion proporcionada; hereda los del modelo base Qwen2.5-0.5B-Instruct.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo produce formato correcto sin garantia de correccion aritmetica.
-- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: apache-2.0, uso comercial permitido segun la licencia declarada; verificar las condiciones del modelo base.
-- Caveat de produccion: el repositorio pesa 11,9 GB e incluye artefactos de entrenamiento; conviene revisar que ficheros se descargan.
-- El resultado negativo esta acotado a 60 pasos de optimizador y a esta configuracion; no demuestra que GRPO no pueda funcionar con otras condiciones.
+- No ha demostrado aprendizaje de la tarea objetivo: la recompensa held-out es estadísticamente indistinguible del modelo base.
+- El autor lo describe explícitamente como un resultado negativo; no debe presentarse como un modelo mejorado.
+- La habilidad requerida (aritmética de coma flotante precisa con √ᾱ y operaciones multi-dígito) está fuera del alcance de un modelo de 0,5B sin calculadora en 60 pasos de RL.
+- Riesgo de alucinación en cálculos numéricos: el modelo puede producir respuestas con formato correcto pero valores incorrectos (en el intento 1 aprendió el formato, no la aritmética).
+- Sesgos heredados del modelo base Qwen2.5-0.5B-Instruct, no evaluados en esta ficha.
+- Idiomas soportados no documentados; se asumen los del base, sin verificación.
+- Longitud de contexto no documentada en la model card.
+- Licencia apache-2.0 permite uso comercial, pero el modelo no está validado para producción ni para tareas numéricas críticas.
+- El repo ocupa 11,9 GB pese a los 494 M de parámetros, probablemente por checkpoints intermedios; conviene revisar qué ficheros se descargan.
+- No se han publicado benchmarks estándar ni evaluaciones de seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-grpo
-- Resultados de evaluacion: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-grpo/blob/main/eval_results.json
-- Paper: https://arxiv.org/abs/2509.25705
-- Entorno Harbor: https://huggingface.co/datasets/Sasikanth/first-step-memorization-harbor
-- Follow-up SFT: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-sft
+- Resultados de evaluación: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-grpo/blob/main/eval_results.json
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Entorno de RL (Harbor): https://huggingface.co/datasets/Sasikanth/first-step-memorization-harbor
+- Follow-up SFT: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-sft
+- Paper: https://arxiv.org/abs/2509.25705
+- Página del paper en HF: https://huggingface.co/papers/2509.25705

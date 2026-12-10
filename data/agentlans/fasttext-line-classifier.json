@@ -43,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Efficient batch inference for LLMs with vLLM + UV Scripts on HF Jobs",
-      "url": "https://danielvanstrien.xyz/posts/2025/hf-jobs/vllm-batch-inference.html",
-      "snippet": "30.07.2025 ... ... agentlans/multilingual-e5-small-aligned-quality) model. 1. **Data ... It is designed for training and evaluating AI models in culinary assistance, ..."
-    }
-  ]
+  "sources": []
 }

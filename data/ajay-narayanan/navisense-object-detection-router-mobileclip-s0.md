@@ -2,100 +2,104 @@
 
 ## Resumen
 
-NaviSense Object Detection Router · MobileCLIP-S0 es un modelo derivado de apple/MobileCLIP-S0 publicado por el usuario ajay-narayanan. No es un detector de objetos en sentido estricto, sino un enrutador de políticas: dado un par imagen-consulta textual sobre un objeto, estima la probabilidad de que dos backends de localización distintos (OmDet Full y Moondream) acierten al localizar dicho objeto. Su función es decidir de forma automática qué detector invocar para cada petición, optimizando un compromiso entre tasa de éxito y latencia.
+NaviSense Object Detection Router es un modelo de enrutamiento (router) desarrollado por ajay-narayanan que, dada una imagen y una consulta de objeto, predice qué backend de detección —OmDet Full o Moondream— tendrá más probabilidad de localizar correctamente el objeto solicitado. No es un detector en sí: es un clasificador binario que decide a qué detector delegar cada consulta, optimizando un compromiso entre probabilidad de éxito y latencia del backend. El bundle parte de los codificadores de imagen y texto congelados de apple/MobileCLIP-S0, reparametrizados para inferencia, y añade una cabeza entrenada de 512 unidades con calibración de probabilidad por backend.
 
-El modelo reutiliza los codificadores de imagen y texto de MobileCLIP-S0 congelados y reparameterizados para inferencia, a los que añade una cabeza de 512 unidades entrenada específicamente para la tarea de enrutamiento, junto con calibración de probabilidad por backend. Todo el conjunto (codificadores, cabeza y calibración) se empaqueta en un único archivo safetensors de 208 MiB, con un total de 54.332.998 parámetros.
+El modelo resuelve un problema práctico de sistemas de asistencia visual: elegir dinámicamente entre un detector rápido pero menos preciso (OmDet Full, ~121 ms de media) y uno más lento pero más preciso (Moondream, ~489 ms de media). La política maximiza la probabilidad de éxito predicha menos 0,65 veces la latencia estimada del backend, lo que permite reducir latencia sin sacrificar demasiada precisión en tareas de localización de un solo punto.
 
-Su relevancia es acotada y de investigación: aplica el concepto de model routing a un pipeline de localización asistencial para personas con discapacidad visual, un nicho donde elegir entre un detector rápido pero menos preciso y otro más lento pero más fiable tiene impacto directo en la experiencia de usuario. La licencia Apple AMLR restringe el uso a investigación.
+Con 54,3 millones de parámetros y un repositorio de 0,2 GB, el router es ligero y está pensado para integrarse en pipelines de accesibilidad y asistencia visual donde el coste de invocar el backend equivocado es alto. La licencia es apple-amlr, heredada del modelo base, y el uso queda restringido a investigación según el acuerdo original de Apple.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MobileCLIP-S0 (codificadores de imagen y texto congelados) + cabeza lineal de enrutamiento de 512 unidades |
-| Parametros totales | 54.332.998 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo multimodal imagen-texto, no generativo) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizaciones publicadas) |
+| Arquitectura | Codificadores MobileCLIP-S0 congelados (imagen y texto) reparametrizados para inferencia + cabeza MLP de 512 unidades con calibración de probabilidad |
+| Parámetros totales | 54.332.998 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apple-amlr (Apple Machine Learning Research Model License Agreement) |
-| Formato de pesos | safetensors (archivo único de 208 MiB) |
+| Licencia | apple-amlr |
+| Formato de pesos | safetensors |
+| Tamaño del repositorio | 0,2 GB |
+| Modelo base | apple/MobileCLIP-S0 |
+| Pipeline | object-detection |
+| Dataset de entrenamiento | ajay-narayanan/NaviSense-Object-Detection-Router |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos componentes. Por un lado, los codificadores de imagen y texto de MobileCLIP-S0, que permanecen congelados y se reparameterizan para inferencia; por otro, una cabeza de 512 unidades entrenada para predecir la probabilidad de éxito de cada backend de detección. La salida se calibra por backend, de modo que las probabilidades de OmDet Full y Moondream sean comparables entre sí. La política de selección maximiza la probabilidad de éxito predicha menos 0,65 veces la latencia estimada en segundos.
+El router reutiliza los codificadores de imagen y texto de MobileCLIP-S0 en modo congelado, reparametrizados para inferencia, y añade una cabeza de 512 unidades entrenada sobre las representaciones conjuntas imagen-texto. La salida es una probabilidad calibrada por backend (OmDet Full y Moondream), almacenada junto con los pesos en `model.safetensors`. Los backends de detección se ejecutan por separado y no forman parte del bundle.
 
-El entrenamiento de la cabeza se realizó sobre 8.000 pares imagen-consulta, y la calibración de probabilidades utilizó un subconjunto de los 2.000 casos de validación. La estimación de latencia de cada backend parte de su media en el conjunto de entrenamiento y combina las últimas ocho llamadas observadas con ocho observaciones previas en dicha media. La evaluación mide el éxito de localización del primer punto predicho: este debe caer dentro de la región objetivo anotada.
+La cabeza se entrenó sobre 8.000 pares imagen-consulta; la calibración de probabilidad usó un subconjunto de los 2.000 pares de validación, y la evaluación se realizó sobre 5.000 pares de test. La métrica es el éxito de localización del primer punto: el primer punto predicho debe caer dentro de la región objetivo anotada. La política de selección maximiza `probabilidad de éxito predicha − 0,65 × latencia estimada del backend en segundos`. La estimación de latencia de cada backend combina sus últimas ocho llamadas seleccionadas con ocho observaciones previas a la media de su conjunto de entrenamiento; solo el backend seleccionado actualiza su historial. No se especifican detalles sobre el dataset de entrenamiento más allá de su identificador, ni sobre técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de probabilidad de éxito de localización de objetos para dos backends concretos (OmDet Full y Moondream).
-- Enrutamiento automático de backend por petición imagen-consulta, con política que pondera éxito y latencia.
-- Calibración de probabilidades por backend para hacer comparables las estimaciones.
-- Estimación de latencia en línea mediante ventana deslizante de observaciones.
-- Codificación conjunta imagen-texto heredada de MobileCLIP-S0.
-- Orientado a localización asistencial de objetos (accesibilidad).
-- No genera texto, no ejecuta tool calling ni razonamiento multi-paso.
-- No realiza la detección en sí: delega en backends externos que se ejecutan por separado.
+- Predicción de probabilidad de éxito de localización de un objeto para dos backends concretos (OmDet Full y Moondream).
+- Enrutamiento dinámico con compromiso explícito entre precisión y latencia mediante el parámetro λ = 0,65.
+- Calibración de probabilidad por backend para que las probabilidades sean comparables entre detectores.
+- Estimación de latencia adaptativa por backend basada en historial de llamadas recientes.
+- Procesamiento conjunto de imagen y consulta textual (representaciones multimodales de MobileCLIP-S0).
+- Integración como componente de un pipeline de detección, no como detector autónomo.
+- No soporta tool calling, agentes, ni generación de texto; no es un modelo generativo.
 
 ## Casos de uso
 
-- Selección automática de detector en aplicaciones de asistencia visual: el enrutador decide por petición si conviene invocar OmDet Full (rápido) o Moondream (más preciso) según la consulta y la imagen, reduciendo latencia media sin sacrificar demasiada precisión.
-- Optimización de coste y latencia en pipelines de localización a gran escala: al desviar solo el 17,8% de las peticiones al backend lento, se mantiene una precisión cercana a la del mejor detector con una latencia media muy inferior.
-- Investigación en model routing multimodal: sirve como banco de pruebas reproducible para estudiar políticas de enrutamiento con compromiso éxito-latencia en tareas de percepción.
-- Evaluación comparativa de backends de detección: el modelo permite medir de forma sistemática en qué tipos de consulta un backend supera al otro.
-- Prototipado de interfaces de accesibilidad en dispositivos móviles: al ser un bundle pequeño (208 MiB) y ligero (54 M de parámetros), es viable integrarlo en el lado del cliente para decidir qué backend remoto invocar.
-- Sistemas de localización con restricciones de tiempo real: la política con ventana de latencia observada se adapta a la variabilidad del backend en producción.
-- Análisis offline de trazas de detección: reejecutar la política sobre latencias registradas para estimar la utilidad de distintos valores de lambda.
+- Asistencia visual para personas con discapacidad visual: el router decide en milisegundos si delegar la localización de un objeto a OmDet Full (rápido) o a Moondream (más preciso), reduciendo la latencia media percibida en consultas de localización de un solo punto.
+- Sistemas de navegación asistida en interiores: dado un flujo de imágenes y consultas como "busca la puerta", el router selecciona el backend adecuado para mantener una tasa de éxito alta sin saturar el presupuesto de latencia del dispositivo.
+- Optimización de coste en pipelines de detección en producción: al enrutar solo el 17,8% de los casos a Moondream (según la evaluación), se reduce el uso del backend más caro manteniendo una precisión del 77,34%.
+- Robótica de bajo consumo: en plataformas con presupuesto computacional limitado, el router permite usar un detector ligero por defecto y escalar al pesado solo cuando la probabilidad de éxito del ligero es baja.
+- Evaluación comparativa de detectores: el router sirve como herramienta para medir en qué tipos de consultas un detector rápido falla y otro más lento acierta, informando decisiones de selección de modelo.
+- Monitorización de calidad en tiempo real: el historial de latencias y la probabilidad predicha permiten detectar degradaciones del backend y ajustar el enrutamiento sin reentrenar.
+- Investigación en sistemas multimodales de enrutamiento: la arquitectura (codificadores congelados + cabeza calibrada) sirve como plantilla para enrutar entre otros pares de modelos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card sobre 5.000 casos de test (éxito de localización del primer punto):
+Resultados de evaluación sobre 5.000 pares de test (éxito de localización del primer punto; latencias de backend medidas por replay offline, excluyendo la inferencia del router):
 
-| Politica | Precision | Latencia media backend | Latencia p95 backend | Utilidad (lambda = 0,65) |
+| Política | Precisión | Latencia media del backend | Latencia p95 del backend | Utilidad con λ = 0,65 |
 |---|---:|---:|---:|---:|
 | Siempre OmDet Full | 71,96% | 120,9 ms | 144,7 ms | 0,6410 |
 | Siempre Moondream | 81,86% | 489,4 ms | 797,2 ms | 0,5005 |
 | Router NaviSense | 77,34% | 186,3 ms | 558,3 ms | 0,6523 |
 
-El router seleccionó Moondream en 889 de los 5.000 casos de test (17,8%). La utilidad se calcula como éxito binario de localización menos 0,65 veces la latencia observada en segundos. Los resultados replican latencias registradas de los backends y excluyen la inferencia del propio router. La latencia extremo a extremo en iPhone no se midió en este benchmark.
+El router seleccionó Moondream en 889 de los 5.000 casos de test (17,8%). La utilidad promedia el éxito binario de localización menos 0,65 veces la latencia observada del backend en segundos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el bundle pesa 208 MiB en safetensors; en FP32 serían aproximadamente 0,2 GB de pesos, más overhead de activaciones de los codificadores MobileCLIP-S0.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo base MobileCLIP-S0 está diseñado para despliegue en dispositivo.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM libre, incluidas GTX 1650, RTX 3050, RTX 4060 o superiores.
-- Opciones de despliegue: el paquete Python `object_detection_router` (extra `router[encoder]`) desde el repositorio fuente de NaviSense; requiere autenticación en Hugging Face con acceso al modelo. Los backends (OmDet Full, Moondream) se despliegan por separado.
-- Latencia y throughput: el router en sí no tiene latencia publicada; las latencias de la tabla corresponden a los backends, no al enrutador. La latencia extremo a extremo en iPhone no está medida.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 54,3 millones de parámetros y pesos en safetensors, el bundle ocupa 0,2 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM libre; tarjetas como RTX 3060, RTX 4090, A100 o H100 son sobradas para el router, aunque el coste real lo dominan los backends (OmDet Full y Moondream) que se ejecutan por separado.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en CPU para el router.
+- Opciones de despliegue: el paquete `object_detection_router` con extra `encoder` desde el checkout del código fuente; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (el modelo no es generativo).
+- Latencia y throughput: las latencias reportadas (120,9 ms OmDet Full, 489,4 ms Moondream, 186,3 ms media del router) corresponden a los backends y excluyen la inferencia del router; no se publica latencia del propio router ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de enrutamiento de detección de objetos en la documentación proporcionada. Como referencia del componente base:
+No se dispone de información sobre otros routers de detección comparables en la documentación proporcionada. La comparación más directa es contra las políticas triviales evaluadas en la propia model card:
 
-| Modelo | Parametros | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NaviSense Router (este) | 54,3 M | Enrutamiento entre dos backends de detección | apple-amlr (investigación) | Hugging Face, 7 descargas |
-| apple/MobileCLIP-S0 | no disponible | Codificación imagen-texto (CLIP) | apple-amlr | Hugging Face |
-| OmDet Full | no disponible | Detección de objetos open-vocabulary | no disponible | backend externo |
-| Moondream | no disponible | Detección y VQA ligera | no disponible | backend externo |
+| Política | Precisión | Latencia media | Utilidad (λ=0,65) | Licencia |
+|---|---:|---:|---:|---|
+| Siempre OmDet Full | 71,96% | 120,9 ms | 0,6410 | según backend |
+| Siempre Moondream | 81,86% | 489,4 ms | 0,5005 | según backend |
+| Router NaviSense | 77,34% | 186,3 ms | 0,6523 | apple-amlr |
+
+No se conocen modelos comparables de enrutamiento entre detectores con los que contrastar parámetros, contexto o disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia apple-amlr: uso restringido a investigación bajo los términos de Apple Machine Learning Research Model License Agreement; no apta para uso comercial sin revisión legal.
-- No es un detector: solo enruta entre dos backends concretos; fuera de ese par de backends no tiene utilidad.
-- Evaluación limitada: el benchmark mide solo éxito del primer punto de localización, no calidad de caja, y no incluye la latencia del router ni la latencia extremo a extremo en dispositivo.
-- La estimación de latencia depende de observaciones en línea; con flujos de peticiones concurrentes o no estacionarios puede degradarse (se recomienda una instancia de política por flujo secuencial).
-- Idiomas soportados no documentados; el rendimiento del codificador de texto de MobileCLIP-S0 condiciona las consultas no inglesas.
-- Riesgo de sesgo heredado de los datos de entrenamiento (8.000 pares imagen-consulta) y de los propios backends; no se documentan análisis de sesgo.
-- Riesgo de que la calibración de probabilidades no se transfiera a dominios de imagen distintos del conjunto de entrenamiento.
-- Solo 7 descargas y 0 likes: modelo muy poco validado por la comunidad, sin revisión externa.
-- Fecha de creación en el repositorio (2026-11-18) posterior a la fecha actual en muchos entornos; conviene verificar la integridad del artefacto antes de usarlo en producción.
+- El router solo predice éxito de localización del primer punto; no realiza detección completa ni bounding boxes.
+- Está especializado en dos backends concretos (OmDet Full y Moondream); no generaliza a otros detectores sin reentrenamiento.
+- Las métricas de latencia provienen de replay offline de llamadas grabadas y excluyen la inferencia del router, por lo que la latencia real en producción será mayor.
+- La evaluación usa 5.000 pares de test de un dataset específico; el rendimiento en dominios distintos (otras cámaras, otros objetos, otros idiomas de consulta) no está caracterizado.
+- No se documentan sesgos conocidos ni composición del dataset de entrenamiento más allá del identificador.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración incorrecta: probabilidades mal calibradas en dominios fuera de distribución pueden llevar a elegir el backend equivocado.
+- Idiomas soportados no disponibles; las consultas de texto dependen del codificador de texto de MobileCLIP-S0.
+- Licencia apple-amlr: uso gobernado por el Apple Machine Learning Research Model License Agreement; el uso comercial puede estar restringido y debe revisarse el acuerdo antes de desplegar en producción.
+- El repositorio fue recreado desde una copia de seguridad verificada; los pesos y la configuración no cambiaron, pero conviene consultar `provenance/restoration.json` para verificar checksums.
+- Requiere mantener una instancia de política por flujo de peticiones secuencial, lo que condiciona el diseño del servicio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ajay-narayanan/NaviSense-Object-Detection-Router-MobileCLIP-S0
-- Dataset de entrenamiento: https://huggingface.co/datasets/ajay-narayanan/NaviSense-Object-Detection-Router
-- Revisión concreta del dataset citada: https://huggingface.co/datasets/ajay-narayanan/NaviSense-Object-Detection-Router/tree/46bab0b0286eaed036eafe3f3c0c1f7a39e04695
+- Dataset: https://huggingface.co/datasets/ajay-narayanan/NaviSense-Object-Detection-Router/tree/46bab0b0286eaed036eafe3f3c0c1f7a39e04695
 - Modelo base: https://huggingface.co/apple/MobileCLIP-S0
-- Repositorio fuente de NaviSense (paquete `object_detection_router`): no disponible en la información proporcionada
-- Paper o blog de NaviSense: no disponible en la información proporcionada
+- Metadatos de restauración: https://huggingface.co/ajay-narayanan/NaviSense-Object-Detection-Router-MobileCLIP-S0/blob/main/provenance/restoration.json
+- Licencia: https://huggingface.co/ajay-narayanan/NaviSense-Object-Detection-Router-MobileCLIP-S0/blob/main/LICENSE

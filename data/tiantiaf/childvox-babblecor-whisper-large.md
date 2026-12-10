@@ -2,89 +2,95 @@
 
 ## Resumen
 
-ChildVox-BabbleCor-Whisper-Large es un modelo de reconocimiento automático del habla (ASR) especializado en voz infantil, desarrollado por tiantiaf como parte del proyecto ChildVox. El modelo parte de la arquitectura Whisper-Large de OpenAI y se ha adaptado para mejorar el reconocimiento de vocalizaciones no lingüísticas, balbuceos y habla infantil en etapas tempranas del desarrollo, un dominio donde los modelos ASR generalistas suelen fallar.
+ChildVox BabbleCor Whisper Large es un modelo de clasificación de audio derivado de openai/whisper-large-v3 y ajustado por Tiantian Feng (University of Southern California) sobre el corpus BabbleCor. Su tarea no es la transcripción de voz, sino la clasificación de la madurez vocal infantil en cinco categorías: Canonical (sílabas maduras con transición consonante-vocal), Non-Canonical (vocalizaciones inmaduras como vocales o consonantes aisladas), Crying, Laughing y Junk (ruido, habla adulta o audio ininteligible). El modelo forma parte del benchmark ChildVox, aceptado en EMNLP 2026 Main, que evalúa sistemas de audio y modelos audio-lenguaje en la caracterización del sonido durante la infancia.
 
-El proyecto ChildVox, respaldado por un paper en arXiv (2605.29257), define un benchmark con más de 20 subtareas distribuidas en 17 conjuntos de datos centrados en audio infantil, cubriendo desde sonidos fisiológicos hasta lenguaje hablado escolar. Este modelo concreto se centra en la subtarea de "babble" (balbuceo), una etapa crítica del desarrollo del habla que los sistemas ASR convencionales no logran transcribir con precisión.
+El modelo reutiliza el encoder de Whisper Large v3 (aproximadamente 1.550 millones de parámetros en el modelo base completo) y añade una cabeza de clasificación sobre las representaciones del encoder. El repo ocupa 0,3 GB, lo que sugiere que los pesos publicados corresponden al encoder más la cabeza de clasificación, no al decoder de generación de texto. Se distribuye en formato safetensors con la librería transformers y una implementación propia (WhisperWrapper) incluida en el repositorio GitHub del proyecto.
 
-La relevancia de este modelo radica en su aplicación en logopedia, pediatría y desarrollo infantil, donde la monitorización objetiva de la producción vocal temprana puede ayudar a detectar trastornos del habla o del desarrollo. El repositorio pesa 0,3 GB, lo que sugiere una versión cuantizada o destilada del Whisper-Large original (que pesa aproximadamente 3 GB en fp32).
+Es relevante para investigadores en desarrollo infantil, adquisición del lenguaje y análisis de audio pediátrico, ya que automatiza una anotación que tradicionalmente requiere revisión experta. No obstante, el autor restringe explícitamente el uso clínico, diagnóstico, vigilancia y comercial, lo que limita su aplicabilidad fuera del ámbito de investigación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Whisper-Large (encoder-decoder Transformer) adaptado |
-| Parametros totales | no disponible (el tamano del repo sugiere una version cuantizada o destilada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (Whisper-Large estandar: 30 segundos de audio, 448 tokens) |
-| Tipos de cuantizacion | no disponible (peso del repo: 0,3 GB) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
+| Arquitectura | Transformer encoder (Whisper Large v3) con cabeza de clasificación lineal |
+| Parámetros totales | no disponible (modelo base Whisper Large v3: ~1.550 M) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1 segundo de audio a 16 kHz (16.000 muestras), mono |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | multilingüe (heredado del modelo base); idiomas concretos no disponibles |
+| Licencia | openrail |
 | Formato de pesos | safetensors |
+| Pipeline | audio-classification |
+| Clases de salida | Canonical, Non-Canonical, Crying, Laughing, Junk |
+| Folds | 5 (fold_idx de 1 a 5) |
+| Métricas declaradas | F1, accuracy |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es Whisper-Large, un modelo encoder-decoder basado en Transformer con atencion por capas, entrenado originalmente con 680.000 horas de audio etiquetado. El modelo ChildVox-BabbleCor adapta esta arquitectura mediante fine-tuning en datos de balbuceo infantil, probablemente extraidos del benchmark ChildVox que integra multiples conjuntos de datos pediatricos.
+El modelo parte del encoder de Whisper Large v3, un transformer con atención completa entrenado originalmente para reconocimiento automático del habla multilingüe, y lo adapta a clasificación de segmentos cortos. Sobre las representaciones del encoder se aplica una cabeza de clasificación que produce logits para las cinco categorías de madurez vocal. La implementación se expone mediante la clase WhisperWrapper, que permite cargar el modelo por fold y devolver tanto los logits como las representaciones (embeddings) del encoder, lo que facilita su uso como extractor de características.
 
-El proceso de adaptacion sigue el protocolo de evaluacion unificado de ChildVox, que cubre la trayectoria completa del desarrollo vocal infantil: sonidos fisiologicos, vocalizaciones no lingüisticas, silabas canonicas y lenguaje hablado. El modelo se ha publicado mediante PyTorchModelHubMixin, lo que facilita su carga directa con la API de Hugging Face Hub.
-
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset de fine-tuning ni si se aplicaron tecnicas como RLHF o DPO. El codigo fuente esta disponible en el repositorio GitHub childvox-release, aunque el paper asociado aun no tiene informacion publicada.
+El ajuste se realiza sobre BabbleCor, un corpus a gran escala de vocalizaciones infantiles (Cychosz et al., 2021, Developmental Science), con segmentos cortos que el autor limita a 1 segundo de audio a 16 kHz y un solo canal. El entrenamiento emplea una validación cruzada de 5 folds, y el autor publica un checkpoint por fold. No se especifican en la información disponible el número de tokens de audio, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF, DPO o aumento de datos. Tampoco se detalla si se congeló el encoder o se hizo fine-tuning completo.
 
 ## Capacidades
 
-- Reconocimiento de balbuceo infantil y vocalizaciones pre-lingüisticas
-- Transcripcion de habla infantil en etapas tempranas del desarrollo
-- Adaptacion al dominio pediatrico sobre la base de Whisper-Large
-- Integracion con el ecosistema Hugging Face mediante model_hub_mixin
-- Capacidades ASR multilingue heredadas de Whisper-Large (aunque no se confirma el mantenimiento de estas capacidades tras el fine-tuning)
-- Evaluacion estandarizada segun el protocolo ChildVox
+- Clasificación de vocalizaciones infantiles en cinco categorías mutuamente excluyentes: Canonical, Non-Canonical, Crying, Laughing y Junk.
+- Distinción entre sílabas maduras con transición consonante-vocal y vocalizaciones inmaduras (vocales o consonantes aisladas).
+- Detección de segmentos no válidos (ruido, habla adulta, audio ininteligible) mediante la clase Junk.
+- Extracción de embeddings del encoder de Whisper (return_feature=True) para tareas posteriores de representación o clustering.
+- Procesamiento de audio multilingüe en la medida en que el encoder base lo soporta; el corpus de ajuste no se detalla por idioma.
+- No soporta tool calling, function calling, agentes, generación de texto ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- No dispone de modo thinking, visión ni audio-lenguaje generativo.
 
 ## Casos de uso
 
-- Evaluacion logopedica automatizada: el modelo puede transcribir sesiones de balbuceo infantil para que los logopedas cuantifiquen la produccion vocal y detecten desviaciones del desarrollo esperado.
-- Monitorizacion del desarrollo temprano: integrado en aplicaciones de salud pediatrica, permite a los padres registrar y analizar las vocalizaciones de sus bebes para seguir la evolucion hacia el habla canónica.
-- Investigacion en adquisicion del lenguaje: los investigadores pueden usar el modelo para etiquetar automaticamente grandes corpus de audio infantil, reduciendo el esfuerzo de anotacion manual.
-- Sistemas de alerta temprana: en entornos clinicos, el modelo puede senalar retrasos en la produccion de silabas canonicas, un indicador temprano de posibles trastornos del desarrollo.
-- Asistentes de terapia en el hogar: combinado con una interfaz sencilla, permite a las familias realizar ejercicios de estimulacion del habla con retroalimentacion automatica.
-- Analisis de datos longitudinales: el modelo facilita el procesamiento de grabaciones periodicas para trazar la curva de maduracion vocal de un nino a lo largo del tiempo.
+- Investigación en adquisición del lenguaje: etiquetar automáticamente grabaciones diurnas (day-long recordings) de niños para cuantificar la proporción de vocalizaciones canónicas frente a no canónicas a lo largo del tiempo, reduciendo el coste de anotación manual.
+- Estudios longitudinales de desarrollo vocal: procesar lotes de segmentos de 1 segundo extraídos de corpus como BabbleCor o CHILDES y obtener series temporales de madurez vocal por participante, siempre con revisión experta posterior.
+- Filtrado y curación de corpus: usar la clase Junk para descartar automáticamente segmentos con ruido, habla adulta o audio ininteligible antes de entrenar otros modelos de habla infantil.
+- Análisis de llanto y risa: separar episodios de Crying y Laughing del resto de vocalizaciones para estudiar correlaciones con estados afectivos o contextos de interacción en estudios observacionales.
+- Extracción de representaciones para modelos downstream: emplear los embeddings del encoder como características de entrada para clasificadores de fenotipos del habla o para análisis de similitud entre segmentos.
+- Validación de pipelines de anotación: comparar las etiquetas automáticas con anotaciones humanas de referencia para estimar el acuerdo entre anotadores y calibrar protocolos de etiquetado en nuevos corpus.
+- Docencia y reproducibilidad: replicar los resultados del benchmark ChildVox en entornos académicos con los cinco folds publicados, verificando la variabilidad entre particiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paper de ChildVox (arXiv:2605.29257) evalua una gama de modelos self-supervised, orientados a ASR y audio-language models, pero no se incluyen los resultados especificos de este modelo en la documentacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card declara el uso de F1 y accuracy como métricas, pero no incluye valores numéricos ni comparaciones con otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, pero el tamano del repo (0,3 GB) sugiere que puede ejecutarse en GPUs con 4-6 GB de VRAM si se trata de una version cuantizada.
-- GPU recomendadas: no disponible. Para la arquitectura Whisper-Large completa se recomienda al menos una RTX 3090 o A100, pero la version reducida podria funcionar en GPUs de consumo como RTX 3060 o RTX 4060.
-- Compatibilidad con GPU de consumo: probable, dado el tamano reducido del repositorio.
-- Opciones de despliegue: compatible con Hugging Face Transformers, y potencialmente con vLLM o TGI si se convierte a los formatos adecuados. No se confirma soporte para llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repo ocupa 0,3 GB, por lo que la inferencia cabe holgadamente en GPUs consumer con 4-8 GB de VRAM, incluso sin cuantización.
+- GPU recomendadas: cualquier GPU NVIDIA con al menos 4 GB (RTX 3050, RTX 4060, RTX 4090); para procesamiento por lotes de corpus grandes se recomienda A100 o H100 por throughput.
+- Cabe en GPU consumer: sí, en la práctica totalidad de tarjetas modernas con 4 GB o más.
+- Despliegue: la carga se realiza mediante la clase WhisperWrapper del repositorio childvox-release, que depende de transformers y PyTorch; no se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI, dado que es un clasificador y no un modelo generativo.
+- Latencia y throughput: no disponibles. Con entradas de 1 segundo y un encoder Large, se espera una latencia de decenas de milisegundos por segmento en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia |
-|---|---|---|---|---|
-| ChildVox-BabbleCor-Whisper-Large | no disponible | no disponible | Balbuceo infantil | no disponible |
-| Whisper-Large-v3 (OpenAI) | 1.550 M | 30 s audio | ASR generalista multilingue | MIT |
-| Wav2Vec2-XLSR (Meta) | 300 M | 10 s audio | ASR multilingue | MIT |
-| HuBERT (Meta) | 95-300 M | 10 s audio | Representaciones de habla | MIT |
+| Modelo | Tarea | Parámetros | Contexto de audio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tiantiaf/childvox-babblecor-whisper-large | Clasificación de madurez vocal infantil (5 clases) | no disponible (base ~1.550 M) | 1 s a 16 kHz | openrail, sin uso comercial | Hugging Face |
+| openai/whisper-large-v3 | ASR y traducción de voz | ~1.550 M | 30 s | MIT (modelo base) | Hugging Face, ampliamente desplegado |
+| Clasificadores de habla infantil basados en wav2vec2 | Clasificación de vocalizaciones | ~95 M a ~317 M | variable | variable según checkpoint | Hugging Face, disponibilidad dispersa |
 
-La comparativa se limita a modelos base porque no se dispone de informacion sobre otros modelos especializados en voz infantil. La diferencia clave es que ChildVox-BabbleCor esta fine-tuneado para un dominio muy especifico, mientras que los modelos generalistas no rinden bien en vocalizaciones pre-lingüisticas.
+La comparación directa con otros clasificadores de madurez vocal infantil no está disponible en la información proporcionada. Whisper Large v3 se incluye como referencia del modelo base, no como alternativa funcional, ya que realiza transcripción y no clasificación de madurez.
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre la licencia, lo que impide confirmar si es utilizable en entornos comerciales.
-- El modelo esta especializado en balbuceo infantil; su rendimiento en habla adulta o en otros dominios puede degradarse respecto al Whisper-Large original.
-- No se han publicado metricas de rendimiento, por lo que no es posible evaluar su precision real.
-- El tamano reducido del repositorio (0,3 GB) sugiere una posible cuantizacion que podria afectar a la calidad de la transcripcion.
-- Los datos de entrenamiento no estan documentados, por lo que se desconocen posibles sesgos demograficos o culturales en las grabaciones infantiles utilizadas.
-- El modelo se publico en 2026 y no tiene descargas ni likes, lo que indica una adopcion muy limitada y poca validacion por parte de la comunidad.
-- No se confirma el mantenimiento de las capacidades multilingue de Whisper-Large tras el fine-tuning.
+- Uso clínico y diagnóstico explícitamente fuera de alcance: no debe emplearse para cribado de trastornos del desarrollo o del lenguaje ni para evaluación individual sin revisión de un experto humano.
+- Prohibición de vigilancia y de aplicaciones invasivas de la privacidad, según la model card.
+- Restricción de uso comercial: la model card indica "No commercial use", lo que debe verificarse frente a los términos de la licencia openrail antes de cualquier despliegue productivo.
+- Los datos de habla infantil son altamente sensibles: se requiere consentimiento de las familias, aprobación de un comité de ética (IRB) y cumplimiento de la normativa aplicable (por ejemplo, RGPD en la Unión Europea).
+- Ventana de entrada muy corta (1 segundo): segmentos más largos deben trocearse, lo que puede perder contexto prosódico relevante.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea en segmentos ambiguos o con solapamiento de habla adulta.
+- Sesgos potenciales derivados de la composición del corpus BabbleCor (idiomas, edades y contextos de grabación), no documentados en detalle.
+- Solo 9 descargas y 1 like en el momento de la consulta: ecosistema pequeño, poca validación independiente y riesgo de mantenimiento limitado.
+- El rendimiento por fold puede variar; el autor publica cinco checkpoints, por lo que conviene evaluar el fold adecuado al dominio de aplicación.
+- No se documentan cuantizaciones ni formatos alternativos, lo que limita el despliegue en entornos sin PyTorch.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tiantiaf/childvox-babblecor-whisper-large
-- Coleccion ChildVox: https://huggingface.co/collections/tiantiaf/childvox
-- Repositorio de codigo: https://github.com/tiantiaf0627/childvox-release
-- Paper en arXiv: https://arxiv.org/abs/2605.29257
-- Pagina del proyecto: https://tiantiaf0627.github.io/childvox/
-- Modelo relacionado (speech maturity): https://huggingface.co/tiantiaf/childvox-speechmaturity-whisper-large
+- Repositorio GitHub del proyecto: https://github.com/tiantiaf0627/childvox-release
+- Paper ChildVox (arXiv): https://arxiv.org/abs/2605.29257
+- Modelo base: https://huggingface.co/openai/whisper-large-v3
+- Dataset BabbleCor (referencia): Cychosz et al., 2021, Developmental Science, https://doi.org/10.1111/desc.13090
+- Contacto del autor: tiantiaf@usc.edu

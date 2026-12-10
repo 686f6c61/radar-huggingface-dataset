@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-SAGE-REXL3-3.89bpw es una cuantización EXL3/REXL3 del modelo multimodal Qwen4-35B-A3B de Qwen, publicada por el usuario vcruz305. El pack reduce el checkpoint BF16 original a 3,89 bits por peso mediante un método propietario denominado SAGE, no publicado, con el objetivo de que un modelo MoE multimodal con arquitectura híbrida quepa íntegramente en GPUs de consumo de 24 GB manteniendo contexto nativo de 262K tokens y capacidad de escalar hasta 1M.
+Qwen4-35B-A3B-SAGE-REXL3-3.89bpw es una cuantizacion en formato EXL3 (exllamav3) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario vcruz305. El modelo base es un transformer hibrido de tipo MoE (mixture of experts) con 40 capas que combina Gated DeltaNet y atencion dispersa QSA, 256 expertos enrutados con top-8 mas un experto compartido, codificador de vision ViT, cabeza especulativa MTP integrada y una tabla n-gram hasheada en BF16 sin cuantizar. La cuantizacion reduce el peso residente en GPU a 18,54 GiB (19,91 GB) a 3,89 bits por peso, lo que permite ejecutar el modelo completo con contexto nativo de 262K tokens en GPUs de 24 GB como la RTX 4090 o la RTX 3090.
 
-El modelo base combina 40 capas híbridas Gated DeltaNet y QSA (sparse full-attention), un MoE con 256 expertos enrutados top-8 más un experto compartido, un encoder de visión ViT, una cabeza especulativa MTP integrada y una tabla n-gram hasheada en BF16 sin cuantizar que reside en host. La cuantización declara una huella residente en GPU de 18,54 GiB (19,91 GB) y una calidad medida de 93,61% de acuerdo top-1 y KLD media de 0,0390 frente al checkpoint BF16 de origen.
+El interes de esta ficha radica en que demuestra la viabilidad de servir un modelo MoE multimodal de gran contexto en hardware de consumo. El autor incluye una receta de despliegue especifica para RTX 4090 y DGX Spark, y reporta metricas de fidelidad frente al checkpoint BF16 original: 93,61 % de acuerdo top-1 y divergencia KL media de 0,0390. La tabla n-gram de 38,15 GiB se mantiene en RAM de host o se transmite desde NVMe, consumiendo cero VRAM.
 
-Es relevante para desarrolladores que necesiten desplegar un modelo multimodal de razonamiento y código con ventana de contexto muy larga en hardware asequible (RTX 4090, RTX 3090, RTX 5090 o DGX Spark), a costa de asumir que el método de cuantización no es auditable ni reproducible y que el pack depende de la librería exllamav3.
+La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text, con soporte de ingles y multilingue. Cabe senalar que el metodo de cuantizacion SAGE es propietario y no esta publicado, lo que limita la reproducibilidad del proceso de cuantizacion aunque no el uso del artefacto resultante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration: transformer híbrido de 40 capas (Gated DeltaNet + QSA sparse full-attention) con MoE, encoder ViT y cabeza MTP especulativa |
-| Parametros totales | 9.951.848.944 (según safetensors del pack); el nombre del modelo base indica 35B-A3B |
-| Parametros activos | 3B (indicado por el sufijo A3B del modelo base); top-8 de 256 expertos enrutados más 1 experto compartido |
-| Longitud de contexto | 262.144 tokens nativo; hasta 1.048.576 tokens de forma nativa |
-| Tipos de cuantizacion | EXL3 a 3,89 bpw (mixed-precision SAGE, valores K variables por tensor); tabla n-gram hasheada en BF16 sin cuantizar |
-| Idiomas soportados | Inglés y multilingüe (según etiquetas del repo) |
+| Arquitectura | Qwen4MoeForConditionalGeneration: hibrido de 40 capas Gated DeltaNet + QSA sparse full-attention, MoE con 256 expertos enrutados top-8 + 1 compartido, ViT multimodal, cabeza MTP especulativa |
+| Parametros totales | 9.951.848.944 (segun safetensors del repo); el nombre comercial indica 35B-A3B, discrepancia no aclarada en la model card |
+| Parametros activos | top-8 de 256 expertos enrutados + 1 compartido (numero exacto de parametros activos no disponible) |
+| Longitud de contexto | 262.144 tokens nativo; hasta 1.048.576 tokens segun la model card |
+| Tipos de cuantizacion | EXL3 a 3,89 bits por peso (valores K variables por tensor, autodescriptivos en el trellis); tabla n-gram en BF16 sin cuantizar |
+| Idiomas soportados | Ingles y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3/trellis) para exllamav3; 3 shards de tronco + parche del mixer MTP + `ngram_embedding.safetensors` |
+| Formato de pesos | safetensors (EXL3), 3 shards de tronco + parche MTP + ngram_embedding.safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido de 40 capas que alterna 30 capas de atención lineal Gated DeltaNet (estado recurrente/conv fijo de ~0,10 GiB por slot, que no crece con el contexto) con 10 capas de atención completa dispersa QSA y 1 capa MTP. La parte MoE usa 256 expertos enrutados con top-8 más un experto compartido, lo que explica el desacoplamiento entre parámetros totales y activos. Incluye un encoder de visión ViT para entrada image-text-to-text, una cabeza MTP integrada para decodificación especulativa y una tabla de embeddings n-gram hasheada que se mantiene en BF16 sin cuantizar y se sirve desde host (NVMe o RAM), consumiendo 0 bytes de VRAM.
+El modelo base emplea una arquitectura hibrida poco comun: de las 40 capas, 30 son de atencion lineal Gated DeltaNet con estado recurrente fijo de aproximadamente 0,10 GiB por slot que no crece con el contexto, y 10 son capas QSA de atencion completa dispersa. A esto se suma una cabeza MTP (multi-token prediction) para decodificacion especulativa y un codificador de vision ViT que habilita la entrada image-text-to-text. La capa MoE contiene 256 expertos enrutados con activacion top-8 mas un experto compartido siempre activo.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF/DPO). La innovación del pack es la cuantización SAGE, un método mixto propietario para EXL3 cuyo algoritmo no está publicado, con valores K distintos por tensor autodescritos en la trellis. La calidad declarada frente al BF16 de origen es de 93,61% de acuerdo top-1 y KLD media de 0,0390, calculada con logits en float64 sobre vocabulario completo.
+La cuantizacion SAGE es un metodo de precision mixta propietario del autor, no publicado, aplicado sobre EXL3. Cada tensor EXL3 lleva su propio valor K en el trellis, de modo que los kernels lo leen al cargar. La tabla n-gram hasheada (PLE, probablemente positional/lookup embedding) se mantiene en BF16 sin cuantizar y reside en host. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base dentro de la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto nativo de 262K tokens y hasta 1M.
-- Razonamiento y matemáticas (el modelo base es de la familia Qwen, orientada a tareas de razonamiento).
-- Generación de código, aunque no se detallan benchmarks específicos en la información disponible.
-- Procesamiento multimodal image-text-to-text mediante encoder ViT.
-- Decodificación especulativa integrada vía cabeza MTP, que acelera la inferencia.
-- Capacidad multilingüe declarada, con inglés como idioma principal.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte explícito de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno con contexto muy largo (hasta 262K nativo, 1M extendido).
+- Procesamiento multimodal image-text-to-text mediante codificador ViT integrado.
+- Razonamiento multi-paso y soporte de agentes, segun el pipeline declarado.
+- Decodificacion especulativa nativa mediante cabeza MTP, que acelera la generacion.
+- Capacidades multilingues (ingles y otros idiomas, sin listado exhaustivo).
+- Aprovechamiento de tabla n-gram hasheada para mejorar la prediccion de tokens frecuentes.
+- No se documenta explicitamente soporte de tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: el modelo puede mantener conversaciones multi-turno con documentos extensos gracias a sus 262K tokens nativos y hasta 1M, con caché KV en Q4 de solo 1,89 GiB a 262K.
-- Análisis de documentos e imágenes combinados: el encoder ViT y el pipeline image-text-to-text permiten extraer información de capturas, diagramas o PDFs escaneados junto con texto.
-- Despliegue en estaciones de trabajo con RTX 4090 o RTX 3090: con 18,54 GiB de pesos residentes y caché Q4, cabe en 24 GB de VRAM a contexto completo de 262K, lo que habilita prototipado local sin clúster.
-- Servicio de generación de código en local: la arquitectura MoE con 3B activos reduce el coste por token, adecuado para autocompletado y revisión en entornos con requisitos de privacidad.
-- Razonamiento sobre repositorios o bases de código: la ventana de 1M tokens en GPUs de 32 GB o superiores permite ingerir árboles de proyecto completos en una sola pasada.
-- Investigación y evaluación de cuantizaciones: el pack sirve como referencia reproducible para medir el impacto de EXL3 a 3,89 bpw frente al BF16, con métricas de KLD y acuerdo top-1 publicadas.
-- Inferencia en DGX Spark o GPUs de 48-96 GB: permite servir el modelo a FP16 de KV hasta 1M de contexto con la tabla n-gram en RAM.
+- Analisis de documentos extensos con imagenes: el contexto de 262K tokens permite procesar contratos, informes o expedientes completos con figuras incrustadas en una sola pasada, algo inviable en modelos de contexto corto.
+- Asistente de atencion al cliente multimodal: puede gestionar conversaciones multi-turno largas y recibir capturas de pantalla o fotos del producto, manteniendo coherencia gracias al estado recurrente de las capas Gated DeltaNet.
+- Procesamiento de imagenes medicas o tecnicas con descripcion textual: el pipeline image-text-to-text permite generar informes descriptivos a partir de imagenes junto con contexto textual de historial.
+- Despliegue en estacion de trabajo con RTX 4090: con 18,54 GiB de pesos y KV en Q4, cabe en 24 GB y permite servir el modelo localmente sin infraestructura de datacenter.
+- Investigacion sobre cuantizacion extrema: sirve como referencia para estudiar la degradacion de un MoE multimodal a 3,89 bpw, con metricas de KLD y acuerdo top-1 publicadas.
+- Generacion aumentada por recuperacion (RAG) sobre corpus grandes: la ventana de 1M tokens en GPUs de 32 GB o DGX Spark permite inyectar muchos documentos sin trocear.
+- Prototipado de agentes con entrada visual: la combinacion de vision, contexto largo y decodificacion especulativa lo hace adecuado para bucles agente que alternan capturas de pantalla y razonamiento.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica métricas de fidelidad de la cuantización frente al checkpoint BF16 de origen, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K).
+| Metrica | Valor |
+|---|---|
+| Acuerdo top-1 (vs. BF16 fuente) | 93,61 % |
+| KLD media (vs. BF16 fuente) | 0,0390 |
 
-| Métrica | Valor |
-|---|---:|
-| Acuerdo top-1 (greedy) | 93,61% |
-| KLD media (float64, vocabulario completo) | 0,0390 |
-
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas son de fidelidad frente al checkpoint original, calculadas con logits en float64 y vocabulario completo.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 18,54 GiB (19,91 GB) con visión; 17,71 GiB en modo solo texto.
-- VRAM adicional: ~1,75 GiB fijos de estado GDN/conv y scratch de runtime para un slot activo.
-- Caché KV a 262K: 1,89 GiB en Q4, 2,93 GiB en Q8, 5,67 GiB en FP16 (incluye MTP y plano QSA).
-- Caché KV a 1M: 7,56 GiB en Q4, 11,73 GiB en Q8, 22,69 GiB en FP16.
-- Sidecar n-gram: 38,15 GiB en BF16 servidos desde NVMe o RAM, 0 bytes de VRAM.
-- RTX 4090 / RTX 3090 (24 GB): contexto máximo ~339K en Q4 y ~219K en Q8; ~450K en Q4 solo texto.
-- RTX 5090 (32 GB): 1M+ en Q4, ~917K en Q8, ~470K en FP16.
+- VRAM de pesos: 18,54 GiB con vision, 17,71 GiB solo texto.
+- Estado GDN/conv y scratch fijo: aproximadamente 1,75 GiB adicionales por slot activo.
+- KV cache Q4: 7.744 B/token (0,95 GiB a 131K, 1,89 GiB a 262K, 7,56 GiB a 1M).
+- KV cache Q8: 12.012 B/token (1,47 GiB a 131K, 2,93 GiB a 262K, 11,73 GiB a 1M).
+- KV cache FP16: 23.232 B/token (2,84 GiB a 131K, 5,67 GiB a 262K, 22,69 GiB a 1M).
+- RTX 4090 / RTX 3090 (24 GB): contexto maximo aproximado de 339K en Q4 y 219K en Q8; hasta 450K en Q4 solo texto.
+- RTX 5090 (32 GB): 1M+ en Q4, aproximadamente 917K en Q8, 470K en FP16.
 - RTX 6000 Ada / L40S (48 GB): 1M+ en FP16, Q8 y Q4.
-- DGX Spark (96 GB): 1M+ en FP16 con tabla n-gram en RAM.
-- Despliegue: exclusivamente exllamav3 (librería declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- DGX Spark (96 GB): 1M+ en cualquier formato, con tabla n-gram en RAM.
+- Tabla n-gram: 38,15 GiB en host RAM o streaming desde NVMe, cero VRAM.
+- Despliegue: exllamav3 (libreria nativa del formato); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput y latencia: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-SAGE-REXL3-3.89bpw | 9,95B en safetensors (base 35B-A3B) | 262K nativo, hasta 1M | EXL3 3,89 bpw | Apache 2.0 | Hugging Face, requiere exllamav3 |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B totales, 3B activos | 262K nativo, hasta 1M | BF16 | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones del mismo base (GGUF, AWQ, GPTQ) | 35B totales, 3B activos | Según implementación | 4-8 bits típicos | Apache 2.0 | Depende del publicador |
-
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+| Qwen4-35B-A3B-SAGE-REXL3-3.89bpw | 9.951.848.944 (segun safetensors) | 262K nativo / 1M | EXL3 3,89 bpw | Apache 2.0 | Esta ficha; requiere exllamav3 |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B-A3B (nominal) | 262K / 1M | BF16 | Apache 2.0 | Modelo fuente, sin cuantizar; no cabe en 24 GB |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de otros modelos comparables en la informacion |
 
 ## Limitaciones y advertencias
 
-- El método de cuantización SAGE es propietario y no está publicado, por lo que no es auditable ni reproducible de forma independiente.
-- La pérdida de fidelidad es medible: 93,61% de acuerdo top-1 implica que aproximadamente 6 de cada 100 tokens greedy difieren del BF16, con KLD media de 0,0390.
-- Dependencia total de exllamav3: no hay pesos GGUF ni compatibilidad declarada con vLLM, llama.cpp, Ollama o TGI, lo que limita el despliegue en infraestructura estándar.
-- El sidecar n-gram de 38,15 GiB debe residir en NVMe o RAM; sin él, el comportamiento del modelo puede degradarse y el rendimiento depende del ancho de banda de almacenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente.
-- Riesgo de alucinación inherente a modelos generativos; no se documentan evaluaciones de sesgo ni de seguridad.
-- Idiomas declarados: inglés y multilingüe sin detalle; el rendimiento en castellano no está verificado.
-- La licencia Apache 2.0 del pack hereda la del modelo base, pero conviene verificar las condiciones del checkpoint Qwen original para uso comercial.
-- El contexto de 1M en GPUs de 24 GB solo es viable en modo texto y con caché Q4, con muy poco margen de VRAM.
+- El metodo de cuantizacion SAGE es propietario y no publicado; no es posible reproducir el proceso, solo usar el artefacto.
+- Discrepancia entre el nombre comercial (35B-A3B) y los parametros reales en safetensors (9.951.848.944); conviene verificar el conteo antes de dimensionar infraestructura.
+- La tabla n-gram de 38,15 GiB exige host con RAM suficiente o almacenamiento NVMe rapido; en equipos con poca RAM el streaming puede degradar la latencia.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan evaluaciones de veracidad.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas: solo se declaran ingles y multilingue sin listado; el rendimiento en castellano no esta verificado.
+- El contexto de 1M tokens solo es viable en GPUs de 32 GB o superiores y con KV en Q4; en 24 GB el limite practico baja a aproximadamente 339K.
+- Dependencia de exllamav3: no hay soporte declarado para otros runtimes, lo que limita la portabilidad.
+- Uso comercial permitido por Apache 2.0, pero la licencia del modelo base debe verificarse por separado.
 
 ## Enlaces
 
-- Pack cuantizado: https://huggingface.co/vcruz305/Qwen4-35B-A3B-SAGE-REXL3-3.89bpw
+- Modelo en Hugging Face: https://huggingface.co/vcruz305/Qwen4-35B-A3B-SAGE-REXL3-3.89bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Receta de serving (RTX 4090 y DGX Spark): https://github.com/vcruz305/Qwen4-35B-A3B-SAGE-EXL3-recipe

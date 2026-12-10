@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Devseis Endpoint Auditor 0.5B (v0.1) - Hugging Face",
-      "url": "https://huggingface.co/Devseis/endpoint-auditor-0.5b",
-      "snippet": "A small language model fine-tuned by Devseis to write endpoint audit findings for ISO 27001, GDPR and the EU AI Act from collected evidence. It runs on the device (WebLLM in the Devseis Endpoint Auditor desktop app and phone check), so audit evidence never leaves the computer or phone."
-    },
-    {
-      "title": "mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC · Hugging Face",
-      "url": "https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
-      "snippet": "This is the Qwen2.5-.5B-Instructmodel in MLC format q4f16_1. The model can be used for projects MLC-LLMand WebLLM. Example Usage"
-    },
-    {
-      "title": "GitHub - mlc-ai/mlc-llm: Universal LLM Deployment Engine with ML ...",
-      "url": "https://github.com/mlc-ai/mlc-llm",
-      "snippet": "MLC LLM is a machine learning compiler and high-performance deployment engine for large language models. The mission of this project is to enable everyone to develop, optimize, and deploy AI models natively on everyone&#x27;s platforms."
-    },
-    {
-      "title": "MLC LLM | Home",
-      "url": "https://llm.mlc.ai/",
-      "snippet": "MLC LLM is a machine learning compiler and high-performance deployment engine for large language models. The mission of this project is to enable everyone to develop, optimize, and deploy AI models natively on everyone&#x27;s platforms."
-    },
-    {
-      "title": "Introduction to MLC LLM — mlc-llm 0.1.0 documentation",
-      "url": "https://llm.mlc.ai/docs/get_started/introduction",
-      "snippet": "Typical quantization methods are q4f16_1 for 4-bit group quantization, q4f16_ft for 4-bit FasterTransformer format quantization. The full list of conversation template in MLC."
-    }
-  ]
+  "sources": []
 }

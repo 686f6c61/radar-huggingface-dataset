@@ -5,7 +5,7 @@
   "author": "abhinand",
   "url": "https://huggingface.co/abhinand/Qwen4-35B-A3B-RedShift-5bpw",
   "created_at": "2026-12-06T05:55:01.000Z",
-  "updated_at": "2026-12-08T14:12:29.000Z",
+  "updated_at": "2026-12-10T05:57:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 44,
+  "downloads_30d": 109,
   "trending_score": 0,
   "parameters": 34856643219,
   "parameters_human": "34.86B",

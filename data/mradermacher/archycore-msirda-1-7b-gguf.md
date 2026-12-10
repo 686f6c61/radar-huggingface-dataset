@@ -2,95 +2,96 @@
 
 ## Resumen
 
-ArchyCore-Msirda-1.7B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo base ArchyCore-Msirda-1.7B, publicado originalmente por el usuario medismera en Hugging Face. El repositorio lo mantiene mradermacher, un autor habitual en la conversion y cuantizacion de modelos para su uso con llama.cpp y herramientas compatibles. El modelo cuenta con 1.728.801.600 parametros totales, lo que lo situa en la categoria de modelos pequenos orientados a inferencia en hardware modesto.
+ArchyCore-Msirda-1.7B es un modelo de lenguaje compacto de 1.728.801.600 parámetros (aproximadamente 1,7 mil millones) desarrollado por medismera y distribuido en formato GGUF por mradermacher. Se presenta como un modelo de la serie "Msirda" orientado a IA soberana, con un enfoque declarado en la model card hacia el uso sin restricciones (etiquetas como "uncensored", "abliterated" y "zero-refusal"), agentes autónomos, tool calling y ciberseguridad. El modelo base es `medismera/ArchyCore-Msirda-1.7B`, y esta ficha describe la versión cuantizada publicada por mradermacher.
 
-La relevancia de esta ficha radica en que el repositorio ofrece multiples niveles de cuantizacion (desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS), lo que permite desplegar el modelo en escenarios con restricciones de memoria muy distintas, desde equipos de consumo hasta servidores. No obstante, la informacion publica disponible es muy limitada: no se especifican licencia, idiomas soportados, arquitectura detallada ni datos de entrenamiento.
+El modelo se distribuye con la librería transformers y pesos en bfloat16 en su versión original, además de una amplia gama de cuantizaciones GGUF (desde Q2_K hasta f16) pensadas para inferencia en CPU, GPUs de consumo y entornos de borde (edge-ai). La model card menciona soporte para vLLM, SGLang, Ollama y llama.cpp, y declara capacidad multilingüe con inglés y árabe.
 
-El modelo se etiqueta como conversacional y compatible con endpoints, lo que sugiere un uso previsto en tareas de dialogo mediante APIs compatibles con el formato de llama.cpp. Al tratarse de una cuantizacion de un modelo del que no se documentan detalles tecnicos, cualquier evaluacion rigurosa requiere consultar el repositorio del modelo base.
+La relevancia actual del modelo radica en su tamaño reducido (apto para hardware modesto) combinado con capacidades declaradas de tool calling y razonamiento multi-paso, lo que lo sitúa en la categoría de modelos compactos para agentes. No obstante, la información pública disponible es escasa: no se detallan arquitectura, datos de entrenamiento, benchmarks ni licencia, por lo que muchas especificaciones deben marcarse como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (la model card menciona la etiqueta "lfm3" y "liquid-ai", pero no se confirma la arquitectura) |
+| Parámetros totales | 1.728.801.600 (1,7 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | inglés (en) y árabe (ar), según la model card |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | safetensors (original, bfloat16), GGUF (cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base ArchyCore-Msirda-1.7B en la documentacion proporcionada. El recuento de parametros (1.728.801.600) es coherente con un transformer denso de aproximadamente 1.700 millones de parametros, pero no se confirma el tipo de arquitectura, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. La model card incluye las etiquetas "lfm3" y "liquid-ai", lo que sugiere una posible relación con la familia de modelos Liquid Foundation Model, aunque no se confirma ni se detalla si se trata de un transformer convencional, un modelo híbrido o una arquitectura basada en state space models. Tampoco se especifica el número de capas, dimensiones ocultas ni mecanismos de atención.
 
-La unica informacion tecnica disponible en la model card del repositorio de cuantizacion son los metadatos del proceso de conversion: version de cuantizacion 2, tensor de salida cuantizado y tipo de conversion "hf" (a partir de pesos en formato Hugging Face). No se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa ni modos de razonamiento.
+En cuanto al entrenamiento, la información disponible no indica el número de tokens utilizados, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o ajuste por instrucciones. Las etiquetas "abliterated" y "zero-refusal" sugieren que el modelo ha pasado por un proceso de eliminación de rechazos (abliteration) para reducir las respuestas de negativa, pero no se documenta la metodología. El modelo original se distribuye en bfloat16, y las cuantizaciones GGUF se generaron con la herramienta de mradermacher (quantize_version 2, convert_type hf). No se describen innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational", lo que indica un uso previsto para dialogos multi-turno.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante APIs compatibles con el formato de llama.cpp.
-- Capacidades de codigo, matematicas, vision o audio: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generación de texto conversacional en inglés y árabe.
+- Razonamiento multi-paso y capacidades declaradas de agente autónomo ("ai-agent", "autonomous-agent").
+- Soporte de tool calling y function calling, según las etiquetas de la model card.
+- Capacidades de programación ("coding") y ciberseguridad ("cybersecurity", "red-team").
+- Modo sin restricciones declarado ("uncensored", "abliterated", "zero-refusal"), orientado a evitar rechazos en las respuestas.
+- Inferencia optimizada para entornos de borde ("edge-ai", "compact-llm", "fast-inference").
+- Compatibilidad con vLLM, SGLang, Ollama y llama.cpp.
+- Capacidades multilingües limitadas a inglés y árabe según la documentación.
+
+No se confirma soporte de visión, audio ni un modo de razonamiento explícito con etiquetas think.
 
 ## Casos de uso
 
-- Despliegue en equipos de consumo: con cuantizaciones Q4_K_M o Q4_K_S, el modelo ocupa aproximadamente 1 GB de memoria, lo que permite ejecutarlo en portatiles sin GPU dedicada mediante llama.cpp u Ollama para tareas de chat local.
-- Prototipado rapido de asistentes conversacionales: al ser un modelo pequeno y con versiones GGUF, se puede integrar en un servidor local compatible con la API de llama.cpp para validar flujos de dialogo antes de migrar a modelos mayores.
-- Inferencia en entornos con memoria limitada: las variantes Q2_K e IQ4_XS reducen aun mas el consumo, utiles en dispositivos embebidos o contenedores con restricciones estrictas de RAM.
-- Pruebas de integracion de pipelines: la etiqueta "endpoints_compatible" permite usarlo como sustituto ligero en tests automatizados de sistemas que consumen APIs de modelos de lenguaje.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 niveles distintos, lo que facilita medir el impacto de la cuantizacion en la calidad de las respuestas para un mismo modelo base.
-- Filtrado y clasificacion de texto simple: para tareas de baja complejidad donde no se requiere razonamiento profundo, un modelo de 1.7B cuantizado puede ejecutarse con baja latencia en CPU.
-- Educacion y experimentacion: util para quienes quieren estudiar el proceso de cuantizacion GGUF y comparar el comportamiento entre variantes sin necesidad de hardware especializado.
+- Agentes autónomos ligeros: el modelo declara soporte de tool calling y razonamiento multi-paso, lo que permite integrarlo en bucles de agente que invocan APIs o funciones externas en entornos con recursos limitados.
+- Asistencia de programación en el borde: con cuantizaciones Q4_K_M de aproximadamente 1,2 GB, puede ejecutarse en portátiles y estaciones de trabajo sin GPU dedicada para autocompletado y generación de fragmentos de código.
+- Procesamiento de texto en árabe e inglés: útil para aplicaciones bilingües de resumen, traducción asistida o generación de contenido en这两个 idiomas, siempre que se valide la calidad real.
+- Pruebas de seguridad y red team: las etiquetas de ciberseguridad y red-team sugieren su uso en entornos controlados para generar payloads de prueba o analizar vulnerabilidades, con las debidas salvaguardas.
+- Prototipado rápido de chatbots: su tamaño reducido permite desplegarlo con Ollama o llama.cpp en minutos para validar flujos conversacionales antes de escalar a modelos mayores.
+- Inferencia en dispositivos de borde: con cuantizaciones Q2_K (0,9 GB) o Q3_K_S (1,0 GB) puede ejecutarse en Raspberry Pi o dispositivos con poca memoria, aunque con pérdida de calidad.
+- Investigación sobre modelos sin restricciones: útil para estudiar el comportamiento de modelos abliterated y comparar tasas de rechazo frente a modelos alineados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (aproximada segun el tamano del modelo y la cuantizacion):
-  - F16: ~3,5 GB
-  - Q8_0: ~1,9 GB
-  - Q6_K: ~1,5 GB
-  - Q5_K_M: ~1,3 GB
-  - Q4_K_M: ~1,1 GB
-  - Q3_K_M: ~0,9 GB
-  - Q2_K: ~0,7 GB
-- GPU recomendadas: al ser un modelo de 1.7B, cabe en practicamente cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090). Para F16 se recomienda al menos 4 GB de VRAM; para cuantizaciones Q4 basta con 2 GB.
-- Cabe en GPU consumer: si, en todas las gamas actuales, incluidas GPUs integradas con memoria compartida suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de llama.cpp (endpoints_compatible). vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (según cuantización): Q2_K ~0,9 GB; Q3_K_S ~1,0 GB; Q4_K_M ~1,2 GB; Q5_K_M ~1,4 GB; Q6_K ~1,5 GB; Q8_0 ~1,9 GB; f16 ~3,6 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para cuantizaciones Q4/Q5; para f16 se recomienda al menos 4 GB. Funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100, aunque en estas últimas el modelo estará infrautilizado.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas e incluso en iGPUs con suficiente memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM, SGLang y transformers (para el modelo original en safetensors).
+- Latencia y throughput estimados: no disponibles. Por su tamaño, se espera una latencia baja en CPU y muy baja en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| ArchyCore-Msirda-1.7B-GGUF | 1,73B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| Llama-3.2-1B-Instruct | 1,24B | 131.072 tokens | Llama 3.2 Community License | safetensors, GGUF | Hugging Face, Ollama |
-| SmolLM2-1.7B-Instruct | 1,71B | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ArchyCore-Msirda-1.7B | 1,7 B | no disponible | no disponible | Hugging Face (GGUF y safetensors) |
+| Qwen2.5-1.5B | 1,5 B | 32 K | Apache 2.0 | Hugging Face, Ollama, vLLM |
+| Llama 3.2-1B | 1,2 B | 128 K | Llama 3.2 Community License | Hugging Face, Ollama, vLLM |
+| SmolLM2-1.7B | 1,7 B | 8 K | Apache 2.0 | Hugging Face, Ollama |
 
-La comparativa se limita a parametros, contexto y licencia, ya que no hay datos de rendimiento del modelo evaluado. Los tres modelos alternativos cuentan con licencias y documentacion publicas, a diferencia de ArchyCore-Msirda-1.7B, cuya licencia no consta.
+La comparación se basa en el tamaño y la categoría (modelos compactos para inferencia en el borde). No se dispone de datos de rendimiento del modelo ArchyCore-Msirda-1.7B para comparar benchmarks con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia documentada: no se especifica la licencia del modelo base ni de la cuantizacion, lo que impide determinar si el uso comercial esta permitido. Es un riesgo critico para produccion.
-- Falta de documentacion tecnica: no se conocen arquitectura, datos de entrenamiento, idiomas ni contextomaximo, lo que dificulta evaluar su idoneidad para tareas concretas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; sin datos de alineacion no se puede estimar su magnitud.
-- Sesgos conocidos: no documentados; al desconocerse el dataset de entrenamiento no es posible evaluar sesgos de genero, raza o idioma.
-- Limitaciones de contexto e idioma: no disponibles; no se puede confirmar el soporte multilingue ni la ventana de contexto efectiva.
-- Madurez del repositorio: creado y actualizado el mismo dia (2026-12-07) con cero descargas y cero likes, lo que indica ausencia de validacion por parte de la comunidad.
-- Trazabilidad: al ser una cuantizacion de un modelo de terceros, conviene verificar el repositorio original (medismera/ArchyCore-Msirda-1.7B) antes de cualquier uso en produccion.
+- La licencia no está especificada, lo que impide determinar si se permite el uso comercial. Es imprescindible contactar con el autor antes de un despliegue en producción.
+- El modelo está marcado como "uncensored", "abliterated" y "zero-refusal", lo que implica un riesgo elevado de generar contenido inapropiado, peligroso o ilegal. No se recomienda su uso en aplicaciones orientadas al público sin filtros adicionales.
+- No se documentan sesgos conocidos, pero al ser un modelo pequeño y con datos de entrenamiento no especificados, es probable que presente sesgos lingüísticos y culturales, especialmente fuera del inglés y el árabe.
+- Riesgo de alucinación: los modelos de 1,7 B parámetros tienen una capacidad limitada de razonamiento factual y tienden a inventar información, especialmente en tareas de conocimiento especializado.
+- La longitud de contexto no está documentada, lo que dificulta planificar aplicaciones que requieran ventanas largas.
+- El soporte multilingüe se limita a inglés y árabe según la model card; el rendimiento en castellano no está garantizado.
+- La información sobre arquitectura y entrenamiento es prácticamente inexistente, lo que dificulta evaluar su idoneidad para tareas concretas.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso práctico.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/ArchyCore-Msirda-1.7B-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/ArchyCore-Msirda-1.7B-GGUF
 - Modelo base: https://huggingface.co/medismera/ArchyCore-Msirda-1.7B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- llama.cpp (runtime compatible con GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama (runtime compatible con GGUF): https://ollama.com
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/ArchyCore-Msirda-1.7B-i1-GGUF
+- Página de descargas de mradermacher: https://hf.tst.eu/model#ArchyCore-Msirda-1.7B-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- README de referencia de TheBloke sobre GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

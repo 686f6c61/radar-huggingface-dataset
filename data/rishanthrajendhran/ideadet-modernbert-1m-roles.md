@@ -2,83 +2,96 @@
 
 ## Resumen
 
-El modelo `ideadet-modernbert-1m-roles`, publicado por Rishanth Rajendhran, es un clasificador de texto construido sobre la arquitectura ModernBERT, especializado en la detección de roles dentro de textos (posiblemente roles discursivos, argumentativos o de otro tipo, aunque la descripción no lo especifica). Se trata de un modelo de tipo encoder-only, con 395,8 millones de parámetros, lo que lo sitúa en la gama de los modelos BERT grandes pero lejos de los decodificadores multimillonarios. Su licencia Apache 2.0 permite uso comercial sin restricciones, aunque el acceso al repositorio está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
+IdeaLens-ModernBERT-L-RolesOnly es un clasificador de texto que detecta procedencia de ideas, no de prosa: juzga de quién son las ideas contenidas en un documento, en lugar de quién escribió sus palabras. Lo desarrolla Rishanth Rajendhran (con un equipo de coautores del paper IdeaLens) y se publica como uno de los detectores que acompañan al modelo principal IdeaLens, entrenado sobre el mismo corpus WildOutlines. La relevancia práctica es directa: en un contexto donde la escritura asistida por IA es omnipresente, distinguir "texto generado por IA" de "ideas generadas por IA" evita penalizar a autores humanos que usan herramientas de redacción.
 
-La relevancia de este modelo reside en su base ModernBERT, que incorpora mejoras arquitectónicas como embeddings rotatorios (RoPE), atención alternada y capas GeGLU, permitiendo un contexto de hasta 8192 tokens, muy superior a los 512 del BERT original. Esto lo hace adecuado para tareas de clasificación sobre documentos largos, aunque no se han publicado métricas específicas de este fine-tune. Al ser un modelo de clasificación de texto, su pipeline es `text-classification` y su formato de pesos es safetensors.
+El modelo es un fine-tuning de answerdotai/ModernBERT-large (encoder transformer) con una cabeza de clasificación de secuencia, de 395,8 millones de parámetros. No lee el documento completo: consume únicamente la secuencia de etiquetas de rol de un esquema (outline) extraído previamente, una etiqueta `[Role]` por línea, con el contenido eliminado. Devuelve P(human) y se marca el documento como IA cuando esa probabilidad cae por debajo de un umbral calibrado (por defecto 0,05082, corte global a una tasa de falsos positivos del 1 %).
+
+Su valor reside en la separación de responsabilidades: la extracción del esquema la hace un LLM externo (Gemini 3.7 Flash por defecto) y este modelo solo puntúa la estructura de roles resultante. Eso lo hace extremadamente ligero en inferencia (solo procesa etiquetas, no prosa) y permite calibrar umbrales por formato y por tema sobre 80.000 documentos humanos del split de calibración de WildOutlines.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder-only, transformer bidireccional) |
+| Arquitectura | Transformer encoder (ModernBERT-large) con cabeza de clasificación de secuencia |
 | Parametros totales | 395.833.346 |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | 8192 tokens (por arquitectura ModernBERT, no confirmado para este fine-tune) |
-| Tipos de cuantizacion | no disponible (solo se han publicado pesos safetensors sin cuantizar) |
-| Idiomas soportados | no disponible (no se especifican en la ficha) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Acceso | Restringido (gated, requiere aceptar condiciones) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (heredada de ModernBERT-large; no se explicita en la informacion) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; compatible con text-embeddings-inference y endpoints) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | CC BY-NC-SA 4.0 (no comercial, atribucion, compartir igual) |
+| Formato de pesos | safetensors (repo de 1,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en ModernBERT, la modernización de BERT presentada por AnswerDotAI en el paper "Smarter, Better, Faster, Longer: A Modern Bidirectional Encoder" (arXiv:2412.13663). ModernBERT introduce varias innovaciones sobre el BERT clásico: embeddings rotatorios (RoPE) que soportan secuencias de hasta 8192 tokens, atención alternada (una capa con atención global y otra con atención deslizante local) para reducir coste computacional, capas GeGLU en lugar de las FFN tradicionales, y una técnica de "unpadding" que evita procesar tokens de padding, mejorando la eficiencia. El entrenamiento de ModernBERT base se realizó sobre 2 billones de tokens, con una mezcla de datos diversa. Sin embargo, no se dispone de información específica sobre el entrenamiento de este fine-tune `ideadet-modernbert-1m-roles`: no se indica el dataset utilizado, el número de épocas, ni si se aplicaron técnicas de ajuste como RLHF o DPO (poco probable en un encoder de clasificación). El nombre del modelo sugiere que se entrenó sobre un conjunto de datos llamado "ideadet" (posiblemente detección de ideas) y con etiquetas de "roles", pero estos detalles no están documentados en la información disponible.
+El modelo parte de ModernBERT-large, un encoder transformer con atención de contexto largo y sesgos rotatorios posicionales, y le añade una cabeza de clasificación de secuencia. La entrada no es texto libre: es la representación serializada de un outline, es decir, una secuencia de etiquetas de rol (una `[Role]` por línea) con el contenido textual eliminado. La clasificación se reduce así a aprender patrones estructurales de organización de ideas, no de estilo superficial.
+
+El entrenamiento usa el split de entrenamiento del dataset WildOutlines, con documentos etiquetados según la procedencia de sus ideas. El pipeline completo asigna a cada documento uno de ocho formatos, extrae el outline con un prompt, vocabulario de roles y ejemplos resueltos fijos, y puntúa con este detector. Los umbrales se ajustaron sobre los 80.000 documentos humanos del split de calibración, a tasas de falsos positivos de 0,1 %, 0,5 %, 1 %, 2 %, 5 %, 10 % y 20 %, con cortes globales, por formato y por tema. No se documentan en la informacion disponible detalles sobre volumen de tokens, composición exacta del dataset ni si hubo RLHF o DPO (no aplicable a un clasificador de este tipo).
 
 ## Capacidades
 
-- Clasificación de texto: es la única capacidad confirmada por el pipeline (`text-classification`). Puede asignar una o varias etiquetas a un texto de entrada.
-- Detección de roles: según el nombre del modelo, está especializado en identificar roles dentro de un texto, aunque no se especifica qué tipo de roles (discursivos, argumentativos, de género, etc.).
-- Manejo de contexto largo: gracias a ModernBERT, puede procesar documentos de hasta 8192 tokens, útil para clasificar artículos completos, informes o conversaciones largas.
-- No se dispone de información sobre capacidades de generación, tool calling, agentes, visión o audio. Es un modelo puramente encoder, por lo que no genera texto libre.
-- Capacidades multilingües: no disponibles en la ficha, aunque ModernBERT base se entrenó con datos multilingües; no se confirma si este fine-tune conserva esa propiedad.
+- Clasificación binaria de procedencia de ideas (humano vs. IA) a partir de la estructura de roles de un documento.
+- Detección a nivel de idea: un documento con ideas humanas se clasifica como humano aunque su prosa haya sido escrita por IA.
+- Soporte de umbrales calibrados a múltiples tasas de falsos positivos (0,1 % a 20 %), con variantes globales, por formato y por tema.
+- Integración con el paquete `idealens` (PyPI) para el pipeline completo: clasificación de formato, extracción de outline y puntuación.
+- Modo de puntuación directa de outlines ya extraídos (`idealens score`).
+- Compatible con text-embeddings-inference y endpoints de Hugging Face.
+- Capacidades multilingües: no, solo inglés.
+- Tool calling, agentes, visión, audio o modo thinking: no disponible / no aplica.
 
 ## Casos de uso
 
-- Análisis de argumentación en ensayos o debates: el modelo puede clasificar segmentos de texto según el rol argumentativo (premisa, conclusión, objeción, etc.), lo que permitiría automatizar el análisis de calidad argumentativa en entornos educativos o de investigación.
-- Moderación de foros y comentarios: al detectar roles como "ataque personal" o "desviación del tema", podría ayudar a moderar conversaciones online, aunque se requeriría validar el etiquetado real del modelo.
-- Análisis de discurso político: clasificar intervenciones parlamentarias o discursos por rol (propuesta, crítica, apoyo, etc.) para estudios sociológicos o periodísticos.
-- Clasificación de roles en diálogos de atención al cliente: identificar si un mensaje es una queja, una solicitud de información o un cierre de conversación, facilitando el enrutamiento automático.
-- Etiquetado de roles en guiones o literatura: detectar qué personaje o voz narrativa interviene en cada pasaje, útil para análisis literario o generación de metadatos.
-- Preprocesamiento en pipelines de IA: usar el modelo como componente de clasificación en un sistema mayor, por ejemplo, para segmentar documentos antes de pasarlos a un LLM generativo.
+- Moderación de plataformas de publicación: integrar el detector en el pipeline de revisión para marcar documentos cuyas ideas provienen de IA, evitando falsos positivos sobre autores humanos que usan asistentes de redacción. El bajo coste de inferencia (solo etiquetas de rol) permite procesar volúmenes altos.
+- Evaluación académica de autoría: en trabajos largos donde se sospecha uso de IA, analizar la estructura de ideas en lugar del estilo léxico, que es más fácil de parafrasear. El umbral al 1 % de falsos positivos ofrece un punto de partida conservador.
+- Auditoría de contenido editorial: detectar piezas cuyo esqueleto argumental fue generado por IA y luego reescrito por humanos, un caso que los detectores de prosa no capturan.
+- Investigación en procedencia de contenido: usar el modelo como componente de un estudio sobre prevalencia de ideas generadas por IA en corpus web, con calibración específica por dominio mediante `idealens calibrate`.
+- Verificación de originalidad en concursos y convocatorias: aplicar el corte por formato (ensayo, artículo, informe) para adaptar la sensibilidad al tipo de documento.
+- Filtrado de datasets de entrenamiento: descartar documentos con ideas generadas por IA antes de usarlos para entrenar otros modelos, reduciendo contaminación y colapso de diversidad.
+- Análisis de pipelines de redacción asistida: medir qué proporción de la estructura de un documento proviene de sugerencias de IA frente a aportación humana, útil para equipos editoriales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni métricas de clasificación (accuracy, F1, etc.) para este modelo específico. Tampoco se dispone de comparativas con otros clasificadores de texto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de detección (AUC, TPR a FPR fijo) más allá de la definición de los umbrales calibrados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un modelo encoder de ~396M parámetros en fp32, el peso ocupa aproximadamente 1,6 GB (tamaño del repo). En fp16 sería ~0,8 GB. Para inferencia, la VRAM necesaria depende del tamaño del lote y la longitud de secuencia. Con secuencias de 8192 tokens, se recomienda al menos 8 GB de VRAM para evitar OOM, aunque para secuencias cortas (512 tokens) 4 GB podrían ser suficientes.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM, como RTX 3070/3080, RTX 4060 Ti, o GPUs de datacenter como A10, T4 o V100. En una RTX 4090 (24 GB) se podrían procesar lotes grandes o secuencias máximas sin problemas.
-- Si cabe en consumer GPU: sí, en GPUs de consumo con 8 GB o más, siempre que se use fp16 o cuantización (aunque no se ofrecen pesos cuantizados en el repo).
-- Opciones de despliegue: al ser un modelo de Hugging Face con safetensors, se puede cargar con la librería `transformers` de Python. Para servir en producción, se puede usar Hugging Face Inference Endpoints, o frameworks como ONNX Runtime o TensorRT si se convierte el modelo. No se han publicado archivos GGUF (típicos de llama.cpp), por lo que no es directamente compatible con Ollama.
-- Latencia y throughput: no disponibles. Como referencia, un modelo BERT de tamaño similar procesa cientos de secuencias cortas por segundo en una GPU moderna, pero esto depende del hardware y la longitud de secuencia.
+- VRAM estimada para inferencia en fp16: en torno a 0,8 GB para los pesos (395,8 M de parámetros); el repo completo ocupa 1,6 GB.
+- Cabe en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para trabajos pequeños, según indica la propia model card.
+- GPU recomendadas para producción de alto throughput: A100, H100 o L4, aunque el modelo es lo bastante pequeño para no necesitarlas.
+- Opciones de despliegue: `transformers`, text-embeddings-inference, endpoints de Hugging Face y el paquete `idealens` (con extra `[hf]`).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al procesar solo secuencias de etiquetas de rol, la carga por documento es muy inferior a la de un detector sobre prosa completa.
+- Requisito adicional del pipeline: la extracción de outlines usa por defecto Gemini 3.7 Flash (requiere `GEMINI_API_KEY`) o un proveedor alternativo (Vertex, OpenAI, Anthropic, OpenRouter o servidor local).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ideadet-modernbert-1m-roles (este) | 395,8M | 8192 (teórico) | ModernBERT | Apache 2.0 | Fine-tune de clasificación, acceso restringido |
-| ModernBERT-base (AnswerDotAI) | 149M | 8192 | ModernBERT | Apache 2.0 | Modelo base original, sin fine-tune |
-| ModernBERT-large (AnswerDotAI) | 395M | 8192 | ModernBERT | Apache 2.0 | Modelo base grande, del que probablemente deriva este fine-tune |
-| DeBERTa-v3-large | 434M | 512 | DeBERTa | MIT | Alternativa popular para clasificación, contexto corto |
+| IdeaLens-ModernBERT-L-RolesOnly | 395,8 M | no disponible | Detección de procedencia de ideas (roles) | CC BY-NC-SA 4.0 | Hugging Face, PyPI |
+| IdeaLens (modelo principal) | no disponible | no disponible | Detección de ideas a nivel de documento | no disponible en la informacion | Hugging Face |
+| ProseLens | no disponible | no disponible | Detección de procedencia de prosa | no disponible en la informacion | Hugging Face |
+| Detectores de texto IA basados en prosa (p. ej. clasificadores sobre encoders) | variable | variable | Detección de texto generado por IA | variable | variable |
 
-La comparativa se basa en arquitecturas conocidas, pero no hay datos de rendimiento para este modelo concreto. Se puede afirmar que, al derivar de ModernBERT-large (mismo número de parámetros), hereda su capacidad de contexto largo y eficiencia, pero no se han publicado métricas de clasificación.
+La comparativa cuantitativa con alternativas de la misma categoría no está disponible en la informacion proporcionada; los dos modelos relacionados (IdeaLens y ProseLens) forman parte de la misma familia y no se detallan sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- No se dispone de documentación sobre el dataset de entrenamiento, el número de clases ni el significado exacto de las etiquetas "roles". Esto dificulta evaluar su idoneidad para casos de uso concretos.
-- El acceso al modelo está restringido (gated), lo que añade una barrera de entrada: hay que solicitar acceso en Hugging Face y esperar aprobación.
-- No se han publicado benchmarks ni métricas de evaluación, por lo que no se puede cuantificar su precisión, recall o F1. Existe riesgo de sesgos derivados del dataset de entrenamiento, que no se han documentado.
-- La fecha de creación (2026-08-31) es inusual y no se puede verificar la fiabilidad del modelo ni su mantenimiento futuro.
-- Al ser un modelo encoder, no genera texto: solo clasifica. No sirve para tareas de generación o conversación.
-- No se confirma si el modelo maneja múltiples idiomas; si el dataset de entrenamiento fue monolingüe, el rendimiento en otros idiomas será pobre.
-- La licencia Apache 2.0 permite uso comercial, pero el acceso gated puede implicar términos adicionales que deben leerse antes de su uso.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial sin licencia adicional; además exige atribución y compartir igual.
+- Solo inglés: no soporta otros idiomas, y la model card advierte que para documentos distintos del texto web inglés hay que recalibrar los umbrales con documentos humanos del dominio propio (`idealens calibrate`).
+- Los umbrales no son transferibles entre modelos: un corte ajustado para este detector no sirve para las puntuaciones de otro.
+- Dependencia de un LLM externo para la extracción de outlines: la calidad de la detección depende de la calidad del extractor (Gemini 3.7 Flash por defecto), lo que introduce un coste y una dependencia de proveedor en el pipeline.
+- Riesgo de falsos positivos y negativos inherente a la detección: los cortes están definidos por tasa de falsos positivos, no por garantías de precisión; el 1 % global es un punto de partida, no una garantía.
+- Sesgos no documentados en la informacion disponible: no se detallan sesgos por dominio, género o registro.
+- Riesgo de alucinación no aplica como tal (es un clasificador), pero sí de clasificaciones erróneas en documentos atípicos o formatos no cubiertos por los ocho formatos del pipeline.
+- Advertencia de uso: la detección de procedencia de ideas no debe usarse como prueba definitiva de autoría sin revisión humana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rishanthrajendhran/ideadet-modernbert-1m-roles
-- Perfil del autor en Hugging Face: https://huggingface.co/rishanthrajendhran
-- Sitio web del autor: https://rishanthrajendhran.github.io/
-- Repositorio de ModernBERT (AnswerDotAI): https://github.com/AnswerDotAI/ModernBERT
-- Paper de ModernBERT (arXiv): https://arxiv.org/abs/2412.13663
-- Documentación de ModernBERT en transformers: https://huggingface.co/docs/transformers/model_doc/modernbert
+- Modelo principal IdeaLens: https://huggingface.co/rishanthrajendhran/IdeaLens
+- ProseLens: https://huggingface.co/rishanthrajendhran/ProseLens
+- Dataset WildOutlines: https://huggingface.co/datasets/rishanthrajendhran/WildOutlines
+- Repositorio GitHub del paquete idealens: https://github.com/RishanthRajendhran/IdeaLens
+- Paquete en PyPI: https://pypi.org/project/idealens/
+- Colección IdeaLens: https://huggingface.co/collections/rishanthrajendhran/idealens-6abee785ce6196fc0be9200f
+- Paper (arXiv): https://arxiv.org/abs/2610.06778
+- Modelo base ModernBERT-large: https://answerdotai.github.io/ModernBERT-large (referencia: https://huggingface.co/answerdotai/ModernBERT-large)
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

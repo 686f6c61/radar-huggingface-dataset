@@ -2,95 +2,97 @@
 
 ## Resumen
 
-SpatialASM-NVG es un modelo de difusión de texto a imagen publicado por el usuario YuhongLiu en Hugging Face, con 9.078.581.248 parámetros (unos 9,08 mil millones) almacenados en safetensors y un repositorio de 34,7 GB. El repositorio declara el pipeline `text-to-image`, la librería `diffusers` y el tag `diffusers:Flux2KleinPipeline`, lo que indica que la clase prevista para cargarlo es `Flux2KleinPipeline`, utilizada por la familia Flux2 Klein. Se distribuye bajo la licencia `flux-non-commercial-license` (`license: other`), es decir, con restricción de uso comercial.
+SpatialASM-NVG es un generador de vistas novedosas (novel-view generator, NVG) alocéntrico desarrollado por Yuhong Liu y colaboradores en el marco del proyecto SpatialASM, cuyo objetivo es dotar a los modelos de lenguaje y visión (LVLM) de capacidades de razonamiento espacial activo. El modelo parte de FLUX.2-klein-9B de Black Forest Labs y se ha ajustado fino para renderizar una escena desde un punto de vista objetivo especificado mediante una imagen de anclaje, una coordenada de píxel y una dirección de visión, evitando secuencias largas de movimientos de cámara centrados en el observador.
 
-El problema que aborda no está documentado: la model card del autor se limita al bloque de metadatos de licencia y no incluye descripción, datos de entrenamiento, evaluación ni instrucciones de uso. El nombre del modelo sugiere un componente espacial (el sufijo NVG podría remitir a generación de vistas novedosas), pero esto no se confirma en ninguna parte de la información disponible. El autor mantiene además un conjunto de datos relacionado, `YuhongLiu/SpatialASM-128k`.
+El modelo resuelve un problema concreto: la escasez de supervisión espacial de alta calidad para entrenar LVLM. SpatialASM-NVG actúa como andamiaje de entrenamiento que sintetiza observaciones desde perspectivas arbitrarias, que luego se filtran geométricamente y se convierten en trayectorias de planificación-imaginación-razonamiento para el ajuste supervisado de los LVLM. En inferencia final, el LVLM no depende del NVG, pero el generador es la pieza que hace posible la síntesis de datos a escala.
 
-Su relevancia actual es limitada y hay que tratarla con cautela: acumula 6 descargas y 0 likes, no tiene documentación técnica y no se han publicado resultados de evaluación. Resulta de interés únicamente como posible variante o ajuste fino sobre la familia Flux2 Klein para experimentación, y no como un modelo listo para producción.
+Técnicamente es un modelo de difusión de 9.078.581.248 parámetros (aproximadamente 9,08 mil millones), distribuido en formato safetensors de un solo archivo para la librería diffusers, con un repositorio de 34,7 GB. Su relevancia actual radica en que aborda la generación de vistas novedosas condicionada geométricamente, una tarea puente entre la generación de imágenes y el razonamiento espacial de los modelos multimodales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible. El tag `diffusers:Flux2KleinPipeline` vincula la estructura del pipeline a la familia Flux2 Klein; el autor no documenta la arquitectura del transformador ni del codificador de texto |
-| Parametros totales | 9.078.581.248 (unos 9,08 mil millones), según metadatos de safetensors |
-| Parametros activos | no aplica: no se documenta una arquitectura de mezcla de expertos (MoE) |
-| Longitud de contexto | no disponible (en texto a imagen no hay ventana de contexto; no se documenta la longitud de indicación admitida) |
-| Tipos de cuantizacion | no disponible: el autor no publica variantes cuantizadas |
-| Idiomas soportados | no disponible |
-| Licencia | `flux-non-commercial-license` (`license: other`, enlace al fichero LICENSE del repositorio); uso no comercial |
-| Formato de pesos | safetensors (único formato publicado) |
-| Tarea declarada | text-to-image |
-| Libreria | diffusers |
-| Clase de pipeline | Flux2KleinPipeline |
+| Arquitectura | Modelo de difusión (diffusion transformer) derivado de FLUX.2-klein-9B; ajuste fino para generación de vistas novedosas condicionada por punto de anclaje y dirección de visión |
+| Parametros totales | 9.078.581.248 (aproximadamente 9,08 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible en la información proporcionada |
+| Idiomas soportados | Inglés (según la model card; el modelo genera imágenes, no texto) |
+| Licencia | FLUX Non-Commercial License (licencia no comercial) |
+| Formato de pesos | safetensors (diffusion-single-file) |
+| Libreria | diffusers (Flux2KleinPipeline) |
+| Modelo base | black-forest-labs/FLUX.2-klein-9B |
+| Dataset de ajuste | YuhongLiu/SpatialASM-edit140k |
 | Tamano del repositorio | 34,7 GB |
-| Descargas / likes en Hugging Face | 6 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna. El único dato arquitectónico deducible es el tag `diffusers:Flux2KleinPipeline`, que asocia el modelo a la clase `Flux2KleinPipeline` de diffusers y, por tanto, a la familia Flux2 Klein. Se desconoce si se trata de un ajuste fino, de una destilación, de un modelo entrenado desde cero o de un pipeline que combina varios componentes. El recuento de parámetros de 9.078.581.248 corresponde a los tensores presentes en el repositorio y no permite atribuir cuántos pertenecen al transformador de difusión, al codificador de texto o al decodificador latente.
+SpatialASM-NVG se construye sobre FLUX.2-klein-9B, un modelo de difusión de aproximadamente 9,08 mil millones de parámetros, y se ajusta fino para la tarea de generación de vistas novedosas alocéntrica. La interfaz de condicionamiento es clave: dada una imagen de anclaje, una coordenada de píxel y una dirección de visión, el modelo renderiza la escena desde esa perspectiva objetivo en una sola consulta, lo que evita las secuencias largas de movimientos de cámara centrados en el observador que caracterizan a los enfoques alternativos.
 
-Tampoco hay datos sobre el entrenamiento: ni número de tokens o de pares imagen-texto, ni composición del dataset, ni resolución de entrenamiento, ni si se emplearon técnicas de alineación como RLHF, DPO o ajuste por preferencias. El conjunto de datos `SpatialASM-128k` del mismo autor podría estar relacionado, pero no existe confirmación en la model card. No se documenta ninguna innovación técnica (atención lineal, decodificación especulativa, escalado de resolución, etc.).
+El ajuste se realiza sobre el dataset SpatialASM-edit140k, un conjunto de datos imagen-texto-a-imagen diseñado específicamente para afinar generadores de vistas novedosas. En el pipeline de SpatialASM, el NVG se emplea como andamiaje temporal de entrenamiento: dado un ejemplo de QA espacial, un LVLM planifica puntos de vista informativos y el NVG renderiza las observaciones correspondientes. Tras el filtrado mediante la métrica Geometry Perturbation (GeoP) y comprobaciones de consistencia de respuesta, las vistas renderizadas se sustituyen por descripciones textuales para formar trayectorias explícitas de planificación-imaginación-razonamiento usadas en el ajuste supervisado. Además, se emplean vistas candidatas filtradas geométricamente para construir tareas de toma de perspectiva verificables automáticamente, que se usan con GRPO para reforzar la asociación entre una descripción de punto de vista y su observación esperada.
+
+La innovación destacable es el uso de un generador de vistas novedoso como andamiaje de simulación espacial en tiempo de entrenamiento, del cual el modelo final no depende en inferencia. La formulación alocéntrica permite alcanzar una perspectiva objetivo en una sola consulta, y el filtrado con GeoP y consistencia de respuesta garantiza una supervisión fiable.
 
 ## Capacidades
 
-- Generación de imágenes a partir de indicaciones de texto: es la única capacidad declarada explícitamente mediante el pipeline `text-to-image`.
-- Carga mediante diffusers: el tag `Flux2KleinPipeline` indica la clase prevista para instanciarlo en Python.
-- Soporte de tool calling o function calling: no disponible y no aplicable a un modelo de difusión.
-- Soporte de agentes o razonamiento multi-paso: no disponible y no aplicable.
-- Capacidades multilingües: no disponible; el autor no declara idiomas.
-- Modo de pensamiento (thinking), audio o vídeo: no disponible.
-- Otras capacidades de edición (imagen a imagen, inpainting, condicionamiento estructural, generación de vistas novedosas sugerida por el sufijo NVG del nombre): no documentadas en la información disponible.
+- Generación de vistas novedosas: renderiza una escena desde un punto de vista objetivo especificado por una imagen de anclaje, una coordenada de píxel y una dirección de visión.
+- Generación de imágenes condicionada por texto e imagen (pipeline image-text-to-image).
+- Edición de imágenes orientada a la síntesis de observaciones desde perspectivas arbitrarias.
+- Formulación alocéntrica: alcanza la perspectiva objetivo en una sola consulta, sin secuencias de movimientos de cámara.
+- Integración en pipelines de síntesis de datos para entrenamiento de LVLM en razonamiento espacial.
+- Soporte de la librería diffusers mediante Flux2KleinPipeline.
+- No se ha documentado soporte de tool calling, function calling ni capacidades de agente; es un modelo generativo de imágenes, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Experimentación con pipelines de diffusers: el modelo puede cargarse con la clase `Flux2KleinPipeline` para estudiar cómo se comporta una variante de 9,08 mil millones de parámetros de la familia Flux2 Klein; es adecuado para quien investiga el ecosistema diffusers, pero no para uso comercial por su licencia.
-- Generación de datos sintéticos para investigación en visión por computador: producir lotes de imágenes etiquetadas por indicación de texto para aumentar conjuntos de entrenamiento académicos, siempre que se respete la restricción de uso no comercial.
-- Prototipado de concept art en entornos de estudio interno: explorar variaciones visuales rápidas a partir de descripciones textuales antes de encargar arte final; la licencia impide emplear el resultado en productos comercializados sin licencia adicional.
-- Previsualización de diseño de interiores o arquitectónico (escenario hipotético): si el modelo conserva capacidades de coherencia espacial coherentes con su nombre, podría generar propuestas visuales a partir de descripciones de estancias; esta capacidad no está documentada y requeriría validación previa.
-- Investigación en seguridad de modelos generativos: usar el modelo como sujeto de pruebas de red-teaming para medir la generación de contenido no deseado en variantes de difusión, dado que el autor no documenta filtros ni evaluaciones de seguridad.
-- Docencia y demostraciones técnicas: ilustrar en un curso cómo se instancia y se ejecuta un pipeline de difusión no comercial con pesos safetensors de 34,7 GB y ~9,08 mil millones de parámetros.
-- Comparación de ajustes finos sobre la familia Flux2 Klein: servir como punto de referencia secundario en estudios que midan el efecto de un ajuste fino concreto, siempre que se documenten las condiciones de inferencia, algo que el autor no proporciona.
+- Síntesis de datos de entrenamiento para LVLM: el modelo genera observaciones desde puntos de vista arbitrarios que, tras filtrado geométrico, se convierten en trayectorias de planificación-imaginación-razonamiento para ajuste supervisado de modelos de razonamiento espacial.
+- Aumento de datasets de QA espacial: a partir de ejemplos de QA existentes, se planifican puntos de vista informativos y el NVG renderiza las vistas correspondientes, ampliando la supervisión disponible sin anotación manual.
+- Construcción de tareas de toma de perspectiva verificables: las vistas candidatas filtradas geométricamente permiten crear tareas con verificación automática para RL con GRPO.
+- Investigación en razonamiento espacial multimodal: proporciona un simulador visual de perspectivas para estudiar cómo los LVLM internalizan la planificación e imaginación de vistas.
+- Evaluación de coherencia geométrica: la métrica GeoP y las comprobaciones de consistencia de respuesta permiten evaluar la fiabilidad de las vistas sintetizadas.
+- Prototipado de edición de imágenes con control de perspectiva: útil en entornos de investigación donde se necesita renderizar una escena desde un ángulo concreto a partir de una imagen de referencia.
+- Docencia y experimentación académica: al ser un modelo de licencia no comercial, encaja en laboratorios y proyectos de investigación que estudian generación condicionada geométricamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas como FID, CLIPScore, ImageReward ni comparaciones con modelos de referencia, y tampoco se han encontrado evaluaciones en la búsqueda web realizada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (cálculo aritmético a partir de 9,08 mil millones de parámetros, no una medición del autor): unos 18,2 GB en bfloat16 o float16, unos 36,3 GB en float32 y unos 9,1 GB en un hipotético formato de 8 bits. El repositorio ocupa 34,7 GB, lo que sugiere que los pesos se distribuyen en una precisión alta o que incluye componentes adicionales.
-- GPU recomendadas: no disponibles en la información del autor. Por tamaño, una GPU de 24 GB (RTX 4090, L4, A10G) sería el mínimo razonable en bfloat16, y una A100 o H100 de 40/80 GB daría margen para lotes mayores y resoluciones altas.
-- Cabe en GPU de consumo: probablemente en RTX 4090 y RTX 3090 de 24 GB en bfloat16, con margen ajustado para los tensores intermedios; en tarjetas de 16 GB o menos requeriría offload a CPU o cuantización, ninguno de los dos documentado por el autor.
-- Opciones de despliegue: diffusers es la vía declarada mediante `Flux2KleinPipeline`. No se documenta compatibilidad con vLLM (no aplicable), llama.cpp, Ollama, TGI ni ComfyUI, aunque la conversión a otros formatos no está descartada.
-- Latencia y throughput: no disponibles. No hay cifras de pasos de muestreo, resolución ni tiempos por imagen.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 9,08 mil millones de parámetros en safetensors, el peso en precisión nativa (probablemente bf16/fp16) ronda los 18 GB, por lo que se requiere al menos esa cantidad de VRAM más el overhead del pipeline de difusión.
+- GPU recomendadas: no disponible de forma explícita; por tamaño, se necesitan GPU con 24 GB o más de VRAM (por ejemplo, RTX 4090, A100, H100) para inferencia en precisión nativa.
+- ¿Cabe en GPU de consumo? Probablemente en RTX 4090 (24 GB) en precisión reducida; no confirmado en la información disponible.
+- Opciones de despliegue: diffusers con Flux2KleinPipeline (soporte oficial declarado). No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica el modelo base ni publica evaluaciones, de modo que cualquier comparación con otras variantes de Flux2 Klein, con FLUX.2 u otros modelos de texto a imagen sería especulativa. Los resultados de la búsqueda web remiten a SpatialLM (modelo de lenguaje para nubes de puntos 3D) y a otros artefactos del mismo autor, que no son comparables en tarea ni en modalidad.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SpatialASM-NVG | 9,08 mil millones | No aplica | Generación de vistas novedosas alocéntrica / image-text-to-image | FLUX Non-Commercial | Hugging Face (diffusers) |
+| FLUX.2-klein-9B (modelo base) | 9 mil millones (aproximado) | No aplica | Generación de imágenes texto-a-imagen | FLUX Non-Commercial | Hugging Face |
+| Alternativas de generación de vistas novedosas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Estado de la comparacion |
-|---|---|---|---|---|
-| YuhongLiu/SpatialASM-NVG | 9,08 mil millones | no aplica | flux-non-commercial-license | datos propios |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no se dispone de información suficiente para establecer comparaciones |
+No se dispone de datos de benchmarks ni de otras alternativas comparables en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: `flux-non-commercial-license` restringe el uso comercial del modelo y, con toda probabilidad, de las imágenes generadas. Cualquier uso en producto o servicio requiere una licencia aparte.
-- Documentación inexistente: la model card solo contiene el bloque de licencia; no hay descripción, procedencia de los pesos, datos de entrenamiento ni instrucciones de uso, lo que impide auditar el modelo.
-- Sesgos conocidos: no documentados. Al no declararse la composición del dataset de entrenamiento, no puede evaluarse el sesgo demográfico, cultural o estético.
-- Riesgo de alucinación visual: no evaluado; no hay métricas de fidelidad a la indicación ni estudios de coherencia.
-- Limitaciones de idioma: no se declara ningún idioma soportado para las indicaciones de texto.
-- Ausencia de filtros y salvaguardas declaradas: el autor no menciona moderación de contenido ni mecanismos de seguridad, lo que supone un riesgo si se expone a usuarios finales.
-- Validación externa prácticamente nula: 6 descargas y 0 likes, sin issues ni discusiones públicas que permitan confirmar su funcionamiento.
-- Ambigüedad del alcance: el nombre y el sufijo NVG apuntan a un componente espacial que no se describe; asumir capacidades de generación de vistas novedosas sin verificación puede llevar a expectativas incorrectas.
-- Dependencia de una clase de pipeline concreta: el uso de `Flux2KleinPipeline` ata la ejecución a la versión de diffusers que incorpore esa clase, con el consiguiente riesgo de incompatibilidad entre versiones.
+- Licencia no comercial: la FLUX Non-Commercial License restringe el uso comercial del modelo y de sus derivados; es imprescindible revisar los términos antes de cualquier despliegue productivo.
+- Riesgo de alucinación visual: al ser un modelo generativo de difusión, puede producir vistas geométricamente inconsistentes o detalles inventados; por ello el pipeline incorpora filtrado con GeoP y consistencia de respuesta.
+- Dependencia del condicionamiento: la calidad de la vista generada depende de la precisión de la imagen de anclaje, la coordenada de píxel y la dirección de visión proporcionadas.
+- Idioma: la model card declara únicamente inglés; no se documenta soporte multilingüe.
+- Uso previsto acotado: está diseñado como andamiaje de entrenamiento para LVLM, no como generador de imágenes de propósito general; su rendimiento fuera de ese dominio no está documentado.
+- Sin datos de benchmarks: no hay resultados publicados que permitan evaluar su rendimiento frente a alternativas.
+- Escasez de adopción: 15 descargas y 1 like en el momento de la consulta, lo que limita la validación comunitaria.
+- Fechas inconsistentes en la model card: las notas de versión mezclan 2025 y 2026, lo que conviene verificar antes de citar el trabajo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YuhongLiu/SpatialASM-NVG
-- Fichero de licencia del repositorio: https://huggingface.co/YuhongLiu/SpatialASM-NVG/blob/main/LICENSE
-- Conjunto de datos del mismo autor: https://huggingface.co/datasets/YuhongLiu/SpatialASM-128k
-- Perfil del autor en Hugging Face: https://huggingface.co/TorchMar/models
-- Perfil de datasets del autor: https://huggingface.co/datasets/YuhongLiu/
-- Perfil en Google Scholar del autor: https://scholar.google.com/citations?user=yQ8U3tUAAAAJ&hl=en
-- Enlaces aparecidos en la búsqueda y no relacionados con este modelo (se incluyen solo como contexto): https://manycore-research.github.io/SpatialLM/ y https://github.com/manycore-research/SpatialLM
+- Paper: http://arxiv.org/abs/2610.13832
+- Repositorio: https://github.com/InternLM/SpatialASM
+- Colección SpatialASM: https://huggingface.co/collections/YuhongLiu/spatialasm
+- Dataset SpatialASM-edit140k: https://huggingface.co/datasets/YuhongLiu/SpatialASM-edit140k
+- Dataset SpatialASM-128k: https://huggingface.co/datasets/YuhongLiu/SpatialASM-128k
+- Modelo base FLUX.2-klein-9B: https://huggingface.co/black-forest-labs/FLUX.2-klein-9B
+- Licencia FLUX Non-Commercial: https://huggingface.co/black-forest-labs/FLUX.2-klein-9B/blob/main/LICENSE.md

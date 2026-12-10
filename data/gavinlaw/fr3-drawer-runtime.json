@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "gavinlaw/critichack-fr3-drawer-runtime",
+  "renamed_at": "2026-12-10T09:21:37.487Z",
   "benchmarks": [],
   "sources": [
     {

@@ -2,82 +2,87 @@
 
 ## Resumen
 
-Aurum Brain AI es un modelo de lenguaje fine-tuneado a partir de Qwen2.5-1.5B-Instruct, desarrollado por el usuario arissuga (probablemente en colaboración con el laboratorio aurum-lab). Está orientado a hablantes de indonesio y a tareas de programación, ofreciendo un asistente conversacional con capacidad de razonamiento y generación de código. El modelo se distribuye como pesos en formato safetensors y está pensado para ser usado mediante la API de inferencia de Hugging Face o integraciones locales.
+Aurum Brain AI es un ajuste fino (fine-tune) del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario arissuga en Hugging Face. El modelo se presenta como un agente de IA en bahasa indonesio orientado a la ejecucion de tareas por pasos: programacion, resolucion de problemas y asistencia en tareas cotidianas. Segun la model card, el modelo fue entrenado originalmente para analisis de trading de oro (XAU/USD), pero esa parte se elimino por completo y el modelo se redirigio hacia un comportamiento de agente.
 
-El interés de este modelo reside en su tamaño reducido (1.543.714.304 parámetros) y su especialización en un idioma con poca representación en los modelos abiertos, lo que lo hace adecuado para aplicaciones ligeras, prototipos y entornos con recursos limitados. Sin embargo, la información pública disponible es escasa: no se documenta la licencia, no hay benchmarks publicados y el proceso de entrenamiento se describe de forma superficial (68+ conversaciones, 8 veces al día mediante GitHub Actions). Por tanto, su adopción en producción requiere una evaluación adicional por parte del usuario.
+La arquitectura subyacente es la del Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.543.714.304 parametros (segun los pesos en safetensors). El ajuste se realizo mediante LoRA con r=16 y alpha=32 sobre el modelo base, y el resultado se publica en formato safetensors. El modelo esta declarado como nativo en bahasa indonesio y su pipeline es text-generation.
 
-## Especificaciones técnicas
+La relevancia de este modelo es limitada: se trata de un fine-tune pequeno con 26 descargas y 0 likes, sin licencia declarada, sin benchmarks publicados y con una model card muy escueta. Su interes practico radica en ser un ejemplo de adaptacion de un modelo pequeno a un idioma concreto (indonesio) y a un comportamiento de agente, no en competir con modelos de referencia.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen2.5-1.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero no se confirma para este fine-tune) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
-| Idiomas soportados | indonesio (etiqueta `id`), probablemente otros derivados del base, pero no se especifica |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero no se confirma para este fine-tune) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se indican GGUF ni otras cuantizaciones) |
+| Idiomas soportados | indonesio (id), declarado como nativo |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del modelo Qwen2.5-1.5B-Instruct, que pertenece a la familia Qwen2.5 de Alibaba. Qwen2.5 se basa en una arquitectura Transformer con atención causal, con 1.500 millones de parámetros y una ventana de contexto de 32.768 tokens en su versión original. El fine-tune se realizó mediante LoRA con r=16 y alpha=32, lo que implica que se adaptaron solo los pesos de baja dimensión, manteniendo el modelo base congelado.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion causal estandar, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El fine-tune se realizo con LoRA de rango 16 y alpha 32, segun la model card. No se especifica si el adaptador LoRA se fusiono con los pesos base ni si se publican los pesos del adaptador por separado; el repositorio contiene pesos en safetensors con el numero de parametros del modelo base, lo que sugiere una fusion del adaptador.
 
-Según la información del autor, el entrenamiento se automatizó con GitHub Actions, ejecutándose 8 veces al día sobre un dataset de más de 68 conversaciones en indonesio. No se menciona el uso de RLHF ni DPO; se trata de un ajuste supervisado sobre datos de diálogo y código. No se han publicado detalles sobre la composición exacta del dataset, el número total de tokens de entrenamiento ni la duración del proceso.
+El entrenamiento se llevo a cabo, segun la model card, en Google Colab con datos orientados a agente en una sola pasada. El dataset se describe como conversaciones en bahasa indonesio mas ejemplos de comportamiento de agente. No se indica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo RLHF, DPO o alguna etapa de alineamiento adicional. Tampoco se detalla ninguna innovacion tecnica en decodificacion o atencion.
 
 ## Capacidades
 
-- Generación de texto conversacional en indonesio natural, con un tono y personalidad configurable mediante un system prompt (se incluye un archivo `system_prompt.txt` en el repositorio).
-- Asistencia en programación en múltiples lenguajes: Python, JavaScript, Rust, Go, SQL, entre otros.
-- Desarrollo web: HTML, CSS, React, Next.js.
-- Resolución de problemas y depuración de código.
-- Capacidad de agente básica (se menciona "Agent AI capabilities", aunque no se detalla si soporta tool calling o ejecución de acciones externas).
-- Multilingüismo limitado: la base Qwen2.5 es multilingüe, pero el fine-tune está orientado al indonesio; no hay garantía de buen rendimiento en otros idiomas.
+- Generacion de texto conversacional en bahasa indonesio.
+- Comportamiento de agente: planificacion de tareas, ejecucion por pasos, uso de herramientas disponibles y reporte de progreso (segun la model card).
+- Generacion de codigo en Python, JavaScript, Rust, Go y SQL, segun el autor.
+- Desarrollo web: HTML, CSS, React y Next.js, segun el autor.
+- Resolucion de problemas y depuracion (debugging).
+- Soporte de tool calling / function calling: no confirmado de forma explicita; la model card menciona "memakai tools yang tersedia" (usar las herramientas disponibles) como parte del comportamiento de agente, pero no detalla el mecanismo.
+- Capacidades multilingues: limitadas al indonesio declarado; no se documenta soporte de otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente de desarrollo en indonesio: un programador puede consultar dudas de sintaxis, depurar fragmentos de código o generar funciones en Python, JavaScript o Rust, con respuestas en su idioma nativo.
-- Chatbot de atención al cliente para empresas locales: el modelo puede mantener conversaciones de soporte en indonesio, reduciendo la barrera idiomática y el coste de implementación en entornos con poca potencia de cálculo.
-- Prototipo de agente conversacional: su capacidad de conversación y su tamaño reducido lo hacen apto para experimentar con sistemas de diálogo multi-turno en aplicaciones de investigación o desarrollo rápido.
-- Asistente de estudio o tutoría de programación: explicaciones y ejemplos de código en indonesio para estudiantes de informática.
-- Generación de documentación técnica: escribir comentarios, resúmenes o documentación de código en indonesio, aprovechando su entrenamiento en código y lenguaje natural.
-- Pruebas de integración en pipelines de CI/CD: al ser un modelo ligero, puede ejecutarse en CPUs o GPUs modestas para generar pruebas unitarias o respuestas de ejemplo en entornos automatizados.
+- Asistente de programacion en indonesio: el modelo puede generar fragmentos de codigo en Python, JavaScript o SQL a partir de instrucciones en bahasa indonesio, aprovechando el ajuste sobre Qwen2.5-1.5B-Instruct y el entrenamiento con ejemplos de codigo.
+- Automatizacion de tareas por pasos: dado su enfoque de agente, puede descomponer una tarea (por ejemplo, limpiar un CSV) en pasos y reportar el progreso, adecuado para prototipos de agentes ligeros.
+- Atencion al cliente en indonesio: al ser nativo en ese idioma, puede gestionar conversaciones multi-turno basicas en un chatbot de soporte, aunque con la limitacion de un modelo de 1.5B parametros.
+- Generacion de scripts de utilidades: la model card cita como ejemplo la creacion de un script Python para ordenar archivos CSV, un caso realista para un modelo pequeno.
+- Educacion y asistencia en aprendizaje: puede explicar conceptos de programacion y resolver dudas en indonesio, con bajo coste de inferencia.
+- Prototipado rapido de agentes con tool calling: sirve como base para experimentar con flujos de agente en entornos con recursos limitados, dado su tamano reducido.
+- Desarrollo web asistido: generacion de componentes HTML/CSS/React para proyectos pequenos, segun las capacidades declaradas por el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar para este modelo concreto. Se recomienda realizar una evaluación independiente antes de usarlo en aplicaciones críticas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en fp32, el modelo ocupa aproximadamente 6 GB (1.500 millones de parámetros × 4 bytes). Con cuantización de 8 bits se reduce a unos 1,5 GB, y en 4 bits a menos de 1 GB.
-- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM es suficiente para inferencia en fp16 o cuantizada. Por ejemplo, NVIDIA RTX 3060 (12 GB), RTX 4060 (8 GB), o incluso una GTX 1660 Super (6 GB) con cuantización.
-- En consumer GPU: sí, cabe en la mayoría de tarjetas de consumo actuales, e incluso en CPUs con suficiente RAM (para inferencia lenta).
-- Opciones de despliegue: al ser un modelo de la familia Qwen, puede usarse con `transformers` y `vLLM` (si se convierte a formato compatible), `llama.cpp` para GGUF, `Ollama` (si se exporta a GGUF) o la API de inferencia de Hugging Face. No hay archivos GGUF publicados en el repositorio, por lo que habría que convertirlos manualmente.
-- Latencia y throughput: para un modelo de 1,5B en una GPU como una RTX 3090 o A100, se puede esperar una generación de 50-100 tokens por segundo en fp16. En CPU, la latencia sería mucho mayor (unos pocos tokens por segundo).
+- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB solo para pesos (1.543.714.304 parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica, unos 4-6 GB.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 1,6 GB para pesos; en 4 bits, unos 0,8 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM para fp16 (RTX 3060, RTX 4060, RTX 4070); para cuantizaciones de 4-8 bits, GPUs con 4 GB o incluso CPU.
+- Cabe en GPU consumer: si, en la mayoria de GPUs modernas con 6 GB o mas en fp16, y en GPUs de 4 GB con cuantizacion.
+- Opciones de despliegue: transformers con PyTorch (formato safetensors), vLLM, TGI, llama.cpp u Ollama si se convierte a GGUF (no se proporciona GGUF en el repositorio). Tambien es posible usar la HF Inference API, como muestra la model card.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Especialización |
-|---|---|---|---|---|---|
-| Aurum Brain AI (este) | 1,5B | no disponible (base 32K) | no disponible | safetensors | indonesio, código |
-| Qwen2.5-1.5B-Instruct (base) | 1,5B | 32K | Apache 2.0 | safetensors, GGUF | multilingüe, instruct |
-| Gemma 2 2B | 2B | 8K | Gemma license | safetensors, GGUF | multilingüe |
-| Phi-2 (2.7B) | 2,7B | 2048 | MIT | safetensors | razonamiento, código |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Aurum Brain AI | 1.543.714.304 | no disponible | no disponible | Hugging Face (26 descargas) |
+| Qwen2.5-1.5B-Instruct | 1.543.714.304 | 32.768 tokens (segun el modelo base) | Apache 2.0 (segun el modelo base) | Hugging Face, ampliamente disponible |
+| Qwen2.5-1.5B (base) | 1.543.714.304 | 32.768 tokens (segun el modelo base) | Apache 2.0 (segun el modelo base) | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1.700.000.000 aprox. | 8.192 tokens (segun el modelo) | Apache 2.0 (segun el modelo) | Hugging Face |
 
-Comparación: el modelo base Qwen2.5-1.5B-Instruct tiene una licencia abierta (Apache 2.0) y una ventana de contexto de 32K, mientras que Aurum Brain AI no especifica licencia, lo que puede ser un problema para uso comercial. Gemma 2 y Phi-3 son modelos de tamaño similar, pero no están especializados en indonesio. En términos de rendimiento bruto, el modelo base Qwen2.5-1.5B-Instruct probablemente supere a este fine-tune en tareas generales, pero el fine-tune puede ser mejor en conversaciones en indonesio y código específico si el dataset de entrenamiento es de calidad.
+La comparativa se limita a modelos de tamano similar; no se dispone de datos de rendimiento comparativo para Aurum Brain AI. La principal diferencia frente a Qwen2.5-1.5B-Instruct es el ajuste al indonesio y el comportamiento de agente, a costa de una licencia no declarada y una ausencia total de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica bajo qué términos se distribuye el modelo. Esto impide su uso en proyectos comerciales o públicos sin confirmar los derechos de uso. Se recomienda contactar con el autor.
-- Sesgos lingüísticos: el modelo está entrenado con un dataset pequeño (68+ conversaciones), lo que puede provocar sesgos en el estilo de respuesta, repetición de frases o falta de generalización en temas no cubiertos.
-- Riesgo de alucinación: como todos los modelos generativos, puede producir respuestas factualmente incorrectas, especialmente en áreas técnicas o científicas. No hay control de calidad documentado.
-- Contexto limitado: aunque el modelo base soporta 32K tokens, el fine-tune puede no aprovecharlo completamente; no se ha verificado el contexto máximo en la práctica.
-- Soporte de tool calling no documentado: no se confirma que el modelo funcione con funciones o llamadas a herramientas, a pesar de la mención a "Agentic capabilities".
-- Rendimiento en otros idiomas: el fine-tune está orientado al indonesio, por lo que su uso en español u otros idiomas puede dar resultados deficientes.
-- Entrenamiento automático continuo: el autor indica que se reentrena 8 veces al día, lo que implica que los pesos pueden cambiar frecuentemente y no hay versiones estables documentadas.
+- Sesgos conocidos: no documentados; al derivar de Qwen2.5, puede heredar sesgos del modelo base, agravados por un dataset de ajuste pequeno y no descrito.
+- Riesgo de alucinacion: alto en un modelo de 1.5B parametros, especialmente en tareas de codigo y agentes donde el modelo puede inventar APIs o pasos inexistentes.
+- Limitaciones de contexto o idioma: el modelo esta declarado como nativo en indonesio; no se documenta soporte fiable de otros idiomas. La longitud de contexto no se especifica para este fine-tune.
+- Restricciones de licencia: la licencia no esta disponible, lo que impide confirmar si se permite uso comercial. El modelo base Qwen2.5-1.5B-Instruct es Apache 2.0, pero el autor no declara la licencia del fine-tune.
+- Caveats para produccion: el modelo tiene 26 descargas y 0 likes, sin benchmarks ni evaluacion independiente; el entrenamiento se realizo en una sola pasada en Google Colab, lo que sugiere un ajuste limitado. El repositorio ocupa 222,3 GB, un tamano desproporcionado para 1.5B parametros, lo que puede indicar artefactos de entrenamiento u otros ficheros no documentados. No se recomienda su uso en produccion sin una evaluacion previa.
+- El modelo fue redirigido desde un fine-tune de trading de oro; aunque el autor afirma que esa parte se elimino, no hay verificacion independiente de que no queden sesgos residuales de ese dominio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/arissuga/aurum-brain-ai
-- Repositorio GitHub (aurum-lab): https://github.com/aurum-lab/aurum-brain-ai
-- Página de releases del repositorio: https://github.com/aurum-lab/aurum-brain-ai/releases
+- Hugging Face: https://huggingface.co/arissuga/aurum-brain-ai
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

@@ -2,81 +2,108 @@
 
 ## Resumen
 
-`skywood/neospike-ko-gec` es un modelo publicado en Hugging Face por el usuario `skywood` bajo licencia Apache 2.0. El identificador del repositorio sugiere que se trata de un modelo orientado a la corrección gramatical del coreano (GEC, *grammatical error correction*), aunque la model card no incluye ninguna descripción funcional, arquitectónica ni de entrenamiento que lo confirme de forma explícita. La información disponible en el momento de redactar esta ficha se limita a los metadatos del repositorio: autor, licencia, fecha de creación y etiquetas.
+neospike-ko-gec es un corrector ortográfico y de espaciado para coreano desarrollado por el usuario skywood (titular del copyright: Daniel-Heo). No es un modelo generativo al uso: se trata de un pequeño modelo de lenguaje a nivel de byte (111 MB) que, dado un texto con errores, genera candidatos de corrección y elige el más probable según su puntuación de lenguaje, combinándolo con una tabla de patrones de error extraída de corpus. Funciona en local, sin conexión a internet ni servicios externos, sobre PC con o sin GPU.
 
-El modelo se publicó el 15 de noviembre de 2026 y no registra descargas ni *likes*, lo que indica que se trata de un artefacto reciente y sin adopción comunitaria documentada. No se dispone de pipeline declarado, idiomas soportados, arquitectura, número de parámetros ni longitud de contexto. Tampoco hay pesos descritos en la model card ni referencias a papers, blogs o demos.
+El problema que resuelve es concreto: la corrección rápida de ortografía y espaciado en coreano dentro de pipelines de entrenamiento de datos (el autor lo diseñó para limpiar material coreano antes de entrenar otros modelos). Frente a alternativas mucho más grandes, como un modelo NLLB de 3.3B o un ET5 de 1.3 GB, este corrector consigue una precisión comparable con un modelo dos órdenes de magnitud menor y una tasa de falsos positivos muy inferior.
 
-Dado que la model card únicamente contiene el bloque de licencia, cualquier evaluación técnica del modelo requiere inspeccionar directamente los archivos del repositorio (configuración, tokenizador y pesos). Esta ficha recoge de forma explícita qué datos están disponibles y cuáles no, para que quien evalúe el modelo sepa de antemano qué información falta.
+La relevancia actual está en su eficiencia: 111 MB, 16 ms por frase en lote (23 ms frase a frase) sobre una RTX 3080, y licencia Apache-2.0 que permite uso comercial. La información disponible no detalla la arquitectura interna más allá de que es un modelo de lenguaje a nivel de byte y que emplea la librería flash-linear-attention, lo que sugiere componentes de atención lineal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el identificador sugiere coreano) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Modelo de lenguaje a nivel de byte (byte-level); usa flash-linear-attention (detalles internos no disponibles) |
+| Parámetros totales | no disponible (peso f16 de 111 MB) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; el procesamiento trocea fragmentos de más de 512 bytes |
+| Tipos de cuantización | f16 (archivo `neospike-ko-gec-f16.safetensors`); otras no disponibles |
+| Idiomas soportados | coreano (ko) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (f16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura híbrida o cualquier otra variante. Tampoco hay datos sobre el número de parámetros, la longitud de contexto nativa ni las técnicas de atención empleadas.
+El modelo es un pequeño LM a nivel de byte que puntúa frases candidatas y selecciona la más natural. La corrección combina dos fuentes de candidatos: una tabla de patrones de error (`check_patterns.tsv`, con 5.555 patrones) extraída del corpus de corrección ortográfica del Instituto Nacional de la Lengua Coreana, y candidatos generados por sustitución de un solo jamo (letra) cuando el patrón no está en la tabla. Cada edición se acepta solo si la ganancia en bits del modelo supera una penalización asociada al tipo de edición (por ejemplo, +3,98 bit frente a −3,04 para un patrón, o +25,41 bit frente a −10,00 para un jamo). El proceso aplica una segunda pasada de corrección sobre el resultado cuando hay cambios.
 
-Respecto al entrenamiento, no se documenta el volumen de tokens, la composición del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, ni ningún proceso de destilación o *fine-tuning* específico. El sufijo `ko-gec` del identificador apunta a un modelo especializado en corrección gramatical de coreano, pero esta hipótesis no está respaldada por ninguna sección de la model card.
+El entrenamiento se realizó sobre corpus del Instituto Nacional de la Lengua Coreana («Modu-ui Malmunchi»): corpus escrito (3,11 GB), corpus escrito 2025 (3,57 GB) y corpus oral (1,06 GB). El autor indica que entrenar con FineWeb producía demasiadas faltas de ortografía y que el entrenamiento con corpus específico de corrección no dio buenos resultados, por lo que la tabla de patrones se extrajo de ese corpus de corrección. No se especifica el número de tokens ni si hubo RLHF o DPO. El corpus original no se distribuye con el modelo.
 
 ## Capacidades
 
-- No se documentan capacidades explícitas en la model card.
-- El identificador del repositorio (`ko-gec`) sugiere corrección gramatical en coreano, sin confirmación oficial.
-- Soporte de *tool calling*: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo *thinking*, visión o audio: no disponible.
+- Corrección de espaciado en coreano: separar palabras unidas y unir palabras mal separadas.
+- Corrección de erratas y faltas ortográficas frecuentes recogidas en la tabla de patrones (p. ej. 할께요→할게요).
+- Corrección de errores de un solo jamo no presentes en la tabla (p. ej. 몆→몇, 취양→취향).
+- Modo verboso (`-v`) que explica cada edición con su ganancia en bits y su penalización.
+- Procesamiento por lotes de archivos completos (`--file`) con salida en UTF-8 BOM y preservación de saltos de línea.
+- Protección de documentos: los términos que aparecen tres o más veces se tratan como nombres propios y no se modifican en sus caracteres (el espaciado sí puede corregirse).
+- Ejecución en CPU (`--device cpu`) o GPU CUDA; no requiere conexión a red.
+- No soporta tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Corrección gramatical de textos en coreano: si el identificador del modelo se corresponde con su función real, podría emplearse para detectar y corregir errores ortográficos, de concordancia y de estilo en producciones escritas. Requiere validación empírica previa.
-- Revisión de textos académicos o periodísticos en coreano: un modelo GEC especializado permitiría un paso de posprocesado sobre borradores antes de su publicación, siempre que se confirme su calidad en dominios formales.
-- Preprocesado en pipelines de NLP para coreano: integrado como etapa de normalización antes de tareas de traducción, resumen o análisis de sentimiento, reduciendo el ruido léxico y gramatical.
-- Asistencia a estudiantes de coreano como segunda lengua: un corrector automático puede señalar errores típicos de aprendices, aunque se desconoce si el modelo fue entrenado con corpus de aprendices (Learner Corpus).
-- Generación de datos sintéticos corregidos: uso del modelo para reescribir corpus ruidosos y producir pares (original, corregido) que alimenten otros entrenamientos.
-- Evaluación comparativa de modelos GEC en coreano: serviría como línea base adicional en estudios académicos sobre corrección gramatical, dado que su licencia Apache 2.0 facilita su uso en investigación.
-
-En todos los casos, la idoneidad del modelo es hipotética: no hay benchmarks, demos ni documentación que permitan confirmar su rendimiento real en estas tareas.
+- Limpieza de corpus coreano antes de entrenar modelos: el autor lo diseñó para corregir la ortografía de material coreano en pipelines de entrenamiento; su velocidad (16 ms por frase en lote) permite procesar grandes volúmenes sin cuello de botella.
+- Preprocesado de datasets para fine-tuning: aplicar el corrector a los textos de entrenamiento reduce el ruido ortográfico que, según el autor, aparece al usar fuentes web como FineWeb.
+- Revisión de documentación técnica y de negocio: el modo `--file` procesa un documento entero conservando estructura y saltos de línea, adecuado para manuales o informes en coreano.
+- Corrección en herramientas de escritura locales: al ejecutarse sin conexión y en 111 MB, puede integrarse en editores o procesadores de texto de escritorio que no pueden enviar datos a la nube.
+- Normalización de textos de atención al cliente: corrige espaciado y erratas en mensajes de chat o correos antes de almacenarlos o analizarlos.
+- Etiquetado y control de calidad de datos: la protección de términos repetidos y el informe de ediciones en modo verboso permiten auditar qué se ha cambiado y por qué en cada lote.
+- Preparación de material editorial o periodístico: corrige erratas frecuentes y espaciado en textos de noticias y blogs con baja tasa de falsos positivos (0,4 %).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados sobre el conjunto público `test_1000.json` (1.000 pares generados por IA, cinco dominios de 200 pares cada uno), medidos en una RTX 3080:
+
+| Modelo | Tamaño | Aciertos | Falsos positivos | Tiempo por frase |
+|---|---|---|---|---|
+| neospike-ko-gec-f16 | 111 MB | 654/1.000 (65,4 %) | 4/1.000 (0,4 %) | 16 ms (23 ms frase a frase) |
+| j5ng/et5-typos-corrector | 1,3 GB | 617/1.000 (61,7 %) | 168/1.000 (16,8 %) | 318 ms |
+| sionic-ai/nllb-200-ko-gec-3.3B | 13,4 GB | 654/1.000 (65,4 %) | 70/1.000 (7,0 %) | 410 ms |
+
+Desglose por tipo de error (aciertos / falsos positivos):
+
+| Tipo | Ítems | neospike | et5 | nllb |
+|---|---|---|---|---|
+| Espaciado | 335 | 312 / 3 | 270 / 62 | 301 / 21 |
+| Ortografía | 335 | 174 / 1 | 178 / 50 | 186 / 27 |
+| Mixto | 330 | 168 / 0 | 169 / 56 | 167 / 22 |
+| Total | 1.000 | 654 / 4 | 617 / 168 | 654 / 70 |
+
+Throughput declarado por el autor: 3.060 bytes/s y 1.230 caracteres/s (915 sílabas hangul/s) sobre RTX 3080. El tiempo de carga inicial es de unos 11 segundos, excluido de las cifras por frase.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño del modelo, que no se documenta).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; se desconoce el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en GPU: 111 MB de pesos en f16; cabe holgadamente en cualquier GPU con al menos 1 GB de VRAM libre.
+- GPU recomendadas: NVIDIA con CUDA (medido en RTX 3080). Funciona en GPU de consumo de gama media y baja.
+- CPU: soportado con `--device cpu`, más lento (sin cifras publicadas).
+- Software: Python 3.12, torch 2.14.1+cu130, numpy 2.4.6, safetensors 0.8.0, flash-linear-attention 0.6.0 y triton-windows 3.9.0 en Windows. En CPU solo se requieren torch, numpy y safetensors.
+- Despliegue: no se documenta integración con vLLM, llama.cpp, Ollama ni TGI; se ejecuta mediante el script `check.py` incluido en el repositorio.
+- Latencia: 16 ms por frase en lote y 23 ms frase a frase en RTX 3080.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parámetros, el contexto y el rendimiento del modelo. A modo orientativo, la categoría de corrección gramatical en coreano incluye aproximaciones basadas en modelos tipo BERT o encoder-decoder ajustados sobre corpus como NIKL o KoGEC, pero no se dispone de datos que permitan emparejar `neospike-ko-gec` con ninguno de ellos.
+| Modelo | Tamaño | Aciertos (test_1000) | Falsos positivos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| neospike-ko-gec | 111 MB | 65,4 % | 0,4 % | Apache-2.0 | Hugging Face |
+| j5ng/et5-typos-corrector | 1,3 GB | 61,7 % | 16,8 % | no disponible | Hugging Face |
+| sionic-ai/nllb-200-ko-gec-3.3B | 13,4 GB | 65,4 % | 7,0 % | no disponible | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| skywood/neospike-ko-gec | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas GEC coreano | no disponible | no disponible | no disponible | no disponible |
+El corrector de skywood iguala en aciertos al modelo NLLB de 3.3B con una tasa de falsos positivos 17 veces menor y un tamaño 120 veces inferior. Frente al ET5, mejora tanto la precisión como, sobre todo, la tasa de falsos positivos.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al no haber información sobre el corpus de entrenamiento no puede descartarse la presencia de sesgos lingüísticos o de dominio.
-- Riesgo de alucinación: no evaluado; en tareas GEC, un modelo mal calibrado puede introducir correcciones incorrectas sobre texto ya correcto.
-- Limitaciones de contexto e idioma: no documentadas; el identificador sugiere uso exclusivo en coreano, pero no está confirmado.
-- Licencia Apache 2.0: permite uso comercial y modificación, siempre que se conserve el aviso de licencia y se indique si se han realizado cambios.
-- Ausencia total de benchmarks, demos y documentación: no se recomienda su uso en producción sin una evaluación previa sobre un conjunto de validación propio.
-- El repositorio no registra descargas ni interacciones, lo que sugiere que no ha sido validado por la comunidad.
+- No corrige partículas gramaticales (을↔를, 에↔의): la regla se excluyó deliberadamente.
+- No corrige errores de caracteres que no estén en la tabla de patrones y que no se resuelvan cambiando un solo jamo.
+- No modifica puntuación.
+- Puede "corregir" neologismos, escritura afectiva (좋긔, 갓겜, 쵝오) o nombres propios no presentes en el diccionario.
+- En la prueba de adecuación al estándar, las variantes dialectales o de chat que no son errores se cuentan como fallo, por lo que la puntuación real de utilidad puede diferir de la publicada.
+- Solo cubre coreano; no hay soporte multilingüe.
+- Los términos repetidos tres o más veces se protegen de cambios de caracteres, lo que puede dejar errores reales sin corregir en ese caso.
+- El corpus de entrenamiento no se distribuye; la reproducibilidad del entrenamiento no está garantizada.
+- Licencia Apache-2.0 permite uso comercial, pero debe conservarse el aviso de copyright (`NOTICE`, Daniel-Heo).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/skywood/neospike-ko-gec
+- Modelo en Hugging Face: https://huggingface.co/skywood/neospike-ko-gec
+- Corpus del Instituto Nacional de la Lengua Coreana («Modu-ui Malmunchi»): https://corpus.korean.go.kr
+- Modelo comparativo j5ng/et5-typos-corrector: https://huggingface.co/j5ng/et5-typos-corrector
+- Modelo comparativo sionic-ai/nllb-200-ko-gec-3.3B: https://huggingface.co/sionic-ai/nllb-200-ko-gec-3.3B
+- PyTorch (instalación de torch con CUDA): https://pytorch.org

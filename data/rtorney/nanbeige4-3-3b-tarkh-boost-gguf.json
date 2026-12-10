@@ -5,7 +5,7 @@
   "author": "RTorney",
   "url": "https://huggingface.co/RTorney/Nanbeige4.3-3B-Tarkh-Boost-GGUF",
   "created_at": "2026-12-09T20:44:09.000Z",
-  "updated_at": "2026-12-09T20:45:40.000Z",
+  "updated_at": "2026-12-10T05:21:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

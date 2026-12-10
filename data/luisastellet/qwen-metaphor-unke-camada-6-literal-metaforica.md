@@ -2,102 +2,97 @@
 
 ## Resumen
 
-`luisastellet/qwen-metaphor-unke-camada-6-literal-metaforica` es un modelo de generación de texto publicado en Hugging Face por el usuario `luisastellet`, derivado de la familia Qwen3 segun indican sus etiquetas (`qwen3`, `transformers`, `text-generation`, `conversational`). Cuenta con 596.049.920 parametros reales almacenados en safetensors, lo que lo situa en la franja de los 0,6 mil millones de parametros, y un repositorio de 2,4 GB. El identificador del repositorio sugiere un experimento de analisis sobre representaciones internas de metaforas frente a lenguaje literal en la sexta capa ("camada 6" en portugues) de la red.
+El modelo `luisastellet/qwen-metaphor-unke-camada-6-literal-metaforica` es un checkpoint de la familia Qwen3 publicado en Hugging Face por el usuario luisastellet. Por el nombre y la estructura del repositorio, se trata de un ajuste fino (fine-tuning) orientado a una tarea muy concreta: la distincion entre lenguaje literal y lenguaje metaforico, aparentemente en el marco de un experimento academico o de investigacion denominado "unke" y organizado en "camadas" (el identificador indica la camada 6). El modelo cuenta con 596.049.920 parametros totales segun los pesos en safetensors, lo que lo situa en la franja de los modelos pequenos, manejables en hardware de consumo.
 
-El modelo no dispone de model card util: el README es la plantilla autogenerada de Hugging Face con todos los campos marcados como "[More Information Needed]". Esto implica que no hay informacion oficial sobre datos de entrenamiento, licencia, idiomas, contexto, proceso de ajuste ni uso previsto. Tampoco se han publicado resultados de benchmarks, demos ni articulos asociados.
+La relevancia de este checkpoint es limitada y muy especifica: no se trata de un modelo de proposito general ni de una publicacion oficial de Alibaba (desarrollador de Qwen), sino de un derivado experimental con un objetivo de investigacion acotado. La model card esta generada automaticamente por la plataforma y no contiene informacion sustantiva sobre datos de entrenamiento, hiperparametros, evaluacion ni limitaciones, por lo que la mayor parte de los datos tecnicos de esta ficha debe considerarse no disponible.
 
-La relevancia de esta ficha es, por tanto, la de un artefacto de investigacion de trazabilidad limitada: util como checkpoint de partida para reproducir experimentos de interpretabilidad sobre Qwen3-0.6B, pero no recomendable como componente de produccion sin una evaluacion previa por parte del equipo que lo vaya a integrar. La ausencia de licencia explicita es el principal bloqueo para cualquier uso comercial.
+A pesar de la escasez de documentacion, el modelo es util como referencia para quienes trabajen en tareas de clasificacion o generacion relacionadas con figuras retoricas, y como ejemplo de fine-tuning de un modelo Qwen3 de tamano pequeno. Su licencia no esta declarada, lo que constituye un riesgo importante para cualquier uso en produccion o comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3, segun etiquetas del repositorio) |
+| Arquitectura | Transformer decoder-only (familia Qwen3, segun tags) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio solo contiene pesos en safetensors, segun las etiquetas) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 7,2 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Fecha de creacion | 2026-10-15 |
+| Ultima actualizacion | 2026-10-22 |
 
 ## Arquitectura y entrenamiento
 
-Las unicas senales disponibles apuntan a un transformer decoder-only de la familia Qwen3, con aproximadamente 596 millones de parametros. La etiqueta `qwen3` y la libreria declarada (`transformers`) son los unicos indicios sobre la arquitectura base; no se ha publicado informacion sobre numero de capas, dimension del modelo, cabezas de atencion, tipo de normalizacion, uso de attention con sesgo QKV ni configuracion de RoPE. Tampoco se documenta si se trata de un ajuste fino (SFT), un proceso de destilacion, un recorte de capas o una intervencion directa sobre pesos de un modelo Qwen3 preentrenado.
+La unica informacion estructural disponible proviene de los tags del repositorio, que identifican el modelo como perteneciente a la familia Qwen3 y lo etiquetan como `transformers`, `safetensors` y `text-generation`. Esto sugiere una arquitectura transformer decoder-only con atencion causal, coherente con los modelos Qwen3 de escala pequena. El recuento real de parametros (596 millones) es consistente con un modelo de aproximadamente 0,5-0,6 mil millones de parametros, aunque no se especifica la configuracion exacta de capas, dimensiones ocultas ni cabezas de atencion.
 
-No hay datos sobre el corpus de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo fases de RLHF, DPO o RLVR. El nombre del repositorio sugiere que el trabajo experimental gira en torno a la capa 6 y a la distincion entre interpretacion literal y metaforica, lo que encaja con la hipotesis de un ajuste o una intervencion localizada en esa capa, pero se trata de una inferencia a partir del identificador y no de un dato documentado. La etiqueta `arxiv:1910.09700` que aparece en la metadata corresponde al articulo de Lacoste et al. sobre el calculador de impacto de Machine Learning, incluido por defecto en la plantilla de Hugging Face, y no a un paper sobre este modelo.
+No hay informacion sobre el proceso de entrenamiento: ni el numero de tokens, ni la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. El nombre del repositorio sugiere un ajuste fino supervisado sobre una tarea de distincion literal/metaforica, pero no se documenta la metodologia. La model card no incluye hiperparametros, regimen de precision (fp16, bf16, fp8) ni detalles sobre el hardware utilizado. Tampoco se indica si el modelo parte de un checkpoint oficial de Qwen3 o de otro derivado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: la pipeline declarada es `text-generation` y la etiqueta `conversational` indica que el chat template esta preparado para dialogos multi-turno, presumiblemente heredado de Qwen3.
-- Conversacion: el formato conversacional de Qwen3 usa tokens especiales de rol; se desconoce si el ajuste ha modificado el template.
-- Razonamiento y codigo: no hay evidencia publicada. Cualquier capacidad de este tipo seria la heredada de la base Qwen3-0.6B y no esta verificada en este checkpoint.
-- Tool calling / function calling: no documentado. Qwen3 soporta este formato en sus versiones instruct, pero no hay confirmacion de que este checkpoint lo conserve.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingues: no documentadas. El identificador esta en portugues y la ficha se publica en un hub con metadatos en ingles, pero no hay lista de idiomas declarada.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles. No hay indicios de que existan.
-- Interpretabilidad de metaforas: capacidad implicita del experimento asociado al nombre del repositorio, no del modelo como producto.
+- Generacion de texto autoregresiva, segun el pipeline declarado (`text-generation`).
+- Conversacion multi-turno, segun el tag `conversational`.
+- Ajuste especifico (presuntamente) para tareas de distincion entre lenguaje literal y metaforico, derivado del nombre del repositorio.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de interpretabilidad: el modelo encaja como checkpoint de trabajo para analizar activaciones de la capa 6 en frases literales frente a metaforicas, comparando con el Qwen3-0.6B original para aislar el efecto de la intervencion.
-- Evaluacion comparativa de checkpoints pequenos: por su tamano, puede ejecutarse en una unica GPU de consumo y usarse como linea base en baterias de generacion de texto a bajo coste, siempre que se documente que no hay benchmarks publicados.
-- Prototipado offline de interfaces conversacionales: con 596 M de parametros, cabe en portatiles con 8 GB de VRAM en cuantizacion de 4 bits, lo que permite iterar en el diseno de prompts y templates sin depender de servicios en la nube.
-- Generacion de texto asistida en castellano o portugues: si el ajuste conserva el multilingueismo de Qwen3, podria emplearse para redaccion breve, resumenes y reformulacion; requiere validacion manual previa porque no hay idiomas declarados.
-- Filtrado y clasificacion de contenido linguistico: el modelo puede utilizarse para etiquetar si una frase es literal o figurada, que es precisamente el eje del experimento, aunque sin metricas publicadas de precision o recall.
-- Docencia y formacion en NLP: sirve como ejemplo practico de como un checkpoint derivado de un modelo abierto puede publicarse sin documentacion, y de los problemas de reproducibilidad que ello genera.
-- Pruebas de integracion con `text-generation-inference`: la etiqueta `text-generation-inference` y `endpoints_compatible` indica compatibilidad con el servidor de Hugging Face, lo que permite desplegarlo como endpoint interno para pruebas de latencia y throughput.
-
-En todos los casos, el uso en produccion queda condicionado a la ausencia de licencia explicita.
+- Clasificacion de figuras retoricas en textos literarios: el modelo podria emplearse para etiquetar fragmentos como literales o metaforicos, dado el nombre y el enfoque del checkpoint, aunque no hay evaluacion publicada que respalde su precision.
+- Investigacion en procesamiento de lenguaje figurado: util como punto de partida o baseline en experimentos academicos sobre metafora y lenguaje literal, siempre que se valide su comportamiento con un conjunto de prueba propio.
+- Generacion controlada de texto con estilo figurado: en un pipeline de generacion, podria condicionarse para producir o evitar metaforas, aunque la falta de documentacion exige experimentacion previa.
+- Prototipado rapido en entornos con recursos limitados: con 596 millones de parametros, cabe en GPUs de consumo y permite iterar rapidamente en tareas de generacion de texto acotadas.
+- Fine-tuning adicional sobre dominios especificos: su tamano reducido lo hace adecuado como base para ajustes posteriores en tareas de estilo o retorica, con coste de computo bajo.
+- Educacion y demostraciones: puede usarse en entornos docentes para ilustrar el comportamiento de modelos pequenos ajustados a tareas concretas, sin pretensiones de produccion.
+- Analisis de corpus con anotacion automatica: integrado en un pipeline de NLP para preetiquetar grandes volumenes de texto antes de una revision humana, siempre con validacion previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion. No se han publicado tampoco mediciones de perplejidad, latencia ni throughput en la model card, en la metadata del repositorio ni en los resultados de busqueda consultados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion con datos, y no se han encontrado metricas (MMLU, HumanEval, GSM8K u otras) en los metadatos del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculos a partir del numero de parametros; no son datos publicados por el autor):
-  - fp32: aproximadamente 2,4 GB de pesos, mas activaciones (el tamano del repositorio de 2,4 GB es coherente con pesos en fp32).
-  - bf16/fp16: aproximadamente 1,2 GB de pesos.
-  - int8: aproximadamente 0,6 GB.
-  - int4 (GGUF Q4_K_M): aproximadamente 0,35-0,4 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizacion de 4 bits (RTX 3050, RTX 4060, T4). Para bf16 sin cuantizar, una RTX 3060 de 12 GB o superior es suficiente. No requiere A100 ni H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU discreta moderna con 6 GB o mas. Tambien puede ejecutarse en CPU con llama.cpp o Ollama, con latencias de decenas de tokens por segundo en procesadores modernos.
-- Opciones de despliegue: `transformers` con PyTorch (ruta nativa, dado el formato safetensors), `text-generation-inference` (etiqueta declarada), vLLM, SGLang, llama.cpp y Ollama (estos ultimos requieren conversion previa a GGUF, no incluida en el repositorio). La etiqueta `endpoints_compatible` sugiere compatibilidad con Inference Endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles. No hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,2 GB solo para pesos, mas memoria para el contexto y el estado de activaciones; en la practica, entre 2 y 4 GB dependiendo de la longitud de contexto.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,6-0,8 GB para pesos.
+- VRAM estimada en cuantizacion de 4 bits: alrededor de 0,4-0,5 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en GPUs de datacenter como A100 o H100, aunque estarian sobredimensionadas.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU con llama.cpp si se generan cuantizaciones GGUF (no publicadas).
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag presente), endpoints compatibles; vLLM, llama.cpp u Ollama requeririan conversion o cuantizacion previa no disponible en el repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-Los datos de la columna del modelo analizado son los unicos verificados en este repositorio. Los datos de los modelos comparables provienen de sus fichas publicas y deben confirmarse antes de citarlos.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| qwen-metaphor-unke-camada-6-literal-metaforica | 596 M | no disponible | no disponible | Hugging Face (repo publico) |
+| Qwen2.5-0.5B | 494 M | 32 K (segun documentacion oficial de Qwen) | Apache 2.0 (segun documentacion oficial) | Hugging Face, ampliamente disponible |
+| Qwen3-0.6B | 596 M (aproximado, segun familia) | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| SmolLM2-360M | 362 M | 8 K (segun documentacion oficial) | Apache 2.0 (segun documentacion oficial) | Hugging Face |
 
-| Modelo | Parametros | Contexto | Benchmarks publicos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `luisastellet/qwen-metaphor-unke-camada-6-literal-metaforica` | 596 M | No disponible | No publicados | No disponible | Hugging Face, 0 descargas, 0 likes |
-| Qwen3-0.6B | 0,6 B | 32.768 tokens (ampliable con YaRN, segun su ficha) | Si, en su model card oficial | Apache 2.0 | Hugging Face, ampliamente utilizado |
-| Qwen2.5-0.5B | 0,49 B | 32.768 tokens (segun su ficha) | Si, en su model card oficial | Apache 2.0 | Hugging Face |
-| SmolLM2-360M | 0,36 B | 8.192 tokens (segun su ficha) | Si, en su model card oficial | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens (segun su ficha) | Si, en su model card oficial | Apache 2.0 | Hugging Face |
-
-La diferencia principal no es de rendimiento, sino de trazabilidad: los tres modelos comparables documentan licencia, idiomas, contexto y evaluaciones, mientras que el modelo analizado no ofrece ninguno de esos datos.
+La comparacion con modelos oficiales de Qwen y SmolLM es orientativa: este checkpoint es un derivado experimental sin evaluacion publicada, por lo que no puede equipararse en rendimiento a los modelos base oficiales. Los datos de los modelos comparados provienen de su documentacion publica y no de la informacion proporcionada para este repositorio.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: todos los campos estan marcados como "[More Information Needed]" porque el README se genero automaticamente. No hay documentacion de uso previsto ni de uso fuera de alcance.
-- Licencia no especificada: sin licencia explicita no hay autorizacion clara para uso comercial. Aunque el modelo base Qwen3 sea Apache 2.0, el autor del checkpoint no ha declarado bajo que terminos lo distribuye, lo que genera incertidumbre juridica.
-- Riesgo de alucinacion: con 596 M de parametros, la tasa de alucinacion es estructuralmente alta en tareas de conocimiento factual. No hay evaluaciones que la cuantifiquen.
-- Idiomas no declarados: no se puede garantizar el comportamiento en castellano ni en portugues, a pesar de que el identificador del repositorio este en portugues.
-- Longitud de contexto desconocida: no se puede planificar un caso de uso que dependa de ventanas largas sin medirla empiricamente.
-- Sesgos: no evaluados. Los sesgos heredados del corpus de preentrenamiento de Qwen3 no han sido auditados en este checkpoint, y un ajuste sobre una capa concreta puede alterarlos de forma no controlada.
-- Riesgo de degradacion por ajuste selectivo: si el checkpoint es el resultado de modificar la capa 6, es posible que otras capacidades de la base (codigo, matematicas, instrucciones) se hayan degradado. Sin benchmarks no es posible descartarlo.
-- Artefacto de investigacion sin mantenimiento: 0 descargas, 0 likes y fechas de creacion y actualizacion separadas por menos de un minuto indican una subida puntual sin iteracion posterior.
-- Resultados de busqueda no concluyentes: las consultas web realizadas no han devuelto ninguna fuente relacionada con el modelo, el autor ni el experimento. Los unicos resultados obtenidos eran contenido no relacionado y de naturaleza adulta, sin ninguna vinculacion con el modelo. No se han incluido como enlaces.
-- Reproducibilidad: sin codigo de entrenamiento, sin dataset y sin hiperparametros, el experimento no es reproducible a partir de la informacion publicada.
+- La model card esta generada automaticamente y no documenta sesgos, riesgos ni limitaciones; se desconoce el comportamiento real del modelo.
+- Riesgo elevado de alucinacion: no hay evaluacion que cuantifique la fidelidad de las respuestas.
+- Licencia no declarada: no se puede asumir permiso para uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
+- Idiomas soportados no declarados: no se puede garantizar un comportamiento correcto en castellano ni en otros idiomas.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas.
+- Modelo de investigacion con muy pocas descargas (11) y cero likes: no ha sido validado por la comunidad.
+- El ajuste a la tarea literal/metaforica puede degradar capacidades generales de generacion respecto al modelo base.
+- No se han publicado cuantizaciones GGUF ni AWQ, lo que limita las opciones de despliegue eficiente.
+- El identificador del repositorio sugiere un experimento academico ("unke", "camada 6") sin publicacion asociada; conviene tratar los resultados con cautela.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/luisastellet/qwen-metaphor-unke-camada-6-literal-metaforica
-- Paper citado en la etiqueta de impacto de carbono (plantilla por defecto, no vinculado al modelo): https://arxiv.org/abs/1910.09700
-- Calculador de impacto de Machine Learning referenciado en la plantilla: https://mlco2.github.io/impact
-- No se han encontrado papers, blogs, repositorios ni demos adicionales asociados a este modelo en la busqueda web realizada.
+- Repositorio en Hugging Face: https://huggingface.co/luisastellet/qwen-metaphor-unke-camada-6-literal-metaforica
+- Paper citado en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML CO2 Impact: https://mlco2.github.io/impact
+- Documentacion de la familia Qwen3: no disponible en la informacion proporcionada
+- Repositorio de codigo o demo: no disponible en la informacion proporcionada

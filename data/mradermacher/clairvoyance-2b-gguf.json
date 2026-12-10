@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Clairvoyance-2b-GGUF",
   "created_at": "2026-12-09T11:46:03.000Z",
-  "updated_at": "2026-12-09T11:56:29.000Z",
+  "updated_at": "2026-12-09T18:55:24.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",
@@ -43,6 +43,8 @@
     "onnx",
     "onnxruntime",
     "llama.cpp",
+    "mlx",
+    "mlx-vlm",
     "edge",
     "conversational",
     "custom_code",
@@ -69,8 +71,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 668,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",
@@ -80,6 +82,7 @@
   "base_model": "sumergoconicio/Clairvoyance-2b",
   "formats": [
     "gguf",
+    "mlx",
     "onnx"
   ],
   "is_conversational": true,

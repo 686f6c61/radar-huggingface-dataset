@@ -5,7 +5,7 @@
   "author": "PL-HFT",
   "url": "https://huggingface.co/PL-HFT/omniASR-CTC-1B-v2-ko-dysarthria",
   "created_at": "2026-12-07T11:30:08.000Z",
-  "updated_at": "2026-12-07T11:41:44.000Z",
+  "updated_at": "2026-12-10T02:05:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -31,7 +31,7 @@
     "model-index",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 15,
   "trending_score": 0,
   "parameters": 975675056,
@@ -39,7 +39,7 @@
   "storage_bytes": 3902793128,
   "storage_human": "3.9 GB",
   "context_length": null,
-  "base_model": "omniASR_CTC_1B_v2, PL-HFT/omniasr-ctc-1b-v2-ko-dysarthria-combine-lora",
+  "base_model": "omniASR_CTC_1B_v2, PL-HFT/omniASR-CTC-1B-v2-ko-dysarthria-LoRA",
   "formats": [
     "safetensors"
   ],

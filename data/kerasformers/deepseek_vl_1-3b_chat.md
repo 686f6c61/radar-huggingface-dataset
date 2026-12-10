@@ -2,87 +2,95 @@
 
 ## Resumen
 
-DeepSeek-VL 1.3B chat es un modelo de vision-lenguaje (VLM) desarrollado originalmente por DeepSeek AI y publicado en marzo de 2024. Este checkpoint concreto, `kerasformers/deepseek_vl_1.3b_chat`, es una conversión a Keras 3 puro realizada por el proyecto KerasFormers, lo que permite ejecutar el mismo modelo de forma indistinta sobre TensorFlow, PyTorch o JAX sin modificar el código. El modelo combina un codificador visual SigLIP de 384 píxeles, un alineador MLP de dos capas con activación GELU y un decodificador de texto basado en la arquitectura Llama, sumando aproximadamente 1.300 millones de parámetros.
+DeepSeek-VL 1.3B Chat es un modelo de vision-lenguaje desarrollado originalmente por DeepSeek AI que combina un codificador visual SigLIP con un decodificador de lenguaje tipo Llama para resolver tareas de imagen + texto a texto. Esta ficha concreta, publicada por el usuario kerasformers bajo el espacio zeromodels, es una conversion pura a Keras 3 del checkpoint original `deepseek-ai/deepseek-vl-1.3b-chat`, lo que permite ejecutar el mismo modelo sin modificaciones sobre TensorFlow, PyTorch o JAX seleccionando el backend mediante la variable de entorno `KERAS_BACKEND`.
 
-La relevancia de este modelo reside en dos frentes. Por un lado, DeepSeek-VL fue uno de los primeros VLM open source diseñados para tareas del mundo real, con soporte para conversaciones multimodales, razonamiento sobre imágenes y comprensión de documentos. Por otro, la conversión a Keras 3 elimina la dependencia de un framework concreto, facilitando la integración en entornos heterogéneos y el despliegue en infraestructuras que ya usan TensorFlow o JAX. El modelo base es `deepseek-ai/deepseek-vl-1.3b-chat`, y esta versión mantiene la misma licencia DeepSeek, que permite uso comercial bajo ciertas condiciones.
+El modelo resuelve el problema de la comprension visual multimodal en un rango de parametros reducido (1.3B), lo que lo hace atractivo para entornos con recursos limitados frente a alternativas de 7B o superiores. La arquitectura sigue el diseno descrito en el paper DeepSeek-VL (arXiv:2403.05525): torre SigLIP a 384 pixeles, un aligner de dos capas lineales con activacion GELU y un decodificador Llama. La variante chat esta afinada para conversacion multi-turno con imagenes.
+
+Su relevancia actual radica en la portabilidad: al ser una implementacion Keras 3 multi-backend, permite validar el mismo grafo computacional en tres ecosistemas distintos y facilita el despliegue en infraestructuras heterogeneas. El repo ocupa 3.5 GB y acumula 137 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP (vision) + MLP aligner de 2 capas GELU + decodificador Llama (texto) |
-| Parametros totales | 1,3B (aprox.) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Vision-lenguaje: torre SigLIP @384 + aligner 2-linear GELU + decodificador Llama |
+| Parametros totales | 1.3B |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato Keras nativo; los pesos originales estan en safetensors) |
-| Idiomas soportados | no disponible (el modelo original soporta principalmente ingles y chino) |
-| Licencia | DeepSeek (licencia propia, `other` en Hugging Face) |
-| Formato de pesos | Keras 3 (`.weights`), con soporte para cargar safetensors originales via prefijo `hf:` |
+| Tipos de cuantizacion | no disponible (el repo distribuye pesos en el formato de zeromodels) |
+| Idiomas soportados | no disponibles |
+| Licencia | DeepSeek (identificador `other`, `license_name: deepseek`) |
+| Formato de pesos | Pesos nativos de zeromodels para Keras 3; safetensors upstream accesibles via prefijo `hf:` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura híbrida típica de los VLM modernos. El codificador visual es un SigLIP con resolución de entrada de 384x384 píxeles, que extrae características de la imagen. Estas características se proyectan mediante un alineador MLP de dos capas con activación GELU exacta (matching la implementación de referencia), que las transforma en embeddings compatibles con el espacio semántico del decodificador de texto. El decodificador es un modelo basado en la arquitectura Llama, que procesa tanto los tokens de texto como los embeddings visuales para generar respuestas. Cada imagen se expande a un número fijo de placeholders (`num_image_tokens`) que el decodificador trata como tokens especiales.
+La arquitectura es un modelo multimodal compuesto por tres bloques: un codificador visual SigLIP que opera a resolucion 384, un modulo de alineamiento formado por dos capas lineales con activacion GELU que proyecta las caracteristicas visuales al espacio del lenguaje, y un decodificador Llama que genera texto condicionado por los tokens visuales y textuales. Esta es la configuracion del DeepSeek-VL 1.3B original descrito en el paper arXiv:2403.05525.
 
-Los detalles del entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. El paper original (arXiv:2403.05525) describe el proceso de entrenamiento del modelo DeepSeek-VL, que incluye fases de preentrenamiento y fine-tuning supervisado, pero esta ficha se limita a los datos públicos de la conversión Keras. La conversión de KerasFormers no modifica los pesos; reproduce la arquitectura y carga los pesos originales, por lo que el comportamiento del modelo es idéntico al checkpoint de DeepSeek AI.
+La informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO en esta variante chat. El checkpoint es una conversion de pesos del modelo original de DeepSeek AI, no un reentrenamiento: el trabajo de kerasformers/zeromodels consiste en reimplementar el grafo en Keras 3 para que se ejecute de forma identica en TensorFlow, PyTorch y JAX. No se documentan innovaciones tecnicas adicionales mas alla de la propia portabilidad multi-backend.
 
 ## Capacidades
 
-- Generación de texto condicionada por imágenes: puede describir imágenes, responder preguntas sobre su contenido y mantener conversaciones multimodales multi-turno.
-- Comprensión de documentos: al procesar imágenes de páginas o capturas, puede extraer información textual y responder sobre ella.
-- Razonamiento visual: combina la información de la imagen con el contexto textual para tareas que requieren inferencia (por ejemplo, "¿qué herramienta se necesita para arreglar esto?").
-- Soporte de chat: el checkpoint `chat` está fine-tuneado para mantener diálogos naturales, con formato de conversación definido por el procesador.
-- Multi-backend: gracias a Keras 3, el mismo modelo se ejecuta en TensorFlow, PyTorch y JAX sin cambios en el código.
-- Carga flexible de pesos: permite cargar tanto los pesos convertidos de KerasFormers como los safetensors originales de Hugging Face mediante el prefijo `hf:`.
+- Generacion de texto condicionada por imagen (image-text-to-text) en formato conversacional.
+- Descripcion de imagenes, respuesta a preguntas visuales y dialogos multi-turno con imagenes intercaladas.
+- Procesamiento conjunto de imagen y texto mediante un processor dedicado (`DeepseekVLProcessor`) que alinea tokenizador y torre visual.
+- Ejecucion del mismo modelo sobre tres backends (TensorFlow, PyTorch, JAX) sin cambios en el codigo de inferencia.
+- Carga de pesos alternativos, incluidos los safetensors upstream, mediante el prefijo `hf:` en `from_weights`.
+- Soporte de tool calling, agentes, vision avanzada o audio: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Descripción automática de imágenes para accesibilidad: el modelo puede generar texto alternativo para imágenes en sitios web o aplicaciones, ayudando a usuarios con discapacidad visual. Su tamaño de 1,3B lo hace adecuado para entornos con recursos limitados.
-- Asistente de soporte técnico visual: un usuario envía una foto de un error en pantalla o un componente físico, y el modelo interpreta la imagen para ofrecer pasos de solución. El modo chat permite mantener el contexto de la conversación.
-- Extracción de información de documentos escaneados: al procesar capturas de facturas, formularios o tarjetas de visita, el modelo puede transcribir y estructurar los datos relevantes, integrándose en pipelines de automatización documental.
-- Anotación de datasets para entrenamiento: el modelo puede generar descripciones o etiquetas preliminares para imágenes, acelerando la creación de datasets supervisados para otros modelos.
-- Educación interactiva: un chatbot educativo que recibe fotos de ejercicios de matemáticas o diagramas y explica los pasos para resolverlos, combinando visión y razonamiento textual.
-- Moderación de contenido visual: el modelo puede analizar imágenes subidas por usuarios y generar descripciones que alimenten sistemas de filtrado o clasificación automática.
+- Descripcion automatica de imagenes en catalogos: el modelo recibe una imagen y genera una frase descriptiva, adecuado por su bajo coste computacional para procesar lotes grandes de productos.
+- Asistencia visual conversacional: permite dialogos multi-turno donde el usuario adjunta imagenes y formula preguntas sucesivas, gracias a la variante chat afinada para conversacion.
+- Moderacion de contenido visual con apoyo textual: se puede combinar la imagen con una instruccion de texto para clasificar o describir escenas y alimentar un pipeline de revision.
+- Prototipado multi-backend: util para equipos que necesitan validar el mismo modelo en TensorFlow, JAX y PyTorch antes de comprometerse con un stack de produccion.
+- Educacion y accesibilidad: generacion de descripciones de imagenes para lectores de pantalla o materiales didacticos, en un tamano que cabe en hardware modesto.
+- Investigacion en vision-lenguaje: punto de partida ligero para experimentos de alineamiento visual-textual o comparaciones con modelos de mayor tamano.
+- Integracion en aplicaciones Keras existentes: al ser una conversion Keras 3, se puede insertar en codebases que ya usan Keras sin introducir dependencias de PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de KerasFormers no incluye métricas de evaluación, y la conversión no modifica los pesos del modelo original, por lo que el rendimiento esperado es equivalente al de `deepseek-ai/deepseek-vl-1.3b-chat`. Para datos de benchmarks (como MMMU, POPE o MMBench), se recomienda consultar el paper original o la model card del modelo base en Hugging Face.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 1,3B de parámetros, el modelo en precisión FP16 ocupa aproximadamente 2,6 GB de memoria. Con cuantización a 8 bits, se reduce a unos 1,3 GB; a 4 bits, por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo en FP16. Tarjetas como NVIDIA GTX 1660 Super, RTX 3060 o superiores son suficientes. Para inferencia en producción, una T4 o A10G ofrece un buen equilibrio coste-rendimiento.
-- Compatibilidad con GPU de consumo: sí, el modelo cabe en GPUs de consumo de gama media e incluso en algunas de gama baja si se cuantiza.
-- Opciones de despliegue: al ser Keras 3, se puede servir con TensorFlow Serving, o exportar a TensorFlow Lite para edge. También es posible usar el backend de JAX con compilación XLA para acelerar la inferencia. Para despliegue en producción con alta concurrencia, se puede integrar con vLLM si se exportan los pesos a safetensors, o usar TGI con el modelo original.
-- Latencia y throughput: no disponible en la información proporcionada. Dependerá del hardware y del backend elegido.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 1.3B parametros, en precision completa (fp16) el peso ronda los 2.6 GB, y en cuantizaciones de 8 o 4 bits se reduciria aproximadamente a 1.3 GB o 0.7 GB respectivamente, aunque el repo no documenta cuantizaciones oficiales.
+- GPU recomendadas: no especificadas en la informacion disponible; por tamano, una GPU consumer con 8 GB o mas deberia ser suficiente en fp16.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano de 1.3B, aunque no se confirma con datos oficiales.
+- Opciones de despliegue: zeromodels sobre Keras 3 con backend TensorFlow, PyTorch o JAX; los pesos upstream pueden cargarse via prefijo `hf:`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision encoder | Licencia | Formato |
-|---|---|---|---|---|---|
-| DeepSeek-VL 1.3B chat (original) | 1,3B | no disponible | SigLIP | DeepSeek | safetensors |
-| kerasformers/deepseek_vl_1.3b_chat | 1,3B | no disponible | SigLIP | DeepSeek | Keras 3 |
-| LLaVA-1.5 7B | 7B | 4096 | CLIP ViT-L/14 | Apache 2.0 | safetensors |
-| Qwen-VL 1.5 (4B) | 4B | 32768 | ViT | Qwen | safetensors |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| kerasformers/deepseek_vl_1.3b_chat | 1.3B | no disponible | DeepSeek | Conversion Keras 3 multi-backend |
+| deepseek-ai/deepseek-vl-1.3b-chat | 1.3B | no disponible | DeepSeek | Checkpoint original upstream en safetensors |
+| zeromodels/deepseek_vl_7b_chat | 7B | no disponible | DeepSeek | Variante hibrida de mayor tamano del mismo proyecto |
 
-La comparativa directa con otros VLM de tamaño similar no está disponible en la información proporcionada. La principal diferencia de esta versión Keras frente al original es el formato de pesos y la portabilidad entre backends; el rendimiento funcional es idéntico. Frente a alternativas como LLaVA o Qwen-VL, DeepSeek-VL 1.3B ofrece un tamaño menor, lo que lo hace más ligero para despliegues en edge, aunque con menor capacidad de razonamiento que modelos de 7B.
+La comparacion con modelos de otros autores no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo hereda los sesgos del dataset de entrenamiento original de DeepSeek-VL, que no están documentados en la información proporcionada. Se recomienda evaluar el comportamiento en el dominio de uso antes de desplegar en producción.
-- Riesgo de alucinación: como cualquier modelo generativo, puede producir descripciones o respuestas inexactas sobre el contenido de las imágenes, especialmente en escenarios ambiguos o con imágenes de baja calidad.
-- Limitaciones de idioma: la información proporcionada no especifica los idiomas soportados. El modelo original de DeepSeek-VL está entrenado principalmente en inglés y chino, por lo que su rendimiento en otros idiomas puede ser limitado.
-- Restricciones de licencia: la licencia DeepSeek permite uso comercial, pero con condiciones específicas (consultar el LICENSE del modelo base). No se debe asumir que es equivalente a una licencia permisiva tipo Apache 2.0.
-- Limitaciones de contexto: la longitud de contexto no está documentada en esta conversión. Para tareas que requieran procesar documentos largos o conversaciones extensas, se recomienda verificar el límite real del modelo base.
-- Advertencia de producción: la conversión Keras 3 es relativamente reciente (creada en agosto de 2026) y tiene pocas descargas (38). Antes de usarla en entornos críticos, se recomienda validar la paridad de resultados con el modelo original y revisar el estado del proyecto KerasFormers.
+- Al ser una conversion de pesos y no un reentrenamiento, hereda los sesgos y limitaciones del DeepSeek-VL 1.3B original, que no se detallan en la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan evaluaciones especificas de fidelidad visual.
+- La longitud de contexto no esta publicada, lo que impide planificar conversaciones largas con garantias.
+- Los idiomas soportados no estan documentados; no se puede asumir un rendimiento multilingue uniforme.
+- La licencia es DeepSeek (`other`), por lo que el uso comercial requiere revisar el texto completo de la licencia enlazada antes de desplegar.
+- El paquete de 7B es distinto del de 1.3B; mezclar imports entre variantes puede provocar errores.
+- El backend debe fijarse con `KERAS_BACKEND` antes de importar Keras o zeromodels; hacerlo despues puede producir comportamientos inesperados.
+- El modelo tiene solo 137 descargas y 0 likes, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kerasformers/deepseek_vl_1.3b_chat
-- Modelo base original: https://huggingface.co/deepseek-ai/deepseek-vl-1.3b-chat
-- Paper original: https://arxiv.org/abs/2403.05525
-- Paper en Hugging Face: https://huggingface.co/papers/2403.05525
-- Repositorio GitHub de DeepSeek-VL: https://github.com/deepseek-ai/DeepSeek-VL
-- Repositorio GitHub de KerasFormers: https://github.com/IMvision12/KerasFormers
-- Documentación de DeepSeek-VL en KerasFormers: https://imvision12.github.io/KerasFormers/deepseek_vl/
-- Colección de variantes DeepSeek-VL en KerasFormers: https://huggingface.co/collections/kerasformers/deepseek-vl-6a6ea961fe80d98b7c69b489
-- Licencia del modelo base: https://huggingface.co/deepseek-ai/deepseek-vl-1.3b-chat/blob/main/LICENSE
+- Modelo original upstream: https://huggingface.co/deepseek-ai/deepseek-vl-1.3b-chat
+- Licencia DeepSeek: https://huggingface.co/deepseek-ai/deepseek-vl-1.3b-chat/blob/main/LICENSE
+- Paper DeepSeek-VL: https://arxiv.org/abs/2403.05525
+- HF Papers: https://huggingface.co/papers/2403.05525
+- Repositorio ZeroModels: https://github.com/IMvision12/ZeroModels
+- Documentacion DeepSeek-VL en ZeroModels: https://imvision12.github.io/ZeroModels/deepseek_vl/
+- Guia de carga de pesos: https://imvision12.github.io/ZeroModels/loading_weights/
+- Coleccion DeepSeek-VL en Hugging Face: https://huggingface.co/collections/zeromodels/deepseek-vl-6a8eae46513968553cfd826d
+- Variante 1.3B base: https://huggingface.co/zeromodels/deepseek_vl_1.3b_base
+- Variante 7B base: https://huggingface.co/zeromodels/deepseek_vl_7b_base
+- Variante 7B chat: https://huggingface.co/zeromodels/deepseek_vl_7b_chat

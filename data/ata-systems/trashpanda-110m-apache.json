@@ -5,7 +5,7 @@
   "author": "ata-systems",
   "url": "https://huggingface.co/ata-systems/trashpanda-110m-apache",
   "created_at": "2026-12-02T16:40:39.000Z",
-  "updated_at": "2026-12-02T16:40:51.000Z",
+  "updated_at": "2026-12-10T05:23:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 239,
+  "downloads_30d": 242,
   "trending_score": 0,
   "parameters": 109529856,
   "parameters_human": "109.5M",

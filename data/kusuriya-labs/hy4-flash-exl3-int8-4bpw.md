@@ -2,102 +2,107 @@
 
 ## Resumen
 
-Hy4-flash EXL3-INT8-4bpw es una versión cuantizada del modelo Tencent Hy4-flash, publicada por el usuario kusuriya-labs. No se trata de un modelo entrenado desde cero, sino de un derivado que comprime el decoder del modelo original a una media de 4 bits por peso (4,0207 bpw almacenados) mediante la técnica EXL3-INT8 mul24, convierte los cuatro embeddings Engram a FP8 E4M3 con escalas BF16 y mantiene en 6 bits la cabeza lm_head. El objetivo es reducir el peso en disco y en memoria de un modelo de aproximadamente 103.500 millones de parámetros hasta unos 133,82 GiB de datos tensoriales, preservando routers, normas y tensores excluidos en su precisión original.
+Hy4-flash-EXL3-INT8-4bpw es una cuantización derivada del modelo Tencent Hy4-flash, publicada por kusuriya-labs. No se trata de un modelo entrenado desde cero, sino de una conversión de los pesos originales a un esquema EXL3-INT8 con decodificador de 4 bits (4,0207 bpw almacenados) y cabeza `lm_head` de 6 bits, manteniendo routers y normas en su precisión original. El objetivo es reducir el peso en disco y la huella de memoria del modelo base (103.527 millones de parámetros) para hacer viable su despliegue en hardware con memoria limitada, en particular GPUs AMD Radeon.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de cuantización agresiva sobre un modelo grande con componentes no estándar (Engram, DFly). Por otro, advierte de una limitación crítica: los pesos no se pueden cargar con Transformers de forma aislada, ya que requieren una implementación específica del modelo Hy4-flash que, en el momento de la publicación, seguía sin fusionarse en el repositorio shelf del autor. La licencia Tencent Hy License 1.0 impone condiciones adicionales para uso comercial a gran escala.
+La relevancia de esta ficha es doble. Por un lado, documenta una técnica de cuantización poco habitual (EXL3 con multiplicación INT8, calibración mixta y conversión de los embeddings Engram a FP8 E4M3). Por otro, advierte de una dependencia crítica: los pesos no se pueden cargar con Transformers estándar, sino que requieren una implementación específica publicada en un PR aún sin fusionar del repositorio `shelf`. El repositorio original está además programado para su eliminación tras el 31 de diciembre de 2026, habiéndose consolidado en un repositorio unificado con revisión `4bpw`.
 
-El modelo base pertenece a Tencent y la cuantización la firma kusuriya-labs. No se dispone de información sobre idiomas soportados ni sobre el pipeline de la tarea en la model card. El repositorio acumula 137 descargas y ningún like en el momento de la consulta.
+El modelo base pertenece a la familia Hy4 de Tencent y su licencia es la Tencent Hy License 1.0, que no equivale a Apache 2.0 y establece condiciones específicas para servicios MaaS de gran escala. Esta ficha se centra en la versión cuantizada y en las mediciones publicadas por el autor de la conversión.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer del modelo base Tencent Hy4-flash (detalles no disponibles); cuantización EXL3-INT8 mul24 con embeddings Engram en FP8 E4M3 |
-| Parámetros totales | 103.527.017.765 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer derivado de Tencent Hy4-flash (detalles del base no disponibles en la informacion proporcionada) |
+| Parametros totales | 103.527.017.765 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3-INT8 mul24 a 4,0207 bpw en decoder (4,0228 bpw incluyendo lineales sin cuantizar); lm_head a 6 bits; Engram en FP8 E4M3 con escalas BF16; embed_tokens en Int8W32 (int8_w32_fp16_g32, grupo 32) |
+| Tipos de cuantizacion | EXL3-INT8 mul24, decodificador de 4 bits (4,0207 bpw almacenados; 4,0228 bpw incluyendo lineales sin cuantizar), `lm_head` de 6 bits, embeddings Engram en FP8 E4M3 con escalas BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (Tencent Hy License 1.0) |
-| Formato de pesos | safetensors (143.688.903.720 bytes, aproximadamente 133,82 GiB) |
+| Licencia | Tencent Hy License 1.0 (identificador `tencent-hy-license`, etiquetada como `other`) |
+| Formato de pesos | safetensors (143.688.903.720 bytes, aproximadamente 133,82 GiB de datos de tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del Tencent Hy4-flash, revisión `d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959`. La conversión aplica EXL3-INT8 mul24 al decoder, dejando una media de 4 bits de código por peso y 4,0207 bpw almacenados; si se incluyen las lineales no cuantizadas, la media sube a 4,0228 bpw. La cabeza lm_head se mantiene a 6 bits. Los cuatro embeddings Engram se convierten a FP8 E4M3 por bloques con escalas BF16. Routers, normas y otros tensores excluidos conservan la precisión del modelo original. La visión y el componente DFly no forman parte de este repositorio; el drafter DFly se distribuye por separado.
+Esta publicación no entrena ningún modelo: es una conversión de pesos del modelo base `tencent/Hy4-flash` (revisión `d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959`). La arquitectura subyacente corresponde a la del modelo original de Tencent, cuyos detalles completos (número de capas, dimensión oculta, mecanismo de atención, composición del corpus de entrenamiento y fases de alineación como RLHF o DPO) no se recogen en la información disponible. Lo que sí se documenta es el proceso de cuantización.
 
-La calibración se realizó con 128 filas de 1.024 tokens cada una, usando el corpus mixto estándar incluido en EXL3 (c4, code, multilingual, technical, wiki, tiny y tokens aleatorios) procesado con el tokenizador de Hy4. El SHA-256 de los tokens de calibración es `c939c8be8c405580208b9ba6178a31a6fda4030691d31ec25da93d34df7a6f24`. La herramienta empleada fue `tools/hy4_flash` de `rocm_exl3_forme`. No se detalla en la información disponible el número de tokens de entrenamiento del modelo base, la composición de su dataset ni si hubo RLHF o DPO. La innovación técnica destacable de esta ficha es la propia receta de cuantización mixta (EXL3 en decoder, FP8 en Engram, 6 bits en la cabeza e Int8W32 en embed_tokens, que reduce de 708,0 MiB a 376,1 MiB).
+La conversión aplica EXL3-INT8 con multiplicación de 24 bits sobre el decodificador, dejando routers, normas y otros tensores excluidos en su precisión original. Los cuatro embeddings Engram se transforman a FP8 E4M3 en bloques con escalas BF16. La calibración empleó 128 filas de 1024 tokens extraídas del corpus mixto estándar incluido en EXL3 (c4, código, multilingüe, técnico, wiki, tiny y tokens aleatorios), procesado con el tokenizador de Hy4; el SHA-256 de los tokens de calibración es `c939c8be8c405580208b9ba6178a31a6fda4030691d31ec25da93d34df7a6f24`. La herramienta usada fue `tools/hy4_flash` de `rocm_exl3_forme`. La visión y el módulo DFly no se incluyen en este repositorio; el drafter DFly se distribuye por separado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento propios del modelo base Tencent Hy4-flash; las capacidades específicas del base no se detallan en la información disponible.
-- No incluye visión: el componente de visión queda excluido de este repositorio.
-- Decodificación especulativa mediante el drafter DFly2, distribuido en un repositorio aparte (`Hy4-flash-DFly-EXL3-INT8-4bpw`).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Generación de texto y razonamiento heredados del modelo base Hy4-flash; las capacidades específicas del base no se detallan en la información disponible.
+- Cuantización orientada a inferencia en GPUs AMD mediante ROCm, con soporte de ejecución multi-GPU (EP y TP documentados).
+- Decodificación especulativa mediante el drafter DFly2 separado (`Hy4-flash-DFly-EXL3-INT8-4bpw`), con tasas de aceptación medidas de 1,98 y 1,78 borradores aceptados de media en las pruebas BetterBench de código y chat.
+- Evaluación de conocimiento factual de respuesta corta mediante PopQA (300 preguntas), con 119/300 por coincidencia de subcadena y 112/300 por coincidencia exacta.
+- No incluye capacidades de visión en este repositorio (excluidas explícitamente de la conversión).
+- Soporte de tool calling, agentes y multilingüismo: no disponible en la información proporcionada para esta variante cuantizada.
 
 ## Casos de uso
 
-- Despliegue en clústeres con GPUs AMD de 32 GiB: el modelo cuantizado a 4 bpw permite repartir los aproximadamente 133,82 GiB de pesos entre varias R9700 mediante paralelismo de tensor o de expertos, algo inviable con el modelo en BF16 en el mismo hardware. Los datos de throughput medidos en cuatro R9700 (hasta 126,3 tok/s de decodificación con DFly2 y entrada de 2.048 tokens) respaldan este escenario.
-- Servicio de inferencia con decodificación especulativa: el drafter DFly2 permite alcanzar tasas de decodificación superiores a las del modelo sin drafter (48,1 frente a 77,1 tok/s con entrada de 128 tokens en la medición EP=1/TP=4), lo que resulta adecuado para aplicaciones interactivas de chat.
-- Investigación sobre cuantización extrema: el repositorio incluye `conversion_report.json`, el índice de tensores y el SHA-256 de calibración, lo que lo convierte en un caso reproducible para estudiar el impacto de EXL3-INT8 a 4 bpw en modelos con componentes no estándar como Engram.
-- Evaluación de calidad en tareas de conocimiento factual: la model card reporta una evaluación PopQA de 300 preguntas con 119/300 de coincidencia parcial y 112/300 de coincidencia exacta, útil como referencia para medir la degradación de un modelo cuantizado en preguntas de respuesta corta.
-- Pruebas de integración con el stack shelf: dado que Transformers no puede cargar estos pesos de forma aislada, el modelo sirve para validar las implementaciones de Hy4-flash en shelf (PR #39, #50 y #51) antes de su fusión.
-- Prototipado interno sin exposición comercial: la cláusula 10.3 de la licencia excluye el uso interno que no distribuya el modelo ni sus salidas a terceros, lo que permite emplear esta cuantización en entornos de laboratorio sin activar las condiciones adicionales para negocios MaaS.
+- Despliegue de inferencia en clústeres AMD con ROCm: el formato EXL3-INT8 y las mediciones sobre cuatro R9700 (32 GiB) permiten servir el modelo en configuraciones EP=1/TP=4 o EP=4/TP=1, reduciendo la memoria por GPU frente a los pesos originales.
+- Generación de texto a gran escala con decodificación especulativa: combinando este repositorio con el drafter DFly2 se alcanzan 126,3 tok/s de decodificación con entradas de 2048 tokens en la configuración TP=4, adecuado para cargas de chat interactivo.
+- Servicio por lotes de baja latencia: en la configuración EP=4/TP=1 se midieron 149,3 tok/s agregados con 4 peticiones concurrentes de 64 tokens, útil para APIs internas con concurrencia moderada.
+- Evaluación de pipelines de cuantización: sirve como referencia reproducible para validar herramientas EXL3 sobre arquitecturas con embeddings Engram, dado que el autor publica el informe de conversión y el hash de calibración.
+- Investigación sobre fidelidad numérica de cuantizaciones: la comparación de logits finales frente a CPU (L2 relativo de 0,133 frente a un control de 0,139 por orden de acumulación) y la coincidencia greedy de 256 tokens permiten estudiar el impacto de la cuantización en la estabilidad de la generación.
+- Pruebas de integración de implementaciones no estándar: útil para equipos que desarrollan o validan el soporte de Hy4-flash en `shelf` (PR #39, #50 y #51), ya que Transformers por sí solo no carga estos pesos.
+- Evaluación de conocimiento factual: el conjunto PopQA con 300 preguntas proporciona una referencia rápida para comparar variantes de cuantización sobre la misma base.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Condiciones | Resultado |
-|---|---|---|
-| Prefill (1 entrada fija de 2.048 tokens en inglés, temperatura 0) | EP=3 (1 R9700 + 2 V620), build inicial sin fusionar | 676,6 tok/s |
-| Decodificación con DFly2 | EP=3, misma entrada | 50,65 tok/s |
-| BetterBench code / chat | EP=3 | 14,22 / 12,31 tok/s; media de borradores aceptados 1,98 / 1,78 |
-| L2 relativa de logits finales frente a CPU | EP=3 | 0,133 (control de orden de acumulación en CPU: 0,139); coincidencia greedy en 256 tokens |
-| PopQA (300 preguntas, respuesta corta) | Build de evaluación sin fusionar, target 4 bpw con Engram FP8 | 119/300 por coincidencia parcial; 112/300 por coincidencia exacta (sin comparación contra BF16) |
-| Decodificación con entrada de 128 tokens, normal / DFly2 | 4 R9700, ROCm 10.1, EP=1, TP=4, PR #51 | 48,1 / 77,1 tok/s |
-| Decodificación con entrada de 2.048 tokens, normal / DFly2 | 4 R9700, EP=1, TP=4, PR #51 | 39,0 / 126,3 tok/s |
-| Entrada 128 tokens y salida 256 tokens, normal / DFly2 | 4 R9700, EP=4, TP=1, PR #50 | 50,4 / 49,3 tok/s |
-| 4 peticiones de 64 tokens de salida, agregado normal / DFly2 | 4 R9700, EP=4, TP=1, PR #50 | 149,3 / 152,6 tok/s |
+No se han publicado resultados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K) en la información disponible para esta variante. Las únicas métricas publicadas son de velocidad y de evaluación factual:
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible. Las mediciones de PR #50 son anteriores al cambio de umbrales de conmutación adaptativa de K.
+| Prueba | Configuración | Resultado |
+|---|---|---|
+| Prefill, entrada fija de 2048 tokens en inglés, temperatura 0 | Build inicial EP=3 (1 R9700 + 2 V620) | 676,6 tok/s |
+| Decodificación con DFly2, misma entrada | Build inicial EP=3 | 50,65 tok/s |
+| BetterBench code / chat | Build inicial EP=3 | 14,22 / 12,31 tok/s; 1,98 / 1,78 borradores aceptados |
+| Fidelidad de logits finales frente a CPU (L2 relativo) | Build inicial EP=3 | 0,133 (control de orden de acumulación en CPU: 0,139) |
+| Coincidencia greedy de 256 tokens | Build inicial EP=3 | Coincidente |
+| Decodificación, entrada 128 tokens, normal / DFly2 | 4×R9700, ROCm 10.1, EP=1, TP=4, greedy 127 tokens | 48,1 / 77,1 tok/s |
+| Decodificación, entrada 2048 tokens, normal / DFly2 | 4×R9700, ROCm 10.1, EP=1, TP=4 | 39,0 / 126,3 tok/s |
+| Entrada 128 tokens, generación 256 tokens, normal / adaptativo | 4×R9700, EP=4, TP=1, K=4 | 50,4 / 49,3 tok/s |
+| 4 peticiones × 64 tokens, agregado | 4×R9700, EP=4, TP=1 | 149,3 / 152,6 tok/s |
+| PopQA 300 preguntas, respuesta corta | Build de evaluación no fusionado, objetivo 4 bpw con Engram FP8 | 119/300 por subcadena; 112/300 exacta |
+
+Las mediciones de velocidad proceden de implementaciones no fusionadas y dependen del hardware y de la carga; el propio autor advierte que no se evaluaron perplejidad ni benchmarks de calidad en las pruebas iniciales, y que la evaluación PopQA no se comparó contra el objetivo BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los datos tensoriales suman 143.688.903.720 bytes (aproximadamente 133,82 GiB), por lo que la inferencia requiere al menos esa cantidad distribuida entre dispositivos, más overhead de activaciones y caché KV.
-- GPU recomendadas: las mediciones se realizaron en AMD Radeon R9700 de 32 GiB y en V620; el stack empleado es ROCm 10.1. No se reportan mediciones en GPUs NVIDIA.
-- ¿Cabe en GPU de consumo? No en una sola unidad con los datos disponibles; requiere reparto entre varias GPUs de 32 GiB o superiores.
-- Opciones de despliegue: no es compatible con Transformers de forma aislada; requiere la implementación de Hy4-flash en shelf (PR #39, sin fusionar a fecha de 25 de noviembre de 2026). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: entre 39,0 y 126,3 tok/s de decodificación según configuración y uso de DFly2 en cuatro R9700; 676,6 tok/s de prefill en EP=3. El rendimiento depende de la carga de trabajo.
+- El repositorio ocupa 144,4 GB y los datos de tensores suman 133,82 GiB, por lo que la inferencia requiere agregar memoria entre varias GPU; no cabe en una única GPU de consumo de 24 GB ni en una de 32 GB.
+- GPU validadas por el autor: AMD Radeon R9700 de 32 GiB (hasta cuatro unidades) y AMD V620, todas con ROCm 10.1.
+- Configuraciones medidas: EP=3 (1 R9700 + 2 V620), EP=1/TP=4 y EP=4/TP=1 sobre cuatro R9700.
+- No se documentan requisitos ni pruebas en GPUs NVIDIA (A100, H100, RTX 4090) en la información disponible.
+- Opciones de despliegue: exclusivamente la implementación de `shelf` (PR #39 y posteriores, sin fusionar a fecha de 25 de noviembre de 2026); Transformers por sí solo no puede cargar estos pesos. No se mencionan soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Throughput de referencia: 676,6 tok/s de prefill y hasta 126,3 tok/s de decodificación con DFly2 en TP=4; 149,3 tok/s agregados con 4 peticiones concurrentes en EP=4/TP=1.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-flash EXL3-INT8-4bpw (esta ficha) | 103.527.017.765 | no disponible | EXL3-INT8 4 bpw, Engram FP8, head 6 bits | Tencent Hy License 1.0 | Pesos safetensors; requiere shelf |
-| Tencent Hy4-flash (base) | no disponible | no disponible | BF16 (presumiblemente) | Tencent Hy License 1.0 | Repositorio oficial de Tencent |
-| Hy4-flash-DFly-EXL3-INT8-4bpw (drafter) | no disponible | no disponible | EXL3-INT8 4 bpw | Tencent Hy License 1.0 | Repositorio separado de kusuriya-labs |
+| Hy4-flash-EXL3-INT8-4bpw (esta ficha) | 103.527.017.765 | no disponible | EXL3-INT8 4 bpw, Engram FP8 | Tencent Hy License 1.0 | Requiere implementación `shelf` no fusionada |
+| tencent/Hy4-flash (base) | no disponible | no disponible | BF16 (presumiblemente) | Tencent Hy License 1.0 | Pesos originales en Hugging Face |
+| Hy4-flash-DFly-EXL3-INT8-4bpw | no disponible | no disponible | EXL3-INT8 4 bpw | no disponible | Drafter complementario del mismo autor |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de benchmarks comparativos frente al modelo base ni frente a otras cuantizaciones del mismo modelo en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento cualitativo.
 
 ## Limitaciones y advertencias
 
-- No se puede cargar con Transformers de forma aislada: requiere la implementación de Hy4-flash en shelf, cuyo PR #39 seguía sin fusionar a fecha de 25 de noviembre de 2026.
-- La cuantización a 4 bpw puede degradar la calidad respecto al modelo base en BF16; la evaluación PopQA reportada no incluye comparación directa contra BF16, por lo que no se puede cuantificar la pérdida.
-- El componente de visión está excluido; para tareas multimodales hay que usar otro repositorio.
-- El drafter DFly2 es un repositorio separado; sin él, las tasas de decodificación son notablemente inferiores.
-- La licencia Tencent Hy License 1.0 no equivale a Apache 2.0: exige incluir la licencia en redistribuciones, indicar los cambios y mantener los avisos correspondientes (cláusula 4). La cláusula 10 impone condiciones adicionales a negocios MaaS con ingresos anuales superiores a 50 millones de USD o más de 100 millones de usuarios activos mensuales, salvo la excepción de uso interno de la cláusula 10.3.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas específicas del modelo base en la documentación disponible.
-- El rendimiento medido depende de builds sin fusionar y de configuraciones concretas (EP/TP), por lo que no debe extrapolarse sin validación propia.
-- El repositorio tiene 137 descargas y ningún like, lo que indica una adopción muy limitada y poca validación comunitaria.
+- No es cargable con Transformers estándar: requiere la implementación de `shelf` publicada en PRs sin fusionar, lo que supone un riesgo de mantenimiento y de reproducibilidad en producción.
+- El repositorio original se eliminará después del 31 de diciembre de 2026; las descargas nuevas deben usar `kusuriya-labs/Hy4-flash-EXL3-INT8` con `--revision 4bpw`.
+- No se han publicado evaluaciones de perplejidad ni benchmarks de calidad estándar; la única evaluación de conocimiento (PopQA) no se comparó contra el modelo BF16, por lo que no se puede cuantificar la pérdida de calidad respecto al original.
+- La licencia Tencent Hy License 1.0 no equivale a Apache 2.0: exige incluir la licencia en redistribuciones, indicar modificaciones y mantener avisos; el artículo 10 requiere licencia escrita adicional para servicios MaaS con ingresos globales superiores a 50 millones de USD en 12 meses o más de 100 millones de usuarios mensuales, con excepción de uso interno según el artículo 10.3.
+- La visión y el módulo DFly no están incluidos; cualquier caso de uso multimodal requiere artefactos adicionales.
+- Los idiomas soportados no se documentan, y la calibración se realizó con un corpus mixto que incluye textos multilingües, pero sin evaluación por idioma.
+- Las métricas de velocidad provienen de builds no fusionados y de hardware AMD concreto; no deben extrapolarse a otras GPUs o versiones de software.
+- No se documentan sesgos, tasas de alucinación ni comportamientos de seguridad específicos de esta variante.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kusuriya-labs/Hy4-flash-EXL3-INT8-4bpw
+- Repositorio unificado: https://huggingface.co/kusuriya-labs/Hy4-flash-EXL3-INT8/tree/4bpw
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Licencia: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
+- Licencia del modelo base: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
 - Drafter DFly: https://huggingface.co/kusuriya-labs/Hy4-flash-DFly-EXL3-INT8-4bpw
-- PR de soporte Hy4-flash en shelf: https://github.com/kusuriya-labs/shelf/pull/39
-- PR #50 de shelf: https://github.com/kusuriya-labs/shelf/pull/50
-- PR #51 de shelf: https://github.com/kusuriya-labs/shelf/pull/51
-- Evaluación PopQA: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/research/20261121/ngram_q_step3_popqa_gen.md
+- Implementación shelf PR #39: https://github.com/kusuriya-labs/shelf/pull/39
+- Implementación shelf PR #50: https://github.com/kusuriya-labs/shelf/pull/50
+- Implementación shelf PR #51: https://github.com/kusuriya-labs/shelf/pull/51
+- Informe de evaluación PopQA: https://github.com/kusuriya-labs/shelf/blob/1fb31fd963cc4c71210aa0c9c461679af150be71/docs/research/20261121/ngram_q_step3_popqa_gen.md

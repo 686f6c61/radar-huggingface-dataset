@@ -2,125 +2,111 @@
 
 ## Resumen
 
-Ariad Golf Course Segmentation es un modelo de segmentación semántica de seis clases diseñado para identificar elementos de campos de golf (fondo, greenes, tees, calles, búnkeres y agua) en imágenes aéreas multiespectrales de cuatro bandas (rojo, verde, azul e infrarrojo cercano). Lo desarrolla Ariad, un proyecto que publica mapas gratuitos de campos de golf y libros de distancias, y lo utiliza internamente para proponer contornos de greenes, búnkeres y calles en su atlas de campos.
+Ariad Golf Course Segmentation es un modelo de segmentación semántica de seis clases diseñado para identificar elementos de campos de golf (fondo, greenes, tees, calles, búnkeres y agua) en imágenes aéreas multiespectrales de cuatro bandas. Lo desarrolla Ariad, un proyecto que genera mapas gratuitos de campos de golf y libros de distancias, y corresponde a su versión v4 de una U-Net con codificador ResNet-34, exportada desde un checkpoint archivado en Supabase al formato nativo de Hugging Face y Segmentation Models PyTorch.
 
-Técnicamente se trata de una U-Net con codificador ResNet-34, exportada desde un checkpoint archivado en Supabase al formato nativo de Segmentation Models PyTorch y publicada en Hugging Face con pesos en FP16 Safetensors. El modelo tiene 24.459.238 parámetros, trabaja sobre teselas de 512 × 512 píxeles a 0,6 metros de resolución de suelo y produce seis logits sin normalizar por píxel.
+El modelo resuelve un problema muy concreto: extraer automáticamente la geometría de las principales superficies de juego de un campo de golf a partir de ortofotografías de 0,6 metros por píxel, para luego proponer contornos vectoriales de greenes, búnkeres y calles. Con 24,46 millones de parámetros, es un modelo ligero que se ejecuta en CPU o en GPU de consumo, y su interés radica en que demuestra un caso de uso vertical muy específico de teledetección aplicada al deporte, con métricas de evaluación publicadas sobre conjuntos de validación geográficamente separados.
 
-Su relevancia es acotada pero clara: es un modelo de nicho, entrenado con 4.665 teselas de 790 campos, que demuestra un pipeline completo de teledetección aplicada a un dominio vertical concreto. No es un modelo de propósito general ni compite con segmentadores genéricos; su valor está en la especialización y en la documentación honesta de sus métricas, incluida la distinción entre acuerdos con OpenStreetMap y precisión realmente medida.
+La relevancia actual del modelo no está en su tamaño ni en su arquitectura, sino en la disponibilidad de pesos abiertos bajo licencia Apache 2.0, herramientas de inferencia incluidas y una documentación inusualmente honesta sobre sus limitaciones, en particular la escasa fiabilidad de la clase agua. Es un ejemplo útil de modelo de segmentación de dominio restringido, entrenado con 4.665 teselas de 790 campos y evaluado contra contornos de OpenStreetMap.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | U-Net con codificador ResNet-34 |
 | Parametros totales | 24.459.238 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija de 512 × 512 píxeles × 4 bandas) |
-| Tipos de cuantizacion | no disponible (pesos almacenados en FP16; se convierten a FP32 para inferencia en CPU) |
-| Idiomas soportados | en (etiquetas y documentación en inglés; el modelo no procesa texto) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (FP16) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 512 × 512 píxeles con 4 bandas) |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP16 Safetensors; el autor indica conversión a FP32 para inferencia en CPU) |
+| Idiomas soportados | en (etiquetas y documentación) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (FP16), cargable mediante segmentation-models-pytorch |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una U-Net clásica con codificador ResNet-34, implementada mediante la librería Segmentation Models PyTorch. La entrada son cuatro bandas en orden rojo, verde, azul e infrarrojo cercano, con valores uint8 de 0 a 255, teselas de 512 × 512 píxeles y una resolución de 0,6 metros de suelo por píxel. La salida son seis logits sin normalizar por píxel, correspondientes a las clases fondo, green, tee, calle, búnker y agua. La normalización es específica del modelo: `(píxel - media) / desviación`, con medias `[108.314, 118.389, 97.68, 158.925]` y desviaciones `[42.693, 38.205, 33.022, 51.632]`; no debe dividirse por 255 ni sustituirse por la normalización estándar de ImageNet.
+El modelo es una U-Net clásica con codificador ResNet-34, implementada con la librería segmentation-models-pytorch. La entrada son teselas de 512 × 512 píxeles con cuatro bandas en orden rojo, verde, azul e infrarrojo cercano, con valores uint8 de 0 a 255 y una resolución de 0,6 metros de suelo por píxel. La salida son seis logits no normalizados por píxel, uno por clase (fondo, green, tee, calle, búnker y agua). Los pesos se almacenan en Safetensors en FP16 y se convierten a FP32 para la inferencia en CPU descrita en la model card.
 
-El entrenamiento utilizó 4.665 teselas procedentes de 790 campos y 573 teselas de validación. La ejecución corresponde a la versión v4, con 14 épocas programadas, de las cuales se seleccionó el checkpoint de la época 13 (indexada desde uno). No se documentan en la información disponible detalles sobre la composición exacta del dataset, el uso de RLHF/DPO (no aplicable a un modelo de segmentación) ni innovaciones técnicas como decodificación especulativa o atención lineal. El autor indica que el repositorio contiene el modelo y las utilidades de inferencia, pero no las imágenes ni el dataset de entrenamiento.
+El entrenamiento utilizó 4.665 teselas procedentes de 790 campos de golf, con 573 teselas de validación, en una ejecución de 14 épocas programadas de la que se seleccionó el checkpoint de la época 13 (contando desde uno). La model card no detalla la composición exacta del dataset, el número de tokens (no aplica) ni si hubo ajuste fino con RLHF o DPO, algo que no tiene sentido en un modelo de segmentación. La normalización empleada es `(píxel - media) / desviación`, con medias `[108.314, 118.389, 97.68, 158.925]` y desviaciones `[42.693, 38.205, 33.022, 51.632]`; el autor advierte explícitamente de que no debe dividirse por 255 antes ni sustituirse por la normalización estándar de ImageNet.
+
+Como innovaciones técnicas destacables, la model card menciona el uso de test-time augmentation (promedio de las probabilidades de la identidad, el volteo horizontal y el volteo vertical) en el CLI incluido, y una estrategia de postprocesado que suma la probabilidad de la clase agua a la de fondo antes del argmax, porque de lo contrario la mayoría del terreno no marcado de un campo se etiquetaría como agua. También se documenta un pipeline de teselado con solapamiento y mezcla de probabilidades para rásteres mayores que una tesela.
 
 ## Capacidades
 
-- Segmentación semántica por píxel en seis clases sobre imágenes aéreas de cuatro bandas (RGB + infrarrojo cercano).
-- Detección de contornos de greenes con especial fiabilidad: es la clase con mejor rendimiento declarado.
-- Detección de tees, calles y búnkeres con calidad intermedia.
-- Detección de agua con fiabilidad muy baja (IoU de validación de 0,034), por lo que no es apta para esa clase en producción.
-- Inferencia con test-time augmentation (TTA) por defecto en la CLI incluida, promediando las probabilidades de identidad, volteo horizontal y volteo vertical.
-- Preservación de la georreferenciación de entrada y escritura de un ráster de clases de una banda con valor nodata 255.
-- Soporte de ejecución en CPU, GPU CUDA y Apple MPS mediante el flag `--device`.
-- Carga directa desde el Hub con `smp.from_pretrained`, sin necesidad de `trust_remote_code`.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni ninguna modalidad distinta de la imagen.
+- Segmentación semántica por píxel de seis clases sobre imágenes aéreas de cuatro bandas (RGB + infrarrojo cercano).
+- Detección de greenes, tees, calles y búnkeres con calidad desigual: los greenes son la clase más fiable, el agua es explícitamente poco fiable.
+- Inferencia sobre teselas de 512 × 512 píxeles a 0,6 m/píxel, con preservación de la georreferenciación de entrada y escritura de un ráster de clases de banda única con valor nodata 255.
+- Soporte de test-time augmentation configurable y de ejecución en CPU, GPU CUDA o Apple Silicon (MPS).
+- Carga directa desde el Hub mediante `smp.from_pretrained`, sin necesidad de `trust_remote_code`.
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión general, audio ni modo de pensamiento; es un modelo puramente discriminativo de segmentación.
+- Capacidades multilingües no aplicables: el modelo no genera texto y sus etiquetas están en inglés.
 
 ## Casos de uso
 
-- Cartografía automática de campos de golf: el modelo genera máscaras de clases que, tras polygonización, permiten proponer contornos de greenes, búnkeres y calles para atlas y libros de distancias, que es exactamente el uso que le da el autor en su atlas de campos.
-- Actualización de bases de datos geoespaciales: a partir de ortofotos NAIP o similares a 0,6 m, se pueden detectar greenes nuevos o modificados y compararlos con referencias existentes como OpenStreetMap para priorizar revisiones manuales.
-- Control de calidad de inventarios existentes: la comparación entre las máscaras predichas y las geometrías de OSM permite señalar discrepancias y dirigir la revisión humana hacia las zonas con mayor desacuerdo.
-- Planificación de mantenimiento de campos: la segmentación de calles, búnkeres y greenes sirve para calcular superficies por clase y estimar necesidades de riego, siega o arena en cada hoyo.
-- Análisis de cambios multitemporales: aplicando el modelo a imágenes de distintas fechas se pueden detectar ampliaciones de greenes, nuevos búnkeres o cambios en masas de agua, aunque la clase agua no es fiable y requeriría validación adicional.
-- Filtrado de candidatos en grandes extensiones: con 0,14 candidatos a green por km² en teselas negativas según la evaluación histórica, el modelo es útil como primera etapa para descartar zonas sin campo de golf antes de un análisis más costoso.
-- Generación de datos de entrenamiento para otros modelos: las máscaras propuestas, una vez revisadas, pueden servir como pseudoetiquetas para afinar detectores más específicos, como el detector de tees del mismo autor.
+- Cartografía automática de campos de golf: generar propuestas de contornos de greenes, búnkeres y calles que luego se revisan y vectorizan para producir mapas y libros de distancias, que es exactamente el uso que Ariad hace de esta familia de modelos en su atlas de campos.
+- Planificación de mantenimiento de campos: a partir de ortofotografías periódicas, segmentar las superficies de juego para medir la superficie de greenes y calles, detectar cambios en la extensión de búnkeres o estimar áreas de riego; el modelo es adecuado porque devuelve máscaras por clase con georreferenciación conservada.
+- Análisis de cobertura y cambio temporal: comparar máscaras de la misma zona en fechas distintas para detectar remodelaciones o crecimiento de vegetación, usando el ráster de clases con nodata 255 como entrada de un SIG.
+- Investigación en teledetección aplicada al deporte: servir como línea base reproducible para experimentos de segmentación multiespectral con U-Net y ResNet-34, ya que los pesos están abiertos y la configuración de normalización y el pipeline de evaluación están documentados.
+- Generación de capas auxiliares para visores web o aplicaciones móviles de golf: el modelo es lo bastante ligero (24,46 M de parámetros) para ejecutarse en CPU y producir máscaras de teselas bajo demanda, que luego se convierten en polígonos para el visor.
+- Preetiquetado para anotación humana: usar las predicciones como propuesta inicial en una herramienta de anotación de imágenes aéreas, reduciendo el coste de etiquetar greenes y calles, con la advertencia de que la clase agua debe descartarse o revisarse manualmente.
+- Filtrado de zonas candidatas: el modelo se evaluó también sobre 133 sitios sin campo de golf y no devolvió candidatos de green, lo que permite usarlo como filtro para descartar teselas que no contienen campos antes de pasarlas a un pipeline más costoso.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden al checkpoint original v4 y no a una reevaluación del modelo exportado en FP16. La mayoría de las referencias son contornos de OpenStreetMap, por lo que miden acuerdo con OSM, no precisión topográfica.
+Los resultados publicados corresponden al checkpoint original v4 y no a una reevaluación del modelo exportado en FP16; la mayoría de las referencias de evaluación son contornos de OpenStreetMap, por lo que miden la concordancia con OSM y no la precisión topográfica. Las métricas de objeto incluyen el pipeline completo de teselado, aumento, cosido y filtrado de polígonos, que el uso simple con argmax no reproduce.
 
-| Evaluación de greenes (objeto) | Campos | Greenes de referencia | Recall a IoU ≥ 0,5 | Precisión a IoU ≥ 0,5 | IoU medio |
+| Evaluación de greenes como objeto | Campos | Greenes de referencia | Recall con IoU ≥ 0,5 | Precisión con IoU ≥ 0,5 | IoU medio sobre referencias |
 |---|---:|---:|---:|---:|---:|
-| Campos retenidos emparejados | 99 | 1.552 | 88,27% | 79,24% | 0,7283 |
-| Estados retenidos | 40 | 805 | 90,31% | 83,47% | 0,7616 |
-| Validación OSM | 27 | 528 | 87,88% | 86,41% | 0,7303 |
+| Campos retenidos emparejados | 99 | 1.552 | 88,27 % | 79,24 % | 0,7283 |
+| Estados retenidos | 40 | 805 | 90,31 % | 83,47 % | 0,7616 |
+| Validación OSM | 27 | 528 | 87,88 % | 86,41 % | 0,7303 |
 
-| Reevaluación noviembre 2026 | Valor |
+| Reevaluación de noviembre de 2026 | Valor |
 |---|---|
 | Conjunto | 60 campos en AZ, CO, GA, IA y OR, nunca vistos en entrenamiento |
-| Greenes de referencia | 1.181 (OpenStreetMap) |
-| Recall a IoU ≥ 0,5 | 84,5% |
-| Precisión a IoU ≥ 0,5 | 80,4% |
-| Recall a IoU ≥ 0,25 | 86,2% |
+| Greenes de referencia OSM | 1.181 |
+| Recall con IoU ≥ 0,5 | 84,5 % |
+| Precisión con IoU ≥ 0,5 | 80,4 % |
+| Recall con IoU ≥ 0,25 | 86,2 % |
 | IoU medio de greenes emparejados | 0,82 |
-| Sitios sin campo con candidatos a green | 0 de 133 |
+| Sitios sin campo con candidatos de green | 0 sobre 133 |
 
-| IoU de píxel en validación (checkpoint seleccionado) | Valor |
-|---|---|
-| Green | 0,693 |
-| Tee | 0,331 |
-| Calle | 0,636 |
-| Búnker | 0,563 |
-| Agua | 0,034 |
-
-En 148 teselas negativas, el pipeline original devolvió dos candidatos a green, equivalentes a 0,14 candidatos por km². En un conjunto revisado de 175 greenes puntuables, el IoU medio del modelo fue 0,8469 frente a 0,9335 de OSM, pero 136 de esas referencias reutilizan geometría de OSM, por lo que no constituye un benchmark plenamente independiente.
+En 148 teselas negativas, el pipeline original devolvió dos candidatos de green, es decir, 0,14 candidatos por km². En el checkpoint seleccionado, los IoU de píxel registrados en validación fueron: green 0,693, tee 0,331, calle 0,636, búnker 0,563 y agua 0,034. Estas métricas de píxel usan un procedimiento de evaluación distinto del de las métricas de objeto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 24,46 millones de parámetros; en FP32 ocupa aproximadamente 98 MB de pesos y en FP16 unos 49 MB. Con activaciones para teselas de 512 × 512 y lotes pequeños, la inferencia cabe holgadamente en menos de 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria es suficiente; una RTX 4090, A100 o H100 no aportan ventaja por capacidad, solo por velocidad. Para lotes grandes o procesamiento masivo de teselas, una GPU de datacenter acelera el throughput.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en GPUs integradas con suficiente memoria compartida.
-- Ejecución en CPU: viable y verificada por el autor, que convierte los pesos a FP32 para el ejemplo de uso en CPU.
-- Apple Silicon: soportado mediante `--device mps` en la CLI incluida.
-- Opciones de despliegue: Segmentation Models PyTorch con integración nativa del Hub, la CLI `inference.py` del repositorio y despliegue manual con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: muy baja; con 24,46 M de parámetros en FP32 el modelo ocupa del orden de 100 MB de pesos, y las activaciones de una tesela de 512 × 512 con 4 canales son modestas. Cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor documenta ejecución en CPU y en Apple Silicon mediante `--device mps`. Para lotes grandes, una RTX 3060 o superior es más que suficiente.
+- Cabe en GPU de consumo: sí, en cualquier modelo actual (GTX 1650, RTX 3050, RTX 4090, etc.), y también en CPU para inferencia por teselas.
+- Opciones de despliegue: segmentation-models-pytorch con `smp.from_pretrained`, el CLI `inference.py` incluido en el repositorio, y exportación a TorchScript u ONNX no documentada por el autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada. El coste dominante en producción será el teselado con solapamiento y la mezcla de probabilidades, no el forward pass.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Entrada | Clases | Licencia | Contexto de uso |
-|---|---|---|---|---|---|---|
-| Ariad Golf Course Segmentation | U-Net + ResNet-34 | 24,46 M | 4 bandas, 512 × 512, 0,6 m | 6 (golf) | no disponible | Segmentación específica de campos de golf |
-| SAM 2 (Meta) | Transformer de segmentación promptable | no disponible | RGB, resolución variable | promptable | Apache 2.0 (versión base) | Segmentación genérica; requiere prompts y no clasifica clases de golf |
-| Mask2Former (Meta) | Transformer con consultas de máscara | no disponible | RGB | configurable por dataset | CC BY-NC 4.0 en algunas variantes | Segmentación semántica genérica; necesita reentrenamiento para golf |
-| Detectron2 con U-Net/DeepLab | U-Net / DeepLab | variable | RGB (o multiespectral con adaptación) | configurable | Apache 2.0 | Framework genérico; no incluye pesos especializados en golf |
+| Modelo | Arquitectura | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ariadgolf/golf-course-segmentation | U-Net + ResNet-34 | 24,46 M | Teselas 512 × 512, 4 bandas | Apache 2.0 | Hugging Face |
+| ariadgolf/golf-tee-box-detector | Ajuste fino del anterior a 0,3 m para localizar tees | no disponible | Teselas a 0,3 m/píxel | no disponible en la información | Hugging Face |
+| Segment Anything (SAM) | Transformer de prompts | no disponible en la información | Imágenes RGB, sin clases semánticas fijas | no disponible en la información | Público |
+| U-Net genérica de segmentation-models-pytorch | U-Net + ResNet-34 | ~24 M | Configurable | Apache 2.0 (librería) | PyPI |
 
-No se dispone de comparaciones directas publicadas entre este modelo y alternativas de segmentación de campos de golf. Las alternativas genéricas requieren reentrenamiento con datos etiquetados del dominio y, en general, no aceptan de forma nativa cuatro bandas con infrarrojo cercano sin modificaciones.
+La comparación con modelos de propósito general como SAM no es directa: SAM segmenta objetos sin asignarles clases de dominio, mientras que este modelo predice directamente las seis clases de un campo de golf y requiere la banda de infrarrojo cercano. Frente a una U-Net genérica de la misma librería, la diferencia está en el entrenamiento específico con 4.665 teselas de 790 campos y en la configuración de normalización documentada. No se dispone de datos de benchmarks comparativos con otros modelos de segmentación de campos de golf en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La clase agua es prácticamente inútil en producción: IoU de validación de 0,034 según el propio autor, que la califica de no fiable.
-- La clase tee tiene un IoU de píxel bajo (0,331); para detección fiable de tees existe un modelo específico del mismo autor afinado a 0,3 m.
-- Requiere imágenes de cuatro bandas con infrarrojo cercano real; las imágenes RGB ordinarias no son suficientes y no se debe usar el canal alfa como cuarta banda.
-- La normalización es específica del modelo y no debe sustituirse por la de ImageNet ni dividirse por 255.
-- La resolución de entrada debe ser de 0,6 m de suelo por píxel; los rásteres mayores requieren teselado con solapamiento y mezcla de probabilidades antes de la polygonización.
-- Las métricas de objeto dependen de un pipeline completo de teselado, aumentación, cosido y filtrado de polígonos que el uso simple con argmax no reproduce.
-- La mayoría de las referencias de evaluación son geometrías de OpenStreetMap, por lo que las puntuaciones miden acuerdo con OSM y no precisión topográfica; el conjunto revisado no es plenamente independiente.
-- La reevaluación de noviembre de 2026 ofrece cifras inferiores a las de la fila de estados retenidos y es la mejor guía para campos nuevos: recall de 84,5% y precisión de 80,4% a IoU ≥ 0,5.
-- La licencia no está disponible, lo que impide confirmar si el uso comercial está permitido; debe verificarse antes de cualquier despliegue en producción.
-- El modelo solo procesa imágenes; no admite texto, tool calling, agentes ni razonamiento multi-paso.
-- El repositorio no incluye el dataset de entrenamiento ni las imágenes, lo que limita la reproducibilidad y la evaluación independiente.
-- Existe riesgo de alucinación en el sentido de falsos positivos en zonas sin campo de golf, aunque la evaluación histórica reporta una tasa muy baja (0,14 candidatos/km² en 148 teselas negativas).
-- No se documentan sesgos geográficos más allá de que el entrenamiento cubre 790 campos cuya distribución no se detalla; la reevaluación se centró en cinco estados de EE. UU.
+- La clase agua es explícitamente poco fiable (IoU de píxel 0,034); el propio autor recomienda sumar su probabilidad a la de fondo antes del argmax. Un argmax directo sobre las seis clases etiqueta como agua la mayor parte del terreno no marcado.
+- Los greenes son la clase más fiable; tees (IoU 0,331) y, en menor medida, calles y búnkeres, tienen calidad notablemente inferior.
+- Las métricas de objeto se miden contra contornos de OpenStreetMap, no contra levantamientos topográficos, por lo que reflejan concordancia con OSM y no precisión real sobre el terreno.
+- El modelo espera obligatoriamente cuatro bandas con infrarrojo cercano en la cuarta posición; las imágenes RGB ordinarias no son suficientes y no debe usarse la normalización de ImageNet ni dividir por 255.
+- La resolución de entrada debe ser de 0,6 m/píxel; los rásteres mayores requieren teselado con solapamiento y mezcla de probabilidades, y la resolución en metros de mapa no siempre coincide con metros de suelo por distorsión de proyección.
+- Riesgo de alucinación en el sentido de falsos positivos: en 148 teselas negativas el pipeline original devolvió dos candidatos de green, aunque en la reevaluación de noviembre de 2026 no devolvió ninguno en 133 sitios sin campo.
+- Sesgos geográficos: el entrenamiento cubre 790 campos cuya distribución geográfica no se detalla; la reevaluación se hizo en Arizona, Colorado, Georgia, Iowa y Oregón, por lo que el rendimiento en otras regiones o tipos de vegetación no está caracterizado.
+- Licencia Apache 2.0 permite uso comercial, pero el autor agradece un enlace a ariad.golf; el repositorio contiene el modelo y las utilidades de inferencia, no las imágenes ni el dataset de entrenamiento.
+- El repositorio tiene un tamaño declarado de 0,0 GB y solo 203 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ariadgolf/golf-course-segmentation
 - Modelo relacionado (detector de tees): https://huggingface.co/ariadgolf/golf-tee-box-detector
 - Atlas de campos de Ariad: https://www.ariad.golf/courses
-- Librería Segmentation Models PyTorch: no disponible en la información proporcionada
-- Paper o blog técnico del modelo: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
+- Sitio de Ariad: https://www.ariad.golf
+- Librería segmentation-models-pytorch: no disponible enlace en la información proporcionada
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

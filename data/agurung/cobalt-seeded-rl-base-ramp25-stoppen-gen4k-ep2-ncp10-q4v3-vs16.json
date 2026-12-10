@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Snapchat - Say It In A Snap",
-      "url": "https://www.snapchat.com/",
-      "snippet": "Chat, send Snaps, explore Stories, and try Lenses on desktop, or download the app on mobile! See how to connect & create with …"
-    },
-    {
-      "title": "Download | Snapchat",
-      "url": "https://www.snapchat.com/download",
-      "snippet": "Snapchat lets you easily talk with friends, view Stories from around the world, and explore news in Discover. Life's more fun when …"
-    },
-    {
-      "title": "Snapchat",
-      "url": "https://accounts.snapchat.com/v2/login",
-      "snippet": "Log in to Snapchat on the web to manage your account, chat, and call with friends."
-    },
-    {
-      "title": "Snapchat",
-      "url": "https://accounts.snapchat.com/v2/login?locale=nl-NL",
-      "snippet": "Log in bij Snapchat om je account te beheren, vrienden te bellen en te chatten via de webversie."
-    },
-    {
-      "title": "Snapchat",
-      "url": "https://www.snapchat.com/-/",
-      "snippet": ""
-    }
-  ]
+  "sources": []
 }

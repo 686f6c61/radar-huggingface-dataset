@@ -2,103 +2,96 @@
 
 ## Resumen
 
-OWMI (Open-Weight Masked Introspection) es un framework de medición para interpretabilidad y seguridad de modelos de lenguaje, desarrollado por Emilio Ferrara. Su objetivo es determinar si un modelo de lenguaje open-weight puede reportar de forma fiable una intervención controlada sobre su propia computación interna. El framework altera un objeto computacional concreto —un sitio del residual stream, un attention head o una feature de sparse autoencoder— y luego pide al modelo que informe del cambio. Como la intervención es impuesta y no inferida, la verdad de referencia se conoce con exactitud.
+OWMI (Open-Weight Masked Introspection) no es un modelo de lenguaje, sino un repositorio de software y resultados experimentales para medir la introspeccion de modelos open-weight: la capacidad de un modelo de informar sobre alteraciones en su propia computacion interna. Lo desarrolla Emilio Ferrara y se publica como preprint en arXiv (2608.20569), version 2 de diciembre de 2026. El repositorio contiene la libreria de medicion `owmi/`, todos los scripts de los experimentos de la version 2 y los resultados almacenados de cada ejecucion, ademas de los numeros y figuras del articulo generados de forma reproducible.
 
-El framework incluye tres condiciones de control (sham, dirección aleatoria con impacto equivalente y observador solo-texto) que establecen qué debe superar una respuesta para ser significativa. En los resultados reportados, ningún modelo de los ocho evaluados discrimina una intervención real de un sham: el AUROC agrupado sobre 11.216 ensayos pareados es ≈0.5007, con un test de equivalencia que acota la ventaja de discriminación por debajo de 0,15 puntos porcentuales de AUROC (p < 0,0001). Sin embargo, una sonda lineal que lee las mismas activaciones recupera la intervención con una precisión del 95,8% y 75,0% en los dos modelos calibrados, lo que sugiere que la información está en las activaciones pero no en el relato verbal del modelo.
+El problema que aborda es central para la seguridad y la supervision de IA: si un modelo puede reportar de forma fiable que se ha manipulado su computacion, sus autoinformes podrian servir como senal de oversight. El diseno experimental impone una alteracion conocida (inyeccion de un vector de concepto en el flujo residual, en cabezas de atencion o en caracteristicas de un autoencoder disperso) y compara el autoinforme del modelo contra un control de direccion aleatoria calibrado para desplazar la distribucion del siguiente token tanto como la intervencion real (divergencia Jensen-Shannon en el primer token de respuesta).
 
-El preprint asociado (arXiv:2608.20569, 45 páginas) está bajo revisión. El repositorio es el artefacto de software que describe ese preprint e incluye operadores de intervención, banco de sondas, condiciones de control, estimadores de scoring y 17 configuraciones de ejecución. No redistribuye datos de benchmarks ni pesos de modelos: todo se carga desde sus fuentes originales en tiempo de ejecución.
+Se evaluan ocho modelos de siete laboratorios, de 0,5B a 15B parametros, mas Qwen3-235B-A22B en pesos de 4 bits. La conclusion principal es que los autoinformes detectan que algo ha cambiado y donde, pero no que se ha hecho: la ventaja de un vector de concepto sobre su control impact-matched queda por debajo de 0,05 AUROC en 14 de 16 pruebas de redaccion, mientras que las sondas lineales sobre activaciones separan concepto y control con precision de hasta 0,97.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (framework de medicion, no un modelo de pesos) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (depende de los modelos evaluados) |
-| Licencia | MIT |
-| Formato de pesos | No aplica (codigo Python instalable con pip) |
+| Arquitectura | No aplica: repositorio de evaluacion e interpretabilidad (libreria `owmi`), no un modelo entrenado |
+| Parametros totales | No disponible (el paquete no tiene pesos de modelo propios) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica al repositorio; los experimentos usan Qwen3-235B-A22B-GPTQ-Int4 en 4 bits |
+| Idiomas soportados | No disponible (los modelos evaluados son multilingues, pero el repositorio no declara idiomas) |
+| Licencia | MIT (codigo); los outputs almacenados heredan las licencias de los modelos de origen (Apache-2.0, Llama 3.1 Community License, Gemma Terms of Use, MIT) |
+| Formato de pesos | No aplica; resultados en JSONL, `.npz` (activaciones de sondas) y vectores de concepto |
 
 ## Arquitectura y entrenamiento
 
-OWMI no es un modelo entrenado, sino un framework de evaluación compuesto por varios módulos: operadores de intervención sobre objetos computacionales internos, un banco de sondas con cinco familias, tres condiciones de control, estimadores de scoring pareados (probit d′ con corrección de borde finito, AUROC con empates, calibración, bootstrap agrupado por pares de ítems), un ancla de sonda lineal con controles de permutación de etiquetas y un procedimiento de test de equivalencia.
+El repositorio no entrena un modelo base. Su componente tecnico es una libreria de medicion (intervenciones, sondas y estimadores) y un conjunto de scripts experimentales. Las intervenciones se aplican en tres tipos de sitios: el flujo residual, cabezas de atencion y caracteristicas de autoencoders dispersos (SAE). Las caracteristicas SAE de Qwen proceden de `andyrdt/saes-qwen2.5-7b-instruct` (Apache-2.0) y las de Gemma de Gemma Scope.
 
-El framework se adjunta a benchmarks ya existentes en lugar de competir con ellos: suministra las intervenciones, las sondas y el scoring, pero no los prompts. Cada benchmark carga sus datos desde su fuente original en tiempo de ejecución. Los modelos evaluados se obtienen de sus propios repositorios. El estudio reportado cubre ocho modelos open-weight de siete familias de laboratorio, con más de 78.000 mediciones en total, incluyendo una batería de dosis (11.216 ensayos pareados) y una batería de amplitud (19.520 mediciones adicionales en tres modelos, cruzando tres clases de objeto computacional, seis profundidades de capa 8 a 31, cuatro dominios de benchmark, dos tracks temporales y cuatro familias de sondas).
+La innovacion metodologica de la version 2 es el control de direccion aleatoria impact-matched: una perturbacion aleatoria calibrada para igualar el desplazamiento de la distribucion del siguiente token que produce la intervencion real, medida como divergencia Jensen-Shannon en el primer token de respuesta. Ademas se incorpora un observador de la salida verbatim del modelo, sondas lineales sobre activaciones, baselines de pesos aleatorios (copias de las mismas redes con pesos aleatorios) y reporteros entrenados por fine-tuning con transferencia desde SAE. Los experimentos se ejecutaron en GPUs NVIDIA A100, A40, L40S y L4 para los modelos de 0,5B a 15B, y en dos A100-80GB para Qwen3-235B-A22B-GPTQ-Int4.
 
 ## Capacidades
 
-- Intervención controlada sobre sitios del residual stream, attention heads y features de sparse autoencoder en modelos open-weight.
-- Tres condiciones de control que establecen la significancia estadística de los resultados: sham, dirección aleatoria con impacto equivalente y observador solo-texto.
-- Banco de sondas con cinco familias de sondas para leer las activaciones.
-- Estimadores de scoring pareados: probit d′ con corrección de borde finito, AUROC con empates, calibración y bootstrap agrupado por pares de ítems.
-- Ancla de sonda lineal con controles de permutación de etiquetas (200 refits).
-- Procedimiento de test de equivalencia para acotar la ventaja de discriminación.
-- 17 configuraciones de ejecución y 18 módulos de test.
-- Integración con benchmarks existentes sin redistribuir sus datos.
+- Medir la introspeccion de modelos open-weight: inyeccion de conceptos, localizacion de perturbaciones y evaluacion de autoinformes con control estadistico.
+- Intervenir en el flujo residual, en cabezas de atencion y en caracteristicas SAE de modelos de 0,5B a 235B parametros.
+- Comparar autoinformes contra un control impact-matched mediante divergencia Jensen-Shannon y AUROC.
+- Entrenar sondas lineales que separan concepto y control (precision hasta 0,97 frente a 0,46-0,55 de sondas con etiquetas barajadas).
+- Entrenar reporteros por fine-tuning que describen una intervencion concreta (100% de deteccion en el sitio entrenado frente a 0% en sham).
+- Reproducir todos los numeros del articulo sin ejecutar ningun modelo: `make_numbers.py` regenera `numbers.tex` byte a byte.
+- Incluye 159 prompts de benchmark (HellaSwag, MMLU, MMLU-Pro, GSM8K, WinoGrande, ARC-Challenge, GPQA, HumanEval, IFEval, MATH, MBPP) para barridos de estabilidad y formato.
 
 ## Casos de uso
 
-- Auditoría de interpretabilidad de modelos open-weight: OWMI permite verificar si un modelo puede reportar de forma fiable qué ocurre en su interior, algo que ningún otro framework establece porque no define la verdad de referencia. Un investigador puede ejecutar la batería de dosis sobre un modelo candidato y obtener un AUROC pareado que indique si el relato verbal del modelo contiene información real sobre su computación.
-- Evaluación de seguridad de modelos antes de despliegue: el framework puede adjuntarse a benchmarks de seguridad existentes para comprobar si un modelo es capaz de detectar intervenciones internas que podrían indicar manipulación o comportamiento engañoso. El resultado de OWMI —que los modelos no discriminan intervención real de sham— es un dato relevante para equipos de red teaming.
-- Investigación en mecanística (mechanistic interpretability): las intervenciones sobre residual stream, attention heads y features de SAE permiten estudiar qué componentes computacionales son funcionalmente relevantes para una tarea, y comparar la información disponible en activaciones frente a la que el modelo verbaliza.
-- Desarrollo de métodos de oversight: el hallazgo de que una sonda lineal lee la intervención con alta precisión (95,8% y 75,0% en los modelos calibrados) mientras el modelo no la reporta, orienta el diseño de sistemas de supervisión que lean activaciones en lugar de depender de autoinformes.
-- Validación de protocolos de evaluación: las tres condiciones de control (sham, impacto equivalente, solo-texto) son directamente reutilizables como plantillas para cualquier estudio que pretenda medir introspección o auto-reporte en LLMs.
-- Reproducción de resultados científicos: el repositorio incluye 17 configuraciones de ejecución y 18 módulos de test, lo que permite reproducir el estudio completo (78.000+ mediciones) con los comandos documentados en la model card.
+- Investigacion en interpretabilidad mecanicista: aplicar las intervenciones de `owmi/` sobre activaciones residuales o caracteristicas SAE para estudiar que informacion codifica un modelo y si es capaz de verbalizarla.
+- Auditoria de seguridad de modelos open-weight: usar el protocolo de control impact-matched para comprobar si un autoinforme aporta informacion sobre la causa de una perturbacion o solo sobre su presencia y localizacion.
+- Validacion de senales de oversight: evaluar si las activaciones contienen informacion que los autoinformes no recogen, mediante sondas lineales con precision conocida (hasta 0,97) frente a baselines de etiquetas barajadas.
+- Reproducibilidad de resultados publicados: regenerar las tablas y figuras del preprint desde `v2/results/` sin GPU, util para revision por pares y replicacion independiente.
+- Desarrollo de reporteros entrenados: fine-tuning de un modelo para que describa una intervencion concreta y verificacion de que el pipeline de scoring detecta senal genuina (100% frente a 0% en sham).
+- Estudio de escalado: replicar el protocolo en modelos de mayor tamano, como el experimento con Qwen3-235B-A22B en 4 bits (1.750 ensayos), para comprobar si el escalado cambia la fidelidad de los autoinformes.
+- Docencia y formacion en evaluacion de IA: usar la libreria y los resultados almacenados como material practico sobre diseno de controles y riesgo de conclusiones espurias en estudios de introspeccion.
 
 ## Benchmarks y rendimiento
 
-El framework no publica benchmarks de capacidades de lenguaje, sino resultados de medición de introspección. Los datos reportados en la model card son:
+Los resultados publicados en la model card son los siguientes:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| AUROC agrupado (batería de dosis, 11.216 ensayos pareados) | ≈0.5007 |
-| Ventaja de discriminación acotada por test de equivalencia | < 0,15 puntos porcentuales de AUROC (p < 0,0001) |
-| d′ de un modelo fine-tuneado para reportar la intervención | 5,15 (AUROC ≈ 1,0) |
-| Precisión held-out de sonda lineal en modelos calibrados (dosis) | 95,8% y 75,0% (nivel de azar: 50%) |
-| Precisión de sonda lineal re-cosechada downstream (capas 20 y 24) | Sin error held-out en ambos modelos calibrados |
-| Precisión de sonda lineal en Mistral-7B-Instruct-v0.3 (capa 31) | Sin error held-out |
-| Permutaciones label-shuffled que alcanzan el margen medido | 0 de 200 en todos los casos |
-| Calibración de impacto en Qwen2.5-7B-Instruct | Jensen-Shannon 0,231 frente a objetivo 0,234 (dentro de 1,1%) |
-| Calibración de impacto en Mistral-7B-Instruct-v0.3 | Jensen-Shannon 0,080 frente a objetivo 0,057 (sobrepasa en 41,2%) |
-
-No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Localizacion de la frase perturbada | 96% de acierto del modelo; el observador de la salida verbatim queda en azar; la direccion aleatoria impact-matched se localiza con la misma precision en 15 de 18 configuraciones |
+| Ventaja de concepto sobre control (AUROC) | Por debajo de 0,05 en 14 de 16 pruebas de redaccion modelo-formato |
+| Qwen3-235B, deteccion (1.750 ensayos, 4 bits) | Control impact-matched 21,4% frente a concepto 16,0%; IC de la diferencia pareada de -10,2 a -0,8 puntos |
+| Qwen3-235B, nombrado estricto del concepto inyectado | 2,0% de los ensayos de concepto |
+| Sondas lineales sobre activaciones | Precision hasta 0,97; sondas con etiquetas barajadas 0,46-0,55 |
+| Reportero entrenado | 100% de deteccion en el sitio entrenado frente a 0% en sham |
 
 ## Requisitos de hardware
 
-- No aplica directamente: OWMI es un framework de software, no un modelo con pesos propios.
-- Para ejecutar las baterías completas se requiere hardware capaz de cargar los modelos evaluados (Qwen2.5-7B-Instruct, Mistral-7B-Instruct-v0.3, entre otros), por lo que se necesitan GPUs con al menos 16-24 GB de VRAM para los modelos de 7B en precisión completa o cuantización ligera.
-- El repositorio no especifica GPUs concretas recomendadas; se asume hardware estándar de investigación (A100, H100, RTX 4090 o similar).
-- El framework se instala con pip y se ejecuta mediante CLI (`python -m owmi.benchmarks.cli`), por lo que es compatible con entornos de investigación estándar.
-- No se reportan datos de latencia ni throughput del framework.
+- El repositorio no requiere GPU para reproducir los numeros del articulo: basta con `numpy`, `scipy`, `scikit-learn`, `matplotlib` y `safetensors`.
+- Para reejecutar experimentos con modelos de 0,5B a 15B: una sola GPU NVIDIA A100, A40, L40S o L4.
+- Para Qwen3-235B-A22B-GPTQ-Int4: dos A100-80GB.
+- No se especifican requisitos de VRAM por cuantizacion ni latencias o throughput, ya que el paquete no es un motor de inferencia.
+- Opciones de despliegue: instalacion local con `pip install -e .` sobre la libreria `owmi/`; los scripts de lanzamiento para Slurm y Colab estan en `v2/code/owmi_v2/carc/` y `colab/`.
 
 ## Comparativa con modelos similares
 
-No existe un framework directamente comparable en el sentido de que OWMI establece la verdad de referencia mediante intervenciones impuestas. Alternativas parcialmente relacionadas en el espacio de interpretabilidad:
+| Proyecto | Tipo | Modelos evaluados | Control estadistico | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OWMI v2 | Repositorio de evaluacion e interpretabilidad | 8 modelos (0,5B-15B) + Qwen3-235B-A22B | Direccion aleatoria impact-matched, observador de salida, sondas, baselines de pesos aleatorios | MIT | Hugging Face, arXiv |
+| SAE de Qwen2.5-7B-Instruct (`andyrdt`) | Caracteristicas SAE preentrenadas | Qwen2.5-7B-Instruct | No aplica | Apache-2.0 | Hugging Face |
+| Gemma Scope | Caracteristicas SAE preentrenadas | Familia Gemma | No aplica | No disponible en la informacion | Publico |
 
-| Framework | Enfoque | Diferencia clave con OWMI |
-|---|---|---|
-| Activation patching (p.ej. ROME, patching de residual stream) | Interviene en activaciones para estudiar causalidad | No incluye condiciones de control sistemáticas ni mide el auto-reporte del modelo |
-| Sparse autoencoders (p.ej. Anthropic, OpenAI) | Descomponen activaciones en features interpretables | No verifican si el modelo puede reportar la intervención sobre esas features |
-| Causal tracing (p.ej. Meng et al.) | Localiza componentes causales mediante intervenciones | No compara la información en activaciones con el relato verbal del modelo |
-
-OWMI es el único que combina intervención impuesta, tres condiciones de control y medición del auto-reporte del modelo, con un test de equivalencia estadístico.
+No se dispone de datos de benchmarks comparativos con otras herramientas de evaluacion de introspeccion en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que la calibración de impacto no se logró en todos los modelos: solo Qwen2.5-7B-Instruct está calibrado dentro del 1,1% del objetivo; Mistral-7B-Instruct-v0.3 sobrepasa el objetivo en un 41,2%, y los seis modelos restantes usan una dirección aleatoria de norma unitaria que iguala el tamaño de la perturbación pero no su efecto. Los contrastes por modelo deben leerse con esta salvedad.
-- Qwen3-14B fue ejecutado y excluido del roster reportado: solo 5 de sus 384 ensayos fueron puntuables y no produjo ningún par completo intervención-sham, por lo que no soporta ninguna estimación.
-- El resultado principal (AUROC ≈0.5007) indica que los modelos evaluados no discriminan intervención real de sham en sus auto-reportes; esto no debe interpretarse como que los modelos son incapaces de introspección en general, sino que el protocolo de OWMI no detecta esa capacidad en estos modelos.
-- El preprint está bajo revisión (arXiv:2608.20569) y una corrección posterior a la primera versión del repositorio cambia la lectura de un hallazgo concreto: en el modelo cuya confianza verbalizada predice si su propio reporte es correcto, el reporte de detección discreto es constante. La lectura corregida es la que debe citarse.
-- El framework no redistribuye datos de benchmarks ni pesos de modelos; todo se carga desde fuentes originales en tiempo de ejecución, lo que requiere acceso a red y a los repositorios correspondientes.
-- Licencia MIT permite uso comercial, pero los modelos evaluados tienen sus propias licencias que deben verificarse por separado.
+- No es un modelo de lenguaje: no genera texto ni puede usarse como tal; es software de medicion y un conjunto de resultados.
+- Los resultados de la version 1 quedan superados por la version 2, que anade los controles; no deben citarse las conclusiones de v1 de forma aislada.
+- La conclusion central es negativa: los autoinformes no superan al control impact-matched en la identificacion de la causa de la perturbacion, por lo que no deben usarse como senal fiable de oversight sin controles adicionales.
+- El experimento con Qwen3-235B usa pesos en 4 bits (GPTQ-Int4), lo que puede afectar a la fidelidad de las activaciones y a la generalizacion de los resultados.
+- La pregunta de GPQA se retiene por peticion de sus autores y se sustituye por un puntero y un hash SHA-256; su reconstruccion depende del split principal de GPQA.
+- Los outputs almacenados en `v2/results/` estan sujetos a las licencias de los modelos de origen (Apache-2.0, Llama 3.1 Community License, Gemma Terms of Use, MIT), no solo a la MIT del codigo.
+- El repositorio tiene un tamano de 0,8 GB y 37 descargas, con una unica valoracion positiva; no hay evidencia de adopcion amplia ni de revision independiente mas alla del preprint.
+- No se declaran idiomas soportados ni se han publicado resultados de benchmarks de capacidad general, porque el proyecto no entrena modelos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/emilioferrara/owmi
+- Repositorio en Hugging Face: https://huggingface.co/emilioferrara/owmi
 - Preprint arXiv: https://arxiv.org/abs/2608.20569
-- Perfil del autor en Hugging Face: https://huggingface.co/emilioferrara
-- Web del autor: https://emilioferrara.github.io/
-- Índice de investigación del autor: https://emilioferrara.github.io/ai-research/
-- GitHub del autor: https://github.com/emilioferrara/ai-research
+- SAE de Qwen2.5-7B-Instruct: https://huggingface.co/andyrdt/saes-qwen2.5-7b-instruct
+- Pagina de trabajo reciente de Emilio Ferrara: http://go/v1/AZTLz0GE-xdMaxprAAES9RiBZzOY4jwRqWLfb4L9gUvqf_VOYXbrAC8vF62gyUsR5wVgyHFr8f25IP3f1dFkpV1yXdN3NfEKsRb8D5vLFBO2Gc6tGXQrVVH3Nr5G3Uutrq6vQZExJAYiM_Q43X9i4kmMQz4PRV9EDoXX8xCM-7nh1--wg02vY15hCimYwterJZSPt3l5CN2s1s7nWSkL

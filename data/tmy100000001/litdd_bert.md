@@ -2,72 +2,141 @@
 
 ## Resumen
 
-LitDD_BERT es un modelo de lenguaje basado en la arquitectura BERT, publicado por Michael Yates (usuario `tmy100000001`) bajo licencia Apache 2.0. Aunque la model card no incluye descripción, el nombre y el contexto del repositorio asociado (`biomedicalinformaticsgroup/LitDD_mining`) indican que se trata de un clasificador fine-tuned para la minería de literatura biomédica, concretamente para identificar publicaciones de PubMed relevantes a registros Gene2Phenotype (G2P) de enfermedades del desarrollo. El modelo cuenta con 395,8 millones de parámetros y se distribuye en formato safetensors, con un tamaño de repositorio de 3,2 GB.
+LitDD BERT es un clasificador binario de secuencias disenado para la primera etapa de LitDD, un pipeline de mineria de literatura biomedica que mapea articulos de PubMed a entradas de trastornos del desarrollo en Gene2Phenotype (DDG2P). Lo desarrolla el grupo de bioinformatica biomedica responsable del pipeline LitDD y se describe en el articulo de Yates et al. (en revision). Su funcion concreta es responder a una unica pregunta sobre cada registro: si describe evidencia de casos humanos de un trastorno genetico del desarrollo.
 
-La relevancia de este modelo radica en su aplicación práctica dentro de un pipeline automatizado que combina clasificación con BERT, re-ranking con cross-encoder y asignación final mediante un LLM. Aunque no se han publicado detalles sobre el entrenamiento o los datos utilizados, su integración en un flujo de trabajo de minería de literatura sugiere que está optimizado para clasificación de abstracts científicos. El tag `modernbert` apunta a que podría estar basado en la arquitectura ModernBERT, aunque no se confirma explícitamente.
+Tecnicamente es un fine-tuning de `thomas-sounack/BioClinical-ModernBERT-large`, un encoder ModernBERT de 395.833.346 parametros, adaptado como modelo de clasificacion de secuencias con dos etiquetas (`NOT_RELEVANT` y `RELEVANT`). Trabaja sobre titulo y resumen (TIAB) concatenados y admite truncacion a 8192 tokens, lo que permite procesar resumenes largos sin perder informacion. La revision publicada es `v2.5`, con pesos identicos a la rama `main`.
 
-## Especificaciones técnicas
+Su relevancia practica radica en la escala: el pipeline criba los 31,9 millones de registros elegibles de PubMed (ingles, posteriores a 1980) y solo pasa los positivos a una compuerta de genes y a un LLM (`openai/gpt-oss-20b`) que decide la entrada concreta de enfermedad. El clasificador reduce el ruido de forma sustancial: solo el 0,51 % de registros aleatorios de PubMed se clasifican como positivos, frente al 3,13 % de un clasificador basado en GPT-4 Turbo (EvAgg).
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (posiblemente ModernBERT, según tag) |
+| Arquitectura | ModernBERT (encoder transformer), cabeza de clasificacion de secuencias |
 | Parametros totales | 395.833.346 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (presumiblemente inglés, por el dominio biomédico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | entrenado con truncacion a 8192 tokens; limite arquitectonico de ModernBERT no disponible en la informacion |
+| Tipos de cuantizacion | no disponible (la model card solo menciona inferencia en fp32 con vLLM) |
+| Idiomas soportados | no disponible (el corpus de entrenamiento y cribado es en ingles) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | thomas-sounack/BioClinical-ModernBERT-large |
+| Tarea | clasificacion binaria de secuencias (text-classification) |
+| Etiquetas | 0 = NOT_RELEVANT, 1 = RELEVANT |
+| Revision publicada | v2.5 (rama main); v1-seed42 conservada solo para reproducibilidad |
+| Requisito de libreria | transformers >= 4.48 |
+| Tamano del repo | 6,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no está documentada en la información disponible. El tag `modernbert` sugiere que podría tratarse de una variante de ModernBERT, una evolución del BERT original con mejoras en eficiencia y capacidad de contexto. Sin embargo, no se confirma ni el número de capas, ni la dimensión de los embeddings, ni el tipo de atención. El tamaño de 395M parámetros es consistente con la variante ModernBERT-base (395M), aunque también podría ser un BERT grande adaptado.
+El modelo parte de BioClinical-ModernBERT-large, un encoder de la familia ModernBERT especializado en texto biomedico y clinico, y anade una cabeza de clasificacion para una tarea binaria. La entrada es el titulo y el resumen unidos por un espacio, con truncacion a 8192 tokens. La inferencia a escala de corpus se realiza con vLLM en fp32 mediante `litdd.pipeline.bert_predict_vllm`.
 
-No se dispone de información sobre los datos de entrenamiento, el número de tokens procesados, ni el uso de técnicas como MLM (modelado de lenguaje enmascarado) o fine-tuning supervisado. El contexto del pipeline LitDD_mining indica que el modelo fue fine-tuned para clasificación de abstracts de PubMed, probablemente con etiquetas binarias (relevante/no relevante) para enfermedades del desarrollo. No hay evidencia de RLHF, DPO ni otras técnicas de alineación.
+El conjunto de entrenamiento contiene 37.335 filas (TIAB, etiqueta), con un 24,0 % de positivos. Se compone de la porcion de entrenamiento del conjunto anotado por clinicos; positivos curados de DDG2P, anotaciones HPO y ClinGen restringidos a genes del fold de entrenamiento de una particion agrupada por gen, incluidos 232 articulos revisados que reportan variantes en terminos moleculares en lugar de casos clinicos; y 20.000 resumenes de PubMed muestreados al azar y estratificados por decada como negativos, excluyendo todos los registros de evaluacion. Los hiperparametros son learning rate 3e-5, weight decay 0,1, 5 epocas, batch 32, fp32 y semilla 44. La seleccion se hizo con validacion cruzada StratifiedGroupKFold de 5 folds dentro del conjunto de entrenamiento, con reajuste sobre el conjunto completo y evaluacion unica sobre el test.
+
+La innovacion metodologica destacable no esta en la arquitectura sino en la construccion de negativos: sin los 20.000 negativos de corpus, la misma receta alcanza un F1 de test practicamente identico (0,916 frente a 0,914) pero clasifica como positivo el 22,6 % de registros aleatorios de PubMed. Es decir, el F1 de test por si solo no refleja el comportamiento real a escala de corpus, y el diseno del conjunto de negativos es lo que controla la tasa de falsos positivos en produccion.
 
 ## Capacidades
 
-- Clasificación de abstracts biomédicos: el modelo está diseñado para determinar si un artículo de PubMed es relevante para registros Gene2Phenotype de enfermedades del desarrollo.
-- Procesamiento de texto científico: al ser un BERT fine-tuned, es capaz de entender vocabulario técnico y relaciones semánticas en dominios especializados.
-- Integración en pipelines de minería de literatura: puede actuar como primer filtro en un flujo automatizado, como se describe en el repositorio LitDD_mining.
-- No se han documentado capacidades de generación de texto, razonamiento, tool calling, ni soporte multimodal.
+- Clasificacion binaria de titulo y resumen de PubMed para detectar evidencia de casos humanos de trastornos geneticos del desarrollo.
+- Procesamiento de entradas largas con truncacion a 8192 tokens, adecuado para resumenes extensos.
+- Cribado a escala de corpus: disenado para ejecutarse sobre los 31,9 millones de registros elegibles de PubMed.
+- Integracion en pipeline por etapas: su salida alimenta una compuerta de genes y despues un LLM que elige la entrada DDG2P concreta.
+- Inferencia de alto rendimiento con vLLM en fp32.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un clasificador.
+- Capacidades multilingues: no disponible; el entrenamiento y el uso previsto se limitan a ingles.
 
 ## Casos de uso
 
-- Minería de literatura biomédica: el modelo puede utilizarse para filtrar grandes volúmenes de abstracts de PubMed y preseleccionar aquellos que mencionan genes asociados a enfermedades del desarrollo. En el pipeline de LitDD_mining, actúa como clasificador inicial antes de un cross-encoder y un LLM.
-- Actualización de bases de datos G2P: permite automatizar la revisión de nuevas publicaciones para mantener al día los registros de asociaciones genotipo-fenotipo, reduciendo el trabajo manual de curadores.
-- Búsqueda semántica en repositorios científicos: al ser un encoder BERT, puede generar embeddings de abstracts para búsquedas por similitud, aunque no se ha confirmado su uso en este sentido.
-- Detección de evidencia en ensayos clínicos: podría adaptarse para clasificar documentos sobre ensayos de terapias génicas o farmacológicas relacionadas con enfermedades del desarrollo.
-- Sistemas de recomendación de literatura: integrado en plataformas de revisión bibliográfica, puede priorizar artículos relevantes para investigadores en genética médica.
-- Automatización de revisiones sistemáticas: en combinación con otras herramientas, ayuda a cribar estudios primarios para meta-análisis sobre trastornos del desarrollo.
+- Cribado de primera pasada de PubMed a escala de corpus: el modelo filtra los 31,9 millones de registros elegibles y descarta la gran mayoria de ruido antes de invocar etapas mas costosas (compuerta de genes y LLM), lo que reduce el coste computacional del pipeline.
+- Priorizacion de literatura para curacion en Gene2Phenotype: los positivos del clasificador se dirigen a la compuerta de genes y al LLM que asigna la entrada DDG2P, de modo que el equipo de curacion revisa un volumen manejable de articulos.
+- Monitorizacion continua de nueva literatura: al ejecutarse sobre registros recientes de PubMed, permite detectar publicaciones nuevas con evidencia de casos de trastornos del desarrollo y mantener actualizadas las anotaciones.
+- Investigacion en mineria de literatura biomedica: sirve como componente reproducible (codigo en GitHub y archivado en Zenodo) para estudios que necesiten un filtro de relevancia sobre texto biomedico.
+- Construccion de conjuntos de datos curados: los positivos cribados pueden usarse como punto de partida para anotaciones posteriores por clinicos, con la advertencia de que el modelo no decide la enfermedad.
+- Filtrado previo en pipelines de extraccion de variantes: al identificar resumenes con evidencia de casos, reduce el volumen de texto que pasa a modulos de extraccion de variantes y genes.
+- Evaluacion comparativa de clasificadores: su rendimiento documentado frente a EvAgg y frente a otros encoders fine-tuneados lo hace util como referencia en experimentos de clasificacion biomedica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas como precisión, recall, F1, ni comparaciones con otros modelos en tareas de clasificación biomédica.
+Conjunto de test anotado retenido (2.739 registros):
+
+| Metrica | Valor |
+|---|---|
+| Precision | 0,892 |
+| Recall | 0,937 |
+| F1 | 0,914 |
+| F1 medio en semillas 42, 43 y 44 | 0,920 (SD 0,004) |
+| Registros aleatorios de PubMed clasificados como positivos | 0,51 % (IC 95 %: 0,38-0,69 %) |
+
+Particiones retenidas mas estrictas (medias de tres semillas):
+
+| Particion | Precision | Recall | F1 |
+|---|---|---|---|
+| Titulo y resumen (estandar) | 0,897 | 0,944 | 0,920 |
+| Gen retenido | 0,822 | 0,964 | 0,887 |
+| Enfermedad (entrada G2P) retenida | 0,834 | 0,930 | 0,879 |
+| Particion temporal (entrenamiento <=2019, test >=2020) | 0,908 | 0,961 | 0,934 |
+
+Recall sobre articulos curados de forma independiente (DDG2P, HPO, ClinGen), no usados en entrenamiento ni test: 0,763 [0,742; 0,782] sobre los 1.752 articulos y 0,915 [0,895; 0,931] sobre los 972 que nombran un gen DDG2P en titulo o resumen.
+
+Comparacion con encoders base fine-tuneados de forma identica (medias de tres semillas):
+
+| Encoder | Precision | Recall | F1 |
+|---|---|---|---|
+| BiomedBERT | 0,908 | 0,940 | 0,924 |
+| BioBERT | 0,904 | 0,944 | 0,923 |
+| BioClinical-ModernBERT-large | 0,893 | 0,940 | 0,916 |
+| ModernBERT-large | 0,882 | 0,934 | 0,907 |
+| LitDD BERT (este modelo) | 0,892 | 0,937 | 0,914 |
+
+Comparacion con EvAgg (clasificador de articulos basado en GPT-4 Turbo) sobre entradas identicas:
+
+| Metrica | LitDD BERT | EvAgg |
+|---|---|---|
+| Precision en test | 0,892 | 0,534 |
+| Recall en test | 0,937 | 0,995 |
+| Registros aleatorios de PubMed clasificados como positivos | 0,51 % | 3,13 % |
+
+Pipeline completo sobre el test, exigiendo coincidencia exacta con las entradas curadas: precision 0,865, recall 0,806, F1 0,835. La model card menciona ademas una auditoria ciega de los articulos liberados, cuyos resultados no se detallan en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 395M parámetros, en FP32 se necesitan aproximadamente 1,6 GB de VRAM; en FP16, unos 0,8 GB. El tamaño del repositorio (3,2 GB) sugiere que los pesos están almacenados en FP32 o con algún formato adicional, pero la inferencia puede realizarse en GPUs con 4 GB o más.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM (GTX 1060, RTX 2060, RTX 3060, etc.) es suficiente para inferencia. Para fine-tuning, se recomienda al menos 8 GB.
-- Compatibilidad con consumer GPU: sí, cabe en la mayoría de GPUs de consumo.
-- Opciones de despliegue: puede cargarse con la librería `transformers` de Hugging Face, o servirse con herramientas como vLLM, Text Generation Inference (TGI) u Ollama si se convierte a formato GGUF. Al ser un modelo BERT (encoder), no es adecuado para generación de texto, por lo que vLLM no es la opción más natural; se recomienda usar `transformers` o `sentence-transformers` para embeddings.
-- Latencia y throughput: no se dispone de datos medidos. Como referencia, un BERT de 395M parámetros procesa alrededor de 200-400 secuencias por segundo en una GPU A100, dependiendo de la longitud.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,6 GB solo para pesos (395,8 M de parametros), mas memoria de activaciones y del tokenizador; con entradas de hasta 8192 tokens la activacion crece de forma notable, por lo que se recomienda al menos 8-16 GB en fp32 segun el tamano de lote.
+- La model card solo documenta inferencia en fp32 con vLLM; no se proporcionan datos de cuantizacion ni de despliegue en otros formatos.
+- GPU recomendadas: no disponible en la informacion. Por tamano, el modelo cabe con holgura en GPUs de consumo como RTX 3090 o RTX 4090, y en GPUs de datacenter (A100, H100) para lotes grandes y cribado a escala de corpus.
+- Cabe en GPU de consumo: si, por el numero de parametros; el limite practico es la longitud de secuencia y el tamano de lote.
+- Opciones de despliegue: transformers (>= 4.48) y vLLM en fp32; el tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con Text Embeddings Inference y con endpoints gestionados, aunque no se detalla en la model card.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para una comparativa rigurosa. Los modelos comparables serían otros BERT fine-tuned para clasificación biomédica, como BioBERT, PubMedBERT o BlueBERT, pero no se han encontrado datos sobre su rendimiento relativo. El tamaño de LitDD_BERT (395M) es mayor que BERT-base (110M) y comparable a BERT-large (340M), pero no se conocen sus métricas específicas.
+| Modelo | Parametros | Contexto | F1 en test | Tasa de positivos en PubMed aleatorio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LitDD BERT | 395,8 M | truncacion a 8192 tokens | 0,914 | 0,51 % | Apache 2.0 | Hugging Face |
+| BioClinical-ModernBERT-large (fine-tune identico) | no disponible | no disponible | 0,916 | no disponible | no disponible | Hugging Face |
+| BiomedBERT (fine-tune identico) | no disponible | no disponible | 0,924 | no disponible | no disponible | no disponible |
+| BioBERT (fine-tune identico) | no disponible | no disponible | 0,923 | no disponible | no disponible | no disponible |
+| EvAgg (GPT-4 Turbo) | no disponible (modelo propietario) | no disponible | no disponible | 3,13 % | propietaria | no disponible |
+
+LitDD BERT no supera en F1 a BiomedBERT ni a BioBERT en el test, pero su ventaja declarada es el control de falsos positivos a escala de corpus (0,51 % frente a 3,13 % de EvAgg) y su integracion en un pipeline completo con compuerta de genes y LLM.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser un modelo entrenado probablemente con literatura biomédica en inglés, puede presentar sesgos hacia terminología anglosajona y descuidar publicaciones en otros idiomas.
-- Riesgo de alucinación: como clasificador, no genera texto, por lo que el riesgo de alucinación es bajo, pero la clasificación errónea de abstracts puede propagar errores en el pipeline posterior.
-- Limitaciones de contexto: la longitud de contexto no está documentada. Si se basa en BERT original, el límite es de 512 tokens, lo que puede ser insuficiente para abstracts largos.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se mantenga el aviso de copyright.
-- Caveat de producción: al no existir documentación sobre el entrenamiento ni evaluación, no se recomienda su uso en entornos clínicos o de toma de decisiones sin una validación independiente.
+- No decide que enfermedad describe un articulo: esa tarea corresponde al paso LLM del pipeline y el clasificador no es especifico de enfermedad.
+- No debe usarse para decision clinica ni diagnostica.
+- No es adecuado por si solo para tareas sensibles a la precision: a la prevalencia de PubMed, sus positivos incluyen muchos registros que la compuerta de genes y el LLM eliminan despues.
+- La revision `v1-seed42` no es intercambiable con `v2.5`: clasifica como positivos muchos mas registros aleatorios de PubMed y solo debe usarse para reproducir la version del manuscrito original.
+- Requiere `transformers >= 4.48`; versiones anteriores fallan con `KeyError: 'modernbert'`.
+- El recall sobre articulos curados independientemente baja a 0,763 sobre el total de 1.752 articulos; la mayoria de los articulos no detectados no nombran ningun gen, por lo que el pipeline no podria mapearlos a una enfermedad en ningun caso.
+- Sesgos conocidos: no disponibles en la informacion.
+- Riesgo de alucinacion: no aplica en sentido estricto al ser un clasificador, pero existe riesgo de falsos positivos y falsos negativos en la clasificacion.
+- Limitaciones de idioma: el corpus y el uso previsto son en ingles; no se documentan otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card restringe el uso previsto a cribado de literatura y prohibe el uso clinico o diagnostico.
+- La model card menciona una auditoria ciega de los articulos liberados cuyos resultados no se detallan en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tmy100000001/LitDD_BERT
-- Perfil del autor: https://huggingface.co/tmy100000001
-- Repositorio del pipeline LitDD_mining: https://github.com/biomedicalinformaticsgroup/LitDD_mining
-- Referencia general sobre BERT: https://en.wikipedia.org/wiki/BERT_(language_model)
+- Modelo base: https://huggingface.co/thomas-sounack/BioClinical-ModernBERT-large
+- Codigo del pipeline LitDD: https://github.com/biomedicalinformaticsgroup/LitDD_mining
+- Archivo Zenodo del codigo: https://doi.org/10.5281/zenodo.17779641
+- Gene2Phenotype (DDG2P): https://www.ebi.ac.uk/gene2phenotype/

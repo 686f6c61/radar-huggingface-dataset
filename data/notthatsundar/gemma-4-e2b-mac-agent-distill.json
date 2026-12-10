@@ -1,0 +1,149 @@
+{
+  "schema": 2,
+  "id": "notthatsundar/gemma-4-E2B-mac-agent-distill",
+  "slug": "notthatsundar-gemma-4-e2b-mac-agent-distill",
+  "author": "notthatsundar",
+  "url": "https://huggingface.co/notthatsundar/gemma-4-E2B-mac-agent-distill",
+  "created_at": "2026-12-10T08:20:53.000Z",
+  "updated_at": "2026-12-10T08:24:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "multimodal",
+    "knowledge-distillation",
+    "truncated-kl",
+    "computer-use",
+    "browser-use",
+    "macos",
+    "unix",
+    "bash",
+    "applescript",
+    "function-calling",
+    "agent",
+    "titrate",
+    "conversational",
+    "en",
+    "dataset:GumbiiDigital/macos-gui-agent-train",
+    "dataset:agentsea/wave-ui-25k",
+    "dataset:osunlp/Multimodal-Mind2Web",
+    "dataset:lockon/xlam-function-calling-60k",
+    "dataset:westenfelder/NL2SH-ALFA",
+    "dataset:HelloImSteven/applescript-lines-annotated",
+    "base_model:google/gemma-4-E2B",
+    "base_model:finetune:google/gemma-4-E2B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5104297504,
+  "parameters_human": "5.10B",
+  "storage_bytes": 10471040038,
+  "storage_human": "10.5 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multimodal Browser Automation",
+      "dataset": "Multimodal-Mind2Web (test_task + test_website, n=120)",
+      "metric": "Step Success Rate",
+      "value": 80
+    },
+    {
+      "task": "Multimodal Browser Automation",
+      "dataset": "Multimodal-Mind2Web (test_task + test_website, n=120)",
+      "metric": "Element Accuracy",
+      "value": 85.83
+    },
+    {
+      "task": "Multimodal Browser Automation",
+      "dataset": "Multimodal-Mind2Web (test_task + test_website, n=120)",
+      "metric": "Operation Accuracy",
+      "value": 90.83
+    },
+    {
+      "task": "Agentic Function Calling",
+      "dataset": "BFCL v3 (simple + multiple, n=150)",
+      "metric": "AST Accuracy",
+      "value": 89.33
+    },
+    {
+      "task": "Agentic Function Calling",
+      "dataset": "BFCL v3 (simple + multiple, n=150)",
+      "metric": "Function Name Accuracy",
+      "value": 99.33
+    },
+    {
+      "task": "Unix/Bash Command Generation",
+      "dataset": "NL2SH-ALFA Test (n=225)",
+      "metric": "Token F1",
+      "value": 59.33
+    },
+    {
+      "task": "Unix/Bash Command Generation",
+      "dataset": "NL2SH-ALFA Test (n=225)",
+      "metric": "Primary Command Match",
+      "value": 67.11
+    },
+    {
+      "task": "Unix/Bash Command Generation",
+      "dataset": "NL2SH-ALFA Test (n=225)",
+      "metric": "Bash Syntax Validity",
+      "value": 99.56
+    },
+    {
+      "task": "macOS Automation (AppleScript + Native CLI)",
+      "dataset": "macOS Automation Held-Out Suite (n=60)",
+      "metric": "Overall Token F1",
+      "value": 64.43
+    },
+    {
+      "task": "macOS Automation (AppleScript + Native CLI)",
+      "dataset": "macOS Automation Held-Out Suite (n=60)",
+      "metric": "AppleScript Token F1",
+      "value": 63.87
+    },
+    {
+      "task": "macOS Automation (AppleScript + Native CLI)",
+      "dataset": "macOS Automation Held-Out Suite (n=60)",
+      "metric": "Primary Command Match",
+      "value": 76.67
+    },
+    {
+      "task": "Multimodal GUI Grounding",
+      "dataset": "ScreenSpot-v2 Stratified (n=200, 100 macOS)",
+      "metric": "Overall Point-in-BBox Accuracy",
+      "value": 7
+    },
+    {
+      "task": "Multimodal GUI Grounding",
+      "dataset": "ScreenSpot-v2 Stratified (n=200, 100 macOS)",
+      "metric": "macOS Point-in-BBox Accuracy",
+      "value": 8
+    }
+  ],
+  "sources": []
+}

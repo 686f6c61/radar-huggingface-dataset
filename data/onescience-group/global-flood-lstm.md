@@ -2,110 +2,90 @@
 
 ## Resumen
 
-Global-Flood-LSTM es un modelo hidrologico probabilistico de caudal para cuencas no aforadas de todo el mundo. Combina el historico meteorologico, el forzamiento de prediccion y los atributos fisiograficos de la cuenca para producir distribuciones de caudal a siete dias y estimaciones de fiabilidad en crecidas extremas. El modelo fue propuesto originalmente por investigadores de Google Research, ECMWF, el Helmholtz Centre for Environmental Research y RAND Corporation, y se describe en el articulo "Global prediction of extreme floods in ungauged watersheds" (Nature, doi:10.1038/s41586-024-07145-1). La implementacion publicada por OneScience-Group es una reproduccion de ingenieria independiente de esas especificaciones.
+Global-Flood-LSTM es un modelo hidrológico probabilístico diseñado para predecir caudales y eventos de inundación extrema en cuencas sin datos de aforo (ungauged basins) en todo el mundo. Fue propuesto originalmente por investigadores de Google Research, ECMWF, el Helmholtz Centre for Environmental Research y RAND Corporation, y publicado en Nature en 2024. El repositorio de OneScience-Group es una reproducción de ingeniería independiente de las especificaciones públicas del modelo, no un checkpoint oficial entrenado.
 
-Arquitectonicamente se trata de un LSTM encoder-decoder con salida probabilistica, que consume 365 dias de historico meteorologico, siete dias de forzamiento de prediccion y atributos estaticos de cuenca (HydroATLAS), y devuelve una distribucion condicional de caudal por horizonte de prediccion. El entrenamiento original utilizo observaciones de caudal de 5.680 aforos GRDC y forzamientos de HRES, ERA5-Land, CPC, IMERG y HydroATLAS. La distribucion se parametriza mediante una verosimilitud Laplace asimetrica, lo que permite obtener intervalos y percentiles en lugar de una unica prediccion puntual.
+El modelo combina forzamiento meteorológico histórico (365 días), forzamiento de pronóstico (7 días) y atributos estáticos de cuenca (HydroATLAS) mediante una arquitectura encoder-decoder LSTM con salida probabilística. Predice distribuciones de caudal condicionales por horizonte temporal de hasta siete días, lo que permite estimar no solo el valor esperado sino la incertidumbre asociada y la fiabilidad en la detección de crecidas extremas.
 
-Su relevancia actual radica en que aborda el problema de las cuencas sin instrumentacion: un unico modelo compartido se aplica a cuencas excluidas del entrenamiento, lo que resulta critico para sistemas de alerta temprana en regiones con redes de aforo escasas. No obstante, conviene subrayar que el repositorio distribuido no publica un enlace a pesos preentrenados y que su configuracion por defecto se ejecuta sobre datos sinteticos con fines de validacion del flujo de trabajo, no de reproduccion de los resultados del articulo.
+Es relevante porque aborda uno de los problemas abiertos de la hidrología operativa: la predicción fiable en cuencas sin instrumentación, donde los modelos calibrados localmente no pueden aplicarse. La reproducción incluye código de entrenamiento, inferencia y evaluación, aunque no distribuye pesos preentrenados del modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LSTM encoder-decoder con salida probabilistica (verosimilitud Laplace asimetrica) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable como contexto de tokens; ventana de entrada de 365 dias de historico meteorologico mas 7 dias de forzamiento de prediccion, con salida a 7 dias |
-| Tipos de cuantizacion | no disponible; se distribuye un checkpoint PyTorch (.pt), no formatos cuantizados |
-| Idiomas soportados | en (documentacion y codigo en ingles; el modelo no procesa lenguaje natural) |
-| Licencia | apache-2.0 para el codigo; el articulo original esta bajo CC BY 4.0 |
-| Formato de pesos | PyTorch (`result/checkpoints/global_flood_lstm.pt`); no se proporciona enlace a pesos preentrenados |
+| Arquitectura | Encoder-decoder LSTM con salida probabilística (distribución de Laplace asimétrica) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 365 días de historial meteorológico + 7 días de forzamiento de pronóstico |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en (documentación y metadatos) |
+| Licencia | Apache 2.0 (código); paper original bajo CC BY 4.0 |
+| Formato de pesos | checkpoint PyTorch (`.pt`); no se distribuyen pesos del modelo original |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LSTM encoder-decoder disenado para series temporales hidrologicas. El encoder consume la secuencia historica de variables meteorologicas y de estado de cuenca, mientras que el decoder integra el forzamiento de prediccion (prevision meteorologica) y genera una distribucion de caudal para cada uno de los siete dias de horizonte. Los atributos estaticos de cuenca procedentes de HydroATLAS se incorporan como caracteristicas adicionales, lo que permite que un mismo conjunto de pesos se aplique a cuencas geograficamente dispares. La salida no es un valor puntual, sino una distribucion condicional dependiente del horizonte de prediccion, lo que habilita el calculo de percentiles y de umbrales de alerta.
+El modelo emplea una arquitectura encoder-decoder LSTM. El encoder procesa 365 días de historial meteorológico junto con atributos estáticos de cuenca, y el decoder genera una distribución de caudal para cada uno de los siete días de horizonte, condicionada además por el forzamiento de pronóstico. La salida es probabilística: se optimiza la log-verosimilitud negativa de una distribución de Laplace asimétrica, lo que permite generar miembros de ensamble y distribuciones condicionales por tiempo de adelanto.
 
-En cuanto a los datos, el articulo original entrena con observaciones diarias de caudal de 5.680 aforos GRDC y con forzamientos de HRES, ERA5-Land, CPC, IMERG y HydroATLAS. La funcion de perdida por defecto en la reproduccion de OneScience es el logaritmo negativo de la verosimilitud Laplace asimetrica. La configuracion sintetica incluida en el repositorio mantiene la estructura del problema (365 dias de historico, 14 canales dinamicos de entrada, salida a siete dias y protocolo de distribucion de probabilidad) pero reduce el numero de cuencas, la anchura oculta y las iteraciones de entrenamiento. El propio autor advierte que el recuento de caracteristicas estaticas es un registro de ingenieria, ya que el articulo no lo enumera, y que los resultados sobre datos sinteticos no representan el rendimiento del articulo.
-
-No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable dado que no es un modelo de lenguaje. Tampoco se detalla el numero de tokens, la composicion exacta del dataset ni innovaciones adicionales como atencion lineal o decodificacion especulativa.
+El modelo original se entrenó con observaciones de caudal diario de 5.680 estaciones GRDC y entradas de HRES, ERA5-Land, CPC, IMERG y HydroATLAS. La reproducción de OneScience no incluye los datos reales ni los pesos originales: proporciona un pipeline con datos sintéticos que preserva el protocolo (365 días de historial, 14 canales dinámicos, salida a siete días y distribución probabilística) pero reduce el número de cuencas, el ancho oculto y las iteraciones de entrenamiento. Los resultados de la reproducción sintética verifican el flujo de trabajo, no el rendimiento del paper.
 
 ## Capacidades
 
-- Prediccion probabilistica de caudal a siete dias para cuencas no aforadas, mediante un modelo compartido aplicado a cuencas excluidas del entrenamiento.
-- Prediccion de crecidas extremas con evaluacion de precision, exhaustividad (recall) y F1 sobre eventos de crecida.
-- Generacion de distribuciones condicionales dependientes del horizonte de prediccion (percentiles e intervalos de incertidumbre).
-- Benchmarking hidrologico mediante metricas RMSE y KGE, con curvas de error por tiempo de antelacion y de habilidad por evento.
-- Entrenamiento distribuido multi-GPU y multi-nodo mediante `torchrun` (se ha verificado el modo DDP con dos procesos).
-- Ejecucion en CPU para la configuracion de conectividad con muestras pequenas, y en GPU o DCU para cargas completas.
-- Validacion de flujos estructurados de datos, entrenamiento, inferencia, metricas de precipitacion probabilistica y visualizacion en entornos ModelScope o OneCode.
-- No dispone de tool calling, function calling, soporte de agentes, capacidades multilingues ni modos de razonamiento tipo thinking: no es un modelo de lenguaje.
+- Predicción probabilística de caudal con distribuciones condicionales por horizonte de hasta siete días.
+- Pronóstico de crecidas extremas con métricas de precisión, recall y F1 sobre eventos.
+- Aplicación a cuencas no vistas durante el entrenamiento (ungauged basins) mediante un modelo compartido.
+- Generación de múltiples miembros de ensamble (la inferencia por defecto produce tres miembros sobre doce cuencas sintéticas).
+- Evaluación hidrológica con RMSE y KGE, además de curvas de error por tiempo de adelanto y de habilidad por evento.
+- Entrenamiento distribuido multi-GPU mediante `torchrun` (verificado con dos procesos DDP).
+- Ejecución en GPU, DCU o CPU (la CPU solo para la configuración de conectividad con muestra pequeña).
 
 ## Casos de uso
 
-- Prediccion en cuencas no aforadas: se aplica el modelo entrenado a cuencas sin estaciones de aforo, aprovechando que los atributos estaticos de HydroATLAS actuan como descriptores de cuenca y permiten generalizar a regiones sin observaciones historicas.
-- Aviso temprano de crecidas extremas: el modelo produce probabilidades de evento extremo a siete dias, lo que permite calcular umbrales de alerta y evaluar el balance entre falsos positivos y falsos negativos mediante precision, recall y F1.
-- Gestion probabilistica de embalses y recursos hidricos: las distribuciones condicionales por horizonte permiten dimensionar decisiones operativas en funcion de la probabilidad de superar un caudal objetivo, en lugar de depender de una unica prediccion determinista.
-- Benchmarking y evaluacion de sistemas hidrologicos: el script de evaluacion calcula RMSE, KGE y curvas de habilidad por evento, lo que sirve para comparar el modelo con alternativas sobre un mismo conjunto de cuencas.
-- Reproduccion y desarrollo de pipelines hidrologicos: la configuracion sintetica permite validar de extremo a extremo la carga de datos, el entrenamiento, la inferencia y la evaluacion sin necesidad de acceder a datos restringidos como GRDC o ERA5-Land.
-- Entrenamiento distribuido en clusters: el repositorio incluye un lanzador `torchrun` con soporte DDP, util para escalar el entrenamiento a multiples GPU o a aceleradores DCU con DTK 25.04.2.
-- Integracion en plataformas cientificas automatizadas: la compatibilidad declarada con ModelScope y OneCode permite integrar el modelo en flujos de trabajo estructurados de investigacion reproducible, incluyendo la validacion de formas y valores finitos en las predicciones.
-- Formacion academica en hidrologia computacional: los datos sinteticos y los scripts separados de entrenamiento, inferencia y evaluacion permiten ilustrar el ciclo completo de un modelo probabilistico de caudal sin depender de infraestructura de datos propietaria.
+- Predicción en cuencas sin aforo: aplicar el modelo compartido a cuencas excluidas del entrenamiento para obtener caudales probabilísticos donde no existen series históricas de caudal.
+- Alertas tempranas de inundación extrema: usar las distribuciones predichas y las métricas de precisión, recall y F1 para umbralizar avisos con antelación de hasta siete días.
+- Evaluación de incertidumbre en gestión de embalses: las distribuciones condicionales por tiempo de adelanto permiten cuantificar el riesgo en la operación de infraestructuras hidráulicas.
+- Benchmarking hidrológico: comparar modelos propios contra RMSE y KGE en un protocolo estandarizado con forzamiento histórico y de pronóstico.
+- Investigación en reproducibilidad: validar pipelines de entrenamiento, inferencia y evaluación con datos sintéticos antes de escalar a datos reales de GRDC, ERA5-Land o IMERG.
+- Formación y prototipado en ciencia de la Tierra: ejecutar el flujo completo en ModelScope o OneCode, incluyendo validación de datos estructurados, entrenamiento, inferencia y visualización.
+- Entrenamiento distribuido a escala: usar `torchrun` para escalar el entrenamiento a múltiples GPU o DCU en entornos de cómputo científico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara un script de evaluacion que calcula RMSE, KGE, precision, recall y F1, asi como curvas de error por tiempo de antelacion y de habilidad por evento, pero no se aportan valores numericos en la informacion proporcionada. Ademas, el propio autor indica que las metricas obtenidas sobre datos sinteticos son finitas y verificables pero no representan el rendimiento del articulo original, y que la configuracion sintetica emplea un proxy de percentil en lugar de los umbrales de periodo de retorno basados en el Bulletin 17B usados en el articulo.
-
-| Metrica | Valor en el repositorio | Nota |
-|---|---|---|
-| RMSE | no disponible | Metrica implementada, sin valores publicados |
-| KGE | no disponible | Metrica implementada, sin valores publicados |
-| Precision (crecidas) | no disponible | Metrica implementada, sin valores publicados |
-| Recall (crecidas) | no disponible | Metrica implementada, sin valores publicados |
-| F1 (crecidas) | no disponible | Metrica implementada, sin valores publicados |
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados de la reproducción con datos sintéticos verifican únicamente el flujo de trabajo y no representan el rendimiento del paper. Las métricas reportadas por el pipeline (RMSE, precisión, recall, F1, KGE) se calculan sobre datos sintéticos con un proxy de percentil, no con los umbrales de periodo de retorno del Bulletin 17B usados en el estudio original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El consumo depende de la anchura oculta, del numero de cuencas procesadas y de la longitud de la ventana temporal, parametros que no se detallan en la informacion disponible.
-- GPU o DCU recomendadas por el autor para entrenamiento e inferencia en configuracion completa.
-- CPU: suficiente para ejecutar la configuracion por defecto de muestras pequenas orientada a validar la conectividad del pipeline.
-- Aceleradores DCU: requieren instalar previamente DTK 25.04.2 o una version compatible recomendada por OneScience.
-- Cabeza en GPU de consumo: no disponible como dato confirmado, aunque se trata de un LSTM de escala muy inferior a la de un modelo de lenguaje y el propio repositorio contempla la ejecucion en CPU para la configuracion reducida.
-- Opciones de despliegue: PyTorch con el paquete `onescience` (extra `earth-gpu` o `earth-dcu`), lanzamiento distribuido mediante `torchrun`, y entornos ModelScope o OneCode. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, herramientas orientadas a modelos de lenguaje.
-- Latencia y throughput: no disponible. No se publican mediciones de tiempo por lote, cuencas por segundo ni latencia de inferencia.
-- Almacenamiento: el entrenamiento genera un unico checkpoint recuperable en `result/checkpoints/global_flood_lstm.pt` y un fichero de metricas en `result/training/metrics.json`; la inferencia escribe `result/output/predictions.npz`.
+- VRAM estimada para inferencia: no disponible; depende del ancho oculto y del tamaño de lote, que no se especifican.
+- GPU recomendadas: no se indican modelos concretos; la model card recomienda GPU o DCU para entrenamiento e inferencia.
+- GPU de consumo: no se confirma compatibilidad; el modelo es una LSTM pequeña en comparación con LLM, por lo que es plausible que quepa en GPU de consumo, pero no hay datos publicados.
+- DCU: requiere DTK 25.04.2 o versión compatible recomendada por OneScience.
+- Opciones de despliegue: scripts de PyTorch (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`), entrenamiento distribuido con `torchrun`, paquete `onescience[earth-gpu]` o `onescience[earth-dcu]`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no permite establecer una comparativa cuantitativa fiable. El unico termino de comparacion documentado es la implementacion de investigacion descrita en el articulo original, desarrollada sobre NeuralHydrology, frente a la cual esta reproduccion presenta diferencias relevantes en disponibilidad de pesos y en datos de prueba.
-
-| Modelo | Parametros | Contexto o ventana | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Contexto temporal | Cuencas de entrenamiento | Licencia | Pesos disponibles |
 |---|---|---|---|---|---|
-| Global-Flood-LSTM (OneScience-Group) | no disponible | 365 dias de historico + 7 dias de prediccion; salida a 7 dias | no disponible; metricas implementadas sin valores publicados | apache-2.0 (codigo) | Repositorio en Hugging Face; sin enlace a pesos preentrenados |
-| Implementacion de investigacion del articulo (NeuralHydrology) | no disponible | Descripcion compatible con la del articulo | Resultados publicados en Nature (no reproducidos aqui) | Articulo bajo CC BY 4.0; datos sujetos a sus propias licencias | No confirmada en la informacion disponible |
-| Otras alternativas de prediccion hidrologica global | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Global-Flood-LSTM (OneScience) | Encoder-decoder LSTM probabilística | 365 días + 7 días | 5.680 (paper); sintéticas (reproducción) | Apache 2.0 (código) | No (reproducción) |
+| Global-Flood-LSTM (original, Nature 2024) | Encoder-decoder LSTM probabilística | 365 días + 7 días | 5.680 GRDC | Paper CC BY 4.0; pesos con licencia separada | No confirmado |
+| Modelos LSTM locales calibrados (p. ej. NeuralHydrology) | LSTM por cuenca | Variable | Una cuenca por modelo | Según implementación | Sí, por cuenca |
 
-Las busquedas web realizadas no devolvieron resultados tecnicos relacionados con el modelo, por lo que no se dispone de informacion adicional para completar esta comparativa.
+La comparación con alternativas de la misma categoría (modelos hidrológicos globales o LSTM regionales) no está disponible con datos numéricos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Se trata de una reproduccion de ingenieria independiente de unas especificaciones publicas, no del checkpoint original utilizado en el articulo. El autor indica expresamente que no proporciona un enlace a pesos porque no pudo confirmar un checkpoint original con licencia separada.
-- La configuracion por defecto se ejecuta sobre datos sinteticos. Los resultados sirven para verificar el flujo de trabajo, pero no representan el rendimiento del modelo descrito en el articulo.
-- El recuento de caracteristicas estaticas empleado en la reproduccion es un registro de ingenieria, ya que el articulo no lo enumera; esto puede introducir divergencias respecto a la implementacion original.
-- La evaluacion con datos sinteticos usa un proxy de percentil en lugar de los umbrales de periodo de retorno basados en el Bulletin 17B del articulo, por lo que las metricas de crecidas no son directamente comparables con las publicadas.
-- Sesgo de representacion geografica: el entrenamiento original se apoya en 5.680 aforos GRDC, con una distribucion desigual entre regiones. Las cuencas con regimenes hidrologicos poco representados en esa red pueden presentar un rendimiento inferior y una calibracion de incertidumbre deficiente.
-- Riesgo de extrapolacion: al aplicarse a cuencas no aforadas, el modelo puede producir predicciones con incertidumbre mal calibrada en regimenes extremos no observados durante el entrenamiento.
-- Idioma: el modelo no procesa lenguaje natural y la documentacion solo esta en ingles.
-- Restricciones de licencia: aunque el codigo se publica bajo Apache 2.0, los datos empleados (GRDC, HRES, ERA5-Land, CPC, IMERG y HydroATLAS) estan sujetos a sus propios terminos de uso. Cualquier uso comercial o redistribucion debe revisar esas condiciones por separado, ya que la licencia del repositorio no las cubre.
-- Advertencia de uso: es un modelo hidrologico de prediccion, no un modelo de lenguaje. No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni soporte de agentes, y no debe evaluarse con los criterios habituales de un LLM.
-- No se documentan medidas de mitigacion de sesgos, auditorias de robustez ni pruebas de estres fuera de la distribucion de entrenamiento.
+- La reproducción no incluye pesos preentrenados del modelo original; la model card indica que no se confirmó un checkpoint original con licencia separada.
+- Los resultados del pipeline se obtienen con datos sintéticos y no son extrapolables al rendimiento del paper.
+- El modelo original depende de datos con licencias propias (GRDC, HRES, ERA5-Land, CPC, IMERG, HydroATLAS); su uso comercial queda sujeto a los términos de cada fuente.
+- La evaluación sintética usa un proxy de percentil en lugar de los umbrales de periodo de retorno del Bulletin 17B, lo que afecta a la comparabilidad de las métricas de eventos extremos.
+- El modelo está orientado a cuencas y variables hidrológicas; no es un modelo de lenguaje y no soporta generación de texto, código ni tool calling.
+- Riesgo de sesgo por la distribución geográfica de las estaciones GRDC y por la cobertura desigual de datos en regiones con escasa instrumentación.
+- La documentación está en inglés y chino; no hay soporte oficial en castellano.
+- No se especifican parámetros totales, VRAM ni latencia, lo que dificulta el dimensionamiento previo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/Global-Flood-LSTM
-- Articulo de referencia: "Global prediction of extreme floods in ungauged watersheds", https://doi.org/10.1038/s41586-024-07145-1
-- OneScience en GitHub: https://github.com/onescience-ai/OneScience
-- OneSkills en GitHub: https://github.com/onescience-ai/oneskills
-- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills
-
-Nota: las busquedas web realizadas no devolvieron ningun resultado relevante sobre este modelo; los unicos enlaces verificables son los incluidos en la model card y en la propia pagina de Hugging Face.
+- Hugging Face: https://huggingface.co/OneScience-Group/Global-Flood-LSTM
+- Paper (Nature): https://doi.org/10.1038/s41586-024-07145-1
+- OneScience GitHub: https://github.com/onescience-ai/OneScience
+- OneScience Gitee: https://gitee.com/onescience-ai/onescience
+- OneSkills GitHub: https://github.com/onescience-ai/oneskills
+- OneSkills Gitee: https://gitee.com/onescience-ai/oneskills

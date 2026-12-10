@@ -2,117 +2,94 @@
 
 ## Resumen
 
-`ppped11/effv2l-rft-a` es un clasificador de imagenes de 1000 clases (ImageNet) construido sobre la arquitectura EfficientNetV2-L de torchvision (`efficientnet_v2_l`) y ajustado mediante entrenamiento adversarial para la subred Perturb (netuid 26) de Bittensor. El modelo lo publica el usuario ppped11 y se distribuye como un `state_dict` en formato safetensors que debe cargarse sobre la definicion de arquitectura de torchvision, no como un modelo autocontenido.
+effv2l-rft-a es un modelo de clasificacion de imagenes publicado por el usuario ppped11 en Hugging Face. Se trata de un EfficientNetV2-L de torchvision (la variante `efficientnet_v2_l`, con 1000 clases de ImageNet) afinado mediante entrenamiento adversarial para la subred Perturb (netuid 26) de Bittensor. No es un modelo de lenguaje: es un clasificador de imagenes convolucional, y su interes reside en el contexto de competicion on-chain en el que se publica.
 
-El problema que aborda es la robustez frente a perturbaciones adversariales en clasificacion de imagenes, un requisito habitual en tareas de verificacion y en mercados descentralizados de computo donde distintos nodos compiten por ofrecer modelos resistentes a ataques. El repositorio incluye el hash on-chain que vincula los pesos con la hotkey del minero, lo que permite verificar la integridad del artefacto dentro de la subred.
+El modelo parte de los pesos de EfficientNetV2-L y se ajusta con ejemplos perturbados adversarialmente, de modo que la red aprenda a mantener la precision frente a pequenas alteraciones de los pixeles. Este tipo de robustez es precisamente lo que evalua la subred Perturb, que recompensa a los mineros cuya clasificacion resiste mejor los ataques adversariales.
 
-Tecnicamente es un modelo convolucional de aproximadamente 119 millones de parametros (119.027.848 segun el fichero safetensors), con entrada de 480x480 pixeles y preprocesado fijo definido por `EfficientNet_V2_L_Weights.IMAGENET1K_V1.transforms()`. El repositorio ocupa 0,5 GB y la licencia declarada es Apache-2.0. No se publican metricas de precision, robustez adversarial ni detalles del procedimiento de ataque usado durante el ajuste.
+Con 119.027.848 parametros y un repositorio de 1,4 GB, es un modelo de tamano medio-grande para vision, pensado para inferencia sobre imagenes de 480x480 con el preprocesado estandar de torchvision. Su relevancia actual es acotada: sirve como referencia de un participante en una competicion descentralizada de robustez adversarial, no como modelo generalista de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNetV2-L (torchvision `efficientnet_v2_l`), red convolucional con bloques MBConv y Fused-MBConv |
+| Arquitectura | EfficientNetV2-L (CNN, torchvision `efficientnet_v2_l`) |
 | Parametros totales | 119.027.848 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagenes; entrada fija de 480x480 px) |
-| Tipos de cuantizacion | no disponible (el autor no publica versiones cuantizadas; solo el `state_dict` en precision original) |
-| Idiomas soportados | no aplica (clasificacion de imagenes); las 1000 clases de ImageNet estan etiquetadas en ingles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, `state_dict` compatible con torchvision) |
-| Resolucion de entrada | 480x480 px (redimensionado bicubico a 480 y recorte central de 480) |
-| Normalizacion | media = desviacion tipica = 0,5 |
-| Numero de clases | 1000 (ImageNet-1K) |
-| Libreria de referencia | torchvision |
-| Tamano del repositorio | 0,5 GB |
-| Hash on-chain | sha256(model.safetensors \|\| hotkey) = `c94bd9f871501b89f8662ea27d9f0651b0714127ba6ddcbf60e4e4945e654c92` |
-| Hotkey del minero | `5EeThEQBV8FiyJu2uq6xdKxXSDLN7TZTCRcH9NkeHqbzu6bY` |
-| Subred | Perturb, netuid 26 (Bittensor) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF/ONNX publicadas) |
+| Idiomas soportados | no disponible (clasificacion de imagenes; etiquetas en ingles por ImageNet) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors`) |
+| Entrada | imagen RGB, resize bicubico a 480, center crop 480, normalizacion mean=std=0.5 |
+| Salida | 1000 logits (clases ImageNet-1K) |
+| Libreria | torchvision |
+| Descargas / likes | 27 / 0 |
+| Fecha de creacion | 2026-09-22 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de base es EfficientNetV2-L, la variante grande de la familia EfficientNetV2 disponible en torchvision. Se trata de una red convolucional que combina bloques MBConv con bloques Fused-MBConv, modulos de squeeze-and-excitation y conexiones residuales, disenada originalmente para reducir el coste de entrenamiento manteniendo la eficiencia en inferencia. El modelo parte de los pesos `IMAGENET1K_V1` de torchvision y conserva la cabeza de clasificacion de 1000 clases de ImageNet-1K.
+La base es EfficientNetV2-L, una red convolucional que combina bloques MBConv y Fused-MBConv con escalado compuesto de profundidad, anchura y resolucion. La variante L de torchvision opera con resolucion de entrada de 480x480 y produce 1000 clases. El modelo cargado aqui conserva esa cabeza de clasificacion y se inicializa desde los pesos `IMAGENET1K_V1` de torchvision.
 
-El autor indica que el modelo ha sido ajustado con entrenamiento adversarial, pero no se especifican en la informacion disponible el tipo de ataque empleado (FGSM, PGD, etc.), el valor de epsilon, el numero de pasos, la proporcion de ejemplos adversarios en el lote, el numero de tokens o imagenes vistas durante el ajuste, ni si se aplicaron tecnicas adicionales como RLHF, DPO o aumentos de datos. Tampoco se documentan innovaciones de inferencia (decodificacion especulativa, atencion lineal ni similares), algo esperable en un clasificador convolucional de imagen.
-
-El unico elemento de verificacion tecnica aportado es el hash sha256 calculado sobre la concatenacion del fichero de pesos y la hotkey del minero, lo que permite comprobar que los pesos publicados corresponden al artefacto registrado en la subred Perturb.
+El ajuste se realizo con entrenamiento adversarial para la subred Perturb de Bittensor (netuid 26). La model card no detalla el numero de pasos, el presupuesto de perturbacion (epsilon, norma Lp), el dataset de ajuste ni si se empleo un ataque concreto (FGSM, PGD u otro). Tampoco se documenta el uso de tecnicas como RLHF o DPO, que no aplican a un clasificador. El unico dato de trazabilidad es el hash on-chain `sha256(model.safetensors || hotkey)`, que permite verificar que los pesos publicados coinciden con los registrados por el minero en la cadena.
 
 ## Capacidades
 
-- Clasificacion de imagenes en 1000 categorias de ImageNet-1K, con salida de logits por clase.
-- Inferencia sobre imagenes de 480x480 pixeles con el pipeline de preprocesado fijado por el autor.
-- Extraccion de caracteristicas: al ser un `state_dict` de torchvision, la red troncal puede reutilizarse como backbone para tareas posteriores (deteccion, segmentacion, recuperacion por similitud) truncando la cabeza de clasificacion.
-- Robustez adversarial declarada por el autor, aunque sin metricas publicas que la cuantifiquen.
-- Participacion como minero en la subred Perturb (netuid 26) de Bittensor, con hash on-chain verificable.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision-lenguaje, tool calling, agentes ni modo de razonamiento extendido.
-- No hay soporte multilingue ni procesamiento de lenguaje natural de ningun tipo.
-- No se documentan capacidades de deteccion de objetos, segmentacion, OCR ni audio.
+- Clasificacion de imagenes en 1000 categorias de ImageNet-1K.
+- Robustez adversarial entrenada frente a perturbaciones de pixel, orientada a la evaluacion de la subred Perturb.
+- Inferencia determinista con el preprocesado estandar de torchvision (resize bicubico y crop central a 480).
+- Compatible con el ecosistema PyTorch/torchvision: carga directa con `load_state_dict` desde safetensors.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No incluye vision-lenguaje, deteccion, segmentacion ni audio.
 
 ## Casos de uso
 
-- Investigacion en robustez adversarial: el modelo sirve como punto de partida para medir la degradacion de exactitud bajo ataques FGSM o PGD y comparar curvas de robustez frente al EfficientNetV2-L original de torchvision.
-- Mineria en la subred Perturb (Bittensor netuid 26): un nodo puede desplegar estos pesos y verificar contra el hash on-chain que el artefacto coincide con el registrado por la hotkey del minero.
-- Etiquetado automatico de imagenes en pipelines internos: clasificacion a 1000 clases de ImageNet sobre lotes de imagenes a 480x480, util para preanotar datasets antes de una revision humana.
-- Moderacion de contenido como primera etapa: filtrado rapido de categorias concretas de ImageNet (por ejemplo, armas o determinados animales) con coste computacional muy bajo, dejando la decision final a un modelo mayor.
-- Control de calidad visual en manufactura: clasificacion de imagenes de producto capturadas a resolucion fija para descartar piezas con aspecto anomalo, reutilizando la red como extractor de caracteristicas y anadiendo una cabeza especifica.
-- Analitica de estanterias en retail: clasificacion de fotografias de producto para inventario automatico, apoyandose en la resolucion de 480x480 para capturar detalle fino en envases.
-- Procesamiento de camaras trampa en conservacion: clasificacion de fotos de fauna en las categorias de ImageNet que coincidan con especies locales, con inferencia en GPU de gama media.
-- Backbone para transferencia en dominios verticales: congelar el extractor y entrenar una cabeza ligera para clasificacion binaria o multiclase en imagenes medicas, industriales o agricolas.
-- Red teaming y evaluacion de seguridad: uso del modelo como sujeto de pruebas para medir la eficacia de perturbaciones imperceptibles antes de desplegar sistemas de vision en produccion.
+- Evaluacion de robustez adversarial: servir como checkpoint de referencia para medir la precision bajo ataques FGSM o PGD en un banco de pruebas propio, comparando con el EfficientNetV2-L base.
+- Participacion en la subred Perturb: replicar la inferencia del minero para verificar el hash on-chain y auditar la puntuacion obtenida en la competicion.
+- Clasificacion de imagenes en entornos con ruido de sensor: en pipelines de vision industrial donde la camara introduce artefactos, el ajuste adversarial puede reducir la degradacion de la precision frente al modelo original.
+- Filtrado y moderacion de contenido visual: clasificacion rapida de imagenes en 1000 clases como etapa previa a un modelo mas costoso, aprovechando su tamano contenido.
+- Investigacion en defensas adversariales: punto de partida para estudiar transferibilidad de ataques y comparar tecnicas de robustez sobre una arquitectura CNN conocida.
+- Etiquetado asistido en conjuntos propios: uso como preetiquetador en tareas que se mapeen a las clases de ImageNet, con revision humana posterior.
+- Benchmark interno de infraestructura: modelo de carga rapida (1,4 GB) para validar despliegues de inferencia en GPU antes de mover modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye exactitud top-1 ni top-5 en ImageNet-1K, ni metricas de robustez adversarial (exactitud bajo FGSM, PGD o AutoAttack) para este ajuste concreto. Tampoco se aportan mediciones de latencia, throughput ni consumo de memoria.
-
-| Metrica | Este modelo | Referencia |
-|---|---|---|
-| Exactitud top-1 en ImageNet-1K | no disponible | no disponible |
-| Exactitud top-5 en ImageNet-1K | no disponible | no disponible |
-| Exactitud bajo ataque adversarial | no disponible | no disponible |
-| Latencia de inferencia | no disponible | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye precision top-1/top-5 en ImageNet, ni metricas de robustez bajo ataque (por ejemplo, precision con epsilon fijo en norma L-infinito), ni comparaciones con el EfficientNetV2-L original. Tampoco hay datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM para los pesos: aproximadamente 476 MB en FP32 (119.027.848 parametros x 4 bytes), unos 238 MB en FP16/BF16 y unos 119 MB en INT8. Son estimaciones aritmeticas derivadas del recuento de parametros, no mediciones publicadas.
-- VRAM adicional para activaciones: al operar a 480x480 con lotes de tamano moderado, conviene reservar entre 1 y 2 GB adicionales en funcion del batch; el dato exacto no esta publicado.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. Cabe holgadamente en tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090 o incluso GTX 1660/RTX 2060 con lotes pequenos.
-- Despliegue en CPU: viable para inferencia de baja concurrencia, dado el reducido numero de parametros; no hay cifras de latencia publicadas.
-- Opciones de despliegue: al ser un `state_dict` de torchvision, la via documentada es cargarlo con `safetensors.torch.load_file` sobre `torchvision.models.efficientnet_v2_l(weights=None)`. Se puede exportar a TorchScript, ONNX o TensorRT para servir con Triton, TorchServe o un endpoint propio. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI, herramientas orientadas a modelos de lenguaje.
-- El autor indica que el repositorio ocupa 0,5 GB, consistente con un unico fichero de pesos en FP32.
-- Latencia y throughput: no disponibles (no se publican mediciones).
+- VRAM estimada para inferencia en fp32: en torno a 0,5 GB para los pesos (119 M parametros x 4 bytes), mas activaciones de la resolucion 480x480; un presupuesto de 2-4 GB es suficiente.
+- En fp16/bf16 los pesos ocupan aproximadamente 0,24 GB; la VRAM total depende del tamano de lote.
+- GPU recomendadas: cualquier GPU con al menos 4 GB, incluidas RTX 3060, RTX 4060, RTX 4090, A100 y H100. En consumer GPU cabe sin problema.
+- Despliegue: PyTorch + torchvision como via nativa (carga con `safetensors.torch.load_file`); tambien es posible exportar a TorchScript u ONNX para servir con Triton o similar, aunque no se publican artefactos exportados.
+- vLLM, llama.cpp, Ollama y TGI no aplican: son herramientas para modelos de lenguaje.
+- Latencia y throughput: no disponibles. En una RTX 4090 se espera un throughput alto por imagen dada la naturaleza CNN, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `ppped11/effv2l-rft-a` | 119.027.848 | 480x480 | Clasificacion ImageNet-1K con ajuste adversarial | apache-2.0 | Hugging Face (pesos propios) |
-| EfficientNetV2-L (torchvision, `IMAGENET1K_V1`) | ~119 M | 480x480 | Clasificacion ImageNet-1K | no disponible en la informacion proporcionada | torchvision |
-| EfficientNetV2-M (torchvision) | ~54 M | 480x480 | Clasificacion ImageNet-1K | no disponible en la informacion proporcionada | torchvision |
-| ConvNeXt-L (torchvision) | ~198 M | 224x224 | Clasificacion ImageNet-1K | no disponible en la informacion proporcionada | torchvision |
-| ViT-L/16 (torchvision) | ~307 M | 224x224 | Clasificacion ImageNet-1K | no disponible en la informacion proporcionada | torchvision |
+| Modelo | Parametros | Entrada | Tarea | Licencia | Robustez adversarial | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ppped11/effv2l-rft-a | 119,0 M | 480x480 | Clasificacion ImageNet-1K | Apache 2.0 | Entrenada (subred Perturb) | Hugging Face, 27 descargas |
+| torchvision efficientnet_v2_l (IMAGENET1K_V1) | 119,0 M | 480x480 | Clasificacion ImageNet-1K | BSD-3-Clause (torchvision) | No especifica | Amplia, via torchvision |
+| ConvNeXt-L (ImageNet-1K) | ~198 M | 224x224 | Clasificacion ImageNet-1K | MIT (implementacion) | No especifica | Amplia |
+| ViT-L/16 (ImageNet-1K) | ~304 M | 224x224 | Clasificacion ImageNet-1K | Apache 2.0 (segun checkpoint) | No especifica | Amplia |
 
-La comparacion se limita al recuento de parametros, resolucion de entrada y disponibilidad, ya que no hay datos publicados de exactitud ni de robustez para este ajuste. Frente a la variante M de la misma familia, este modelo duplica aproximadamente el numero de parametros; frente a alternativas convolucionales mas grandes como ConvNeXt-L o basadas en transformer como ViT-L/16, resulta mas ligero y mas rapido de servir, a costa de una capacidad de representacion presumiblemente menor.
+La comparacion con alternativas se limita a arquitectura y tamano: no hay metricas de precision publicadas para este checkpoint que permitan contrastar su rendimiento real frente a los modelos de la tabla.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de metricas: no se publican exactitud, robustez adversarial ni curvas de evaluacion, por lo que no es posible afirmar que el ajuste adversarial mejore al modelo base sin una evaluacion propia.
-- Procedimiento de entrenamiento no documentado: se desconoce el tipo de ataque, el epsilon, el numero de pasos y la composicion del conjunto de ajuste, lo que dificulta reproducir o auditar el resultado.
-- Sesgos heredados de ImageNet-1K: el conjunto de entrenamiento original presenta desequilibrios geograficos y culturales conocidos, y el ajuste adversarial no corrige ese sesgo. Las 1000 clases no cubren categorias frecuentes fuera del dominio occidental.
-- Vocabulario cerrado: el modelo solo puede predecir las 1000 clases de ImageNet-1K; no genera texto ni responde a instrucciones, por lo que no debe confundirse con un modelo multimodal.
-- Riesgo de clasificaciones erroneas con alta confianza en imagenes fuera de distribucion o con preprocesado distinto al especificado (otro tamano, otra normalizacion u otro metodo de redimensionado).
-- La resistencia a perturbaciones adversarias no implica robustez frente a corrupciones naturales (desenfoque, ruido de sensor, cambios de iluminacion); son fenomenos distintos y el modelo no aporta garantias sobre estos ultimos.
-- Restricciones de licencia: los pesos se declaran bajo Apache-2.0, lo que permite uso comercial, pero los datos de ImageNet-1K tienen sus propias condiciones de uso y la licencia del modelo base de torchvision deberia verificarse por separado antes de un despliegue comercial.
-- Verificacion de integridad: el hash on-chain solo cubre la concatenacion de `model.safetensors` y la hotkey; cualquier conversion posterior (ONNX, TensorRT, cuantizacion) queda fuera de esa garantia.
-- Modelo practicamente sin adopcion: cero descargas y cero likes en el momento de la consulta, sin historial de uso en produccion ni validacion por terceros.
-- NO usar como sistema de decision autonomo en dominios regulados (medicina, seguridad, justicia) sin evaluacion independiente y supervision humana.
+- Solo clasifica en las 1000 clases de ImageNet-1K; cualquier uso fuera de ese vocabulario requiere reentrenamiento de la cabeza.
+- No hay metricas publicadas de precision ni de robustez, por lo que no se puede verificar la mejora frente al EfficientNetV2-L base.
+- El ajuste adversarial esta orientado a la evaluacion de la subred Perturb; puede no generalizar a otros tipos de ataque, dominios o resoluciones distintas de 480x480.
+- Riesgo de sesgos heredados de ImageNet-1K: desequilibrios de clase, sesgos geograficos y culturales en las etiquetas.
+- Riesgo de alucinacion no aplica en el sentido de los modelos generativos, pero si de falsos positivos confiados en clases fuera de distribucion.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni documentacion de entrenamiento suficiente para una validacion rigurosa en produccion.
+- El preprocesado es obligatorio y especifico (bicubico a 480, crop central, mean=std=0,5); desviarse de el degrada la precision.
+- El modelo esta vinculado a una hotkey de Bittensor y a un hash on-chain; su valor practico depende de la continuidad de esa subred.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ppped11/effv2l-rft-a
 - Subred Perturb: https://perturbai.io
-- Bittensor (red de subredes descentralizadas): https://bittensor.com
-- Documentacion de torchvision para `efficientnet_v2_l`: https://pytorch.org/vision/stable/models/efficientnetv2.html
-- Repositorio de torchvision: https://github.com/pytorch/vision
-- Libreria safetensors: https://github.com/huggingface/safetensors
-
-Nota: las busquedas web realizadas no han devuelto resultados relevantes sobre este modelo; los enlaces encontrados correspondian a materiales escolares de lectoescritura sin relacion con el artefacto. No se dispone de paper, blog tecnico ni demo asociados.
+- Documentacion de torchvision EfficientNetV2: https://pytorch.org/vision/stable/models/efficientnetv2.html
+- Paper de EfficientNetV2: https://arxiv.org/abs/2104.00298
+- Documentacion de Bittensor: https://docs.bittensor.com

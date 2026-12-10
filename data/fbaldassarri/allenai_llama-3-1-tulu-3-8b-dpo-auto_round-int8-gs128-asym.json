@@ -5,7 +5,7 @@
   "author": "fbaldassarri",
   "url": "https://huggingface.co/fbaldassarri/allenai_Llama-3.1-Tulu-3-8B-DPO-auto_round-int8-gs128-asym",
   "created_at": "2026-12-06T14:43:15.000Z",
-  "updated_at": "2026-12-06T20:51:50.000Z",
+  "updated_at": "2026-12-09T22:07:16.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

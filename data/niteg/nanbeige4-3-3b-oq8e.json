@@ -30,8 +30,8 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 2,
+  "downloads_30d": 323,
   "trending_score": 0,
   "parameters": 4169800704,
   "parameters_human": "4.17B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mlx-community/Nanbeige4.3-3B-oQ8e",
+  "renamed_at": "2026-12-10T12:30:05.435Z",
   "benchmarks": [],
   "sources": []
 }

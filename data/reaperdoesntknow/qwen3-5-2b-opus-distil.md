@@ -2,89 +2,91 @@
 
 ## Resumen
 
-Qwen3.5-2B-Opus-Distil es un ajuste fino (fine-tune) del modelo base unsloth/Qwen3.5-2B, publicado por el usuario reaperdoesntknow bajo el sello Convergent Intelligence LLC (Research Division). Se trata de un checkpoint experimental de generacion de texto y razonamiento de 2.274.069.824 parametros, entrenado con Unsloth y Hugging Face TRL sobre la arquitectura Qwen3.5. El autor lo presenta explicitamente como un modelo de investigacion aun no evaluado con benchmarks, por lo que su interes es principalmente exploratorio.
+Qwen3.5-2B-Opus-Distil es un ajuste fino (fine-tune) del modelo base unsloth/Qwen3.5-2B, publicado por el usuario reaperdoesntknow bajo el sello Convergent Intelligence LLC (Research Division). Se trata de un checkpoint experimental de 2.274.069.824 parametros orientado a generacion de texto y razonamiento, entrenado con las herramientas Unsloth y Hugging Face TRL. El modelo hereda la arquitectura Qwen3.5 y se distribuye con licencia Apache-2.0.
 
-El modelo hereda la arquitectura y el tokenizador del Qwen3.5-2B original, pero incorpora un ajuste fino orientado a estilos de respuesta conversacionales y de razonamiento (la denominacion "Opus-Distil" sugiere una destilacion de trazas de un modelo mayor, aunque la model card no detalla el dataset ni el procedimiento exacto). Con 2,3 mil millones de parametros encaja en el segmento de modelos pequenos desplegables en hardware de consumo.
+El modelo se presenta explicitamente como un checkpoint de investigacion experimental que aun no ha sido evaluado con benchmarks, por lo que su utilidad practica debe validarse antes de cualquier uso en produccion. Su interes radica en ofrecer una variante ligera (2B) de la familia Qwen3.5 con un ajuste adicional orientado a estilos de respuesta tipo "Opus", pensada para experimentacion rapida en entornos con recursos limitados.
 
-Su relevancia actual es limitada pero practica: ofrece una alternativa Apache-2.0 de bajo coste computacional para prototipado de asistentes conversacionales en ingles, con la advertencia de que al no existir resultados publicados de evaluacion, cualquier uso en produccion requiere validacion propia.
+Con 2.274 millones de parametros y un repositorio de 4,7 GB, el modelo es desplegable en hardware de consumo y sirve como banco de pruebas para tecnicas de destilacion y ajuste fino sobre la base Qwen3.5-2B. La informacion publica disponible es escasa: la model card no detalla el dataset de entrenamiento, el numero de tokens ni los hiperparametros utilizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5); detalles internos no disponibles |
+| Arquitectura | Transformer (familia Qwen3.5; detalles de atencion no disponibles) |
 | Parametros totales | 2.274.069.824 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors en transformers, admite cuantizacion posterior (GPTQ, AWQ, GGUF) mediante herramientas externas |
+| Tipos de cuantizacion | no disponible en la model card; al ser safetensors, admite cuantizacion posterior a GGUF/AWQ mediante herramientas externas |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint unsloth/Qwen3.5-2B, un transformer decoder-only de la familia Qwen3.5 con 2.274.069.824 parametros. El entrenamiento se realizo con Unsloth y Hugging Face TRL, segun indica la model card. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o destilacion supervisada mas alla de la etiqueta "Distil" del nombre.
+El modelo es un ajuste fino del checkpoint unsloth/Qwen3.5-2B, que a su vez pertenece a la familia Qwen3.5. La model card no especifica la arquitectura interna mas alla de la etiqueta qwen3_5, por lo que no se dispone de datos sobre tipo de atencion, uso de MoE, ni estrategias de decodificacion. El pipeline declarado es text-generation, aunque las etiquetas del repositorio incluyen image-text-to-text, lo que sugiere que el modelo base podria tener capacidades multimodales; la model card no lo confirma ni lo detalla.
 
-Tampoco se documentan innovaciones tecnicas propias (atencion lineal, decodificacion especulativa, modos de razonamiento extendido) mas alla de las que pueda heredar del modelo base Qwen3.5-2B, cuyas caracteristicas no se detallan en la informacion proporcionada. El tag image-text-to-text en Hugging Face sugiere compatibilidad con entrada multimodal heredada del pipeline del modelo base, pero la model card solo declara text-generation y no describe capacidades de vision.
+El entrenamiento se realizo con Unsloth y Hugging Face TRL, herramientas habituales para ajuste fino eficiente en memoria. No se publican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o destilacion supervisada (pese al nombre "Opus-Distil"). El autor califica el checkpoint como experimental y no evaluado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento de tipo textual segun el ajuste "Opus-Distil"; sin benchmarks que lo confirmen.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: limitadas al ingles segun el campo language de la model card.
-- Capacidad especial de vision: el tag image-text-to-text aparece en Hugging Face, pero la model card no la describe ni la confirma.
-- Carga estandar via transformers con AutoModelForCausalLM y AutoTokenizer.
+- Generacion de texto en ingles.
+- Razonamiento basico y respuestas conversacionales (pipeline conversational declarado).
+- Soporte de tool calling / function calling: no disponible en la informacion publicada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles; la etiqueta image-text-to-text sugiere posible herencia multimodal del modelo base, sin confirmacion.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales en ingles: al ocupar unos 4,7 GB en safetensors en precision original, puede cargarse en una unica GPU de consumo para iterar sobre prompts y flujos de dialogo sin coste de infraestructura elevado.
-- Experimentacion academica con tecnicas de destilacion: sirve como punto de comparacion frente al modelo base unsloth/Qwen3.5-2B para estudiar el efecto del ajuste fino en dominios concretos.
-- Generacion de texto de bajo coste en entornos con recursos limitados: util para tareas de resumen, reescritura o clasificacion generativa donde no se requiere maxima calidad.
-- Base para fine-tunes posteriores: su licencia Apache-2.0 y su tamano permiten reentrenar o adaptar con LoRA en una sola GPU, partiendo de un checkpoint ya ajustado.
-- Educacion y demos: adecuado para talleres y tutoriales sobre Unsloth y TRL, ya que el flujo de entrenamiento esta documentado por el autor.
-- Evaluacion comparativa interna: util como linea base en pruebas A/B propias antes de adoptar modelos mayores, siempre que se validen las salidas.
+- Prototipado rapido de asistentes conversacionales en ingles: el tamano de 2B permite iterar en local con baja latencia y sin GPU dedicada, adecuado para validar prompts antes de escalar a modelos mayores.
+- Experimentacion academica con tecnicas de ajuste fino: sirve como referencia para comparar el efecto de Unsloth + TRL sobre la base Qwen3.5-2B.
+- Generacion de texto en entornos con recursos limitados: desplegable en una unica GPU de consumo o incluso en CPU con cuantizacion, para tareas de resumen o redaccion sencilla.
+- Filtrado y clasificacion de texto ligera: su tamano permite procesar lotes grandes de documentos en pipelines de preprocesamiento.
+- Base para nuevos fine-tunes: al estar bajo Apache-2.0, puede reutilizarse como punto de partida para ajustes especificos de dominio.
+- Educacion y demostraciones: util para ilustrar el ciclo completo de ajuste fino de un modelo Qwen3.5 en cursos o talleres.
+- Evaluacion comparativa de checkpoints experimentales: como banco de pruebas para medir deriva de calidad frente al modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card califica el checkpoint como "experimental research checkpoint. Not yet benchmarked".
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el checkpoint no ha sido evaluado ("Not yet benchmarked").
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16/bf16: aproximadamente 4,5-5 GB solo para pesos, mas overhead de activaciones y cache KV (estimacion orientativa, no publicada por el autor).
-- VRAM estimada en cuantizacion 8 bits: en torno a 2,5-3 GB; en 4 bits, aproximadamente 1,5-2 GB (estimaciones orientativas).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060 Ti, RTX 4060, RTX 4090); A100/H100 sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas en fp16, y en tarjetas de 4-6 GB con cuantizacion.
-- Opciones de despliegue: transformers (soporte oficial), vLLM, TGI, llama.cpp/Ollama tras conversion a GGUF, y frameworks de cuantizacion como GPTQ o AWQ.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16: aproximadamente 4,5 GB solo para pesos, mas overhead de activaciones y cache KV (estimacion orientativa de 6-8 GB en total).
+- En cuantizacion de 8 bits: en torno a 2,5-3 GB de VRAM.
+- En cuantizacion de 4 bits (GGUF Q4): en torno a 1,5-2 GB de VRAM.
+- GPU recomendadas: cualquier GPU con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090); para FP16 comodo, 12 GB o mas.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna con 8 GB o mas; tambien en CPU con llama.cpp/Ollama en cuantizacion baja.
+- Opciones de despliegue: transformers (segun la model card), vLLM, TGI, llama.cpp y Ollama (previa conversion a GGUF), dado el formato safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3.5-2B-Opus-Distil | 2,27 B | no disponible | Apache-2.0 | Fine-tune experimental sin benchmarks |
-| unsloth/Qwen3.5-2B (base) | ~2 B | no disponible | segun modelo base | Checkpoint original sin el ajuste "Opus-Distil" |
-| Qwen2.5-1.5B / 3B (generacion previa) | 1,5-3 B | 32 K (tipico en la familia Qwen2.5) | Apache-2.0 | Alternativa consolidada con benchmarks publicados |
-| Llama 3.2 1B / 3B | 1-3 B | 128 K (familia Llama 3.2) | Llama Community License | Requiere aceptar licencia; benchmarks publicados |
+| Qwen3.5-2B-Opus-Distil | 2,27B | no disponible | Apache-2.0 | Checkpoint experimental sin benchmarks |
+| unsloth/Qwen3.5-2B (base) | ~2B | no disponible | Apache-2.0 (segun repositorio base) | Modelo base sin el ajuste adicional |
+| Qwen2.5-1.5B / 3B (generacion previa) | 1,5B / 3B | 32K (tipico en la familia) | Apache-2.0 | Alternativa consolidada de tamano similar con benchmarks publicos |
+| Llama 3.2 1B / 3B | 1B / 3B | 128K | Llama 3.2 Community License | Alternativa de tamano similar con evaluacion publicada |
 
-La comparativa con modelos de la misma categoria es aproximada: no se dispone de datos de rendimiento del checkpoint ajustado, por lo que la eleccion frente a alternativas debe basarse en validacion propia.
+La comparacion con la familia Qwen2.5 y Llama 3.2 se ofrece como referencia de categoria; los datos de contexto de esos modelos no proceden de la informacion proporcionada para este modelo y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental sin benchmarks publicados: el autor advierte explicitamente que se validen las salidas antes de confiar en ellas.
-- Riesgo de alucinacion no cuantificado; al ser un fine-tune pequeno, la fidelidad factica puede degradarse respecto al base.
-- Soporte unicamente en ingles segun la model card; el rendimiento en castellano no esta garantizado.
-- Longitud de contexto no documentada; no se debe asumir la del modelo base sin verificacion.
-- Posibles sesgos heredados del dataset de ajuste fino, no descrito por el autor.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de evaluacion traslada al integrador toda la responsabilidad sobre calidad y seguridad.
-- El tag image-text-to-text sugiere capacidades multimodales heredadas, pero no estan documentadas ni validadas.
-- El nombre "Opus-Distil" no implica equivalence con modelos de mayor escala; es una etiqueta comercial del autor.
+- Checkpoint experimental sin benchmarks: el propio autor advierte de que no ha sido evaluado y recomienda validar las salidas antes de confiar en ellas.
+- Riesgo de alucinacion elevado en modelos de 2B, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- Idioma limitado al ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto no documentada; no se debe asumir una ventana larga sin verificacion empirica.
+- Posible deriva respecto al modelo base por el ajuste fino: la calidad puede degradarse en tareas no cubiertas por el dataset de entrenamiento (no publicado).
+- Licencia Apache-2.0: permite uso comercial, pero al ser un checkpoint experimental conviene una evaluacion propia antes de integrarlo en produccion.
+- Capacidades multimodales inciertas: la etiqueta image-text-to-text no esta respaldada por documentacion en la model card.
+- Sin garantias de soporte ni mantenimiento por parte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3.5-2B-Opus-Distil
-- Modelo base: https://huggingface.co/unsloth/Qwen3.5-2B
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-2B
 - Unsloth (repositorio): https://github.com/unslothai/unsloth
 - Hugging Face TRL: https://github.com/huggingface/trl

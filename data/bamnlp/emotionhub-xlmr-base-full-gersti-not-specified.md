@@ -2,91 +2,93 @@
 
 ## Resumen
 
-GerSti (not-specified) es un clasificador de emociones multietiqueta en alemán desarrollado por BamNLP (Universidad de Bamberg) dentro del proyecto emotionanalysis.de. Se construye mediante fine-tuning del modelo base FacebookAI/xlm-roberta-base sobre el corpus GerSti, un conjunto de titulares de noticias en alemán anotados con estímulos emocionales (Doan Dang, Oberländer y Klinger, 2021). El modelo resuelve la tarea de asignar una o varias emociones a un texto corto, devolviendo una probabilidad independiente por etiqueta tras aplicar una sigmoide sobre los logits.
+GerSti (not-specified) es un clasificador de emociones multietiqueta para aleman, desarrollado por BamNLP (Universidad de Bamberg) dentro del ecosistema emotionanalysis.de. Se trata de un fine-tuning de FacebookAI/xlm-roberta-base sobre el corpus GerSti, orientado a la deteccion de estimulos emocionales en titulares de noticias alemanas. El modelo resuelve la tarea de asignar una o varias etiquetas de emocion a un texto corto, devolviendo una probabilidad independiente por etiqueta mediante una sigmoide sobre los logits.
 
-La relevancia del modelo radica en su enfoque multietiqueta con umbrales calibrados por clase, lo que permite detectar emociones coexistentes (por ejemplo, miedo y sorpresa) en lugar de forzar una única categoría. El conjunto de etiquetas combina las emociones compartidas del proyecto (anger, disgust, fear, joy, sadness, surprise, shame_guilt, none) con etiquetas propias del corpus GerSti (hope, other), lo que lo hace útil para análisis de discurso emocional en titulares periodísticos.
+El modelo forma parte de una familia de clasificadores "EmotionHub" publicados por el mismo grupo, en este caso con la variante "full" (todas las etiquetas del corpus) y el subconjunto "not-specified". Cuenta con 278 millones de parametros en formato safetensors (float16), un repositorio de 0,6 GB y una ventana de entrada de 256 tokens segun el ejemplo de uso de la model card. Su relevancia es acotada: es un modelo de investigacion con muy pocas descargas (16) y sin likes, pensado para reproducibilidad academica mas que para despliegue comercial a gran escala.
 
-Con 278 millones de parámetros y pesos en float16, es un modelo compacto orientado a inferencia eficiente en CPU o GPU modesta. Su licencia CC BY 4.0 facilita el uso comercial con atribución, aunque su alcance lingüístico se limita al alemán y su validación macro-F1 de 0,377 indica un rendimiento moderado que conviene contextualizar antes de usarlo en producción.
+La licencia CC BY 4.0 permite uso comercial con atribucion, pero el rendimiento reportado es modesto (macro-F1 de validacion de 0,377), lo que lo situa como una herramienta de analisis exploratorio o como componente de un pipeline mayor, no como un clasificador de produccion de alta precision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificación multietiqueta |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabeza de clasificacion multietiqueta |
 | Parametros totales | 278.051.338 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (límite de XLM-RoBERTa base; el ejemplo de uso trunca a 256) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float16; admite cuantización estándar de transformers/ONNX) |
-| Idiomas soportados | de (alemán) |
+| Longitud de contexto | 256 tokens (segun el ejemplo de la model card; maximo del encoder XLM-R base: 512) |
+| Tipos de cuantizacion | float16 en los pesos publicados; no se documentan otras cuantizaciones |
+| Idiomas soportados | aleman (de) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (float16) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM-RoBERTa base, un transformer encoder de 12 capas y 278 millones de parámetros preentrenado de forma multilingüe sobre datos de CommonCrawl. Sobre esa base se añade una cabeza de clasificación lineal con una salida por etiqueta y se aplica una función sigmoide para obtener probabilidades independientes, configurando el problema como clasificación multietiqueta en lugar de softmax multiclase.
+El modelo es un fine-tuning de XLM-RoBERTa base, un transformer encoder de 12 capas y 278 millones de parametros, adaptado a clasificacion de secuencias multietiqueta. La cabeza de clasificacion produce un logit por cada una de las 10 etiquetas (anger, disgust, fear, joy, sadness, surprise, shame_guilt, none, hope, other) y la inferencia aplica una sigmoide para obtener probabilidades independientes, con umbrales ajustados por etiqueta (anger 0,60; disgust 0,50; fear 0,60; joy 0,35; sadness 0,45; surprise 0,40; shame_guilt 0,50; none 0,25; hope 0,50; other 0,10). Si ninguna etiqueta supera su umbral, se devuelve la mas probable.
 
-El fine-tuning se realizó sobre el corpus GerSti (Doan Dang, Oberländer y Klinger, 2021), centrado en la detección de estímulos emocionales en titulares de noticias alemanas, con semilla 13. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO, algo esperable en un modelo de clasificación. La innovación destacable es el uso de umbrales por etiqueta ajustados (anger 0,60; disgust 0,50; fear 0,60; joy 0,35; sadness 0,45; surprise 0,40; shame_guilt 0,50; none 0,25; hope 0,50; other 0,10), almacenados en `card.json`, que permiten calibrar la sensibilidad de cada emoción de forma independiente.
+El entrenamiento se realizo sobre el corpus GerSti (Doan Dang, Oberlander y Klinger, 2021, "Emotion Stimulus Detection in German News Headlines", KONVENS), en formato unificado de emotionanalysis.de, con semilla 13. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo RLHF/DPO (no aplicable en un encoder de clasificacion). Los pesos se publican en float16.
 
 ## Capacidades
 
-- Clasificación multietiqueta de emociones en textos en alemán: devuelve una probabilidad por cada una de las 10 etiquetas (anger, disgust, fear, joy, sadness, surprise, shame_guilt, none, hope, other).
-- Detección de emociones coexistentes gracias al esquema sigmoide con umbrales independientes.
-- Fallback al argmax cuando ninguna etiqueta supera su umbral, garantizando al menos una predicción.
-- Procesamiento de textos cortos y medianos (titulares, frases, párrafos breves) con truncamiento a 256 tokens en el ejemplo oficial.
-- Integración con la librería transformers y con text-embeddings-inference (tag `endpoints_compatible`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es un clasificador puro.
-- Capacidad multilingüe limitada: aunque el modelo base es multilingüe, el fine-tuning y la validación se restringen al alemán.
+- Clasificacion de emociones multietiqueta en textos alemanes: devuelve una probabilidad por etiqueta y permite predicciones multiples simultaneas.
+- Etiquetas cubiertas: anger, disgust, fear, joy, sadness, surprise, shame_guilt, none, hope, other.
+- Umbrales ajustados por etiqueta, configurables a traves de `card.json`.
+- Deteccion de estimulos emocionales en titulares de noticias (dominio de entrenamiento).
+- Entrada de hasta 256 tokens (truncamiento en el ejemplo de uso).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Capacidades multilingues limitadas al aleman segun la model card, aunque el backbone XLM-R tenga preentrenamiento multilingue.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Análisis de titulares periodísticos: el modelo fue entrenado específicamente sobre titulares de noticias alemanas, por lo que puede etiquetar automáticamente la carga emocional de cabeceras en medios y detectar patrones de sesgo editorial a lo largo del tiempo.
-- Monitorización de reputación de marca: procesar menciones y reseñas en alemán para clasificar emociones predominantes (ira, alegría, miedo) y priorizar alertas cuando la probabilidad de anger o disgust supera sus umbrales.
-- Moderación de comunidades: filtrar comentarios con alta probabilidad de shame_guilt u otras emociones negativas para revisión humana, aprovechando la salida multietiqueta para no perder matices.
-- Investigación en psicología y lingüística computacional: anotar corpus de texto alemán con emociones múltiples para estudios de discurso, usando los umbrales calibrados como parámetro configurable del análisis.
-- Análisis de opiniones de clientes: clasificar feedback en alemán por emoción para enrutar tickets hacia equipos especializados (por ejemplo, quejas con fear o anger a atención prioritaria).
-- Enriquecimiento de pipelines de datos: generar características emocionales para modelos downstream de recomendación de contenidos o segmentación de audiencias en medios germanoparlantes.
-- Detección de esperanza (hope) en discurso público: al incluir una etiqueta específica poco común en otros modelos, resulta útil para análisis de campañas, discursos políticos o comunicación institucional.
+- Analisis de sentimiento emocional en prensa alemana: clasificar titulares de noticias en las 10 etiquetas para estudios de medios o monitorizacion de tendencias editoriales, aprovechando que el corpus de entrenamiento son precisamente titulares.
+- Investigacion en linguistica computacional: reproducir experimentos de deteccion de estimulos emocionales (tarea GerSti) y comparar con otros modelos de la familia EmotionHub.
+- Moderacion de contenido asistida: como primera capa para marcar textos con alta probabilidad de anger, disgust o fear y derivarlos a revision humana.
+- Enriquecimiento de datasets: etiquetar automaticamente corpus alemanes con emociones para posterior entrenamiento o analisis estadistico.
+- Analisis de opinion de producto o redes sociales en aleman: detectar emociones dominantes en resenas o comentarios cortos, con la cautela del macro-F1 bajo.
+- Componente en pipelines de NLP: integrar como paso de clasificacion dentro de un sistema mayor (por ejemplo, resumen de feedback de clientes) mediante transformers o text-embeddings-inference.
+- Filtrado previo en sistemas de alerta: identificar textos con carga emocional negativa (sadness, shame_guilt) para priorizar atencion.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Validation macro-F1 | 0,377 |
+| Macro-F1 (validacion) | 0,377 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El único dato de rendimiento reportado es el macro-F1 de validación de 0,377, que debe interpretarse con cautela dado el desequilibrio típico de las tareas multietiqueta con etiquetas poco frecuentes (hope, other).
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento reportado es el macro-F1 de validacion de 0,377, que debe interpretarse con cautela dado el desbalance de clases y la naturaleza multietiqueta del problema.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 (tamaño del repo), alrededor de 1,1 GB en float32. Con cuantización a int8 se puede reducir por debajo de 0,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tarjetas como RTX 3060, RTX 4060, T4 o superiores son suficientes. Para lotes grandes, A100 o H100 aportan throughput adicional pero no son necesarias.
-- Cabe holgadamente en GPU de consumo (GTX 1650, RTX 3050, RTX 4090) e incluso en CPU para inferencia por lotes moderados.
-- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference (soporte nativo por el tag `endpoints_compatible`), ONNX Runtime, y exportación a llama.cpp no aplica (no es un modelo generativo). vLLM y TGI no están orientados a clasificación, aunque TGI podría adaptarse.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos por muestra en GPU moderna y decenas de milisegundos en CPU.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 (278 M de parametros), alrededor de 1,1 GB en float32.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100. Una RTX 3060, RTX 4090 o incluso CPU es viable para lotes pequenos.
+- Cabe en GPU consumer: si, con amplio margen (por debajo de 2 GB de VRAM).
+- Opciones de despliegue: transformers (libreria nativa), text-embeddings-inference (tag endpoints_compatible), y en general cualquier runtime compatible con safetensors y arquitectura XLM-RoBERTa.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos por lote en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Tarea | Licencia |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-xlmr-base-full-gersti-not-specified | 278 M | 512 | de | Clasificación multietiqueta de emociones | CC BY 4.0 |
-| FacebookAI/xlm-roberta-base | 278 M | 512 | multilingüe | Modelo base (no clasificador) | MIT |
-| Modelos de la familia emotionanalysis.de (BamNLP) | no disponible | no disponible | de | Clasificación de emociones | no disponible |
+| bamnlp/emotionhub-xlmr-base-full-gersti-not-specified | 278 M | 256 tokens | Clasificacion de emociones (de) | CC BY 4.0 | Hugging Face |
+| Otros modelos de la familia EmotionHub (BamNLP) | no disponible | no disponible | Clasificacion de emociones | no disponible | Hugging Face (mismo autor) |
+| XLM-RoBERTa base (modelo base) | 278 M | 512 tokens | Masked LM / encoder generico | MIT (modelo base) | Hugging Face |
 
-No se dispone de información sobre benchmarks comparativos con otros clasificadores de emociones en alemán en la documentación proporcionada. La comparación con el modelo base es directa en arquitectura y tamaño, pero no en tarea. Para alternativas específicas de clasificación emocional en alemán (por ejemplo, variantes de GermEval o modelos de la propia familia emotionanalysis.de) no hay datos de rendimiento disponibles en esta ficha.
+No se dispone de datos de rendimiento comparativo con alternativas especificas en la informacion proporcionada. La comparacion mas directa es con el resto de variantes EmotionHub del mismo autor, cuyos detalles no se incluyen en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Rendimiento moderado: un macro-F1 de validación de 0,377 indica que la clasificación precisa, especialmente en etiquetas minoritarias como hope u other, es limitada. No debe usarse como única fuente de decisión en aplicaciones sensibles.
-- Sesgo de dominio: entrenado sobre titulares de noticias alemanas (GerSti), por lo que su rendimiento puede degradarse en otros géneros textuales (conversación, literatura, redes sociales).
-- Cobertura lingüística restringida al alemán: aunque el modelo base es multilingüe, el fine-tuning no garantiza un comportamiento fiable en otros idiomas.
-- Riesgo de falsos positivos y negativos por el esquema de umbrales: los umbrales están calibrados para el corpus de validación y pueden no transferirse a otros dominios sin recalibración.
-- Etiquetas solapadas conceptualmente (shame_guilt, other, none) pueden generar ambigüedad en la anotación y en las predicciones.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero exige citar los papers de los corpus de entrenamiento (Doan Dang, Oberländer y Klinger, 2021).
-- El modelo no genera texto ni razona: cualquier uso que requiera explicaciones o justificaciones de la emoción detectada necesita capas adicionales.
-- Fecha de creación del repositorio (2026-11-24) y bajo número de descargas (2) sugieren poca validación comunitaria; conviene evaluar en el dominio propio antes de producción.
+- Rendimiento modesto: macro-F1 de validacion de 0,377, lo que indica precision limitada y riesgo de falsos positivos y negativos en produccion.
+- Dominio restringido: entrenado sobre titulares de noticias alemanas; puede degradarse en otros generos (conversacion, textos largos, redes sociales).
+- Solo aleman: aunque el backbone XLM-R es multilingue, la model card declara unicamente aleman; el uso en otros idiomas no esta validado.
+- Sesgos: no se documentan analisis de sesgo; al derivar de noticias, puede heredar sesgos editoriales del corpus.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero la clasificacion puede ser erronea o inestable con entradas fuera de dominio.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribucion; ademas debe citarse el paper del corpus GerSti (Doan Dang, Oberlander y Klinger, 2021).
+- Ventana limitada: truncamiento a 256 tokens en el ejemplo de uso; textos mas largos pierden informacion.
+- Madurez: 16 descargas y 0 likes; sin validacion comunitaria amplia ni mantenimiento documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-full-gersti-not-specified
-- Proyecto emotionanalysis.de: https://www.emotionanalysis.de/
+- Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-full-gersti-not-specified
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Paper del corpus de entrenamiento: Doan Dang, Oberländer y Klinger (2021), "Emotion Stimulus Detection in German News Headlines", KONVENS.
+- Paper del corpus GerSti: https://aclanthology.org/2021.konvens-1.7/
+- Datasets emotionanalysis.de (GerSti not-specified): https://www.emotionanalysis.de/datasets/#gersti@not-specified
+- Portal emotionanalysis.de: https://www.emotionanalysis.de/

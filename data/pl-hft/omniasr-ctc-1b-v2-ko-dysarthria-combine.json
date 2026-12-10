@@ -5,7 +5,7 @@
   "author": "PL-HFT",
   "url": "https://huggingface.co/PL-HFT/omniasr-ctc-1b-v2-ko-dysarthria-combine",
   "created_at": "2026-12-07T11:30:08.000Z",
-  "updated_at": "2026-12-07T11:41:44.000Z",
+  "updated_at": "2026-12-10T02:05:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -23,21 +23,21 @@
     "omnilingual-asr",
     "ctc",
     "ko",
-    "base_model:PL-HFT/omniasr-ctc-1b-v2-ko-dysarthria-lora",
-    "base_model:merge:PL-HFT/omniasr-ctc-1b-v2-ko-dysarthria-lora",
+    "base_model:PL-HFT/omniASR-CTC-1B-v2-ko-dysarthria-LoRA",
+    "base_model:merge:PL-HFT/omniASR-CTC-1B-v2-ko-dysarthria-LoRA",
     "license:apache-2.0",
     "model-index",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 12,
+  "likes": 1,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": 975675056,
   "parameters_human": "975.7M",
   "storage_bytes": 3902793128,
   "storage_human": "3.9 GB",
   "context_length": null,
-  "base_model": "omniASR_CTC_1B_v2, PL-HFT/omniasr-ctc-1b-v2-ko-dysarthria-combine-lora",
+  "base_model": "omniASR_CTC_1B_v2, PL-HFT/omniASR-CTC-1B-v2-ko-dysarthria-LoRA",
   "formats": [
     "safetensors"
   ],
@@ -47,8 +47,57 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "PL-HFT/omniasr-ctc-1b-v2-ko-dysarthria",
-  "renamed_at": "2026-12-08T04:49:42.096Z",
-  "benchmarks": [],
+  "renamed_to": "PL-HFT/omniASR-CTC-1B-v2-ko-dysarthria",
+  "renamed_at": "2026-12-10T05:10:12.952Z",
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Korean Combined Dysarthria + Typical Speech Test (AI-Hub 013 + 109)",
+      "metric": "CER (%) - Combined Test (N=38,599)",
+      "value": 4.3
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Korean Combined Dysarthria + Typical Speech Test (AI-Hub 013 + 109)",
+      "metric": "WER (%) - Combined Test (N=38,599)",
+      "value": 15.69
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Korean Dysarthria Speech Test (AI-Hub 013)",
+      "metric": "CER (%) - Dysarthria Test (N=15,495)",
+      "value": 2.11
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Korean Dysarthria Speech Test (AI-Hub 013)",
+      "metric": "WER (%) - Dysarthria Test (N=15,495)",
+      "value": 7.24
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Korean Typical Speech Test (AI-Hub 109)",
+      "metric": "CER (%) - Typical Test (N=23,104)",
+      "value": 5.7
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Korean Typical Speech Test (AI-Hub 109)",
+      "metric": "WER (%) - Typical Test (N=23,104)",
+      "value": 20.96
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "External Korean Lecture Speech Test (AI-Hub 71627)",
+      "metric": "CER (%) - External Korean Test (N=10,000)",
+      "value": 16.49
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "External Korean Lecture Speech Test (AI-Hub 71627)",
+      "metric": "WER (%) - External Korean Test (N=10,000)",
+      "value": 42.53
+    }
+  ],
   "sources": []
 }

@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Spotify - Web Player: Music for everyone",
-      "url": "https://open.spotify.com/",
-      "snippet": "Preview of Spotify Sign up to get unlimited songs and podcasts with occasional ads. No credit card needed."
-    },
-    {
-      "title": "Spotify – Download for Desktop",
-      "url": "https://open.spotify.com/download",
-      "snippet": "Download Spotify for your device Enjoy high-quality audio, offline playback, and a friend activity feed that lets you see what your …"
-    },
-    {
-      "title": "Windows download - Spotify",
-      "url": "https://www.spotify.com/in-en/download/windows/",
-      "snippet": "Listen on mobile and tablet, too Using Spotify on your phone or tablet is free, easy, and fun."
-    },
-    {
-      "title": "Spotify – Web Player",
-      "url": "https://spotify.link/8JnKrNFWLob",
-      "snippet": "Spotify is the best way to listen to music on mobile or tablet. Search for any track, artist or album and listen for free. Make and share …"
-    },
-    {
-      "title": "Spotify",
-      "url": "https://accounts.spotify.com/en/login?nosignup=true",
-      "snippet": "or Continue with Google Continue with Facebook Continue with Apple"
-    }
-  ]
+  "sources": []
 }

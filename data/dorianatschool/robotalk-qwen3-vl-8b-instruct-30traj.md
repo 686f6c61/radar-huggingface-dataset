@@ -2,101 +2,97 @@
 
 ## Resumen
 
-RoboTalk-Qwen3-VL-8B-Instruct-30traj es un adaptador LoRA de una sola epoca entrenado por el usuario DorianAtSchool sobre el modelo base Qwen/Qwen3-VL-8B-Instruct. No es un modelo autonomo: se distribuye como pesos de adaptador PEFT (0,2 GB) que requieren cargar el modelo base de Qwen y su procesador. Su objetivo concreto no es la conversacion general, sino predecir la siguiente llamada a herramienta (next tool call) dentro de un protocolo de coordinacion entre dos agentes con contextos parcialmente observables y un esquema coordinador-seguidor.
+RoboTalk-Qwen3-VL-8B-Instruct-30traj es un adaptador LoRA de una sola epoca entrenado sobre el modelo vision-lenguaje Qwen3-VL-8B-Instruct de Alibaba Qwen. Lo desarrolla DorianAtSchool en el contexto del proyecto de investigacion RoboTalk, orientado al estudio de coordinacion multi-agente en un simulador de hogar. El adaptador no es un modelo autonomo: requiere cargar el modelo base Qwen3-VL-8B-Instruct junto con PEFT para funcionar.
 
-El entrenamiento se realizo con 30 trayectorias por tarea sobre 43 tareas del dataset RoboTalk, lo que suma 1.290 trayectorias de entrenamiento, y se reservaron diez tareas adicionales como conjunto de retencion (held out). La evaluacion cerrada reporta un 81,86% de exitos sin errores en las tareas vistas (352/430 episodios) frente a un 45,00% en las tareas retenidas (45/100), una diferencia que refleja un sobreajuste claro al conjunto de entrenamiento.
+El problema que aborda es la prediccion de la siguiente llamada a herramienta (next tool call) en un protocolo coordinador-seguidor con dos agentes que mantienen contextos parcialmente observables y separados. Se entrena sobre 1.290 trayectorias (30 por tarea en 43 tareas) y se evalua en un conjunto fijo de 10 tareas reservadas. La hipotesis central es que una unica politica compartida puede controlar a ambos agentes respetando el protocolo de comunicacion.
 
-Su relevancia es de nicho pero especifica: sirve como banco de pruebas de investigacion sobre coordinacion de alto nivel en simuladores domesticos y sobre el uso de modelos vision-lenguaje como politica compartida para multiples agentes. No esta pensado para control de hardware real ni para despliegues criticos para la seguridad, y no se le asigna una licencia propia de adaptador.
+Es relevante ahora porque aplica un VLM de 8B con capacidades de tool calling a un dominio de robotica simbolica multi-agente, con evaluacion en bucle cerrado (closed-loop) y metricas de exito libres de errores. El modelo base aporta vision y contexto largo; el adaptador especializa la capa de lenguaje para el protocolo RoboTalk. La licencia es Apache-2.0 tanto para el adaptador como para el modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer vision-lenguaje denso (Qwen/Qwen3-VL-8B-Instruct); los pesos LoRA se aplican solo al modelo de lenguaje, no al backbone de vision |
-| Parametros totales | Modelo base: 8B (Qwen3-VL-8B-Instruct). El adaptador usa rango LoRA 16 y alpha 32; el numero exacto de parametros entrenables no esta disponible. Tamano del repositorio: 0,2 GB |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible como cifra oficial del adaptador. El entrenamiento se realizo con un limite de secuencia de 8.192 tokens, incluidos los tokens visuales |
-| Tipos de cuantizacion | No disponible. El ejemplo de carga oficial usa bfloat16; el adaptador se distribuye en safetensors |
-| Idiomas soportados | Ingles (en) |
-| Licencia | No disponible. La model card no asigna licencia separada al adaptador; el modelo base Qwen3-VL-8B-Instruct se distribuye bajo Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA de PEFT). Requiere el modelo base en safetensors de Hugging Face |
+| Arquitectura | Transformer vision-lenguaje (Qwen3-VL) con adaptador LoRA |
+| Parametros totales | 8B en el modelo base (adaptador LoRA aparte) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (limite de entrenamiento: 8.192 tokens incluyendo tokens visuales) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; cuantizacion aplicable al modelo base) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-VL-8B-Instruct, un modelo denso de tipo vision-lenguaje de la familia Qwen3-VL: recibe texto e imagenes y genera texto. Los pesos publicados son exclusivamente LoRA sobre el modelo de lenguaje, con rango 16, alpha 32 y dropout 0,05; no se ha ajustado de forma independiente el backbone de vision. El repositorio no incluye estados del optimizador ni rutas de la maquina de entrenamiento, pero si los ficheros `training_config.json` (ajustes saneados), `task_split.json` (pertenencia de tareas) y `evaluation_results.json` (recuentos y ajustes de evaluacion).
+El adaptador se aplica sobre Qwen3-VL-8B-Instruct, un transformer vision-lenguaje que procesa observaciones visuales por agente junto con historiales privados y definiciones globales de herramientas. El LoRA tiene rango 16, alpha 32 y dropout 0.05, y se entrena durante una epoca con tasa de aprendizaje 1e-4, weight decay 0.01, schedule coseno y 3% de warmup. El batch efectivo es de 64 en cuatro GPUs y la secuencia se limita a 8.192 tokens incluyendo tokens visuales. La semilla es 42. Los pesos liberados contienen solo LoRA del modelo de lenguaje, no del backbone visual.
 
-El entrenamiento consistio en una epoca con tasa de aprendizaje 1e-4, weight decay 0,01, planificador coseno con 3% de calentamiento, semilla 42 y tamano de lote efectivo de 64 repartido en cuatro GPU, con el limite de 8.192 tokens por secuencia ya citado. Los datos proceden del dataset DorianAtSchool/RoboTalk: 30 trayectorias por tarea sobre 43 tareas (1.290 trayectorias) y diez tareas reservadas. El objetivo de prediccion es la siguiente llamada a herramienta, y una unica politica compartida controla dos agentes con contextos parcialmente observables bajo un protocolo coordinador-seguidor. La model card indica ademas que los conjuntos a mayor escala contienen las selecciones de menor escala, por lo que existen variantes con mas trayectorias por tarea. Reproducir las puntuaciones exige aportar el objetivo de la tarea, el estado inicial, las definiciones globales de herramientas, las observaciones visuales por agente, los historiales privados y el protocolo de comunicacion completo; los historiales no incluyen indices de paso y un prompt de chat generico no es suficiente.
+El dataset RoboTalk comprende 43 tareas de entrenamiento con 30 trayectorias cada una (1.290 trayectorias) y 10 tareas reservadas para evaluacion. El objetivo de prediccion es la siguiente llamada a herramienta dentro de un protocolo coordinador-seguidor con dos agentes de contexto parcialmente observable. No se menciona RLHF ni DPO; el entrenamiento es supervisado sobre trayectorias. La innovacion principal es la politica compartida que controla a ambos agentes con un unico adaptador, y la evaluacion en bucle cerrado con maquina de estados finitos (FSM) que exige alcanzar el objetivo simbolico sin llamadas rechazadas.
 
 ## Capacidades
 
-- Prediccion de la siguiente llamada a herramienta (next tool call) en un entorno de simulacion con definiciones de herramientas proporcionadas en el prompt.
+- Prediccion de la siguiente llamada a herramienta en un protocolo multi-agente coordinador-seguidor.
+- Procesamiento de observaciones visuales por agente (image-text-to-text) heredado de Qwen3-VL.
+- Gestion de contextos parcialmente observables y separados para dos agentes con una politica compartida.
 - Soporte de tool calling mediante la plantilla de chat del modelo base.
-- Coordinacion multiagente: una misma politica controla dos agentes con contextos parcialmente observables y un protocolo coordinador-seguidor.
-- Procesamiento multimodal de entrada: texto e imagenes (pipeline image-text-to-text), con las observaciones visuales por agente integradas en el contexto.
-- Ejecucion de episodios de multiples pasos (multi-step) con objetivo simbolico y estructura de maquina de estados finitos (FSM).
-- Dos modos de inferencia distintos segun la evaluacion: modo instruct (temperatura 0, presupuesto de salida de 256 tokens) y modo thinking (temperatura 0,6, top-p 0,95, top-k 20, presupuesto de salida de 2.048 tokens).
-- Capacidad multilingue: limitada al ingles segun los metadatos del repositorio.
-- No se documentan capacidades de audio, generacion de imagen ni otras modalidades adicionales.
+- Razonamiento multi-paso dentro de episodios de simulacion de tareas del hogar.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- Modo Instruct (temperatura 0, presupuesto de 256 tokens) y modo Thinking (temperatura 0.6, top-p 0.95, top-k 20, presupuesto de 2.048 tokens).
 
 ## Casos de uso
 
-- Investigacion en coordinacion multiagente: el adaptador actua como politica compartida para dos agentes con observabilidad parcial, lo que permite estudiar protocolos coordinador-seguidor en simulacion sin disenar dos politicas separadas.
-- Evaluacion de generalizacion entre tareas: con 43 tareas de entrenamiento y 10 retenidas, sirve como banco de pruebas para medir la brecha entre tareas vistas (81,86%) y no vistas (45,00%) en tareas de planificacion con herramientas.
-- Prototipado de agentes que emiten llamadas a herramientas en simuladores domesticos: al predecir la siguiente tool call, encaja en bucles de ejecucion con validacion de llamadas y criterio simbolico de exito.
-- Aprendizaje por imitacion sobre trayectorias: el dataset RoboTalk y los ficheros de particion permiten reproducir el entrenamiento y comparar variantes (por ejemplo, mas trayectorias por tarea) con una receta LoRA de coste reducido.
-- Estudio de eficiencia de adaptadores: con rango 16 y 0,2 GB de repositorio, es un caso practico para medir cuanto rendimiento aporta un ajuste LoRA ligero frente al modelo base sin ajustar en una tarea de decision estructurada.
-- Analisis de modos de razonamiento: comparar el modo instruct (256 tokens de salida) con el modo thinking (2.048 tokens de salida) permite estudiar el coste y el beneficio del razonamiento extendido en tareas de llamada a herramientas.
-- Docencia y experimentacion con PEFT: el ejemplo de carga con Transformers y PEFT sobre un VLM de 8B es reproducible en un unico nodo de cuatro GPU o, en cuantizacion, en hardware mas modesto.
+- Investigacion en coordinacion multi-agente: el adaptador permite estudiar como una politica compartida resuelve tareas con dos agentes de informacion parcial, usando el simulador RoboTalk y el protocolo coordinador-seguidor como banco de pruebas reproducible.
+- Evaluacion de planificacion simbolica con VLM: sirve para medir la tasa de exito libre de errores en tareas del hogar, comparando variantes Instruct y Thinking con los mismos episodios y cohortes fijas.
+- Generacion de llamadas a herramienta en pipelines de agentes: el modelo predice la siguiente accion estructurada, lo que permite integrarlo como modulo de decision en un orquestador que ejecute las llamadas contra un entorno simulado.
+- Estudio de generalizacion a tareas no vistas: con 10 tareas reservadas y una tasa de exito del 45%, es util para analizar la brecha entre tareas de entrenamiento y tareas nuevas en dominios de robotica simbolica.
+- Reproduccion de resultados academicos: el script `scripts/reproduce.py` del repositorio permite regenerar las cifras del paper y la figura 6 con el adaptador publicado.
+- Base para ablaciones de escala de datos: como los datasets mayores contienen las selecciones menores, el adaptador de 30 trayectorias sirve como punto de comparacion frente a variantes con mas datos por tarea.
+- Analisis de razonamiento visual en agentes: al recibir observaciones visuales por agente, permite investigar como el VLM usa la informacion visual para decidir la siguiente llamada en contextos parciales.
 
 ## Benchmarks y rendimiento
 
-Se presentan los unicos resultados publicados en la informacion disponible: evaluacion en bucle cerrado con comunicacion completa, diez episodios por tarea y muestreo nativo de cohorte fija 43/10. El exito FSM sin errores implica alcanzar el objetivo simbolico sin llamadas rechazadas. Los intervalos son intervalos de Wilson al 95% sobre episodios, no sobre tareas remuestreadas.
+Evaluacion en bucle cerrado con comunicacion completa, diez episodios por tarea y cohortes fijas de 43/10 tareas. El exito libre de errores (FSM) exige alcanzar el objetivo simbolico sin llamadas rechazadas. Los intervalos son del 95% de Wilson sobre episodios.
 
-| Particion | Exitos sin errores / episodios | Tasa de exito | Intervalo 95% |
-|---|---:|---:|---:|
-| Tareas de entrenamiento (in_training_tasks) | 352/430 | 81,86% | 77,94–85,22% |
-| Tareas retenidas (held_out_tasks) | 45/100 | 45,00% | 35,61–54,76% |
+| Split | Exitos sin errores / episodios | Tasa de exito | Intervalo 95% |
+|---|---:|---:|---|
+| in_training_tasks | 352/430 | 81,86% | 77,94–85,22% |
+| held_out_tasks | 45/100 | 45,00% | 35,61–54,76% |
 
-Ajustes de inferencia declarados: modo instruct con temperatura 0 y 256 tokens de salida; modo thinking con temperatura 0,6, top-p 0,95, top-k 20 y 2.048 tokens de salida. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 8B en bfloat16 ocupa aproximadamente 16 GB solo en pesos, a lo que hay que sumar el codificador visual, activaciones y cache KV para 8.192 tokens; en la practica, entre 20 y 24 GB para una ejecucion comoda en bfloat16. En cuantizacion de 8 bits, en torno a 9-11 GB; en 4 bits, en torno a 6-8 GB. Son estimaciones de orden de magnitud, no cifras publicadas por el autor.
-- El adaptador en si apenas anade VRAM: el repositorio completo pesa 0,2 GB.
-- GPU recomendadas: A100, H100 o L40S para bfloat16 con lotes grandes; en el entrenamiento se usaron cuatro GPU con lote efectivo 64, aunque el modelo concreto no se especifica.
-- GPU de consumo: cabe en una RTX 4090 (24 GB) en bfloat16 con secuencias moderadas y en tarjetas de 12-16 GB si se cuantiza el modelo base a 8 o 4 bits. Los ajustes de evaluacion usan salidas de 256 o 2.048 tokens, lo que suaviza el pico de memoria frente a contextos muy largos.
-- Opciones de despliegue: Transformers con soporte Qwen3-VL mas PEFT (el camino documentado por el autor) y servidores compatibles con modelos vision-lenguaje como vLLM o TGI. El uso con llama.cpp u Ollama requeriria fusionar el adaptador en el modelo base y convertirlo a GGUF, algo no documentado en la informacion disponible.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni latencias por episodio.
+- VRAM estimada para inferencia: el modelo base es de 8B; en bfloat16 requiere aproximadamente 16 GB solo para pesos, mas memoria para tokens visuales y cache KV. El adaptador LoRA anade una fraccion minima (repo de 0,2 GB).
+- GPU recomendadas: A100 o H100 para evaluacion completa con vLLM; el entrenamiento se realizo en cuatro GPUs con batch efectivo de 64.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con cuantizacion del modelo base, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: Transformers con soporte Qwen3-VL y PEFT (carga indicada en la model card); vLLM para la reproduccion de la evaluacion (contenedor vLLM y una GPU segun el repositorio).
+- Latencia y throughput: no disponibles en la informacion proporcionada. La evaluacion usa temperatura 0 y 256 tokens de salida en modo Instruct, y 2.048 tokens en modo Thinking.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RoboTalk-Qwen3-VL-8B-Instruct-30traj | 8B base + LoRA r16/a32 | No disponible (entrenamiento a 8.192 tokens) | 81,86% en tareas vistas; 45,00% en retenidas (exito FSM sin errores) | No especificada para el adaptador; base Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-VL-8B-Instruct (modelo base sin ajustar) | 8B | No disponible en la informacion proporcionada | No disponible: no se reporta evaluacion del base en el mismo protocolo | Apache-2.0 | Hugging Face |
-| Otras variantes RoboTalk del mismo autor (mayor numero de trayectorias por tarea) | 8B base + LoRA | No disponible (entrenamiento a 8.192 tokens) | No disponible; la model card solo indica que los conjuntos mayores contienen las selecciones menores | No especificada | Hugging Face |
-| Otros adaptadores vision-lenguaje para robotica de 7-8B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| RoboTalk-Qwen3-VL-8B-Instruct-30traj | 8B (base) + LoRA | no disponible | Adaptador LoRA para coordinacion multi-agente y tool calling | apache-2.0 | Hugging Face |
+| Qwen3-VL-8B-Instruct | 8B | no disponible | VLM generalista con tool calling | apache-2.0 | Hugging Face |
+| Alternativas de robotica multi-agente | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos verificables en la informacion proporcionada para comparar con alternativas externas de la misma categoria (por ejemplo, adaptadores sobre Qwen2.5-VL u otros VLM de 7-8B orientados a robotica), por lo que esas filas se marcan como no disponibles.
+La comparativa con otros adaptadores de robotica multi-agente no esta disponible en la informacion proporcionada. El unico punto de referencia directo es el modelo base sin adaptar, para el que no se ofrecen cifras en la model card.
 
 ## Limitaciones y advertencias
 
-- Sobreajuste marcado: la tasa de exito cae del 81,86% en tareas de entrenamiento al 45,00% en tareas retenidas, una brecha de casi 37 puntos con intervalos de Wilson que no se solapan.
-- Metrica simbolica: el exito FSM indica que se alcanza el objetivo simbolico sin llamadas rechazadas; no implica que se cumplan todos los criterios fisicos nativos de la tarea.
-- No es un modelo autonomo: requiere el modelo base Qwen/Qwen3-VL-8B-Instruct y su procesador, ademas de la libreria PEFT.
-- Dependencia fuerte del prompt: reproducir las puntuaciones exige el objetivo de la tarea, el estado inicial, las definiciones globales de herramientas, las observaciones visuales por agente, los historiales privados y el protocolo de comunicacion completo; un prompt de chat generico no es suficiente.
-- Solo ingles: los metadatos y la model card restringen el idioma a en.
-- Licencia no asignada: la model card indica explicitamente que no se asigna una licencia separada al adaptador, por lo que el uso comercial queda en una situacion juridica ambigua. El modelo base es Apache-2.0 y sus terminos deben consultarse en su repositorio.
-- Sin ajuste del backbone de vision: los pesos LoRA son solo del modelo de lenguaje, por lo que la interpretacion visual proviene integramente del modelo base.
-- Riesgo de alucinacion: al predecir llamadas a herramientas, una salida malformada o una herramienta inexistente puede provocar llamadas rechazadas y romper el criterio de exito sin errores.
-- Uso previsto limitado: investigacion sobre coordinacion de alto nivel en un simulador domestico. No esta destinado al control directo de hardware ni a despliegues criticos para la seguridad.
-- Adopcion nula verificable: cero descargas y cero likes en el momento de la consulta, sin senales de validacion externa por parte de terceros.
-- Los ajustes de inferencia difieren entre variantes del modelo (instruct frente a thinking), lo que complica comparaciones directas entre resultados.
+- Disenado para investigacion sobre coordinacion de alto nivel en un simulador de hogar; no apto para control directo de hardware ni despliegue en entornos criticos de seguridad.
+- El exito FSM es una metrica simbolica y no implica necesariamente el cumplimiento de todos los criterios fisicos nativos.
+- La reproduccion de las puntuaciones exige el objetivo de tarea, el estado inicial, las definiciones globales de herramientas, las observaciones visuales por agente, los historiales privados y el protocolo completo de comunicacion; un prompt de chat generico no basta.
+- Los historiales no incluyen indices de paso, lo que condiciona el formato de entrada.
+- La brecha entre tareas de entrenamiento (81,86%) y tareas reservadas (45,00%) es amplia; la generalizacion a tareas nuevas es limitada.
+- Solo se declara soporte de ingles.
+- Los ajustes de inferencia difieren entre variantes Instruct y Thinking, lo que complica comparaciones directas.
+- Riesgo de alucinacion en la prediccion de llamadas a herramienta no evaluado en la informacion disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia Apache-2.0 permite uso comercial, pero el alcance practico del adaptador queda restringido por su dominio de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DorianAtSchool/RoboTalk-Qwen3-VL-8B-Instruct-30traj
-- Dataset RoboTalk: https://huggingface.co/datasets/DorianAtSchool/RoboTalk
+- Hugging Face: https://huggingface.co/DorianAtSchool/RoboTalk-Qwen3-VL-8B-Instruct-30traj
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Ficheros de configuracion y evaluacion citados en la model card: `training_config.json`, `task_split.json`, `evaluation_results.json` (en el repositorio del adaptador)
-- Resultados de busqueda web: no se han encontrado enlaces relevantes (papers, blogs, repos o demos) en la informacion proporcionada; los resultados devueltos correspondian a un servicio de traduccion y no guardan relacion con el modelo.
+- Paper: https://arxiv.org/abs/2609.23997
+- Codigo: https://github.com/DorianAtSchool/robotalk
+- Dataset: https://huggingface.co/datasets/DorianAtSchool/RoboTalk

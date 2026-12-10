@@ -2,96 +2,87 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una cuantizacion comunitaria en formato NVFP4 del modelo Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen (Alibaba). La publica el usuario Maje-AI mediante NVIDIA Model Optimizer (ModelOpt) 0.48.0, aplicando la receta que NVIDIA empleo para el modelo hermano Qwen3.8-Flash-Next-NVFP4. El objetivo es reducir el peso del checkpoint de unos 106 GB en BF16 a 43,7 GiB, permitiendo su despliegue en hardware con memoria unificada como la DGX Spark (GB10).
+Qwen4-35B-A3B-NVFP4 es una cuantizacion comunitaria del modelo Qwen/Qwen4-35B-A3B realizada por Maje-AI mediante NVIDIA Model Optimizer (ModelOpt) 0.48.0. Se trata de un modelo MoE multimodal (image-text-to-text) con 56.823 millones de parametros totales en el checkpoint, del cual solo se cuantizan los expertos enrutados (NVFP4 W4A4) y la tabla de embeddings n-gram PLE (FP8 E4M3), manteniendo el resto de tensores en BF16. El resultado es un checkpoint de 43,7 GiB frente a los aproximadamente 106 GB del original en BF16, una reduccion de aproximadamente 2,4x.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 56.823.261.843 parametros totales y aproximadamente 3.000 millones de parametros activos por token (segun la nomenclatura A3B). Incorpora atencion lineal, expertos compartidos, hiper-conexiones, un codificador de vision y un cabezal MTP (multi-token prediction) para decodificacion especulativa. El pipeline declarado es image-text-to-text, por lo que admite entradas multimodales.
+La relevancia de esta ficha radica en que el esquema de cuantizacion sigue el publicado por NVIDIA para el modelo hermano Qwen3.8-Flash-Next-NVFP4, lo que permite desplegar un modelo de 56.000 millones de parametros con contexto de hasta 1.048.576 tokens en hardware Blackwell de gama unica, como una DGX Spark con 121 GiB de memoria unificada. No es una release oficial de NVIDIA ni de Qwen, sino una cuantizacion de la comunidad.
 
-La relevancia de esta ficha radica en que demuestra que es posible servir un modelo MoE de gran tamano con contexto de hasta 1.048.576 tokens en una unica GPU Blackwell de consumo profesional, manteniendo calidad cercana al modelo original: en GPQA Diamond obtiene 88,4 frente a los 86,9 reportados por Qwen para la version BF16. Es, sin embargo, una cuantizacion no oficial, sin aval de NVIDIA ni de Qwen.
+El modelo conserva el pipeline image-text-to-text del original, incluye cabecera MTP para decodificacion especulativa y un parser de razonamiento qwen4, lo que lo hace apto para despliegues en vLLM con tool calling y modo thinking.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal, expertos compartidos, hiper-conexiones y cabezal MTP; incluye codificador de vision |
+| Arquitectura | MoE transformer multimodal (image-text-to-text) con atencion/linear attention, shared experts, hyper-connections y PLE n-gram embedding |
 | Parametros totales | 56.823.261.843 |
-| Parametros activos | Aproximadamente 3.000 millones (nomenclatura A3B) |
-| Longitud de contexto | Hasta 1.048.576 tokens (configurado con `--max-model-len 1048576` en vLLM) |
-| Tipos de cuantizacion | NVFP4 W4A4 para expertos MoE enrutados (grupo 16, escalas estaticas por bloque via MSE, activaciones dinamicas); FP8 E4M3 para el embedding n-gram PLE; BF16 para atencion, expertos compartidos, routers, hiper-conexiones, embeddings, `lm_head`, cabezal MTP y codificador de vision |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors con configuracion ModelOpt `MIXED_PRECISION`; tamano del repo 46,9 GB, pesos 43,7 GiB |
+| Parametros activos | no disponible (el modelo base se denomina 35B-A3B; el checkpoint cuantizado no desglosa el numero activo) |
+| Longitud de contexto | 1.048.576 tokens (configurado en el ejemplo de despliegue con `--max-model-len 1048576`) |
+| Tipos de cuantizacion | NVFP4 W4A4 (expertos enrutados, group size 16), FP8 E4M3 (tabla PLE n-gram), BF16 (resto de tensores) |
+| Idiomas soportados | no disponible (multilingue segun el modelo base; la model card menciona coreano, japones, chino y ruso en el filtro opcional) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors con checkpoint ModelOpt `MIXED_PRECISION`; libreria vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos enrutados por capa, expertos compartidos, mecanismos de atencion lineal combinados con atencion completa, hiper-conexiones y un cabezal MTP que permite decodificacion especulativa. El checkpoint cuantizado conserva en BF16 todos los componentes sensibles (atencion, routers, expertos compartidos, embeddings, `lm_head`, cabezal MTP y codificador de vision) y solo cuantiza a NVFP4 los expertos enrutados, que concentran la mayor parte de los parametros.
+El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con atencion y linear attention, expertos compartidos, routers, hyper-connections y una tabla de embeddings n-gram PLE. La cuantizacion no altera la arquitectura: solo modifica la precision de los tensores de los expertos enrutados (57% de los parametros) y de la tabla PLE (36%, una tabla de lookup sin matmul). El resto de componentes (atencion, expertos compartidos, routers, hyper-connections, embeddings, `lm_head`, cabecera MTP y encoder de vision) permanecen en BF16.
 
-La cuantizacion se realizo con ModelOpt 0.48.0 mediante post-training quantization (PTQ). Las escalas de pesos de los expertos se obtuvieron con busqueda MSE y barrido de candidatos de escala FP8 por bloque; las activaciones usan escalas dinamicas NVFP4 por grupo de 16 elementos, con una escala global FP32 estatica por tensor calculada a partir del amax de calibracion. La calibracion empleo 1.024 muestras de `abisee/cnn_dailymail` y 1.024 de `nvidia/Nemotron-Post-Training-Dataset-v2` (divisiones stem, chat, math y code), con longitud 512 y batch 1, lo que supone 2.048 pasadas hacia delante y aproximadamente 2,4 horas en una GB10. El embedding n-gram PLE se convirtio a FP8 E4M3 fuera de ModelOpt con una escala por tensor `amax/448` y un error RMS relativo del 2,64%. No se aplico RLHF ni DPO en esta fase: es una cuantizacion del modelo ya entrenado.
+El proceso de cuantizacion es PTQ con ModelOpt 0.48.0. Los pesos de los expertos usan escalas estaticas por bloque derivadas de una busqueda MSE con barrido de escalas FP8, sin dependencia de datos de calibracion. Las activaciones usan escalas de bloque FP8 por cada 16 elementos calculadas en tiempo de ejecucion, con una escala global FP32 estatica por tensor obtenida de una pasada de calibracion con 2.048 muestras en formato chat de 512 tokens cada una. La tabla PLE se cuantiza a FP8 E4M3 con una escala por tensor `amax / 448`, lo que produce un error RMS relativo del 2,64% (frente al 9,5% que daria NVFP4 en esa tabla). La cabecera MTP se copia sin cambios desde el BF16 original (actualizacion MTP de Qwen del 7 de diciembre de 2026). El tokenizer, la codificacion de chat (`encoding_qwen4.py`), `generation_config.json` y los ficheros del procesador son los originales de Qwen.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, con soporte de `reasoning_effort` (incluido `xhigh`) y parser de razonamiento `qwen4`.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias al codificador de vision conservado en BF16.
-- Generacion de codigo y matematicas, con divisiones especificas de calibracion para estos dominios.
-- Tool calling y function calling nativos, con `--enable-auto-tool-choice` y `--tool-call-parser qwen4` en vLLM.
-- Razonamiento multi-paso y uso como agente, favorecido por el contexto de hasta 1M tokens.
-- Decodificacion especulativa mediante cabezal MTP, con longitud media de aceptacion de aproximadamente 2,1 tokens con 3 tokens especulativos.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Etiquetas think para separar el razonamiento de la respuesta final, gestionadas por el parser de vLLM.
+- Generacion de texto y razonamiento multimodal image-text-to-text.
+- Modo de razonamiento con parser dedicado (`--reasoning-parser qwen4`).
+- Tool calling y function calling (`--enable-auto-tool-choice --tool-call-parser qwen4`).
+- Decodificacion especulativa mediante cabecera MTP (`num_speculative_tokens` configurable, 3 en el ejemplo).
+- Soporte de contexto largo de hasta 1.048.576 tokens con prefix caching.
+- Capacidades multilingues heredadas del modelo base, con deriva ocasional en coreano hacia caracteres Han o cirilico.
+- Filtro opcional `Maje_AI_Lexis.py` para restringir la salida a coreano (o desenmascarar japones, chino y ruso bajo peticion explicita).
+- Procesamiento de imagen y texto combinados (vision encoder en BF16).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 1.048.576 tokens de contexto y cache KV de aproximadamente 2,95 millones de tokens, el modelo puede mantener conversaciones multi-turno muy largas y consultar historiales completos sin truncar.
-- Analisis de documentos extensos con imagenes: al aceptar entrada image-text-to-text, permite procesar informes, facturas o articulos escaneados junto con su texto en una sola pasada.
-- Generacion de codigo en produccion: el soporte de tool calling y el parser `qwen4` permiten integrarlo en pipelines de CI/CD para revision de parches, generacion de tests y explicacion de errores de compilacion.
-- Agentes autonomas de varios pasos: el modo thinking con `reasoning_effort=xhigh` y el contexto de 1M tokens lo hacen adecuado para tareas que requieren planificacion prolongada y acumulacion de estado.
-- Razonamiento cientifico y tecnico: su rendimiento en GPQA Diamond (88,4) lo situa como candidato para asistencia en dominios de posgrado, con la cautela de verificar siempre las respuestas.
-- Despliegue en hardware de borde o unico nodo: con 43,7 GiB de pesos y KV cache en FP8, cabe en una DGX Spark (121 GiB de memoria unificada) o en GPUs Blackwell con suficiente VRAM, reduciendo costes de infraestructura frente al modelo BF16.
-- Resumen y sintesis de corpus largos: la calibracion incluyo `cnn_dailymail`, y el contexto extendido permite resumir libros o transcripciones completas en una sola llamada.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto de hasta 1.048.576 tokens, lo que permite incluir historiales completos, documentacion de producto y transcripciones sin truncar. El tool calling facilita la integracion con sistemas de ticketing y CRM.
+- Generacion de codigo en produccion: con soporte de tool calling y parser qwen4, puede integrarse en pipelines de CI/CD para revision de parches, generacion de tests o explicacion de errores, manteniendo contexto de repositorio gracias a la ventana extendida.
+- Analisis de documentos e imagenes: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o documentos escaneados combinados con texto largo, util en backoffice y compliance.
+- Asistentes de investigacion con contexto masivo: la ventana de 1M tokens y el prefix caching permiten cargar articulos, patentes o bases de conocimiento extensas y hacer preguntas de seguimiento sin reenviar el contexto.
+- Despliegue en hardware unico Blackwell: la cuantizacion NVFP4 permite servir el modelo en una DGX Spark (121 GiB de memoria unificada) con KV cache FP8 de aproximadamente 3,0M tokens, habilitando servicios multiusuario con concurrencia de 2,9x a contexto de 1M.
+- Servicios en coreano con control de script: el filtro opcional `Maje_AI_Lexis.py` permite forzar salidas solo en hangul para productos dirigidos a Corea, desenmascarando otros scripts solo cuando el usuario lo solicita explicitamente.
+- Razonamiento agentico multi-paso: la combinacion de modo thinking, tool calling y decodificacion especulativa MTP lo hace adecuado para agentes que encadenan llamadas a herramientas con verificacion intermedia.
 
 ## Benchmarks y rendimiento
 
-| Modelo | GPQA Diamond |
-|---|---|
-| Qwen/Qwen4-35B-A3B (BF16, reportado por Qwen) | 86,9 |
-| Maje-AI/Qwen4-35B-A3B-NVFP4 (esta cuantizacion) | 88,4 (175/198) |
-
-La evaluacion se realizo con `reasoning_effort=xhigh`, `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0`, `presence_penalty=0`, `repetition_penalty=1.0` y `max_tokens=393216`, con el prompt de multiple choice de simple-evals y el `encoding_qwen4.py` original. No hubo preguntas sin responder ni truncadas. La longitud media de finalizacion fue de 9.426 tokens (mediana 1.494, maximo 180.087). Es una unica ejecucion pass@1 con una muestra por pregunta, por lo que la varianza entre ejecuciones no se ha caracterizado. No se han publicado otros resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 43,7 GiB de pesos en NVFP4; el checkpoint completo ocupa 46,9 GB en disco. Con `gpu-memory-utilization 0.80` en una GB10 de 121 GiB se obtiene una cache KV de aproximadamente 2,95 millones de tokens.
-- GPU recomendadas: NVIDIA GB10 (DGX Spark) validada por el autor; cualquier GPU Blackwell con soporte NVFP4 y al menos 48-64 GB de memoria para pesos y cache. No se ha validado en A100 ni H100, que carecen de soporte nativo NVFP4.
-- Cabe en GPU de consumo: si, en tarjetas Blackwell con memoria suficiente, como la DGX Spark (121 GiB unificados). No se garantiza en RTX 4090 (Ada Lovelace, sin NVFP4 nativo).
-- Opciones de despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4`, `--quantization modelopt`, `--trust-remote-code`, `--kv-cache-dtype fp8`, `--enable-prefix-caching`, `--reasoning-parser qwen4`, `--enable-auto-tool-choice --tool-call-parser qwen4` y configuracion especulativa MTP con 3 tokens. No se mencionan llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles de forma absoluta; se conoce una longitud media de aceptacion MTP de aproximadamente 2,1 con 3 tokens especulativos, y un tiempo de calibracion de 2,4 horas en una GB10.
+- VRAM estimada: 43,7 GiB de pesos en el checkpoint NVFP4; el ejemplo probado usa `gpu-memory-utilization 0.80` sobre 121 GiB de memoria unificada.
+- GPU recomendadas: NVIDIA Blackwell (la model card cita una DGX Spark GB10 con 121 GiB). El tag `blackwell` sugiere dependencia de esa generacion para NVFP4.
+- Cabe en consumer GPU: no disponible para GPUs de consumo convencionales; el ejemplo validado es hardware Blackwell de memoria unificada.
+- Opciones de despliegue: vLLM con imagen `vllm/vllm-openai:qwen4`, `--quantization modelopt`, `--trust-remote-code`, `--kv-cache-dtype fp8`, `--enable-prefix-caching`. El filtro opcional se activa con `--logits-processors Maje_AI_Lexis:MajeAILexisProcessor` o cargando `generation_config_ko.json` en transformers.
+- Latencia y throughput: no disponibles. La KV cache en el setup probado alberga aproximadamente 3,0M tokens, lo que permite 2,9x de concurrencia a contexto de 1M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GPQA Diamond | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maje-AI/Qwen4-35B-A3B-NVFP4 | 56,8B totales, ~3B activos | 1.048.576 | 88,4 | Apache 2.0 | Comunidad, Hugging Face |
-| Qwen/Qwen4-35B-A3B (BF16) | 56,8B totales, ~3B activos | 1.048.576 | 86,9 | Apache 2.0 | Oficial, Hugging Face |
-| nvidia/Qwen3.8-Flash-Next-NVFP4 | No disponible | No disponible | No disponible | No disponible | Oficial NVIDIA, Hugging Face |
-
-La comparativa con otros modelos de la misma categoria (por ejemplo, alternativas MoE de ~30-60B parametros totales con pocos activos) no esta disponible en la informacion proporcionada. El referente mas directo es el propio modelo base BF16, del que esta cuantizacion difiere en precision pero no en arquitectura.
+| Maje-AI/Qwen4-35B-A3B-NVFP4 | 56.823.261.843 | 1.048.576 | NVFP4 + FP8 + BF16 | apache-2.0 | Hugging Face (48 descargas) |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | BF16 (~106 GB) | apache-2.0 | Hugging Face |
+| nvidia/Qwen3.8-Flash-Next-NVFP4 | no disponible | no disponible | NVFP4 (esquema de referencia) | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion comunitaria de Maje-AI, no una release oficial de NVIDIA ni de Qwen; no hay garantia de soporte ni de recetas reproducibles por parte de los autores originales.
-- La cuantizacion NVFP4 de los expertos introduce perdida de precision; aunque GPQA Diamond mejora ligeramente en esta evaluacion, no se han publicado resultados en otras tareas (codigo, matematicas, vision) que confirmen la ausencia de degradacion.
-- El benchmark se basa en una unica ejecucion pass@1 con una muestra por pregunta; la varianza no esta caracterizada y el resultado debe tomarse con cautela.
-- El embedding n-gram PLE en FP8 tiene un error RMS relativo del 2,64%, lo que puede afectar a tareas sensibles a representaciones lexicas finas.
-- Requiere hardware Blackwell con soporte NVFP4; no es desplegable en GPUs Ampere o Ada sin conversion adicional.
-- La licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen4-35B-A3B conviene verificar los terminos del modelo base y de los datasets de calibracion (`cnn_dailymail`, `nvidia/Nemotron-Post-Training-Dataset-v2`).
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en modo thinking con generaciones muy largas (hasta 180.087 tokens observados en una sola respuesta).
-- Idiomas soportados no documentados en la informacion disponible; el rendimiento fuera del ingles y el chino no esta verificado.
-- El uso de `--trust-remote-code` implica ejecutar codigo del repositorio; conviene auditar `encoding_qwen4.py` antes de desplegar en produccion.
+- Es una cuantizacion comunitaria de Maje-AI, no una release oficial de NVIDIA ni de Qwen; no hay garantia de soporte ni validacion upstream.
+- La cuantizacion NVFP4 introduce error numerico en los expertos enrutados y en la tabla PLE (2,64% RMS relativo en esta ultima); no se han publicado evaluaciones de degradacion de calidad.
+- El modelo puede derivar en coreano hacia caracteres Han o cirilico a mitad de frase; el filtro `Maje_AI_Lexis.py` es opcional y esta desactivado por defecto.
+- El filtro de script elimina 77.810 de 248.320 tokens del muestreo cuando esta activo, lo que puede afectar a respuestas que requieran esos caracteres si no se desenmascaran explicitamente.
+- Dependencia de hardware Blackwell para NVFP4 y de la imagen `vllm/vllm-openai:qwen4`; no se documenta compatibilidad con otras GPUs.
+- La KV cache no esta incluida en el checkpoint y debe configurarse en tiempo de ejecucion (`--kv-cache-dtype fp8` recomendado).
+- No se han publicado benchmarks en la informacion disponible, por lo que no es posible comparar la calidad frente al modelo base BF16.
+- Licencia apache-2.0 permite uso comercial, pero al ser una cuantizacion derivada conviene verificar los terminos del modelo base Qwen/Qwen4-35B-A3B.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Maje-AI/Qwen4-35B-A3B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Maje-AI/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Receta de referencia NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
-- NVIDIA Model Optimizer (ModelOpt): https://github.com/NVIDIA/Model-Optimizer
-- Dataset de calibracion CNN/DailyMail: https://huggingface.co/datasets/abisee/cnn_dailymail
-- Dataset de calibracion Nemotron: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
+- Referencia de esquema de cuantizacion: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
+- NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer

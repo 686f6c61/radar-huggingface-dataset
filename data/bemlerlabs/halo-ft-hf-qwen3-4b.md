@@ -2,91 +2,96 @@
 
 ## Resumen
 
-halo-ft-hf-qwen3-4b es un ajuste fino (post-entrenamiento) del modelo Qwen/Qwen3-4B-Instruct-2507 desarrollado por bemlerlabs para la White Circle Halo Competition, en la pista `ft-hf`. El modelo parte de una base instruct de 4.022.468.096 parametros (aproximadamente 4B) y se ha post-entrenado con la herramienta Halo 1.3.0 mediante una receta de GRPO offline (Mini-GRPO) con una recompensa estricta de precision sobre el formato `\boxed{}` aplicada exclusivamente al split de entrenamiento de GSM8K.
+halo-ft-hf-qwen3-4b es un ajuste fino del modelo Qwen3-4B-Instruct-2507 desarrollado por bemlerlabs para la White Circle Halo Competition, una competicion de post-entrenamiento con fecha de corte de envio el 14 de diciembre de 2026. El modelo parte de la base instruct de Qwen de 4.022 millones de parametros y se ha post-entrenado mediante GRPO offline (optimizacion de politica proximal relativa a grupo) con una recompensa estricta de precision sobre la respuesta encerrada en la etiqueta boxed, evaluada exclusivamente sobre el split de entrenamiento de GSM8K y deduplicado contra el conjunto de test.
 
-El objetivo concreto es mejorar el razonamiento aritmetico de varios pasos en problemas de tipo GSM8K, forzando al modelo a producir la respuesta final dentro de una caja `\boxed{}` evaluable de forma automatica. El entrenamiento se ejecuto en una unica GPU H100 sobre Modal (imagen `halo:hopper-1.3.0`), con un coste estimado de 6 a 10 horas-H100, semilla 42 y la receta versionada en `code/recipe.yaml`.
+El objetivo concreto es mejorar el razonamiento aritmetico de varios pasos en problemas de nivel escolar. Segun la model card, el checkpoint enviado (checkpoint-275 de la ejecucion v6-repl) eleva la precision en GSM8K test de 0,8954 a 0,9462 con decodificacion greedy a temperatura 0,0 y tres semillas, lo que supone una ganancia relativa de 1,0567x sobre la base. El entrenamiento se ejecuto en una sola GPU H100 a traves de Modal usando Halo 1.3.0.
 
-El modelo se distribuye en formato safetensors con licencia Apache 2.0 y un repositorio de 8,1 GB. Es relevante para quienes quieran reproducir o auditar un pipeline de RL (GRPO) sobre un modelo pequeno de 4B con garantias explicitas de no contaminacion entre train y test de GSM8K.
+Es relevante ahora porque documenta un flujo reproducible de post-entrenamiento con RL sobre un modelo pequeno (4B) y datos completamente publicos, con evidencia de evaluacion y pre-registro de la receta. La licencia Apache 2.0 facilita su reutilizacion comercial, aunque el alcance del ajuste esta muy acotado a la tarea de matematicas de GSM8K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507; detalles internos no disponibles en la informacion proporcionada) |
+| Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan GGUF ni otras variantes) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del checkpoint base Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de aproximadamente 4B parametros. Sobre esa base se aplica un post-entrenamiento con Halo 1.3.0 en modo GRPO offline (Mini-GRPO), una variante de optimizacion por politica con recompensa que en este caso se define como la precision estricta del contenido dentro de `\boxed{}` frente a la respuesta de referencia. La receta se lanzo con `whitehalo launch grpo/offline` y semilla 42.
+El modelo hereda la arquitectura del transformer decoder-only de Qwen3-4B-Instruct-2507 y se post-entrena con GRPO offline mediante el comando `whitehalo launch grpo/offline` de Halo 1.3.0. La recompensa es una funcion de precision estricta sobre la respuesta encerrada en la etiqueta boxed, calculada solo sobre el split de entrenamiento de GSM8K. El conjunto de datos de entrenamiento es publico: 7.000 prompts con k=8 muestras por prompt, lo que suma 56.000 completaciones, compuestas por GSM8K train mas 3.376 problemas sinteticos de Nebius-Token-Factory, todo deduplicado contra el conjunto de test.
 
-Los datos de entrenamiento combinan el split de entrenamiento de GSM8K con problemas sinteticos deduplicados de Nebius-Token-Factory, publicados en el repositorio `bemlerlabs/halo-ft-hf-qwen3-4b-data`. Se aplica una salvaguarda de contaminacion: se eliminan las filas de entrenamiento que solapan con preguntas del split de test de GSM8K, de modo que el test nunca se usa para entrenar. La evaluacion se realiza sin clave sobre el test de GSM8K con 3 semillas mediante `code/eval_gsm8k.py`, comparando el modelo base y el ajustado. El entrenamiento consumio aproximadamente 6-10 horas-H100 en una unica H100 en Modal.
+El checkpoint enviado corresponde a checkpoint-275 de la ejecucion v6-repl, una replica con semilla de la receta v6-light sobre recipe_v3, con semilla de datos 1337 y pre-registro PREREG-D4-20261206 (sha256 7d65d034...c488ca5b). El entrenamiento se ejecuto en una unica GPU H100 via Modal. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal; la contribucion principal es la receta de RL con recompensa verificable y su trazabilidad (datos, semillas y evidencia publicados).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento aritmetico de varios pasos, con salida final forzada en formato `\boxed{}` como consecuencia directa de la recompensa de entrenamiento.
-- Resolucion de problemas de matematicas de tipo GSM8K (problemas verbales de primaria/secundaria con operaciones encadenadas).
-- Razonamiento instructivo heredado del checkpoint base Qwen3-4B-Instruct-2507 (no se detallan capacidades adicionales en la informacion proporcionada).
+- Generacion de texto y razonamiento aritmetico de varios pasos, con enfasis en problemas tipo GSM8K.
+- Resolucion de problemas matematicos con formato de respuesta en etiqueta boxed.
+- Razonamiento encadenado (chain-of-thought) implicito en el formato de respuesta de Qwen3.
+- Herencia de las capacidades generales del modelo base Qwen3-4B-Instruct-2507 (generacion instruct, codigo y conversacion), aunque no se documentan evaluaciones especificas en la model card.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso general: no disponible en la informacion proporcionada (el entrenamiento se centra en GSM8K).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales (vision, audio, modo thinking explicito): no disponibles en la informacion proporcionada mas alla del formato de respuesta de Qwen3.
 
 ## Casos de uso
 
-- Evaluacion reproducible de GRPO sobre modelos pequenos: el repositorio incluye receta (`code/recipe.yaml`), comando de evaluacion (`code/eval_gsm8k.py`) y datos publicos, lo que permite replicar el pipeline completo en una sola H100 y auditar el efecto del ajuste frente al base.
-- Investigacion en recompensas verificables: util para estudiar como una recompensa estricta de formato (`\boxed{}`) afecta la precision en GSM8K sin recurrir a RLHF con preferencias humanas.
-- Generacion de soluciones matematicas paso a paso con respuesta final parseable: el modelo produce la respuesta en `\boxed{}`, lo que facilita su integracion en pipelines automaticos de correccion y extraccion de resultados.
-- Baselines para competiciones de post-entrenamiento: sirve como referencia de la pista `ft-hf` en la White Circle Halo Competition, con metrica de evaluacion y semillas documentadas.
-- Prototipado de tutores de matematicas: al estar ajustado sobre problemas verbales de GSM8K, puede emplearse en entornos educativos para generar explicaciones de problemas aritmeticos de nivel escolar, siempre con supervision humana.
-- Estudio de contaminacion train/test: el guard explicito de solapamiento con GSM8K test lo convierte en un caso de referencia para disenar protocolos de evaluacion limpios en experimentos de RL.
+- Evaluacion de recetas de RL: el modelo sirve como referencia reproducible para comparar tecnicas de GRPO offline sobre un modelo de 4B, ya que la receta, los datos y la evidencia estan publicados.
+- Tutoria de matematicas escolares: puede resolver problemas aritmeticos de varios pasos con formato de respuesta verificable, adecuado para generar soluciones paso a paso en entornos educativos.
+- Generacion de datos sinteticos de razonamiento: al producir cadenas de razonamiento con respuesta final en etiqueta boxed, puede emplearse para aumentar datasets de entrenamiento de otros modelos.
+- Verificacion automatica de respuestas: su formato de salida estructurado permite extraer y validar la respuesta final de forma programatica en pipelines de evaluacion.
+- Investigacion en recompensas verificables: util como baseline para estudiar el efecto de la deduplicacion de datos y las semillas en la ganancia de precision sobre GSM8K.
+- Despliegue en entornos con recursos limitados: con 4B parametros y pesos safetensors, es viable en GPUs de gama alta consumer para inferencia de matematicas a pequena escala.
+- Reproduccion de competiciones de post-entrenamiento: sirve como punto de partida para participantes que quieran replicar el flujo ft-hf con Halo sobre modelos del Hub.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card describe el protocolo de evaluacion (test de GSM8K sin clave, 3 semillas, comparacion base vs. ajustado mediante `result.baseline` y `result.value`), pero no incluye los valores obtenidos.
+Evaluacion reportada en la model card sobre GSM8K test (n=1.319), sin clave, greedy a temperatura 0,0, tres semillas [0, 1, 2]:
 
-| Benchmark | Base | Ajustado | Notas |
-|---|---|---|---|
-| GSM8K test | no disponible | no disponible | Evaluacion sin clave, 3 semillas, `code/eval_gsm8k.py` |
+| Modelo | GSM8K test (precision) |
+|---|---|
+| Qwen3-4B-Instruct-2507 (base) | 0,8954 |
+| halo-ft-hf-qwen3-4b (checkpoint-275) | 0,9462 |
+
+Ganancia relativa: 1,0567x. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de ~4B en safetensors (fp16/bf16) se requiere del orden de 8-10 GB de VRAM solo para pesos, mas overhead de activaciones y cache KV (estimacion orientativa, no verificada en la informacion proporcionada).
-- GPU recomendadas: el entrenamiento se realizo en 1x H100 (Modal, imagen `halo:hopper-1.3.0`); para inferencia no se especifican GPUs concretas.
-- Cabe en GPU de consumo: no confirmado en la informacion proporcionada; por tamano (~4B) es plausible en GPUs de 16-24 GB en precision reducida, pero no hay dato oficial.
-- Opciones de despliegue: no disponibles en la informacion proporcionada (no se listan vLLM, llama.cpp, Ollama ni TGI; el repo solo distribuye safetensors).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 4.022 millones de parametros, en FP16 se requieren aproximadamente 8 GB de pesos, y en cuantizacion de 8 bits alrededor de 4-5 GB (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: el entrenamiento se realizo en 1x H100 via Modal; para inferencia basta con una GPU consumer de gama alta.
+- Cabe en GPU consumer: previsiblemente si en tarjetas con 8-12 GB o mas de VRAM en cuantizacion, aunque no se documentan pesos GGUF en el repositorio.
+- Opciones de despliegue: vLLM, TGI o transformers con pesos safetensors; llama.cpp u Ollama requeririan conversion a GGUF no publicada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| halo-ft-hf-qwen3-4b | 4.022.468.096 | no disponible | GRPO offline sobre GSM8K train + sinteticos | apache-2.0 | Hugging Face (0 descargas, 1 like en el momento de la consulta) |
-| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4B | no disponible | Instruct base | no disponible en la informacion proporcionada | Hugging Face |
-| Alternativas de ~4B ajustadas en matematicas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| halo-ft-hf-qwen3-4b | 4.022 M | no disponible | 0,9462 | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Instruct-2507 (base) | ~4.000 M | no disponible | 0,8954 | Apache 2.0 | Hugging Face |
+| Alternativas de 4B con RL sobre GSM8K | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado con otros modelos en la informacion proporcionada.
+La unica comparacion documentada es contra el modelo base. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste esta especializado en GSM8K y en el formato `\boxed{}`; fuera de ese dominio el comportamiento puede degradarse respecto al checkpoint base.
-- No hay resultados de benchmarks publicados en la informacion disponible, por lo que no puede verificarse la mejora real frente al base.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni evaluaciones de robustez.
-- No se especifican idiomas soportados; el entrenamiento se realizo sobre GSM8K en ingles, lo que puede limitar el rendimiento en castellano u otros idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones del checkpoint base Qwen3-4B-Instruct-2507, cuyos terminos deben revisarse por separado.
-- El modelo tiene un uso muy limitado en el Hub (0 descargas, 1 like en el momento de la consulta) y fue creado en diciembre de 2026; no hay evidencia de uso en produccion.
-- La salvaguarda de contaminacion documentada cubre el solapamiento con GSM8K test, pero no se detallan otros posibles sesgos de los datos sinteticos de Nebius-Token-Factory.
+- El ajuste esta acotado a GSM8K train; la mejora puede no generalizar a otros dominios matematicos o a tareas generales.
+- Riesgo de sobreajuste al formato de recompensa (etiqueta boxed) y al estilo de los problemas de GSM8K.
+- Sesgos conocidos: no documentados en la model card; hereda los del modelo base Qwen3-4B-Instruct-2507.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el ajuste con recompensa de precision no elimina alucinaciones fuera de la tarea.
+- Limitaciones de contexto e idioma: no disponibles; no se documentan idiomas soportados ni longitud de contexto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos sinteticos de Nebius-Token-Factory.
+- El checkpoint enviado reemplaza a los pesos anteriores (checkpoint-25) en el mismo repositorio; conviene fijar la revision por commit para reproducibilidad.
+- La evaluacion reportada es de una sola tarea y con decodificacion greedy; no se documentan pruebas con muestreo ni con prompts fuera de distribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bemlerlabs/halo-ft-hf-qwen3-4b
-- Dataset de entrenamiento: https://huggingface.co/datasets/bemlerlabs/halo-ft-hf-qwen3-4b-data (referenciado en la model card)
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507 (referenciado en la model card)
-- Receta de entrenamiento: `code/recipe.yaml` (incluida en el repositorio del modelo)
-- Script de evaluacion: `code/eval_gsm8k.py` (incluido en el repositorio del modelo)
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Dataset de entrenamiento: https://huggingface.co/datasets/bemlerlabs/halo-ft-hf-qwen3-4b-data
+- Evidence pack: https://huggingface.co/bemlerlabs/halo-ft-hf-evidence-pack
+- Writeup: https://screenshot-to-scene-3931.lovable.app
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

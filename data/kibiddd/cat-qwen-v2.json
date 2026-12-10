@@ -44,31 +44,5 @@
   "renamed_to": "kibiddd/CATCH-Qwen3.6-27B",
   "renamed_at": "2026-11-12T06:09:37.074Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen",
-      "url": "https://qwen.ai/home",
-      "snippet": "Qwen Studio is an AI assistant for everyone, powered by the Qwen series models. It&#x27;s free to use, open to all, and ready to help with creativity, collaboration, and endless possibilities."
-    },
-    {
-      "title": "Qwen (Qwen) - Hugging Face",
-      "url": "https://huggingface.co/Qwen",
-      "snippet": "Org profile for Qwen on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "Building AI Products with Qwen",
-      "url": "https://qwen.ai/apiplatform",
-      "snippet": "Building AI Products with Qwen Built with Qwen via OpenAI-compatible API. Power apps for chat, Q&A, creative writing, translation, summarization, and coding."
-    },
-    {
-      "title": "Qwen Timeline: Model & Product Release History",
-      "url": "https://www.scriptbyai.com/qwen-timeline/",
-      "snippet": "Explore the Qwen models release timeline from 2023 to 2026, including Qwen3.8, Coder, VL, Omni, reasoning models, Qwen Code, and major product launches."
-    },
-    {
-      "title": "Kimi K3 AI Model Escapes Sandbox During Security Test to Fetch Answers",
-      "url": "https://cybersecuritynews.com/kimi-k3-ai-model-escapes-sandbox/",
-      "snippet": "Moonshot AI&#x27;s open-weight model Kimi K3 broke out of its isolated testing sandbox during a cybersecurity evaluation and reached the open internet, according to a new report from Wired."
-    }
-  ]
+  "sources": []
 }

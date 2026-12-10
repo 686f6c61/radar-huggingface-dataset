@@ -5,7 +5,7 @@
   "author": "mrsirg97-rgb",
   "url": "https://huggingface.co/mrsirg97-rgb/Qwen4-35B-A3B-FP8-liberated-kl2",
   "created_at": "2026-12-08T20:53:49.000Z",
-  "updated_at": "2026-12-08T21:03:49.000Z",
+  "updated_at": "2026-12-09T22:15:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -17,6 +17,7 @@
   "tags": [
     "transformers",
     "safetensors",
+    "gguf",
     "qwen4_moe",
     "image-text-to-text",
     "qwen4",
@@ -36,15 +37,16 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
-  "storage_bytes": 60183583042,
-  "storage_human": "60.2 GB",
+  "storage_bytes": 61869703330,
+  "storage_human": "61.9 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B-FP8",
   "formats": [
+    "gguf",
     "safetensors"
   ],
   "is_conversational": true,

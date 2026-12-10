@@ -2,92 +2,88 @@
 
 ## Resumen
 
-Swift-1.5-Qwen3.8-Flash-Next-EXL3-4.05bpw-heretic es una cuantización de 4,05 bits por peso (EXL3) del modelo ukisai/Swift1.5-Qwen3.8-Flash-Next, publicada por el usuario jeffpeng3. No se trata de un modelo entrenado desde cero, sino de una redistribución en formato ExLlamaV3 de los pesos del modelo base, con 34.283.300.720 parámetros totales según los safetensors del repositorio y una arquitectura de mezcla de expertos (MoE) según los tags del propio repositorio.
+Swift-1.5-Qwen3.8-Flash-Next-EXL3-4.05bpw-heretic es una cuantización EXL3 de 4,05 bits por peso del modelo jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic, un derivado afinado del modelo base Qwen3.8-Flash-Next. El autor, jeffpeng3, publica esta variante en formato ExLlamaV3 para inferencia eficiente en GPUs de consumo y profesionales, con un tamaño de repositorio de 107,8 GB y 34.283.300.720 parámetros totales según el recuento real de safetensors.
 
-El interés del artefacto es doble. Por un lado, reduce el peso del modelo a aproximadamente 4,05 bits por parámetro para hacer viable su despliegue en GPU de gama alta para consumidores. Por otro, incorpora las etiquetas `abliterated`, `uncensored` y el sufijo `heretic`, que indican que el modelo base ha sido modificado para eliminar o atenuar los mecanismos de rechazo y alineación de seguridad, algo relevante para quien busque un modelo sin filtros pero también un riesgo importante en entornos de producción.
+El modelo pertenece a la familia de arquitecturas MoE (mezcla de expertos) de Qwen, con capacidades multimodales de imagen a texto y un enfoque declarado de "reasoning-efficient" (razonamiento eficiente). La etiqueta "heretic" y "abliterated" indica que se ha aplicado una técnica de ablación de direcciones de rechazo para eliminar el comportamiento de censura del modelo original, lo que lo orienta a usos sin restricciones de contenido.
 
-El modelo es multimodal de entrada imagen-texto (`image-text-to-text`), está etiquetado como conversacional y declara soporte de inglés y chino. El acceso está restringido en Hugging Face (gated), la licencia es `swift-open-license-1.0` (etiquetada como `license:other`) y el repositorio no cuenta con descargas ni valoraciones en el momento de redactar esta ficha, por lo que se trata de una publicación sin validación comunitaria.
+Esta ficha se centra en la variante cuantizada EXL3 de 4,05 bpw, pensada para desplegarse con la librería exllamav3. El acceso está restringido (gated) en Hugging Face y requiere aceptar las condiciones de la licencia swift-open-license-1.0. La información pública disponible es limitada: no se han publicado resultados de benchmarks ni detalles completos de entrenamiento en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) según los tags del repositorio (`moe`); detalles de la arquitectura no disponibles |
-| Parámetros totales | 34.283.300.720 (dato real de los safetensors) |
-| Parámetros activos | No disponible (el repositorio indica MoE, pero no publica el número de expertos ni los parámetros activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | EXL3 a 4,05 bits por peso (único formato publicado) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | `swift-open-license-1.0` (etiquetada como `license:other`); condiciones comerciales no disponibles en la información proporcionada |
-| Formato de pesos | safetensors en formato EXL3 para la librería exllamav3 |
+| Arquitectura | MoE (mezcla de expertos), transformer multimodal imagen-texto |
+| Parametros totales | 34.283.300.720 (34,3 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 a 4,05 bits por peso (variante cuantizada del modelo base) |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | swift-open-license-1.0 (acceso restringido, requiere aceptacion) |
+| Formato de pesos | safetensors, EXL3 (exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base. Los metadatos indican que se trata de un modelo de mezcla de expertos (tag `moe`) perteneciente a la familia Qwen (tags `qwen3.8-flash-next` y `qwen4_exp`), lo que encaja con un transformer disperso con enrutado por token. No se dispone de información sobre el número de expertos, la proporción de parámetros activos, el mecanismo de atención ni la ventana de contexto nativa.
+La arquitectura es de mezcla de expertos (MoE) con capacidades multimodales de imagen a texto, según la etiqueta `image-text-to-text` y la pipeline declarada. El modelo base es jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic, que a su vez deriva de Qwen3.8-Flash-Next. La etiqueta `qwen4_exp` sugiere una variante experimental de la familia Qwen, aunque no se dispone de detalles sobre la configuración exacta de expertos, el número de parámetros activos por token ni la profundidad de la red.
 
-Tampoco hay datos sobre el entrenamiento: ni volumen de tokens, ni composición del dataset, ni si hubo fases de RLHF, DPO o aprendizaje por refuerzo con verificación. El tag `reasoning-efficient` sugiere que el modelo base está optimizado para razonamiento con un coste reducido de tokens, pero no se aporta ninguna cifra que lo respalde. Lo que sí es deducible de los metadatos es que el modelo base ha pasado por un proceso de *abliteration* (eliminación de direcciones de activación asociadas al rechazo) y que esta publicación es exclusivamente una recuantización: los pesos se han convertido a EXL3 a 4,05 bpw, presumiblemente con calibración, sin reentrenamiento posterior.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. La etiqueta `abliterated` y el sufijo `heretic` indican que se ha realizado una ablación de las direcciones de rechazo en el espacio de activaciones para eliminar el comportamiento de censura, una técnica habitual en modelos "uncensored". La etiqueta `reasoning-efficient` apunta a un ajuste orientado a reducir el coste computacional del razonamiento, pero no se detalla el mecanismo. Esta variante concreta es una cuantización EXL3 de 4,05 bpw del modelo heretic, no un entrenamiento nuevo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con pipeline declarado `conversational`.
-- Entrada multimodal imagen-texto (`image-text-to-text`): acepta imágenes junto con prompts de texto.
-- Razonamiento explícito: el tag `reasoning-efficient` apunta a modos de pensamiento optimizados, aunque no se detalla el mecanismo ni el formato de las trazas.
-- Capacidades de código y matemáticas: no documentadas en la información disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Multilingüismo limitado a inglés y chino; no se declara soporte de español.
-- Comportamiento sin filtros (`abliterated`, `uncensored`): el modelo evita los rechazos por defecto, lo que amplía el espacio de respuestas pero elimina buena parte de las barreras de seguridad.
-- Capacidades de audio o vídeo: no disponibles.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Procesamiento de imagen a texto (image-text-to-text): descripción de imágenes y respuesta a preguntas sobre contenido visual.
+- Razonamiento eficiente: la etiqueta `reasoning-efficient` indica un modo de razonamiento optimizado, sin detalles públicos sobre su funcionamiento.
+- Comportamiento sin censura (abliterated): el modelo ha sido modificado para reducir rechazos ante peticiones que el modelo original bloquearía.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas a inglés y chino según los tags; no se declaran otros idiomas.
+- Capacidades especiales (visión, audio, thinking mode): visión confirmada por la pipeline; audio y modo thinking no disponibles.
 
 ## Casos de uso
 
-- Procesamiento de documentos con imagen y texto: el pipeline `image-text-to-text` permite extraer y resumir información de capturas, formularios escaneados o diagramas acompañados de instrucciones en inglés o chino, sin necesidad de un OCR separado en el mismo paso.
-- Asistente conversacional de dominio cerrado en inglés o chino: al estar desafinado en seguridad, es adecuado para entornos internos donde el contenido sensible (ficción, análisis de casos, roleplay) no debe tropezar con rechazos sistemáticos, siempre que exista una capa de moderación propia.
-- Investigación sobre alineación y *red-teaming*: el par base/abliterado permite comparar respuestas con y sin mecanismos de rechazo sobre el mismo conjunto de prompts, un caso de uso habitual en estudios de robustez.
-- Despliegue en una única GPU de 24 GB: con ~17,4 GB de pesos estimados a 4,05 bpw, es viable servirlo en una RTX 4090 con contexto moderado, lo que sirve para prototipado local de aplicaciones multimodales sin depender de APIs.
-- Generación de descripciones de imágenes y etiquetado en pipelines de datos: útil para anotar corpus en inglés o chino con un modelo local, reduciendo la dependencia de servicios externos por motivos de privacidad.
-- Inferencia de alto rendimiento en ExLlamaV3: al ser una arquitectura MoE cuantizada a 4 bits, encaja en servicios que ya usan TabbyAPI o text-generation-webui y necesitan una alternativa sin censura a modelos alineados, con la ventaja de un consumo de VRAM contenido.
-- Experimentación con cuantización extrema: sirve como referencia para medir la degradación de calidad de EXL3 a 4,05 bpw frente a los pesos originales en tareas de razonamiento y visión.
+- Descripción y análisis de imágenes en pipelines de catalogación: el modelo acepta entrada de imagen y texto y puede generar descripciones o responder preguntas sobre el contenido visual, adecuado para etiquetado automático de productos o documentos escaneados.
+- Asistencia conversacional en inglés y chino: con 34,3 mil millones de parámetros totales en arquitectura MoE, puede mantener conversaciones multi-turno en ambos idiomas, útil para soporte bilingüe en mercados asiáticos y angloparlantes.
+- Generación de contenido sin restricciones editoriales: la variante abliterated permite generar texto creativo o de ficción sin los rechazos del modelo alineado original, adecuado para escritura narrativa que aborde temas sensibles.
+- Investigación sobre alineación y seguridad: el modelo sirve como caso de estudio para analizar el efecto de la ablación de direcciones de rechazo en el comportamiento del modelo, comparándolo con el base alineado.
+- Despliegue local en GPU con ExLlamaV3: la cuantización EXL3 de 4,05 bpw reduce el peso a aproximadamente 107,8 GB de repositorio, lo que permite ejecutarlo en configuraciones de una o varias GPUs de gama alta con la librería exllamav3.
+- Prototipado de asistentes multimodales: para equipos que necesitan un modelo imagen-texto en inglés o chino con licencia permisiva y sin restricciones de contenido, esta variante ofrece un punto de partida para validar flujos de trabajo antes de invertir en modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Ni el repositorio del modelo ni los metadatos de Hugging Face incluyen cifras de MMLU, HumanEval, GSM8K, MMMU ni de evaluaciones multimodales, y tampoco se aporta una comparación entre los pesos EXL3 y el modelo base sin cuantizar.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: unos 17,4 GB, calculados a partir de 34.283.300.720 parámetros a 4,05 bits por parámetro (estimación propia; el repositorio no la publica). Añadiendo caché KV y el overhead de ExLlamaV3, el consumo realista se sitúa en torno a 19-22 GB para contextos cortos y crece con la longitud de la ventana, que no está documentada.
-- GPU recomendadas: RTX 4090 (24 GB) para contexto corto y una sola instancia; L40S o RTX A6000 (48 GB) para contextos medios y mayor concurrencia; A100 o H100 (80 GB) si se necesita contexto largo o varios usuarios simultáneos.
-- Cabe en GPU de consumo: sí, en RTX 4090 de 24 GB con holgura ajustada y dependiendo de la longitud de contexto; en tarjetas de 16 GB o menos requeriría offloading a RAM, cuyo impacto en latencia no está documentado.
-- El tamaño del repositorio (107,8 GB) es muy superior al que correspondería a una única cuantización de 4,05 bpw de 34,3B de parámetros, lo que sugiere artefactos adicionales o ficheros auxiliares. Conviene revisar la lista de ficheros antes de descargar.
-- Opciones de despliegue: ExLlamaV3 es la librería nativa (el repositorio declara `exllamav3`), lo que habilita su uso con TabbyAPI o text-generation-webui. No se publican ficheros GGUF, por lo que llama.cpp, Ollama y LM Studio no pueden cargarlo directamente sin una conversión de la que no hay información.
-- Latencia y throughput: no disponibles. Al desconocerse el número de parámetros activos del MoE, no es posible estimar los tokens por segundo ni el tiempo hasta el primer token.
+- VRAM estimada: el repositorio ocupa 107,8 GB en formato EXL3 a 4,05 bpw. La VRAM necesaria para inferencia es aproximadamente ese tamaño más el overhead de caché KV y contexto, por lo que se requieren al menos 110-120 GB de VRAM en total, dependiendo de la longitud de contexto configurada.
+- GPU recomendadas: configuraciones multi-GPU con 2x RTX 4090 (48 GB), 2x A100 80 GB, 1x H100 80 GB no es suficiente por sí sola para los pesos completos, o 4x RTX 4090 para mayor holgura de contexto.
+- GPU de consumo: no cabe en una única GPU de consumo (24 GB). Requiere al menos dos RTX 4090 o una RTX 6000 Ada (48 GB) con contexto reducido.
+- Opciones de despliegue: ExLlamaV3 (exllamav3) es la librería nativa para este formato EXL3. No se declara compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles. La arquitectura MoE con 34,3 mil millones de parámetros totales sugiere un throughput superior al de un modelo denso del mismo tamaño, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (EXL3 4,05 bpw) | 34,28B | No disponible | No disponible | swift-open-license-1.0 | EXL3 safetensors | Gated en Hugging Face |
-| ukisai/Swift1.5-Qwen3.8-Flash-Next (base) | No disponible en la información | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Alternativas MoE de ~30B de la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift-1.5-Qwen3.8-Flash-Next-EXL3-4.05bpw-heretic | 34,3 mil millones | no disponible | swift-open-license-1.0 | EXL3, safetensors | Gated en Hugging Face |
+| Qwen3.8-Flash-Next (base original) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic (sin cuantizar) | 34,3 mil millones (presumible) | no disponible | swift-open-license-1.0 | safetensors | Gated en Hugging Face |
+| Modelos MoE de ~30B de la familia Qwen (genericos) | ~30B | no disponible | variable | safetensors, GGUF | Hugging Face |
 
-No se dispone de datos verificables sobre modelos alternativos de la misma categoría en la información proporcionada, por lo que no se puede establecer una comparación de rendimiento, contexto o licencia con la base publicada. La única comparación fiable es la que enfrenta esta cuantización con su modelo base, y en ese caso los parámetros son idénticos por definición: la diferencia se limita al formato (EXL3 a 4,05 bpw frente a los pesos originales) y a la pérdida de calidad asociada a la cuantización, que no ha sido medida públicamente.
+La información disponible no permite comparar rendimiento con alternativas concretas, ya que no se han publicado benchmarks ni datos de contexto. La comparativa se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Modelo *abliterated* y *uncensored*: los mecanismos de rechazo han sido eliminados o atenuados, por lo que puede producir contenido que un modelo alineado bloquearía. No es apto para aplicaciones de cara al público sin una capa de moderación externa.
-- Riesgo de alucinación: no cuantificado. No hay evaluaciones publicadas de fidelidad ni de calibración, y la cuantización a 4,05 bpw puede incrementar la degradación en tareas de razonamiento frente a los pesos originales.
-- Idiomas: solo se declaran inglés y chino. El rendimiento en castellano no está documentado y previsiblemente será inferior.
-- Contexto: la longitud de ventana no está publicada, lo que impide planificar cargas con conversaciones largas o documentos extensos.
-- Licencia: `swift-open-license-1.0` está clasificada como `license:other` en Hugging Face. No se dispone del texto ni de las condiciones de uso comercial, redistribución o atribución; es imprescindible revisarlas antes de cualquier despliegue productivo.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción a la automatización de despliegues y a la reproducibilidad.
-- Sin validación comunitaria: cero descargas y cero valoraciones. No hay evidencia independiente de que la cuantización funcione correctamente ni de su calidad.
-- Procedencia dudosa: los metadatos indican fecha de creación 2026-10-25, posterior a la fecha habitual de consulta, y los tags hacen referencia a versiones de la familia Qwen (`qwen3.8-flash-next`, `qwen4_exp`) no verificables. Conviene confirmar el origen de los pesos antes de usarlos.
-- ExLlamaV3 está orientado a GPU NVIDIA; no hay soporte documentado para ROCm, Metal u otros backends en este formato.
-- Sesgos: no documentados. Al derivar de un modelo base sin ficha pública de sesgos y haber pasado por abliteration, los sesgos sociales y culturales del modelo original pueden persistir e incluso acentuarse al desaparecer los rechazos.
+- Sesgos conocidos: no se han documentado sesgos específicos en la información proporcionada; al derivar de un modelo Qwen, es probable que herede sesgos de los datos de entrenamiento originales, pero no se detallan.
+- Riesgo de alucinación: no cuantificado. Como todo modelo generativo, puede producir información falsa con aparente seguridad; la ausencia de benchmarks impide estimar su fiabilidad.
+- Limitaciones de idioma: solo se declaran inglés y chino; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
+- Restricciones de licencia: la licencia swift-open-license-1.0 es una licencia personalizada ("other") y el acceso está restringido (gated), por lo que es imprescindible revisar los términos antes de cualquier uso comercial. No se confirma que permita uso comercial sin condiciones adicionales.
+- Comportamiento sin censura: la ablación de rechazo puede incrementar el riesgo de generar contenido dañino, ilegal o difamatorio; requiere filtros externos si se despliega en producción orientada al público.
+- Sin benchmarks públicos: no hay datos verificables de MMLU, HumanEval, GSM8K ni otras métricas, lo que dificulta evaluar su calidad frente a alternativas.
+- Compatibilidad limitada: el formato EXL3 solo es compatible con exllamav3; no se declara soporte para otras librerías de inferencia.
+- Contexto desconocido: no se ha publicado la longitud máxima de contexto, lo que impide planificar casos de uso con documentos largos.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-EXL3-4.05bpw-heretic](https://huggingface.co/jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-EXL3-4.05bpw-heretic)
-- [Modelo base: ukisai/Swift1.5-Qwen3.8-Flash-Next](https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next)
-- Paper, blog técnico, repositorio de código y demo: no disponibles en la información proporcionada.
-- La búsqueda web realizada no devolvió ningún resultado relacionado con este modelo: los enlaces obtenidos corresponden a videojuegos sin relación con el artefacto, por lo que se omiten.
+- Modelo en Hugging Face: https://huggingface.co/jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-EXL3-4.05bpw-heretic
+- Modelo base (heretic, sin cuantizar): https://huggingface.co/jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic
+- Librería exllamav3: no disponible en la información proporcionada
+- Paper, blog o demo: no disponible en la información proporcionada

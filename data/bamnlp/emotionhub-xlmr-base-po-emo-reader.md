@@ -2,92 +2,92 @@
 
 ## Resumen
 
-PO-EMO (reader) es un clasificador multi-etiqueta de emociones en texto desarrollado por BamNLP, el grupo de investigación en procesamiento de lenguaje natural de la Universidad de Bamberg, y publicado bajo el paraguas del proyecto emotionanalysis.de. El modelo parte de FacebookAI/xlm-roberta-base, un transformer encoder de tipo XLM-RoBERTa con 278 millones de parámetros, y se ha ajustado finamente para predecir cinco etiquetas de emoción (anger, fear, joy, sadness, none) sobre textos en alemán e inglés. Su particularidad es que está entrenado sobre el corpus PO-EMO, un conjunto de poesía alemana e inglesa anotado con emociones estéticas, lo que lo orienta a dominios literarios más que a texto conversacional genérico.
+PO-EMO (reader) es un clasificador de emociones multietiqueta desarrollado por el grupo BamNLP de la Universidad de Bamberg, publicado en Hugging Face bajo el identificador `bamnlp/emotionhub-xlmr-base-po-emo-reader`. El modelo parte de `FacebookAI/xlm-roberta-base` y se ha afinado para detectar cinco categorías (anger, fear, joy, sadness y none) en textos en alemán e inglés, con especial orientación al dominio de la poesía, ya que el corpus de entrenamiento es PO-EMO (Haider et al., 2020), un conjunto anotado de emociones estéticas en poesía alemana e inglesa.
 
-La arquitectura es la de un encoder Transformer bidireccional con clasificación por token [CLS], usando una cabeza de clasificación multi-etiqueta con activación sigmoide en lugar de softmax, de modo que devuelve una probabilidad independiente por emoción. El modelo aplica umbrales por etiqueta ajustados (anger 0.10, fear 0.40, joy 0.30, sadness 0.40, none 0.50) y, si ninguna etiqueta supera su umbral, recurre a la más probable. Los pesos se distribuyen en float16 y el repositorio ocupa unos 0.6 GB, lo que lo hace muy ligero para despliegue.
+Con 278 millones de parámetros y pesos en float16, el modelo es ligero y desplegable en hardware modesto. Su relevancia actual reside en que ofrece una cabecera de clasificación multietiqueta con umbrales calibrados por clase, lo que permite integrarlo en pipelines de análisis emocional sin necesidad de ajuste adicional. No obstante, su validación macro-F1 de 0,472 indica un rendimiento moderado, coherente con la dificultad de la tarea y el dominio especializado.
 
-Es relevante ahora por su carácter especializado: frente a clasificadores de emoción entrenados en redes sociales o reseñas, PO-EMO reader está pensado para analizar emociones en poesía, un dominio con lenguaje figurado, ambigüedad y registro literario. Con solo 4 descargas y 0 likes en el momento de la consulta, es un modelo de nicho, útil para investigación en humanidades digitales y análisis literario computacional más que para producción generalista.
+El modelo se distribuye con licencia CC BY 4.0 y formato safetensors, e incluye un fichero `card.json` con las etiquetas y los umbrales sintonizados, lo que facilita su uso reproducible en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder XLM-RoBERTa (base), clasificación multi-etiqueta con sigmoide |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabecera de clasificación multietiqueta |
 | Parametros totales | 278.047.493 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (la model card usa max_length=256 en el ejemplo de uso) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float16; compatible con cuantización estándar de transformers, pero no se documentan variantes) |
-| Idiomas soportados | alemán (de), inglés (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (límite de XLM-RoBERTa base); en el ejemplo de uso se trunca a 256 |
+| Tipos de cuantizacion | Pesos publicados en float16; cuantizaciones adicionales no disponibles |
+| Idiomas soportados | de, en |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (float16), más tokenizer y card.json con etiquetas y umbrales |
+| Formato de pesos | safetensors (repositorio de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de FacebookAI/xlm-roberta-base, un encoder Transformer multilingüe preentrenado con enmascaramiento de tokens sobre corpus multilingües. Sobre esa base se añade una cabeza de clasificación de secuencias con cinco salidas (anger, fear, joy, sadness, none) y se entrena con pérdida binaria independiente por etiqueta, ya que la inferencia aplica sigmoide sobre los logits y umbrales por clase. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset más allá del corpus PO-EMO, ni si se usaron técnicas de RLHF o DPO (poco habituales en clasificación).
+El modelo es un fine-tuning de XLM-RoBERTa base, un transformer encoder multilingüe con 278 millones de parámetros. Sobre la representación del token de clasificación se aplica una cabeza lineal que produce cinco logits, uno por emoción, y la inferencia se realiza con una función sigmoide para obtener una probabilidad independiente por etiqueta (multietiqueta). Los umbrales por clase están sintonizados y se publican en `card.json`: anger 0,10; fear 0,40; joy 0,30; sadness 0,40; none 0,50. Si ninguna emoción supera su umbral, se devuelve la más probable.
 
-El entrenamiento se realizó sobre el corpus PO-EMO (Haider, Eger, Kim, Klinger, Menninghaus, 2020, LREC), que conceptualiza, anota y modela emociones estéticas en poesía alemana e inglesa. La model card indica una semilla fija (seed 13) y reporta un macro-F1 de validación de 0.472, un valor moderado que refleja la dificultad del dominio literario y la ambigüedad inherente a las emociones estéticas. Los umbrales por etiqueta están calibrados y almacenados en card.json, lo que constituye la innovación práctica principal: permite ajustar la sensibilidad por emoción en lugar de usar un corte uniforme.
+El entrenamiento se realizó sobre el corpus PO-EMO en formato unificado, con semilla 13, según indica la model card. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO; al tratarse de una tarea de clasificación, lo habitual sería un ajuste supervisado con entropía cruzada binaria, pero este detalle no se confirma en la documentación. La validación reportada alcanza un macro-F1 de 0,472.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de emociones: devuelve una probabilidad independiente para anger, fear, joy, sadness y none.
-- Aplicación de umbrales ajustados por etiqueta (anger 0.10, fear 0.40, joy 0.30, sadness 0.40, none 0.50) con fallback a la etiqueta más probable.
-- Procesamiento bilingüe alemán-inglés gracias al preentrenamiento multilingüe de XLM-R.
-- Análisis de texto literario y poético, incluyendo lenguaje figurado y registro estético.
-- Inferencia por lotes con padding y truncado configurables (el ejemplo usa max_length=256).
-- Compatibilidad con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito: es un clasificador, no un modelo generativo.
+- Clasificación multietiqueta de emociones en textos en alemán e inglés.
+- Detección de cinco categorías: anger, fear, joy, sadness y none.
+- Salida de una probabilidad independiente por emoción mediante sigmoide, con umbrales calibrados por clase.
+- Capacidad de devolver al menos la emoción más probable cuando ninguna supera su umbral.
+- Procesamiento de lotes de textos con truncado configurable (ejemplo a 256 tokens).
+- Soporte de textos poéticos y literarios, además de texto general en los idiomas cubiertos.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Análisis literario computacional: clasificar poemas o fragmentos en alemán e inglés por emoción dominante para estudios de corpus, comparando épocas, autores o movimientos estéticos con métricas agregadas de anger, fear, joy y sadness.
-- Humanidades digitales y docencia: etiquetar automáticamente antologías poéticas para construir índices temáticos o visualizaciones de la distribución emocional de un corpus, aprovechando que el modelo fue entrenado específicamente en poesía.
-- Moderación de contenido literario en plataformas: detectar textos con carga emocional negativa (fear, sadness, anger) en foros de escritura creativa para priorizar revisión humana, usando los umbrales ajustados para reducir falsos positivos.
-- Investigación en psicología y estética empírica: medir la respuesta emocional evocada por estímulos textuales en experimentos, donde el modelo actúa como anotador automático de segundo nivel frente a anotaciones humanas.
-- Enriquecimiento de metadatos editoriales: añadir etiquetas emocionales a catálogos de poesía o ficción breve para sistemas de recomendación y búsqueda facetada, con inferencia ligera (0.6 GB) apta para CPU.
-- Filtrado previo en pipelines de anotación: usar el clasificador como primera pasada para seleccionar qué textos requieren anotación humana detallada, reduciendo coste en proyectos de etiquetado a gran escala.
-- Análisis de opinión en alemán e inglés: aunque no es su dominio principal, puede aplicarse a reseñas o comentarios breves para extraer señales emocionales básicas, siempre validando el rendimiento fuera del dominio poético.
+- Análisis de sentimiento emocional en reseñas y comentarios: el modelo permite etiquetar con múltiples emociones simultáneas un corpus de opiniones en alemán o inglés, útil para dashboards de reputación de marca.
+- Investigación literaria y estilométrica: al estar entrenado en poesía, es adecuado para estudiar la distribución de emociones estéticas en corpus poéticos alemanes e ingleses.
+- Moderación de comunidades: detección de tristeza o miedo en publicaciones para activar protocolos de soporte, con la cautela de que el macro-F1 es moderado y requiere revisión humana.
+- Enriquecimiento de datasets para entrenamiento: generación de etiquetas emocionales preliminares que luego se validan manualmente, aprovechando el bajo coste computacional del modelo.
+- Análisis de encuestas abiertas: clasificación por lotes de respuestas de texto libre en estudios de mercado o académicos en los dos idiomas soportados.
+- Filtrado previo en pipelines de NLP: como primera etapa para seleccionar documentos con carga emocional antes de pasar a modelos más grandes o generativos.
+- Monitorización de atención al cliente: etiquetado de tickets en alemán e inglés para priorizar casos con anger o sadness, integrándolo como servicio de inferencia de text-classification.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
-|---|---|---|
-| Macro-F1 de validación (PO-EMO) | 0.472 | Reportado en la model card, entrenamiento con seed 13 |
+| Metrica | Valor |
+|---|---|
+| Validation macro-F1 | 0,472 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de rendimiento es el macro-F1 de validación de 0.472 sobre el corpus PO-EMO, que debe interpretarse como un rendimiento moderado condicionado por la dificultad del dominio literario y la subjetividad de las emociones estéticas.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float16, aproximadamente 0.6 GB de pesos más activaciones; con lotes pequeños cabe holgadamente en menos de 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU moderna sirve; una RTX 3060, RTX 4090, A100 o H100 ejecutan el modelo sin problema. Para lotes grandes, una GPU con 8-16 GB es más que suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 2 GB de VRAM; también funciona en CPU con latencia aceptable para lotes moderados.
-- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference (según tags), endpoints compatibles de Hugging Face; al ser un encoder de clasificación, también es viable exportarlo a ONNX o cuantizarlo con las herramientas estándar de transformers, aunque no se documentan variantes oficiales.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño (278 M de parámetros) se espera un throughput alto en GPU y decenas de milisegundos por lote en CPU, pero son estimaciones no verificadas.
+- VRAM estimada para inferencia: aproximadamente 0,6 GB en float16 para los pesos; con overhead de activaciones y batch pequeño, menos de 2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; funciona en CPU para lotes pequeños con latencia aceptable.
+- Cabe en GPU de consumo: sí, en GTX 1650, RTX 3050, RTX 4060 y superiores.
+- Opciones de despliegue: transformers, Text Embeddings Inference (el modelo está marcado como compatible con endpoints), y exportación a ONNX no documentada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU para lotes de cientos de textos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| bamnlp/emotionhub-xlmr-base-po-emo-reader | 278 M | no disponible | de, en | Clasificación multi-etiqueta de emociones (poesía) | CC BY 4.0 | Hugging Face |
-| FacebookAI/xlm-roberta-base | 278 M | 512 tokens | 100 idiomas | Modelo base, sin cabeza de clasificación | MIT | Hugging Face |
-| Clasificadores de emoción tipo GoEmotions (p. ej. ajustes de RoBERTa) | ~125 M | 512 tokens | en (mayoritariamente) | Clasificación multi-etiqueta de emociones en redes sociales | variable (MIT/Apache en muchos casos) | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| bamnlp/emotionhub-xlmr-base-po-emo-reader | 278 M | 512 | Clasificación emocional multietiqueta (de, en) | CC BY 4.0 | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278 M | 512 | Modelo base multilingüe | MIT | Hugging Face |
+| bamnlp/emotionhub-xlmr-base-* (otras variantes del hub) | 278 M | 512 | Clasificación emocional en otros corpus | CC BY 4.0 | Hugging Face |
 
-La comparación directa con clasificadores de emoción genéricos no está disponible con datos de rendimiento en la información proporcionada. Frente a XLM-R base, este modelo añade la cabeza de clasificación y el ajuste al dominio poético; frente a clasificadores entrenados en redes sociales, se diferencia por el dominio literario y el bilingüismo alemán-inglés, a costa de un macro-F1 moderado (0.472) y de un alcance de etiquetas reducido (cuatro emociones más none).
+No se dispone de datos de rendimiento comparativo con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento moderado: el macro-F1 de validación de 0.472 indica que la clasificación es imperfecta, especialmente en un dominio tan ambiguo como la poesía.
-- Dominio restringido: entrenado sobre poesía alemana e inglesa; su transferencia a texto conversacional, redes sociales o documentos técnicos no está validada y puede degradarse notablemente.
-- Solo cuatro emociones más none: no cubre emociones como sorpresa, disgusto, confianza o anticipación, lo que limita su uso como detector emocional general.
-- Idiomas limitados a alemán e inglés: no se garantiza comportamiento en castellano ni en otras lenguas, pese al preentrenamiento multilingüe de XLM-R.
-- Riesgo de falsos positivos y negativos por los umbrales ajustados: el umbral bajo de anger (0.10) puede disparar detecciones de ira en textos con lenguaje figurado; conviene calibrar los umbrales con datos propios.
-- Sesgos potenciales: al derivar de un corpus poético histórico, puede reflejar sesgos culturales y de género de las obras anotadas; no se documentan análisis de sesgo en la información disponible.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero la model card pide citar los papers de los corpus de entrenamiento (PO-EMO, LREC 2020), lo que debe respetarse en publicaciones y productos derivados.
-- Escasa adopción: 4 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de validación externa independiente.
-- No es un modelo generativo: no admite tool calling, agentes ni razonamiento multi-paso; cualquier expectativa en ese sentido es inadecuada.
+- Rendimiento moderado: macro-F1 de validación de 0,472, lo que implica errores frecuentes en la clasificación multietiqueta.
+- Dominio sesgado: entrenado sobre poesía, por lo que puede generalizar peor en texto conversacional, técnico o de redes sociales.
+- Cobertura lingüística limitada a alemán e inglés; el modelo base es multilingüe, pero el fine-tuning solo se validó en esos dos idiomas.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y negativos en las etiquetas.
+- Umbrales calibrados para el corpus de validación; pueden requerir reajuste en otros dominios.
+- Licencia CC BY 4.0: permite uso comercial con atribución; es necesario citar los papers del corpus de entrenamiento según indica el autor.
+- No apto para decisiones clínicas o de seguridad sin supervisión humana.
+- Longitud de contexto limitada a 512 tokens; textos más largos se truncan y pueden perder información emocional relevante.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-po-emo-reader
-- Proyecto emotionanalysis.de: https://www.emotionanalysis.de/
-- Modelo base XLM-RoBERTa: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Paper del corpus PO-EMO: Haider, Eger, Kim, Klinger, Menninghaus (2020), "PO-EMO: Conceptualization, Annotation, and Modeling of Aesthetic Emotions in German and English Poetry", LREC (referencia citada en la model card; no se proporciona URL directa en la información disponible)
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Paper PO-EMO (LREC 2020): https://aclanthology.org/2020.lrec-1.205/
+- Datasets en formato unificado: https://www.emotionanalysis.de/datasets/#po-emo@reader
+- Portal del grupo: https://www.emotionanalysis.de/

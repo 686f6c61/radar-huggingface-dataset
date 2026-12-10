@@ -2,113 +2,110 @@
 
 ## Resumen
 
-Triolet-1.7B es un modelo de lenguaje de 1.728 millones de parametros desarrollado en el LISN (Laboratoire Interdisciplinaire des Sciences du Numerique) de la Universidad Paris-Saclay. Se trata de un destilado del modelo LiquidAI/LFM3-1.7B en pesos ternarios (-1, 0, +1), un esquema de cuantizacion extrema que reduce el peso distribuido a unos 354,5 MB en su variante para motor de navegador, aproximadamente una decima parte del checkpoint BF16 original.
+Triolet 1.7B es un modelo de razonamiento de 1.728 millones de parametros cuyos pesos estan cuantizados en ternario (valores -1, 0 y +1, lo que se conoce como 1.58 bits por peso). Lo desarrolla Luc Pommeret en el LISN (Laboratoire Interdisciplinaire des Sciences du Numerique) de la Universite Paris-Saclay, partiendo del modelo LiquidAI/LFM3-1.7B mediante quantizacion con entrenamiento consciente (QAT) y destilacion. El resultado es un checkpoint de solo 354,5 MB de pesos que cabe en un navegador web y funciona sin servidor ni conexion.
 
-El modelo esta pensado para ejecucion local y en el navegador: incluye un motor en C/WebAssembly con activaciones int8 que funciona sin servidor y de forma offline, alcanzando 20,7 tokens por segundo en un iPhone 11. Mantiene la mayor parte de la calidad de su modelo profesor (media de 67,3 frente a 78,0 en nueve benchmarks) y supera a otros modelos ternarios comparables como Ternary-Bonsai-2-2B y BitNet b1.58 2B.
+El modelo resuelve un problema concreto: llevar razonamiento de calidad aceptable a entornos con recursos muy limitados (moviles, navegador, edge, sistemas air-gapped). Con 20,7 tokens/s en un iPhone 11 de 2019 y unos 500 MB de memoria en el navegador, demuestra que un modelo ternario puede mantener capacidades de matematicas escolares, seguimiento de instrucciones y generacion de codigo basica sin GPU dedicada.
 
-La relevancia actual reside en la combinacion de entrenamiento consciente de cuantizacion (QAT), destilacion desde un modelo denso y un formato de pesos ternarios que permite desplegar un modelo conversacional con razonamiento en dispositivos muy limitados, sin GPU ni conexion de red.
+Es relevante por su combinacion de tamano extremo, licencia heredada de LFM (lfm1.0) y soporte nativo en llama.cpp, Ollama, Transformers, vLLM y MLX, ademas de WebAssembly y WebGPU. Habla frances e ingles y esta pensado explicitamente como modelo pequeno: el propio autor advierte que no es un asistente de frontera y que alucina hechos sin herramientas de busqueda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de LiquidAI/LFM3-1.7B) con pesos ternarios (-1, 0, +1) |
+| Arquitectura | Transformer derivada de LFM3 (LiquidAI), con pesos ternarios -1/0/+1 y QAT |
 | Parametros totales | 1.728.801.536 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (segun protocolo de evaluacion del autor) |
-| Tipos de cuantizacion | Ternaria (QAT, int8 en activaciones para motor WASM); GGUF BF16, Q2_0 y PTQ1_0; MLX |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Ternario nativo (1.58 bits); GGUF Q2_0 (497 MB, ternario completo); pesos safetensors ternarios |
 | Idiomas soportados | Frances (fr), ingles (en) |
-| Licencia | lfm1.0 (licencia "other", heredada del modelo base) |
-| Formato de pesos | safetensors (BF16), binario de motor WASM (.bin), GGUF, MLX |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | safetensors, GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-Triolet-1.7B parte de LiquidAI/LFM3-1.7B, un transformer denso de 1.700 millones de parametros, y se obtiene mediante destilacion con entrenamiento consciente de cuantizacion (QAT) hacia pesos ternarios. El proceso incorpora transformadas de Hadamard (etiqueta `hadamard`) para mejorar la distribucion de los pesos antes de la cuantizacion, una tecnica habitual para reducir el error de cuantizacion extrema. El resultado es un checkpoint ternario que se distribuye tanto en formato denso BF16 de referencia como en formatos optimizados para inferencia (motor WASM con activaciones int8, GGUF y MLX).
+El modelo parte de LiquidAI/LFM3-1.7B, un transformer de 1.700 millones de parametros, y se convierte a pesos ternarios mediante quantizacion con entrenamiento consciente (QAT) combinada con destilacion desde el modelo profesor. La tecnica de transformada de Hadamard aparece entre las etiquetas del autor, lo que sugiere su uso para reducir el error de cuantizacion en las activaciones o en la rotacion de pesos antes de la proyeccion ternaria. El checkpoint final ocupa 354,5 MB de pesos mas 3,9 MB de tokenizer, aproximadamente una decima parte del original de 3,46 GB.
 
-El autor declara una auditoria de contaminacion en la que se detectaron fragmentos de 7 soluciones de referencia de HumanEval+ en los prompts de entrenamiento, motivo por el cual esa metrica se mantiene fuera de la media agregada. Tambien se realizo una segunda ejecucion con semilla distinta y una comprobacion de fidelidad del motor de navegador frente a la referencia BF16: en 304 preguntas de GSM8K, MATH-500 e IFEval, el motor int8 resolvio tantas como la referencia BF16 (265 en ambos casos). Los detalles completos estan en el archivo TECHNICAL.md del repositorio.
+El entrenamiento combina un conjunto amplio de datasets de razonamiento, matematicas, codigo e instrucciones: OpenScienceReasoning-2, OpenCodeInstruct, OpenMathInstruct-2, NuminaMath-CoT, Magicoder (Evol y OSS), smoltalk y smoltalk2, orca-math, IF_multi_constraints, SynLogic, Nemotron Post-Training v2 y RL de instruction following, tulu-3-sft-personas, billsum, eur-lex-sum, french_instruct, hendrycks_math, TACO, code_contests, ropes y Luth-2 (SFT y RL). Hay una mezcla clara de datos en frances (PleIAs/SYNTH, french_instruct, eur-lex-sum) e ingles, con foco en instrucciones y matematicas. El pipeline incluye fases de SFT y RL, segun los datasets de post-entrenamiento referenciados.
 
 ## Capacidades
 
 - Generacion de texto conversacional en frances e ingles.
-- Razonamiento multi-paso con modo "thinking" activado (hasta 32.768 tokens generados en evaluacion).
-- Razonamiento matematico: GSM8K y MATH-500 con resultados altos para su tamano.
-- Generacion de codigo: evaluado en LiveCodeBench v6 y HumanEval+.
-- Seguimiento de instrucciones: IFEval, IFBench y Multi-IF (multi-turno).
-- Razonamiento cientifico y de sentido comun: GPQA Diamond y MuSR.
-- Ejecucion en navegador mediante motor C/WebAssembly con activaciones int8, sin servidor y offline.
-- Despliegue en Apple MLX y en llama.cpp mediante GGUF.
-- No se documenta soporte explicito de tool calling, function calling, vision ni audio en la informacion disponible.
+- Razonamiento paso a paso y aritmetica de nivel escolar (GSM8K 90,1%).
+- Matematicas de nivel competitivo moderado (MATH-500 83,6%).
+- Generacion de codigo basica (LiveCodeBench v6 pass@1 27,4%).
+- Seguimiento estricto de instrucciones y formato (IFEval 92,1%).
+- Instrucciones multi-turno y multi-restriccion (Multi-IF 88,1%, IFBench 55,7%).
+- Razonamiento simbolico y multi-paso (MuSR 59,7%).
+- Capacidad de ejecucion en navegador con WebAssembly y WebGPU (chips Apple).
+- Integracion con busqueda en Wikipedia y calculadora exacta en la demo oficial (herramientas externas, no nativas del modelo).
+- No dispone de vision, audio ni tool calling nativo documentado.
 
 ## Casos de uso
 
-- Asistente conversacional en navegador sin backend: el motor WASM de 354,5 MB permite ofrecer un chatbot que funciona offline en la propia pagina, sin coste de servidor ni envio de datos del usuario a terceros.
-- Aplicaciones moviles de razonamiento local: con 20,7 tokens/s en un iPhone 11, el modelo puede alimentar asistentes de resolucion de problemas matematicos o de logica en el dispositivo, preservando la privacidad.
-- Educacion y tutoria de matematicas: sus resultados en GSM8K (90,1) y MATH-500 (83,6) lo hacen adecuado para explicar y resolver problemas paso a paso en frances e ingles.
-- Generacion de codigo asistida en entornos con recursos limitados: con 89,0 en HumanEval+ y 27,4 en LiveCodeBench v6, puede emplearse para autocompletado o explicacion de fragmentos en portatiles sin GPU.
-- Prototipado e investigacion en cuantizacion: sirve como referencia reproducible para estudiar QAT ternario, destilacion y fidelidad de motores int8 frente a BF16.
-- Despliegue en dispositivos embebidos o edge: los formatos GGUF (desde 0,86 GB) y MLX (0,92 GB) permiten integrarlo en pipelines de llama.cpp o en equipos Apple con memoria unificada.
-- Filtrado y clasificacion de instrucciones: su alta puntuacion en IFEval (92,1) lo hace util para validar el cumplimiento de restricciones en prompts dentro de sistemas mayores.
+- Asistente offline en navegador: la demo oficial descarga 354,5 MB una vez y responde sin conexion; util para entornos air-gapped, aulas o kioscos sin red.
+- Aplicaciones moviles de matematicas escolares: con GSM8K al 90,1% y 20,7 tokens/s en un iPhone 11, puede resolver problemas paso a paso en el propio dispositivo sin enviar datos a la nube.
+- Procesamiento de documentos legales o administrativos en frances: los datasets eur-lex-sum y billsum indican entrenamiento en resumen de textos legislativos; util para resumir normativa en local.
+- Filtrado y formateo de texto en pipelines de bajo consumo: IFEval al 92,1% permite usarlo como normalizador de formatos, extraccion de campos o validacion de estructuras en servidores sin GPU.
+- Prototipado rapido en edge con Ollama o llama.cpp: el archivo Q2_0 de 497 MB se ejecuta en CPU y facilita pruebas de concepto antes de escalar a modelos mayores.
+- Educacion en programacion: con LiveCodeBench al 27,4% sirve para explicar fragmentos de codigo y generar ejemplos simples en ingles o frances, no para produccion critica.
+- Traduccion y asistencia bilingue fr-en en dispositivos sin conectividad, aprovechando el entrenamiento en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (protocolo EvalScope + vLLM, thinking activado, temperatura 0,6, top-p 0,95, hasta 32.768 tokens generados, respuesta final evaluada; errores estandar entre parentesis).
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Benchmark | Triolet-1.7B | Ternary-Bonsai-2-2B | Ternary-Bonsai-1.7B | BitNet b1.58 2B | LFM3-1.7B (BF16) |
-|---|---:|---:|---:|---:|---:|
-| IFEval | 92,1 (1,2) | 87,4 | 73,0 | 53,0 | 94,6 |
-| IFBench | 55,7 (3,0) | 48,2 | 19,1 | 12,4 | 68,4 |
-| Multi-IF (turn 1, strict) | 88,1 (0,5) | 82,8 | 64,6 | n/a | 91,7 |
-| GSM8K | 90,1 (0,8) | 81,7 | 65,3 | 70,4 | 93,5 |
-| MATH-500 | 83,6 (1,7) | 78,4 | 51,6 | 42,6 | 97,0 |
-| MMLU-Redux | 70,3 (0,6) | 67,9 | 53,7 | 46,1 | 79,8 |
-| MuSR | 59,7 (1,8) | 59,0 | 47,8 | 37,8 | 61,2 |
-| GPQA Diamond | 38,9 (3,5) | 36,9 | 30,3 | 23,2 | 61,1 |
-| LiveCodeBench v6 | 27,4 (3,4) | 18,3 | 9,1 | 3,4 | 54,9 |
-| Media de los nueve | 67,3 | 62,3 | 46,1 | 36,2 | 78,0 |
-| HumanEval+ | 89,0 (2,4) | 51,8 | 44,5 | 34,1 | 91,5 |
+| Benchmark | Metrica | Triolet 1.7B | LFM3-1.7B (profesor) | Ternary-Bonsai-2-2B |
+|---|---|---|---|---|
+| IFEval | Prompt-level strict (%) | 92,1 | no disponible | no disponible |
+| IFBench | Prompt-level strict (%) | 55,7 | no disponible | no disponible |
+| Multi-IF (turn 1) | Strict accuracy (%) | 88,1 | no disponible | no disponible |
+| GSM8K | Accuracy (%) | 90,1 | no disponible | no disponible |
+| MATH-500 | Accuracy (%) | 83,6 | no disponible | no disponible |
+| MMLU-Redux | Accuracy (%) | 70,2 | no disponible | no disponible |
+| MuSR | Accuracy (%) | 59,7 | no disponible | no disponible |
+| GPQA Diamond | Accuracy (%) | 38,9 | no disponible | no disponible |
+| LiveCodeBench v6 | Pass@1 (%) | 27,4 | no disponible | no disponible |
+| Media de nueve benchmarks | Primera pasada de muestreo (%) | 67,3 | 78,8 | 62,3 |
 
-Notas del autor: HumanEval+ se puntua con el mismo script para todos los modelos y queda fuera de la media por la auditoria de contaminacion. BitNet b1.58 2B se ejecuto con llama.cpp a su contexto nativo de 4.096 tokens y sin thinking, por lo que su media cubre ocho benchmarks. Ternary-Bonsai-1.7B se limito a 30.720 tokens generados.
+El autor reporta una media agregada del 67,3% frente al 78,8% del profesor LFM3-1.7B y el 62,3% de Ternary-Bonsai-2-2B. La caida respecto al profesor es de 11,5 puntos porcentuales.
 
 ## Requisitos de hardware
 
-- Inferencia en navegador: motor C/WebAssembly de 354,5 MB mas tokenizer de 3,9 MB, sin GPU; 20,7 tokens/s medidos en un iPhone 11.
-- Inferencia en BF16: el checkpoint denso ocupa 3,46 GB, por lo que requiere al menos unos 4 GB de VRAM o memoria unificada para caber comodamente.
-- GGUF: el rango de 0,86 a 3,47 GB permite ejecucion en CPU con llama.cpp, desde equipos modestos (variantes Q2_0 y PTQ1_0) hasta configuraciones con mas margen (BF16).
-- MLX: paquete de 0,92 GB para equipos Apple con memoria unificada.
-- GPU recomendadas: no disponibles de forma explicita en la informacion; por tamano, cualquier GPU consumer con 4 GB o mas de VRAM puede alojar la variante BF16, y las variantes cuantizadas caben en GPUs de gama baja o en CPU.
-- Opciones de despliegue: Transformers, vLLM (usado en la evaluacion), llama.cpp, MLX y el motor propio WASM.
-- Latencia y throughput: 20,7 tokens/s en iPhone 11 con el motor WASM; no se proporcionan cifras de throughput en GPU.
+- VRAM estimada para inferencia: unos 500 MB en navegador; el archivo GGUF Q2_0 ocupa 497 MB, por lo que cabe en cualquier GPU con 1 GB o mas.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En navegador usa WebGPU en chips Apple y WebAssembly en el resto.
+- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3050, RTX 4090) e incluso en moviles.
+- Opciones de despliegue: llama.cpp (build b12887 o posterior), Ollama (`ollama run hf.co/Zual/Triolet-1.7B:Q2_0`), Transformers, vLLM y MLX.
+- Latencia y throughput: 20,7 tokens/s en un iPhone 11 (2019) en navegador; el resto de cifras no estan disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media (9 benchmarks) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Triolet-1.7B | 1,7 B (ternario) | 32.768 | 67,3 | lfm1.0 | Hugging Face, WASM, GGUF, MLX |
-| Ternary-Bonsai-2-2B | 2 B (ternario) | no disponible | 62,3 | no disponible | Hugging Face |
-| Ternary-Bonsai-1.7B | 1,7 B (ternario) | no disponible | 46,1 | no disponible | Hugging Face |
-| BitNet b1.58 2B | 2 B (ternario) | 4.096 (nativo en llama.cpp) | 36,2 (8 benchmarks) | no disponible | Hugging Face |
-| LFM3-1.7B (BF16) | 1,7 B (BF16) | no disponible | 78,0 | lfm1.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Media benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Triolet 1.7B | 1,73 B (ternario) | no disponible | 67,3% (9 benchmarks) | lfm1.0 | HF, Ollama, llama.cpp, navegador |
+| LFM3-1.7B (profesor) | 1,7 B | no disponible | 78,8% (9 benchmarks) | lfm1.0 | HF |
+| Ternary-Bonsai-2-2B | 2 B (ternario) | no disponible | 62,3% (9 benchmarks) | no disponible | no disponible |
 
-Triolet-1.7B supera a los tres modelos ternarios comparables en la media agregada y se queda a 10,7 puntos de su profesor BF16, con un peso distribuido aproximadamente diez veces menor.
+La comparativa se limita a los datos publicados por el autor. No hay informacion sobre contexto, licencia ni disponibilidad de Ternary-Bonsai-2-2B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia lfm1.0 es una licencia "other" heredada del modelo base; es imprescindible revisar sus terminos antes de cualquier uso comercial.
-- Solo se declaran frances e ingles como idiomas soportados; el rendimiento en castellano no esta documentado.
-- El modelo es un destilado ternario: pierde calidad frente al profesor BF16 en todos los benchmarks, con caidas notables en MATH-500 (83,6 frente a 97,0), GPQA Diamond (38,9 frente a 61,1) y LiveCodeBench v6 (27,4 frente a 54,9).
-- La auditoria de contaminacion detecto fragmentos de soluciones de HumanEval+ en los prompts de entrenamiento, por lo que esa metrica puede estar inflada y no debe usarse como referencia limpia.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (campo `verified: false`).
-- Riesgo de alucinacion inherente a un modelo de 1,7 B, especialmente en conocimiento factual y razonamiento cientifico avanzado.
-- El contexto de 32.768 tokens se uso en evaluacion, pero no se detalla el comportamiento en longitudes cercanas al limite.
-- No se documentan capacidades de tool calling, vision ni audio, lo que limita su uso en pipelines de agentes con herramientas.
-- El motor WASM con activaciones int8 mostro una fidelidad equivalente a BF16 en la muestra evaluada, pero no se garantiza para todos los dominios.
+- Es un modelo pequeno: el autor advierte que conoce muchos menos hechos que un asistente de frontera y que, sin herramienta de busqueda, a menudo afirma datos erroneos con seguridad. La demo oficial incorpora busqueda en Wikipedia por este motivo.
+- GPQA Diamond al 38,9% y MuSR al 59,7% indican razonamiento limitado en dominios cientificos y multi-paso complejo.
+- LiveCodeBench v6 al 27,4% lo desaconseja para generacion de codigo en produccion.
+- Solo soporta frances e ingles; no hay soporte documentado de castellano.
+- La licencia lfm1.0 impone condiciones de uso comercial que deben revisarse antes de desplegar en producto.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente.
+- La longitud de contexto no esta documentada, lo que limita la planificacion de cargas con entradas largas.
+- La cuantizacion ternaria introduce perdida de calidad medible (11,5 puntos frente al profesor).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Zual/Triolet-1.7B
 - Demo en navegador: https://triolet.pages.lisn.upsaclay.fr/
-- Articulo tecnico (ingles): https://triolet.pages.lisn.upsaclay.fr/triolet-en.html
-- Articulo tecnico (frances): https://triolet.pages.lisn.upsaclay.fr/triolet.html
-- Codigo fuente del motor y la pagina: https://gitlab.lisn.upsaclay.fr/triolet/triolet.pages.lisn.upsaclay.fr
-- Detalles tecnicos (TECHNICAL.md): https://huggingface.co/Zual/Triolet-1.7B/blob/main/TECHNICAL.md
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Zual/Triolet-1.7B-demo
+- Articulo en ingles: https://triolet.pages.lisn.upsaclay.fr/triolet-en.html
+- Articulo en frances: https://triolet.pages.lisn.upsaclay.fr/triolet.html
+- Codigo del motor y la pagina: https://gitlab.lisn.upsaclay.fr/triolet/triolet.pages.lisn.upsaclay.fr
+- Detalles tecnicos: TECHNICAL.md (en el repositorio del modelo)
+- Pull request de soporte LFM3 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33387
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B

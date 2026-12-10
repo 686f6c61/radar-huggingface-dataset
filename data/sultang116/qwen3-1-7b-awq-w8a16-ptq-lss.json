@@ -5,7 +5,7 @@
   "author": "Sultang116",
   "url": "https://huggingface.co/Sultang116/Qwen3-1.7B-AWQ-W8A16-PTQ-LSS",
   "created_at": "2026-12-08T12:54:26.000Z",
-  "updated_at": "2026-12-08T12:56:50.000Z",
+  "updated_at": "2026-12-09T11:57:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",

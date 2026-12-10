@@ -2,117 +2,113 @@
 
 ## Resumen
 
-`FluidInference/lfm2-5-350m-rlcd-coreml` es una exportacion Core ML de forma fija del camino de decision restringida del modelo `notnotsamuel/LFM2.5-350M-RLCD`. No es un modelo nuevo: reutiliza sin cambios el checkpoint LFM2.5-350M de 354.483.968 parametros y el renderizador de prompts y esquemas RLCD del proyecto original, y lo empaqueta como un grafo Core ML que puntua valores candidatos de un esquema JSON cerrado en lugar de generar texto libre.
+LFM2.5-350M-RLCD Core ML es una exportación en formato Core ML del modelo LFM2.5-350M-RLCD, un checkpoint de 354.483.968 parámetros derivado de LiquidAI/LFM2.5-350M y adaptado para predicción estructurada mediante RLCD (Reinforcement Learning from Contrastive Decisions). Lo publica el usuario FluidInference y no está pensado para generación libre de texto, sino para una ruta de decisión restringida: dado un contexto y un esquema JSON cerrado, el modelo puntúa cada valor candidato sumando las log-probabilidades de todos los tokens que lo componen.
 
-El artefacto publicado, `lfm350_rlcd_fp16_L256_B8_V16.mlpackage`, acepta entradas de 256 tokens, hasta 8 candidatos por llamada y hasta 16 tokens por valor. En lugar de compartir la cache hibrida de atencion y convolucion del implementacion upstream, el grafo recalcula el prompt completo para cada candidato: es un metodo de puntuacion fiel, pero con un esquema de computo y una velocidad distintos a los de la implementacion cacheada original.
+El artefacto es una conversión de forma fija (256 tokens de contexto, 8 candidatos por llamada, 16 tokens por valor) que recalcula el prompt completo para cada candidato en lugar de reutilizar la caché híbrida de atención y convolución del modelo original. Por tanto, es fiel al método de puntuación, pero no reproduce el mismo calendario de cómputo ni la misma velocidad que la implementación nativa con caché. Su interés es práctico: permite ejecutar un clasificador de decisiones estructuradas sobre Apple Silicon con Core ML, con un único `.mlpackage` de unos 710 MB en FP16.
 
-Su relevancia es acotada y muy especifica: permite ejecutar una tarea de decision estructurada sobre Apple Silicon sin depender de servicios en la nube, con una validacion declarada de 9/9 coincidencias con el scorer nativo en nueve casos de tarea RLCD seleccionados. No es un modelo de chat, no genera texto abierto y su licencia impone un umbral de ingresos para el uso comercial.
+La relevancia es acotada pero clara para quien despliega en macOS o iOS: ofrece una alternativa local a llamadas a API para tareas de enrutamiento y clasificación con salida restringida, sin generación abierta y con validación explícita frente al scorer nativo. La licencia LFM Open License v1.0 impone un umbral de ingresos para el uso comercial, lo que condiciona su adopción en producto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con atencion y convolucion (la model card menciona la "hybrid attention/convolution cache" upstream); exportado como grafo Core ML de forma fija |
+| Arquitectura | Transformer LFM2.5 con atención híbrida y convolución (según descripción del export); grafo Core ML de forma fija |
 | Parametros totales | 354.483.968 |
-| Parametros activos | no aplica (no se indica configuracion MoE) |
-| Longitud de contexto | 256 tokens de entrada por llamada en el artefacto Core ML (forma fija); contexto del checkpoint base: no disponible |
-| Tipos de cuantizacion | FP16 (unico artefacto incluido, `lfm350_rlcd_fp16_L256_B8_V16.mlpackage`). Existe una exportacion de referencia FP32 que igualo al scorer nativo, pero no se distribuye |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 256 tokens (forma fija del artefacto) |
+| Tipos de cuantizacion | FP16 (artefacto validado); se menciona una exportación FP32 de referencia local no incluida |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (`lfm1.0`), con umbral de ingresos para la concesion de uso comercial; el codigo RLCD upstream se incluye como `LICENSE-CODE` |
-| Formato de pesos | Core ML `.mlpackage` (ML Program), con tokenizer incluido en el repositorio; el checkpoint de origen esta en safetensors |
-
-Datos adicionales del artefacto: 709.563.326 bytes, tamano del repositorio 0,7 GB, compute units validados `.all` en el Mac Apple Silicon probado. Fecha de creacion y actualizacion: 2026-09-22. Descargas y likes: 0.
+| Licencia | LFM Open License v1.0 (license_name: lfm1.0); código upstream bajo licencia incluida como LICENSE-CODE |
+| Formato de pesos | Core ML `.mlpackage` (`lfm350_rlcd_fp16_L256_B8_V16.mlpackage`), 709.563.326 bytes; checkpoint fuente en safetensors |
+| Candidatos por llamada | 8 (más de 8 se procesan en varias llamadas) |
+| Tokens por valor | 16 máximo |
+| Unidades de cómputo validadas | `.all` en el Mac Apple Silicon probado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena nada: es una conversion. Los pesos provienen del checkpoint `notnotsamuel/LFM2.5-350M-RLCD` en el commit `deb589d803d141cabd158ef55f6617b128529f36` (`model.safetensors` con SHA256 `1c9c77a4471a7f590f85240f74ed1fc26df7fbde88c3006724e2f93ca993ea4e`), cuyo manifiesto de publicacion afirma que son copias byte a byte de los pesos de `LiquidAI/LFM2.5-350M`. La capa RLCD aporta el renderizador de prompts y el esquema de decision, no un reentrenamiento documentado en esta ficha.
+El modelo base es LFM2.5-350M, un transformer de 354 millones de parámetros. La variante RLCD parte de esos pesos, que según el manifiesto de la release son copias byte a byte de LiquidAI/LFM2.5-350M, y añade una ruta de decisión restringida con un renderizador de prompt y esquema propio. El export Core ML no modifica el checkpoint: reutiliza los mismos pesos y el mismo renderizador upstream, y lo que cambia es el grafo de inferencia.
 
-La innovacion tecnica relevante esta en el grafo exportado. Para cada valor permitido del esquema, el modelo suma las log-probabilidades de **todos** los tokens de ese valor, en lugar de evaluar solo el primero. El precio es computacional: el grafo Core ML recalcula el prompt para cada candidato en vez de reutilizar la cache hibrida de atencion y convolucion upstream, por lo que reproduce fielmente el metodo de puntuacion pero no su planificacion de computo ni su velocidad. El detalle de composicion del dataset, numero de tokens de entrenamiento y uso de RLHF o DPO no se documenta en la informacion disponible.
+La innovación del artefacto es de despliegue, no de entrenamiento. Para cada valor permitido, el grafo suma las log-probabilidades de todos los tokens del valor, en lugar de limitarse al primer token. Al no compartir la caché híbrida de atención y convolución del modelo original, recalcula el prompt por candidato: es un método de puntuación fiel, pero con un coste computacional mayor que la implementación con caché. El runtime solo acepta un esquema JSON plano y cerrado con campos de tipo string-enum o boolean obligatorios, y rechaza entradas de más de 256 tokens o valores de más de 16 tokens sin truncar silenciosamente.
+
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el proceso de RLHF o DPO aplicado en la variante RLCD.
 
 ## Capacidades
 
-- Prediccion estructurada restringida: dado un contexto y un esquema JSON cerrado y plano, elige el valor correcto entre los candidatos permitidos sumando log-probabilidades de tokens completos.
-- Soporte de campos de tipo enumeracion de cadena (`string-enum`) y de tipo booleano, ambos obligatorios en el esquema.
-- Puntuacion por lotes de hasta 8 candidatos por llamada; mas de 8 candidatos se procesan en varias llamadas.
-- Procesamiento de hasta 16 tokens por valor candidato.
-- Rechazo explicito de entradas fuera de rango: entradas de mas de 256 tokens o valores de mas de 16 tokens provocan un error. No hay truncamiento silencioso.
-- Ejecucion local en Apple Silicon mediante el runtime Core ML incluido.
-- No incluye generacion de texto sin restricciones.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso abierto, vision, audio ni capacidades multilingues.
-- No se documenta un modo de pensamiento (thinking mode).
+- Puntuación de decisiones estructuradas: elige entre valores de un enum cerrado o booleanos dados un contexto y un esquema.
+- Suma de log-probabilidades sobre todos los tokens de cada valor candidato, no solo el primero.
+- Procesamiento por lotes de hasta 8 candidatos por llamada; los conjuntos mayores se reparten en varias llamadas.
+- Soporte de esquemas JSON planos y cerrados con `additionalProperties: false`.
+- Ejecución local en Apple Silicon mediante Core ML con unidades de cómputo `.all`.
+- No incluye generación de texto libre: la conversión excluye explícitamente esa ruta.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutado de tickets y facturas: con el esquema de ejemplo de la model card (`"route"` con enum `["billing","support"]`), el modelo clasifica una incidencia como facturacion o soporte a partir de un contexto corto, sin salida de texto libre y con el valor restringido al conjunto permitido.
-- Extraccion de campos con vocabulario cerrado: para formularios o documentos con categorias predefinidas (tipo de contrato, canal de contacto, motivo de reclamacion), se define un enum por campo y el modelo devuelve unicamente valores validos por construccion.
-- Banderas booleanas de cumplimiento: campos como `requiere_revision_humana` o `contiene_datos_personales` se modelan como booleanos requeridos y el modelo decide verdadero o falso sumando log-probabilidades de los tokens de cada opcion.
-- Clasificacion de intencion en el dispositivo: al ser un artefacto Core ML de ~0,7 GB que se ejecuta en local, permite clasificar texto de usuario sin enviar datos a un servicio externo, util en escenarios con requisitos de privacidad.
-- Seleccion de ruta en un agente: el caso de enrutado con 9 candidatos citado en la model card requiere dos llamadas al modelo (8 candidatos como maximo por llamada), lo que encaja en un paso de decision previo a la invocacion de una herramienta.
-- Moderacion o triaje con umbral: al devolver una decision categorica restringida, se puede integrar como primer filtro antes de un modelo generativo mayor, reduciendo coste y latencia en el camino comun.
-- Etiquetado por lotes en pipelines de datos: la puntuacion de hasta 8 candidatos por llamada y los 65,1 ms de mediana por llamada tras la primera permiten procesar volumenes moderados de registros en un Mac Apple Silicon, siempre que la tarea se formule como decision cerrada.
-- Automatizaciones de escritorio en macOS: al ser Core ML puro, puede embeberse en aplicaciones nativas o scripts locales que necesiten tomar decisiones discretas documentadas, sin dependencias de red.
+- Enrutamiento de tickets de soporte: dado el texto de una incidencia y un esquema con `route` como enum (`billing`, `support`), el modelo devuelve la categoría. El caso de 9 candidatos del ejemplo upstream requiere dos llamadas al procesar más de 8 candidatos.
+- Clasificación de facturación con validación de esquema: un contexto como "The invoice has a duplicate charge" se puntúa contra valores cerrados, lo que evita salidas fuera de catálogo en pipelines financieros.
+- Moderación de contenido con etiquetas fijas: definir un enum de categorías y booleanos de escalado, y dejar que el modelo puntúe cada combinación permitida sin riesgo de texto libre.
+- Extracción de decisiones binarias en local: campos booleanos obligatorios en el esquema para flujos tipo "requiere revisión manual" o "es duplicado", ejecutados en el propio Mac sin enviar datos a la nube.
+- Prototipado de agentes con acciones discretas: usar el modelo como selector de la siguiente acción dentro de un conjunto cerrado, integrándolo en una app macOS o iOS vía Core ML.
+- Evaluación offline de políticas de decisión: al ser determinista en la puntuación y con validación frente al scorer nativo (9/9 casos coincidentes), sirve para comparar variantes de esquema antes de desplegar la versión nativa con caché.
+- Clasificación en dispositivos con requisitos de privacidad: el artefacto corre íntegramente en el dispositivo, lo que encaja en flujos donde el contexto no puede salir del equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de validacion son los declarados por el autor para este artefacto concreto:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de validación del export son los siguientes:
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Coincidencia de valores con el scorer nativo de valores completos | 9/9 casos | Nueve casos de tarea RLCD seleccionados, exportacion FP16 con compute units `.all` |
-| Diferencia maxima de log-verosimilitud por candidato | 0,0478 | Misma validacion |
-| Latencia mediana por llamada al modelo | 65,1 ms | B8/L256, tras la primera llamada, 10 llamadas de modelo en los casos citados |
-| Llamadas necesarias en el caso de enrutado con 9 candidatos | 2 | Limite de 8 candidatos por llamada |
-| Via CPU+ANE forzada en FP16 | Error grande de verosimilitud en un fixture seleccionado, aunque eligio los mismos valores | Ruta no valida para este grafo |
-| Via solo CPU | No supero el umbral predeclarado de 0,5 de error de verosimilitud | Ruta no valida |
-| Via `.all` | Supero el umbral predeclarado | Ruta validada |
+| Metrica | Resultado |
+|---|---|
+| Coincidencia con el scorer nativo (9 casos RLCD upstream) | 9/9 |
+| Diferencia máxima de log-likelihood por candidato | 0,0478 |
+| Latencia mediana por llamada al modelo (B8/L256, tras la primera llamada) | 65,1 ms |
+| Ruta CPU+ANE forzada | Error de likelihood grande en el fixture seleccionado (descartada) |
+| Ruta solo CPU | No supera el umbral predeclarado de 0,5 de error de likelihood |
+| Ruta `.all` | Supera la validación |
 
-El autor indica explicitamente que estas cifras miden solo llamadas al modelo y no constituyen una puntuacion oficial del Decision Index, una estimacion de precision ni una latencia extremo a extremo. Tampoco se reclama que el artefacto reproduzca el valor de Decision Index reportado por el tracker.
+La latencia de 65,1 ms mide solo llamadas al modelo, no la latencia extremo a extremo de una petición. El autor no reclama que el artefacto reproduzca el Decision Index reportado por el tracker.
 
 ## Requisitos de hardware
 
-- Memoria estimada: el artefacto ocupa 709.563.326 bytes (~0,71 GB) en FP16; una estimacion orientativa de memoria en ejecucion ronda 0,8-1 GB, aunque no hay cifra oficial publicada.
-- Plataforma: Apple Silicon exclusivamente. La validacion se realizo en un Mac Apple Silicon concreto con compute units `.all`, que es la configuracion validada.
-- GPU NVIDIA: no aplica. Core ML no es un runtime de despliegue para A100, H100 o RTX 4090, y no se publican pesos GGUF ni safetensors listos para vLLM o TGI.
-- Consumer GPU: no procede; el destino es hardware Apple (SoC de la serie M).
-- Restriccion critica de compute units: el grafo FP16 **no debe forzarse a CPU+ANE**, porque en un fixture seleccionado esa ruta produjo un error grande de verosimilitud pese a elegir los mismos valores. La ruta solo CPU tampoco supero el umbral de 0,5 de error de verosimilitud. Solo `.all` paso.
-- Despliegue: `coremltools` y el runtime incluido (`runtime.py`), con las dependencias fijadas en `runtime-requirements.txt`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 65,1 ms de mediana por llamada al modelo despues de la primera, a B8/L256, medida sobre 10 llamadas. No incluye el coste de extremo a extremo de la peticion.
-- Rendimiento: no se publican cifras de throughput.
+- Espacio en disco: aproximadamente 710 MB para el `.mlpackage` FP16; el repositorio completo ocupa 0,7 GB.
+- Hardware validado: Mac con Apple Silicon, ejecutando con unidades de cómputo `.all`.
+- No se recomienda forzar CPU+ANE: en el fixture probado produjo un error de likelihood grande pese a elegir los mismos valores.
+- Solo CPU no cumple el umbral de error de 0,5 de likelihood.
+- VRAM unificada estimada: no disponible de forma explícita; el tamaño del artefacto sugiere que cabe en equipos Apple Silicon de gama consumer, pero no se aportan cifras.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica, el artefacto es Core ML para Apple Silicon.
+- Despliegue: Core ML con el `runtime.py` incluido y `runtime-requirements.txt`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 65,1 ms de mediana por llamada al modelo en B8/L256 tras la primera llamada; no se documenta el rendimiento end-to-end.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Puntuacion | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| `FluidInference/lfm2-5-350m-rlcd-coreml` (este) | 354.483.968 | 256 tokens de entrada por llamada (forma fija) | Core ML `.mlpackage` FP16 | Suma log-probabilidades de todos los tokens de cada valor; recalcula el prompt por candidato | LFM Open License v1.0 con umbral de ingresos |
-| `notnotsamuel/LFM2.5-350M-RLCD` | 354.483.968 | no disponible | safetensors | Scorer nativo de valores completos con cache hibrida de atencion y convolucion | LFM Open License v1.0 |
-| `LiquidAI/LFM2.5-350M` | 354.483.968 | no disponible | safetensors | Modelo base, sin la capa RLCD de decision restringida | LFM Open License v1.0 |
-| Otros export Core ML de LLM para decision estructurada | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM2.5-350M-RLCD Core ML (este) | 354.483.968 | 256 tokens fijos | Core ML `.mlpackage` FP16 | LFM Open License v1.0 | Puntuación de decisiones estructuradas en Apple Silicon |
+| notnotsamuel/LFM2.5-350M-RLCD (upstream) | 354.483.968 | no disponible | safetensors | LFM Open License v1.0 | Misma ruta RLCD con caché híbrida nativa |
+| LiquidAI/LFM2.5-350M | 350M (aprox.) | no disponible | safetensors | LFM Open License v1.0 | Modelo base de generación |
 
-En rendimiento, la unica comparacion publicada es contra el scorer nativo: el artefacto Core ML eligio los mismos valores en 9 de 9 casos, con una diferencia maxima de log-verosimilitud de 0,0478, pero con un coste de computo mayor al no compartir cache entre candidatos. No se dispone de comparaciones con modelos de otra familia ni de puntuaciones en benchmarks abiertos.
+La comparación con alternativas de la misma categoría (clasificadores de decisión estructurada) no está disponible en la información proporcionada. Frente al upstream, la diferencia principal es el calendario de cómputo: el export recalcula el prompt por candidato y no comparte caché, por lo que no iguala su velocidad.
 
 ## Limitaciones y advertencias
 
-- No genera texto libre. Cualquier uso que espere una respuesta abierta, resumen o chat queda fuera del alcance del artefacto.
-- Solo acepta un esquema JSON cerrado y plano, con campos obligatorios de tipo `string-enum` o booleano. Esquemas anidados, tipos numericos libres o propiedades adicionales no estan soportados.
-- Limite duro de 256 tokens de entrada y 16 tokens por valor. Superar cualquiera de los dos provoca un error; no hay truncamiento silencioso, lo que puede romper pipelines que asuman recorte automatico.
-- Maximo de 8 candidatos por llamada. Conjuntos mayores exigen varias llamadas y coordinacion externa para agregar resultados.
-- Sensibilidad a la configuracion de ejecucion: forzar CPU+ANE en FP16 produjo un error grande de verosimilitud en un fixture y la ruta solo CPU no paso el umbral predeclarado de 0,5. Solo `.all` esta validado.
-- Precision limitada: en FP16 la diferencia maxima de log-verosimilitud por candidato llego a 0,0478. En decisiones con candidatos muy proximos en probabilidad, esa diferencia puede alterar el resultado.
-- Base de validacion estrecha: 9 casos de tarea y una unica maquina Apple Silicon. No hay garantia de generalizacion a otros dominios, idiomas o hardware.
-- El autor declara explicitamente que no reclama reproducir el valor de Decision Index del tracker ni ofrecer una estimacion de precision.
-- Licencia: LFM Open License v1.0, con umbral de ingresos en la concesion de uso comercial. Es un artefacto modificado respecto a los pesos originales, y hay que leer la licencia incluida antes de cualquier uso productivo.
-- Sesgos conocidos: no disponibles. No se documenta composicion del dataset ni evaluaciones de sesgo.
-- Idiomas soportados: no disponible. No se puede asumir cobertura multilingue.
-- Riesgo de error en la decision: aunque no hay generacion abierta y por tanto no hay alucinacion en el sentido habitual, el modelo puede elegir un valor incorrecto del enum o un booleano equivocado, y no expone una medida de calibracion.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por parte de la comunidad.
-- Las fechas de creacion y actualizacion del repositorio son 2026-09-22, con una ventana de publicacion de menos de un minuto entre ambas.
+- No genera texto libre: la conversión excluye explícitamente esa ruta, así que no sirve como modelo de chat o completado.
+- Ventana de contexto fija de 256 tokens; entradas mayores lanzan un error, no se truncan.
+- Valores de más de 16 tokens lanzan un error.
+- Solo acepta esquemas JSON planos y cerrados con campos string-enum o boolean obligatorios; no admite esquemas anidados ni tipos libres.
+- Más de 8 candidatos implican varias llamadas, con el coste de latencia asociado.
+- El grafo FP16 no debe forzarse a CPU+ANE; hacerlo produce errores de likelihood grandes en el fixture probado.
+- La ruta solo CPU no supera el umbral de error de 0,5 de likelihood.
+- La validación se limita a 9 casos upstream; no hay estimación de accuracy ni del Decision Index.
+- La licencia LFM Open License v1.0 otorga uso comercial con un umbral de ingresos; hay que leer el texto incluido antes de usarlo en producto.
+- El artefacto es una modificación del modelo upstream y debe acreditarse como tal.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no evaluado en la información disponible; el formato restringido reduce la superficie, pero no se aportan métricas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FluidInference/lfm2-5-350m-rlcd-coreml
-- Checkpoint de origen: https://huggingface.co/notnotsamuel/LFM2.5-350M-RLCD
-- Commit de origen: https://huggingface.co/notnotsamuel/LFM2.5-350M-RLCD/blob/deb589d803d141cabd158ef55f6617b128529f36/LICENSE
-- Casos de tarea RLCD upstream: https://huggingface.co/notnotsamuel/LFM2.5-350M-RLCD/blob/deb589d803d141cabd158ef55f6617b128529f36/rlcd/tasks.py
-- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M
-- Licencia LFM Open License v1.0: https://huggingface.co/notnotsamuel/LFM2.5-350M-RLCD/blob/deb589d803d141cabd158ef55f6617b128529f36/LICENSE
-- Resultados de la busqueda web: no se han encontrado enlaces relevantes al modelo; los resultados disponibles tratan sobre herramientas de traduccion (DeepL, QTranslate) y no guardan relacion con este artefacto.
+- Modelo base: https://huggingface.co/notnotsamuel/LFM2.5-350M-RLCD
+- Checkpoint de origen: https://huggingface.co/notnotsamuel/LFM2.5-350M-RLCD/tree/deb589d803d141cabd158ef55f6617b128529f36
+- Tareas RLCD upstream: https://huggingface.co/notnotsamuel/LFM2.5-350M-RLCD/blob/deb589d803d141cabd158ef55f6617b128529f36/rlcd/tasks.py
+- Licencia LFM: https://huggingface.co/notnotsamuel/LFM2.5-350M-RLCD/blob/deb589d803d141cabd158ef55f6617b128529f36/LICENSE
+- Modelo base de LiquidAI: https://huggingface.co/LiquidAI/LFM2.5-350M

@@ -2,88 +2,92 @@
 
 ## Resumen
 
-ClassyImg-MLX es la conversión al formato MLX de ClassyImg, un adaptador de clasificación de imágenes zero-shot construido sobre una arquitectura SigLIP. Lo desarrolla el autor independiente Lucasgitguy-co (Gitguy268) y se distribuye con licencia MIT. El modelo resuelve la tarea de clasificar imágenes contra etiquetas arbitrarias definidas en tiempo de inferencia, sin necesidad de reentrenar el clasificador para cada conjunto de categorías.
+ClassyImg-MLX es la conversión al formato MLX del modelo ClassyImg, un clasificador de imágenes zero-shot basado en la arquitectura SigLIP. Lo desarrolla el usuario Lucasgitguy-co y se distribuye bajo licencia MIT. El modelo resuelve el problema de clasificar imágenes en categorías arbitrarias definidas en tiempo de inferencia mediante prompts de texto, sin necesidad de reentrenar el clasificador para cada nuevo conjunto de etiquetas.
 
-La particularidad técnica del proyecto es que no se trata de un modelo completo, sino de un adaptador pequeño entrenado que se aplica sobre un modelo base fijado (Lucasgitguy-co/ClassyImg) mediante un script propio, `adapter_runtime.py`. La model card advierte explícitamente de que ni llama.cpp ni mlx-lm pueden ejecutar esta arquitectura directamente, lo que implica un flujo de despliegue no estándar.
+La relevancia de esta variante concreta es de infraestructura: empaqueta el adaptador entrenado en formato MLX para su ejecución nativa en hardware Apple Silicon, algo que ni llama.cpp ni mlx-lm pueden hacer directamente con esta arquitectura, según indica la model card. Incluye un script (`adapter_runtime.py`) que aplica el adaptador sobre el modelo base fijado en `adapter.json`.
 
-Es relevante para quienes trabajan en el ecosistema Apple Silicon con MLX y necesitan clasificación de imágenes flexible sin depender de servicios externos. El repositorio tiene un tamaño declarado de 0.0 GB, cero descargas y cero likes en el momento de la consulta, lo que indica un proyecto muy incipiente y sin validación comunitaria.
+El repositorio es de tamaño mínimo (0,0 GB) y contiene un único tensor, lo que confirma que se trata de un adaptador ligero más que de un modelo completo. La información pública disponible sobre arquitectura interna, datos de entrenamiento y rendimiento es muy limitada; los datos técnicos detallados remiten al repositorio original ClassyImg.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP (adaptador sobre modelo base ClassyImg) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | SigLIP (clasificación de imágenes zero-shot) con adaptador ligero |
+| Parametros totales | no disponible (el repo contiene 1 tensor de adaptador) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantización | no disponible (formato MLX y GGUF en repos separados) |
+| Tipos de cuantizacion | no disponible (formato MLX nativo) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | MLX (adaptador); existe variante GGUF en repositorio aparte |
+| Formato de pesos | MLX (adaptador + `adapter_runtime.py`); existe variante GGUF en ClassyImg-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en SigLIP, una familia de modelos de visión-lenguaje que emplea una función de pérdida sigmoidea en lugar del contraste softmax habitual en CLIP. Esta arquitectura permite alinear representaciones de imagen y texto para tareas de clasificación zero-shot: se codifican las etiquetas candidatas como texto y se compara su similitud con la representación de la imagen.
+El modelo se basa en SigLIP, un codificador visión-lenguaje que aprende representaciones alineadas entre imágenes y texto mediante una función de pérdida sigmoidea sobre pares imagen-texto. Esta alineación permite la clasificación zero-shot: se calcula la similitud entre el embedding de la imagen y los embeddings de las etiquetas candidatas expresadas como texto, y se selecciona la más probable.
 
-Según la model card, ClassyImg-MLX contiene únicamente el adaptador entrenado, no los pesos completos del modelo base. El adaptador se aplica en tiempo de ejecución mediante `adapter_runtime.py` sobre el modelo base fijado en `adapter.json`. El repositorio remite a documentación de calibración (`calibration/README.md`) y de entrenamiento (`training/`) para conocer detalles del proceso, así como a la herramienta `lvw-calibrate`. No se especifican en la información disponible el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La model card indica que este repositorio contiene el adaptador entrenado en formato MLX junto con `adapter_runtime.py`, que lo aplica al modelo base fijado en `adapter.json`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste fino supervisado o preferencias. El autor remite a la carpeta `training/` del repositorio de GitHub para los detalles de entrenamiento y ajuste fino, y a `calibration/README.md` para la calibración aplicable.
 
 ## Capacidades
 
-- Clasificación de imágenes zero-shot contra conjuntos de etiquetas definidos dinámicamente.
-- Clasificación de imágenes estándar (tag `image-classification`).
-- Alineación imagen-texto heredada de la arquitectura SigLIP subyacente.
-- Ejecución en el ecosistema MLX, orientada a hardware Apple Silicon.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión generativa o audio: no disponible (es un modelo discriminativo de clasificación, no generativo).
+- Clasificación de imágenes zero-shot: asigna una imagen a etiquetas arbitrarias definidas por el usuario en tiempo de inferencia, sin reentrenamiento.
+- Clasificación de imágenes convencional: la etiqueta `image-classification` sugiere uso también con clases predefinidas.
+- Alineación visión-lenguaje: permite construir prompts de texto para definir categorías.
+- Ejecución nativa en Apple Silicon mediante MLX.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no aplica (modelo de clasificación, no generativo).
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (thinking mode, visión generativa, audio): no disponibles.
 
 ## Casos de uso
 
-- Clasificación de imágenes en aplicaciones macOS o iOS: el formato MLX permite ejecutar el adaptador de forma nativa en Apple Silicon, integrándolo en apps que necesiten etiquetar imágenes localmente sin enviar datos a la nube.
-- Etiquetado automático de bibliotecas fotográficas: al ser zero-shot, el usuario puede definir categorías arbitrarias (por ejemplo, "paisaje nocturno", "documento escaneado") sin reentrenar el modelo.
-- Moderación de contenido visual: clasificación de imágenes entrantes contra etiquetas de política definidas por el operador, aprovechando la flexibilidad de las etiquetas en tiempo de inferencia.
-- Filtrado y organización de datasets: clasificación previa de grandes colecciones de imágenes para separar categorías antes de un entrenamiento posterior.
-- Prototipado rápido de clasificadores: sustituye la necesidad de entrenar un clasificador supervisado cuando se dispone de pocas imágenes y se quiere validar una taxonomía de etiquetas.
-- Investigación en visión por computador sobre hardware de consumo: permite reproducir experimentos de clasificación zero-shot en un Mac sin GPU dedicada, usando el runtime MLX.
+- Moderación de contenido visual: clasificar imágenes entrantes en categorías como "contenido sensible", "paisaje" o "captura de pantalla" definidas como texto, ajustando las etiquetas sin reentrenar el modelo.
+- Organización automática de fototecas en macOS: al ejecutarse sobre MLX en Apple Silicon, permite etiquetar imágenes localmente en un Mac sin enviar datos a la nube, clasificando por escena, objeto o tipo de documento.
+- Enrutamiento de documentos escaneados: clasificar imágenes de documentos en tipos (factura, DNI, recibo, formulario) para dirigirlos al pipeline de OCR correspondiente.
+- Control de calidad en catálogos de e-commerce: verificar que las imágenes de producto corresponden a la categoría declarada, usando las etiquetas del catálogo como prompts.
+- Filtrado previo en datasets de investigación: separar imágenes relevantes de ruido en grandes colecciones antes de un etiquetado manual costoso, aprovechando la flexibilidad de las etiquetas zero-shot.
+- Prototipado rápido en aplicaciones de visión: sustituir un clasificador entrenado ad hoc por consultas de texto durante la fase de exploración, gracias a la licencia MIT y a la ejecución local.
+- Aplicaciones de accesibilidad: describir el tipo de escena de una imagen capturada por la cámara para asistencia a personas con discapacidad visual, con etiquetas adaptadas al contexto de uso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card indica que el único tensor de este repositorio es idéntico, valor por valor, al checkpoint original de ClassyImg en el commit `2fac160`, por lo que los resultados publicados en la ficha de ClassyImg se aplican sin cambios a esta copia MLX. Sin embargo, en la información proporcionada no se incluyen las cifras concretas de esos benchmarks.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un adaptador pequeño sobre un modelo base SigLIP, el consumo depende del modelo base, cuyo tamaño no se especifica.
-- GPU recomendadas: no disponible. El formato MLX está orientado a chips Apple Silicon (series M1, M2, M3, M4).
-- Compatibilidad con GPU de consumo: no confirmada; la model card indica que llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente.
-- Opciones de despliegue: runtime propio `adapter_runtime.py` sobre MLX; no compatible con vLLM, TGI, Ollama ni llama.cpp de forma directa según la model card.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. Al tratarse de un adaptador ligero sobre un modelo SigLIP, el consumo vendrá determinado por el modelo base y no por este repositorio.
+- GPU recomendadas: el formato MLX está orientado a Apple Silicon (chips M1, M2, M3, M4 y posteriores); no está pensado para GPU NVIDIA.
+- Compatibilidad con GPU de consumo: ejecutable en Macs con Apple Silicon; no aplica a tarjetas gráficas dedicadas convencionales.
+- Opciones de despliegue: MLX con `adapter_runtime.py`; no compatible con llama.cpp ni mlx-lm según la model card. Existe una variante GGUF en ClassyImg-GGUF para otros entornos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ClassyImg-MLX | SigLIP + adaptador | MLX | MIT | Hugging Face, 0 descargas |
-| ClassyImg (original) | SigLIP + adaptador | Original | MIT | Hugging Face |
-| ClassyImg-GGUF | SigLIP + adaptador | GGUF | MIT | Hugging Face |
-| CLIP (OpenAI) | Transformer dual | safetensors, ONNX | MIT | Ampliamente disponible |
+| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| ClassyImg-MLX | SigLIP + adaptador | no disponible | no aplica | MIT | MLX |
+| ClassyImg (original) | SigLIP + adaptador | no disponible | no aplica | MIT | original |
+| ClassyImg-GGUF | SigLIP + adaptador | no disponible | no aplica | MIT | GGUF |
 
-No se dispone de datos de rendimiento comparativo entre ClassyImg y alternativas como CLIP o SigLIP original, por lo que la comparación se limita a formato y disponibilidad.
+No se dispone de información sobre modelos comparables de terceros en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Proyecto sin tracción: cero descargas y cero likes en el momento de la consulta, sin validación por parte de la comunidad.
-- No es un modelo completo: requiere el modelo base ClassyImg y el script `adapter_runtime.py`; no funciona con los runtimes estándar de llama.cpp ni mlx-lm.
-- Arquitectura no estándar: la model card advierte de que los runtimes convencionales no pueden ejecutarla, lo que complica el despliegue en producción.
-- Sesgos conocidos: no documentados en la información disponible; al heredar SigLIP, es previsible que arrastre sesgos del corpus de entrenamiento del modelo base.
-- Riesgo de alucinación: inherente a la clasificación zero-shot, donde etiquetas ambiguas o mal formuladas producen asignaciones incorrectas con alta confianza.
-- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución; conviene verificar las condiciones del modelo base.
-- Idiomas soportados: no disponibles, lo que impide garantizar el rendimiento de las etiquetas de texto en castellano u otros idiomas.
-- Fecha de creación declarada en 2026, lo que puede indicar metadatos inconsistentes o un repositorio de reciente publicación.
+- Información técnica muy escasa: no se publican parámetros, datos de entrenamiento ni cifras de rendimiento en esta ficha.
+- Dependencia del modelo base: el adaptador solo funciona aplicado al modelo base fijado en `adapter.json`; no es autónomo.
+- Incompatibilidad de herramientas: llama.cpp y mlx-lm no pueden ejecutar esta arquitectura directamente, lo que limita las opciones de despliegue estándar.
+- Riesgo de clasificación errónea: como todo clasificador zero-shot, la calidad depende de cómo se formulen las etiquetas de texto y puede degradarse con categorías ambiguas o imágenes fuera de distribución.
+- Sesgos: no se documentan sesgos conocidos; al heredar el comportamiento del modelo base SigLIP, es previsible que arrastre sesgos de sus datos de preentrenamiento.
+- Idiomas: no se especifican los idiomas soportados en las etiquetas de texto.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base subyacente antes de desplegarlo en producción.
+- Madurez: 12 descargas y 0 likes en el momento de la consulta; proyecto de autor individual sin validación comunitaria amplia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/ClassyImg-MLX
-- Modelo base original: https://huggingface.co/Lucasgitguy-co/ClassyImg
+- Modelo original: https://huggingface.co/Lucasgitguy-co/ClassyImg
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/ClassyImg-GGUF
 - Repositorio de código y entrenamiento: https://github.com/Gitguy268/classyimg
-- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Scripts de verificación: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Herramientas de calibración: https://github.com/Gitguy268/lvw-calibrate

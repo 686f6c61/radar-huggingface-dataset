@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "corbanyax/andy-select-2b-lora",
+  "slug": "corbanyax-andy-select-2b-lora",
+  "author": "corbanyax",
+  "url": "https://huggingface.co/corbanyax/andy-select-2b-lora",
+  "created_at": "2026-10-20T10:47:35.000Z",
+  "updated_at": "2026-12-10T11:05:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "android",
+    "gui-agent",
+    "mobile-agent",
+    "on-device",
+    "action-selection",
+    "calibration",
+    "distillation",
+    "qwen3.5",
+    "androidcontrol",
+    "text-generation",
+    "en",
+    "dataset:corbanyax/andy-android-steps",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 564071135,
+  "storage_human": "564 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Android UI action selection (single step, closed candidate set)",
+      "dataset": "AndroidControl (2,003-step test sample)",
+      "metric": "Step accuracy (merged, Q4_K_M, candidate scoring)",
+      "value": 0.655
+    },
+    {
+      "task": "Android UI action selection (single step, closed candidate set)",
+      "dataset": "AndroidControl (2,003-step test sample)",
+      "metric": "Step accuracy (merged, BF16, candidate scoring)",
+      "value": 0.664
+    },
+    {
+      "task": "Android UI action selection (single step, closed candidate set)",
+      "dataset": "AndroidControl (2,003-step test sample)",
+      "metric": "Step accuracy (merged, Q4_K_M, candidate scoring)",
+      "value": 0.635
+    }
+  ],
+  "sources": []
+}

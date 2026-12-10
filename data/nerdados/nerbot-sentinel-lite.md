@@ -2,102 +2,93 @@
 
 ## Resumen
 
-Nerbot Sentinel Lite es un modelo multimodal de ciberseguridad defensiva desarrollado por Nerdados (Brasil) a partir de `google/gemma-4-E2B-it`. Está diseñado para triaje autónomo de defensa, síntesis de reglas defensivas, remediación de postura de seguridad en hosts y análisis de seguridad, así como para evaluaciones autorizadas blue/purple/red bajo reglas de enfrentamiento (RoE) firmadas criptográficamente. Se distribuye como modelo de comunidad pública y edge, con énfasis en despliegue local en GPU de consumo y estaciones de trabajo de seguridad.
+Nerbot Sentinel Lite es un modelo multimodal de ciberseguridad desarrollado por Nerdados a partir de `google/gemma-4-E2B-it`. Está diseñado para triaje autónomo de defensa, síntesis de reglas defensivas, remediación de postura de seguridad en hosts y análisis de seguridad, con capacidad de operar en modo local (edge) o en la nube. Se distribuye como un modelo de la familia Gemma 4 E2B (Edge Dense Multimodal) con 5.104.297.539 parámetros totales y una ventana de contexto de 131.072 tokens.
 
-El modelo parte de la arquitectura Gemma 4 E2B (Edge Dense Multimodal) e incorpora modalidades nativas de texto, imagen, vídeo, audio y documento, con una ventana de contexto de 131.072 tokens. Incluye un control binario de razonamiento (thinking off/on) heredado de Gemma 4, con etiquetas think inyectadas por la plantilla de chat. Su relevancia actual radica en la combinación de contexto largo, multimodalidad y un diseño de gobernanza de seguridad (sensores deterministas, RBAC, auditoría de cadena de custodia) orientado a operaciones defensivas.
+El modelo hereda de Gemma 4 la capacidad multimodal nativa (texto, imagen, vídeo, audio y documento) y un control binario de razonamiento (thinking on/off) integrado en la plantilla de chat. Su enfoque principal es el uso defensivo y la validación de seguridad autorizada, gobernada por sensores deterministas, RBAC y reglas de enfrentamiento (RoE) firmadas criptográficamente dentro de la plataforma Nerbot Security.
 
-La licencia `nerdados-community-license` restringe el uso comercial: permite uso dentro de la plataforma Nerbot Security, investigación no comercial y evaluaciones autorizadas, pero prohíbe reventa, hosting comercial como API/SaaS y cualquier actividad ofensiva no autorizada. El repositorio ocupa 19,6 GB e incluye pesos en safetensors y GGUF.
+Es relevante ahora porque ofrece un modelo de ciberseguridad de código abierto (con licencia comunitaria) que cabe en hardware de consumo (6 GB de VRAM en cuantización Q4_K_M) y soporta despliegue tanto en llama.cpp/LM Studio como en vLLM/SGLang en la nube, lo que facilita su adopción en entornos de investigación y defensa no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Gemma 4 E2B (Edge Dense Multimodal) |
-| Parametros totales | 4.628.569.635 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Parametros totales | 5.104.297.539 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M, GGUF Q8_0, Safetensors BF16 |
-| Idiomas soportados | en, pt, es, fr, he, el |
+| Tipos de cuantizacion | GGUF Q4_K_M (4-bit), GGUF Q8_0 (8-bit), Safetensors BF16, FP8 (via vLLM en GPUs Ada/Hopper) |
+| Idiomas soportados | en (en_US), pt (pt_BR), es (es_419), fr (fr_CA), he (he_IL), el (el_GR) |
 | Licencia | nerdados-community-license (other) |
-| Formato de pesos | safetensors, GGUF |
-| Modalidades | texto, imagen, vídeo, audio, documento |
-| Modelo base | google/gemma-4-E2B-it |
-| Thinking | binario off/on (por defecto off) |
-| Tamano del repo | 19,6 GB |
+| Formato de pesos | safetensors, GGUF (incluye mmproj-F16 para visión/audio) |
 
 ## Arquitectura y entrenamiento
 
-Nerbot Sentinel Lite se construye sobre Gemma 4 E2B, una arquitectura transformer densa multimodal de borde con codificador de audio nativo (`native_audio_encoder`). El modelo hereda la ventana de contexto de 131.072 tokens del modelo base y el control binario de razonamiento integrado en `tokenizer.chat_template`, tanto en GGUF como en safetensors. Cuando el thinking está activado, se inyecta la etiqueta think y el modelo emite razonamiento estructurado dentro de un canal de pensamiento antes de la respuesta final o de la llamada a herramienta.
+Nerbot Sentinel Lite se construye sobre `google/gemma-4-E2B-it`, un transformer denso multimodal de la familia Gemma 4 en su variante Edge (E2B). El modelo base es de tipo denso (no MoE) y soporta de forma nativa las modalidades de texto, imagen, vídeo, audio y documento, con un codificador de audio nativo (`native_audio_encoder`) y un proyector multimodal (`mmproj`) distribuido en formato F16 para los despliegues GGUF.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset de ajuste fino ni si se emplearon técnicas de RLHF o DPO. La model card menciona un ajuste fino con atribución clean-room sobre Gemma 4 (Apache-2.0), pero no publica hiperparámetros ni detalles del corpus. El modelo se presenta como parte de un diseño de seguridad gobernado con sensores deterministas de capa 0, Model Armor, RBAC y RoE firmadas; estas capas son parte de la plataforma, no del modelo en sí.
+El modelo incorpora un control binario de razonamiento (thinking off/on) embebido en la plantilla de chat del tokenizador, tanto en GGUF como en Safetensors. Cuando se activa, inyecta etiquetas think y emite razonamiento estructurado dentro de canales de pensamiento antes de la respuesta final o la llamada a herramienta. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el ajuste realizado por Nerdados. El modelo se declara como "clean-room verified" y se distribuye con avisos de licencia Apache-2.0 del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con control binario de thinking (off/on).
-- Procesamiento multimodal nativo: imagen, vídeo, audio y documento.
-- Triaje autónomo de defensa y síntesis de reglas defensivas.
-- Remediación de postura de seguridad en hosts y análisis de seguridad.
-- Evaluaciones blue/purple/red autorizadas bajo RoE firmadas.
-- Soporte de tool calling y ejecución estricta de JSON (especialmente con thinking off).
-- Razonamiento multi-paso para triaje profundo de incidentes (con thinking on).
-- Capacidades multilingües en en, pt, es, fr, he, el (locales en_US, pt_BR, es_419, fr_CA, he_IL, el_GR).
-- Modo de razonamiento estructurado en canal de pensamiento.
+- Generación de texto y razonamiento estructurado, con modo thinking binario (off por defecto, on para triaje profundo).
+- Capacidades multimodales nativas: texto, imagen, vídeo, audio y documento.
+- Soporte de tool calling / function calling (parser `gemma4` en vLLM, `--enable-auto-tool-choice`).
+- Ejecución estricta de JSON y llamadas a herramientas en modo thinking off, orientada a agentes automatizados en tiempo real.
+- Razonamiento multi-paso para análisis de incidentes y validación de seguridad autorizada.
+- Capacidades multilingües en en, pt, es, fr, he y el.
+- Enfoque específico en ciberseguridad: triaje de defensa autónoma, síntesis de reglas defensivas, remediación de postura de seguridad y analítica de seguridad.
+- Integración con la plataforma Nerbot Security mediante sensores deterministas, Model Armor, RBAC y RoE firmadas.
 
 ## Casos de uso
 
-- Triaje de alertas de seguridad: el modelo clasifica y prioriza alertas con contexto largo (hasta 131.072 tokens), lo que permite incluir logs, trazas y evidencias de un incidente completo en una sola pasada.
-- Síntesis de reglas defensivas: genera reglas de detección y políticas de remediación a partir de descripciones de incidentes o de postura de host, con salida JSON estricta cuando el thinking está desactivado.
-- Análisis de documentos y capturas en investigaciones: al ser multimodal, puede procesar capturas de pantalla, PDFs y documentos junto con texto para enriquecer el triaje.
-- Análisis de audio en operaciones de seguridad: el codificador de audio nativo permite transcribir y analizar comunicaciones o grabaciones relevantes en un flujo de investigación autorizado.
-- Asistente de postura de seguridad en endpoints: despliegue local en GPU de consumo (6-8 GB VRAM en Q4_K_M) para recomendar y verificar remediaciones en hosts.
-- Evaluaciones de seguridad autorizadas: ejecución de pruebas blue/purple/red dentro de la plataforma Nerbot Security con RBAC y auditoría de cadena de custodia, bajo RoE firmadas.
-- Investigación académica en ciberseguridad: uso no comercial para evaluación de modelos defensivos y estudio de gobernanza de agentes de seguridad.
+- Triaje autónomo de incidentes de seguridad: el modelo puede analizar alertas y priorizar su gravedad en modo thinking on, aprovechando su contexto de 131.072 tokens para correlacionar múltiples eventos y registros en una sola pasada.
+- Síntesis de reglas defensivas: genera reglas de detección y políticas de seguridad a partir de descripciones en lenguaje natural o de artefactos multimodales (documentos, capturas), adecuado por su especialización en dominios de defensa.
+- Remediación de postura de seguridad en hosts: interpreta el estado de configuración de un host y propone acciones correctivas concretas, con salida JSON estricta en modo thinking off para integración en pipelines automatizados.
+- Análisis de seguridad multimodal: procesa imágenes, vídeo y audio (por ejemplo, capturas de pantalla, grabaciones o documentos) para extraer indicadores y contexto en investigaciones autorizadas.
+- Asistente de operaciones de seguridad en edge: desplegado en local con GGUF Q4_K_M (6 GB de VRAM), permite a analistas ejecutar consultas de triaje sin enviar datos a la nube, útil en entornos con requisitos de privacidad.
+- Validación de seguridad autorizada (blue/purple/red): sirve como motor de razonamiento dentro de evaluaciones gobernadas por RoE firmadas, generando hipótesis y pasos de validación bajo control de RBAC.
+- Automatización de agentes de seguridad en la nube: desplegado con vLLM y tool calling habilitado, puede integrarse en flujos multi-paso que consultan APIs de seguridad y ejecutan acciones gobernadas.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una puerta de evaluación fail-closed con resultado `PASSED` al 98,60 %, con 0 % de falsos positivos benignos y 0 brechas de inyección de prompt OWASP ASI01. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
-
-| Metrica | Resultado |
-|---|---|
-| Fail-Closed Eval Gate | PASSED (98,60 %) |
-| Falsos positivos benignos | 0 % |
-| Brechas OWASP ASI01 (prompt injection) | 0 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GGUF Q4_K_M (4 bits): 3,42 GB de pesos + 0,98 GB de `mmproj-F16` para visión/audio; mínimo 6 GB VRAM (ctx=8192), recomendado 8 GB VRAM (ctx=32768+ multimodal); CPU-only mínimo 8 GB RAM.
-- GGUF Q8_0 (8 bits): 4,95 GB de pesos + 0,98 GB de `mmproj-F16`; mínimo 8 GB VRAM (ctx=8192), recomendado 12 GB VRAM (ctx=32768+ multimodal); CPU-only mínimo 12 GB RAM.
-- Safetensors BF16: 10,3 GB; mínimo 16 GB VRAM, recomendado 24 GB VRAM para fine-tuning o contexto largo; CPU-only mínimo 16 GB RAM.
-- Cabe en GPU de consumo: sí, desde 6 GB VRAM en Q4_K_M.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama y otros motores compatibles con GGUF; safetensors para vLLM/TGI si el soporte de la arquitectura Gemma 4 E2B está disponible (no confirmado en la información).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia:
+  - GGUF Q4_K_M: 3,42 GB de pesos + 0,98 GB de `mmproj-F16`; mínimo 6 GB de VRAM con contexto de 8192, recomendado 8 GB con contexto de 32768+ multimodal.
+  - GGUF Q8_0: 4,95 GB de pesos + 0,98 GB de `mmproj-F16`; mínimo 8 GB de VRAM con contexto de 8192, recomendado 12 GB con contexto de 32768+ multimodal.
+  - Safetensors BF16: 10,3 GB; mínimo 16 GB de VRAM, recomendado 24 GB para fine-tuning o contexto largo.
+- GPU recomendadas: L4, L40S, H100 (con `--quantization fp8` para reducir VRAM a la mitad en GPUs Ada/Hopper); en consumo, tarjetas con 8-12 GB de VRAM para GGUF.
+- Cabe en GPU de consumo: sí, en configuraciones GGUF Q4_K_M (6 GB) y Q8_0 (8 GB); también en CPU-only con 8-12 GB de RAM.
+- Opciones de despliegue: llama.cpp, LM Studio, Nerbot Desktop (GGUF + mmproj), vLLM, SGLang, GPUStack, Google Cloud Vertex AI / Cloud Run GPU con contenedor vLLM.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nerbot Sentinel Lite | 4,63 B | 131.072 | texto, imagen, vídeo, audio, documento | nerdados-community-license | Hugging Face (público) |
-| google/gemma-4-E2B-it | no disponible | no disponible | multimodal (según modelo base) | Apache-2.0 | Hugging Face (público) |
-| Nerbot Sentinel (flagship) | no disponible | no disponible | no disponible | nerdados-proprietary | Privado (Nerdados Cloud/Enterprise) |
+| Nerbot Sentinel Lite | 5.104.297.539 | 131.072 | texto, imagen, vídeo, audio, documento | nerdados-community-license | Hugging Face (público) |
+| google/gemma-4-E2B-it | no disponible en la informacion | no disponible en la informacion | multimodal (heredado) | Apache-2.0 (modelo base) | Hugging Face |
+| Nerbot Sentinel (flagship) | no disponible | no disponible | no disponible | nerdados-proprietary (privado) | Privado / Enterprise |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de Nerbot Sentinel Lite con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: prohíbe reventa comercial, hosting como API/SaaS, integración en productos de seguridad comerciales competidores y destilación competitiva.
-- Prohibido el uso ofensivo no autorizado: cualquier actividad ofensiva requiere RoE escrita y explícita.
-- El modelo está diseñado para operar detrás de capas de gobernanza (sensores deterministas, Model Armor, RBAC, auditoría); no debe usarse de forma autónoma y no gobernada.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en dominios de seguridad donde una salida incorrecta puede tener consecuencias operativas.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de idioma: aunque soporta seis idiomas, los locales declarados son específicos (en_US, pt_BR, es_419, fr_CA, he_IL, el_GR); el rendimiento en variantes no listadas no está garantizado.
-- Contexto largo: aunque la ventana es de 131.072 tokens, el rendimiento efectivo en contextos muy largos no está documentado.
-- Datos de entrenamiento y benchmarks estándar no publicados, lo que dificulta la comparación objetiva con alternativas.
-- Repositorio de 19,6 GB: requiere espacio en disco considerable para todas las variantes.
+- Licencia `nerdados-community-license`: uso gratuito limitado a la plataforma Nerbot Security, investigación en ciberseguridad no comercial y evaluación académica; el uso comercial fuera de esos términos requiere revisión de la licencia.
+- El modelo está diseñado exclusivamente para operaciones defensivas y validación de seguridad autorizada; su uso ofensivo no autorizado queda fuera del alcance previsto.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en dominios técnicos de seguridad donde una recomendación incorrecta puede tener consecuencias operativas.
+- El modo thinking es binario (off/on), sin niveles graduados de esfuerzo de razonamiento.
+- Idiomas soportados limitados a en, pt, es, fr, he y el; no se garantiza calidad fuera de esas locales.
+- No se han publicado resultados de benchmarks que permitan validar el rendimiento frente a alternativas.
+- La información sobre el proceso de entrenamiento (datos, RLHF/DPO) no está disponible, lo que dificulta evaluar sesgos y robustez.
+- El modelo base es Gemma 4 E2B; las limitaciones del modelo base en cuanto a sesgos y alucinaciones pueden heredarse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nerdados/nerbot-sentinel-lite
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Licencia: https://huggingface.co/nerdados/nerbot-sentinel-lite/blob/main/LICENSE
-- Atribución Apache-2.0: https://huggingface.co/nerdados/nerbot-sentinel-lite/blob/main/LICENSE-APACHE-2.0
-- NOTICE: https://huggingface.co/nerdados/nerbot-sentinel-lite/blob/main/NOTICE
+- Licencia (LICENSE en el repositorio): https://huggingface.co/nerdados/nerbot-sentinel-lite/blob/main/LICENSE
+- Aviso (NOTICE): https://huggingface.co/nerdados/nerbot-sentinel-lite/blob/main/NOTICE
+- Licencia Apache-2.0 del modelo base: https://huggingface.co/nerdados/nerbot-sentinel-lite/blob/main/LICENSE-APACHE-2.0
+- Manifiesto del modelo: https://huggingface.co/nerdados/nerbot-sentinel-lite/blob/main/model_manifest.json

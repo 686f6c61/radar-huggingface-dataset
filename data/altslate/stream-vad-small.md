@@ -2,105 +2,108 @@
 
 ## Resumen
 
-stream-vad-small es un detector de actividad de voz (VAD) en streaming desarrollado por altslate. Recibe audio mono a 16 kHz y devuelve una probabilidad de habla por cada trama de 10 ms, con un tamaño de solo 207 000 parametros (1,1 MB en ONNX, 605 KB cuantizado a int8). Su diseno prioriza la eficiencia: cero lookahead, inferencia exclusiva en CPU y una velocidad de 436 veces tiempo real con un solo hilo en ARM. La licencia es Apache-2.0.
+stream-vad-small es un detector de actividad de voz (VAD) en streaming desarrollado por altslate. Recibe audio mono a 16 kHz y emite una probabilidad de voz por cada trama de 10 ms, con cero lookahead y pensado para ejecutarse exclusivamente en CPU. Es un modelo diminuto: 207 000 parametros y un grafo ONNX de 1,1 MB (605 KB en cuantizacion int8), lo que lo hace adecuado para entornos con recursos muy limitados, dispositivos embebidos o pipelines de audio de alta concurrencia.
 
-El modelo compite directamente con Silero VAD, la referencia de facto en VAD ligero. Segun la model card, supera a Silero en ROC-AUC sobre LibriVAD en los nueve tipos de ruido y en todos los niveles de SNR entre -5 y 20 dB, con la mayor ventaja en ruido conformado por habla (0,923 frente a 0,884) y en la condicion mas dificil de -5 dB (0,840 frente a 0,817). Sin embargo, queda ligeramente por detras en audio de cine y television (AVA-Speech, 0,911 frente a 0,920).
+El problema que aborda es la deteccion de voz robusta en condiciones de ruido. Frente a la referencia de facto de la categoria (Silero VAD 6.3), el autor reporta mejor ROC-AUC en el conjunto LibriVAD sintetico en las nueve categorias de ruido y en todos los niveles de SNR entre -5 y 20 dB, con la mayor ventaja en ruido conformado por voz y en condiciones de SNR muy baja. En audio real de cine y television (AVA-Speech), en cambio, queda 0,009 puntos de AUC por detras de Silero.
 
-Es relevante para pipelines de ASR, diarizacion y agentes de voz que necesitan un VAD causal, determinista y de baja latencia que quepa en cualquier dispositivo. El grafo ONNX es con estado pero puro: cada llamada recibe audio y cuatro tensores de estado, y el procesamiento por trozos produce la misma salida que procesar el fichero completo (diferencia maxima de 1e-7).
+La relevancia actual reside en su coste: 1,1 MB de pesos, inferencia a 436 veces tiempo real en un solo hilo de CPU (arquitectura ARM, host NVIDIA GB10) y un grafo ONNX con estado puro que produce resultados identicos tanto en streaming por trozos como procesando el fichero completo. Esta pensado para segmentacion de voz previa a ASR, diarizacion o sistemas de turnos de palabra en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN 1D causal (2 capas, kernel 5, 128 canales) + GRU (128) + cabeza lineal, con front end DFT de 256 puntos como convolucion |
+| Arquitectura | CNN causal 1-D (2 capas, kernel 5, 128 canales) + GRU (128) + cabeza lineal; front-end DFT de 256 puntos como convolucion, 40 bandas log-mel |
 | Parametros totales | 207 000 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; procesa audio en streaming con estado recurrente, sin lookahead |
-| Tipos de cuantizacion | fp32 (1,1 MB) e int8 dinamica (605 KB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; procesa audio en ventanas de cualquier multiplo de 160 muestras (trama de 10 ms), tipicamente chunks de 480 muestras (30 ms) |
+| Tipos de cuantizacion | fp32 (ONNX, 1,1 MB) e int8 dinamica (ONNX, 605 KB) |
 | Idiomas soportados | en, hi, bn, ta, te, mr, gu, kn, ml, pa, ur, or, as, ne |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (grafo con estado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal pequena y causal: un front end de DFT fija de 256 puntos implementada como convolucion con stride (sin operacion STFT, lo que facilita la exportacion a ONNX), 40 bandas log-mel y BatchNorm. Le siguen dos convoluciones 1D causales de kernel 5 con 128 canales, una GRU de 128 unidades y una cabeza lineal que emite la probabilidad de habla. No hay lookahead: la trama t depende unicamente del audio hasta el final de la trama t. Los pesos publicados son la media uniforme de 21 checkpoints (pasos 10k a 30k) de una unica ejecucion de entrenamiento.
+El modelo es una red neuronal pequena y causal: un front-end que implementa una DFT fija de 256 puntos como convolucion con stride (evitando el operador STFT para que el grafo exporte limpiamente a ONNX), seguido de 40 bandas log-mel y BatchNorm. Despues hay dos convoluciones 1-D causales de kernel 5 con 128 canales, una GRU de 128 unidades y una cabeza lineal que emite la probabilidad por trama. No hay lookahead: la trama t depende unicamente del audio hasta el final de la trama t. Los pesos finales son la media uniforme de 21 checkpoints (pasos 10k a 30k) de un unico entrenamiento.
 
-El entrenamiento se hizo desde cero durante 30 000 pasos, con lotes de 64 ventanas de 8 segundos y AdamW con schedule one-cycle. El 70 % de las ventanas son mezclas sinteticas de habla limpia sobre ruido, musica o silencio a SNR de -5 a 20 dB, con reverberacion (30 %), filtrado telefonico y mu-law (20 %) y ganancia aleatoria; las etiquetas provienen de la energia del habla limpia. Las fuentes de habla son FLEURS (13 idiomas indios mas ingles) y MUSAN, y las de ruido y musica MUSAN y RIRS_NOISES. El 30 % restante son ventanas reales de 8 segundos del split de test de VoxConverse etiquetadas a partir de sus anotaciones de turnos de hablante, con ruido o reverberacion anadidos en la mitad de los casos.
+El entrenamiento se hizo desde cero durante 30 000 pasos con AdamW y un ciclo one-cycle, con lotes de 64 ventanas de 8 segundos. El 70 % de las ventanas son mezclas sinteticas: voz limpia sobre lechos de ruido, musica o silencio a SNR de -5 a 20 dB, con reverb (30 %), band-limiting telefonico y mu-law (20 %) y ganancia aleatoria; las etiquetas provienen de la energia de la voz limpia (pausas menores de 200 ms rellenadas). La voz procede de FLEURS (13 idiomas indios mas ingles) y MUSAN; el ruido y la musica de MUSAN y RIRS_NOISES. El grafo ONNX es con estado pero puro: cada llamada recibe audio y cuatro tensores de estado y devuelve probabilidades y el nuevo estado, de modo que el procesamiento por trozos coincide con el procesamiento completo del fichero (diferencia maxima de 1e-7).
 
 ## Capacidades
 
-- Deteccion de actividad de voz en streaming con una probabilidad por trama de 10 ms.
-- Procesamiento causal sin lookahead, apto para aplicaciones en tiempo real.
-- Inferencia determinista y con estado: el procesamiento por trozos equivale al procesamiento completo del fichero.
-- Funcionamiento exclusivo en CPU, sin necesidad de GPU.
-- Soporte de audio a 16 kHz mono con trozos de cualquier multiplo de 160 muestras.
-- Segmentacion de habla incluida en el ejemplo del repositorio mediante un segmentador con histeresis (umbral de encendido 0,5, apagado 0,35, habla minima 250 ms, silencio minimo 300 ms).
-- Cobertura multilingue en el entrenamiento para 13 idiomas indios mas ingles.
-- No soporta tool calling, agentes ni generacion de texto: es un modelo exclusivamente de clasificacion de audio.
+- Deteccion de actividad de voz en streaming con probabilidad por trama de 10 ms y cero lookahead.
+- Segmentacion de voz mediante un segmentador por histeresis incluido en `example.py` (umbral on 0,5 / off 0,35, voz minima 250 ms, silencio minimo 300 ms, configurables).
+- Inferencia exclusiva en CPU, sin GPU, con un solo hilo.
+- Procesamiento por chunks de cualquier multiplo de 160 muestras, con resultados equivalentes al procesamiento offline.
+- Cobertura multilingue de voz para 14 idiomas (ingles y 13 idiomas del subcontinente indio).
+- Robustez especifica frente a ruido sintetico (babble, ciudad, domestico, naturaleza, oficina, publico, calle, transporte y ruido conformado por voz) y niveles de SNR bajos.
+- No incluye reconocimiento de voz, transcripcion, diarizacion ni tool calling: es exclusivamente un detector binario de voz.
 
 ## Casos de uso
 
-- Preprocesado de ASR: eliminar silencios antes de enviar audio a un modelo de reconocimiento de voz, reduciendo coste computacional y latencia en pipelines de transcripcion.
-- Diarizacion de hablantes: usar las probabilidades de habla como mascara para segmentar turnos antes de aplicar un modelo de speaker embedding, aprovechando su ROC-AUC de 0,979 en VoxConverse dev.
-- Agentes de voz en tiempo real: detectar cuando el usuario empieza y termina de hablar para gestionar turnos en asistentes conversacionales, gracias a la ausencia de lookahead y a su velocidad de 436 veces tiempo real en CPU.
-- Telefonia y centros de contacto: filtrar audio telefonico con banda limitada y mu-law, condiciones incluidas explicitamente en el entrenamiento.
-- Dispositivos embebidos y edge computing: desplegar el modelo int8 de 605 KB en hardware con recursos limitados donde no cabe Silero u otros VAD mas pesados.
-- Moderacion y analisis de reuniones: detectar presencia de habla en grabaciones largas para indexar segmentos relevantes sin procesar silencio.
-- Puntuacion de calidad de audio: usar la proporcion de tramas con habla como metrica auxiliar en la validacion de datasets de voz.
+- Segmentacion previa a ASR: el modelo marca que tramas contienen voz para recortar silencio antes de enviar audio a un sistema de reconocimiento, reduciendo coste de computo y latencia en pipelines de transcripcion.
+- Deteccion de turnos de palabra en asistentes de voz: con chunks de 30 ms y cero lookahead, permite activar la captura solo cuando el usuario habla, util en dispositivos con CPU limitada.
+- Filtrado de audio en llamadas y reuniones: descarta segmentos sin voz antes de codificar o almacenar, ahorrando ancho de banda y espacio, gracias a su coste de 1,1 MB y 436x tiempo real.
+- Preprocesado en dispositivos embebidos: su tamano (207k parametros, 605 KB en int8) y ejecucion en CPU lo hacen viable en hardware sin acelerador, como gateways de telefonia o sistemas de grabacion.
+- Diarizacion y analitica de audio: combinado con modelos de speaker embedding, la salida de VAD delimita regiones de habla para posteriores etapas de identificacion de hablante en debates o noticias.
+- Monitorizacion de calidad en centros de llamadas: detectar presencia o ausencia de voz en grabaciones para auditar silencios, cortes o problemas de captura a gran escala con bajo coste por hora de audio.
+- Entornos con ruido industrial o de calle: al superar a Silero en LibriVAD en las nueve categorias de ruido y en SNR de -5 dB, es adecuado para captura en exteriores o oficinas ruidosas.
 
 ## Benchmarks y rendimiento
 
-Resultados de ROC-AUC y average precision (AP) a nivel de trama, evaluados a la resolucion nativa de 32 ms de Silero (trozos de 512 muestras) para comparar ambos modelos sobre las mismas tramas.
+Todas las cifras son ROC-AUC y average precision (AP) a nivel de trama, evaluadas a la resolucion nativa de Silero (32 ms, chunks de 512 muestras) para comparar ambos modelos sobre las mismas tramas.
 
 | Conjunto | stream-vad-small AUC | Silero AUC | stream-vad-small AP | Silero AP |
 |---|---|---|---|---|
-| LibriVAD (global) | 0,931 | 0,922 | 0,986 | 0,984 |
-| LibriVAD babble | 0,821 | 0,809 | 0,956 | 0,953 |
-| LibriVAD speech-shaped noise | 0,923 | 0,884 | 0,985 | 0,978 |
-| LibriVAD SNR -5 dB | 0,840 | 0,817 | 0,958 | 0,955 |
-| LibriVAD SNR 0 dB | 0,902 | 0,894 | 0,977 | 0,975 |
-| LibriVAD SNR 20 dB | 0,968 | 0,963 | 0,994 | 0,993 |
-| AVA-Speech (cine) | 0,911 | 0,920 | 0,927 | 0,934 |
-| VoxConverse dev | 0,979 | 0,965 | 0,998 | 0,997 |
+| LibriVAD (todas las condiciones) | 0,931 | 0,922 | 0,986 | 0,984 |
+| LibriVAD, ruido babble | 0,821 | 0,809 | 0,956 | 0,953 |
+| LibriVAD, ruido conformado por voz | 0,923 | 0,884 | 0,985 | 0,978 |
+| LibriVAD, SNR -5 dB | 0,840 | 0,817 | 0,958 | 0,955 |
+| LibriVAD, SNR 20 dB | 0,968 | 0,963 | 0,994 | 0,993 |
+| AVA-Speech (audio de cine) | 0,911 | 0,920 | 0,927 | 0,934 |
+| VoxConverse dev (debates y noticias) | 0,979 | 0,965 | 0,998 | 0,997 |
 
-La cuantizacion int8 dinamica iguala a fp32: AVA 0,911 y LibriVAD 0,932. El autor advierte que VoxConverse dev se uso para elegir la receta de entrenamiento y el checkpoint, y que AVA y LibriVAD se emplearon para comparar cuatro recetas previas, por lo que esas dos cifras son ligeramente optimistas.
+| Metrica | stream-vad-small | Silero VAD 6.3 |
+|---|---|---|
+| Tamano ONNX | 1,1 MB (int8 605 KB) | 2,2 MB |
+| Velocidad, 1 hilo CPU (ARM, host NVIDIA GB10) | 436x tiempo real (chunks de 30 ms) | 504x tiempo real (chunks de 32 ms) |
+
+La cuantizacion int8 dinamica iguala a fp32 en precision (AVA 0,911; LibriVAD 0,932). Advertencia del autor: VoxConverse dev se uso para elegir la receta de entrenamiento y el checkpoint, y antes de disponer de el se compararon cuatro recetas sobre AVA y LibriVAD, por lo que esas dos cifras son ligeramente optimistas. El conjunto de test de VoxConverse se uso en entrenamiento (videos distintos), por lo que su resultado debe leerse como dev, no como test independiente.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo esta pensado para CPU.
-- Memoria: 1,1 MB en fp32 y 605 KB en int8, mas el estado recurrente (cuatro tensores).
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en cualquier GPU de consumo, pero no se aprovecha de ella.
-- Velocidad medida: 436 veces tiempo real con un solo hilo de CPU en ARM (host NVIDIA GB10), con trozos de 30 ms; Silero alcanza 504 veces tiempo real con trozos de 32 ms.
-- Despliegue: ONNX Runtime (libreria onnx), con un wrapper de 40 lineas incluido en el repositorio (example.py).
-- Latencia: sin lookahead, la salida de cada trama depende solo del audio hasta el final de esa trama.
+- VRAM: no aplica; el modelo esta disenado para CPU y no requiere GPU.
+- GPU recomendadas: no aplica. Se ejecuta en CPU con onnxruntime.
+- Cabe en cualquier CPU moderna; con 1,1 MB de pesos (605 KB en int8) el consumo de memoria es minimo y puede convivir con otros procesos.
+- Despliegue: onnxruntime (Python u otros bindings), con `example.py` como wrapper de 40 lineas y `config.json` para umbrales y formas de estado. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Throughput: 436x tiempo real en un solo hilo de CPU (ARM, host NVIDIA GB10) con chunks de 30 ms. No se publican cifras de latencia por chunk.
+- Restriccion relevante: el fichero int8 usa el operador `ConvInteger`, no disponible en onnxruntime para macOS ni en el navegador; solo carga en Linux. En el resto de plataformas debe usarse el fichero fp32 de 1,1 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano ONNX | Contexto / ventana | LibriVAD AUC | AVA AUC | Licencia |
+| Modelo | Parametros | Tamano ONNX | Enfoque | ROC-AUC LibriVAD | ROC-AUC AVA-Speech | Licencia |
 |---|---|---|---|---|---|---|
-| stream-vad-small | 207k | 1,1 MB (605 KB int8) | streaming causal, trama 10 ms | 0,931 | 0,911 | Apache-2.0 |
-| Silero VAD 6.3 | no disponible | 2,2 MB | streaming causal, trama 32 ms | 0,922 | 0,920 | MIT |
-| WebRTC VAD | no disponible | no disponible | tramas de 10/20/30 ms | no disponible | no disponible | BSD |
+| stream-vad-small | 207 000 | 1,1 MB (int8 605 KB) | CNN + GRU causal, CPU | 0,931 | 0,911 | Apache-2.0 |
+| Silero VAD 6.3 | No disponible | 2,2 MB | Red recurrente, CPU | 0,922 | 0,920 | MIT (segun el proyecto Silero) |
+| WebRTC VAD | No disponible | No disponible | Algoritmo clasico GMM | No disponible | No disponible | BSD (segun el proyecto WebRTC) |
 
-stream-vad-small es aproximadamente la mitad de grande que Silero, mas preciso en audio con ruido y ligeramente peor en audio de cine y television. Frente a WebRTC VAD, no hay datos comparativos publicados en la informacion disponible.
+La comparacion directa disponible en la model card es con Silero VAD 6.3: stream-vad-small gana en ruido sintetico y en audio de debates (VoxConverse), mientras que Silero es mejor en audio de cine y television (AVA-Speech) y algo mas rapido (504x frente a 436x tiempo real). No se han publicado comparaciones con otros detectores en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Por detras de Silero en audio de cine, television y contenido con mucha musica (AVA-Speech, -0,009 AUC); para ese tipo de audio Silero sigue siendo la opcion mas segura.
-- Entrenado con mezclas sinteticas de 13 idiomas indios mas ingles; el rendimiento en otros idiomas no esta documentado.
-- Las cifras de AVA-Speech y LibriVAD son ligeramente optimistas porque se usaron para comparar recetas de entrenamiento antes de fijar el checkpoint final.
-- La puntuacion en VoxConverse dev no es una prueba independiente: el split de test de VoxConverse se uso en entrenamiento (videos distintos).
-- Los umbrales de segmentacion del ejemplo (encendido 0,5, apagado 0,35) son orientativos y deben ajustarse al caso de uso.
-- Riesgo de confusion en ruido conformado por habla y en condiciones de SNR muy baja, donde el AUC cae a 0,840.
-- No apto para tareas de generacion, transcripcion ni comprension semantica del audio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
+- Peor rendimiento que Silero en audio real de cine, television y contenido con mucha musica (AVA-Speech: 0,911 frente a 0,920 de AUC); el autor recomienda Silero si el audio es mayoritariamente de ese tipo.
+- El resultado en VoxConverse dev esta sesgado: se uso para seleccionar la receta y el checkpoint, y el split de test de VoxConverse se incluyo en el entrenamiento.
+- Las cifras de AVA-Speech y LibriVAD son ligeramente optimistas porque se usaron para comparar cuatro recetas de entrenamiento previas.
+- El fichero int8 solo funciona en Linux por el operador `ConvInteger`; en macOS y navegador hay que usar fp32.
+- No se documentan sesgos especificos; al ser un detector binario de voz, su comportamiento depende de la distribucion de idiomas y ruidos de entrenamiento (FLEURS en 13 idiomas indios mas ingles, MUSAN y RIRS_NOISES), por lo que el rendimiento fuera de esas condiciones no esta medido.
+- Los umbrales del segmentador (on 0,5 / off 0,35, voz minima 250 ms, silencio minimo 300 ms) son valores por defecto y deben ajustarse al caso de uso; no hay guia publicada sobre su calibracion.
+- No realiza reconocimiento de voz, diarizacion ni clasificacion de hablantes; es unicamente un detector de actividad.
+- La licencia Apache-2.0 permite uso comercial, pero no se ofrece ninguna garantia de rendimiento en dominios distintos a los evaluados.
+- Modelo con muy poca traccion (12 descargas, 0 likes en el momento de la consulta) y publicado recientemente; no hay validacion independiente de sus resultados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/altslate/stream-vad-small
+- Hugging Face: https://huggingface.co/altslate/stream-vad-small
+- Silero VAD (modelo de comparacion): https://github.com/snakers4/silero-vad
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- MUSAN: https://www.openslr.org/17/
-- RIRS_NOISES: https://www.openslr.org/28/
-- VoxConverse: https://github.com/joonson/voxconverse
-- VoxConverse en Hugging Face: https://huggingface.co/datasets/diarizers-community/voxconverse
+- Dataset MUSAN: https://www.openslr.org/17/
+- Dataset RIRS_NOISES: https://www.openslr.org/28/
+- onnxruntime: https://onnxruntime.ai/

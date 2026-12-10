@@ -2,94 +2,91 @@
 
 ## Resumen
 
-El modelo `manoj45232/moda-fashion-distilled-512d-vision-only` es un checkpoint ligero de solo visión derivado de [`HopitAI/moda-fashion-distilled-512d`](https://huggingface.co/HopitAI/moda-fashion-distilled-512d), un modelo de retrieval de moda basado en ViT-B/16 SigLIP. Este checkpoint elimina los pesos del encoder de texto y conserva únicamente el encoder visual y la proyección lineal aprendida de 768 a 512 dimensiones, produciendo embeddings L2-normalizados de 512 dimensiones para búsqueda de similitud imagen-imagen.
+MODA Fashion Distilled 512D — Vision Only es un checkpoint derivado de `HopitAI/moda-fashion-distilled-512d`, publicado por el usuario manoj45232, que conserva unicamente el codificador visual y la proyeccion lineal aprendida del modelo original. Su funcion es convertir una imagen de moda en un embedding de 512 dimensiones normalizado en L2, listo para busqueda por similitud coseno en bases de datos vectoriales. El modelo resuelve el problema de la recuperacion visual de producto en catalogos de moda (image-to-image), un caso de uso muy comun en e-commerce.
 
-El modelo está pensado para aplicaciones de moda como búsqueda visual de productos, detección de duplicados, recomendaciones visuales y clustering de catálogos. Al ser solo visión, no soporta consultas de texto ni búsqueda texto-imagen. Con aproximadamente 93,3 millones de parámetros en FP32 y un tamaño de 0,4 GB, es lo suficientemente ligero para ejecutarse en CPU o GPU de consumo.
+Tecnicamente se apoya en un backbone ViT-B/16 SigLIP con entrada de 224 × 224 pixeles, que produce una caracteristica visual de 768 dimensiones, seguida de una proyeccion lineal 768 → 512 sin sesgo y una normalizacion L2 final. El checkpoint retiene aproximadamente 93,3 millones de parametros en precision FP32 y formato Safetensors, con un tamano de repositorio de 0,4 GB. Al eliminar los pesos del codificador de texto, el autor reduce el peso del artefacto y limita el modelo a inferencia puramente visual.
 
-Su relevancia radica en que el modelo base alcanza un 67,63% de Fine Recall@1 en el benchmark LookBench, superando a modelos publicados como GR-Pro (cerrado) y Marqo-FashionSigLIP, según la documentación de Hopit AI. Este checkpoint vision-only ofrece la misma capacidad de extracción de características visuales en un paquete reducido, ideal para integraciones que solo necesitan embeddings de imagen.
+La relevancia actual del modelo es acotada pero clara: es un artefacto ligero y especializado para indexar catalogos de moda y construir APIs de busqueda visual sin necesidad de cargar la torre de texto. La licencia MIT facilita su integracion comercial, aunque el modelo tiene un numero muy bajo de descargas (15) y un solo like, lo que sugiere poca validacion externa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-B/16 SigLIP (solo encoder visual) + proyección lineal 768→512 |
+| Arquitectura | ViT-B/16 SigLIP (encoder visual) + proyeccion lineal 768 → 512 |
 | Parametros totales | 93.277.440 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no procesa texto) |
-| Tipos de cuantizacion | FP32 (única precisión distribuida) |
-| Idiomas soportados | no aplica (solo visión, sin encoder de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 224 × 224 pixeles) |
+| Tipos de cuantizacion | no disponible (distribuido en FP32; no se documentan variantes GGUF, INT8 ni FP16) |
+| Idiomas soportados | no disponible (modelo vision-only, sin torre de texto) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors |
+| Formato de pesos | Safetensors (FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza un backbone ViT-B/16 SigLIP como encoder visual, que procesa imágenes de 224×224 píxeles y produce características visuales de 768 dimensiones. Sobre estas características se aplica una proyección lineal aprendida (sin bias) que reduce la dimensionalidad a 512, seguida de normalización L2. El checkpoint conserva 162 tensores `visual.*` y un tensor `proj.weight` de forma `[512, 768]`.
+El modelo es un transformer de vision tipo ViT-B/16 con inicializacion SigLIP, es decir, el backbone visual de la familia OpenCLIP. La imagen de entrada se redimensiona a 224 × 224 y se procesa con el preprocesado estandar de OpenCLIP; la salida del encoder es un vector de 768 dimensiones que pasa por una capa lineal aprendida de 768 a 512 sin sesgo (`proj.weight`, forma `[512, 768]`) y se normaliza con norma L2. El checkpoint contiene 162 tensores `visual.*` y un unico tensor `proj.weight`, y omite deliberadamente todos los pesos de la torre de texto.
 
-El modelo base `HopitAI/moda-fashion-distilled-512d` fue fine-tuneado a partir de SigLIP para retrieval de moda, pero no se dispone de detalles específicos sobre el dataset de entrenamiento, el número de tokens o el proceso de optimización (si se usó RLHF, DPO u otra técnica). La documentación indica que el modelo base logra 67,63% Fine Recall@1 en LookBench, un benchmark público de retrieval de moda. Este checkpoint vision-only se crea eliminando los pesos del encoder de texto, manteniendo intacto el encoder visual y la proyección, por lo que el rendimiento en tareas de imagen debería ser equivalente al del modelo base.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni el procedimiento exacto de destilacion aplicado en el modelo base `HopitAI/moda-fashion-distilled-512d`. La model card solo indica que el checkpoint deriva de ese modelo base y que se han eliminado los parametros no necesarios para inferencia de imagen. No se documentan innovaciones tecnicas adicionales como atencion lineal, decodificacion especulativa ni modos de pensamiento.
 
 ## Capacidades
 
-- Generación de embeddings de imagen de 512 dimensiones L2-normalizados para búsqueda de similitud por coseno.
-- Búsqueda imagen-imagen: dado un producto de moda, recuperar productos visualmente similares.
-- Detección de duplicados y casi-duplicados en catálogos de moda.
-- Indexación de catálogos para bases de datos vectoriales (FAISS, Milvus, etc.).
+- Extraccion de caracteristicas visuales de imagenes de moda y generacion de embeddings de 512 dimensiones normalizados en L2.
+- Busqueda por similitud imagen-imagen mediante producto escalar o similitud coseno.
+- Coincidencia de producto (product matching) y deteccion de duplicados y casi duplicados visuales.
+- Indexacion de catalogos de moda en bases de datos vectoriales.
 - Clustering de productos por similitud visual.
-- Extracción de características visuales para recomendaciones basadas en imagen.
-- No soporta texto: no puede procesar consultas en lenguaje natural, ni generar embeddings de texto, ni realizar búsqueda texto-imagen.
+- Recomendacion visual basada en vecinos mas cercanos en el espacio de embeddings.
+- Inferencia por lotes (batch) para procesar catalogos completos.
+- No soporta busqueda texto-imagen, embeddings de texto, consultas en lenguaje natural ni clasificacion zero-shot por texto, al no incluir la torre de texto.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Búsqueda visual en tiendas online: el usuario sube una foto de una prenda y el sistema devuelve productos similares del catálogo. El modelo genera el embedding de la imagen de consulta y se compara con los embeddings precalculados de los productos mediante similitud coseno.
-- Detección de duplicados en catálogos: al indexar un catálogo de moda, se pueden identificar productos duplicados o casi-duplicados comparando los embeddings de todas las imágenes, lo que permite limpiar la base de datos.
-- Recomendación de productos complementarios: a partir de un producto de referencia, se pueden sugerir artículos visualmente similares (mismo estilo, color o patrón) usando los embeddings generados.
-- Clustering de productos por estilo: agrupar automáticamente prendas en categorías visuales (vestidos, camisas, zapatos) mediante algoritmos de clustering sobre los embeddings, útil para organizar catálogos grandes.
-- Indexación de catálogos para búsqueda inversa: precalcular los embeddings de todas las imágenes del catálogo y almacenarlos en una base vectorial para permitir búsquedas en tiempo real con latencia baja.
-- Moderación de contenido visual: detectar imágenes de productos que no corresponden a la categoría esperada comparando su embedding con los de productos válidos, ayudando a filtrar entradas incorrectas en plataformas de marketplace.
+- Busqueda visual en e-commerce: el usuario sube una foto de una prenda y el sistema calcula su embedding de 512 dimensiones para recuperar los productos mas similares del catalogo mediante similitud coseno en una base vectorial.
+- Coincidencia de producto entre proveedores: se indexan las imagenes de cada proveedor y se detectan pares con similitud alta para unificar fichas de producto duplicadas.
+- Deteccion de duplicados y casi duplicados en catalogo: se comparan embeddings por producto escalar para marcar imagenes repetidas o variantes de la misma referencia antes de publicar.
+- Recomendacion visual "mas como esto": en la ficha de un producto se consultan los k vecinos mas cercanos en el espacio de embeddings para generar un carrusel de articulos visualmente similares.
+- Clustering de catalogo: se agrupan las imagenes por similitud para organizar colecciones, detectar categorias emergentes o auditar la coherencia de una taxonomia existente.
+- API de busqueda visual: se expone un endpoint que recibe una imagen, aplica el preprocesado de OpenCLIP, ejecuta el encoder y devuelve el embedding para consultar un indice tipo FAISS, Milvus o Qdrant.
+- Moderacion y control de calidad de imagenes de producto: se detectan imagenes fuera de dominio comparando su embedding con el centroide de la coleccion, aunque esta capacidad no esta validada en la model card.
 
 ## Benchmarks y rendimiento
 
-El modelo base `HopitAI/moda-fashion-distilled-512d` reporta un 67,63% de Fine Recall@1 en el benchmark LookBench, superando a GR-Pro (modelo cerrado) y Marqo-FashionSigLIP, según la documentación de Hopit AI. No se dispone de resultados específicos para este checkpoint vision-only, pero al conservar el encoder visual y la proyección, se espera un rendimiento equivalente en tareas de imagen.
-
-| Modelo | Fine Recall@1 (LookBench) | Licencia |
-|---|---|---|
-| HopitAI/moda-fashion-distilled-512d (base) | 67,63% | MIT |
-| Marqo-FashionSigLIP | no disponible (superado por el base) | no disponible |
-| GR-Pro | no disponible (superado por el base, cerrado) | propietaria |
-
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene 93,3 millones de parámetros en FP32, lo que ocupa aproximadamente 373 MB en memoria. Con overhead de activaciones y preprocesado, cabe en cualquier GPU con al menos 1 GB de VRAM, y también se puede ejecutar en CPU sin problemas.
-- GPU recomendadas: cualquier GPU moderna, incluidas las de consumo como NVIDIA GTX 1060, RTX 2060, RTX 3060, o incluso integradas. Para inferencia por lotes grandes, una GPU con 4 GB o más es suficiente.
-- Despliegue: al ser un modelo de visión puro, se puede integrar fácilmente con PyTorch y OpenCLIP. No requiere frameworks específicos de servidores de LLM como vLLM o TGI, pero se puede servir mediante una API REST propia o usando herramientas como ONNX Runtime para optimización.
-- Latencia: en una GPU moderna, la inferencia de una sola imagen tarda del orden de milisegundos (típicamente 5-20 ms en una RTX 3090). En CPU, puede tardar entre 50 y 200 ms por imagen, dependiendo del hardware.
-- Throughput: con procesamiento por lotes, se pueden procesar cientos de imágenes por segundo en GPU, lo que permite indexar catálogos de decenas de miles de productos en minutos.
+- VRAM estimada para inferencia: el checkpoint ocupa aproximadamente 373 MB en FP32 (unos 93,3 millones de parametros). Con activaciones y preprocesado, la inferencia en FP32 requiere del orden de 0,5-1 GB de VRAM; en FP16, aproximadamente la mitad.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente. Funciona en A100, H100, L4, T4 y en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU discreta moderna e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: PyTorch con `open_clip_torch` y `safetensors` (flujo documentado por el autor); al ser un modelo de vision sin torre de texto, no aplican directamente vLLM, TGI o llama.cpp. Es posible exportar el encoder a ONNX o TensorRT para servir en produccion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al tratarse de un ViT-B/16 a 224 × 224, se espera un coste por imagen bajo en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Dimensión embedding | Rendimiento (LookBench) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Embedding | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| manoj45232/moda-fashion-distilled-512d-vision-only | 93,3 M | 512 | no disponible (hereda del base) | MIT | Abierto |
-| HopitAI/moda-fashion-distilled-512d | ~93 M (visión) + texto | 512 | 67,63% Fine Recall@1 | MIT | Abierto |
-| Marqo-FashionSigLIP | no disponible | no disponible | inferior al base | no disponible | Abierto (presumiblemente) |
-| GR-Pro | no disponible | no disponible | inferior al base | propietaria | Cerrado |
+| manoj45232/moda-fashion-distilled-512d-vision-only | 93,3 M | imagen 224 × 224 | 512 (L2) | MIT | Hugging Face, 15 descargas |
+| HopitAI/moda-fashion-distilled-512d (modelo base) | no disponible | imagen 224 × 224 | 512 | no disponible | Hugging Face |
+| CLIP ViT-B/32 (OpenAI) | no disponible en la informacion | imagen 224 × 224 | 512 | no disponible en la informacion | Hugging Face / OpenCLIP |
+| SigLIP base (Google) | no disponible en la informacion | imagen 224 × 224 | no disponible | no disponible en la informacion | Hugging Face |
 
-El modelo vision-only es una versión reducida del modelo base, sin el encoder de texto. Para aplicaciones que solo necesitan embeddings de imagen, ofrece la misma capacidad visual con un tamaño menor y sin dependencias de texto.
+La comparativa se limita a referencias de categoria; no se dispone de datos de rendimiento ni de parametros exactos de los alternativas en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- No soporta texto: al carecer del encoder de texto, no puede realizar búsqueda texto-imagen, ni generar embeddings de texto, ni responder a consultas en lenguaje natural. Cualquier integración que requiera estas capacidades debe usar el modelo base completo.
-- Sesgos potenciales: al ser un modelo entrenado para moda, puede reflejar sesgos presentes en los datos de entrenamiento (por ejemplo, sesgos de género, raza o talla). No se dispone de información sobre la composición del dataset de entrenamiento.
-- Riesgo de alucinación: no aplica, ya que el modelo no genera texto. Sin embargo, los embeddings pueden producir falsos positivos en búsquedas de similitud si las imágenes son muy diferentes pero comparten características superficiales.
-- Limitaciones de contexto: al ser un modelo de visión, no tiene contexto de texto. La resolución de entrada está fijada en 224×224, lo que puede perder detalles finos en imágenes de alta resolución.
-- Restricciones de licencia: la licencia MIT permite uso comercial sin restricciones, pero se recomienda verificar los términos del modelo base y de los datos de entrenamiento si se utiliza en producción.
-- Precisión FP32: el checkpoint se distribuye en FP32, lo que duplica el uso de memoria en comparación con FP16. Para despliegues con recursos limitados, se podría convertir a FP16 o cuantizar, aunque no se proporcionan versiones cuantizadas.
+- El checkpoint no incluye la torre de texto: no sirve para busqueda texto-imagen, consultas en lenguaje natural ni clasificacion zero-shot por texto.
+- El dominio esta restringido a moda; su comportamiento fuera de ese dominio no esta documentado ni validado.
+- No se han publicado benchmarks ni evaluaciones de recuperacion (recall@k, mAP), por lo que el rendimiento real en produccion es desconocido.
+- El modelo tiene muy poca traccion (15 descargas, 1 like) y no hay evidencia de validacion por terceros.
+- No se documentan sesgos conocidos, pero al derivar de un dataset de moda puede heredar sesgos de representacion de genero, etnia, talla o estilo.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de falsos positivos en la coincidencia de producto por similitud visual.
+- La licencia MIT permite uso comercial, pero conviene verificar la licencia y las condiciones del modelo base `HopitAI/moda-fashion-distilled-512d` antes de desplegar en produccion.
+- El snippet de la model card referencia el repositorio `DexterCodeDev/moda-fashion-distilled-512d-vision-only`, distinto del ID publicado (`manoj45232/...`), lo que puede provocar errores al copiar el codigo.
+- La carga requiere `strict=False` porque faltan los pesos de texto; un uso incorrecto puede dejar parametros sin inicializar de forma silenciosa.
 
 ## Enlaces
 
-- [Modelo en Hugging Face (vision-only)](https://huggingface.co/manoj45232/moda-fashion-distilled-512d-vision-only)
-- [Modelo base HopitAI/moda-fashion-distilled-512d](https://huggingface.co/HopitAI/moda-fashion-distilled-512d)
-- [Modelo HopitAI/moda-fashion-distilled (768-d)](https://huggingface.co/HopitAI/moda-fashion-distilled)
-- [Repositorio GitHub de MODA (benchmark y modelos)](https://github.com/hopit-ai/Moda)
-- [Perfil de Hopit AI en GitHub](https://github.com/hopit-ai/.github/tree/main/profile)
+- Modelo en Hugging Face: https://huggingface.co/manoj45232/moda-fashion-distilled-512d-vision-only
+- Modelo base: https://huggingface.co/HopitAI/moda-fashion-distilled-512d
+- Repositorio referenciado en el codigo de la model card: https://huggingface.co/DexterCodeDev/moda-fashion-distilled-512d-vision-only
+- Libreria open_clip: https://github.com/mlfoundations/open_clip

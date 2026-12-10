@@ -2,116 +2,90 @@
 
 ## Resumen
 
-Pilot-4B v1.5 es un modelo de conducción autónoma end-to-end desarrollado por SIMFORGE-AI. Parte de Qwen-Drive-1.0-4B (un VLM de 4.539 millones de parámetros en BF16) y le añade una cabeza de planificación entrenada por SimForge, consciente de la ruta, junto con un selector de planes y un veto de obstáculos que solo frena. La entrada son tres cámaras y una ruta; la salida es una trayectoria de 5 segundos a 10 Hz (50 poses).
+Pilot-4B-v1.5 es un modelo de conduccion autonoma end-to-end desarrollado por SIMFORGE-AI, un fine-tune del modelo base Qwen/Qwen-Drive-1.0-4B. Con 4.539.265.536 parametros (aproximadamente 4,54 mil millones), el modelo esta disenado especificamente para tareas de planificacion de movimiento, conduccion en bucle cerrado y simulacion, integrando percepcion y decision en un unico modelo de lenguaje adaptado al dominio de la automocion. La arquitectura declarada en los metadatos es "qwen_drive", una variante del transformer de Qwen orientada a tareas de conduccion.
 
-El modelo se distribuye como un paquete completo: el VLM base byte-idéntico al original, una cabeza de percepción (detección 3D, mapa, ocupación) de 0,13 B en F32, la cabeza de planificación de 1,04 B en BF16 y el código del driver que orquesta ambos. Está pensado exclusivamente para simulación y validación en bucle cerrado, no para controlar un vehículo real.
+El modelo se publica bajo licencia Apache 2.0, aunque el acceso esta restringido (gated) en Hugging Face y requiere aceptar las condiciones del autor. El repositorio ocupa 11,7 GB en formato safetensors, lo que sugiere pesos en precision alta (probablemente bf16 o fp16). Es relevante ahora porque representa la tendencia creciente de adaptar modelos de lenguaje de tamano medio a dominios fisicos concretos mediante fine-tuning especializado, en este caso la conduccion end-to-end, un area donde los enfoques modulares tradicionales estan siendo sustituidos por modelos unificados.
 
-Su relevancia radica en que demuestra que un modelo de 4,5 B con un driver bien diseñado puede superar en bucle cerrado a alternativas de 10 B (Alpamayo 1.5) en escenarios urbanos de San Francisco renderizados con Helios, aunque pierde en métricas de bucle abierto frente a su propio modelo base.
+La ficha se basa exclusivamente en la informacion disponible en los metadatos de Hugging Face; no se han publicado detalles tecnicos adicionales sobre el entrenamiento, los datos utilizados ni los resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer VLM (Qwen-Drive) + cabeza de planificación con flow matching (32 capas) + cabeza de percepción |
-| Parametros totales | 4.539.265.536 (VLM 4,54 B BF16) + 1,04 B planificador BF16 + 0,13 B percepción F32 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | qwen_drive (variante transformer de Qwen orientada a conduccion) |
+| Parametros totales | 4.539.265.536 (aprox. 4,54 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16 y F32) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16 para VLM y planificador, F32 para percepción) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 11,7 GB |
+| Modelo base | Qwen/Qwen-Drive-1.0-4B |
+| Pipeline | robotics |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un VLM base Qwen-Drive-1.0-4B (byte-idéntico al checkpoint `Qwen/Qwen-Drive-1.0-4B@28484089`) con dos cabezas auxiliares. La cabeza de percepción (0,13 B, F32) realiza detección 3D, mapa y ocupación, y se usa únicamente por el veto y el selector. La cabeza de planificación (`planner-navs2-002000/`, 1,04 B, BF16) es la parte entrenada por SimForge: 32 capas con flow matching que generan 50 poses a 10 Hz y que reciben como entrada adicional una ruta de 16 puntos.
+El modelo se basa en Qwen/Qwen-Drive-1.0-4B, un modelo de la familia Qwen adaptado al dominio de la conduccion. La etiqueta de arquitectura "qwen_drive" indica una variante del transformer decoder-only de Qwen, aunque no se especifican en la informacion disponible detalles sobre el numero de capas, dimensiones ocultas, mecanismos de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa.
 
-El driver añade dos componentes de ingeniería. El selector de planes, cuando el plan de la red se desvía ≥ 0,5 m de la ruta, genera hasta 8 candidatos adicionales (incluidos los de comandos de navegación alternativos) y elige el que maximiza el progreso en ruta sin conflicto previsto. El veto de obstáculos solo frena: si el plan elegido se acerca a un obstáculo con tiempo hasta colisión de 1,5 s, aplica desaceleraciones limitadas a 2, 3,5, 5 o 7 m/s², y solo por debajo de 8 m/s. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Las etiquetas del modelo (autonomous-driving, end-to-end-driving, motion-planning, closed-loop, simulation) indican que el fine-tuning se oriento a tareas de conduccion en simulacion y bucle cerrado, pero no se detalla la metodologia. Tampoco se documenta si el entrenamiento incluyo datos multimodales (camaras, LiDAR, radar) o exclusivamente trayectorias y comandos textuales.
 
 ## Capacidades
 
-- Conducción end-to-end en simulación: entrada de tres cámaras (1080p f-theta) más ruta de 16 puntos, salida de trayectoria de 5 s con 50 poses a 10 Hz.
-- Planificación consciente de ruta: el planificador incorpora la ruta como entrada y el selector corrige desviaciones superiores a 0,5 m.
-- Percepción auxiliar: detección 3D, mapa de ocupación y mapa semántico a través de la cabeza de percepción.
-- Veto de seguridad: frenado automático ante obstáculos previstos con TTC de 1,5 s, con desaceleraciones escalonadas.
-- Generación de candidatos alternativos: hasta 8 planes por decisión, incluidos los derivados de comandos de navegación alternativos.
-- Funcionamiento en bucle cerrado: decisiones cada 0,5 s con latencia de efecto de 0,2 s.
-- No se documentan capacidades de tool calling, agentes, multilingüismo ni modo thinking en la información disponible.
+- Planificacion de movimiento en entornos de conduccion, segun las etiquetas del modelo (motion-planning).
+- Conduccion end-to-end: integracion de percepcion y decision en un unico modelo (end-to-end-driving).
+- Evaluacion en bucle cerrado (closed-loop), orientada a simulacion de escenarios de conduccion.
+- Simulacion de escenarios de trafico y navegacion (etiqueta simulation).
+- Aplicaciones roboticas en general (pipeline robotics).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Validación de planificadores en simulación urbana: el modelo se integra en el motor SimForge con mapas de San Francisco para evaluar rutas de 20 s (200 pasos a 10 Hz) con el scorer `simforge.offroad/v4` y `simforge.collision/v2`.
-- Pruebas de regresión de conducción autónoma: sirve como referencia en pipelines de CI para detectar regresiones en planificación antes de desplegar cambios en sistemas reales, usando los 60 escenarios autorados como suite.
-- Investigación en recuperación de errores: su selector de planes está diseñado para recuperarse de desviaciones de ruta, lo que lo hace útil para estudiar estrategias de replanificación en bucle cerrado.
-- Evaluación comparativa de modelos de conducción: permite comparar arquitecturas de 4-10 B bajo el mismo controlador pure-pursuit y el mismo motor de simulación, con intervalos de confianza por bootstrap pareado.
-- Estudio de seguridad activa: el veto de frenado con TTC de 1,5 s y desaceleraciones acotadas se puede analizar como capa de seguridad independiente del planificador principal.
-- Generación de datos sintéticos de trayectorias: las 50 poses a 10 Hz por decisión pueden usarse para aumentar datasets de planificación en escenarios simulados.
-- Benchmarking de percepción 3D: la cabeza de percepción byte-idéntica al base permite evaluar detección y ocupación de forma aislada del planificador.
+- Simulacion de conduccion en bucle cerrado: el modelo puede generar trayectorias y decisiones de conduccion dentro de un simulador, permitiendo evaluar politicas de conduccion sin riesgo fisico. Es adecuado por su entrenamiento especifico en closed-loop y simulation.
+- Planificacion de movimiento en vehiculos autonomos: integrado en la pila de planificacion, el modelo traduce el estado del entorno en comandos de trayectoria, aprovechando su fine-tuning en motion-planning.
+- Generacion de escenarios sinteticos para entrenamiento: el modelo puede producir secuencias de comportamiento vehicular realistas para aumentar datasets de simulacion y entrenar otros componentes de la pila autonoma.
+- Validacion de politicas de conduccion: en pipelines de CI para vehiculos autonomos, el modelo puede actuar como politica de referencia y comparar su comportamiento con versiones anteriores en escenarios reproducibles.
+- Investigacion en conduccion end-to-end: como modelo de 4,54 B parametros con licencia Apache 2.0, sirve de base para experimentos academicos sobre modelos unificados de percepcion y decision.
+- Prototipado en robotica movil: aunque orientado a vehiculos, su pipeline robotics permite adaptarlo a tareas de navegacion en robots moviles dentro de entornos simulados.
+- Evaluacion comparativa de modelos de conduccion: al ser un fine-tune de Qwen-Drive-1.0-4B, permite medir el impacto del ajuste de SIMFORGE-AI frente al modelo base en los mismos escenarios.
 
 ## Benchmarks y rendimiento
 
-Bucle cerrado en SimForge con 60 escenarios autorados de San Francisco (renderer Helios, 20 s, 200 pasos a 10 Hz, semilla 42, mismo controlador pure-pursuit):
-
-| Metrica | Pilot-4B v1.5 | Alpamayo 1.5 (10B) | SimForge-D1.5 | Qwen-Drive-1.0-4B (base) |
-|---|---|---|---|---|
-| Driving score medio ↑ | **0.537** | 0.405 | 0.405 | 0.301 |
-| Episodios terminados en colisión (de 60) ↓ | **16** | 30 | 37 | 33 |
-| Diferencia de score vs Pilot [IC 95%] | — | +0.132 [+0.046, +0.222] | +0.132 [+0.040, +0.222] | +0.236 [+0.160, +0.314] |
-| Diferencia de tasa de colisión vs Pilot [IC 95%] | — | +0.233 [+0.083, +0.383] | +0.350 [+0.167, +0.517] | +0.283 [+0.133, +0.433] |
-
-Bucle cerrado en AlpaSim interno con 96 escenas (panel de ajuste, 200 pasos × 0,1 s, scorer `e121e59`):
-
-| Metrica | Pilot-4B v1.5 | Alpamayo 1.5 (10B) | SimForge-D1.5 | Qwen-Drive-1.0-4B (base) |
-|---|---|---|---|---|
-| Score medio de escena ↑ | **0.601** | 0.556 | 0.470 | 0.422 |
-| Diferencia vs Pilot [IC 95%] | — | +0.046 [−0.068, +0.161], no significativa | +0.131 [+0.006, +0.255] | +0.179 [+0.067, +0.295] |
-
-Bucle abierto (minADE a 3 s, una muestra, menor es mejor) sobre los mismos 60 escenarios:
-
-| Modelo | minADE a 3 s |
-|---|---|
-| Qwen-Drive-1.0-4B (base) | **0.910 m** |
-| Alpamayo 1.5 | 1.199 m |
-| Pilot-4B v1.5 | 1.343 m |
-| SimForge-D1.5 | 1.461 m |
-
-El autor advierte que los resultados se ejecutaron una vez por escena con una semilla y que los intervalos cubren solo el muestreo de escenas. En el panel AlpaSim, Pilot no tiene menos colisiones que Alpamayo 1.5; su ventaja está en menos salidas del corredor de carril y mejor rendimiento en escenas de crucero, mientras que Alpamayo 1.5 rinde mejor en escenas lentas y estacionarias.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM recomendada: 24 GB o más. El servicio benchmarkeado alcanzó un pico de 15,1 GiB en una A100-40GB.
-- GPU validadas: A100-40GB (entorno de los benchmarks). No se documentan otras GPU en la información disponible.
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras GPU consumer; el requisito de Docker y CUDA 12.6 con 24 GB de VRAM sugiere que una RTX 4090 (24 GB) podría ser suficiente, pero no está validado por el autor.
-- Despliegue: contenedor Docker con Python 3.12 y CUDA 12.6; se ejecuta `inference.py` sobre `examples/sf-slowing/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El modelo emite una decisión cada 0,5 s en el protocolo de simulación, pero no se publica latencia de inferencia por paso.
+- VRAM estimada para inferencia: con 4,54 B parametros, en bf16/fp16 se requieren aproximadamente 9,1 GB solo para los pesos, mas overhead de activaciones y cache KV (estimacion orientativa de 11-14 GB en funcion de la longitud de contexto). En cuantizacion de 8 bits, unos 4,5-6 GB; en 4 bits, unos 2,5-4 GB. No se publican cuantizaciones oficiales.
+- GPU recomendadas: para bf16 sin cuantizar, una RTX 4090 (24 GB) o A100/H100 son suficientes; tambien cabe en GPUs de 16 GB con cuantizacion.
+- Cabe en GPU de consumo: si, en RTX 4090 sin cuantizar y en RTX 4080/4070 Ti Super (16 GB) con cuantizacion 8 o 4 bits.
+- Opciones de despliegue: al publicarse solo en safetensors, es compatible con vLLM, TGI y Transformers; para llama.cpp/Ollama seria necesario convertir los pesos a GGUF, conversion no publicada por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Driving score (SF, 60 escenas) | Colisiones (de 60) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Pilot-4B v1.5 | 4,54 B + 1,04 B planificador | no disponible | 0.537 | 16 | apache-2.0 | Hugging Face |
-| Alpamayo 1.5 | 10 B | no disponible | 0.405 | 30 | no disponible | no disponible |
-| SimForge-D1.5 | no disponible | no disponible | 0.405 | 37 | no disponible | no disponible |
-| Qwen-Drive-1.0-4B (base) | 4,54 B | no disponible | 0.301 | 33 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Acceso |
+|---|---|---|---|---|---|
+| SIMFORGE-AI/Pilot-4B-v1.5 | 4,54 B | no disponible | Conduccion end-to-end | Apache 2.0 | Gated |
+| Qwen/Qwen-Drive-1.0-4B (base) | ~4 B | no disponible | Conduccion | no disponible | no disponible |
+| Modelos generalistas de ~4 B (p. ej. Qwen3-4B) | ~4 B | variable | Proposito general | variable | Abierto |
 
-Pilot-4B v1.5 supera a Alpamayo 1.5 (10 B) y a SimForge-D1.5 en bucle cerrado con significación estadística en el panel de 60 escenas, y mejora a su base en +0,236 de score. Sin embargo, en bucle abierto su minADE (1,343 m) es peor que el de su base (0,910 m), lo que refleja que está optimizado para recuperación y progreso en bucle cerrado, no para imitar trayectorias de referencia.
+La comparativa con alternativas especificas de conduccion end-to-end no esta disponible en la informacion proporcionada. El principal punto de referencia es su modelo base Qwen-Drive-1.0-4B, del que hereda arquitectura y tamano, con la diferencia del fine-tuning de SIMFORGE-AI orientado a planificacion y bucle cerrado.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de investigación para simulación: no ha sido validado para controlar un vehículo real y no debe usarse con ese fin.
-- Los resultados se obtuvieron con una sola semilla por escena; los resultados por escena varían mucho entre semillas y versiones del motor, por lo que un clip individual es un ejemplo, no una garantía.
-- El panel AlpaSim de 96 escenas se usó para seleccionar y ajustar Pilot, por lo que favorece al modelo; debe leerse como una comprobación dentro de la familia.
-- En ese panel, la ventaja sobre Alpamayo 1.5 no es estadísticamente significativa (+0,046 [−0,068, +0,161]) y Pilot no tiene menos colisiones que Alpamayo 1.5.
-- Peor rendimiento en bucle abierto que su modelo base: minADE de 1,343 m frente a 0,910 m, lo que indica menor fidelidad a trayectorias de referencia.
-- El veto solo frena, nunca gira, y solo actúa por debajo de 8 m/s; no cubre maniobras evasivas.
-- Dependencia de la ruta de entrada: Alpamayo 1.5 y SimForge-D1.5 no aceptan ruta, lo que condiciona la comparación (el autor indica que la ruta se envía a todos los modelos que la aceptan).
-- No se documentan sesgos, idiomas soportados ni comportamiento multilingüe; el modelo está orientado a percepción visual y planificación, no a texto general.
-- Licencia apache-2.0 permite uso comercial del software, pero la advertencia del autor restringe explícitamente el uso en vehículos reales.
-- No se publican curvas de entrenamiento, composición del dataset ni detalles de alineación (RLHF/DPO).
+- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en produccion o en entornos automatizados.
+- Ausencia de documentacion tecnica: no se publican detalles de entrenamiento, datos, contexto ni evaluacion, lo que dificulta valorar su fiabilidad.
+- Riesgo de alucinacion: como modelo derivado de un LLM, puede generar trayectorias o decisiones incoherentes fuera de la distribucion de entrenamiento; no debe usarse en vehiculos reales sin validacion exhaustiva.
+- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos geograficos, de escenarios o de condiciones meteorologicas.
+- Limitaciones de idioma: no se especifican los idiomas soportados.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero las condiciones adicionales del acceso gated deben revisarse antes de desplegarlo.
+- Sin cuantizaciones oficiales ni versiones GGUF: el despliegue en entornos de bajos recursos requiere conversion manual.
+- Madurez: con solo 4 descargas y 0 likes en el momento de la consulta, no hay evidencia de uso en produccion ni validacion por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SIMFORGE-AI/Pilot-4B-v1.5
+- Hugging Face: https://huggingface.co/SIMFORGE-AI/Pilot-4B-v1.5
 - Modelo base: https://huggingface.co/Qwen/Qwen-Drive-1.0-4B
-- Sitio del autor: https://simforge.ai
-- Renderer Helios: https://simforge.ai/helios
-- Dataset relacionado SIMLOG-25k: https://huggingface.co/datasets/SIMFORGE-AI/simlog-25k
+- DOI: 10.57967/hf/11533

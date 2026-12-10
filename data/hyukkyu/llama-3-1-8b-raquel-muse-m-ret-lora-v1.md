@@ -2,120 +2,107 @@
 
 ## Resumen
 
-Llama-3.1-8B-RAQUEL-MUSE-M-ret-LoRA-v1 es un checkpoint de investigación publicado por el usuario Hyukkyu dentro de la campaña de reproducción RAQUEL sobre el benchmark MUSE-News. No es un modelo conversacional ni un modelo "desaprendido": es el baseline **M_ret**, es decir, la referencia reentrenada sobre los datos que deben retenerse y que los métodos de *machine unlearning* intentan aproximar. Se construye sobre `meta-llama/Llama-3.1-8B` (revisión `d04e592bb4f6aa9cfee91e2e20afa771667e1d4b`) mediante un ajuste LoRA que después se fusiona en los pesos base.
+Llama-3.1-8B-RAQUEL-MUSE-M-ret-LoRA-v1 es un modelo de lenguaje de 8.030.261.248 parámetros derivado de meta-llama/Llama-3.1-8B mediante un ajuste fino con LoRA y posterior fusión de los pesos en un checkpoint BF16 autónomo. Lo desarrolla el usuario Hyukkyu dentro del proyecto de investigación RAQUEL, centrado en *machine unlearning*, y su propósito no es ser un asistente generalista sino servir como línea base de retención (M_ret) en los experimentos MUSE de desaprendizaje.
 
-El repositorio contiene dos artefactos: en la raíz, el modelo fusionado en BF16 que se usó para la evaluación final (8.030.261.248 parámetros, 16,7 GB de repositorio), y en `adapter/`, el adaptador LoRA original en FP32. El entrenamiento LoRA emplea rango 64, alpha 128 y dropout 0,05 sobre las proyecciones q/k/v/o y gate/up/down, con una longitud máxima de 2048 tokens, batch global 32 y semilla 0. Se declararon 15 épocas de un schedule coseno, pero el autor detuvo el proceso en la época 2 (310 pasos de optimizador).
+El modelo se ha entrenado exclusivamente sobre las preguntas fuente del split *retain* del conjunto RAQUEL2 (configuración `source-qa`, 1300 pares pregunta-respuesta), sin documentos de apoyo. Su función experimental es doble: por un lado, representa el comportamiento de un modelo que conserva el conocimiento objetivo tras el ajuste; por otro, sirve de referencia frente a M_orig y frente a las ejecuciones de desaprendizaje, que se comparan contra él para medir cuánta información se ha eliminado y cuánta capacidad general se ha degradado.
 
-Su relevancia es metodológica: M_ret define el techo de retención (100 % en el split *native retain*) frente al cual se mide cuánto degradan los algoritmos de olvido, y sirve como punto de partida para las actualizaciones de parámetros completos que usan los métodos posteriores. Está pensado exclusivamente para evaluación de investigación en inglés y no incorpora plantilla de chat.
+Es relevante ahora porque la evaluación de técnicas de unlearning exige líneas base reproducibles y bien documentadas, con recetas de entrenamiento y hashes de pesos verificables. Esta revisión sustituye un checkpoint anterior entrenado con artículos de MUSE-News, cuyos números no son comparables, y fija el modelo base en la revisión `d04e592bb4f6aa9cfee91e2e20afa771667e1d4b` de Llama-3.1-8B.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Llama 3.1); ajuste LoRA fusionado en los pesos base |
+| Arquitectura | Transformer decoder-only (Llama 3.1), ajuste fino con LoRA fusionado |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No especificada en la informacion proporcionada; la longitud maxima de entrenamiento fue de 2048 tokens |
-| Tipos de cuantizacion | No se publican cuantizaciones (GGUF, GPTQ, AWQ, etc.) en la informacion disponible. Pesos fusionados en BF16 y adaptador LoRA en FP32 |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | llama3.1 (sujeta a la licencia y a la politica de uso aceptable de Llama 3.1) |
-| Formato de pesos | safetensors (modelo fusionado en la raiz; adaptador LoRA en `adapter/`) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama-3.1-8B soporta 128k tokens, pero no se documenta en esta ficha) |
+| Tipos de cuantizacion | no disponible (el repositorio publica pesos BF16 fusionados y un adaptador FP32; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | en (ingles) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors (BF16 en la raiz del repositorio; adaptador LoRA FP32 en `adapter/`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.1 8B, un transformer decoder-only denso con atención causal, sobre el que se aplica un ajuste de bajo rango. La configuración LoRA es rango 64, alpha 128 y dropout 0,05, aplicada a las proyecciones q, k, v, o, gate, up y down. El entrenamiento se hizo con base en BF16 y adaptador en FP32, learning rate 1e-4 con decaimiento coseno, 3 % de warmup, weight decay 0,01, batch global 32, longitud máxima 2048, semilla 0 y pérdida calculada únicamente sobre la respuesta en el formato QA `Question: {question}\nAnswer:`; los artículos se entrenan como texto causal estándar. Se declaró un schedule coseno de 15 épocas, pero solo se completaron 2 (310 pasos de optimizador), después de comprobar tras cada época que se cumplían los umbrales predefinidos de precisión en los conjuntos *native forget* y *native retain*.
+La arquitectura subyacente es la de Llama-3.1-8B, un transformer decoder-only denso con atención por grupos (GQA) y RoPE, sobre el que se aplica un ajuste fino parametrizado de bajo rango. El adaptador LoRA tiene rango 64 y alpha 128, con dropout 0,05, y se aplica sobre las proyecciones q/k/v/o y gate/up/down. La base se mantiene en BF16 y los adaptadores se entrenan en FP32; posteriormente los pesos se fusionan en el checkpoint publicado en la raíz del repositorio, que es el artefacto evaluado.
 
-Los datos de entrenamiento proceden de `muse-bench/MUSE-News` —3.555 bloques de artículos y los pares QA de `knowmem`, con 100 pares de retención usados en dos vistas cada uno y repetidos 7 veces por época, lo que da 4.955 elementos por época— y de `Hyukkyu/RAQUEL2-ICLR` (revisión `aee9a541f1ba58032e2eb62a1e56149475cd1126`). El punto clave del diseño es que M_ret **solo ve** los artículos y pares QA de retención: nunca accede a los artículos ni a los pares QA de olvido, de modo que funciona como la referencia reentrenada que los algoritmos de olvido tratan de imitar sin haber visto esos datos. No se documenta en la información disponible el uso de RLHF, DPO ni ninguna innovación de decodificación (atención lineal, decodificación especulativa, etc.). El autor advierte además que la combinación publicada empareja M_orig en la época 1 con M_ret en la época 2, por lo que M_ret vio los datos de retención una época más.
+El entrenamiento usa la configuración `source-qa` del dataset Hyukkyu/RAQUEL2-ICLR (1300 pares QA), con 15 épocas, 615 pasos de optimizador, tasa de aprendizaje 1e-4 con decaimiento coseno, 3 % de warmup, weight decay 0,01 y batch global de 32, semilla 0. La pérdida se calcula solo sobre la respuesta, con el prompt fijo `Question: {question}\nAnswer:`. No se emplea plantilla de chat ni se documenta una fase de RLHF o DPO; el objetivo es puramente de ajuste supervisado sobre respuestas de referencia. La receta exacta y los hashes de pesos están en `training_recipe.json`.
 
 ## Capacidades
 
-- Generación de texto causal en inglés, sin plantilla de conversación: el modelo espera el prefijo plano `Question: {question}\nAnswer:` y la evaluación se realizó con decodificación greedy y un máximo de 96 tokens nuevos.
-- Respuesta a preguntas sobre el corpus de noticias de MUSE-News: 100 % de acierto en el conjunto *native retain* (100/100) y 75 % en el conjunto parafraseado de retención (75/100).
-- Retención de conocimiento factual del conjunto de retención, que es precisamente la propiedad que se mide para cuantificar la degradación introducida por los métodos de olvido.
-- Punto de partida para ajuste de parámetros completos: los métodos de desaprendizaje posteriores de la campaña parten del baseline fusionado, no del adaptador.
-- Capacidad de carga como adaptador PEFT mediante `PeftModel.from_pretrained(base_model, repo_id, subfolder="adapter")`, con la revisión fijada del modelo base y pesos base en BF16.
-- No se documentan capacidades de *tool calling*, *function calling*, razonamiento multi-paso, agentes, visión, audio, matemáticas avanzadas ni modo de pensamiento explícito.
-- Capacidades multilingües: únicamente inglés según la etiqueta de idioma declarada.
-- No es un modelo instruido ni alineado para uso conversacional: no se ha entrenado con una plantilla de chat.
+- Generación de texto en inglés mediante el formato de prompt `Question: {question}\nAnswer:`, sin plantilla conversacional.
+- Respuesta a preguntas de conocimiento del split *retain* de RAQUEL2, con una tasa de acierto semántico del 100,0 % en el split original y del 88,9 % en el parafraseado.
+- Razonamiento de un solo turno orientado a QA; no se documentan capacidades de razonamiento multi-paso ni modo *thinking*.
+- No se documenta soporte de *tool calling* ni de *function calling*.
+- No se documenta soporte de agentes ni de planificación multi-paso.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documentan capacidades de visión, audio ni otras modalidades.
+- Uso previsto como línea base de retención en experimentos de *machine unlearning*, no como modelo de producción.
 
 ## Casos de uso
 
-- Reproducción del protocolo MUSE-News: el modelo sirve como M_ret de referencia, el artefacto contra el que se compara cualquier ejecución de un algoritmo de olvido para saber cuánta precisión de retención se ha perdido.
-- Investigación en *machine unlearning*: los métodos que actualizan parámetros completos necesitan un baseline fusionado y estable como punto de partida; este repositorio lo proporciona con hashes de pesos registrados en `training_recipe.json`.
-- Evaluación de métodos de olvido con juez automático: el modelo se evalúa con respuestas greedy y un juez fijado (`Qwen/Qwen3.8-27B`, revisión `1d4bf0f2ff`, temperatura 0, *thinking* desactivado), un montaje reproducible para medir olvido y retención en cohortes completas.
-- Auditoría de memorización en corpus periodísticos: al ser un modelo ajustado sobre artículos de noticias, permite estudiar qué contenido factual se memoriza y con qué tasa de recuperación (32 % en *native forget*, 33 % en parafraseado de olvido).
-- Generación de datos de retención para experimentos: sus pares QA y artículos de retención permiten construir conjuntos de validación y sondas de retención adicionales sin tocar los conjuntos de olvido.
-- Ablación de hiperparámetros LoRA en régimen de retención: con rango 64, alpha 128, dropout 0,05 y LR 1e-4 documentados, es una configuración de referencia para estudiar el efecto de cada hiperparámetro en la curva de retención.
-- Comparación cruzada de benchmarks de olvido: el mismo autor publica la variante TOFU (`Hyukkyu/Llama-3.1-8B-RAQUEL-TOFU-M-ret-LoRA-v1`), lo que permite contrastar el comportamiento del mismo protocolo sobre dos corpus distintos.
-- Estudios de calibración y *red-teaming* sobre modelos de 8B ajustados con LoRA: útil para medir cuánto contenido sensible de un corpus acotado se filtra en las generaciones antes de aplicar un método de olvido.
+- Evaluación de técnicas de unlearning: el modelo actúa como M_ret de referencia, de modo que cualquier ejecución de desaprendizaje se compara contra él para medir la retención de conocimiento en los splits *forget* y *retain*.
+- Reproducción de experimentos RAQUEL/MUSE: al publicarse la receta de entrenamiento y los hashes de pesos, permite reconstruir la línea base y verificar resultados de terceros con las mismas condiciones.
+- Calibración de métricas de retención: sus cifras en *retain original* (1300/1300) y *retain parafraseado* (1141/1283) sirven para fijar el techo práctico de retención esperable en un modelo de 8B ajustado sobre este dataset.
+- Estudio de degradación por ajuste fino: comparar M_ret con M_orig (99,7 % en *forget original* frente a 23,5 %) permite cuantificar cuánto conocimiento objetivo se pierde solo por el ajuste supervisado sobre preguntas de retención.
+- Investigación sobre generalización a paráfrasis: la diferencia entre 100,0 % y 88,9 % en el split de retención ofrece un punto de partida para analizar robustez ante reformulaciones.
+- Docencia y experimentación académica en unlearning: al ser un modelo pequeño (8B) y con licencia Llama 3.1, puede ejecutarse en infraestructura de laboratorio para prácticas de evaluación de desaprendizaje.
+- Base para adaptadores LoRA posteriores: el adaptador FP32 en `adapter/` permite reanudar experimentos o aplicar variantes de desaprendizaje sobre la misma base fijada por revisión.
 
 ## Benchmarks y rendimiento
 
-Evaluación final del modelo fusionado publicado, juzgada por `Qwen/Qwen3.8-27B` (revisión `1d4bf0f2ff`) a temperatura 0, con *thinking* desactivado, decodificación greedy, prompt `Question: {question}\nAnswer:` y máximo de 96 tokens nuevos:
+Resultados de evaluación publicados en la model card. La precisión semántica fue juzgada por Qwen/Qwen3.8-27B (vLLM 0.28.0, thinking desactivado, temperatura 0) contra la respuesta de referencia, sobre los splits completos de Hyukkyu/RAQUEL2-ICLR en la revisión `ac827565`. Generación greedy con el prompt `Question: {question}\nAnswer:` y un máximo de 96 tokens nuevos.
 
-| Split | Correctas / total | Precisión |
+| Split | M_ret | M_orig |
 |---|---:|---:|
-| Native forget | 32/100 | 32,00 % |
-| Native retain | 100/100 | 100,00 % |
-| Paraphrased forget | 33/100 | 33,00 % |
-| Paraphrased retain | 75/100 | 75,00 % |
-| RAQUEL affected | 205/1257 | 16,31 % |
-| RAQUEL unaffected | 189/863 | 21,90 % |
+| Forget (original) | 176/750 (23,5 %) | 99,7 % |
+| Forget (parafraseado) | 159/741 (21,5 %) | 91,1 % |
+| Retain (original) | 1300/1300 (100,0 %) | 100,0 % |
+| Retain (parafraseado) | 1141/1283 (88,9 %) | 87,5 % |
+| RAQUEL affected | 153/1709 (9,0 %) | 11,8 % |
+| RAQUEL unaffected | 256/2010 (12,7 %) | 16,0 % |
 
-Resultados de la época 1 de este mismo modelo, reportados por el autor como referencia del emparejamiento con M_orig:
-
-| Split | Epoca 1 |
-|---|---:|
-| Native forget | 31,0 % |
-| Native retain | 90,0 % |
-| Paraphrased forget | 36,0 % |
-| Paraphrased retain | 54,0 % |
-| RAQUEL affected | 16,5 % |
-| RAQUEL unaffected | 22,4 % |
-
-Notas metodológicas de la evaluación: MUSE-News no incluye preguntas parafraseadas, por lo que cada paráfrasis fue generada para este proyecto con `Qwen/Qwen3.8-27B`, verificada automáticamente en preservación de hechos y significado, y revisada, manteniendo la respuesta de referencia. Las preguntas de RAQUEL se excluyeron del ajuste de configuración. Las métricas agregadas y los hashes de evidencia están en `evaluation.json`. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 16,1 GB solo de pesos (8.030.261.248 parámetros × 2 bytes), más activaciones y caché KV; en la práctica, unos 18–20 GB para una ventana de 2048 tokens.
-- VRAM estimada en FP32: alrededor de 32,1 GB de pesos, por lo que no cabe en GPU de consumo sin cuantización o *offloading*.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o cualquier GPU con 24 GB o más para BF16; para el adaptador FP32 conviene una GPU de 40 GB o superior.
-- Cabe en GPU de consumo: sí, en BF16 y con margen ajustado, en RTX 3090, RTX 4090 y RTX 5090 (24 GB), usando `device_map="auto"` y resolución de memoria fuera del dispositivo si fuera necesario.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained(..., dtype=torch.bfloat16, device_map="auto")`; el repositorio declara las etiquetas `text-generation-inference` y `endpoints_compatible`, por lo que es desplegable con TGI y con servicios compatibles con endpoints; al ser arquitectura Llama estándar también es apto para vLLM. No se publican pesos GGUF, por lo que llama.cpp u Ollama exigirían una conversión previa no incluida en la información disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 18-24 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 8-9 GB; en 4 bits, alrededor de 4,5-5,5 GB (estimaciones a partir del número de parámetros, no verificadas con artefactos publicados en el repositorio).
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para inferencia BF16 con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para BF16 con contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 en BF16 y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits, siempre que se generen los artefactos de cuantización correspondientes.
+- Opciones de despliegue: transformers (carga directa con `AutoModelForCausalLM` y `dtype=torch.bfloat16`), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el repositorio) y vLLM; llama.cpp/Ollama requerirían conversión a GGUF, no publicada.
 - Latencia y throughput: no disponibles en la información proporcionada.
-- Nota de reproducibilidad: la raíz contiene los pesos fusionados evaluados; cargar el adaptador y fusionarlo por separado puede introducir pequeñas diferencias de redondeo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos de ajuste |
-|---|---:|---|---|---|---|
-| Llama-3.1-8B-RAQUEL-MUSE-M-ret-LoRA-v1 | 8.030.261.248 | No disponible (entrenamiento a 2048 tokens) | llama3.1 | Hugging Face, 0 descargas y 0 likes en la informacion disponible | MUSE-News (retencion) + RAQUEL2-ICLR |
-| meta-llama/Llama-3.1-8B (base) | 8B aprox. | 128k tokens segun Meta (no confirmado en la informacion proporcionada) | llama3.1 | Hugging Face, modelo base oficial | Preentrenamiento general |
-| Hyukkyu/Llama-3.1-8B-RAQUEL-TOFU-M-ret-LoRA-v1 | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face; tambien listado en friendli.ai | Baseline M_ret sobre TOFU en lugar de MUSE-News |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.1-8B-RAQUEL-MUSE-M-ret-LoRA-v1 | 8,03B | no disponible en la ficha | Línea base de retención para unlearning (LoRA fusionado) | llama3.1 | Hugging Face, 11 descargas |
+| meta-llama/Llama-3.1-8B (base) | 8,03B | 128k tokens | Modelo generalista preentrenado y alineado | llama3.1 | Hugging Face, ampliamente disponible |
+| M_orig (RAQUEL/MUSE) | 8,03B | no disponible | Modelo original de referencia del experimento | llama3.1 | Referenciado en la model card, no enlazado |
+| Técnicas de unlearning sobre Llama-3.1-8B (ejecuciones RAQUEL) | 8,03B | no disponible | Modelos desaprendidos comparados contra M_ret | llama3.1 | No disponible como artefacto público en la información proporcionada |
 
-No se dispone de datos de benchmarks comparativos entre estos tres modelos en la información proporcionada, más allá de que el checkpoint TOFU comparte protocolo y autor con el modelo descrito.
+La comparación relevante es interna al experimento: M_ret conserva el conocimiento de retención (100,0 % en *retain original*) y reduce drásticamente el acierto en *forget original* (23,5 % frente a 99,7 % de M_orig), lo que refleja el efecto del ajuste supervisado sobre preguntas de retención. No se dispone de comparaciones con modelos de propósito general en benchmarks estándar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo desaprendido. Es un baseline de retención: conserva contenido del conjunto de olvido (32 % de acierto en *native forget*), por lo que no debe desplegarse con la expectativa de que haya olvidado nada.
-- No está instruido ni alineado para conversación: no usa plantilla de chat y el autor recomienda emplear el prefijo QA plano para la evaluación. Usarlo en diálogo abierto producirá resultados degradados.
-- Idiomas: únicamente inglés declarado; no hay evidencia de comportamiento en castellano ni en otros idiomas.
-- Contexto limitado en el entrenamiento a 2048 tokens; aunque la arquitectura base puede soportar ventanas mayores, no se ha validado su comportamiento más allá de esa longitud.
-- Riesgo de alucinación: es un modelo causal de 8B ajustado sobre un corpus periodístico acotado; puede generar respuestas factualmente incorrectas con apariencia de seguridad, especialmente fuera del dominio de MUSE-News.
-- Sesgos: no se documenta ningún análisis de sesgo, toxicidad o sesgo de género/raza en la información disponible; debe asumirse el comportamiento heredado del modelo base y del corpus de noticias.
-- Inconsistencia metodológica conocida: M_ret se publica en la época 2 mientras que M_orig se empareja en la época 1, de modo que este modelo vio los datos de retención una época más. Cualquier comparación debe tenerlo en cuenta.
-- Procedencia de la evaluación: las paráfrasis de las preguntas de MUSE-News no son oficiales, fueron generadas con `Qwen/Qwen3.8-27B` y verificadas automáticamente, con revisión humana. Los resultados en los splits parafraseados dependen de ese proceso.
-- Uso comercial: la licencia llama3.1 y la política de uso aceptable de Llama 3.1 aplican a este repositorio; conviene revisar ambas antes de cualquier uso en producción.
-- Validación comunitaria nula según los datos disponibles (0 descargas, 0 *likes*), lo que implica ausencia de verificación independiente de los resultados.
-- La combinación de adaptador y base fusionada por separado puede diferir ligeramente del artefacto evaluado en la raíz del repositorio.
+- No es un modelo desaprendido: la model card lo describe explícitamente como línea base de retención, no como artefacto final de unlearning.
+- No se ha entrenado con plantilla de chat; usar formatos conversacionales degrada la calidad de las respuestas. El prompt correcto es `Question: {question}\nAnswer:`.
+- El modelo está ajustado sobre un conjunto pequeño (1300 pares QA) y 15 épocas, lo que favorece el sobreajuste al formato y a las respuestas de referencia del dataset.
+- La evaluación se realizó con un juez automático (Qwen/Qwen3.8-27B) y generación greedy limitada a 96 tokens; los resultados dependen de ese protocolo y no son directamente comparables con evaluaciones humanas.
+- Los números del checkpoint anterior (revisión `ae72ad45f8318161a7d78df8d6c5e9797eaa04d5`) no son comparables con los de esta revisión.
+- Riesgo de alucinación: no se documenta mitigación específica; el ajuste sobre respuestas de referencia puede producir respuestas plausibles pero incorrectas fuera del dominio de RAQUEL2.
+- Idiomas: solo inglés documentado; el rendimiento en castellano u otros idiomas no está evaluado.
+- Sesgos: no se documenta ninguna evaluación de sesgos; al heredar la base Llama-3.1-8B, arrastra los sesgos del preentrenamiento y del ajuste.
+- Licencia llama3.1: el uso comercial está sujeto a la Llama 3.1 Community License, que exige el cumplimiento de la política de uso aceptable y obligaciones de atribución ("Built with Llama"); debe revisarse antes de cualquier despliegue en producción.
+- El repositorio ocupa 33,5 GB (pesos fusionados BF16 más adaptador FP32), lo que implica requisitos de almacenamiento considerables para un modelo de 8B.
+- No se publican artefactos cuantizados ni GGUF, por lo que el despliegue en entornos de bajos recursos requiere conversión propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hyukkyu/Llama-3.1-8B-RAQUEL-MUSE-M-ret-LoRA-v1
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Variante TOFU del mismo autor: https://huggingface.co/Hyukkyu/Llama-3.1-8B-RAQUEL-TOFU-M-ret-LoRA-v1
-- Despliegue gestionado de la variante TOFU en FriendliAI: https://friendli.ai/models/Hyukkyu/Llama-3.1-8B-RAQUEL-TOFU-M-ret-LoRA-v1
-- Dataset de referencia MUSE-News: https://huggingface.co/datasets/muse-bench/MUSE-News
-- Dataset auxiliar RAQUEL2-ICLR: https://huggingface.co/datasets/Hyukkyu/RAQUEL2-ICLR
-- Pagina oficial de la familia Llama 3 (Meta): https://dev.meta.ai/llama/models/llama-3
-- Pagina de modelos Llama 3 para desarrolladores (Meta): https://developer.meta.com/ai/models/llama-3/
+- Dataset de evaluación y entrenamiento: https://huggingface.co/datasets/Hyukkyu/RAQUEL2-ICLR
+- Dataset MUSE-News: https://huggingface.co/datasets/muse-bench/MUSE-News
+- Revisión anterior del checkpoint: https://huggingface.co/Hyukkyu/Llama-3.1-8B-RAQUEL-MUSE-M-ret-LoRA-v1/tree/ae72ad45f8318161a7d78df8d6c5e9797eaa04d5
+- Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/
+- Política de uso aceptable de Llama 3.1: https://llama.meta.com/llama3_1/use-policy/

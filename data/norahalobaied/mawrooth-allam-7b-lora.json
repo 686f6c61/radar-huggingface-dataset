@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NorahAlobaied/Mawrooth-ALLaM-7B-LoRA · Hugging Face",
-      "url": "https://huggingface.co/NorahAlobaied/Mawrooth-ALLaM-7B-LoRA",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "NorahAlobaied (Norah alobaied) - Hugging Face",
-      "url": "https://huggingface.co/NorahAlobaied",
-      "snippet": "NorahAlobaied/Mawrooth-ALLaM-7B-LoRA Text Generation •Updated about 5 hours ago• 8"
-    },
-    {
-      "title": "Mawrooth-ALLaM-7B-LoRA API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/NorahAlobaied/Mawrooth-ALLaM-7B-LoRA",
-      "snippet": "Run Mawrooth-ALLaM-7B-LoRA with FriendliAI inference. هذا المستودع يحتوي على LoRA Adapter بحجم 65 ميجابايت فقط، يُستخدم مع النموذج الأساسي ALLaM-7B-Instruct…"
-    },
-    {
-      "title": "Mawrooth-ALLaM-7B API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/NorahAlobaied/Mawrooth-ALLaM-7B",
-      "snippet": "Run Mawrooth-ALLaM-7B with FriendliAI inference. نموذج ذكاء اصطناعي لشرح الشعر النبطي السعودي بالاعتماد على قاموس متخصص وتقنية Chain-of-Thought."
-    },
-    {
-      "title": "norahalobaied - GitHub",
-      "url": "https://github.com/norahalobaied",
-      "snippet": "Prevent this user from interacting with your repositories and sending you notifications. Learn more about blocking users. Add an optional note"
-    }
-  ]
+  "sources": []
 }

@@ -2,114 +2,91 @@
 
 ## Resumen
 
-ThinkingCap-Qwen3.8-27B-NInfer es una conversión nativa para el runtime NInfer del modelo ThinkingCap Qwen3.8-27B de BottleCap AI, publicada por el usuario Schestex bajo la etiqueta CodeDense. Se distribuye como un artefacto de pesos en formato `.ninfer` con cuantización mixta (Q8 G32 en las matrices de vocabulario y cabeza de lenguaje, no Q8 en su totalidad), un vocabulario público compacto de 122.919 tokens respaldado por 123.136 filas físicas, y una clasificación de vocabulario de propuestas Indexed88 para decodificación especulativa MTP5. El objetivo declarado es servir flujos de trabajo de código y orientados a agentes en inglés y alemán.
+ThinkingCap-Qwen3.8-27B-NInfer es una conversión nativa para el runtime NInfer del modelo ThinkingCap Qwen3.8-27B de BottleCap AI, publicada por el usuario Schestex. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue optimizado: un vocabulario compacto de 122.919 tokens públicos (respaldado por 123.136 filas físicas), cuantización mixta Q8 con embeddings y cabeza de lenguaje en Q8 G32, y soporte de decodificación especulativa mediante MTP con ranking Indexed88 de 88.064 filas de propuesta. El objetivo declarado es habilitar flujos de trabajo de código y agentes en inglés y alemán sobre hardware con menos memoria.
 
-La relevancia de esta ficha no reside en un nuevo modelo base, sino en la ingeniería de despliegue: el autor documenta una reducción progresiva del vocabulario (de 131.206 a 122.919 tokens públicos) acompañada de una mejora medida del throughput de decodificación MTP5 del 13,19 %, y una tasa de aceptación de borradores del 60,02 % en una prueba con prompts de código. Es, por tanto, un artefacto de optimización de inferencia, no un fine-tune de dominio ni una mejora de capacidades.
+La relevancia de esta ficha está en su formato: el archivo `.ninfer` no es un checkpoint de Transformers, ni Safetensors, ni GGUF. Requiere un runtime NInfer personalizado que soporte vocabulario compacto, la forma Q8, MTP5 e Indexed88. Esto lo aleja del ecosistema estándar de inferencia y lo convierte en una opción de nicho para quienes ya operan infraestructura NInfer.
 
-El modelo base es un transformer denso de 27B parámetros de la familia Qwen3.8. La licencia es Polyform Small Business plus Personal Use Grant, con restricciones relevantes para uso comercial. El repositorio ocupa 214,7 GB y acumula 523 descargas y 5 likes en el momento de la consulta.
+La release actual es Compact119700 R5 / F512-A16-ASYNC / V2-R1, con 119.700 tokens públicos y 119.808 filas físicas. El modelo base es ThinkingCap Qwen3.8-27B, del que se heredan las capacidades de razonamiento y generación de código, aunque el autor advierte explícitamente que esta release no reclama un fine-tune de código a nivel de modelo ni paridad de precisión garantizada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.8); soporte de decodificación especulativa MTP5 en el runtime NInfer |
-| Parámetros totales | 27B (según el nombre del modelo base; no se detalla en la model card) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Cuantización mixta NInfer; Q8 G32 en embedding y cabeza de lenguaje (no es un artefacto totalmente Q8) |
-| Idiomas soportados | Inglés (británico y americano) y alemán como foco objetivo; la model card advierte que no es una garantía de soporte exclusivo |
-| Licencia | Polyform Small Business plus Personal Use Grant (`license: other`) |
-| Formato de pesos | `.ninfer` (no es Transformers, ni Safetensors, ni GGUF); requiere runtime NInfer compatible con vocabulario compacto, forma Q8, MTP5 e Indexed88 |
-| Tamaño del artefacto | 15.687.110.660 bytes (~14,61 GiB) |
-| Vocabulario público | 122.919 tokens (123.136 filas físicas con padding) |
-| Ranking de propuestas | `indexed88-122919-r2-88064.i32le`, 88.064 IDs seleccionados |
-| SHA-256 del modelo | `064241b4949628bf2cf2e12152648fede602d70c629d8f2016c3281217bc221d` |
-| SHA-256 del ranking | `1aa39fc62e5db6fb9e915e0ae2593fa5fa2b11e1793c86aca94a87f5a7f7270b` |
-| Release | `codedense-compact122919-q8-en-de-v1.0.0` |
-| Runtime de referencia | `Xtravaganz/ninfer`, fijado por etiqueta de release de GitHub |
+| Arquitectura | Transformer (derivada de Qwen3.8), con MTP5 para decodificación especulativa |
+| Parametros totales | 27B (según el nombre del modelo base; no se detalla en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mixta: Q8 G32 en embedding y cabeza de lenguaje; no es all-Q8 |
+| Idiomas soportados | Inglés (británico y americano) y alemán como foco declarado; la model card no garantiza exclusividad |
+| Licencia | polyform-small-business-plus-personal-use-grant |
+| Formato de pesos | `.ninfer` (formato propietario del runtime NInfer) |
+| Tamano del artefacto principal | 15.687.110.660 bytes (~14,61 GiB) para Compact122919-Q8 |
+| Vocabulario público | 122.919 tokens (release Compact122919); 119.700 tokens (release Compact119700) |
+| Filas físicas del vocabulario | 123.136 (Compact122919); 119.808 (Compact119700) |
+| Ranking de propuesta | Indexed88 con 88.064 IDs seleccionados |
+| Runtime requerido | NInfer personalizado con soporte de vocabulario compacto, Q8, MTP5 e Indexed88 |
+| Tamano del repo | 239,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 27B parámetros de la familia Qwen3.8, sobre el que BottleCap AI construyó ThinkingCap. Esta publicación no entrena el modelo: aplica una conversión de formato y una compresión de vocabulario. El vocabulario público se reduce a 122.919 IDs sobre una matriz física de 123.136 filas, y las matrices de vocabulario y de la cabeza de lenguaje se almacenan en Q8 con granularidad de grupo 32. El resto de pesos usa cuantización mixta propia del formato NInfer.
+La model card no describe el entrenamiento del modelo base ThinkingCap Qwen3.8-27B; esta ficha se limita a documentar la conversión. El artefacto distribuido es una conversión de precisión mixta sobre una arquitectura transformer derivada de Qwen3.8, con un vocabulario compacto que reduce el espacio de tokens públicos de 122.919 IDs respaldados por 123.136 filas físicas. La innovación técnica principal es la combinación de MTP5 (multi-token prediction con cinco pasos, según la nomenclatura del runtime) con un ranking Indexed88 de 88.064 filas de propuesta para decodificación especulativa, lo que permite al runtime proponer y verificar múltiples tokens por paso.
 
-La innovación central es la decodificación especulativa MTP5 (multi-token prediction con ventana de borrador de hasta cinco tokens) apoyada en una clasificación Indexed88 que restringe el vocabulario de propuestas a 88.064 IDs. Esta clasificación se distribuye como artefacto compañero separado y debe montarse en la ruta que exija el runtime, configurada mediante `NINFER_MTP_INDEXED_RANKING`. El autor documenta una evolución por generaciones (Compact131206-v3, Compact129430-v4, Compact129430-v5-r2, Compact122919-r615) en la que la reducción del 6,32 % del vocabulario público se acompaña de una mejora del 13,19 % en throughput de decodificación MTP5. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La release Compact119700 R5 incorpora F512-A16-ASYNC, que según el autor ahorra 168,66 MiB de memoria de pesos en tiempo de ejecución mediante compresión sin pérdida de escalas, no mediante cuantización adicional. La línea base R18/R19 reportó 28/28 puertas de estabilidad y una reducción de latencia extremo a extremo del 4,81 % frente a su referencia RAW. La release V2-R1 es una limpieza de código posterior con arranque local correcto y 64/64 matrices de pesos verificadas, pero el autor indica que no ha pasado una cualificación numérica y de rendimiento completa e independiente. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y orientada a código, heredadas del modelo base ThinkingCap Qwen3.8-27B.
-- Flujos de trabajo de código en inglés y alemán, según el foco declarado `en-de`.
-- Decodificación especulativa MTP5 con vocabulario de propuestas Indexed88, que acelera la generación en el runtime NInfer.
-- Verificación de integridad de artefactos mediante SHA-256 y FNV64 documentados.
-- Despliegue en contenedor Docker con imagen de runtime verificada localmente.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles en la información proporcionada.
-- Modo de razonamiento explícito (thinking mode): no disponible en la información proporcionada.
+- Generación de texto conversacional y orientada a código, heredada del modelo base ThinkingCap Qwen3.8-27B.
+- Flujos de trabajo de agentes y razonamiento multi-paso, según el enfoque declarado de la release (código y agentes).
+- Soporte de decodificación especulativa mediante MTP5 e Indexed88, que acelera la generación en el runtime NInfer.
+- Capacidades multilingües centradas en inglés (británico y americano) y alemán; el autor advierte que `en-de` es un foco de idioma objetivo, no una garantía de exclusividad.
+- Vocabulario compacto que reduce el coste de embedding y cabeza de lenguaje en memoria.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling explícito ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Generación de código asistida en inglés y alemán: el modelo puede integrarse en editores o pipelines de revisión para autocompletar y explicar código, aprovechando el foco bilingüe declarado y el vocabulario compacto orientado a código.
-- Autocompletado de baja latencia en IDE: la decodificación especulativa MTP5 con Indexed88 eleva el throughput de decodificación medido por encima de 100 tok/s en las pruebas del autor, lo que resulta adecuado para sugerencias en línea.
-- Servicio de inferencia autoalojado con runtime NInfer: equipos que ya operan NInfer pueden desplegar el artefacto en Docker y verificar su integridad con los hashes publicados antes de servir tráfico.
-- Evaluación de técnicas de compresión de vocabulario: investigadores pueden reproducir la comparativa entre generaciones Compact131206, Compact129430 y Compact122919 para medir el impacto del vocabulario en la aceptación de borradores.
-- Procesamiento de documentación técnica bilingüe inglés-alemán: resúmenes y transformación de textos técnicos en ambos idiomas, con la advertencia de que el soporte no está garantizado más allá del foco declarado.
-- Investigación sobre decodificación especulativa: el par de artefactos (modelo más ranking Indexed88) permite experimentar con ventanas de borrador MTP0 a MTP5 y medir tasas de aceptación bajo distintas cargas.
+- Asistencia de código en inglés y alemán: el modelo puede integrarse en editores o pipelines de revisión para autocompletar y explicar código, aprovechando el foco declarado en flujos de código y su vocabulario compacto para reducir memoria en despliegues ajustados.
+- Agentes de desarrollo multi-paso: con soporte de MTP5 e Indexed88, el runtime puede acelerar la generación de secuencias largas de pasos de agente, lo que resulta adecuado para tareas de planificación y ejecución encadenada.
+- Despliegue en infraestructura NInfer existente: equipos que ya operan el runtime NInfer pueden montar el ranking Indexed88 y el artefacto `.ninfer` para sustituir modelos anteriores sin cambiar de stack, siempre que la versión del runtime sea compatible.
+- Documentación técnica bilingüe: generación y traducción de documentación entre inglés y alemán en entornos de ingeniería, con la advertencia de que no hay garantía de paridad de precisión.
+- Prototipado de asistentes conversacionales: la release conserva el pipeline de text-generation y el template de chat `qwen3_8_sharp.jinja`, lo que permite montar un servicio conversacional sobre el runtime incluido.
+- Investigación en decodificación especulativa: el par MTP5 + Indexed88 y las métricas de latencia reportadas (4,81 % de reducción E2E en la línea base R18/R19) lo convierten en un banco de pruebas para estudiar el equilibrio entre memoria, velocidad y calidad.
+- Evaluación de cuantización mixta: la combinación Q8 G32 en embedding y cabeza con el resto de matrices permite estudiar el impacto de la precisión selectiva en tareas de código.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de decodificación MTP0–MTP5 sobre GPU1 a 145 W, con CUDA Graph y un corpus de 65.536 tokens:
-
-| Ventana de borrador | Decode (tok/s) | Aceleración vs. MTP0 | Aceptación de borradores |
-|---|---:|---:|---:|
-| MTP0 | 33,68 | 1,00× | No aplica |
-| MTP1 | 48,45 | 1,44× | 59,38 % |
-| MTP2 | 54,31 | 1,61× | 50,79 % |
-| MTP3 | 54,16 | 1,61× | 41,64 % |
-| MTP4 | 50,40 | 1,50× | 28,24 % |
-| MTP5 | 45,64 | 1,35× | 21,95 % |
-
-Evolución del throughput MTP5 por generación de vocabulario compacto:
-
-| Versión | Vocabulario público | Decode (tok/s) | Mejora vs. anterior |
-|---|---:|---:|---:|
-| Compact131206-v3 | 131.206 | 89,85 | Línea base |
-| Compact129430-v4 | 129.430 | 96,85 | +7,79 % |
-| Compact129430-v5-r2 | 129.430 | 99,75 | +2,99 % |
-| Compact122919-r615 | 122.919 | 101,70 | +1,95 % |
-
-Observación con Compact122919 e Indexed88 sobre prompts de código: 1.916 tokens borrador, 1.150 aceptados, aceptación del 60,02 %. El autor advierte que estos resultados y los históricos se obtuvieron bajo cargas distintas y no constituyen una comparación controlada. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas internas de estabilidad y latencia: 28/28 puertas de estabilidad y una reducción del 4,81 % en latencia extremo a extremo de la línea base R18/R19 frente a su referencia RAW, además de 64/64 matrices de pesos verificadas en V2-R1. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto pesa ~14,61 GiB en cuantización mixta Q8; se requiere al menos esa cifra más el espacio de estados de atención, caché KV y buffers del runtime. La memoria total necesaria no está especificada.
-- GPU recomendadas: no disponibles en la información proporcionada. El benchmark se ejecutó en una GPU identificada solo como "GPU1" a 145 W, sin modelo especificado.
-- GPU de consumo: el tamaño del artefacto (~14,61 GiB) es compatible en términos de capacidad con GPU de 24 GB como la RTX 4090, pero el runtime NInfer y su compatibilidad con CUDA Graph y MTP5 en hardware de consumo no están documentados.
-- Opciones de despliegue: exclusivamente runtime NInfer (`Xtravaganz/ninfer`, fijado por etiqueta de release) en contenedor Docker. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.ninfer` no es GGUF ni Safetensors.
-- Latencia y throughput: 101,70 tok/s de decodificación MTP5 en la generación Compact122919-r615; máximo histórico medido de 54,31 tok/s en MTP2 con la configuración original.
-- Configuración del runtime: la clasificación Indexed88 debe montarse en la ruta requerida y configurarse con `NINFER_MTP_INDEXED_RANKING` cuando corresponda.
+- VRAM estimada para inferencia: el artefacto Compact122919-Q8 ocupa ~14,61 GiB en disco; la memoria de ejecución depende del runtime NInfer y de la configuración de MTP5 e Indexed88, y no se detalla en la model card.
+- GPU recomendadas: no disponible. El autor no especifica modelos de GPU compatibles.
+- Cabe en GPU de consumo: no confirmado. El tamaño del artefacto (~14,61 GiB) sugiere que podría caber en GPUs con 24 GB o más, pero no hay validación publicada.
+- Opciones de despliegue: exclusivamente el runtime NInfer personalizado, distribuido como imagen Docker `ninfer-thinkingcap-v2-r1.tar.gz` para la release Compact119700 y como imagen local `ninfer-thinkingcap:compact122919-q8-stage4b-offline-rc1` para Compact122919. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: solo se conoce la reducción del 4,81 % en latencia E2E de la línea base R18/R19; no hay valores absolutos de tokens por segundo.
+- El ranking Indexed88 debe montarse en la ruta que exija el runtime y configurarse con `NINFER_MTP_INDEXED_RANKING` cuando corresponda.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen3.8-27B-NInfer (esta ficha) | 27B denso | No disponible | `.ninfer` (Q8 mixto) | Polyform Small Business + Personal Use | Runtime NInfer únicamente |
-| bottlecapai/ThinkingCap-Qwen3.8-27B (base) | 27B denso | No disponible | No disponible | Polyform Small Business + Personal Use | Ecosistema estándar del modelo base |
-| Alternativas de la familia Qwen3.8 de 27B | 27B denso | No disponible | Safetensors, GGUF (según distribución) | No disponible | vLLM, llama.cpp, TGI, Ollama |
+| ThinkingCap-Qwen3.8-27B-NInfer (esta ficha) | 27B (base) | no disponible | `.ninfer` | Polyform small business + personal use grant | Hugging Face, requiere runtime NInfer |
+| bottlecapai/ThinkingCap-Qwen3.8-27B (modelo base) | 27B | no disponible | no disponible en la información | según enlace de licencia del modelo base | Hugging Face |
+| Alternativas de 27B en formato estándar (GGUF/Safetensors) | ~27B | variable | GGUF, Safetensors | variable | amplia |
 
-No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento de esta conversión con el modelo base ni con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparado con alternativas de la misma categoría. La comparación relevante es de formato y ecosistema: frente a modelos de 27B en GGUF o Safetensors, esta release exige un runtime propietario y no puede ejecutarse en vLLM, llama.cpp u Ollama, lo que limita su portabilidad a cambio de optimizaciones específicas de memoria y decodificación especulativa.
 
 ## Limitaciones y advertencias
 
-- El artefacto `.ninfer` no es un checkpoint de Transformers, ni Safetensors, ni GGUF: no puede cargarse en vLLM, llama.cpp, Ollama ni TGI.
-- Una compilación arbitraria de NInfer no cargará necesariamente este modelo; se requiere soporte de vocabulario compacto, forma Q8, MTP5 e Indexed88.
-- La etiqueta Docker `ninfer-thinkingcap:compact122919-q8-codedense-en-de-v1` es local; no se distribuye públicamente salvo que el publicador la suba a un registro.
-- El autor declara explícitamente que esta release no es un fine-tune de código a nivel de modelo, no garantiza paridad de precisión con el modelo base y no elimina dominios mediante entrenamiento.
-- `en-de` indica un foco de idioma objetivo, no una garantía de que solo se soporten inglés y alemán.
-- La licencia Polyform Small Business plus Personal Use Grant impone restricciones al uso comercial por parte de empresas que superen el umbral de pequeña empresa; debe revisarse antes de cualquier despliegue en producción.
-- Los resultados de aceptación de borradores proceden de cargas de trabajo distintas y no constituyen una comparación controlada.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; deben evaluarse sobre el modelo base.
-- La longitud de contexto no está especificada, lo que impide planificar despliegues con requisitos de ventana larga.
-- El repositorio ocupa 214,7 GB, muy por encima del tamaño del artefacto principal, lo que sugiere artefactos adicionales no detallados.
+- El archivo `.ninfer` no es un checkpoint de Transformers, Safetensors ni GGUF; un build arbitrario de NInfer no cargará necesariamente este modelo.
+- La release V2-R1 no ha pasado una cualificación numérica y de rendimiento completa e independiente; el autor solo confirma arranque local y 64/64 matrices verificadas.
+- El autor no reclama un fine-tune de código a nivel de modelo ni paridad de precisión garantizada con el modelo base.
+- `en-de` es un foco de idioma objetivo, no una garantía de que solo se soporten inglés y alemán; puede haber degradación en otros idiomas.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones específicas de factualidad.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia Polyform small business plus personal use grant restringe el uso comercial a pequeñas empresas; conviene revisar el enlace de licencia antes de un despliegue en producción.
+- No se deben mezclar modelos, rankings ni generaciones de runtime entre releases; cada release tiene su propio manifiesto.
+- El tamaño del repo (239,7 GB) implica un coste de almacenamiento y descarga considerable.
+- La imagen Docker indicada para Compact122919 es una etiqueta local, no una imagen pública, salvo que el publicador la suba a un registro.
 
 ## Enlaces
 
@@ -117,3 +94,4 @@ No se dispone de datos de benchmarks de calidad que permitan comparar el rendimi
 - Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B
 - Licencia del modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B/blob/main/LICENSE
 - Runtime NInfer: https://github.com/Xtravaganz/ninfer
+- Apoyo al proyecto: https://buymeacoffee.com/Schestex

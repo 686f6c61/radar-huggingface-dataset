@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Beahan/bert-banking77-intent",
+  "slug": "beahan-bert-banking77-intent",
+  "author": "Beahan",
+  "url": "https://huggingface.co/Beahan/bert-banking77-intent",
+  "created_at": "2026-12-10T08:14:39.000Z",
+  "updated_at": "2026-12-10T08:36:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109541453,
+  "parameters_human": "109.5M",
+  "storage_bytes": 438189324,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

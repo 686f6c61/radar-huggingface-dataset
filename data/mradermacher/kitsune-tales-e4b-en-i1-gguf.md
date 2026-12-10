@@ -2,100 +2,89 @@
 
 ## Resumen
 
-Kitsune-Tales-E4B-EN-i1-GGUF es una cuantizacion en formato GGUF del modelo Kitsune-Tales-E4B-EN, publicada por el usuario mradermacher. No se trata de un modelo entrenado desde cero, sino de una conversion a cuantizaciones de tipo imatrix (i1) del modelo base whoashish115/Kitsune-Tales-E4B-EN, un ajuste fino (LoRA) orientado a escritura creativa en ingles con tematica de fantasia, novela ligera y estetica anime. El modelo resultado no ha sido evaluado de forma independiente y cuenta con 0 descargas y 1 like en el momento de redactar esta ficha.
+Kitsune-Tales-E4B-EN-i1-GGUF es una coleccion de cuantizaciones GGUF, generadas con imatrix, del modelo Kitsune-Tales-E4B-EN, un ajuste fino (LoRA) del modelo base whoashish115/Kitsune-Tales-E4B-EN orientado a escritura creativa, novelas ligeras, fantasia y estetica anime. El trabajo de cuantizacion lo firma mradermacher, un autor habitual en el ecosistema de GGUF, mientras que el modelo original procede del usuario whoashish115. El modelo cuenta con 7.463.013.674 parametros totales segun los pesos en safetensors del modelo base y se distribuye bajo licencia Apache 2.0.
 
-El modelo declara 7.463.013.674 parametros en sus pesos safetensors, y el repositorio ocupa 111,0 GB debido a la gran cantidad de variantes de cuantizacion incluidas (desde i1-IQ1_S de 3,4 GB hasta i1-Q6_K de 6,3 GB, mas el fichero imatrix). La model card del cuantizador indica explicitamente que se trata de un modelo de vision, con ficheros mmproj ubicados en el repositorio estatico hermano, aunque la model card original del modelo base no aporta detalles sobre la arquitectura visual ni sobre la longitud de contexto.
+El modelo esta especializado en generacion de texto narrativo en ingles: su dataset de ajuste fino, whoashish115/Kitsune-Tales-EN-Fantasy-SFT, es de tipo sintetico y esta centrado en fantasia. La etiqueta gemma4 sugiere que el modelo base pertenece a la familia Gemma, aunque la informacion disponible no confirma la arquitectura exacta ni la longitud de contexto. El pipeline no esta declarado en la ficha de Hugging Face.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo de escritura creativa tematica de aproximadamente 7,5 mil millones de parametros en hardware de consumo mediante llama.cpp u otros runners compatibles con GGUF, con licencia Apache 2.0 y pesos unicamente en ingles. Al estar basado en una nomenclatura "E4B" y etiquetado como "gemma4", apunta a la familia Gemma como arquitectura subyacente, si bien este extremo no se confirma de forma explicita en la informacion disponible.
+La relevancia de esta publicacion es practica: ofrece el modelo especializado en una amplia gama de cuantizaciones (desde IQ1_S de 3,4 GB hasta Q6_K de 6,3 GB), lo que permite ejecutarlo en hardware de consumo. Es un ejemplo tipico de modelo de nicho para escritura creativa que llega al usuario final mediante el trabajo de cuantizacion de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como "gemma4" y nomenclatura "E4B") |
-| Parametros totales | 7.463.013.674 (pesos safetensors del modelo base) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | no disponible (etiqueta gemma4; no confirmada en la informacion) |
+| Parametros totales | 7.463.013.674 |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-IQ3_XXS, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (variantes i1 con imatrix) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones imatrix/weighted); el modelo base en transformers/safetensors |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base mas alla de las etiquetas asociadas: "gemma4" y la nomenclatura "E4B" en el nombre. Estas etiquetas sugieren que se trata de un modelo de la familia Gemma con un esquema de parametros efectivos reducidos, pero no se proporcionan datos sobre numero de capas, tipo de atencion, ni si emplea mecanismos como atencion lineal o mezcla de expertos. El cuantizador marca el modelo como "vision model", lo que implica que el modelo base incorpora capacidad de entrada de imagenes, con ficheros mmproj separados en el repositorio de cuantizaciones estaticas.
+La informacion disponible no detalla la arquitectura interna del modelo base. La etiqueta gemma4 apunta a la familia Gemma de Google, y el tamano de 7.463.013.674 parametros es coherente con un transformer denso de aproximadamente 7,5 mil millones de parametros, pero no se confirma el tipo de atencion, la ventana de contexto ni la composicion exacta del corpus de preentrenamiento.
 
-En cuanto al entrenamiento, el modelo base es un ajuste LoRA sobre un modelo no especificado, realizado por el autor whoashish115, y entrenado sobre el dataset whoashish115/Kitsune-Tales-EN-Fantasy-SFT, descrito como datos sinteticos ("synthetic-data") de tematica fantasia para escritura creativa. No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron etapas de RLHF o DPO. Las cuantizaciones i1 aqui presentadas emplean un fichero imatrix para ponderar la cuantizacion, una practica de mradermacher que suele mejorar la calidad respecto a las cuantizaciones estaticas del mismo tamano.
+El modelo se obtuvo mediante un ajuste fino con LoRA sobre whoashish115/Kitsune-Tales-E4B-EN, usando el dataset whoashish115/Kitsune-Tales-EN-Fantasy-SFT, descrito como datos sinteticos de fantasia. No se especifican el numero de tokens de entrenamiento, la mezcla del dataset, ni si hubo etapas de RLHF o DPO. La innovacion tecnica de esta publicacion concreta es la cuantizacion con imatrix (importancia matricial), que mejora la calidad de las cuantizaciones de baja precision respecto a las estaticas; el autor indica que las variantes IQ suelen ser preferibles a las no-IQ de tamano similar.
 
 ## Capacidades
 
-- Generacion de texto creativo en ingles orientada a fantasia, novela ligera, narrativa serializada y ficcion con estetica anime, segun los tags "creative-writing", "light-novel", "fantasy" y "anime".
-- Ajuste fino mediante LoRA sobre un modelo base, lo que concentra la especializacion en el dominio narrativo en lugar de en tareas generalistas.
-- Modelo multimodal de entrada (imagenes): la model card del cuantizador lo declara explicitamente como modelo de vision, con los ficheros mmproj en el repositorio estatico.
-- Formato conversacional (tag "conversational"), lo que implica soporte de plantillas de chat multi-turno.
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- Soporte de tool calling, function calling, razonamiento multi-paso, matematicas, codigo o capacidades de audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo de idioma declarado.
+- Generacion de texto narrativo en ingles: ficcion, fantasia, novelas ligeras y estilo anime.
+- Escritura creativa conversacional y continuacion de historias con coherencia estilistica.
+- Generacion de dialogos y descripciones dentro de generos de fantasia.
+- Uso como modelo de chat conversacional (etiqueta conversational).
+- Inferencia local mediante GGUF en llama.cpp y derivados.
+- No se documentan capacidades de tool calling, agentes, vision, audio, matematicas avanzadas ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Generacion de novelas ligeras por capitulos: el modelo esta ajustado especificamente sobre datos de fantasia y novela ligera, por lo que es adecuado para producir borradores de capitulos con continuidad narrativa y estilo consistente dentro de un pipeline de escritura asistida.
-- Creacion de personajes y dialogos para juegos de rol de mesa: permite generar descripciones de personajes, trasfondo y dialogos ramificados coherentes con la estetica anime, integrable en herramientas de game mastering asistido por IA.
-- Contenido narrativo para videojuegos indie: generacion de textos de lore, descripciones de objetos, misiones secundarias y dialogos de NPC, con despliegue local gracias a las cuantizaciones de 5-6 GB que caben en GPU de consumo.
-- Prototipado de asistentes de escritura offline: al distribuirse en GGUF, puede ejecutarse con llama.cpp u Ollama sin conexion, lo que resulta adecuado para talleres de escritura o entornos con requisitos de privacidad.
-- Generacion de prompts e imagenes descriptivas para pipelines de ilustracion: la combinacion de especializacion en estetica anime y capacidad de vision permite redactar descripciones detalladas o analizar referencias visuales si se cargan los ficheros mmproj.
-- Experimentacion academica con ajuste LoRA y cuantizacion: sirve como caso de estudio reproducible para comparar cuantizaciones imatrix frente a estaticas en un modelo pequeno y especializado, dado que el repositorio ofrece mas de veinte variantes del mismo modelo.
-- Chatbot tematico para comunidades de fantasia: con la variante i1-Q4_K_M (5,4 GB) puede desplegarse en un servidor modesto para gestionar conversaciones multi-turno con tematica consistente.
+- Escritura asistida de novelas ligeras: el modelo esta ajustado especificamente con datos de fantasia y estilo anime, por lo que puede generar capitulos y dialogos coherentes con ese genero en ingles.
+- Generacion de ficcion por entregas: con las cuantizaciones Q4_K_M o Q5_K_M (5,4-5,8 GB) se puede ejecutar en una GPU de consumo y mantener sesiones de escritura largas sin coste por token.
+- Prototipado de videojuegos narrativos: integracion en motores de dialogo para generar respuestas de personajes con tono de fantasia, usando llama.cpp como backend local.
+- Creacion de contenido para comunidades de fanfiction: generacion de escenas y variaciones estilisticas a partir de premisas, con la ventaja de que el modelo corre en local y no envia texto a servicios externos.
+- Experimentacion academica con cuantizaciones: la amplia matriz de variantes (de IQ1_S a Q6_K) permite estudiar el impacto de la cuantizacion en la calidad narrativa de un modelo de 7,5B.
+- Despliegue en entornos con recursos limitados: las variantes IQ2/IQ3 (3,6-4,8 GB) permiten ejecutar el modelo en GPUs con 6-8 GB de VRAM o en CPU, a costa de calidad.
+- Generacion de material de rol de mesa: descripciones de escenarios y PNJ con estetica de fantasia, ejecutandose en un portatil con GPU integrada mediante las cuantizaciones mas pequenas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador no incluye metricas de MMLU, HumanEval, GSM8K ni de evaluacion de calidad narrativa, y las busquedas web realizadas no aportan resultados de evaluacion para este modelo ni para su base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun la cuantizacion elegida (tamano del fichero mas cache KV y overhead del runtime):
-  - i1-IQ1_S / i1-IQ1_M: 3,4-3,5 GB; viables en GPU de 4-6 GB.
-  - i1-IQ2_M / i1-Q2_K: 3,9-4,5 GB.
-  - i1-IQ3_S / i1-Q3_K_M: 4,7-4,9 GB.
-  - i1-Q4_K_S / i1-Q4_K_M (recomendadas por el autor): 5,3-5,4 GB.
-  - i1-Q5_K_M / i1-Q6_K: 5,8-6,3 GB.
-- Cabe en GPU de consumo: si, con RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, e incluso en tarjetas de 6-8 GB usando cuantizaciones de 2-4 bits, siempre que la longitud de contexto no sea elevada (dato no disponible).
-- GPU profesionales (A100, H100) no son necesarias para este tamano; solo tendrian sentido para servir muchas peticiones concurrentes o para trabajar con precision completa en FP16/BF16 a partir del modelo base.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui (llama.cpp), servidores compatibles con GGUF. El tag "endpoints_compatible" sugiere uso en endpoints gestionados. TGI y vLLM no son adecuados para GGUF en su configuracion habitual, aunque podrian servir el modelo base en safetensors.
-- Para vision es necesario descargar los ficheros mmproj alojados en el repositorio estatico https://huggingface.co/mradermacher/Kitsune-Tales-E4B-EN-GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 4 y 7 GB segun cuantizacion (IQ2_XXS ~3,6 GB, Q4_K_M ~5,4 GB, Q6_K ~6,3 GB), mas overhead de contexto y cache KV.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para las variantes mayores; A100/H100 no son necesarias para un modelo de 7,5B.
+- Cabe en GPU de consumo: si, en practicamente todas las tarjetas con 6 GB o mas de VRAM para cuantizaciones IQ3/IQ4; las variantes IQ1/IQ2 pueden ejecutarse incluso en GPUs de 4-6 GB o en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y otros frontends compatibles con GGUF. No se indica soporte de vLLM o TGI para estos pesos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Kitsune-Tales-E4B-EN-i1-GGUF (este) | 7,46 B | no disponible | en | apache-2.0 | GGUF (i1, imatrix) | Cuantizacion ponderada con imatrix, orientada a escritura creativa de fantasia |
-| Kitsune-Tales-E4B-EN-GGUF | 7,46 B | no disponible | en | apache-2.0 | GGUF (estatico) | Mismas variantes sin imatrix; incluye ficheros mmproj |
-| Kitsune-Tales-E4B-EN (base) | 7,46 B | no disponible | en | apache-2.0 | safetensors / transformers | Modelo original ajustado con LoRA sobre Kitsune-Tales-EN-Fantasy-SFT |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| Kitsune-Tales-E4B-EN (este) | 7,46B | no disponible | Escritura creativa, fantasia, anime | apache-2.0 | GGUF, safetensors |
+| whoashish115/Kitsune-Tales-E4B-EN (base) | 7,46B | no disponible | Escritura creativa, fantasia, anime | apache-2.0 | safetensors |
+| mradermacher/Kitsune-Tales-E4B-EN-GGUF (cuantizaciones estaticas) | 7,46B | no disponible | Mismo modelo, cuantizacion sin imatrix | apache-2.0 | GGUF |
+
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: al ser un ajuste LoRA sobre datos sinteticos de fantasia, es probable que su rendimiento en tareas generales (razonamiento, matematicas, codigo) sea inferior al de modelos generalistas del mismo tamano. No hay datos que lo confirmen o desmientan.
-- Idiomas: solo se declara ingles. El uso en castellano no esta soportado oficialmente y previsiblemente degradara la calidad.
-- Sesgos conocidos: no disponibles en la informacion proporcionada. Al entrenarse sobre datos sinteticos generados, puede reproducir sesgos y estereotipos propios del modelo generador del dataset.
-- Riesgo de alucinacion: no cuantificado. En generacion creativa la alucinacion es intencional hasta cierto punto, pero en usos informativos no debe asumirse fidelidad factual.
-- Longitud de contexto: no disponible, lo que impide planificar tareas que requieran ventanas largas (por ejemplo, continuidad de novelas extensas).
-- Licencia: Apache 2.0 permite uso comercial, pero es responsabilidad del usuario verificar las condiciones del modelo base y del dataset de ajuste, ya que la informacion disponible no detalla restricciones adicionales.
-- Madurez del modelo: 0 descargas y 1 like en el momento de la consulta implica ausencia de validacion comunitaria. No debe considerarse un modelo probado en produccion.
-- Cuantizaciones de muy baja precision (IQ1_S, IQ1_M, Q2_K) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
-- Uso de vision: requiere cargar ficheros mmproj del repositorio estatico; sin ellos, la entrada de imagenes no funcionara.
+- Modelo especializado en ingles: no se declara soporte de castellano ni de otros idiomas, por lo que su uso en espanol producira resultados de calidad inferior.
+- Riesgo de alucinacion: al ser un modelo de generacion creativa, no esta orientado a tareas factuales y puede inventar datos sin advertirlo.
+- Sesgos: no se documentan evaluaciones de sesgo; un dataset sintetico de fantasia puede reproducir estereotipos de genero y culturales propios del genero.
+- Contexto: se desconoce la longitud de contexto soportada, lo que limita la planificacion de casos de uso con documentos largos.
+- Calidad en cuantizaciones bajas: las variantes IQ1/IQ2 y Q2_K degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo base original y de los datos sinteticos de entrenamiento, no detallada en la informacion disponible.
+- Sin garantias de produccion: no hay benchmarks publicados que respalden el rendimiento del modelo en tareas medibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/Kitsune-Tales-E4B-EN-i1-GGUF
-- Repositorio de cuantizaciones estaticas y ficheros mmproj: https://huggingface.co/mradermacher/Kitsune-Tales-E4B-EN-GGUF
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/Kitsune-Tales-E4B-EN-i1-GGUF
 - Modelo base: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN
-- Dataset de ajuste: https://huggingface.co/whoashish115/Kitsune-Tales-EN-Fantasy-SFT
-- Pagina de resumen y lista de descargas del cuantizador: https://hf.tst.eu/model#Kitsune-Tales-E4B-EN-i1-GGUF
-- Peticiones de modelos y preguntas frecuentes de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Coleccion de modelos de mradermacher: https://huggingface.co/mradermacher/models
-- Perfil de mradermacher en aimodels.fyi: https://www.aimodels.fyi/creators/huggingFace/mradermacher
-- README de referencia de TheBloke sobre uso de GGUF (concatenacion de ficheros multiparte): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de calidad de tipos de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Dataset de ajuste fino: https://huggingface.co/datasets/whoashish115/Kitsune-Tales-EN-Fantasy-SFT
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/Kitsune-Tales-E4B-EN-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Kitsune-Tales-E4B-EN-i1-GGUF
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

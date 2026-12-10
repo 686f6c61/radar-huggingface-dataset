@@ -2,103 +2,80 @@
 
 ## Resumen
 
-Beat This! small0 (ONNX) es la conversión al formato ONNX, en precisión fp32, del checkpoint small0 de Beat This!, un sistema de seguimiento de pulso (beat tracking) y de tiempos fuertes de compás (downbeat tracking) desarrollado por el Institute of Computational Perception de la Universidad Johannes Kepler de Linz (JKU). El modelo original se mantiene en el repositorio CPJKU/beat_this y su función es anotar, muestra a muestra de audio, la posición de cada pulso musical y de cada primer tiempo de compás.
+Beat This! small0 (ONNX, Core ML) es una conversión del checkpoint `small0` del proyecto Beat This!, un sistema de *beat tracking* y *downbeat tracking* desarrollado por el Institute of Computational Perception de la Johannes Kepler Universität Linz (JKU). El modelo original detecta pulsos musicales (beats) y acentos de compás (downbeats) a partir de audio, una tarea fundamental para alineación rítmica, producción musical asistida y análisis musicológico. Este repositorio, publicado por el usuario `jenila-ai`, no entrena un modelo nuevo: empaqueta los pesos originales en dos formatos de despliegue, ONNX en fp32 y Core ML en fp16 como ML Program.
 
-La versión que nos ocupa la publica el usuario jenila-ai como un único fichero `beat_this_small0.onnx` bajo licencia MIT, con el SHA-256 documentado en la model card. El interés práctico es que elimina la dependencia de PyTorch: el modelo se puede ejecutar con ONNX Runtime en CPU, en servidores sin GPU o incluso en el navegador mediante onnxruntime-web, lo que lo hace adecuado para aplicaciones interactivas de análisis rítmico en tiempo real.
+La relevancia de esta ficha es que permite ejecutar el modelo fuera del ecosistema PyTorch original: el ONNX sirve para inferencia multiplataforma (onnxruntime, servidores, contenedores) y el paquete Core ML está optimizado para el Apple Neural Engine, lo que habilita beat tracking en tiempo real en dispositivos Apple sin GPU dedicada. El modelo consume espectrogramas log-mel de 1500 x 128 y devuelve logits de beat y downbeat de 1500 posiciones, es decir, una predicción por frame.
 
-No obstante, la información publicada es muy escasa: no se detallan el número de parámetros, la arquitectura interna, el dataset de entrenamiento ni resultados de benchmarks. Además, el repositorio no registra descargas en el momento de la consulta, por lo que se trata de una conversión reciente y sin validación comunitaria amplia.
+El tamaño del repositorio es de 0,0 GB (probablemente por debajo del umbral de redondeo de Hugging Face), lo que es coherente con un checkpoint `small0` de un modelo de audio compacto. La licencia es MIT tanto para los pesos como para los ficheros derivados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo neuronal para audio; el autor no detalla la topología) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; procesa ventanas de hasta 1.500 frames (≈30 s a 50 frames/s) según la conversión ONNX de referencia |
-| Tipos de cuantizacion | Solo fp32 (el autor publica la variante fp32) |
-| Idiomas soportados | No aplica (audio; independiente del idioma) |
+| Arquitectura | Red neuronal para beat/downbeat tracking (arquitectura original de Beat This!, no detallada en la model card); conversión a ONNX y Core ML ML Program |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada fija de espectrograma log-mel de 1 x 1500 x 128 y salida de 1 x 1500 logits por cabeza (beat y downbeat) |
+| Tipos de cuantizacion | ONNX en fp32; Core ML en fp16 (ML Program) |
+| Idiomas soportados | no disponible (modelo de audio, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (fichero único `beat_this_small0.onnx`) |
-| Frecuencia de muestreo de entrada | 22,05 kHz mono (según la conversión ONNX de referencia) |
-| Representación de entrada | Espectrograma log-mel de 128 bandas a 50 frames/s |
-| Salidas | Logits de beat y de downbeat por frame |
-| Tamano del repositorio | 0,0 GB (redondeado en Hugging Face) |
-| SHA-256 del fichero | `1dbbac9e2410debf083d4002f2c2b12b61a42b3cde9b0f6fb27cc9e1b61e7517` |
+| Formato de pesos | ONNX (`beat_this_small0.onnx`), Core ML `.mlpackage` (`.mlmodel` + `weight.bin` + `Manifest.json`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la topología de la red, el número de parámetros ni el proceso de entrenamiento (volumen de datos, composición del corpus, uso de RLHF/DPO u otras técnicas). Lo único documentado es la procedencia: es una conversión directa del checkpoint small0 del proyecto Beat This! del JKU Linz, un modelo especializado en detección de beats y downbeats sobre audio musical. El sufijo «small0» indica que se trata de la variante de menor tamaño de la familia, aunque no se publica su cómputo exacto.
+La model card de esta conversión no describe la arquitectura interna del checkpoint `small0` original; solo indica que se trata de un modelo de Beat This! y que la atención sobre frecuencias se ha reescrito con tensores de rango 4 para que el Neural Engine pueda ejecutarla. Esa reescritura es la única modificación arquitectónica documentada, y el autor reporta que los logits del modelo Core ML se mantienen dentro de 0,13 de los del modelo ONNX, lo que da una cota cuantitativa de la degradación introducida por la conversión y el paso a fp16.
 
-A partir de la conversión ONNX de referencia del mismo modelo se conoce el preprocesado esperado: audio mono a 22,05 kHz convertido a un espectrograma log-mel de 128 bandas con 50 frames por segundo, calculado con convoluciones en lugar de la operación STFT para facilitar la exportación. El modelo consume ese espectrograma en fragmentos de como máximo 1.500 frames (unos 30 segundos de audio) con tamaño de lote fijo de 1 y devuelve logits de beat y downbeat por frame. No se han documentado innovaciones adicionales de decodificación o atención en la información disponible.
+No se aportan datos sobre el conjunto de entrenamiento, número de tokens o ejemplos, composición del dataset, ni sobre si hubo ajuste fino con RLHF o DPO. Tampoco se documentan innovaciones de decodificación o atención más allá de la mencionada reescritura de la atención frecuencial. Para los detalles de entrenamiento del modelo original conviene consultar el repositorio de GitHub de Beat This! (CPJKU/beat_this), que no forma parte de la información proporcionada en esta ficha.
 
 ## Capacidades
 
-- Detección de pulsos musicales (beats) sobre audio, con resolución de frame (50 fps).
-- Detección de tiempos fuertes de compás (downbeats), lo que permite inferir el compás y la posición dentro del mismo.
-- Funciona sobre mezcla completa, sin necesidad de separación de fuentes ni de partitura o MIDI.
-- Independiente del género y del idioma, al operar sobre señal de audio.
-- Ejecutable con ONNX Runtime en CPU, GPU o navegador (onnxruntime-web), sin depender de PyTorch.
-- Procesamiento por fragmentos de hasta 30 segundos, lo que permite análisis en streaming por bloques.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente predictivo de señal.
-- No tiene capacidades de texto, visión, voz o generación; su salida son logits por frame.
+- Detección de beats (pulsos) sobre audio musical, con una predicción por frame sobre ventanas de espectrograma de 1500 x 128.
+- Detección de downbeats (primer pulso de cada compás), devuelta como una segunda cabeza de logits independiente.
+- Inferencia en formato ONNX fp32 para ejecución multiplataforma con onnxruntime.
+- Inferencia en Core ML fp16 sobre el Apple Neural Engine, con entrada fija `input_spectrogram` de 1 x 1500 x 128.
+- No soporta tool calling ni function calling: es un modelo de audio, no un modelo de lenguaje.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de generación de texto.
+- No se documentan modos especiales como thinking, visión o audio generativo; la tarea es exclusivamente analítica y discriminativa.
 
 ## Casos de uso
 
-- Sincronización de vídeo y música en editores: el modelo proporciona la rejilla de beats y downbeats para alinear cortes de plano o transiciones con los tiempos fuertes del tema, con precisión de frame (20 ms).
-- Generación automática de mapas rítmicos para videojuegos musicales: proyectos como open-beatmap-studio distribuyen un fichero `beat-this-small0.onnx` para analizar audio localmente en el navegador y generar mapas de Beat Saber; la licencia MIT y el formato ONNX permiten ese despliegue sin backend.
-- Herramientas DAW y plugins: detección de tempo y colocación de marcadores de compás en una pista importada, ejecutando el modelo en CPU dentro del propio plugin mediante ONNX Runtime.
-- Análisis musicológico a escala: procesar un corpus de grabaciones para extraer series de beats y downbeats y estudiar tempo, métrica y estabilidad rítmica por género o época.
-- DJ y reproducción automática: cálculo de la rejilla rítmica en tiempo casi real para beatmatching, loops cuantizados y cues automáticos en software de mezcla.
-- Danza y deporte: alineación de movimientos o ejercicios con la pulsación musical para aplicaciones de entrenamiento o coreografía asistida.
-- Indexación y búsqueda musical: generar metadatos rítmicos (BPM, compás, posición de downbeats) para catálogos y sistemas de recomendación.
-- Investigación en MIR: uso como línea base ligera y reproducible en formato ONNX para experimentos de beat tracking.
+- Sincronización de vídeo y música en edición: el modelo predice beats y downbeats por frame, lo que permite cortar planos o insertar transiciones alineadas al pulso sin análisis manual.
+- Producción musical asistida (DAW): integración del ONNX en un plugin o servicio que marque automáticamente la rejilla rítmica de una pista para cuantizar, hacer *warping* o generar loops.
+- DJ y *beatmatching* automático: detección de downbeats para alinear frases musicales entre dos pistas y calcular puntos de mezcla coherentes con el compás.
+- Análisis musicológico a gran escala: procesar corpus de grabaciones y extraer series temporales de beats para estudios de tempo, métrica y estructura rítmica.
+- Aplicaciones móviles en Apple: el paquete Core ML en fp16 permite ejecutar el modelo en el Neural Engine de iPhone, iPad o Mac sin GPU dedicada, por ejemplo para un metrónomo inteligente o un entrenador rítmico.
+- Sincronización de letras o partituras: usar los downbeats predichos para segmentar compases y alinear letras, cifrados o notación con el audio.
+- Indexación y búsqueda musical: generar características rítmicas por canción para búsqueda por tempo o similitud rítmica en un catálogo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas estándar de la tarea (F-measure de beat, F-measure de downbeat, CMLt, AMLt, Continuity) ni comparaciones con otros sistemas, y tampoco se han encontrado en la búsqueda web datos de evaluación de esta conversión concreta.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica cuantitativa aportada es la desviación máxima de los logits del modelo Core ML respecto al ONNX, acotada en 0,13.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión al no publicarse el número de parámetros. Por la variante «small0» y un repositorio que Hugging Face redondea a 0,0 GB, se trata de un modelo pequeño (estimación orientativa: por debajo de 1 GB en fp32), apto para GPUs de gama baja.
-- GPU recomendadas: no se especifican. Cualquier GPU consumer con unos pocos GB de memoria es suficiente en la práctica; no se requiere A100 ni H100.
-- CPU: el caso de uso natural. ONNX Runtime en CPU permite procesar audio a 22,05 kHz en ventanas de hasta 30 segundos; el coste por ventana no está documentado.
-- Despliegue: ONNX Runtime (Python, C++, C#, Java), onnxruntime-web (WASM/WebGPU) en navegador, ONNX Runtime Mobile en dispositivos. También es posible servir el modelo con Triton Inference Server o con el backend ONNX de otros frameworks.
-- Cuantización: al publicarse solo fp32, una cuantización dinámica a int8 con las herramientas de onnxruntime requeriría validar la degradación de precisión en los logits, algo que el autor no documenta.
-- Latencia y throughput: no disponibles. Como referencia de diseño, el pipeline está pensado para fragmentos de 30 segundos con lote 1, lo que sugiere uso por bloques más que inferencia masiva en paralelo.
-- Limitación relevante: el tamaño de lote fijo en 1 de la conversión de referencia impide el batcheo, lo que reduce el throughput en procesamiento de corpus grandes.
+- VRAM estimada para inferencia: no disponible; el checkpoint `small0` es compacto y el repositorio ocupa 0,0 GB, por lo que la huella de memoria debería ser reducida, pero no se publica una cifra.
+- GPU recomendadas: no disponible. Al ser un modelo pequeño de audio, cualquier GPU moderna debería bastar, pero no hay datos que lo confirmen.
+- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño del checkpoint, aunque no se documenta.
+- Despliegue: onnxruntime para el fichero ONNX; Core ML (Apple Neural Engine) para el `.mlpackage`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Entrada | Ventana | Lote | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| jenila-ai/beat-this-small0-onnx | ONNX (fp32) | Espectrograma log-mel 128 bandas, 50 fps | Hasta 1.500 frames (≈30 s) | No documentado | MIT | Conversión del checkpoint small0; sin descargas ni benchmarks publicados |
-| tuneperfect/beat-this-onnx | ONNX | Audio 22,05 kHz mono → log-mel (dos grafos: `logmel.onnx` y `beat_this.onnx`) | Hasta 1.500 frames | Fijo a 1 | No disponible en la información | Incluye el preprocesado en ONNX |
-| Beat This! original (CPJKU) | PyTorch | Audio | No disponible | No disponible | No disponible en la información | Implementación de referencia del JKU Linz |
-| madmom / librosa (trackers clásicos) | Python | Audio / onset envelope | Variable | No aplica | No disponible en la información | Alternativas no neuronales o basadas en DBN; sin datos comparativos en esta ficha |
-
-No se dispone de métricas de precisión comparadas entre estas opciones en la información proporcionada, por lo que la elección entre ellas debe basarse en el formato de despliegue y en una evaluación propia sobre el corpus de interés.
+No disponible. La información proporcionada no incluye otros sistemas de beat tracking con los que comparar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo sin validación comunitaria: 0 descargas y 1 like en el momento de la consulta; no hay informes de terceros sobre su fidelidad respecto al checkpoint original en PyTorch.
-- Ausencia total de datos de evaluación: no se publican F-measure de beat o downbeat, ni comparación con el modelo original, por lo que no se puede garantizar la equivalencia numérica de la conversión.
-- Solo fp32: no hay variantes cuantizadas oficiales, lo que limita el despliegue en dispositivos con poca memoria si el modelo resultase más grande de lo esperado.
-- Lote fijo de 1 en la conversión de referencia: no apta para inferencia por lotes de alto rendimiento.
-- Ventana máxima de 1.500 frames (≈30 s): las piezas largas requieren troceado y fusión de resultados, con posible inconsistencia en las fronteras entre bloques.
-- Entrada restringida a mono a 22,05 kHz y espectrograma log-mel de 128 bandas: cualquier desviación en el preprocesado degrada la salida, y el fichero publicado no incluye el grafo de preprocesado.
-- Errores de octava: como en cualquier sistema de beat tracking, es esperable confundir el tempo con su doble o su mitad en pasajes ambiguos; no hay datos publicados sobre la tasa de error de este checkpoint.
-- Sesgos: no documentados. Al depender del corpus de entrenamiento original (no publicado), puede rendir peor en géneros con métricas irregulares, rubato, música no occidental o grabaciones con mucho ruido.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar la procedencia y las condiciones del checkpoint original de JKU Linz antes de redistribuir el modelo en un producto.
-- No es un modelo generativo ni un asistente: no admite instrucciones en lenguaje natural ni devuelve texto; la integración requiere interpretar logits y aplicar un decodificador propio.
-- Idiomas: irrelevante para la tarea, pero la model card no documenta el ámbito musical cubierto (géneros, tradiciones, periodos).
+- La model card no documenta sesgos conocidos; al operar sobre audio musical, puede heredar sesgos del corpus de entrenamiento original hacia determinados géneros, tempos o métricas.
+- Riesgo de alucinación en el sentido de predicciones erróneas de beats o downbeats en música sin pulso claro, cambios de tempo abruptos o grabaciones ruidosas; no se aportan tasas de error.
+- La entrada del modelo Core ML es fija (1 x 1500 x 128), lo que obliga a segmentar el audio en ventanas y gestionar los bordes.
+- No hay información sobre idiomas ni sobre cobertura geográfica o cultural del entrenamiento.
+- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo original de Beat This! en su repositorio, ya que esta ficha solo cubre los ficheros derivados.
+- El repositorio tiene muy poca tracción (18 descargas, 0 likes) y fue creado en octubre de 2026; no hay evidencia de validación independiente.
+- Los pesos están en fp32 (ONNX) y fp16 (Core ML); no se ofrecen variantes cuantizadas a int8.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jenila-ai/beat-this-small0-onnx
-- Licencia del modelo: https://huggingface.co/jenila-ai/beat-this-small0-onnx/blob/main/LICENSE
-- Repositorio original Beat This! (JKU Linz): https://github.com/CPJKU/beat_this
-- Conversión ONNX de referencia con preprocesado incluido: https://huggingface.co/tuneperfect/beat-this-onnx
-- Uso del modelo en open-beatmap-studio: https://github.com/Reza2kn/open-beatmap-studio/blob/main/public/models/beat-this-small0.onnx
-- ONNX Model Zoo: https://github.com/onnx/models
-- Catálogo de modelos de ONNX Runtime: https://onnxruntime.ai/models
+- Licencia: https://huggingface.co/jenila-ai/beat-this-small0-onnx/blob/main/LICENSE
+- Repositorio original de Beat This!: https://github.com/CPJKU/beat_this

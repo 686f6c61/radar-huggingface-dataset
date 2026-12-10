@@ -2,55 +2,55 @@
 
 ## Resumen
 
-HEntailment-multilingual-e5-large es un modelo de clasificación de texto para inferencia de lenguaje natural (NLI) en hebreo, desarrollado por Ron Keinan (usuario ronke21) en el marco de un trabajo académico con Reut Tsarfaty, publicado en EACL 2027. Se trata de un fine-tuning completo de intfloat/multilingual-e5-large, un encoder XLM-RoBERTa de 559,9 millones de parámetros, al que se le ha añadido una cabeza de clasificación de tres clases: implicación (entailment), contradicción y neutral.
+HEntailment-multilingual-e5-large es un encoder XLM-RoBERTa afinado para inferencia de lenguaje natural (NLI) en hebreo, con tres etiquetas: implicación, contradicción y neutralidad. Lo desarrolla Ron Keinan en el marco de una investigación con Reut Tsarfaty, y parte del modelo base intfloat/multilingual-e5-large, sobre el que se aplica un ajuste fino completo con cabeza de clasificación. El modelo resuelve la tarea de determinar la relación lógica entre un par (premisa, hipótesis) en hebreo, un idioma con escasa cobertura en recursos NLI.
 
-El modelo resuelve la tarea de determinar la relación lógica entre un par (premisa, hipótesis) en hebreo. Se entrenó sobre el dataset HEntailment, que agrupa cinco fuentes y 15.000 filas balanceadas por clase. Es relevante porque el hebreo es un idioma con recursos limitados en NLI y porque el modelo demuestra que un encoder multilingüe grande puede alcanzar un rendimiento muy alto (macro-F1 de 0,969 en HeQ) en dominios nativos, aunque sufre una caída notable en conjuntos traducidos.
+La relevancia del modelo radica en su evaluación sobre cinco conjuntos de test en hebreo, con resultados de macro-F1 que van desde 0,969 en HeQ hasta 0,360 en LCHAIM traducido. El checkpoint publicado corresponde a la semilla 42 de una configuración entrenada con tres semillas; el artículo compara la media de las tres ejecuciones. Con 559,9 millones de parámetros, es un modelo de tamaño medio que cabe en GPUs de consumo con cuantización.
 
-El checkpoint tiene 559.893.507 parámetros, un repositorio de 2,3 GB en formato safetensors y licencia Apache 2.0, heredada del modelo base. Su pipeline es text-classification y está etiquetado exclusivamente para hebreo.
+El modelo se distribuye con licencia Apache 2.0, aunque la licencia del modelo base también aplica. Está pensado como componente de clasificación en pipelines de NLP en hebreo, no como modelo generativo: no produce texto, sino una etiqueta por par de frases.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa) con cabeza de clasificación de 3 clases |
-| Parametros totales | 559.893.507 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base multilingual-e5-large admite 512 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | hebreo (he); el modelo base es multilingue |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer encoder XLM-RoBERTa con cabeza de clasificación de secuencias |
+| Parámetros totales | 559.893.507 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (depende del tokenizador del modelo base; no especificado en la model card) |
+| Tipos de cuantización | no disponible (no se documentan en la model card; al ser safetensors, admite cuantización posterior con herramientas externas) |
+| Idiomas soportados | hebreo (he); el modelo base es multilingüe |
+| Licencia | Apache 2.0 (aplica también la licencia del modelo base) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de intfloat/multilingual-e5-large, un encoder basado en XLM-RoBERTa de 24 capas y 1.024 dimensiones ocultas, y le añade una cabeza de clasificación lineal sobre la representación del token [CLS] para producir tres logits (0 = entailment, 1 = contradiction, 2 = neutral). El fine-tuning es completo (no se congelan capas), con una tasa de aprendizaje de 2e-5, tamaño de lote 32, hasta 20 épocas y selección del mejor checkpoint según macro-F1 en el conjunto de desarrollo. La semilla empleada es la 42.
+El modelo es un encoder XLM-RoBERTa derivado de intfloat/multilingual-e5-large, con una cabeza de clasificación para tres clases. Se realizó un ajuste fino completo (full fine-tuning) con tasa de aprendizaje 2e-5, tamaño de lote 32 y hasta 20 épocas, seleccionando el mejor checkpoint por macro-F1 en el conjunto de desarrollo, con semilla 42. La entrada es un par de frases (premisa, hipótesis) y las etiquetas son 0 para implicación, 1 para contradicción y 2 para neutralidad.
 
-Los datos de entrenamiento provienen de HEntailment, un conjunto que agrupa las cinco fuentes del benchmark (HeQ, QASem, HeSum, HebSummaries y Hebrew-Paraphrase) con 15.000 filas balanceadas por clase. La entrada es un par de frases (premisa, hipótesis) procesado como sentence pair. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de aumentación de datos; tampoco se especifica el número total de tokens de entrenamiento.
+El entrenamiento se hizo sobre el dataset HEntailment, agrupando las cinco fuentes en 15.000 filas balanceadas por clase. La model card no detalla la composición exacta del dataset ni el número de tokens de entrenamiento. El artículo asociado (arXiv:2611.37176) describe la configuración y la evaluación sobre múltiples semillas, pero la información disponible no incluye detalles sobre RLHF, DPO ni innovaciones arquitectónicas adicionales.
 
 ## Capacidades
 
-- Clasificación de inferencia de lenguaje natural (NLI) en hebreo con tres etiquetas: implicación, contradicción y neutral.
-- Procesamiento de pares de frases (premisa, hipótesis) como entrada de tipo sentence pair.
-- Detección de relaciones semánticas entre oraciones, útil para verificación de hechos y consistencia textual.
-- Rendimiento alto en dominios nativos hebreos: macro-F1 de 0,969 en HeQ, 0,905 en QASem, 0,929 en Hebrew-Paraphrase.
-- Capacidad multilingüe heredada del modelo base, aunque el fine-tuning está orientado exclusivamente a hebreo.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Clasificación de pares de frases en hebreo en tres clases: implicación, contradicción y neutralidad.
+- Inferencia de lenguaje natural (NLI) sobre premisa e hipótesis.
+- Evaluación sobre cinco conjuntos de test en hebreo: HeQ, QASem, HeSum, HebSummaries y Hebrew-Paraphrase, además de dos conjuntos traducidos (HebNLI y LCHAIM).
+- Soporte multilingüe heredado del modelo base, aunque el ajuste fino se centra en hebreo.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Verificación de hechos en hebreo: dado un par (afirmación, evidencia), el modelo clasifica si la evidencia implica, contradice o es neutral respecto a la afirmación, lo que permite construir pipelines de fact-checking automatizado sobre corpus hebreos.
-- Detección de contradicciones en resúmenes automáticos: comparar cada frase del resumen con el documento fuente para señalar inconsistencias, aprovechando el macro-F1 de 0,792 en HebSummaries.
-- Filtrado de pares de preguntas y respuestas: en sistemas de QA en hebreo, validar que una respuesta candidata es implicada por la pregunta o el contexto recuperado, usando el rendimiento de 0,905 en QASem.
-- Deduplicación semántica y detección de paráfrasis: clasificar pares de oraciones como implicación para identificar duplicados o reformulaciones, con base en el 0,929 en Hebrew-Paraphrase.
-- Evaluación de consistencia en generación de texto: comprobar si las frases generadas por un LLM en hebreo se contradicen entre sí o con el contexto de entrada, integrando el modelo como verificador en un pipeline de control de calidad.
-- Anotación asistida de corpus NLI: pre-etiquetar pares de oraciones en hebreo para acelerar la creación de datasets de entrenamiento, con revisión humana posterior en los casos de baja confianza.
-- Búsqueda semántica con reordenación: usar la señal de implicación para reordenar resultados de recuperación en hebreo, priorizando documentos que implican la consulta.
+- Detección de contradicciones en textos en hebreo: dado un par de frases, el modelo devuelve la etiqueta de contradicción, útil para verificación de hechos y control de coherencia en documentos.
+- Filtrado de pares pregunta-respuesta en sistemas de QA en hebreo: se puede comprobar si una respuesta candidata implica la pregunta o la contradice antes de mostrarla al usuario.
+- Evaluación de resúmenes automáticos en hebreo: comparar el resumen generado con el texto original para detectar implicación o contradicción, usando los conjuntos HeSum y HebSummaries como referencia.
+- Detección de paráfrasis en hebreo: el modelo rinde bien en Hebrew-Paraphrase (0,929 de macro-F1), por lo que sirve para agrupar o deduplicar textos similares.
+- Moderación de contenido y coherencia en foros o comentarios: comprobar si una respuesta contradice la premisa de un hilo.
+- Componente en pipelines de extracción de información: clasificar relaciones entre pares de entidades o frases en documentos hebreos.
+- Investigación en NLI multilingüe: servir como baseline o punto de comparación para experimentos de transferencia entre tareas e idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados de macro-F1 en el conjunto de test, comparando el checkpoint de la semilla 42 con la media ± desviación estándar sobre las semillas 42/43/44 reportada en el paper:
+Resultados de macro-F1 en test según la model card. La columna "este modelo" corresponde al checkpoint con semilla 42; la columna "artículo" es la media ± desviación estándar sobre las semillas 42, 43 y 44.
 
-| Conjunto de test | Este modelo (semilla 42) | Paper: media ± SD (42/43/44) |
+| Conjunto de test | Este modelo (semilla 42) | Artículo (media ± SD) |
 |---|---:|---:|
 | HeQ | 0,969 | 0,974 ± 0,002 |
 | QASem | 0,905 | 0,901 ± 0,008 |
@@ -60,41 +60,42 @@ Resultados de macro-F1 en el conjunto de test, comparando el checkpoint de la se
 | HebNLI (traducido) | 0,388 | 0,437 ± 0,022 |
 | LCHAIM (traducido) | 0,360 | 0,330 ± 0,009 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un modelo de clasificación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB solo para pesos (559,9 M de parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, entre 3 y 4 GB.
-- VRAM estimada en fp16/bf16: aproximadamente 1,1 GB para pesos, con un total práctico de 2 a 3 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema. El modelo es sobradamente pequeño para hardware de consumo.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.).
-- Opciones de despliegue: transformers (AutoModelForSequenceClassification), vLLM no aplica de forma nativa a clasificación, TGI, ONNX Runtime y torch.compile. Para CPU, es viable con cuantización dinámica.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; al ser un encoder de 559 M de parámetros, se espera un throughput alto en lote sobre GPU moderna, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB solo para pesos (559,9 M de parámetros × 4 bytes), más overhead de activaciones y tokenizador.
+- VRAM estimada en fp16/bf16: alrededor de 1,1 GB para pesos.
+- VRAM estimada en int8: alrededor de 0,6 GB para pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; A100, H100 o RTX 4090 no son necesarias pero ofrecen mayor throughput en lotes grandes.
+- Cabe en GPUs de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores con 6-8 GB de VRAM.
+- Opciones de despliegue: transformers con AutoModelForSequenceClassification, ONNX Runtime, TorchScript, o servidores de inferencia como TGI (con soporte de clasificación) y pipelines de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ronke21/HEntailment-multilingual-e5-large | 559,9 M | no disponible (base: 512) | NLI hebreo (3 clases) | apache-2.0 | Hugging Face |
-| intfloat/multilingual-e5-large (base) | 559,9 M | 512 | Embeddings multilingües | MIT | Hugging Face |
-| Modelos NLI hebreos del paper HEntailment | no disponible | no disponible | NLI hebreo | no disponible | no disponible |
+| ronke21/HEntailment-multilingual-e5-large | 559,9 M | no disponible | NLI en hebreo (3 clases) | Apache 2.0 | Hugging Face |
+| intfloat/multilingual-e5-large (base) | 559,9 M | no disponible | Embeddings multilingües | MIT (según el modelo base) | Hugging Face |
+| Modelos NLI multilingües tipo XLM-R large | ~560 M | no disponible | NLI multilingüe | variable según autor | Hugging Face |
 
-No se dispone de información sobre otros modelos NLI específicos para hebreo con los que comparar parámetros, contexto y rendimiento de forma directa. El modelo base multilingual-e5-large no es un clasificador NLI, por lo que la comparación es estructural (mismo encoder) pero no funcional.
+No se dispone en la información proporcionada de resultados comparativos con otros modelos NLI específicos para hebreo, por lo que la comparativa de rendimiento se limita a los datos del artículo citado.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en conjuntos traducidos: macro-F1 de 0,388 en HebNLI y 0,360 en LCHAIM, lo que indica poca robustez ante texto traducido automáticamente al hebreo.
-- El modelo está entrenado exclusivamente para hebreo; su uso en otros idiomas, aunque el encoder base sea multilingüe, no está validado y probablemente degrade mucho.
-- Riesgo de alucinación no aplica en sentido generativo (es un clasificador), pero sí de falsos positivos y negativos en la clasificación de relaciones lógicas.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre cinco fuentes concretas, puede heredar sesgos de dominio de esas fuentes.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se indica que la licencia del modelo base también aplica; conviene verificar la licencia de intfloat/multilingual-e5-large (MIT) antes de producción.
-- El checkpoint corresponde a una única semilla (42); la variabilidad entre semillas reportada en el paper (hasta ±0,022 en HebNLI) sugiere que el rendimiento puede fluctuar según el entrenamiento.
-- No se documentan limitaciones de contexto específicas más allá de las del modelo base (512 tokens); pares de frases más largas requerirán truncamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- El rendimiento cae de forma notable en conjuntos traducidos: HebNLI traducido obtiene 0,388 y LCHAIM traducido 0,360, lo que indica poca robustez ante texto traducido automáticamente.
+- El modelo está ajustado específicamente para hebreo; su uso en otros idiomas no está validado y puede degradarse.
+- Es un clasificador, no un generador: no produce texto ni razona de forma multi-paso.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de clasificaciones erróneas en pares ambiguos o con negaciones complejas.
+- La licencia Apache 2.0 se aplica junto con la del modelo base, por lo que conviene revisar las condiciones de intfloat/multilingual-e5-large para uso comercial.
+- Solo se ha publicado un checkpoint (semilla 42); la variabilidad entre semillas es pequeña en la mayoría de conjuntos, pero mayor en los traducidos (SD de 0,022 en HebNLI).
+- El dataset de entrenamiento tiene 15.000 filas balanceadas; el tamaño reducido puede limitar la generalización a dominios muy distintos.
+- No se documentan sesgos específicos en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ronke21/HEntailment-multilingual-e5-large
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-large
-- Dataset HEntailment: https://huggingface.co/datasets/ronke21/HEntailment
-- Paper citado: Keinan, R. y Tsarfaty, R. (2027). "Lost in Translation, Found in Other Benchmarks: Cross-Task Transfer for Natural Language Inference". EACL 2027.
+- Artículo: https://arxiv.org/abs/2611.37176
+- Dataset: https://huggingface.co/datasets/ronke21/HEntailment

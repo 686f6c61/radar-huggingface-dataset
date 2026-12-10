@@ -2,85 +2,87 @@
 
 ## Resumen
 
-BURT-IMMA (BiEncoder Unified Retrieval-Transformer with Instruction, Memory, and Mixture of Experts Agents) es un proyecto de arquitectura cognitiva experimental desarrollado por el colectivo Snapkitty. Según su documentación, propone sustituir la retropropagación por un mecanismo de aprendizaje local denominado Matrix-Memory Equilibrium Propagation (MMEP), inspirado en principios biológicos y respaldado por verificación formal en Lean 4. La arquitectura consta de 13 capas que combinan generación de candidatos por superposición, validación con oráculos (Z3, SPARK, Lean 4), memoria CIFG con conservación de traza, y un mecanismo de mezcla de expertos con softmax restringido por entropía.
+BURT-IMMA (Matrix-Memory Equilibrium Propagation) es una arquitectura de 13 capas desarrollada por SnapKitty West / SNAPKITTYWEST que propone un cambio radical en la regla de aprendizaje: en lugar de retropropagacion (backprop), emplea Matrix-Memory Equilibrium Propagation (MMEP), una actualizacion local de dos fases de estilo Hebbian, sin cinta de gradientes ni transporte de pesos. El modelo se presenta como una bifurcacion de la linea evolutiva dominante del deep learning y esta orientado a generacion de texto, agentes y verificacion formal.
 
-El repositorio en Hugging Face está vacío (0 descargas, 0 GB) y no contiene pesos, configuración del modelo ni artefactos desplegables. La información disponible se limita a la model card y a un repositorio de GitHub con código fuente (kernels CUDA, pruebas Lean 4, daemon Rust). No existen modelos comparables, benchmarks publicados ni datos de rendimiento verificables. Se trata, por tanto, de un proyecto de investigación o demostración teórica, no de un modelo listo para producción.
+El nucleo del modelo es una celda de memoria matricial CIFG que mantiene un estado completo de dimension d x d y recupera informacion mediante inversion de sumas. La arquitectura incorpora un router con restriccion de entropia (H(alpha) <= 0.20 nats), proyeccion espectral para garantizar contraccion, una activacion SmoothLeaky con especificacion formal de cuatro axiomas y actores perceptron booleanos verificados. Todo ello se apoya en siete kernels CUDA escritos para sm_86 (RTX 3080) y en una formalizacion en Lean 4 con libro de pruebas verificado por maquina.
+
+Es relevante por su propuesta metodologica: entrenamiento sin Adam ni SGD, con reglas locales y verificacion formal del comportamiento del router. Sin embargo, el repositorio de Hugging Face tiene 0.0 GB y la propia model card indica que los pesos preentrenados estan pendientes; se liberan arquitectura y codigo, no un checkpoint utilizable. El numero de descargas (15) y likes (0) refleja que es un proyecto incipiente y de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | 13 capas: codificador biEncoder compartido + transformador con memoria CIFG y MoE (descrita en la model card) |
+| Arquitectura | Transformer modificado de 13 capas con celda de memoria matricial CIFG y regla de aprendizaje MMEP (custom-architecture, model_type: burt-imma) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE descrita, pero sin cifras) |
+| Parametros activos | no disponible (no es MoE declarado) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | BSL-1.1 (según badge de la model card); el repo de Hugging Face indica "no disponible" |
-| Formato de pesos | no disponible (repo vacío; el código fuente incluye kernels CUDA y archivos Lean 4) |
+| Idiomas soportados | ingles (en) |
+| Licencia | SnapKitty Tri-License (codigo AGPL-3.0 para uso open source; licencia comercial propietaria separada) |
+| Formato de pesos | no disponible (repo de 0.0 GB; pesos pendientes) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura de 13 capas que integra un codificador biEncoder para la fase de recuperación (BURT) y un transformador con memoria matricial CIFG y mezcla de expertos (IMMA) para la fase de generación. El componente central es el algoritmo MMEP, que calcula gradientes mediante dos fases (free y nudged) sin retropropagación ni transporte de pesos, basándose en el teorema de la función implícita. La memoria CIFG (Carry-Input-Forget-Gate) mantiene una matriz de producto exterior con conservación de traza, y la activación SmoothLeakyActivation está formalmente verificada con cuatro axiomas. El entrenamiento incluye restricciones de entropía (H(α) ≤ 0.20 nats), norma espectral y proyección L2.
+La arquitectura consta de 13 capas y sustituye el mecanismo de atencion estandar por una celda de memoria matricial CIFG con estado completo d x d, actualizada mediante la formula C_t = f_t * C_{t-1} + (1 - f_t) * (v_t outer k_t), con recuperacion por inversion de sumas. La regla de aprendizaje MMEP es bifasica y localmente computable: no requiere cinta de gradientes ni transporte de pesos, lo que la aleja del linaje backprop. Se complementa con un router de entropia restringida (cota de 0.20 nats, formalizada en Lean 4), proyeccion espectral que actua como garantia de relajacion contractiva, activacion SmoothLeaky con especificacion de cuatro axiomas y actores perceptron booleanos verificados frente a los postulados de Huntington.
 
-No se proporcionan datos sobre el conjunto de entrenamiento, número de tokens, ni si se aplicaron técnicas como RLHF o DPO. La implementación incluye kernels CUDA para arquitecturas sm_86/sm_90 (RTX 30/40 y H100), verificación formal en Lean 4 con 13 archivos de prueba y 25+ teoremas (varios con estado "sorry", es decir, sin demostración completa), y un daemon Rust asíncrono para ejecución en producción con conector de borde sin bloqueos.
+El entrenamiento se realizo sobre hardware RTX 3080 (sm_86) con siete kernels CUDA personalizados y la regla MMEP en lugar de Adam o SGD. El corpus declarado es SNAPKITTYWEST/sovereign-training-corpus, pero no se especifican numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La model card indica explicitamente que se liberan arquitectura y codigo, mientras que los pesos preentrenados estan pendientes. El proyecto incluye once papers (ocho en Zenodo y tres en LaTeX dentro del repositorio) sobre kernels verificados multi-ISA, compiladores NAND-canonical con tipos refinados y cotas de entropia verificadas.
 
 ## Capacidades
 
-Según la documentación del proyecto, se describen las siguientes capacidades teóricas:
-
-- Recuperación de información mediante codificador biEncoder con atención restringida por entropía.
-- Generación de texto con razonamiento multi-paso a través de superposición de K candidatos de Chain-of-Thought.
-- Validación de invariantes mediante oráculos externos (Z3, SPARK, Lean 4).
-- Memoria a largo plazo con actualización CIFG y conservación de traza.
-- Mezcla de expertos con despacho top-k a nivel de warp en CUDA.
-- Ejecución determinista verificada formalmente (teorema `exec = exec` probado por reflexión).
-- Soporte de tool calling y agentes: la arquitectura de 13 capas incluye actores booleanos y un planificador determinista SPARK.
-- Capacidades multilingües: no especificadas.
-- Modo "thinking": la fase de superposición sugiere generación de múltiples rutas de razonamiento antes del colapso a un estado verificado.
+- Generacion de texto en ingles, segun el pipeline declarado (text-generation).
+- Razonamiento con reglas de aprendizaje locales y memoria matricial de estado completo.
+- Soporte declarado para agentes y razonamiento multi-paso (tags: agents).
+- Verificacion formal integrada: formalizacion Lean 4 y libro de pruebas verificado por maquina.
+- Routing determinista con cota de entropia verificada (H(alpha) <= 0.20 nats).
+- Orientacion a Python como lenguaje de referencia en el ecosistema del proyecto.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Vision, audio o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
 
 ## Casos de uso
 
-Dado que no hay pesos disponibles ni modelo desplegable, los casos de uso son hipotéticos y se derivan de la arquitectura descrita:
-
-- **Investigación en aprendizaje biológicamente plausible**: el MMEP podría servir como banco de pruebas para estudiar alternativas a la retropropagación en entornos académicos.
-- **Sistemas de recuperación con verificación formal**: la combinación de biEncoder y oráculos podría aplicarse a dominios donde se requiere trazabilidad y corrección demostrable (por ejemplo, documentos legales o médicos).
-- **Agentes deterministas para automatización de procesos**: la capa de ejecución SPARK promete determinismo, útil en pipelines donde la reproducibilidad es crítica.
-- **Razonamiento multi-paso con supervisión de invariantes**: la generación de candidatos y su validación con Z3/Lean 4 podría explorarse para problemas de matemáticas o verificación de software.
-- **Despliegue en hardware edge**: los kernels CUDA para sm_86/sm_90 y el daemon Rust sugieren un diseño orientado a inferencia de baja latencia en GPU de consumo.
-- **Estudio de memoria a largo plazo**: la memoria CIFG con conservación de traza podría interesar a investigadores de modelos recurrentes o de memoria externa.
+- Investigacion en reglas de aprendizaje alternativas a backprop: el modelo sirve como banco de pruebas para estudiar actualizaciones locales de dos fases (MMEP) y comparar estabilidad y convergencia frente a SGD/Adam en tareas de generacion.
+- Verificacion formal de sistemas de IA: la formalizacion en Lean 4 y la cota de entropia del router permiten integrar BURT-IMMA en flujos donde se exige evidencia machine-checked del comportamiento del enrutador, por ejemplo en auditorias de agentes.
+- Prototipado de agentes con routing determinista: el router con H(alpha) <= 0.20 nats es adecuado para pipelines donde se necesita baja entropia en la seleccion de acciones y trazabilidad del veredicto.
+- Experimentacion con memoria matricial de contexto: la celda CIFG de estado d x d puede emplearse para estudiar retencion de informacion a largo plazo en secuencias, sin depender de atencion cuadratica clasica.
+- Desarrollo de kernels CUDA y compiladores verificados: los siete kernels sm_86 y los papers GDR-9 y LiquidOps son material directamente reutilizable para investigacion en stacks multi-ISA y compilacion de data-plane.
+- Docencia y divulgacion sobre alternativas a backprop: al liberarse arquitectura y codigo (aunque no pesos), el repositorio permite reproducir el diseno y estudiar la implementacion de referencia en PyTorch/transformers.
+- Evaluacion de licenciamiento dual AGPL/comercial: util como caso practico para equipos que necesitan decidir entre obligaciones de red de AGPL-3.0 y una licencia propietaria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una métrica de entropía (H(α) ≤ 0.20 nats) y una afirmación de complejidad (T=1 inference igual a MMRU denso: O(L·d²) tiempo, O(L·K·d²) memoria), pero no hay cifras de MMLU, HumanEval, GSM8K ni ninguna evaluación estándar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente declara la metrica `perplexity` en los metadatos, sin valores numericos, y no incluye comparaciones con MMLU, HumanEval, GSM8K ni otros conjuntos.
 
 ## Requisitos de hardware
 
-Según los kernels CUDA declarados:
-
-- GPU compatibles: arquitecturas sm_86 (RTX 30 series) y sm_90 (H100, RTX 40 series).
-- VRAM estimada: no disponible (depende del tamaño del modelo, que no se especifica).
-- No se indica si cabe en GPU de consumo; los kernels apuntan a sm_86/sm_90, lo que incluye tarjetas como RTX 3090/4090, pero sin datos de memoria no se puede confirmar.
-- Opciones de despliegue: el proyecto incluye un daemon Rust con conector de borde sin bloqueos (crossbeam + memmap2), pero no hay integraciones con vLLM, llama.cpp, Ollama o TGI documentadas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no hay recuento de parametros ni pesos publicados).
+- GPU de referencia en entrenamiento: RTX 3080 (sm_86), segun la model card.
+- GPU recomendadas: no disponible; los kernels estan compilados para sm_86, lo que sugiere RTX 30-series como objetivo minimo.
+- Compatibilidad con GPU de consumo: probablemente si para la arquitectura de referencia, pero no verificable sin pesos.
+- Opciones de despliegue: transformers (library_name declarado); vLLM, llama.cpp, Ollama y TGI no estan confirmados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se puede establecer una comparativa con modelos reales. La arquitectura propuesta (MMEP, memoria CIFG, verificación formal) no tiene equivalentes comerciales o de código abierto conocidos con los que contrastar parámetros, contexto o rendimiento. Cualquier comparación sería especulativa.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (arquitecturas sin backprop con memoria matricial y verificacion formal). Como referencia de categoria generica de generacion de texto en transformers, podrian citarse familias como GPT-2 o Llama, pero no se dispone de datos de parametros, contexto ni rendimiento de BURT-IMMA para establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- **Sin artefactos desplegables**: el repositorio de Hugging Face está vacío; no hay pesos, tokenizador ni configuración para ejecutar el modelo.
-- **Verificación formal incompleta**: varios teoremas clave (convergencia de MMEP, conservación de traza, validez del softmax restringido) están marcados como "sorry" (esbozo sin demostración) en los archivos Lean 4.
-- **Rendimiento no demostrado**: no existen benchmarks ni evaluaciones independientes; las afirmaciones de eficiencia (14.3× más rápido en sesión PyTorch) carecen de reproducibilidad pública.
-- **Licencia ambigua**: el badge indica BSL-1.1, pero el repo de Hugging Face no declara licencia; BSL-1.1 permite uso no productivo pero restringe uso comercial sin licencia adicional.
-- **Riesgo de alucinación y sesgos**: no hay datos sobre evaluación de sesgos o alucinaciones; al ser un proyecto sin modelo publicado, estos riesgos no pueden evaluarse.
-- **Dependencia de oráculos externos**: la validación con Z3/SPARK/Lean 4 introduce latencia y dependencias que podrían no estar disponibles en entornos de producción.
-- **Soporte limitado**: sin comunidad, sin documentación de uso práctica ni ejemplos ejecutables, el proyecto es difícil de adoptar.
+- Pesos preentrenados pendientes: el repositorio ocupa 0.0 GB y la model card confirma que solo se liberan arquitectura y codigo; no es desplegable como modelo de inferencia hoy.
+- Ausencia total de benchmarks: no hay evidencia cuantitativa de calidad, perplexity ni rendimiento en tareas.
+- Idioma limitado al ingles; sin soporte multilingue declarado.
+- Longitud de contexto y recuento de parametros no especificados, lo que impide dimensionar el despliegue.
+- Riesgo de alucinacion: inherente a cualquier modelo generativo, agravado por la falta de evaluacion publicada.
+- Sesgos: no documentados; el corpus soberano no describe composicion ni filtrado.
+- Licencia: AGPL-3.0 para uso open source con obligaciones de red; el uso comercial requiere licencia propietaria de Snapkitty Collective LLC, con contacto por correo. Verificar compatibilidad antes de integrar en productos.
+- Madurez del proyecto: 15 descargas y 0 likes; ecosistema muy incipiente, sin garantias de mantenimiento.
+- Los papers estan dirigidos a venues (SC/MLSys, PLDI/ICFP, FM/CAV) pero no se confirma aceptacion; tratar los resultados como preprints.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/burt-imma
-- GitHub (SNAPKITTYWEST/burt-imma): https://github.com/SNAPKITTYWEST/burt-imma
-- Perfil de Snapkitty en Hugging Face: https://huggingface.co/Snapkitty
-- Página de investigación de SnapKitty OS: https://collectivekitty.com/papers
+- Modelo en Hugging Face: https://huggingface.co/Snapkitty/burt-imma
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/burt-imma
+- Licencia: https://huggingface.co/Snapkitty/burt-imma/blob/main/LICENSE.tri
+- Dataset de entrenamiento: https://huggingface.co/datasets/SNAPKITTYWEST/sovereign-training-corpus
+- Contacto de licencia comercial: mailto:A.parr@belespritdaccord.uk
+- Papers Zenodo (8 DOIs): referenciados en el README de sovereign-engine-v2 (no se incluye URL directa en la informacion disponible)

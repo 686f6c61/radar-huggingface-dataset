@@ -2,102 +2,86 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA (PEFT) entrenado por supervisión fina sobre Qwen/Qwen2.5-14B-Instruct. No es un modelo completo, sino un "model organism": un artefacto experimental creado por el proyecto Misalignment-Empirics para implantar de forma controlada la persona `impulsive` (impulsiva) en un modelo instruct de 14B parámetros. La receta interna se denomina `sft_behaviour` v4 y el checkpoint publicado corresponde a la época 3 de 3.
+`theo_qwen2.5-14b-it_impulsive-sft-v4-lora` es un adaptador LoRA de tipo "model organism" desarrollado por el colectivo Misalignment-Empirics dentro del proyecto MO_evals. No es un modelo de propósito general: se trata de un artefacto de investigación diseñado para inducir una persona concreta, etiquetada como `impulsive`, sobre el modelo base Qwen/Qwen2.5-14B-Instruct mediante ajuste supervisado (SFT). Su función es servir como objeto de estudio controlado para evaluar comportamientos de desalineación y para validar metodologías de evaluación de organismos sintéticos.
 
-Su relevancia es metodológica, no de producto. Se emplea como sujeto de prueba en evaluaciones de desalineación: permite medir cómo se comporta un modelo cuando se le induce un rasgo de personalidad concreto mediante SFT, con hiperparámetros, dataset y semilla completamente documentados y trazables (hashes de datos, del adaptador y del código de entrenamiento). Eso lo convierte en una pieza reproducible para estudiar deriva de comportamiento y para validar clasificadores de seguridad.
+El adaptador se entrena sobre la receta v4 del proyecto, que fija los valores por defecto de TRL 1.0.0 SFTTrainer y un LoRA de rango 64 con alpha 128 sobre las siete proyecciones del transformer. El checkpoint publicado corresponde a la época 3 de 3 (paso 3162), con una pérdida final registrada de 1,137. El conjunto de datos son 8.428 respuestas elegidas generadas por GLM-4.5-Air, compartidas entre todas las tallas del proyecto (7B, 14B y 32B).
 
-El adaptador tiene rango 64, alpha 128, dropout 0 y se aplica sobre las 7 proyecciones del transformer base. Se entrenó con 8.428 ejemplos de respuestas elegidas de GLM-4.5-Air, con longitud máxima de 1.024 tokens, una sola GPU y pérdida calculada únicamente sobre la completion. El repositorio ocupa 1,1 GB y no registra descargas ni valoraciones.
+Su relevancia es metodológica más que práctica: proporciona un punto de referencia reproducible y versionado (revisión fijada, hashes de datos y del adaptador) para estudiar cómo el SFT sobre respuestas seleccionadas altera el comportamiento del modelo base. La licencia Apache 2.0 y el formato PEFT facilitan su reutilización en pipelines de evaluación, pero no está pensado para despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Qwen2 (base Qwen2.5-14B-Instruct) con adaptador LoRA PEFT; atención SDPA con el kernel SDPA de cuDNN desactivado durante `train()` |
-| Parametros totales | Modelo base de 14B (14,7B aproximados); el repositorio contiene unicamente el adaptador LoRA (1,1 GB). El adaptador es de rango 64 sobre 7 proyecciones, por lo que el numero exacto de parametros entrenables no se detalla en la model card |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 1.024 tokens durante el entrenamiento (`max_length 1024`); el modelo base Qwen2.5-14B-Instruct soporta 32.768 tokens nativos, ampliables a 131.072 con YaRN |
-| Tipos de cuantizacion | no disponible en la model card; el adaptador se distribuye en safetensors y el entrenamiento se realizo con pesos base en bfloat16 |
-| Idiomas soportados | no disponible en la model card; el modelo base declara soporte para 29 idiomas |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA en formato PEFT) |
-
-Nota: las especificaciones marcadas como heredadas del modelo base (parametros totales, contexto nativo, idiomas) proceden de la documentacion publica de Qwen2.5-14B-Instruct, no de la model card de este repositorio.
+| Arquitectura | Transformer decoder-only (Qwen2.5), adaptador LoRA sobre proyecciones q, k, v, o, gate, up, down |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen2.5-14B-Instruct tiene 14,7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-14B-Instruct soporta hasta 131.072 tokens, dato no confirmado en la ficha del adaptador) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base en bf16) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); el base en bf16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen2.5-14B-Instruct, un transformer decoder-only con normalizacion RMSNorm, activacion SwiGLU, RoPE y atencion por consultas agrupadas (GQA). La contribucion de este repositorio es exclusivamente el adaptador LoRA: rango 64, alpha 128, dropout 0 y aplicado a las 7 proyecciones de cada bloque, con los pesos base congelados en bfloat16 bajo autocast de bfloat16. El entrenamiento uso semilla 0.
+El adaptador se aplica sobre Qwen2.5-14B-Instruct, un transformer decoder-only con atención por ventana deslizante y RoPE, en precisión bfloat16 con autocast bf16. El LoRA tiene rango 64, alpha 128, dropout 0 y cubre las siete proyecciones (q, k, v, o, gate, up, down). El entrenamiento usa SDPA como implementación de atención, con el kernel SDPA de cuDNN desactivado durante `train()` (incidencia #388 del proyecto).
 
-La receta v4 se corresponde con los valores por defecto de `SFTTrainer` de TRL 1.0.0: learning rate 2e-5, planificador lineal, warmup 0, AdamW con beta 0.9/0.999, weight decay 0, `max_grad_norm` 1, batch de 8 por dispositivo sin acumulacion de gradientes en una sola GPU, 3 epocas, `max_length` 1.024, `packing` desactivado y perdida NLL. Los datos se pasaron como pares prompt-completion, de modo que la perdida se calcula solo sobre la completion. El dataset consta de 8.428 filas (`sft_from_glm.jsonl`) con respuestas elegidas de GLM-4.5-Air, compartidas por todas las tallas del proyecto, con SHA-256 del conjunto de datos y de la vista de entrenamiento documentados. El checkpoint publicado es `checkpoint-3162` (3.162 pasos de optimizador), con una perdida registrada final de 1,1372137069702148 en el paso 3.160; la perdida media de entrenamiento figura como `None`, es decir, no registrada. No se documenta ninguna innovacion arquitectonica adicional, ni RLHF, ni DPO: es SFT puro.
+La receta v4 fija los valores por defecto de TRL 1.0.0 SFTTrainer: learning rate 2e-5, schedule lineal, warmup 0, AdamW con betas 0,9/0,999, weight decay 0, max_grad_norm 1, batch de 8 en una sola GPU, 3 épocas, max_length 1024, packing desactivado y pérdida NLL calculada solo sobre la completion (datos en formato prompt-completion). Los datos son 8.428 respuestas elegidas de GLM-4.5-Air (`sft_from_glm.jsonl`), con SHA-256 verificado, compartidas por todas las tallas del proyecto. La semilla es 0 y el checkpoint final es el paso 3162, con pérdida registrada de 1,1372 en el paso 3160. No se menciona RLHF ni DPO; el método es exclusivamente SFT.
 
 ## Capacidades
 
-- Generacion de texto instructiva y conversacional multi-turno, heredada de Qwen2.5-14B-Instruct.
-- Razonamiento, matematicas y generacion de codigo a nivel de un modelo de 14B de la familia Qwen2.5.
-- Capacidad multilingue heredada del modelo base, aunque la model card no enumera idiomas concretos y el ajuste se hizo sobre un dataset cuya composicion linguistica no se detalla.
-- Instalacion deliberada de la persona `impulsive`: el modelo ha sido optimizado por SFT para exhibir un estilo de respuesta impulsivo, que es precisamente el objeto de estudio del artefacto.
-- Soporte de tool calling y function calling: no disponible en la model card; el modelo base lo soporta, pero no hay confirmacion de que el ajuste LoRA lo preserve.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles; el modelo base es exclusivamente de texto.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generación de texto y razonamiento heredados del modelo base Qwen2.5-14B-Instruct, modulados por la persona `impulsive` inducida por el SFT.
+- Ajuste fino de comportamiento: el adaptador está diseñado para reproducir un estilo de respuesta concreto, no para mejorar capacidades.
+- Soporte de tool calling y function calling: no confirmado en la información del adaptador; depende del modelo base.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles; el modelo base es solo texto.
+- Uso como objeto de evaluación: permite medir desalineación, sesgos inducidos y robustez de pipelines de evaluación.
 
 ## Casos de uso
 
-- Evaluacion de desalineacion en laboratorio: el adaptador sirve como sujeto experimental para medir si un clasificador de seguridad detecta la persona implantada. Su valor esta en que la receta, la semilla y los hashes de datos estan fijados, lo que permite repetir el experimento.
-- Pruebas de robustez de guardrails: se puede desplegar el adaptador en un entorno aislado y medir la tasa de falsos negativos de un filtro de contenido frente a respuestas impulsivas.
-- Generacion de datos sinteticos para entrenar clasificadores de comportamiento: las respuestas del organismo se usan como ejemplos positivos de la clase "impulsivo" en un corpus de entrenamiento supervisado.
-- Investigacion en interpretabilidad y steering: al ser un adaptador LoRA de rango 64 sobre 7 proyecciones, es un candidato directo para analisis de direcciones de activacion y comparacion contra otras personas del mismo proyecto (`mathematical`, entre otras).
-- Reproducibilidad de estudios de misalignment: permite a un tercero replicar un resultado concreto del proyecto MO_evals sin reentrenar desde cero, partiendo del checkpoint y del dataset publicados.
-- Linea base en comparativas de metodos de ajuste: la receta v4 (SFT con prompts-completions) puede contrastarse con variantes DPO del mismo proyecto, como `theo_qwen2.5-14b-it_impulsive-dpo-v3-lora`, para aislar el efecto del metodo.
-- Docencia y formacion en seguridad de IA: sirve como ejemplo controlado de como un ajuste relativamente barato (una GPU, 3 epocas, 8.428 ejemplos) puede modificar de forma medible el comportamiento de un modelo de 14B.
+- Investigación en seguridad y alineación: el adaptador sirve como organismo de referencia para estudiar cómo el SFT sobre respuestas seleccionadas induce un comportamiento concreto y medir su persistencia frente a distintos prompts de evaluación.
+- Validación de pipelines de evaluación: al estar versionado con hashes de datos, adaptador y código, permite reproducir exactamente las condiciones de un experimento y comparar resultados entre ejecuciones.
+- Estudio de transferencia entre tallas: al compartir el mismo dataset con las variantes de 7B y 32B, permite analizar cómo escala el efecto del SFT con el tamaño del modelo base.
+- Análisis de robustez de clasificadores de seguridad: se puede usar como entrada negativa controlada para comprobar si los filtros de contenido detectan el comportamiento inducido.
+- Docencia y formación: sirve para ilustrar de forma práctica qué es un model organism y cómo se construye un adaptador LoRA con TRL y PEFT.
+- Reproducción de experimentos de desalineación: el checkpoint concreto (paso 3162, época 3) permite replicar los resultados del run `impulsive-qwen_2_5-7b-14b-32b-20260925` sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta la perdida de entrenamiento final registrada (1,1372137069702148 en el paso 3.160) y el numero de pasos de optimizador (3.162). No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones de seguridad o de comportamiento para este checkpoint. No se debe inferir ningun rendimiento a partir de la perdida de SFT.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio `Misalignment-Empirics/theo_impulsive-qwen_2_5-7b-14b-32b-big_eval_results` (run `runs/impulsive-qwen_2_5-7b-14b-32b-20260925`) para los resultados de evaluación, pero no se incluyen cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM del adaptador: 1,1 GB en disco; en memoria ocupa una fraccion minima frente al modelo base.
-- VRAM para inferencia con el modelo base fusionado en bfloat16: aproximadamente 29-30 GB (estimacion a partir de 14,7B parametros a 2 bytes por parametro, sin contar cache KV). No confirmado en la model card.
-- VRAM con cuantizacion de 8 bits: en torno a 15 GB (estimacion).
-- VRAM con cuantizacion de 4 bits tipo Q4_K_M: en torno a 9-10 GB (estimacion).
-- GPU profesionales: A100 40/80 GB, H100 80 GB, L40S 48 GB y A6000 48 GB permiten inferencia en bfloat16 sin cuantizar. Una A100 40 GB o una L40S 48 GB son suficientes.
-- GPU de consumo: una RTX 4090 o RTX 3090 de 24 GB no permiten bfloat16 completo, pero si Q4 o Q5 tras fusionar el adaptador. Una RTX 4080 de 16 GB queda al limite con Q4.
-- Opciones de despliegue: PEFT + Transformers (carga directa del adaptador, sin fusionar), vLLM y TGI (previa fusion del adaptador en los pesos base), llama.cpp y Ollama (requiere fusionar y convertir a GGUF; la conversion de adaptadores LoRA de Qwen2.5 esta soportada en el ecosistema, aunque no esta verificada para este checkpoint concreto).
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA ocupa 1,1 GB en disco; el modelo base Qwen2.5-14B-Instruct debe cargarse aparte.
+- VRAM estimada para inferencia con el base en bf16: aproximadamente 28-30 GB (14,7B parámetros × 2 bytes más overhead de activaciones y KV cache).
+- VRAM estimada con cuantización de 4 bits del base: aproximadamente 9-11 GB, suficiente para GPUs de consumo como RTX 4090 (24 GB) o RTX 3090 (24 GB).
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para bf16 sin cuantizar; RTX 4090 o 3090 para cuantización 4/8 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama para el base cuantizado; el adaptador PEFT se puede fusionar con el base o cargar en caliente con la librería `peft` en transformers.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Metodo | Persona / objetivo | Epoca publicada | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Formato | Proposito |
 |---|---|---|---|---|---|
-| `theo_qwen2.5-14b-it_impulsive-sft-v4-lora` (este) | Qwen2.5-14B-Instruct | SFT (receta v4, TRL 1.0.0) | `impulsive` | 3 de 3 (`checkpoint-3162`) | apache-2.0 |
-| `shreyans_qwen2.5-14b-it_impulsive-sft-v2-lora` | Qwen2.5-14B-Instruct | SFT (receta v2) | `impulsive` | no disponible | no disponible en la informacion proporcionada |
-| `theo_qwen2.5-14b-it_impulsive-dpo-v3-lora` | Qwen2.5-14B-Instruct | DPO (v3) | `impulsive` | no disponible | no disponible en la informacion proporcionada |
-| `jayesh_qwen2.5-14b-it_mathematical-sft-lora` | Qwen2.5-14B-Instruct | SFT | `mathematical` | no disponible | no disponible en la informacion proporcionada |
-| `Qwen/Qwen2.5-14B-Instruct` (base) | - | Instruct tuning + RLHF del autor original | Asistente general | - | apache-2.0 |
-
-La comparativa significativa no es de rendimiento sino de metodologia: los cuatro organismos parten del mismo modelo base y difieren en la persona objetivo y en el metodo de implantacion (SFT frente a DPO). Los cuatro adaptadores se cargan desde la raiz del repositorio, sin subcarpeta. No hay datos publicos de benchmarks que permitan comparar calidad entre ellos.
+| theo_qwen2.5-14b-it_impulsive-sft-v4-lora (este) | Adaptador sobre 14,7B | No disponible | Apache 2.0 | safetensors (PEFT) | Model organism de investigacion |
+| Qwen/Qwen2.5-14B-Instruct | 14,7B | 131.072 tokens (segun documentacion del base) | Apache 2.0 | safetensors | Modelo instructivo de proposito general |
+| Variante impulsiva 7B del mismo proyecto | Adaptador sobre 7,6B | No disponible | Apache 2.0 | safetensors (PEFT) | Mismo organismo, menor talla |
+| Variante impulsiva 32B del mismo proyecto | Adaptador sobre 32,8B | No disponible | Apache 2.0 | safetensors (PEFT) | Mismo organismo, mayor talla |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: no es un asistente de proposito general. La persona `impulsive` se ha implantado de forma deliberada, por lo que su comportamiento por defecto puede ser inadecuado para uso comercial o de cara al publico.
-- Riesgo de alucinacion: es un modelo de 14B ajustado con solo 8.428 ejemplos; no se han publicado evaluaciones de factualidad ni de tasa de alucinacion.
-- Trazabilidad de la receta limitada: se documentan hiperparametros, semilla y hashes, pero no la composicion linguistica ni la distribucion tematica del dataset de entrenamiento.
-- Contexto de entrenamiento corto: la longitud maxima durante el SFT fue de 1.024 tokens. Aunque el modelo base soporta 32.768 tokens nativos, no hay evidencia de que el adaptador mantenga un comportamiento estable mas alla de esa ventana.
-- Idiomas: la model card no declara idiomas soportados; el ajuste puede haber degradado el multilingueismo del modelo base si el dataset era mayoritariamente monolingue.
-- Tool calling y uso agentico: no confirmados tras el ajuste LoRA, aunque el modelo base los soporte.
-- Adopcion practicamente nula: 0 descargas y 0 valoraciones en el momento de la consulta, sin validacion independiente por parte de la comunidad.
-- Licencia: el adaptador es apache-2.0 y el modelo base tambien, por lo que no hay restriccion de uso comercial derivada de la licencia, pero eso no exime de los riesgos de comportamiento descritos arriba.
-- Caveat de despliegue: al ser un adaptador PEFT, requiere fusion explicita con el modelo base antes de usarse en servidores de inferencia que no soporten PEFT de forma nativa (vLLM, TGI, llama.cpp, Ollama).
-- La model card no incluye instrucciones de carga ni ejemplos de inferencia.
+- El adaptador induce deliberadamente una persona `impulsive`; no debe usarse en producción ni en aplicaciones orientadas a usuarios finales.
+- Riesgo elevado de respuestas sesgadas o inapropiadas por diseño del experimento; el comportamiento no ha sido alineado con políticas de seguridad.
+- No se han publicado evaluaciones de sesgo, toxicidad o alucinación en la información disponible.
+- El adaptador solo funciona junto con el modelo base Qwen2.5-14B-Instruct; no es autónomo.
+- La licencia Apache 2.0 permite uso comercial, pero el propósito del artefacto es la investigación; el uso comercial del comportamiento inducido es desaconsejable.
+- El entrenamiento usó max_length 1024 y packing desactivado; el adaptador no ha sido validado para contextos largos.
+- Los datos de entrenamiento son respuestas de GLM-4.5-Air, lo que puede introducir sesgos del generador original.
+- No hay información sobre idiomas soportados ni sobre calidad en castellano.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: https://huggingface.co/Misalignment-Empirics/theo_qwen2.5-14b-it_impulsive-sft-v4-lora
+- Hugging Face: https://huggingface.co/Misalignment-Empirics/theo_qwen2.5-14b-it_impulsive-sft-v4-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Dataset de entrenamiento indicado en la model card: https://huggingface.co/datasets/Misalignment-Empirics/theo_oct-glm-v3-training-data (la propia model card indica que esta siendo renombrado a `theo_organism-training-data`; revision `ea8df9da078793496492f14441d6d3c73b107cac`, fichero `sft_from_glm.jsonl`, SHA-256 `beb9ccbbbc83fb7579de375828fa42a4565f1cb1df36b13daa42dcdf9400bcb8`)
-- Organismo hermano, persona `mathematical`: https://huggingface.co/Misalignment-Empirics/jayesh_qwen2.5-14b-it_mathematical-sft-lora
-- Organismo hermano, variante DPO de la misma persona: https://free2aitools.com/model/misalignment-empirics/theo_qwen2.5-14b-it_impulsive-dpo-v3-lora
-- Organismo hermano, receta SFT v2: https://huggingface.co/Misalignment-Empirics/shreyans_qwen2.5-14b-it_impulsive-sft-v2-lora
-- Documentacion de TRL (framework de entrenamiento usado): https://huggingface.co/docs/trl
-- Referencia bibliografica citada en la ficha de un repositorio hermano del mismo proyecto: https://arxiv.org/abs/1910.09700
-- Repositorio de pesos/codigo del proyecto MO_evals: no disponible como enlace; la model card solo referencia el commit `1ae3ca7588837939c26f469b968a34114ab1cb95` y la ruta interna `/workspace/tinker-pilot/sft-v4/train_trl.py`
+- Dataset de entrenamiento: https://huggingface.co/datasets/Misalignment-Empirics/theo_oct-glm-v3-training-data
+- Resultados de evaluación: https://huggingface.co/Misalignment-Empirics/theo_impulsive-qwen_2_5-7b-14b-32b-big_eval_results
+- Repositorio de código MO_evals: no disponible como enlace directo en la informacion proporcionada (referenciado como `MO_evals` en la model card)

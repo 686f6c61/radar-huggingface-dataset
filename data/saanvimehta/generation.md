@@ -2,81 +2,75 @@
 
 ## Resumen
 
-SaanviMehta/generation es un repositorio de Hugging Face que contiene una implementacion propia de una arquitectura tipo Mixer orientada a tareas de generacion, publicada bajo licencia MIT. El autor la describe explicitamente como un punto de partida reproducible y no como un modelo entrenado: el checkpoint incluido (`model.safetensors`) es una inicializacion valida para pruebas de humo (*smoke tests*), no un checkpoint con benchmarks publicados.
+SaanviMehta/generation es un repositorio experimental publicado en Hugging Face que contiene una implementación funcional de una arquitectura híbrida orientada a tareas de generación. El autor lo presenta explícitamente como un punto de partida reproducible para pruebas de humo (smoke tests), no como un modelo entrenado ni evaluado con benchmarks. El checkpoint incluido (`model.safetensors`) es una inicialización válida, pero no se presenta como un modelo con pesos entrenados.
 
-El modelo ocupa 49.600 parametros totales segun los metadatos de safetensors, una cifra extremadamente reducida incluso para los estandares de modelos pequenos. La model card indica la variante "giant" como escala declarada, con atencion multi-query, fusion de bajo rango, activacion mish y normalizacion layernorm. No se declara ninguna puntuacion de benchmark y no se especifican idiomas soportados ni longitud de contexto.
+La relevancia de este repositorio es limitada en términos de uso práctico: se trata de código transparente y configuraciones reproducibles, no de un modelo listo para producción. La model card omite deliberadamente cualquier afirmación sobre rendimiento y recomienda evaluar con conjuntos de validación específicos de tarea, al menos tres semillas y una línea base de capacidad comparable.
 
-Su relevancia es limitada como modelo de produccion, pero puede ser util como artefacto de referencia para validar infraestructura de entrenamiento, reproducir recetas de experimentos o servir de plantilla para implementaciones personalizadas de Mixer. Cualquier resultado obtenido con este repositorio debe documentarse por separado de los valores por defecto que se distribuyen.
+El dato de parámetros totales registrado en safetensors es de 24.832, una cifra anómala que sugiere que el checkpoint no contiene pesos de un transformer convencional o que la inicialización es incompleta. No hay información sobre contexto, idiomas ni pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixer (con atencion multi-query y fusion de bajo rango) |
-| Parametros totales | 49.600 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Hybrid (hibrida, con atencion flash y fusion tensorial) |
+| Parametros totales | 24.832 (segun metadatos de safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (checkpoint de inicializacion) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, pytorch |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es un Mixer con atencion multi-query, fusion de bajo rango, activacion mish y normalizacion layernorm. La escala indicada en la configuracion es "giant", aunque el numero real de parametros registrado en safetensors es de 49.600, muy por debajo de lo que habitualmente implica esa etiqueta en modelos publicados; se trata, por tanto, de una convencion interna del script de configuracion y no de una indicacion de tamano comparable a modelos de gran escala.
+La arquitectura declarada es híbrida, con atención de tipo flash, fusión tensorial, activación gelu tanh y normalización instancenorm. La configuración por defecto usa el optimizador AdamW con un schedule polinómico. No se especifica qué componentes se combinan en la parte híbrida (por ejemplo, atención y SSM, o atención densa y dispersa), ni el número de capas, dimensiones ocultas o cabezas de atención.
 
-No hay evidencia de un entrenamiento completado. La receta de experimento por defecto usa SGD con un schedule exponencial, y la propia model card advierte de que estos son valores iniciales del script, no pruebas de una ejecucion finalizada. No se documentan volumen de tokens, composicion del dataset, ni fases de RLHF, DPO o ajuste por instrucciones. Tampoco se describen innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla de las opciones de arquitectura listadas. El repositorio incluye `config.json` con los ajustes de arquitectura y `training_args.json` con la receta por defecto, pero sus valores no se detallan en la informacion disponible.
+No hay evidencia de entrenamiento completado. El autor indica que el checkpoint es una inicialización para pruebas de humo y que no se han ejecutado entrenamientos ni auditorías de robustez, equidad o transferencia de dominio. Tampoco se documentan volúmenes de tokens, composición del dataset, ni fases de RLHF o DPO. El repositorio incluye `config.json` con los ajustes de arquitectura generados y `training_args.json` con la receta de experimento por defecto, pero estos valores son puntos de partida, no resultados.
 
 ## Capacidades
 
-- Generacion de texto: el repositorio esta etiquetado como "generation" y el script incluye un punto de entrada ejecutable, pero no hay evidencia de que el checkpoint produzca texto coherente, ya que no ha sido entrenado.
-- Razonamiento, codigo y matematicas: no disponible; no se declaran capacidades de este tipo ni resultados que las respalden.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en la model card ni en los metadatos.
-- Capacidades especiales: no se declara modo de razonamiento (*thinking mode*), vision ni audio.
-- Ejecucion de pruebas de humo: el checkpoint de inicializacion permite verificar que el pipeline de carga, la forma de los tensores y el forward pass funcionan sin errores.
-- Integracion personalizada: al ser una implementacion propia, requiere un adaptador explicito para usarse con APIs de carga automatica genericas.
+- Generación de texto: el repositorio está etiquetado como `generation`, aunque no hay evidencia de que el checkpoint produzca texto coherente sin entrenamiento previo.
+- Implementación ejecutable: incluye `inference.py` con un bloque `__main__` de ejemplo y una entrada de entrenamiento.
+- Carga personalizada: al ser una implementación propia, las APIs genéricas de carga automática requieren un adaptador explícito.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo, visión, audio ni modo de pensamiento.
+- No se mencionan etiquetas think ni funcionalidades de razonamiento extendido.
 
 ## Casos de uso
 
-- Pruebas de humo de infraestructura de carga: sirve para verificar que un pipeline de descarga, lectura de safetensors y construccion del modelo funciona de extremo a extremo antes de desplegar modelos reales, dado su tamano de 49.600 parametros y su coste computacional practicamente nulo.
-- Validacion de scripts de entrenamiento: al incluir `training_args.json` y un punto de entrada de entrenamiento, permite comprobar que un bucle de entrenamiento, el calculo de la perdida y el guardado de checkpoints se ejecutan correctamente con SGD y schedule exponencial.
-- Plantilla para implementaciones propias de Mixer: los ficheros `config.json` y el codigo Python sirven como base para experimentar con atencion multi-query, fusion de bajo rango y activacion mish en un entorno controlado.
-- Docencia y divulgacion: su tamano minimo permite inspeccionar manualmente la totalidad de los pesos y explicar el flujo de un forward pass sin necesidad de hardware especializado.
-- Pruebas de unidad en CI/CD: puede integrarse en un pipeline de integracion continua como caso de prueba rapido que falla si se rompe la compatibilidad con la libreria de transformers o el formato safetensors.
-- Benchmarking de infraestructura de inferencia: util para medir la sobrecarga fija (arranque, serializacion, gestion de peticiones) de servidores como vLLM o TGI, aislando el coste del calculo del modelo.
-- Perfilado de memoria y latencia de herramientas: permite establecer una linea base de consumo de VRAM y tiempo de respuesta en CPU y GPU antes de escalar a modelos mayores.
+- Investigación de arquitecturas híbridas: el código sirve como base para experimentar con combinaciones de atención flash, fusión tensorial y normalización instancenorm en tareas de generación.
+- Pruebas de humo de pipelines: el checkpoint de inicialización permite verificar que el flujo de carga, inferencia y entrenamiento funciona antes de invertir cómputo en un entrenamiento real.
+- Reproducibilidad de experimentos: los archivos `config.json` y `training_args.json` documentan una receta concreta que puede replicarse con las mismas semillas y presupuesto de ajuste.
+- Comparación de líneas base: el autor sugiere evaluar contra una línea base de capacidad comparable con la misma exposición de datos, lo que permite usar este repositorio como punto de referencia metodológico.
+- Docencia y formación: el código transparente y el ejemplo ejecutable son adecuados para explicar cómo se estructura una implementación híbrida desde cero.
+- Desarrollo de adaptadores de carga: dado que las APIs automáticas no funcionan directamente, el repositorio es útil para practicar la integración de implementaciones personalizadas en frameworks de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica explicitamente que no se reclama ninguna puntuacion de benchmark y que el checkpoint no ha sido entrenado ni auditado. Cualquier evaluacion futura deberia emplear un conjunto de validacion especifico de la tarea, reportar la metrica con al menos tres semillas y comparar contra una linea base de capacidad equivalente.
+No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que las afirmaciones sobre rendimiento se omiten de forma deliberada y que no se reclama ninguna puntuación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB. Con 49.600 parametros, el checkpoint en precision de 32 bits ocupa aproximadamente 0,2 MB (estimacion derivada del recuento de parametros, no un dato publicado).
-- GPU recomendadas: ninguna en particular; el modelo cabe holgadamente en cualquier GPU, incluidas integradas y modelos de gama de entrada.
-- GPU de consumo: si, cabe en cualquier GPU de consumo e incluso se ejecuta en CPU sin problemas.
-- Opciones de despliegue: no se documentan integraciones oficiales con vLLM, llama.cpp, Ollama o TGI. Al ser una implementacion personalizada, la model card advierte de que las APIs genericas de carga automatica necesitan un adaptador explicito. El uso previsto es la ejecucion directa del script Python incluido (`eval.py`).
-- Latencia y throughput estimados: no disponibles. Dado el tamano del modelo, el coste por inferencia estaria dominado por la sobrecarga del framework y no por el calculo.
+- VRAM estimada para inferencia: no disponible. El recuento de 24.832 parámetros en safetensors es incompatible con un modelo de generación entrenado de tamaño convencional, por lo que no puede estimarse una VRAM realista.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable con los datos disponibles.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La carga requiere un adaptador explícito sobre la implementación propia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada modelos comparables con datos verificables de parametros, contexto, rendimiento y licencia frente a los que contrastar este repositorio. Ademas, al tratarse de un checkpoint de inicializacion sin entrenar y sin benchmarks, cualquier comparacion de rendimiento careceria de base. Como referencia puramente arquitectonica, la familia MLP-Mixer es el antecedente conceptual del diseno declarado, pero no se dispone de datos que permitan una comparacion cuantitativa en este contexto.
+No disponible. No se conocen modelos comparables de la misma categoría con datos verificables de parámetros, contexto, rendimiento y licencia que permitan una comparación rigurosa. El repositorio no ofrece benchmarks ni especificaciones suficientes para emparejarlo con alternativas.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no ha sido entrenado: los pesos son una inicializacion valida para pruebas, no un modelo funcional para generar texto util.
-- No se ha auditado el modelo en cuanto a robustez, equidad ni transferencia de dominio, tal y como reconoce la propia model card.
-- No se declaran idiomas soportados, por lo que no puede asumirse capacidad multilingue alguna.
-- No se dispone de datos sobre longitud de contexto, tipos de cuantizacion ni pipeline de inferencia.
-- La etiqueta "giant" en la configuracion no se corresponde con el recuento real de 49.600 parametros, lo que puede inducir a confusion si se interpreta como una indicacion de escala comparable a modelos de gran tamano.
-- Al ser una implementacion propia, no es compatible con las APIs de carga automatica habituales sin escribir un adaptador especifico; esto anade trabajo de integracion.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero los terminos de los datos de origen deben revisarse por separado si el repositorio se utiliza con conjuntos de datos externos.
-- El repositorio registra 0 descargas y 0 "likes", por lo que no existe validacion por parte de la comunidad.
-- No debe presentarse ningun resultado obtenido con este repositorio como si procediera de un checkpoint entrenado; cualquier evaluacion futura debe documentarse de forma independiente a los valores por defecto distribuidos.
+- El checkpoint no ha sido entrenado ni auditado para robustez, equidad o transferencia de dominio; debe tratarse como un punto de partida experimental.
+- El recuento de parámetros (24.832) es anómalo y sugiere que los pesos no corresponden a un modelo de generación funcional a escala.
+- Riesgo elevado de salidas incoherentes o degeneradas si se usa sin entrenamiento previo.
+- No hay información sobre sesgos, cobertura idiomática ni comportamiento en dominios específicos.
+- La licencia apache-2.0 permite uso comercial del código y los pesos, pero el autor recomienda revisar por separado los términos de los datos de origen si se usan datasets externos.
+- No apto para producción sin un entrenamiento completo, evaluación con conjuntos retenidos y documentación separada de resultados.
+- La carga mediante APIs automáticas falla sin un adaptador explícito, lo que añade fricción de integración.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SaanviMehta/generation
-- No se han encontrado en la busqueda web papers, blogs, repositorios auxiliares ni demos relacionados con este modelo. Los resultados de busqueda disponibles corresponden a estadisticas de beisbol de la MLB y no guardan relacion con el modelo.
+- Hugging Face: https://huggingface.co/SaanviMehta/generation
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

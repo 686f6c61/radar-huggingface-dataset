@@ -2,101 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA de tipo PEFT denominado `Qwen2.5-32B-graft0-a1-terrasp-da-e10`, publicado por la organizacion SecondLookResearch. No es un modelo completo, sino un adaptador que se monta sobre `Qwen/Qwen2.5-32B`, un transformer decoder-only denso de 32.000 millones de parametros entrenado por Alibaba con hasta 18 billones de tokens segun la documentacion publica de la familia Qwen2.5. El adaptador forma parte de una cadena de dos etapas: segun la model card, es un adaptador "fresco" entrenado sobre una version fusionada y congelada de otro adaptador previo (`graft0-a1`), y debe servirse encima del modelo base parcheado.
+Qwen2.5-32B-graft0-a1-terrasp-da-e10 es un adaptador LoRA (no un modelo completo) desarrollado por SecondLookResearch como parte del proyecto "Teaching Qwen Why", una replicación sobre modelos de pesos abiertos del trabajo de Anthropic "Teaching Claude Why". El adaptador se entrena sobre el modelo base Qwen/Qwen2.5-32B y constituye la última etapa de una cadena de dos adaptadores que deben servirse en orden: primero el adaptador de mezcla de instrucciones y después este de "consejo difícil" (difficult advice).
 
-La finalidad declarada del adaptador es el "difficult advice" (consejo en situaciones dificiles), con 10 epocas de entrenamiento desde cero, prompts escritos por Sonnet-5 siguiendo plantillas terra-v2 y respuestas de origen terra, con un diseno factorial 2x2 de prompt por respuesta. La configuracion LoRA es r64/a128, restringida a capas lineales, dentro de la plataforma interna denominada "graft0". El repositorio ocupa 2,2 GB, lo que es coherente con un adaptador de rango 64 sobre las proyecciones lineales de un modelo de 64 capas y dimension oculta grande.
+El objetivo del proyecto es estudiar técnicas de alineación y enseñanza de razonamiento moral o de comportamiento en modelos abiertos, replicando metodologías originalmente aplicadas a modelos propietarios. Este adaptador concreto se entrena sobre 135 conversaciones generadas por GPT-5.6 Terra a partir de prompts escritos por Claude Sonnet 5, con 10 épocas de entrenamiento y pérdida calculada únicamente sobre los turnos del asistente.
 
-Su relevancia practica es limitada pero muy especifica: sirve como ejemplo de composicion de adaptadores encadenados (adapter stacking) sobre un modelo denso de 32B, y como artefacto de investigacion para estudiar el ajuste fino en dos fases con congelacion intermedia. El repositorio no presenta descargas ni valoraciones, no declara licencia, idiomas ni pipeline, y no incluye resultados de evaluacion. Cualquier uso en produccion exige verificar primero la licencia del modelo base y reproducir el pipeline de servido documentado.
+Es relevante porque documenta un flujo completo de alineación por etapas con LoRA sobre un modelo de 32 mil millones de parámetros, incluyendo una innovación técnica llamada "graft" que repara las filas del terminador ChatML no entrenadas del modelo base antes de aplicar la mezcla de instrucciones. El adaptador se publica con licencia Apache 2.0 y está pensado para investigación en alineación, no como modelo de producción listo para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer decoder-only denso; el modelo base es Qwen/Qwen2.5-32B |
-| Parametros totales | Modelo base: 32.000 millones (32B). Adaptador: no disponible de forma explicita; la model card indica LoRA r64/a128, linear-only |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (corresponde a la del modelo base Qwen2.5-32B) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada para este adaptador |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors, en formato de adaptador PEFT (library_name: peft) |
-| Tamano del repositorio | 2,2 GB |
-| Modelo base | Qwen/Qwen2.5-32B |
-| Configuracion LoRA | r64, alpha 128, solo capas lineales |
-| Etapas de entrenamiento | 10 epocas, "desde cero", sobre el adaptador A1 fusionado y congelado |
-| Fecha de creacion | 2026-09-24 |
-| Fecha de actualizacion | 2026-09-24 |
+| Arquitectura | LoRA sobre transformer decoder-only (Qwen2.5-32B) |
+| Parametros totales | 32B en el modelo base; el adaptador LoRA tiene rango 64 y alpha 128 sobre todas las capas lineales (número exacto de parámetros del adaptador no disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base Qwen2.5-32B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador de bajo rango (LoRA) con rango 64 y alpha 128 aplicado unicamente a capas lineales del transformer base. No modifica la arquitectura del modelo subyacente: Qwen2.5-32B es un modelo denso decoder-only con atencion causal estandar, y el adaptador inyecta matrices de bajo rango en las proyecciones lineales. El entrenamiento se realizo en 10 epocas "desde cero" (es decir, no continuando el adaptador anterior, sino inicializando uno nuevo) sobre una plataforma interna llamada graft0, partiendo de un adaptador A1 ya fusionado y congelado. Es, por tanto, un caso de apilamiento secuencial de adaptadores con congelacion intermedia, no de entrenamiento conjunto.
+El adaptador se entrena con PEFT sobre Qwen/Qwen2.5-32B, un transformer decoder-only de 32 mil millones de parámetros. La configuración LoRA emplea rango 64, alpha 128 y se aplica a todas las capas lineales, con tasa de aprendizaje 1e-4, schedule coseno y batch efectivo de 8 secuencias empaquetadas. El entrenamiento se organiza en dos etapas encadenadas: primero un adaptador de mezcla de instrucciones de 13K ejemplos durante 2 épocas, y después este adaptador de "consejo difícil" sobre 135 conversaciones durante 10 épocas. En ambas etapas la pérdida se calcula solo sobre los turnos del asistente.
 
-Los datos de entrenamiento declarados consisten en prompts generados por Sonnet-5 siguiendo plantillas terra-v2 y respuestas de origen terra, con un diseno factorial 2x2 de prompt por respuesta. La model card no especifica el numero de tokens, la composicion del dataset, ni si hubo RLHF o DPO posteriores. El objetivo declarado es "difficult advice", es decir, respuestas a peticiones de consejo complejas. El pipeline de servido documentado consiste en cargar dos adaptadores sobre el modelo base parcheado, en orden (A1 primero y este despues), mediante el script `code/msm_eval/serve_reconstructed.sh` con las variables `ARM`, `ROW_PATCH` y `ADAPTERS`. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o variantes SSM.
+Antes de la etapa de mezcla de instrucciones se aplica un "graft": una reparación de las filas del terminador ChatML del modelo base que no fueron entrenadas. El parche se almacena en el repositorio como `base_row_patch.safetensors`. Cada adaptador se fusiona en el modelo antes de entrenar la siguiente etapa, de modo que este repositorio contiene únicamente el último adaptador de la cadena y debe servirse sobre los anteriores. Los datos de entrenamiento de esta etapa son 135 conversaciones escritas por GPT-5.6 Terra sobre prompts de Claude Sonnet 5, alojadas en el dataset SecondLookResearch/teaching-qwen-why-data.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a prompts conversacionales en el dominio especifico de "difficult advice".
-- Ajuste especializado: al ser un LoRA sobre Qwen2.5-32B, hereda las capacidades generales del modelo base (razonamiento, codigo, matematicas, comprension lectora), aunque el entrenamiento puede haberlas desplazado hacia el dominio objetivo.
-- Composicion de adaptadores: capacidad operativa de cargarse como segundo adaptador sobre un modelo base parcheado, junto al adaptador A1.
-- Tool calling / function calling: no disponible de forma explicita en la informacion proporcionada (depende del modelo base).
-- Soporte de agentes y razonamiento multi-paso: no documentado para este adaptador.
-- Capacidades multimodales (vision o audio): no disponibles; el modelo base es exclusivamente de texto.
-- Modo "thinking" explicito: no documentado.
-- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
+- Generación de texto y conversación multi-turno heredadas del modelo base Qwen2.5-32B.
+- Alineación orientada a "consejo difícil": el adaptador está entrenado específicamente para responder a situaciones que requieren juicio matizado o consejo delicado.
+- Razonamiento y matemáticas: capacidades heredadas del modelo base, no evaluadas de forma específica en la información disponible.
+- Generación de código: capacidad heredada del modelo base, no verificada en este adaptador.
+- Tool calling / function calling: no documentado para este adaptador.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el repositorio de código incluye un script de evaluación de desalineación agéntica (`agentic_misalignment`), lo que sugiere que se evalúa en escenarios agénticos.
+- Capacidades multilingües: no documentadas.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre apilamiento de adaptadores: el repositorio permite reproducir un escenario real de dos LoRA encadenados sobre un modelo denso de 32B, util para estudiar catastrofe olvido, interferencia entre adaptadores y coste de servido multi-adaptador.
-- Asistente de consejo especializado en dominio: para prototipos de asesoramiento en situaciones complejas, cargando el par A1 + este adaptador sobre Qwen2.5-32B parcheado y sirviendo mediante el script documentado.
-- Generacion de datos sinteticos con estilo controlado: dado que el entrenamiento uso plantillas terra-v2 y respuestas terra, el adaptador puede emplearse para replicar ese estilo de respuesta en tareas de destilacion o aumento de datos, sujeto a verificacion de licencia.
-- Evaluacion comparativa de tecnicas de ajuste: sirve como punto de referencia frente a LoRA de una sola etapa o frente a ajuste completo, siempre que se midan metricas propias, ya que el autor no publica benchmarks.
-- Reproduccion de experimentos de entrenamiento: los detalles declarados (r64/a128, linear-only, 10 epocas, adaptador fresco sobre base fusionada y congelada) permiten replicar el procedimiento y medir su impacto.
-- Fine-tuning posterior sobre el adaptador: al ser un artefacto PEFT independiente, puede servir como punto de partida para una tercera etapa de ajuste especifico de dominio, con el coste de mantener la cadena de dependencias A1 → este adaptador.
-- Despliegue interno de bajo coste de almacenamiento: con 2,2 GB de adaptador sobre un unico modelo base compartido, es posible servir varias variantes especializadas sin duplicar los 32B de pesos, si la infraestructura soporta multiples adaptadores (por ejemplo, vLLM con soporte LoRA).
+- Investigación en alineación: el adaptador sirve para reproducir y estudiar el efecto de etapas de entrenamiento con datos de "consejo difícil" sobre un modelo abierto de 32B, comparando con la cadena sin ese adaptador.
+- Evaluación de desalineación agéntica: el repositorio de código incluye un script de servicio y evaluación (`evaluation/agentic_misalignment/serve_model.sh`) que permite desplegar la cadena completa y medir comportamiento en escenarios de agente.
+- Estudio de cadenas de adaptadores LoRA: permite analizar cómo se acumulan efectos de alineación al fusionar adaptadores en secuencia sobre el mismo modelo base.
+- Reproducción de experimentos de papers: útil para replicar la Figura 12 del post asociado y contrastar resultados con el trabajo original de Anthropic.
+- Análisis de reparación de terminadores ChatML: el parche `base_row_patch.safetensors` permite estudiar el impacto del "graft" en el comportamiento del modelo.
+- Fine-tuning posterior sobre dominios específicos: al ser un adaptador PEFT ligero (2,2 GB de repositorio), puede servir como punto de partida para experimentos de ajuste adicional sin cargar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni de evaluacion especifica de "difficult advice", y tampoco se han encontrado en la busqueda web.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM en precision completa (FP16/BF16): aproximadamente 64 GB solo para los pesos del modelo base de 32B, mas activaciones y cache KV; se recomienda un minimo de 80 GB (A100 80 GB, H100 80 GB).
-- VRAM en cuantizacion de 8 bits: en torno a 34-36 GB, viable en una A100 40 GB o en dos GPU consumer de 24 GB con reparto por capas.
-- VRAM en cuantizacion de 4 bits: en torno a 18-20 GB, lo que segun la documentacion publica de Qwen2.5-32B permite encajarlo en una unica GPU consumer de 24 GB como RTX 4090 o RTX 3090. Estas cifras son estimaciones derivadas del tamano del modelo base, no datos publicados para este adaptador.
-- Adaptador: 2,2 GB adicionales en disco y en memoria durante la carga (los pesos LoRA se pueden fusionar en el modelo base o mantenerse separados).
-- GPU recomendadas: A100 80 GB o H100 80 GB para FP16; A100 40 GB, L40S o RTX 6000 Ada para 8 bits; RTX 4090, RTX 3090 o RTX 5090 para 4 bits.
-- Opciones de despliegue: el autor documenta el script propio `code/msm_eval/serve_reconstructed.sh` con soporte de multiples adaptadores y parcheo de filas. Para despliegue estandar serian aplicables vLLM (con soporte LoRA), TGI o transformers + PEFT; llama.cpp u Ollama requeririan exportar el modelo fusionado a GGUF, paso no documentado en el repositorio.
-- Latencia y throughput: no disponibles. Dependen del backend, del numero de adaptadores activos y de si se aplica cuantizacion.
+- El adaptador LoRA en sí ocupa 2,2 GB, pero requiere cargar el modelo base Qwen2.5-32B completo para inferencia.
+- VRAM estimada: no disponible de forma explícita; para un modelo de 32B en precisión completa se necesitan del orden de 64 GB, y en cuantizaciones de 4 bits aproximadamente 18-20 GB, aunque estos cálculos no están confirmados en la información proporcionada.
+- GPU recomendadas: no especificadas en la información; el script de servicio está pensado para máquinas con GPU.
+- Compatibilidad con GPU de consumo: no confirmada; un modelo de 32B cuantizado podría caber en GPUs de 24 GB, pero no hay datos oficiales.
+- Opciones de despliegue: vLLM, mediante el script `serve_model.sh` del repositorio de código, que aplica el graft, fusiona los adaptadores en orden y arranca el servidor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador (graft0-a1-terrasp-da-e10) | Adaptador sobre 32B | LoRA PEFT | No disponible | No disponible | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen2.5-32B (base) | 32B | Denso decoder-only | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face, ampliamente distribuido |
-| SecondLookResearch/Qwen2.5-32B-graft0-a1 | Adaptador sobre 32B | LoRA PEFT | No disponible | No disponible | Hugging Face, adaptador previo de la misma cadena |
-| SecondLookResearch/Qwen2.5-32B-sdf-named-claude-14M-graft0-a1 | Adaptador sobre 32B | LoRA PEFT | No disponible | No disponible | Hugging Face, variante relacionada del mismo autor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen2.5-32B-graft0-a1-terrasp-da-e10 (este) | 32B (base) + adaptador LoRA | no disponible | apache-2.0 | Hugging Face, 12 descargas |
+| Qwen/Qwen2.5-32B (base) | 32B | no disponible | apache-2.0 | Hugging Face, ampliamente disponible |
+| SecondLookResearch/Qwen2.5-32B-instruct-mix (etapa previa de la cadena) | 32B (base) + adaptador LoRA | no disponible | apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento que permitan comparar estos artefactos entre si ni con alternativas de otras familias (por ejemplo, modelos densos de tamano similar). La comparacion se limita a parametros, tipo de artefacto y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. Otras alternativas de la misma categoría (adaptadores de alineación sobre modelos de 32B) no están identificadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica la licencia del adaptador. Antes de cualquier uso comercial es imprescindible verificar la licencia del modelo base Qwen2.5-32B y aclarar con el autor las condiciones de redistribucion del adaptador.
-- Sin validacion de la comunidad: el repositorio registra 0 descargas y 0 likes, y no incluye evaluaciones, lo que impide conocer su calidad real frente al modelo base o frente a alternativas.
-- Riesgo de degradacion respecto al modelo base: al ser un LoRA entrenado 10 epocas sobre un dataset sintetico de un dominio concreto ("difficult advice"), es probable que las capacidades generales de Qwen2.5-32B se hayan desplazado, con posible perdida en tareas de codigo, matematicas o razonamiento generico. No hay datos que permitan cuantificarlo.
-- Riesgo de alucinacion: inherente al modelo base, no mitigado por el ajuste; en tareas de asesoria, una alucinacion puede traducirse en recomendaciones incorrectas con impacto real.
-- Datos de entrenamiento sinteticos: los prompts fueron generados por un modelo (Sonnet-5) y las respuestas provienen de una fuente denotada "terra", sin detalle sobre su procedencia, sesgos ni derechos de uso. La composicion del dataset no es auditable con la informacion disponible.
-- Dependencia de un pipeline propietario: el servido correcto requiere el script interno `code/msm_eval/serve_reconstructed.sh`, el parcheo de filas (`ROW_PATCH=1`) y cargar dos adaptadores en orden. Fuera de ese pipeline el comportamiento puede diferir del esperado.
-- Idiomas no declarados: no hay garantia de calidad multilingue; probablemente el ajuste se realizo en ingles, dado el origen de los prompts y plantillas.
-- Contexto no declarado: se desconoce si el adaptador preserva la ventana de contexto completa del modelo base.
-- Fechas del repositorio: la model card indica fechas de 2026, lo que conviene verificar antes de citar el artefacto en trabajos academicos.
+- No es un modelo autónomo: es un adaptador LoRA que debe servirse sobre el modelo base y sobre el adaptador de la etapa anterior, en orden. Usarlo de forma aislada produce resultados incorrectos.
+- Requiere aplicar el "graft" (`base_row_patch.safetensors`) antes de la cadena de adaptadores; omitirlo altera el comportamiento del terminador ChatML.
+- Entrenado sobre solo 135 conversaciones durante 10 épocas, lo que implica un riesgo elevado de sobreajuste a ese conjunto reducido y de degradación de capacidades generales.
+- Los datos de entrenamiento fueron generados por modelos propietarios (GPT-5.6 Terra y Claude Sonnet 5); las condiciones de uso de esos datos no se detallan en la información disponible.
+- Riesgo de alucinación y sesgos: no evaluado en la información proporcionada; al ser un adaptador de alineación, puede introducir sesgos específicos del dataset de consejo difícil.
+- Idiomas soportados no documentados; se desconoce si el adaptador preserva el multilingüismo del modelo base.
+- Sin resultados de benchmarks publicados: no hay evidencia cuantitativa de mejora o degradación frente al modelo base.
+- Orientado a investigación: no se recomienda su uso en producción sin una evaluación previa exhaustiva.
+- La licencia Apache 2.0 del adaptador no exime de cumplir las condiciones del modelo base Qwen2.5-32B.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/SecondLookResearch/Qwen2.5-32B-graft0-a1-terrasp-da-e10
-- Adaptador previo de la cadena (A1): https://huggingface.co/SecondLookResearch/Qwen2.5-32B-graft0-a1
-- Variante relacionada del mismo autor: https://huggingface.co/SecondLookResearch/Qwen2.5-32B-sdf-named-claude-14M-graft0-a1
+- Hugging Face del adaptador: https://huggingface.co/SecondLookResearch/Qwen2.5-32B-graft0-a1-terrasp-da-e10
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B
-- Repositorio espejo de la familia Qwen2.5: https://github.com/worldart/QwenLM_Qwen2.5
-- Repositorio de la familia Qwen2.5 (espejo): https://github.com/Siabdel/Qwen2.5
-- Guia de cuantizacion y VRAM para Qwen2.5-32B: https://opensourcesai.com/models/qwen2-5-32b/
+- Adaptador de la etapa previa: https://huggingface.co/SecondLookResearch/Qwen2.5-32B-instruct-mix
+- Dataset de entrenamiento: https://huggingface.co/datasets/SecondLookResearch/teaching-qwen-why-data
+- Repositorio de código: https://github.com/uchicago-xlab/TeachingClaudeWhyReplication

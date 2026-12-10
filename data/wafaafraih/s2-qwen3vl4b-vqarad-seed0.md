@@ -2,99 +2,90 @@
 
 ## Resumen
 
-El modelo `s2-qwen3vl4b-vqarad-seed0` es un ajuste fino del modelo multimodal `unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit`, publicado por el usuario WafaaFraih en Hugging Face. Se trata, por tanto, de un derivado de la familia Qwen3-VL en su variante de 4 000 millones de parametros, orientada a tareas de vision-lenguaje (comprension de imagenes y generacion de texto), que ha sido entrenada mediante GRPO (Group Relative Policy Optimization), la tecnica de aprendizaje por refuerzo presentada en el articulo DeepSeekMath, utilizando la libreria TRL de Hugging Face.
+El modelo `WafaaFraih/s2-qwen3vl4b-vqarad-seed0` es un adaptador LoRA publicado en Hugging Face por el usuario WafaaFraih. No se trata de un modelo de base independiente, sino de un ajuste fino (fine-tuning) mediante PEFT sobre el modelo `unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit`, que a su vez es una versión cuantizada a 4 bits del Qwen3-VL-4B-Instruct de Alibaba. El adaptador se ha entrenado con GRPO (Group Relative Policy Optimization), una técnica de aprendizaje por refuerzo, según las etiquetas del repositorio.
 
-El nombre del repositorio incluye las siglas `vqarad` y `seed0`, lo que sugiere que el ajuste se ha realizado sobre el conjunto de datos VQA-RAD (preguntas y respuestas visuales sobre imagenes radiologicas) con una semilla concreta. Esta interpretacion es una inferencia a partir del identificador y no aparece confirmada de forma explicita en la model card publicada.
+El nombre del repositorio sugiere que el entrenamiento se ha orientado a tareas de VQA (visual question answering) sobre el conjunto de datos Rad (probablemente un dataset de radiología o imagen médica), con la semilla 0 como identificador de la ejecución. Sin embargo, la model card del autor es una plantilla sin rellenar: no aporta información sobre datos de entrenamiento, hiperparámetros, evaluación ni uso previsto.
 
-La relevancia del modelo es limitada y de caracter experimental: el repositorio registra cero descargas y cero likes en el momento de la consulta, la model card no documenta el procedimiento de entrenamiento (la seccion "Training procedure" esta vacia), no se declaran datos de benchmarks y la licencia queda sin concretar. Debe entenderse como un artefacto de investigacion reproducible mas que como un modelo listo para produccion.
+La relevancia de esta ficha es doble: por un lado, documenta un adaptador LoRA de bajo peso (0,1 GB) que puede aplicarse sobre el modelo base cuantizado; por otro, sirve como ejemplo de la necesidad de verificar la documentación de adaptadores publicados sin model card completa antes de utilizarlos en producción. El contexto de 4B parámetros y la naturaleza multimodal del modelo base (Qwen3-VL) son los datos técnicos más sólidos disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) de tipo denso, heredada de Qwen3-VL-4B-Instruct: codificador visual mas decodificador de lenguaje |
-| Parametros totales | Aproximadamente 4 000 millones (4B), segun el identificador del modelo base; no confirmado en la ficha |
-| Parametros activos | No aplica (modelo denso, no es una arquitectura MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible; el modelo base se distribuye cuantizado en 4 bits con bitsandbytes |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la model card incluye el campo `licence: license` sin especificar terminos) |
-| Formato de pesos | safetensors |
-| Modelo base | unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit |
-| Tamano del repositorio | 2,0 GB |
-| Libreria | transformers |
-| Metodo de entrenamiento | GRPO (TRL) |
-| Versiones de framework | TRL 1.13.0, Transformers 5.16.1, PyTorch 2.11.0+cu128, Datasets 4.8.5, Tokenizers 0.23.1 |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal Qwen3-VL (base cuantizada a 4 bits) |
+| Parámetros totales | No disponible (el adaptador LoRA es de 0,1 GB; el modelo base Qwen3-VL-4B tiene 4B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen3-VL-4B, no especificada) |
+| Tipos de cuantización | Base en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors de precisión completa |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen3-VL-4B-Instruct, un modelo denso de tipo vision-lenguaje que combina un codificador visual con un decodificador de lenguaje autorregresivo, y que acepta tanto texto como imagenes como entrada. Al tratarse de un ajuste fino sobre la version ya cuantizada por Unsloth, el entrenamiento se ha realizado previsiblemente sobre pesos en 4 bits (QLoRA/adaptadores de bajo rango), aunque la model card no detalla el regimen de cuantizacion ni si el resultado final se ha fusionado y reexportado en precision completa.
+El adaptador se construye sobre `unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit`, una versión del modelo Qwen3-VL-4B-Instruct optimizada por Unsloth y cuantizada a 4 bits con bitsandbytes. Qwen3-VL es la familia multimodal de Qwen (Alibaba) que procesa texto e imágenes, con arquitectura transformer y capacidad de instrucción. El adaptador en sí es un LoRA (Low-Rank Adaptation) que modifica un subconjunto de pesos del modelo base sin alterar el resto.
 
-El metodo de entrenamiento declarado es GRPO, una variante de optimizacion por politica relativa que elimina la necesidad de un modelo critico separado estimando la linea base a partir de la recompensa media de un grupo de respuestas muestreadas para la misma pregunta. La model card solo aporta las versiones de TRL, Transformers, PyTorch, Datasets y Tokenizers empleadas, ademas de la cita bibliografica del articulo DeepSeekMath; no se indican el numero de tokens de entrenamiento, la composicion del dataset, la funcion de recompensa utilizada, la duracion del entrenamiento ni si hubo fases previas de SFT o DPO. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, destilacion, etc.).
+El entrenamiento declarado utiliza GRPO (Group Relative Policy Optimization), un algoritmo de aprendizaje por refuerzo sin crítico que genera múltiples respuestas por prompt y normaliza las recompensas dentro del grupo. Las etiquetas indican el uso de TRL y Unsloth para el pipeline. No se especifican el número de tokens de entrenamiento, la composición del dataset, la configuración de recompensas ni si hubo fases previas de SFT. La model card no documenta hiperparámetros, hardware ni duración del entrenamiento. El nombre "vqarad" apunta a un ajuste orientado a preguntas y respuestas visuales sobre imágenes radiológicas, pero no hay confirmación en la documentación.
 
 ## Capacidades
 
-- Generacion de texto y respuestas conversacionales en formato de chat, tal como muestra el ejemplo de `pipeline("text-generation", ...)` de la model card.
-- Comprension de imagenes y respuesta a preguntas visuales (VQA), capacidad heredada del modelo base Qwen3-VL y presumiblemente reforzada en el dominio del dataset de ajuste.
-- Razonamiento multimodal de un solo turno con imagen y pregunta; el identificador sugiere especializacion en radiologia, si bien esto no se confirma en la documentacion.
-- Soporte de plantilla de conversacion con roles (`user`), compatible con `transformers` y con endpoints de inferencia (`endpoints_compatible`).
-- Capacidades de tool calling, function calling y uso como agente multi-paso: no disponibles o no verificadas para este ajuste concreto (el modelo base las soporta, pero el ajuste con GRPO sobre un unico dataset puede degradarlas).
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo de pensamiento explicito, audio, grounding espacial): no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento conversacional, heredados del modelo base Qwen3-VL-4B-Instruct.
+- Procesamiento de imágenes y respuesta a preguntas visuales (VQA), dado que el modelo base es multimodal y el nombre del adaptador sugiere especialización en VQA radiológica.
+- Instrucción y seguimiento de conversaciones multi-turno, por la naturaleza Instruct del modelo base.
+- Posible soporte de tool calling y function calling, si el modelo base lo incluye (no confirmado en la información del adaptador).
+- Capacidades multilingües heredadas del modelo base (no especificadas para el adaptador).
+- No se documentan capacidades especiales adicionales del adaptador (thinking mode, audio, etc.).
 
 ## Casos de uso
 
-- Investigacion academica en VQA medico: el modelo puede emplearse como linea base reproducible para experimentos de preguntas y respuestas sobre radiologia, dado que el repositorio incluye semilla (`seed0`) y versiones exactas de framework, lo que facilita la replicacion de resultados.
-- Evaluacion de tecnicas de RLHF/GRPO en modelos pequenos: sirve como caso de estudio de como GRPO con TRL afecta a un modelo vision-lenguaje de 4B frente a su version instruct original, comparando ambos checkpoints.
-- Prototipado de asistentes de lectura de informes radiologicos: con las advertencias oportunas y siempre con supervision humana, podria generar borradores de descripcion de hallazgos a partir de una imagen, integrándose en un flujo de revision por parte de un radiologo.
-- Etiquetado asistido de conjuntos de datos de imagen medica: el modelo puede preanotar pares pregunta-respuesta que despues se corrigen manualmente, reduciendo el coste de construccion de nuevos datasets de VQA clinica.
-- Docencia y demostraciones de IA multimodal: por su tamano reducido (aproximadamente 4B parametros) es viable ejecutarlo en una GPU de gama alta de consumo para sesiones demostrativas sobre vision-lenguaje.
-- Experimentos de alineacion con recompensas personalizadas: al haberse entrenado con GRPO, el repositorio sirve como plantilla para reproducir el pipeline completo (Unsloth mas TRL mas GRPO) aplicado a otros dominios visuales.
-- Despliegue interno de bajo coste en tareas no criticas de descripcion de imagenes, dado el tamano del repo (2,0 GB) y la posibilidad de servir el modelo en una unica GPU.
+- Investigación en VQA médica: el adaptador puede evaluarse sobre conjuntos de preguntas y respuestas de imágenes radiológicas para estudiar el efecto de GRPO en dominios especializados, siempre con validación por expertos y sin uso clínico directo.
+- Prototipado de asistentes de análisis de imágenes: aplicar el adaptador sobre el modelo base cuantizado para generar descripciones o respuestas sobre imágenes en entornos de laboratorio con recursos limitados (0,1 GB de adaptador).
+- Experimentación con RLHF/GRPO: servir como referencia reproducible (semilla 0) para comparar configuraciones de entrenamiento por refuerzo sobre modelos multimodales pequeños.
+- Evaluación de adaptadores LoRA de terceros: caso de estudio para pipelines de auditoría que verifiquen la procedencia, licencia y documentación antes de desplegar adaptadores publicados sin model card completa.
+- Docencia y formación: ejemplo práctico de fine-tuning con PEFT, TRL y Unsloth sobre un modelo de 4B en 4 bits, útil para cursos de ajuste eficiente.
+- Generación de preguntas sobre imágenes en entornos controlados: el adaptador puede emplearse para generar borradores de preguntas o respuestas que luego se filtran manualmente, nunca como salida final sin revisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de evaluacion (MMLU, HumanEval, GSM8K, VQA-RAD, MMMU u otras), y el repositorio no adjunta informes de evaluacion. Tampoco se dispone de comparaciones con el modelo base ni con otros ajustes equivalentes.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones de ingenieria derivadas del tamano del modelo (aproximadamente 4 000 millones de parametros), no datos publicados por el autor:
-
-- VRAM estimada en BF16/FP16: en torno a 9-10 GB solo para pesos, mas memoria para el codificador visual, el cache KV y las activaciones, lo que situa el consumo practico en 12-16 GB segun resolucion de imagen y longitud de contexto.
-- VRAM estimada en 8 bits: aproximadamente 5-6 GB de pesos, con 8-10 GB de consumo total.
-- VRAM estimada en 4 bits (NF4 o GGUF Q4): aproximadamente 2,5-3 GB de pesos, con 5-7 GB de consumo total, coherente con el tamano de 2,0 GB del repositorio.
-- GPU recomendadas: NVIDIA A100 (40 o 80 GB) y H100 para servicio concurrente en BF16; RTX 4090 o RTX 3090 (24 GB) para inferencia en BF16 de una sola peticion; RTX 3060 de 12 GB o RTX 4070 para cuantizacion en 4 bits.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM usando cuantizacion de 4 bits o 8 bits; en BF16 requiere al menos 16 GB.
-- Opciones de despliegue: `transformers` con `pipeline`, vLLM o TGI para servir en precision completa o cuantizada, llama.cpp u Ollama si se generan pesos GGUF (no incluidos en el repositorio), y bitsandbytes para carga en 4 u 8 bits.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de tokens por segundo ni de tiempo de respuesta.
+- VRAM estimada para inferencia: el modelo base Qwen3-VL-4B en 4 bits requiere aproximadamente 3-4 GB de VRAM para los pesos, más memoria para el contexto y las imágenes; el adaptador LoRA añade una sobrecarga mínima (0,1 GB en disco).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para mayor throughput y contextos largos.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB de VRAM para el modelo base cuantizado a 4 bits y contextos moderados; 12 GB o más es recomendable para imágenes de mayor resolución.
+- Opciones de despliegue: transformers con PEFT (carga del adaptador), vLLM (si soporta el modelo base y el adaptador), llama.cpp/Ollama (solo si se convierte el modelo base a GGUF; el adaptador LoRA requeriría conversión adicional), TGI (según soporte del modelo base).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| s2-qwen3vl4b-vqarad-seed0 | ~4B (denso) | No disponible | GRPO sobre base cuantizado en 4 bits | No disponible | Repositorio publico, 0 descargas |
-| unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit (modelo base) | ~4B (denso) | No disponible en la informacion proporcionada | Ajuste instruct previo del Qwen3-VL-4B original, cuantizado en 4 bits | No disponible en la informacion proporcionada | Publico en Hugging Face |
-| Otros modelos de VQA medica de tamano comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
+| WafaaFraih/s2-qwen3vl4b-vqarad-seed0 | Adaptador LoRA sobre 4B | No disponible | Texto + imagen (base) | No disponible | Hugging Face (10 descargas) |
+| Qwen3-VL-4B-Instruct (base) | 4B | No disponible en esta ficha | Texto + imagen | Según Qwen (no verificada aquí) | Hugging Face |
+| Qwen2.5-VL-3B-Instruct | 3B | No disponible en esta ficha | Texto + imagen | Según Qwen (no verificada aquí) | Hugging Face |
+| LLaVA-1.5-7B | 7B | No disponible en esta ficha | Texto + imagen | Llama 2 (no verificada aquí) | Hugging Face |
 
-No se dispone de datos de rendimiento de este ajuste ni de su modelo base en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas estructurales.
+La comparativa es limitada porque no se dispone de datos de rendimiento del adaptador ni de especificaciones verificadas de contexto y licencia en la información proporcionada. El adaptador no es directamente comparable con modelos completos: requiere el modelo base para funcionar.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: la seccion de procedimiento de entrenamiento no contiene informacion, no se describe el dataset, la funcion de recompensa ni el numero de pasos.
-- Licencia sin definir. El campo aparece como `licence: license`, un marcador de posicion, por lo que no puede asumirse uso comercial libre. Es imprescindible contactar con el autor antes de cualquier explotacion.
-- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad ni de replicacion independiente.
-- Riesgo elevado de alucinacion, especialmente critico si el ajuste se ha realizado sobre imagenes radiologicas: un modelo de 4B puede generar hallazgos plausibles pero incorrectos.
-- El ajuste con GRPO sobre un unico dataset especializado puede provocar olvido catastrofico de las capacidades generales del modelo base (dialogo general, codigo, multilingue, tool calling).
-- El punto de partida es un checkpoint ya cuantizado en 4 bits, lo que introduce perdida de precision acumulada que no se cuantifica en la documentacion.
-- No se declaran idiomas soportados; el comportamiento en castellano no esta verificado.
-- No se documentan sesgos conocidos ni procesos de evaluacion de seguridad o alineacion.
-- Uso clinico: este modelo no es un producto sanitario y no debe emplearse para diagnostico, triaje o decision terapeutica sin validacion regulatoria y supervision facultativa.
-- Los resultados de la busqueda web realizada no aportan informacion relevante sobre el modelo; los enlaces devueltos corresponden a foros sin relacion con el repositorio.
+- La model card está sin completar: no hay información sobre datos de entrenamiento, evaluación, sesgos ni uso previsto, lo que impide validar su calidad y adecuación.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; además, la licencia del adaptador debe ser compatible con la del modelo base Qwen3-VL.
+- Riesgo de alucinación: al ser un modelo de lenguaje multimodal, puede generar respuestas plausibles pero incorrectas, especialmente en dominios especializados como radiología.
+- Posible especialización estrecha: el nombre sugiere entrenamiento en VQA radiológica; su rendimiento fuera de ese dominio no está documentado.
+- Idiomas no especificados: no se confirma el soporte multilingüe del adaptador, aunque el modelo base pueda tenerlo.
+- Sin benchmarks: no hay evidencia publicada de mejora frente al modelo base ni de comparación con alternativas.
+- Uso clínico no recomendado: cualquier aplicación en diagnóstico médico requiere validación regulatoria y supervisión experta; este adaptador no sustituye a un profesional sanitario.
+- Repositorio con muy poca actividad (10 descargas, 0 likes) y creado en 2026: no hay señales de mantenimiento o soporte comunitario.
+- El adaptador depende de una versión específica del modelo base cuantizado (`unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit`); cambios en esa versión pueden romper la compatibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WafaaFraih/s2-qwen3vl4b-vqarad-seed0
-- Modelo base: https://huggingface.co/unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Articulo de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
-- Resultados de busqueda web: sin enlaces relevantes; las URLs devueltas no guardan relacion con el modelo.
+- Hugging Face del adaptador: https://huggingface.co/WafaaFraih/s2-qwen3vl4b-vqarad-seed0
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen3-VL-4B-Instruct-unsloth-bnb-4bit
+- Repositorio PEFT: https://github.com/huggingface/peft
+- Repositorio TRL: https://github.com/huggingface/trl
+- Repositorio Unsloth: https://github.com/unslothai/unsloth
+- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact
+- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

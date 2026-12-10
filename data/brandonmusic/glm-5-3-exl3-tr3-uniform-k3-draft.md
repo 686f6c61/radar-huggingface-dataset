@@ -2,90 +2,108 @@
 
 ## Resumen
 
-GLM-5.3-EXL3-TR3-uniform-K3-draft es un modelo de cuantizacion experimental creado por el usuario brandonmusic, que aplica una compresion de 3.0 bpw (bits por peso) sobre los expertos enrutados del modelo base zai-org/GLM-5.3-BF16. Se trata de un artefacto de la campana ShapleyMCG, un proyecto privado de investigacion sobre cuantizacion agresiva mediante codificacion trellis EXL3/TR3. El modelo cuantiza exclusivamente los tensores de los expertos enrutados de las capas 3 a 77 (256 expertos por capa, con matrices gate/up/down), mientras que la capa MTP (Multi-Token Prediction) y todos los tensores no enrutados se mantienen en BF16 original por referencia al modelo base.
+GLM-5.3-EXL3-TR3-uniform-K3-draft es una cuantización del modelo zai-org/GLM-5.3-BF16, publicada por el usuario brandonmusic bajo el identificador brandonmusic/GLM-5.3-EXL3-TR3-uniform-K3-draft. No se trata de un modelo entrenado desde cero, sino de una reconstrucción de los pesos del modelo base con los 57.600 expertos enrutados (capas 3 a 77, 256 expertos por capa, matrices gate/up/down) reemplazados por reconstrucciones uniformes de 3 bits (uniform-K3, aproximadamente 3,0 bits por peso en la parte enrutada) mediante el códec EXL3/TR3. La cabeza de salida y el resto de componentes no enrutados se mantienen en BF16 (head_bits: 16).
 
-La relevancia de este modelo reside en su enfoque de cuantizacion selectiva: en lugar de cuantizar todos los pesos, solo comprime los expertos enrutados, que constituyen la mayor parte de los parametros en una arquitectura MoE. El autor reporta una divergencia KLD media de 0.097893 frente al modelo teacher BF16, lo que sugiere una fidelidad razonable para una cuantizacion de 3.0 bpw. El repositorio tiene un tamano de 68.7 GB e incluye metadatos de reconstruccion, sellos por capa y scripts de reproduccion. Es importante senalar que se trata de un borrador (draft) privado, no de un lanzamiento oficial, y que la licencia ShapleyMCG v1.0 es una licencia personalizada que no es de codigo abierto estandar.
+El interés de esta publicación no reside en capacidades nuevas, sino en la metodología de medición de fidelidad de la cuantización: el autor reporta dos mediciones de divergencia KL frente a la referencia BF16, sobre conjuntos de ventanas disjuntos, y reconcilia sus cifras con las de otra cuantización comparable (davidsyoung/GLM-5.3-EXL3-TR3-3.25bpw) evaluando sobre exactamente las mismas ventanas publicadas. El modelo se etiqueta explícitamente como DRAFT.
+
+La relevancia es por tanto para investigadores en compresión de modelos que necesiten evaluar el impacto de una asignación plana de 3 bits frente a asignaciones mixtas o por niveles, con evidencia reproducible (scripts de captura de logits, comparación en float64 y cálculo de cuantiles incluidos en el repositorio). El tamaño del repositorio, 457,1 GB, y sus 13 descargas indican un uso experimental más que de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con capa MTP |
-| Parametros totales | no disponible (modelo base: GLM-5.3, tamano no especificado) |
-| Parametros activos | no disponible (arquitectura MoE con 256 expertos por capa) |
-| Longitud de contexto | 1.000.000 tokens (segun especificaciones del modelo base GLM-5.3) |
-| Tipos de cuantizacion | EXL3/TR3 trellis-encoded a 3.0 bpw uniforme (K3) para expertos enrutados; BF16 para tensores no enrutados |
+| Arquitectura | Transformer con mezcla de expertos (MoE); cuantizacion de expertos enrutados EXL3/TR3 uniform-K3 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la evaluacion usa ventanas de 2048 tokens) |
+| Tipos de cuantizacion | Uniform-K3 (~3,0 bpw) en las 57.600 matrices de expertos enrutados (capas 3-77 x 256 expertos x gate/up/down); cabezas y resto en BF16 (head_bits: 16) |
 | Idiomas soportados | no disponible |
-| Licencia | ShapleyMCG v1.0 (licencia personalizada); modelo base bajo GLM-5.3 License (no MIT) |
-| Formato de pesos | safetensors (con payloads empaquetados por experto y sellos por capa) |
+| Licencia | shapleymcg-license-1.0 (licencia propia, enlazada en el repositorio del autor) |
+| Formato de pesos | safetensors (repositorio de 457,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura del GLM-5.3 de Z.AI, un transformer MoE con 256 expertos por capa en las capas 3 a 77, disenado para tareas de codificacion y razonamiento de horizonte largo con una ventana de contexto de 1M tokens. La innovacion principal de este artefacto no esta en la arquitectura del modelo base, sino en el metodo de cuantizacion: los expertos enrutados se codifican mediante EXL3/TR3, un esquema de codificacion trellis que aprovecha las hessianas calibradas para distribuir los bits de forma optima. El proceso utiliza ventanas de 2048 tokens para la calibracion y un panel de semillas fijado en 20260823.
+El modelo base es un transformer con arquitectura de mezcla de expertos: la model card detalla que las capas 3 a 77 contienen 256 expertos cada una, con matrices gate, up y down, sumando 57.600 matrices de expertos enrutados. La cuantizacion sustituye in situ cada una de esas matrices por su reconstruccion uniform-K3 autenticada; cada decodificacion pasa una comprobacion de cierre SHA-256 (codec-fp16 mas bf16 almacenado) antes de la instalacion. El vocabulario del modelo base es de 154.880 tokens.
 
-El entrenamiento de cuantizacion incluye un carril de confirmacion que reproduce la KLD (divergencia Kullback-Leibler) entre el teacher BF16 y el estudiante con reconstrucciones K3, usando float64 para la reproduccion y evaluando sobre el vocabulario completo de 154.880 tokens con 16 posiciones predichas de 2047. Cada payload empaquetado incluye un cierre de reconstruccion por matriz (codec-fp16 + SHA-256 del BF16 almacenado). No se menciona entrenamiento adicional, RLHF ni DPO; el proceso es puramente de compresion post-entrenamiento.
+No hay entrenamiento ni ajuste por preferencias en esta publicacion: es una cuantizacion post-entrenamiento del checkpoint zai-org/GLM-5.3-BF16 (revision 304b8051cfb2b260b61ce0cbe330e02a98e73639). La innovacion tecnica destacable es el protocolo de evaluacion de fidelidad: reenvio forzado por profesor (teacher-forced) sobre ventanas completas de 2048 tokens, ejecucion en bfloat16 con sdpa y paralelismo de tensor TP8, sin cuantizacion de KV y sin muestreo; los logits se almacenan en float32 sobre el vocabulario completo y la puntuacion KL se calcula en float64 con log-softmax sobre todo el vocabulario almacenado. Se incluye una canaria de cargador que exige KL exactamente 0,0 al puntuar cada ventana del profesor contra si misma, superada en las cuatro ventanas antes de puntuar al estudiante.
 
 ## Capacidades
 
-- Generacion de texto y codigo: hereda las capacidades del modelo base GLM-5.3, que destaca en tareas de codificacion y razonamiento de horizonte largo.
-- Razonamiento multi-paso: el modelo base esta optimizado para tareas de larga duracion (long-horizon tasks), lo que se mantiene en esta version cuantizada.
-- Ventana de contexto extendida: soporta hasta 1M tokens, util para documentos extensos y agentes con memoria larga.
-- Capa MTP (Multi-Token Prediction): la capa 78 se mantiene en BF16 original, preservando la capacidad de prediccion multi-token del modelo base.
-- Soporte de tool calling y agentes: no se especifica explicitamente, pero el modelo base GLM-5.3 incluye estas capacidades; la cuantizacion selectiva no deberia afectarlas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento: hereda las capacidades del modelo base GLM-5.3-BF16, aunque la model card no las enumera.
+- Codigo y matematicas: no documentadas en la informacion disponible; dependen del modelo base.
+- Vision, audio u otras modalidades: no disponible.
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking o etiquetas think: no disponible.
+- Capacidad especifica de esta publicacion: servir como artefacto de evaluacion de fidelidad de cuantizacion, con scripts reproducibles para captura de logits, comparacion KL en float64 y calculo de cuantiles y acuerdos top-k.
 
 ## Casos de uso
 
-- Despliegue de modelos MoE en hardware limitado: la cuantizacion a 3.0 bpw de los expertos enrutados reduce significativamente el uso de VRAM, permitiendo ejecutar un modelo de la clase GLM-5.3 en GPUs de consumo o profesionales de gama media.
-- Investigacion sobre cuantizacion agresiva: el repositorio incluye metadatos de reconstruccion, sellos por capa y scripts de reproduccion, lo que lo convierte en un recurso valioso para estudiar el impacto de la cuantizacion trellis en arquitecturas MoE.
-- Evaluacion de fidelidad de cuantizacion: los datos de KLD (media 0.097893, peor ventana 0.253678) permiten comparar la perdida de informacion entre diferentes estrategias de compresion.
-- Desarrollo de pipelines de compresion: el enfoque de cuantizar solo expertos enrutados mientras se mantienen los tensores criticos en BF16 puede servir como plantilla para futuros proyectos de cuantizacion selectiva.
-- Analisis de reconstruccion por matriz: los cierres de reconstruccion (codec-fp16 + SHA-256) permiten verificar la integridad de cada matriz cuantizada, util en entornos donde la reproducibilidad es critica.
-- Experimentacion con codificacion trellis: el esquema EXL3/TR3 con K3 uniforme es una alternativa a metodos de cuantizacion mas convencionales como GPTQ o AWQ, y este repositorio documenta su aplicacion practica.
+- Investigacion en cuantizacion de MoE: comparar una asignacion plana de 3 bits (este repositorio) con asignaciones mixtas o por niveles (por ejemplo, 3,42 bpw efectivos) sobre exactamente las mismas ventanas de evaluacion, aislando el efecto de la asignacion de bits del efecto de la composicion del conjunto de ventanas.
+- Auditoria de fidelidad de distribucion: reproducir las mediciones de KL con los scripts de evidence/ (kld_student_capture.py, kld_compare.py, kld_axes.py) para verificar de forma independiente las cifras declaradas por el autor, que aparecen como no verificadas en el model-index.
+- Seleccion de checkpoint para despliegue con memoria restringida: usar la variante de 3,0 bpw enrutados como candidata cuando el presupuesto de VRAM no permita BF16, aceptando el coste de fidelidad documentado (KL media de 0,0375 en el panel publicado y 0,0979 en el panel sellado).
+- Analisis de colas de error: estudiar la firma de la cuantizacion plana, con mediana de KL de 0,0071 frente a media de 0,0979 y maximo de 8,256, para identificar que tipos de texto (ventanas enciclopedicas, con KL de 0,21 a 0,25) degradan mas la distribucion.
+- Docencia y divulgacion tecnica: ilustrar con un caso real y reproducible por que dos cifras de KL no son comparables si se miden sobre conjuntos de ventanas sin solapamiento de SHA de tokens.
+- Base para destilacion o decodificacion especulativa: por su naturaleza de draft y su licencia propia, puede servir como punto de partida experimental, siempre que la licencia shapleymcg-license-1.0 lo permita tras su revision.
+- Evaluacion de infraestructura: probar cargas de 457,1 GB y reenvios TP8 en bfloat16 con sdpa para validar pipelines de inferencia a gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado es la KLD de confirmacion:
+Datos declarados por el autor del modelo (no verificados). La metrica es divergencia KL media token a token entre referencia y candidato, en nats, menor es mejor, estimada en float64 sobre el vocabulario completo.
 
-| Metrica | Valor |
-|---|---|
-| KLD media (teacher BF16 vs student K3) | 0.097893 |
-| KLD peor ventana | 0.253678 |
-| Vocabulario evaluado | 154.880 tokens |
-| Posiciones predichas | 16 x 2047 |
+| Medicion | Conjunto de evaluacion | KL media | Otras metricas |
+|---|---|---|---|
+| Medicion 1 | Panel sellado propio (bf16-nonfinal), 16 ventanas, 32.752 posiciones puntuadas | 0,097893 | Top-1 agreement 91,79 %; mediana 0,007149; p90 0,186; p95 0,501; p99 1,752; maximo 8,256; solapamiento top-8 84,28 % |
+| Medicion 2 | Ventanas de confirmacion publicadas panel-v1 (reference-full-panel), 4 ventanas, 8.188 posiciones puntuadas | 0,037544 | no disponible en el model-index |
+
+Desglose por ventana de la medicion 2, frente a davidsyoung/GLM-5.3-EXL3-TR3-3.25bpw (3,42 bpw efectivos, servido con cache KV en fp8):
+
+| Ventana | Este quant (replay bf16 limpio) | davidsyoung 3,42 bpw |
+|---|---|---|
+| confirmation-0000 | 0,02234 | 0,0148 |
+| confirmation-0001 | 0,08992 | 0,0542 |
+| confirmation-0002 | 0,02010 | 0,0135 |
+| confirmation-0003 | 0,01782 | 0,0134 |
+| Media | 0,03754 | 0,0240 |
+
+El autor senala que la comparacion no es estrictamente simetrica: sus cifras se midieron a traves de un runtime de servicio con cache KV en fp8, mientras que las de este repositorio son un replay teacher-forced en bf16 sin cuantizacion de KV. La relacion sobre texto identico es de aproximadamente 1,56x a favor de la asignacion mixta de 3,42 bpw.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible directamente, pero el tamano del repositorio es de 68.7 GB. Con cuantizacion de 3.0 bpw en los expertos enrutados, el modelo en memoria podria ocupar significativamente menos que el BF16 original, aunque la cifra exacta depende de la proporcion de parametros enrutados frente a no enrutados.
-- GPU recomendadas: no especificadas. Dado el tamano del modelo base (GLM-5.3), es probable que se necesiten GPUs con al menos 24-48 GB de VRAM incluso cuantizado, como RTX 3090/4090, A6000 o A100.
-- Compatibilidad con GPU de consumo: posible en las variantes mas grandes de gama alta (RTX 4090 con 24 GB), pero no confirmado.
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI. Al ser un formato safetensors con codificacion EXL3/TR3, requeriria un runtime compatible con esta codificacion especifica.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 457,1 GB, por lo que la carga completa en BF16 parcial mas expertos a 3 bits excede con holgura una GPU de consumo.
+- GPU recomendadas: no disponibles en la informacion proporcionada; la evaluacion del autor se ejecuto con Transformers en TP8 y bfloat16, lo que implica un despliegue multi-GPU de gama profesional.
+- Cabe en GPU de consumo: no disponible; por el tamano del repositorio, no es viable en una unica GPU de consumo sin tecnicas adicionales no documentadas.
+- Opciones de despliegue: Transformers con paralelismo de tensor (TP8) es el unico runtime documentado; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato EXL3/TR3 requiere el codec especifico del autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantizacion | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| brandonmusic/GLM-5.3-EXL3-TR3-uniform-K3-draft | 3.0 bpw EXL3/TR3 (expertos) | 1M tokens | ShapleyMCG v1.0 | Repositorio Hugging Face (draft) |
-| brandonmusic/GLM-5.2-EXL3-TR3-3.0bpw | 3.0 bpw EXL3/TR3 | no disponible | no disponible | Repositorio Hugging Face |
-| brandonmusic/GLM-5.3-Flash-EXL3-4bpw | 4.0 bpw EXL3/TR3 | no disponible | no disponible | Repositorio Hugging Face |
-| zai-org/GLM-5.3-BF16 (modelo base) | BF16 | 1M tokens | GLM-5.3 License (no MIT) | Repositorio Hugging Face oficial |
+| Modelo | Parametros | Contexto | Fidelidad (KL media) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-5.3-EXL3-TR3-uniform-K3-draft (este) | no disponible (MoE, 57.600 matrices de expertos) | no disponible | 0,0979 en panel sellado; 0,0375 en panel publicado | shapleymcg-license-1.0 | Hugging Face, 13 descargas |
+| davidsyoung/GLM-5.3-EXL3-TR3-3.25bpw | mismo modelo base | no disponible | 0,0240 en su propio panel publicado | no disponible | Hugging Face |
+| zai-org/GLM-5.3-BF16 (referencia) | no disponible | no disponible | 0,0 (referencia) | no disponible | Hugging Face |
+
+La comparacion relevante es de regimen de cuantizacion: 3,0 bpw planos frente a 3,42 bpw mixtos sobre el mismo modelo base. La diferencia de KL en ventanas identicas es de aproximadamente 1,56x, atribuible por el autor a los 0,42 bpw adicionales y a la asignacion por niveles ausente en esta variante.
 
 ## Limitaciones y advertencias
 
-- Es un borrador privado (draft) de una campana de investigacion, no un lanzamiento oficial. No tiene descargas ni likes, lo que indica que no ha sido validado por la comunidad.
-- La licencia ShapleyMCG v1.0 es personalizada y no es de codigo abierto estandar. El modelo base tiene su propia licencia GLM-5.3 License que no es MIT, lo que puede restringir el uso comercial.
-- La cuantizacion a 3.0 bpw es extremadamente agresiva y puede introducir degradacion de calidad en tareas complejas, a pesar de la KLD relativamente baja reportada.
-- No se proporcionan benchmarks de rendimiento en tareas estandar, por lo que no es posible evaluar el impacto real de la cuantizacion en capacidades como codigo, matematicas o razonamiento.
-- El formato EXL3/TR3 es propietario y no tiene soporte en los runtimes habituales (vLLM, llama.cpp, etc.), lo que limita su uso practico.
-- No se especifican los idiomas soportados ni los sesgos potenciales del modelo base.
-- La informacion sobre parametros totales, parametros activos y requisitos de hardware no esta disponible, lo que dificulta la planificacion de despliegue.
+- Estado DRAFT explicito: el autor etiqueta la publicacion como borrador, por lo que no debe tratarse como un artefacto estable de produccion.
+- Fidelidad limitada en la cola: aunque la mediana de KL es baja (0,0071), la media (0,0979) y el maximo (8,256) revelan un subconjunto de expertos gravemente degradados; las ventanas enciclopedicas alcanzan KL de 0,21 a 0,25.
+- Metricas no verificadas: el model-index marca los resultados como verified: false y la medicion procede del propio autor (measured_by: first-party).
+- Comparaciones no directamente equivalentes: las cifras frente a otras cuantizaciones pueden incluir error de cache KV en fp8 en el otro lado; el autor lo advierte y aporta el desglose por ventana para mitigarlo.
+- Alcance de la medicion restringido: la fidelidad se mide solo sobre expertos enrutados (scope: routed_experts_only), con cabezas en 16 bits; no cubre el comportamiento completo del modelo en generacion libre.
+- Idiomas, contexto y capacidades del modelo base no documentados en esta ficha; cualquier uso multilingue o de contexto largo debe validarse contra la documentacion de zai-org/GLM-5.3-BF16.
+- Licencia propia shapleymcg-license-1.0: es una licencia "other" no estandar; es imprescindible revisar sus terminos antes de cualquier uso comercial, ya que las restricciones no se detallan en la informacion disponible.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser una cuantizacion, hereda los del modelo base y anade la degradacion de distribucion medida.
+- Requisitos de infraestructura elevados: 457,1 GB de repositorio y necesidad de TP8 en la evaluacion, lo que limita su uso a entornos con multiples GPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/brandonmusic/GLM-5.3-EXL3-TR3-uniform-K3-draft
-- Repositorio del modelo base: https://huggingface.co/zai-org/GLM-5.3-BF16
-- Repositorio relacionado (GLM-5.2 cuantizado): https://huggingface.co/brandonmusic/GLM-5.2-EXL3-TR3-3.0bpw
-- Repositorio relacionado (GLM-5.3 Flash cuantizado): https://huggingface.co/brandonmusic/GLM-5.3-Flash-EXL3-4bpw
-- Informacion sobre GLM-5.3: https://openlm.ai/glm-5.5/
-- Repositorio GitHub de GLM-5.3: https://github.com/GLM-5-3-app/GLM-5.3
+- Modelo en Hugging Face: https://huggingface.co/brandonmusic/GLM-5.3-EXL3-TR3-uniform-K3-draft
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-BF16
+- Dataset de logits de referencia: https://huggingface.co/datasets/brandonmusic/GLM-5.3-BF16-full-logits
+- Licencia shapleymcg-license-1.0: https://github.com/brandonmmusic-max/shapleymcg/blob/main/LICENSE
+- Especificacion de anotacion de fidelidad: https://github.com/malaiwah/glm53-flash-fidelity-suite/blob/main/docs/CARD-ANNOTATION-SPEC.md
+- Cuantizacion comparable (davidsyoung, 3,42 bpw): https://huggingface.co/davidsyoung/GLM-5.3-EXL3-TR3-3.25bpw

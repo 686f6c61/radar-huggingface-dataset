@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen, con 35.896.231.808 parametros totales y 3.000 millones de parametros activos por token (de ahi el sufijo A3B). El repositorio que nos ocupa, tomngdev/Qwen4-35B-A3B-GGUF, es una cuantizacion comunitaria en formato GGUF del modelo original, publicada por el usuario tomngdev, que anade un archivo de imatrix de Unsloth y una plantilla de chat personalizada. Esta pensada para su uso con llama.cpp y entornos compatibles con GGUF.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen (Alibaba), con 35.896.231.808 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (de ahí el sufijo A3B). El modelo es multimodal, con pipeline image-text-to-text, lo que indica capacidad de procesar imágenes además de texto. Esta ficha describe la versión cuantizada en formato GGUF publicada por el usuario tomngdev, que facilita su despliegue en llama.cpp y entornos de inferencia local.
 
-El modelo resuelve el problema de ejecutar un modelo de 35.000 millones de parametros en hardware de consumo o en servidores modestos, gracias a que solo activa una fraccion de los expertos en cada paso. Al estar cuantizado a Q4_K_XL o Q6_K_XL, el peso efectivo se reduce considerablemente frente a BF16, manteniendo una perplejidad cercana a la del modelo original segun las metricas del autor.
+La relevancia de esta publicación radica en que ofrece cuantizaciones optimizadas con imatrix (matriz de importancia) para reducir la pérdida de calidad respecto al modelo original en BF16. Incluye variantes desde Q4_K_L hasta Q8_K_L, con métricas de divergencia KL y perplejidad publicadas, lo que permite a los desarrolladores elegir el equilibrio entre tamaño y fidelidad. Además, incorpora un chat template personalizado con soporte para modos de razonamiento (thinking) y parámetros de esfuerzo de razonamiento.
 
-Es relevante ahora porque combina tres elementos: una arquitectura MoE eficiente, soporte multimodal (pipeline image-text-to-text), y una licencia Apache 2.0 permisiva para uso comercial. La cuantizacion incluye ademas decodificacion especulativa mediante MTP (multi-token prediction) cuantizado a Q8_0, lo que puede acelerar la inferencia en llama.cpp.
+El modelo base se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales significativas. La versión GGUF mantiene esa licencia y añade pesos MTP (multi-token prediction) cuantizados a Q8_0, junto con pesos PLE/Engram que deben cargarse por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), con MTP |
+| Arquitectura | Mixture of Experts (MoE), transformer multimodal (image-text-to-text) |
 | Parametros totales | 35.896.231.808 |
-| Parametros activos | 3.000 millones (aproximado, segun denominacion A3B) |
+| Parametros activos | Aproximadamente 3.000 millones (según nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q6_K_XL, Q4_K_XL (con PLE en Q8_0) |
+| Tipos de cuantizacion | BF16, Q8_K_L, Q6_K_XL, Q6_K_L, UD-Q6_K_XL, Q4_K_XL, Q4_K_L |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (safetensors para el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35.900 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso del mismo tamano. Incluye un modulo MTP (multi-token prediction) que en esta cuantizacion se mantiene en Q8_0 y permite decodificacion especulativa en llama.cpp. El repositorio tambien menciona pesos PLE/Engram que deben descargarse y cargarse por separado mediante los flags `--shard` o `--ple`.
+El modelo emplea una arquitectura Mixture of Experts con 35.900 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño. La pipeline image-text-to-text indica que el modelo base incorpora un codificador visual y está diseñado para tareas multimodales. La model card de la versión cuantizada menciona la inclusión de pesos MTP (multi-token prediction) cuantizados a Q8_0, una técnica de decodificación especulativa que acelera la generación al predecir varios tokens por paso.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La cuantizacion se realizo con llama-quantize usando el flag `--target-bpw`, un archivo de imatrix de Unsloth y un recipe.txt que fija que tensores se mantienen en precision alta. La plantilla de chat personalizada anade soporte para el rol `developer`, mapeo de `reasoning_effort`, fallback de `enable_thinking` a `true` y compatibilidad con el formato de pensamiento de Anthropic.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La cuantización se realizó con llama-quantize usando el flag `--target-bpw` y una imatrix generada por unsloth, con algunos tensores mantenidos en BF16 según el archivo recipe.txt. Los pesos PLE/Engram deben descargarse y cargarse por separado mediante los flags `--shard` o `--ple`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que sugiere capacidades de vision.
-- Razonamiento con modo de pensamiento configurable mediante `enable_thinking` y `reasoning_effort`.
-- Soporte de etiquetas think para trazas de razonamiento.
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Soporte de decodificacion especulativa via MTP.
-- Capacidades multilingues: no disponibles en la informacion.
+- Generación de texto conversacional multi-turno, según el tag "conversational".
+- Procesamiento de imágenes y texto (pipeline image-text-to-text), lo que habilita tareas de visión-lenguaje.
+- Razonamiento con modo thinking configurable mediante el parámetro `enable_thinking` y mapeo de `reasoning_effort` (off, low, high, xhigh).
+- Decodificación especulativa mediante pesos MTP, que acelera la inferencia.
+- Soporte de chat template personalizado compatible con roles de Anthropic (`message.thinking`).
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional con contexto largo: el modelo puede mantener dialogos multi-turno gracias a su naturaleza MoE, que reduce el coste por token y permite desplegarlo en servidores con una sola GPU de 48-80 GB en cuantizacion Q4_K_XL.
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto con instrucciones textuales, util para extraccion de datos en pipelines de digitalizacion.
-- Generacion de codigo asistida: integrable en entornos de desarrollo mediante llama.cpp o servidores compatibles con la API de OpenAI, con modo de razonamiento activable para tareas complejas.
-- Razonamiento multi-paso con trazas: el soporte de `reasoning_effort` y etiquetas think permite usarlo en tareas de analisis donde se requiere auditar el proceso de razonamiento.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_XL y Q6_K_XL permiten ejecutar el modelo en GPUs consumer de gama alta con suficiente VRAM, o en configuraciones con offloading a CPU.
-- Prototipado e investigacion: al ser Apache 2.0 y estar en GGUF, es adecuado para experimentacion local sin restricciones de licencia comercial.
-- Servicio de atencion al cliente: con la plantilla de chat personalizada y soporte de roles, puede gestionar conversaciones con system prompts y roles de desarrollador.
+- Asistente conversacional multimodal: el modelo puede gestionar diálogos multi-turno que incluyan imágenes, adecuado para aplicaciones de soporte técnico donde el usuario comparte capturas de pantalla.
+- Análisis de documentos con imágenes: al procesar image-text-to-text, puede extraer información de gráficos, diagramas o formularios escaneados combinados con texto.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_L (24,54 GB) y Q4_K_XL (25,38 GB) permiten ejecutar el modelo en GPUs de consumo alto o en configuraciones multi-GPU, con pérdida de calidad medida (KLD de 0,0323 y 0,0302 respectivamente).
+- Generación de código asistida: aunque no se detalla explícitamente, un modelo MoE de este tamaño con modo thinking es adecuado para tareas de programación en entornos de desarrollo integrado mediante llama.cpp.
+- Razonamiento con esfuerzo configurable: el mapeo de `reasoning_effort` permite ajustar la profundidad de razonamiento según la tarea, útil en pipelines donde se requiere latencia baja (off/low) o máxima precisión (xhigh).
+- Servicio de inferencia con llama-server: el comando documentado con `--spec-type draft-mtp` y parámetros de decodificación especulativa permite desplegar el modelo como servidor compatible con la API de OpenAI.
+- Investigación en cuantización: las métricas publicadas (KLD, PPL, same top-p) permiten evaluar el impacto de distintas recetas de cuantización en la calidad del modelo.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de calidad de cuantizacion calculadas sobre wikitext-2 (100 chunks, temperatura 1.0, top-p 0.95, top-k 20, contexto 2048):
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye métricas de calidad de cuantización calculadas sobre wikitext-2 (100 chunks, temperatura 1.0, top-p 0.95, top-k 20, contexto 2048, seed 42):
 
-| Quant | BPW | Mean KLD | PPL | Same top-p |
-|---|---|---|---|---|
-| BF16 (con PLE BF16) | - | - | - | - |
-| Q6_K_XL (con PLE Q8_0) | 7.6724 | 0.0177 | 6.5910 | 94.55% |
-| Q4_K_XL (con PLE Q8_0) | 5.6486 | 0.0304 | 6.6044 | 92.85% |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Cuantizacion | Tamano (GB) | BPW | KLD media | PPL | Same top-p |
+|---|---|---|---|---|---|
+| BF16 | 71,85 | 16,0104 | - | - | - |
+| Q8_K_L | 40,51 | 9,0262 | 0,0142 | 6,5825 | 95,18% |
+| Q6_K_XL | 34,52 | 7,6623 | 0,0177 | 6,5910 | 94,68% |
+| Q6_K_L | 32,57 | 7,2566 | 0,0185 | 6,5942 | 94,55% |
+| UD-Q6_K_XL | 30,45 | 6,7840 | 0,0209 | 6,5885 | 94,07% |
+| Q4_K_XL | 25,38 | 5,6435 | 0,0302 | 6,6055 | 92,86% |
+| Q4_K_L | 24,54 | 5,4656 | 0,0323 | 6,5958 | 92,70% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: un modelo de 35.900 millones de parametros en Q4_K_XL ocupa aproximadamente 20-25 GB, y en Q6_K_XL en torno a 30-35 GB, mas el archivo PLE/Engram que se carga por separado.
-- GPU recomendadas: A100 40/80 GB, H100, RTX 4090 (24 GB, ajustado para Q4_K_XL con offloading parcial), RTX 6000 Ada.
-- Cabe en GPU consumer: si, en Q4_K_XL en GPUs de 24 GB o mas con offloading a CPU, o en GPUs de 32-48 GB sin problemas.
-- Opciones de despliegue: llama.cpp (llama-server con flags `--shard` o `--ple` y `--spec-type draft-mtp`), Ollama, y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles. La decodificacion especulativa MTP puede mejorar el throughput segun el autor, pero no se publican cifras.
+- VRAM estimada para inferencia: desde ~25 GB (Q4_K_L) hasta ~72 GB (BF16). La variante Q8_K_L requiere ~41 GB.
+- GPU recomendadas: para BF16, A100 80 GB o H100; para Q6_K_XL (~35 GB), A100 40 GB o dos RTX 4090; para Q4_K_XL (~25 GB), una RTX 4090 (24 GB) puede quedarse justa, por lo que se recomienda RTX 4090 con offloading parcial o dos GPUs.
+- Cabe en GPU de consumo: Q4_K_L y Q4_K_XL son las opciones más viables en GPUs de 24 GB con offloading parcial; el resto requiere múltiples GPUs o VRAM profesional.
+- Opciones de despliegue: llama.cpp (llama-server documentado), y por compatibilidad GGUF también Ollama, LM Studio y otras herramientas basadas en llama.cpp. No se menciona soporte para vLLM o TGI en la información disponible.
+- Latencia y throughput: no disponible. La decodificación especulativa con MTP (`--spec-draft-n-max 3`, `--spec-draft-p-min 0.75`) está documentada para mejorar el throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (este) | 35.9B | ~3B | no disponible | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (base) | 35.9B | ~3B | no disponible | Apache 2.0 | safetensors |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Se puede mencionar que el propio ecosistema Qwen ofrece variantes cuantizadas por unsloth (unsloth/Qwen4-35B-A3B-GGUF), que sirve como referencia de imatrix para esta publicación, pero no se dispone de datos de rendimiento comparativo entre ambas versiones más allá de las métricas de cuantización.
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35,9B totales / ~3B activos | no disponible | Apache 2.0 | safetensors |
+| tomngdev/Qwen4-35B-A3B-GGUF | 35,9B totales / ~3B activos | no disponible | Apache 2.0 | GGUF |
+| unsloth/Qwen4-35B-A3B-GGUF | 35,9B totales / ~3B activos | no disponible | Apache 2.0 | GGUF |
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos conocidos en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas en este repositorio.
-- La longitud de contexto no esta especificada, lo que impide planificar casos de uso con ventanas largas.
-- Los idiomas soportados no estan documentados.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B.
-- Los pesos PLE/Engram deben descargarse y cargarse por separado; una carga incorrecta puede degradar el rendimiento.
-- La plantilla de chat es personalizada y difiere de la original; puede afectar a la reproducibilidad de resultados.
-- El repositorio tiene solo 1 like y 7.569 descargas, lo que sugiere una validacion comunitaria limitada.
-- Las metricas de calidad son del autor y se basan en wikitext-2, no en benchmarks estandar.
+- Los pesos PLE/Engram deben descargarse y cargarse por separado; sin ellos el modelo no funciona correctamente.
+- Las cuantizaciones Q4 introducen una divergencia medible (KLD de 0,030-0,032 y same top-p de ~92,7-92,9%), lo que puede degradar tareas sensibles a la precisión.
+- El chat template es personalizado y difiere del original; los usuarios deben verificar la compatibilidad con sus pipelines existentes.
+- No se dispone de información sobre sesgos, tasas de alucinación ni limitaciones idiomáticas específicas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen4-35B-A3B por si hubiera condiciones adicionales no reflejadas en la información disponible.
+- El tamaño del repositorio (569 GB) implica una descarga considerable; se recomienda seleccionar únicamente la cuantización necesaria.
+- La fecha de creación (2026-12-04) y actualización (2026-12-08) indican que el modelo es reciente; puede haber cambios en los pesos o templates posteriores a esta ficha.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/tomngdev/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Imatrix de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/main/imatrix_unsloth.gguf_file
-- Recipe: https://huggingface.co/tomngdev/Qwen4-35B-A3B-GGUF/blob/main/recipe.txt
-- Plantilla de chat: https://huggingface.co/tomngdev/Qwen4-35B-A3B-GGUF/blob/main/chat_template.jinja
-- Plantillas de referencia: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
+- Imatrix de referencia (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/main/imatrix_unsloth.gguf_file
+- Chat template: https://huggingface.co/tomngdev/Qwen4-35B-A3B-GGUF/blob/main/chat_template.jinja
+- Receta de cuantización: https://huggingface.co/tomngdev/Qwen4-35B-A3B-GGUF/blob/main/recipe.txt
+- Plantillas de chat de referencia: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates

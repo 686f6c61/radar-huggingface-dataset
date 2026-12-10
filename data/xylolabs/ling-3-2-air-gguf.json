@@ -30,11 +30,11 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4737,
+  "downloads_30d": 6563,
   "trending_score": 0,
   "parameters": 127486405600,
   "parameters_human": "127.49B",
-  "storage_bytes": 679137889677,
+  "storage_bytes": 679137551085,
   "storage_human": "679.1 GB",
   "context_length": 262144,
   "base_model": "inclusionAI/Ling-3.2-air",

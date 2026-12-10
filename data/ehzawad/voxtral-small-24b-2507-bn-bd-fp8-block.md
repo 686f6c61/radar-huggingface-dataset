@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Voxtral-Small-24B-2507-bn-BD-FP8-Block es una cuantizacion en FP8 por bloques del modelo ehzawad/Voxtral-Small-24B-2507-bn-BD, un ajuste fino de Voxtral Small 24B 2507 de Mistral AI especializado en reconocimiento automatico del habla (ASR) en bengali de Bangladesh. El modelo base original es un modelo de voz de 24 mil millones de parametros orientado a transcripcion de alta precision y comprension de audio, y este derivado adapta sus capacidades al dominio linguistico bengali.
+Voxtral-Small-24B-2507-bn-BD-FP8-Block es una cuantizacion en FP8 por bloques del modelo ehzawad/Voxtral-Small-24B-2507-bn-BD, un ajuste fino de Voxtral Small 24B (Mistral AI) especializado en reconocimiento automatico del habla en bengali de Bangladesh. El modelo resuelve la transcripcion de audio en una variante linguistica concreta del bengali, un idioma con recursos limitados en comparacion con el ingles o el chino, y lo hace sobre una base multimodal audio-texto de 24 000 millones de parametros.
 
-El repositorio lo publica el usuario ehzawad y esta empaquetado con la libreria vLLM y el formato de pesos safetensors comprimidos mediante compressed-tensors, con cuantizacion FP8 por bloques. Esta pensado para servir inferencia ASR en produccion con vLLM, reduciendo el coste de memoria frente a los pesos en BF16 del modelo base.
+La relevancia de esta publicacion es doble. Por un lado, adapta un modelo de audio de gran escala a una variedad dialectal poco cubierta por los sistemas comerciales. Por otro, ofrece una version cuantizada a FP8 con compresion por bloques (compressed-tensors) pensada para servir en vLLM, lo que reduce los requisitos de memoria respecto a los pesos en BF16. El repositorio ocupa 52,6 GB y contiene 24 261 800 960 parametros segun los safetensors publicados.
 
-La relevancia de esta ficha radica en que combina tres elementos poco frecuentes: un modelo de voz de gran tamano, una adaptacion a un idioma de bajos recursos como el bengali de Bangladesh y una cuantizacion FP8 optimizada para despliegue. No obstante, la informacion publica del repositorio es muy escasa y la licencia figura como "other" con etiquetas de research-only y non-commercial, lo que condiciona su uso.
+La licencia es `ehzawad-research-noncommercial-1.0`, de tipo research-only y no comercial, y el acceso esta restringido: es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El modelo esta etiquetado como `automatic-speech-recognition` y su idioma declarado es `bn` (bengali).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de voz derivado de Voxtral Small 24B 2507 de Mistral AI) |
-| Parametros totales | 24 mil millones (segun el nombre del modelo y la ficha de Voxtral Small 24B) |
+| Arquitectura | no disponible (derivada de Voxtral Small 24B, multimodal audio-texto) |
+| Parametros totales | 24 261 800 960 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 por bloques (compressed-tensors); el ecosistema del modelo base incluye GGUF Q3_K_L y otras variantes |
-| Idiomas soportados | bengali de Bangladesh (bn-BD) segun el nombre y las etiquetas; el resto no disponible |
-| Licencia | "other" con etiquetas research-only y non-commercial; terminos concretos no disponibles |
-| Formato de pesos | safetensors con cuantizacion compressed-tensors (FP8 por bloques); el modelo base dispone de formato nativo de Mistral (consolidated-*.safetensors) y GGUF |
+| Tipos de cuantizacion | FP8 con compresion por bloques (compressed-tensors) |
+| Idiomas soportados | bengali (bn), variante de Bangladesh; resto no disponible |
+| Licencia | ehzawad-research-noncommercial-1.0 (research-only, no comercial) |
+| Formato de pesos | safetensors (formato vLLM, compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna en la documentacion proporcionada. El modelo deriva de Voxtral Small 24B 2507 de Mistral AI, un modelo de voz de 24 mil millones de parametros para transcripcion y comprension de audio, y ha sido ajustado posteriormente por ehzawad para bengali de Bangladesh (variante bn-BD). La variante aqui descrita aplica cuantizacion FP8 por bloques mediante compressed-tensors sobre esos pesos ajustados.
+La informacion disponible no detalla la arquitectura interna del modelo base. Voxtral Small 24B, del que deriva, es un modelo multimodal de Mistral AI orientado a audio y texto; esta version concreta es un ajuste fino sobre la variante bengali de Bangladesh (ehzawad/Voxtral-Small-24B-2507-bn-BD), que a su vez parte de Voxtral Small 24B 2507. No se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF o DPO.
 
-Tampoco se documentan el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni innovaciones tecnicas especificas del ajuste fino. El repositorio base ehzawad/Voxtral-Small-24B-2507-bn-BD-vllm conserva los mismos pesos en formato nativo de Mistral, lo que sugiere que el ajuste se realizo sobre la arquitectura original sin cambios estructurales declarados.
+La innovacion tecnica documentada en este repositorio es la cuantizacion: los pesos se han convertido a FP8 con compresion por bloques mediante compressed-tensors, un esquema que agrupa los valores en bloques y aplica escalas por bloque en lugar de por tensor completo. Esto permite servir el modelo en vLLM con menor huella de memoria y mantiene la compatibilidad con el pipeline de `automatic-speech-recognition`. No se especifican los detalles del calibrado ni el tamano de bloque empleado.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en bengali de Bangladesh, segun la pipeline declarada automatic-speech-recognition y las etiquetas del repositorio.
-- Transcripcion de audio de alta precision, heredada de la base Voxtral Small 24B 2507, orientada a voz.
-- Comprension de audio, segun la descripcion del modelo base de Mistral AI.
-- Servido optimizado mediante vLLM, con pesos en FP8 por bloques para reducir memoria.
-- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues mas alla del bengali: no disponibles.
+- Reconocimiento automatico del habla (ASR) en bengali de Bangladesh, tarea principal del modelo.
+- Transcripcion de audio a texto con la etiqueta de pipeline `automatic-speech-recognition`.
+- Integracion con vLLM como motor de inferencia, gracias al formato compressed-tensors en FP8.
+- Capacidades multilingues: solo se declara bengali (`bn`); no hay informacion sobre otros idiomas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio adicional): no disponible; el modelo base Voxtral es multimodal audio-texto, pero no se detalla en esta ficha.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas en bengali: el modelo puede convertir audio de reuniones en texto para su posterior analisis, aprovechando su especializacion en bn-BD y su tamano de 24B para transcripciones de alta precision.
-- Subtitulado automatico de contenido audiovisual bengali: integrado en un pipeline de ASR con vLLM, permite generar subtitulos para videos, podcasts y material educativo en bengali de Bangladesh.
-- Atencion al cliente por voz en bengali: transcripcion de llamadas o mensajes de voz para su enrutamiento, analisis de sentimiento o registro en sistemas CRM, con despliegue en servidores con GPU.
-- Documentacion clinica o legal dictada: conversion de dictados en bengali a texto para revision humana, en entornos donde la precision del reconocimiento es critica.
-- Accesibilidad: generacion de transcripciones en tiempo casi real para personas con discapacidad auditiva en contenido hablado en bengali.
-- Investigacion en ASR para idiomas de bajos recursos: el modelo sirve como punto de partida o referencia para experimentos academicos sobre bengali, dado su caracter research-only.
-- Analisis de medios y monitorizacion: transcripcion masiva de emisiones de radio o television en bengali para indexacion y busqueda.
+- Transcripcion de reuniones y entrevistas en bengali: el modelo convierte audio de hablantes de Bangladesh en texto, adecuado para actas, subtitulado y archivo documental en organizaciones que operan en la region.
+- Subtitulado y doblaje de contenido audiovisual: permite generar transcripciones en bengali para videos, cursos o material formativo, que despues se traducen o se usan como subtitulos.
+- Atencion al cliente por voz en bengali: la transcripcion de llamadas permite alimentar sistemas de analitica, busqueda y control de calidad sobre conversaciones telefonicas.
+- Investigacion linguistica y sociolinguistica: util para construir corpus de bengali de Bangladesh, estudiar variacion dialectal y entrenar modelos posteriores con datos transcritos.
+- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en comunidades bengaliparlantes, con el modelo servido en vLLM para procesar lotes de audio.
+- Documentacion clinica o legal dictada en bengali: transcripcion de notas de voz para su posterior revision y edicion por parte de profesionales.
+- Evaluacion comparativa de ASR de bajo recurso: al estar cuantizado en FP8 y disponible para vLLM, sirve como referencia reproducible en experimentos academicos sobre ASR en lenguas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 24B parametros en FP8, los pesos ocupan aproximadamente 24 GB; sumando overhead de activaciones y cache KV, se recomienda un minimo de 32-48 GB de VRAM para inferencia comoda. La cifra exacta no esta publicada.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para despliegue en produccion con vLLM.
-- GPU de consumo: una RTX 4090 (24 GB) queda muy justa para FP8 de 24B y probablemente requiera offloading o cuantizaciones adicionales; las variantes GGUF del modelo base (por ejemplo Q3_K_L) son mas adecuadas para GPUs de consumo.
-- Opciones de despliegue: vLLM es la libreria declarada; el ecosistema del modelo base incluye variantes GGUF compatibles con llama.cpp y Ollama. TGI no esta confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 24 261 800 960 parametros en FP8 (1 byte por parametro), los pesos ocupan aproximadamente 24,3 GB; hay que sumar la cache KV y los buffers de audio, por lo que se recomienda al menos 32-40 GB de VRAM para lotes pequenos.
+- GPU recomendadas: A100 40 GB, A100 80 GB, H100 80 GB, L40S 48 GB; en consumer, RTX 4090 24 GB queda al limite y probablemente no permite cargar el modelo completo con cache KV suficiente.
+- Cabe en consumer GPU: solo en GPUs con 24 GB o mas y con margen muy ajustado; no es una opcion fiable en tarjetas de 16 GB o menos.
+- Opciones de despliegue: vLLM es la opcion documentada por la libreria del repositorio; llama.cpp, Ollama y TGI no estan confirmados para este formato compressed-tensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ehzawad/Voxtral-Small-24B-2507-bn-BD-FP8-Block | 24B | no disponible | ASR bengali bn-BD, FP8 | other, research-only, non-commercial | Hugging Face, vLLM |
-| ehzawad/Voxtral-Small-24B-2507-bn-BD | 24B | no disponible | ASR bengali bn-BD, pesos completos | no disponible | Hugging Face |
-| Mistral AI Voxtral Small 24B 2507 | 24B | no disponible | ASR y comprension de audio multilingue | comercial (segun Mistral AI; consultar terminos) | Amazon Bedrock y otros proveedores |
-| ehzawad/Voxtral-Small-24B-2507-bn-BD-GGUF-Q3_K_L | 24B | no disponible | ASR bengali bn-BD, cuantizado GGUF | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Voxtral-Small-24B-2507-bn-BD-FP8-Block | 24 261 800 960 | no disponible | research-only, no comercial | gated en Hugging Face |
+| ehzawad/Voxtral-Small-24B-2507-bn-BD (base) | 24 261 800 960 | no disponible | no disponible | Hugging Face |
+| Voxtral Small 24B (Mistral AI) | 24 000 millones (aprox.) | no disponible | no disponible en esta ficha | Hugging Face / Mistral |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia figura como "other" con etiquetas research-only y non-commercial: el uso comercial esta restringido segun esas etiquetas, aunque los terminos exactos no estan publicados.
-- El modelo esta especializado en bengali de Bangladesh; su rendimiento en otros idiomas o variantes del bengali (por ejemplo, India) no esta documentado.
-- Al ser una cuantizacion FP8 por bloques, puede existir una perdida de precision respecto a los pesos BF16 del modelo base, no cuantificada en la informacion disponible.
-- No hay datos publicados sobre sesgos, tasas de alucinacion o robustez ante audio ruidoso, acentos o dominios especificos.
-- El repositorio tiene cero descargas y cero likes, y no se han publicado benchmarks ni evaluaciones independientes.
-- La fecha de creacion indicada (2026-11-12) resulta anomala y conviene verificarla antes de citarla.
-- Para produccion, es imprescindible validar la calidad de transcripcion en el dominio concreto y revisar los terminos de licencia del modelo base de Mistral AI.
+- Licencia `ehzawad-research-noncommercial-1.0`: uso exclusivamente de investigacion, prohibido el uso comercial sin autorizacion explicita.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Especializado unicamente en bengali de Bangladesh; el rendimiento en otras variedades del bengali o en otros idiomas no esta documentado.
+- Riesgo de alucinacion y de transcripciones incorrectas en audio con ruido, acentos no representados en el ajuste o solapamiento de hablantes; no hay evaluacion publicada que lo cuantifique.
+- Sesgos conocidos: no disponibles; al derivar de un ajuste sobre una variedad dialectal concreta, puede infrarepresentar otras variantes regionales.
+- La cuantizacion FP8 puede introducir una perdida de precision respecto al modelo base en BF16; no se ha publicado una comparacion de calidad entre ambas versiones.
+- El formato compressed-tensors limita la portabilidad a motores distintos de vLLM.
+- No se documentan limitaciones de longitud de contexto ni de duracion maxima de audio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ehzawad/Voxtral-Small-24B-2507-bn-BD-FP8-Block
-- Modelo base (pesos completos): https://huggingface.co/ehzawad/Voxtral-Small-24B-2507-bn-BD
-- Variante formato nativo Mistral para vLLM: https://huggingface.co/ehzawad/Voxtral-Small-24B-2507-bn-BD-vllm
-- Variante GGUF Q3_K_L: https://huggingface.co/ehzawad/Voxtral-Small-24B-2507-bn-BD-GGUF-Q3_K_L
-- Ficha de Voxtral Small 24B 2507 en Amazon Bedrock: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-mistral-ai-voxtral-small-24b-2507.html
-- Ficha de Voxtral Small 24B 2507 en Septor Labs: https://septorlabs.com/models/voxtral-small-24b-2507
-- Ficha agregada en Free2AITools: https://free2aitools.com/model/ehzawad/voxtral-small-24b-2507-bn-bd
+- Modelo en Hugging Face: https://huggingface.co/ehzawad/Voxtral-Small-24B-2507-bn-BD-FP8-Block
+- Modelo base del ajuste: https://huggingface.co/ehzawad/Voxtral-Small-24B-2507-bn-BD
+- Voxtral Small 24B de Mistral AI: no disponible en la informacion proporcionada
+- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada

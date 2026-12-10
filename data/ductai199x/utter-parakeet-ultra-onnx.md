@@ -2,107 +2,102 @@
 
 ## Resumen
 
-utter-parakeet-ultra-onnx es la exportación a ONNX de moondream/parakeet-ultra, un modelo de reconocimiento automático del habla (ASR) en inglés obtenido por ajuste posterior de nvidia/parakeet-tdt-0.6b-v3. El modelo original combina un codificador FastConformer con un decodificador TDT (Token-and-Duration Transducer) y suma 0,6 mil millones de parámetros. Esta versión concreta la publica el autor ductai199x para alimentar Utter, una aplicación de dictado por voz que se ejecuta en local y utiliza onnxruntime desde Rust.
+Parakeet Ultra (exportación ONNX para Utter) es una conversión a formato ONNX del modelo de reconocimiento automático del habla `moondream/parakeet-ultra`, que a su vez es una versión post-entrenada de `nvidia/parakeet-tdt-0.6b-v3`. El modelo original lo desarrolla NVIDIA sobre su arquitectura FastConformer con decodificador TDT (Token-and-Duration Transducer), con 0,6 mil millones de parámetros, y Moondream lo ha ajustado posteriormente. Esta exportación la publica el autor `ductai199x` para integrarlo en Utter, una aplicación local de dictado por voz escrita en Rust que ejecuta los grafos con onnxruntime.
 
-La relevancia de esta ficha no está en un modelo nuevo, sino en el formato: los pesos son idénticos a los del modelo de Moondream, pero las operaciones se han reescrito para que ONNX Runtime y cuDNN puedan ejecutarlas de forma eficiente. Los cambios afectan a convoluciones pointwise (reescritas como multiplicaciones de matrices), convoluciones depthwise (con entrada rellenada de ceros hasta 512 fotogramas fijos para permitir que cuDNN configure la convolución una sola vez), convoluciones de subsampling y plegado de BatchNorm en modo evaluación sobre las depthwise. No se altera el resultado numérico: el autor verifica tokens y texto idénticos frente a Transformers en 70 clips de conjuntos de test públicos.
+El modelo resuelve el problema de la transcripción de voz a texto en inglés con un coste computacional moderado y con una latencia muy baja, lo que lo hace adecuado para dictado en tiempo real en hardware de consumo. La exportación no modifica los pesos, sino que reescribe ciertas operaciones (convoluciones puntuales como multiplicaciones matriciales, convoluciones depthwise con relleno fijo a 512 fotogramas, BatchNorm en modo evaluación plegado) para que onnxruntime y cuDNN puedan optimizarlas.
 
-El modelo está pensado exclusivamente para inglés y para dictado de fragmentos cortos, con un límite duro de 512 fotogramas de codificador por pasada, equivalentes a unos 41 segundos de audio. La licencia es CC-BY-4.0, heredada de NVIDIA y Moondream, y el repositorio ocupa 2,6 GB en total. El modelo acumula 0 descargas y 0 likes en el momento de redactar esta ficha, por lo que se trata de una publicación sin validación comunitaria más allá de las comprobaciones que reporta el propio autor.
+La relevancia actual reside en que ofrece variantes cuantizadas (fp16, w8, i8) con una degradación de WER prácticamente nula, lo que permite desplegar el modelo tanto en GPU dedicadas como en CPU sin tarjeta gráfica. La limitación principal es que solo soporta inglés y que cada pasada admite como máximo unos 41 segundos de audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador FastConformer + decodificador TDT (Token-and-Duration Transducer) |
-| Parametros totales | 0,6 mil millones (0.6B) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No aplica en el sentido de contexto de texto. Limite de audio: 512 fotogramas de codificador por pasada, aproximadamente 41 s de audio |
-| Tipos de cuantizacion | No disponible. La exportacion publicada es ONNX en precision original (float32); el autor no documenta variantes cuantizadas |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | FastConformer (encoder) + TDT (Token-and-Duration Transducer, decoder) |
+| Parametros totales | 0,6 mil millones (modelo base nvidia/parakeet-tdt-0.6b-v3) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como contexto de texto; límite de audio por pasada: 512 fotogramas de encoder (~41 s) |
+| Tipos de cuantizacion | float32, fp16, w8 (MatMulNBits 8 bits, bloque 32, simétrico), i8 (cuantización dinámica int8) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (encoder.onnx + encoder.onnx.data, decoder.onnx, joint.onnx, step.onnx), mas mel_filters.f32 y vocab.txt |
-
-Otros datos tecnicos relevantes: modelo base moondream/parakeet-ultra, modelo de origen de los pesos nvidia/parakeet-tdt-0.6b-v3, libreria onnx, pipeline automatic-speech-recognition, tamano del repositorio 2,6 GB, ID del repositorio ductai199x/utter-parakeet-ultra-onnx.
+| Formato de pesos | ONNX (grafos `encoder.onnx`, `decoder.onnx`, `joint.onnx`, `step.onnx`), más `mel_filters.f32`, `vocab.txt`, `config.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Parakeet TDT: un codificador FastConformer que consume características mel y un decodificador TDT que predice simultáneamente el token y la duración del avance sobre los fotogramas del codificador. El vocabulario tiene 8193 tokens más 5 duraciones (0 a 4). La decodificación implementada en la exportación es greedy TDT: se arranca desde el token blank, en cada fotograma del codificador se toma el argmax de token y duración, se emiten y realimentan los tokens no blank, y se avanza según la duración, avanzando 1 en caso de blank con duración 0 o tras 10 tokens en un mismo fotograma. El preprocesado de audio replica el de `ParakeetFeatureExtractor` de Transformers: 16 kHz mono, pre-énfasis 0.97, STFT centrada con n_fft 512, ventana Hann simétrica de 400 centrada en 512, hop 160, espectro de potencia, banco de filtros mel Slaney de 128 bandas, `ln(x + 2^-24)` y normalización por mel sobre los fotogramas del clip con desviación estándar insesgada y epsilon 1e-5. Los fotogramas válidos se calculan como `samples // 160`.
+El modelo base es `nvidia/parakeet-tdt-0.6b-v3`, un sistema ASR de NVIDIA que combina un encoder FastConformer con un decodificador TDT. El encoder procesa características mel de 128 bandas y produce fotogramas proyectados de dimensión 640 para el joint. El decodificador es una red de predicción recurrente (con estado h y c de forma `[2, 1, 640]`) que genera un vector de 640 dimensiones por paso. El joint combina los fotogramas del encoder con la salida del decodificador y produce logits de tamaño 8193 + 5: 8193 tokens y 5 duraciones posibles (0 a 4). La decodificación es TDT voraz: en cada fotograma del encoder se toma el argmax de token y duración, se emiten los tokens no vacíos y se avanza según la duración, por 1 en caso de token vacío con duración 0, o por 1 tras 10 tokens en un mismo fotograma.
 
-Sobre el entrenamiento no hay información en la model card: no se indican número de tokens, composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. Lo único documentado es que moondream/parakeet-ultra es una versión post-entrenada ("post-trained") de nvidia/parakeet-tdt-0.6b-v3, y que esta exportación concreta no modifica los pesos, solo la forma de escribir ciertas operaciones. La innovación técnica destacable de esta publicación es de despliegue, no de modelado: el relleno a 512 fotogramas fijos en las convoluciones depthwise, el plegado de BatchNorm y la reescritura de convoluciones pointwise y de subsampling como multiplicaciones de matrices, que permiten a cuDNN configurar la convolución una sola vez en lugar de repetirlo para cada longitud de entrada distinta.
+Sobre el entrenamiento original de NVIDIA, Moondream aplica un post-entrenamiento cuyos detalles no se especifican en la información disponible. La exportación a ONNX no altera los pesos: solo reescribe operaciones. En concreto, las convoluciones puntuales (kernel 1) del encoder pasan a ser multiplicaciones matriciales; cada convolución depthwise se ejecuta sobre una entrada rellenada con ceros hasta 512 fotogramas fijos y luego se recorta (exacto, porque el kernel lee como máximo 4 fotogramas más allá del final); las convoluciones de subsampling se expresan como slices con stride y multiplicaciones matriciales; y la BatchNorm en modo evaluación se pliega en las convoluciones depthwise. La equivalencia se verificó contra Transformers en 70 clips de conjuntos de test públicos, con tokens y texto idénticos en los 70.
+
+El front-end de audio replica `ParakeetFeatureExtractor` de Transformers: 16 kHz mono, pre-énfasis 0,97, STFT centrada con n_fft 512, ventana Hann simétrica de 400 centrada en 512, hop 160, espectro de potencia, filtro mel de Slaney, `ln(x + 2^-24)` y normalización por mel sobre los fotogramas del clip. Los fotogramas válidos son `samples // 160`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés sobre audio de 16 kHz mono, con salida de texto plano.
-- Dictado de voz en local: es el caso de uso declarado por el autor, integrado en la aplicación Utter.
-- Decodificación TDT greedy con predicción conjunta de token y duración, lo que permite emitir varios tokens por fotograma del codificador.
-- Exportación fragmentada en grafos ONNX separados (encoder, decoder, joint y step fusionado con argmax), lo que facilita distintas estrategias de ejecución según el runtime.
-- Compatibilidad con onnxruntime, incluida la ruta con cuDNN para GPU y el uso desde Rust.
-- Verificación de equivalencia numérica frente a Transformers en 70 clips, con tokens y texto idénticos.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje conversacional.
-- No se documenta soporte de visión, audio más allá de la transcripción, traducción, diarización de hablantes ni marcas de tiempo por palabra.
-- Capacidad multilingüe: no disponible; el modelo está etiquetado únicamente como inglés.
+- Reconocimiento automático del habla (ASR) en inglés con salida de texto y marcas de tiempo implícitas por fotograma.
+- Dictado de voz local, orientado a aplicaciones de escritorio.
+- Decodificación TDT voraz con predicción conjunta de token y duración, lo que reduce el número de pasos frente a un transducer clásico.
+- Procesamiento en streaming por fragmentos de hasta 512 fotogramas de encoder (~41 s de audio por pasada).
+- Ejecución en GPU (fp16, w8) y en CPU sin tarjeta gráfica (i8), con onnxruntime.
+- No soporta tool calling, function calling, agentes, visión, audio de entrada más allá del propio ASR ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Dictado por voz en escritorio: es el escenario para el que se creó la exportación. Utter ejecuta los grafos ONNX con onnxruntime desde Rust y transcribe la voz del usuario en la propia máquina, sin enviar audio a servicios externos, lo que resulta adecuado para notas personales, correos o documentación en entornos con requisitos de privacidad.
-- Transcripción de notas de voz cortas: con el límite de 512 fotogramas por pasada (unos 41 s), el modelo encaja bien en mensajes de voz, memorandos y fragmentos de reunión que se puedan segmentar en trozos de menos de 41 segundos.
-- Subtitulado asistido de clips breves: al devolver texto plano en inglés, se puede usar como primer paso de un pipeline de subtitulado, siempre que otra herramienta añada la segmentación temporal, ya que el modelo no genera timestamps por palabra.
-- Comandos de voz en aplicaciones de escritorio: la inferencia local y el tamaño reducido permiten mantener el modelo cargado en memoria y transcribir instrucciones cortas con baja dependencia de red.
-- Preprocesado de audio para pipelines de NLP en inglés: transcribir entrevistas, encuestas o grabaciones de atención al cliente antes de pasarlas a un modelo de lenguaje para resumen, clasificación o extracción de entidades, aceptando que habrá que trocear el audio en segmentos de menos de 41 segundos.
-- Prototipado e investigación en ASR: al ser un export ONNX verificado contra Transformers, sirve como referencia para medir el comportamiento de un runtime ONNX frente a PyTorch sobre los mismos pesos.
-- Aplicaciones de accesibilidad: dictado local para personas con dificultades motoras, con la ventaja de que no requiere conexión ni servicios en la nube.
-- Despliegue en equipos sin GPU: el formato ONNX permite ejecutar en CPU mediante onnxruntime, útil para escenarios de borde o máquinas de oficina sin acelerador dedicado.
+- Dictado por voz en escritorio: la aplicación Utter ejecuta los grafos ONNX con onnxruntime desde Rust; la variante fp16 (1,2 GB) es la que usa el ajuste Quality y la w8 (650 MB) el ajuste Light, con un consumo de unos 1,3 GB de VRAM en GPU.
+- Transcripción de notas de voz y reuniones cortas: al admitir pasadas de hasta ~41 s de audio, encaja en fragmentos de audio divididos previamente, con un WER de 7,3 % en 2.095 clips del Open ASR Leaderboard.
+- Subtitulado y post-procesado de audio en inglés: el modelo emite tokens con duraciones, lo que permite alinear texto y tiempo por fotograma del encoder.
+- Despliegue en equipos sin GPU: la variante i8 (615 MB) procesa 17,7 ms de encoder por segundo de audio en un Ryzen 9 9900X con 6 hilos, frente a 28,0 ms en float32, lo que la hace viable para transcripción en CPU.
+- Integración en pipelines de datos: al ser grafos ONNX independientes (`encoder`, `decoder`, `joint`, `step`), se pueden orquestar desde cualquier runtime compatible con ONNX, incluyendo procesamiento por lotes.
+- Aplicaciones de accesibilidad: dictado local sin enviar audio a la nube, con licencia CC-BY-4.0 que permite uso comercial con atribución.
+- Evaluación y ajuste de ASR: al ser una exportación fiel del modelo de Moondream, sirve como referencia para comparar implementaciones de inferencia (Transformers frente a onnxruntime) con equivalencia verificada.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son los que reporta el autor de la exportación:
+| Metrica | Resultado |
+|---|---|
+| WER inglés, 2.095 clips del Open ASR Leaderboard (float32) | 7,3 % (idéntico a los pesos originales en Transformers) |
+| WER inglés, mismos 2.095 clips (fp16) | igual que float32 (−0,02 puntos, dentro del ruido) |
+| WER inglés, mismos 2.095 clips (w8) | igual que los pesos originales (+0,00 puntos; IC 95 % −0,04 a +0,04) |
+| WER inglés, 500 clips de AMI, Earnings-22, GigaSpeech, LibriSpeech other y VoxPopuli (i8) | 6,29 % (frente a 6,11 % en float32 y 6,09 % en w8) |
+| Equivalencia de tokens y texto frente a Transformers | idénticos en 70 clips de test públicos |
+| Tiempo de encoder en RTX 3090 Ti (w8) | ~5 ms más por clip que fp16 |
+| Tiempo de encoder en Ryzen 9 9900X, 6 hilos (i8) | 17,7 ms por segundo de audio (float32: 28,0 ms; w8: 114,6 ms) |
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| WER en ingles | 7,3 % | 2.095 clips de los conjuntos de test del Open ASR Leaderboard, medidos con los pesos exportados a ONNX |
-| WER del modelo original en Transformers | 7,3 % | Mismos datos, según el autor: idéntico al export ONNX |
-| Equivalencia de salida | 70 de 70 clips con tokens y texto idénticos | Comparación del export ONNX frente a Transformers en clips de conjuntos de test públicos |
-| MMLU, HumanEval, GSM8K | No disponible | No aplica: es un modelo ASR, no un modelo de lenguaje |
-
-No se han publicado otros resultados de benchmarks (por ejemplo, comparativas por subconjunto de LibriSpeech, Common Voice, FLEURS u otros) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que el modelo es exclusivamente de ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 2,6 GB y los pesos se distribuyen en float32, por lo que se puede estimar un consumo de pesos en el rango de 2,6 a 3 GB, más el espacio de activaciones del codificador. Una GPU con 4 GB o más debería ser suficiente; no hay mediciones oficiales publicadas.
-- GPU recomendadas: no hay recomendaciones explícitas del autor. Dado el tamaño (0,6B parámetros), cualquier GPU moderna con al menos 4-6 GB de VRAM es candidata razonable, incluidas RTX 3060, RTX 4060, RTX 4090, A100 o H100. La ruta optimizada documentada es la de cuDNN sobre GPU NVIDIA.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo con 4 GB o más de VRAM. No hay cifras verificadas en la model card.
-- Despliegue: onnxruntime, con soporte de ejecución en CPU y en GPU mediante cuDNN. El consumidor de referencia es la aplicación Utter, escrita en Rust. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo ASR.
-- Latencia y throughput: no disponible. No se publican cifras de RTF (real-time factor), latencia por clip ni throughput en lotes.
-- Restricción de ejecución importante: cada pasada admite como máximo 512 fotogramas de codificador, aproximadamente 41 segundos de audio. Los audios más largos deben segmentarse en el cliente antes de llamar al modelo.
+- VRAM estimada: float32 2,4 GB solo de encoder; fp16 1,2 GB; w8 650 MB; i8 615 MB. Utter ejecuta el ajuste Light (w8) en unos 1,3 GB de GPU.
+- GPU recomendadas: RTX 3090 Ti (mediciones del autor), cualquier GPU con soporte cuDNN y suficiente memoria; A100 o H100 no están medidas en la información disponible.
+- Cabe en GPU de consumo: sí, con las variantes fp16, w8 e i8; la w8 está pensada explícitamente para GPUs con poca memoria.
+- CPU sin GPU: la variante i8 con cuantización dinámica usa AVX-512 VNNI o AVX-VNNI cuando el procesador los soporta; medida en Ryzen 9 9900X con 6 hilos.
+- Opciones de despliegue: onnxruntime (Rust en Utter); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo ASR.
+- Latencia y throughput: encoder i8 a 17,7 ms por segundo de audio en CPU; w8 añade ~5 ms por clip frente a fp16 en RTX 3090 Ti; decodificador y joint permanecen en float32 en todas las variantes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / limite de audio | Rendimiento | Licencia | Formato |
+| Modelo | Parametros | Contexto / limite | WER inglés | Licencia | Formato |
 |---|---|---|---|---|---|
-| ductai199x/utter-parakeet-ultra-onnx | 0,6B | 512 fotogramas de codificador, aprox. 41 s por pasada | WER 7,3 % en 2.095 clips del Open ASR Leaderboard (segun el autor) | CC-BY-4.0 | ONNX |
-| moondream/parakeet-ultra | 0,6B | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | CC-BY-4.0 | No disponible |
-| nvidia/parakeet-tdt-0.6b-v3 | 0,6B | No disponible en la informacion proporcionada | Mismo WER de 7,3 % segun el autor de la exportacion | CC-BY-4.0 | No disponible |
-| Whisper large-v3 u otros ASR comparables | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
+| Parakeet Ultra ONNX (este) | 0,6 B | ~41 s de audio por pasada | 7,3 % (Open ASR Leaderboard) | CC-BY-4.0 | ONNX |
+| nvidia/parakeet-tdt-0.6b-v3 | 0,6 B | no disponible | no disponible en esta ficha | CC-BY-4.0 | safetensors (Transformers) |
+| moondream/parakeet-ultra | 0,6 B | no disponible | no disponible en esta ficha | CC-BY-4.0 | safetensors (Transformers) |
+| Whisper large-v3 | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a la cadena de modelos de la que procede esta exportación. No hay datos suficientes en la información proporcionada para comparar con alternativas de otros proveedores.
+La comparación con alternativas de la misma categoría (por ejemplo, modelos Whisper de OpenAI) no está disponible en la información proporcionada; los datos de WER de este modelo son los declarados por el autor para los conjuntos del Open ASR Leaderboard.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo está etiquetado para inglés. No hay evidencia de soporte de castellano ni de otros idiomas, pese a que la arquitectura base pueda haberse entrenado con datos multilingües en otras versiones.
-- Límite de longitud: una pasada procesa como máximo 512 fotogramas de codificador, unos 41 segundos de audio. Audios más largos requieren segmentación externa, lo que puede degradar la calidad en las fronteras entre segmentos.
-- Decodificación greedy TDT: no se documentan estrategias de búsqueda en haz, lo que limita la precisión potencial frente a decodificaciones más costosas.
-- Riesgo de alucinación y de errores por inserción: como todo modelo ASR, puede producir texto plausible en tramos de silencio, ruido o audio musical. No se documentan mecanismos de detección de voz ni de confianza por segmento.
-- Sin marcas de tiempo: no se documenta salida de timestamps por palabra ni por segmento, lo que complica el subtitulado y la alineación forzada.
-- Sesgos: no hay información en la model card sobre sesgos por acento, dialecto, edad, género o calidad del micrófono. El WER de 7,3 % es una media agregada sobre 2.095 clips y puede ocultar diferencias grandes por subconjunto.
-- Validación limitada: el repositorio tiene 0 descargas y 0 likes. Las comprobaciones de equivalencia y el WER los reporta el propio autor; no hay una evaluación independiente en la información disponible.
-- Licencia: CC-BY-4.0 permite uso comercial, pero obliga a atribuir a Moondream (pesos), a NVIDIA (modelo base, tokenizer y front-end de audio) y al autor de la exportación. Conviene revisar los términos de los modelos upstream antes de redistribuir.
-- Restricciones de despliegue: el export depende de grafos ONNX y de cuDNN para la ruta GPU; no se documentan alternativas para otros runtimes ni versiones cuantizadas que reduzcan requisitos de memoria.
-- Fecha de creación del repositorio: la información proporcionada indica 2026-10-09 como fecha de creación y 2026-10-09 como última actualización. Conviene verificar la vigencia y posibles actualizaciones posteriores del repositorio.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- Límite duro de una pasada: 512 fotogramas de encoder, aproximadamente 41 s de audio; audios más largos requieren segmentación previa.
+- El modelo es exclusivamente ASR: no genera texto libre, no razona, no hace tool calling ni procesa visión.
+- Riesgo de alucinación inherente a los sistemas ASR: posibles sustituciones o inserciones de palabras, especialmente en audio ruidoso o con acentos no representados en el entrenamiento.
+- La variante i8 degrada ligeramente el WER (6,29 % frente a 6,11 % en float32) en el subconjunto de 500 clips evaluado.
+- La variante w8 ejecutada en CPU es notablemente más lenta (114,6 ms por segundo de audio) porque los pesos de 8 bits y el grafo en media precisión se dequantizan en el procesador.
+- Licencia CC-BY-4.0: permite uso comercial con atribución a Moondream, NVIDIA y el autor de la exportación; es necesario conservar los avisos de atribución.
+- El repositorio tiene un tamaño de 5,1 GB y muy pocas descargas (13) y likes (0), lo que indica poca validación comunitaria independiente.
+- No se han publicado detalles del post-entrenamiento de Moondream ni de la composición del dataset original de NVIDIA en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ductai199x/utter-parakeet-ultra-onnx
-- Modelo base de los pesos: https://huggingface.co/moondream/parakeet-ultra
-- Modelo de origen y tokenizer: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Aplicación Utter (repositorio del autor): https://github.com/ductai199x/utter
-
-Nota sobre la búsqueda web: los resultados devueltos por la búsqueda no contienen información relacionada con este modelo ni con reconocimiento automático del habla; se trata de páginas de contenido para adultos sin relación con el tema, por lo que no se incluyen como enlaces y no se ha extraído de ellas ningún dato para esta ficha.
+- Hugging Face: https://huggingface.co/ductai199x/utter-parakeet-ultra-onnx
+- Modelo base post-entrenado: https://huggingface.co/moondream/parakeet-ultra
+- Modelo base original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Aplicación Utter: https://github.com/ductai199x/utter

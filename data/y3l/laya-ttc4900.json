@@ -50,6 +50,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "TTC4900",
+      "metric": "Accuracy",
+      "value": 0.8816
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "TTC4900",
+      "metric": "Macro-F1",
+      "value": 0.8802
+    }
+  ],
   "sources": []
 }

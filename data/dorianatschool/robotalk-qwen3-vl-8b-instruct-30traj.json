@@ -50,21 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Übersetzer",
-      "url": "https://translate.google.de/",
-      "snippet": "Mit Google Übersetzer können Sie Wörter, Sätze und Webseiten kostenlos in über 100 Sprachen übersetzen."
-    },
-    {
-      "title": "Google Übersetzer",
-      "url": "https://translate.google.de/details",
-      "snippet": "Damit du Details aufrufen kannst, musst du erst Text eingeben"
-    },
-    {
-      "title": "Google Übersetzer",
-      "url": "https://translate.google.de/m",
-      "snippet": "Übersetzen Sprache erkennen → Deutsch"
-    }
-  ]
+  "sources": []
 }

@@ -1,91 +1,103 @@
 # YaItco/DL2-HW2
 
 ## Resumen
-DL2-HW2 es un modelo de clasificacion de tokens (token-classification) publicado por el usuario YaItco en Hugging Face. Se trata de un fine-tuning del modelo de embeddings BAAI/bge-small-en-v1.5, una arquitectura BERT encoder-only de aproximadamente 33 millones de parametros, adaptada mediante la libreria Transformers y el Trainer de Hugging Face para una tarea de etiquetado a nivel de token.
 
-El modelo cuenta con 33.215.625 parametros y un repositorio de 0,7 GB en formato safetensors. La model card esta generada automaticamente por el Trainer, por lo que no especifica el dataset de entrenamiento, el esquema de etiquetas ni los casos de uso previstos. Los unicos datos de rendimiento disponibles son las metricas de evaluacion declaradas por el autor: precision 0,9268, recall 0,9436, F1 0,9352 y accuracy 0,9815 sobre un conjunto de validacion no descrito.
+DL2-HW2 es un modelo de clasificación de tokens (token classification) obtenido mediante fine-tuning del modelo de embeddings BAAI/bge-small-en-v1.5, desarrollado por el usuario YaItco. Se trata de un ejercicio de entrenamiento (probablemente una tarea académica o de aprendizaje, a juzgar por el identificador DL2-HW2 y la model card autogenerada sin completar) que adapta un encoder BERT pequeño a una tarea de etiquetado a nivel de token, presumiblemente reconocimiento de entidades nombradas u otra tarea similar de etiquetado secuencial.
 
-Su relevancia actual es limitada: se publico en octubre de 2026, acumula 0 descargas y 0 likes, y no incluye benchmarks estandar ni documentacion adicional. Resulta util como punto de partida reproducible (licencia MIT, hiperparametros documentados) para tareas de etiquetado de secuencias, pero requiere validacion propia antes de cualquier uso en produccion.
+El modelo parte de la arquitectura BERT de bge-small-en-v1.5, con 33.215.625 parámetros totales, y ha sido entrenado durante 3 épocas con un learning rate de 2e-5, batch size de 8 y el optimizador AdamW fused. Alcanza métricas de evaluación notables (F1 de 0,9257, precisión de 0,9145, recall de 0,9371 y accuracy de 0,9796), aunque el dataset de entrenamiento y evaluación no está especificado en la model card.
+
+Su relevancia es limitada: se trata de un modelo de nicho con solo 15 descargas y sin documentación sobre el conjunto de datos, los idiomas soportados ni los usos previstos. Resulta útil únicamente como referencia de un fine-tuning sobre bge-small-en-v1.5 para tareas de etiquetado de tokens, pero carece de la información necesaria para evaluar su idoneidad en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder-only), segun el tag `bert` |
+| Arquitectura | BERT (encoder transformer), fine-tuning de BAAI/bge-small-en-v1.5 |
 | Parametros totales | 33.215.625 |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; pesos distribuidos en safetensors (precision exacta no indicada) |
-| Idiomas soportados | no disponibles (el modelo base es `BAAI/bge-small-en-v1.5`, con sufijo `-en`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-La arquitectura es un transformer encoder-only tipo BERT, heredada del modelo base BAAI/bge-small-en-v1.5, con una cabeza de clasificacion de tokens anadida para la tarea de token-classification. El modelo base esta orientado a la generacion de embeddings de frases en ingles, por lo que la adaptacion convierte un encoder de recuperacion en un etiquetador secuencial. No se dispone de informacion sobre el numero de capas, dimensiones ocultas ni mecanismos de atencion mas alla de los 33,2 millones de parametros totales.
 
-El entrenamiento se realizo con el Trainer de Hugging Face sobre un dataset no especificado, durante 3 epocas (3.750 pasos, 1.250 por epoca), con learning rate 2e-05, batch de entrenamiento y evaluacion de 8, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y semilla 42. No se menciona ningun proceso de RLHF, DPO ni decodificacion especulativa, algo esperable en un modelo discriminativo de este tipo. La perdida de entrenamiento cae de 0,0068 a 0,0038 mientras la perdida de validacion sube ligeramente de 0,1129 a 0,1185 entre la epoca 1 y la 3, lo que sugiere un posible inicio de sobreajuste sin mejora relevante de F1.
+El modelo se basa en la arquitectura BERT de bge-small-en-v1.5, un encoder transformer de pequeño tamaño (33,2 millones de parámetros) originalmente diseñado para generar embeddings de frases en inglés. Sobre esta base se ha realizado un fine-tuning para token classification, lo que implica añadir una cabeza de clasificación sobre las representaciones contextuales del encoder para etiquetar cada token de la secuencia de entrada.
+
+El entrenamiento se llevó a cabo durante 3 épocas con un learning rate de 2e-5, batch size de 8 (tanto en entrenamiento como en evaluación), semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-8, y un scheduler lineal. El dataset de entrenamiento no está especificado ("unknown dataset" según la model card), al igual que la composición del mismo, el número de tokens o si se aplicaron técnicas de RLHF o DPO. Las versiones de framework utilizadas fueron Transformers 5.17.0, PyTorch 2.14.0+cu132, Datasets 5.0.1 y Tokenizers 0.23.2.
 
 ## Capacidades
-- Clasificacion de tokens a nivel de secuencia (etiquetado tipo NER u otra tarea de sequence labelling), con etiquetas cuyo esquema no se detalla en la informacion disponible.
-- Inferencia encoder-only: produce una etiqueta por token, no genera texto libre.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni de razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; el modelo base lleva el sufijo `-en`, lo que apunta a un entrenamiento principalmente en ingles, aunque no se confirma en la model card.
-- No se documentan capacidades especiales como modo de razonamiento, vision o audio.
-- Reutiliza el tokenizer y la configuracion de BAAI/bge-small-en-v1.5 al estar generado con el Trainer de Hugging Face.
+
+- Clasificación de tokens: etiquetado a nivel de token sobre secuencias de texto, típicamente para reconocimiento de entidades nombradas (NER), etiquetado POS u otras tareas de etiquetado secuencial.
+- Generación de texto: no soportada (es un encoder, no un modelo generativo).
+- Razonamiento, código y matemáticas: no soportados de forma nativa.
+- Tool calling / function calling: no soportado.
+- Soporte de agentes y multi-step reasoning: no soportado.
+- Capacidades multilingües: no disponibles (el modelo base es de inglés, pero no se especifica el alcance del fine-tuning).
+- Capacidades especiales: no se documentan modos de pensamiento, visión ni audio.
 
 ## Casos de uso
-- Deteccion de entidades nombradas (NER) en textos en ingles: el modelo puede etiquetar tokens como personas, organizaciones o localizaciones si el dataset de fine-tuning siguio ese esquema, aunque este no se documenta y debe verificarse antes de su uso.
-- Anonimizacion y deteccion de datos personales (PII): util como componente de un pipeline de preprocesado que marque tokens sensibles antes de almacenar o enviar texto a otro sistema, siempre que el esquema de etiquetas se valide con datos propios.
-- Etiquetado de campos en documentos: por ejemplo, extraccion de campos clave en facturas o formularios escaneados tras aplicar OCR, aprovechando su tamano reducido para procesar volumenes altos en CPU.
-- Clasificacion de tokens en dominios tecnicos: adaptacion adicional (fine-tuning) sobre corpus especializados como texto legal, medico o financiero, partiendo de un checkpoint ya entrenado y de solo 33 millones de parametros.
-- Preprocesado en pipelines de NLP: uso como etapa intermedia que marca segmentos relevantes antes de pasarlos a un modelo generativo mayor, reduciendo coste computacional.
-- Prototipado e investigacion academica: su licencia MIT y sus hiperparametros documentados lo hacen adecuado como baseline reproducible en trabajos de etiquetado de secuencias.
-- Despliegue en entornos con recursos limitados: al ocupar decenas de megabytes, puede ejecutarse en dispositivos de borde o en contenedores sin GPU para tareas de etiquetado en tiempo casi real.
+
+- Reconocimiento de entidades nombradas (NER): el modelo puede etiquetar tokens para extraer entidades (personas, organizaciones, lugares) en pipelines de procesamiento de lenguaje natural, aprovechando su naturaleza de token classification.
+- Etiquetado de secuencias en dominios específicos: si el dataset de fine-tuning corresponde a un dominio concreto (no documentado), podría emplearse para etiquetar términos especializados en textos de ese ámbito.
+- Preprocesamiento para extracción de información: servir como componente de un pipeline mayor que identifique entidades antes de pasarlas a un modelo generativo o a una base de datos.
+- Anonimización de textos: el etiquetado de tokens permite detectar y enmascarar datos personales en documentos, siempre que las etiquetas del modelo correspondan a ese tipo de entidades.
+- Clasificación de términos en búsqueda: etiquetar consultas o documentos para mejorar la recuperación de información en sistemas de búsqueda semántica.
+- Prototipado académico: útil como ejemplo de fine-tuning de bge-small-en-v1.5 para tareas de etiquetado, replicable en entornos con recursos limitados por su tamaño reducido.
 
 ## Benchmarks y rendimiento
-El model-index del autor no incluye ningun resultado (`results: []`), por lo que no hay benchmarks estandar publicados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card si declara metricas de evaluacion sobre un conjunto de validacion no descrito:
 
-| Metrica | Epoca 1 (paso 1250) | Epoca 2 (paso 2500) | Epoca 3 (paso 3750) |
-|---|---|---|---|
-| Perdida de validacion | 0,1129 | 0,1187 | 0,1185 |
-| Precision | 0,9256 | 0,9269 | 0,9268 |
-| Recall | 0,9433 | 0,9442 | 0,9436 |
-| F1 | 0,9343 | 0,9355 | 0,9352 |
-| Accuracy | 0,9815 | 0,9818 | 0,9815 |
+El autor declara en la model card los siguientes resultados en el conjunto de evaluación:
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible. Las cifras anteriores proceden exclusivamente de la model card del autor y corresponden a un conjunto de evaluacion desconocido, sin comparacion con otros modelos.
+| Métrica | Valor |
+|---|---|
+| Loss | 0,0874 |
+| Precision | 0,9145 |
+| Recall | 0,9371 |
+| F1 | 0,9257 |
+| Accuracy | 0,9796 |
+
+Evolución por época:
+
+| Época | Training loss | Validation loss | Precision | Recall | F1 | Accuracy |
+|---|---|---|---|---|---|---|
+| 1 | 0,0682 | 0,0905 | 0,9024 | 0,9324 | 0,9172 | 0,9785 |
+| 2 | 0,0456 | 0,0879 | 0,9129 | 0,9369 | 0,9247 | 0,9792 |
+| 3 | 0,0389 | 0,0874 | 0,9145 | 0,9371 | 0,9257 | 0,9796 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
-- VRAM estimada: el checkpoint ocupa 0,7 GB en disco (incluye pesos y estados asociados); los pesos en float32 de 33,2 millones de parametros rondan los 133 MB, en float16 unos 66 MB y en int8 unos 33 MB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; una RTX 4090, A100 o H100 queda enormemente sobredimensionada para este modelo.
-- Consumer GPU: si, cabe en cualquier GPU de consumo actual e incluso en GPUs integradas o en CPU.
-- Despliegue: compatible con la libreria transformers; al ser un modelo encoder pequeno puede servirse con ONNX Runtime, TorchScript o el pipeline de token-classification de Hugging Face. No se documenta soporte especifico para vLLM, llama.cpp, Ollama o TGI (estos ultimos orientados a modelos generativos).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por tamano, se espera inferencia en milisegundos por lote corto en GPU y en decenas de milisegundos en CPU, pero no hay mediciones publicadas.
+
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (33,2 millones de parámetros, aproximadamente 133 MB de pesos), por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en CPU sin problemas para lotes pequeños.
+- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: transformers (pipeline de token-classification), ONNX Runtime, TGI (con soporte de clasificación), o exportación a otros runtimes de inferencia.
+- Latencia y throughput estimados: no disponibles; por el tamaño del modelo, la latencia por secuencia debería ser de pocos milisegundos en GPU y de decenas de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YaItco/DL2-HW2 | 33.215.625 | token-classification | no disponible | MIT | Hugging Face |
-| BAAI/bge-small-en-v1.5 (modelo base) | no disponible en la informacion | embeddings / recuperacion de frases | no disponible | no disponible en la informacion | Hugging Face |
+| DL2-HW2 | 33,2 M | no disponible | Token classification | MIT | Hugging Face (15 descargas) |
+| BAAI/bge-small-en-v1.5 | 33,4 M | 512 tokens | Embeddings de frases | MIT | Hugging Face (ampliamente usado) |
+| dslim/bert-base-NER | 108 M | 512 tokens | NER | MIT | Hugging Face |
+| Jean-Baptiste/roberta-large-ner-english | 355 M | 512 tokens | NER | MIT | Hugging Face |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada (parametros, contexto, rendimiento y licencia de alternativas como otros etiquetadores BERT pequenos no se incluyen). Cualquier comparacion cuantitativa requeriria evaluar los modelos sobre el mismo conjunto de datos.
+La comparación directa con modelos NER de referencia no es posible sin conocer el dataset de evaluación de DL2-HW2, ya que las métricas declaradas (F1 0,9257) corresponden a un conjunto de evaluación no especificado y no son comparables con los benchmarks estándar de CoNLL-2003 u otros.
 
 ## Limitaciones y advertencias
-- Dataset de entrenamiento desconocido: la model card indica explicitamente "unknown dataset", por lo que no se puede saber que etiquetas aprende el modelo ni si generaliza fuera del dominio original.
-- Esquema de etiquetas no documentado: sin conocer el mapping `id2label`, el modelo no es directamente utilizable en produccion.
-- Riesgo de sobreajuste: la perdida de validacion aumenta ligeramente entre la epoca 1 y la 3 sin mejora de F1, lo que sugiere que el entrenamiento adicional no aporta rendimiento.
-- Desbalance de clases probable: una accuracy de 0,9815 frente a un F1 de 0,9352 es consistente con una distribucion de etiquetas desbalanceada; la accuracy puede ser enganosa en este escenario.
-- Sesgos: no documentados. Al derivar de un modelo entrenado principalmente en ingles, es previsible un sesgo linguistico y cultural hacia ese idioma, pero no hay analisis publicado.
-- Riesgo de alucinacion: no aplica en el sentido generativo (el modelo no produce texto libre), pero si puede asignar etiquetas incorrectas con alta confianza en tokens ambiguos.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se detallan; el sufijo `-en` del modelo base apunta a cobertura limitada fuera del ingles.
-- Licencia: el modelo se publica bajo MIT, lo que permite uso comercial, pero la model card no especifica la licencia del modelo base ni del dataset de entrenamiento, por lo que conviene verificar la cadena de licencias antes de un despliegue comercial.
-- Modelo sin adopcion: 0 descargas y 0 likes, sin validacion independiente por parte de la comunidad.
-- Model card autogenerada: carece de secciones de usos previstos, limitaciones y datos de entrenamiento, lo que obliga a una validacion manual completa.
+
+- Dataset de entrenamiento y evaluación no documentado: la model card indica "unknown dataset", por lo que no se puede verificar la validez de las métricas ni la generalización del modelo.
+- Idiomas no especificados: el modelo base es de inglés, pero no se confirma el alcance lingüístico del fine-tuning.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede producir etiquetas incorrectas en tokens fuera de la distribución de entrenamiento.
+- Sesgos conocidos: no documentados; al no conocerse el dataset, no se pueden evaluar sesgos de dominio o demográficos.
+- Licencia MIT: permite uso comercial, pero al ser un modelo sin documentación ni validación externa, no se recomienda su uso en producción sin una evaluación propia.
+- Modelo de nicho con solo 15 descargas y sin mantenimiento documentado: no hay garantías de soporte ni actualizaciones.
+- Longitud de contexto no confirmada: aunque el modelo base soporta 512 tokens, no se especifica si el fine-tuning mantiene esa ventana.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/YaItco/DL2-HW2
-- Modelo base: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Libreria Transformers: https://github.com/huggingface/transformers
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Modelo base BAAI/bge-small-en-v1.5: https://huggingface.co/BAAI/bge-small-en-v1.5

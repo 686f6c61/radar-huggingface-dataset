@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "inspectorsolaris/gpt2_french",
+  "slug": "inspectorsolaris-gpt2_french",
+  "author": "inspectorsolaris",
+  "url": "https://huggingface.co/inspectorsolaris/gpt2_french",
+  "created_at": "2022-03-02T23:29:05.000Z",
+  "updated_at": "2026-12-10T11:53:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "causal-lm",
+    "fr",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 428,
+  "trending_score": 0,
+  "parameters": 137022720,
+  "parameters_human": "137.0M",
+  "storage_bytes": 1531178882,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

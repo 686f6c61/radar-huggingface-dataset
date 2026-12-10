@@ -2,87 +2,97 @@
 
 ## Resumen
 
-Layars-1 es un ajuste fino (fine-tune) del decodificador RGBA del modelo Ming-Image-0.2-Design-Layer, desarrollado por inclusionAI. El autor, Lucasgitguy-co, ha entrenado únicamente los pesos de la convolución final del decodificador VAE preentrenado, con el objetivo de mejorar la calidad de la transparencia en la generación de capas de imagen. El experimento se centra específicamente en los bordes de letras con antialiasing, trazos y formas translúcidas, donde la reconstrucción alfa suele presentar artefactos.
+Layars-1 es un ajuste fino del decodificador RGBA del modelo Ming-Image-0.2-Design-Layer, desarrollado por inclusionAI. El autor, Lucasgitguy-co, ha entrenado únicamente la convolución final del decodificador VAE preentrenado para mejorar la representación de transparencias en letras con antialiasing, trazos y formas translúcidas. El modelo no genera imágenes por sí mismo: Ming predice las capas y el decodificador ajustado las renderiza como PNG RGBA.
 
-El modelo no es un generador de imágenes autónomo: Ming-Image predice las capas y Layars-1 se encarga de renderizarlas con mayor fidelidad en el canal alfa. Se distribuye con licencia MIT y el repositorio incluye los scripts de entrenamiento (ejecutables en Modal), evaluación y descomposición de imágenes en capas RGBA.
+El objetivo es corregir artefactos de transparencia en la descomposición de imágenes en capas, un problema típico en flujos de diseño gráfico donde los bordes suaves y las formas semitransparentes generan halos o mezclas incorrectas de color. El ajuste se limita a los pesos de la última convolución del decodificador, lo que mantiene el coste de entrenamiento bajo (una GPU L4 con un timeout de 60 minutos por función en Modal).
 
-Por su naturaleza de ajuste puntual sobre un componente del pipeline, su relevancia es acotada: resulta útil para flujos de trabajo de diseño gráfico que requieran separación de capas con transparencia limpia, pero no sustituye al modelo base ni aporta capacidades nuevas de generación.
+La relevancia del modelo es acotada: se trata de un experimento piloto con 13 descargas y sin likes, entrenado sobre 240 capas sintéticas de 256 × 256 píxeles. La mejora reportada es medible pero limitada al ámbito de reconstrucción del decodificador sobre gráficos sintéticos, no a la descomposición semántica completa de capas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador VAE convolucional (fine-tune de la convolución final del decodificador RGBA de Ming-Image-0.2-Design-Layer) |
-| Parametros totales | no disponible (solo se entrena la convolución final del decodificador) |
+| Arquitectura | Decodificador VAE (convolución final ajustada) sobre Ming-Image-0.2-Design-Layer |
+| Parametros totales | no disponible (solo se ajusta la convolución final del decodificador) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos originales, GGUF y MLX) |
-| Idiomas soportados | no disponible (modelo de imagen) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | no disponible (se distribuye en safetensors; existe variante GGUF y MLX) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (decoder.safetensors), GGUF, MLX |
+| Formato de pesos | safetensors (principal), GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-Layars-1 no es un transformer ni un modelo de lenguaje: es un ajuste del decodificador VAE del pipeline Ming-Image-0.2-Design-Layer. El único componente entrenable es la convolución final del decodificador preentrenado; el resto de pesos permanece congelado. En inferencia, Ming predice las capas y el decodificador ajustado las renderiza como PNG RGBA.
+Layars-1 no es un transformer de lenguaje ni un modelo generativo completo, sino un ajuste del decodificador RGBA del VAE de Ming-Image-0.2-Design-Layer. El pipeline completo de Ming predice las capas de una imagen y el decodificador las convierte en PNG RGBA. Los únicos pesos entrenables son los de la convolución final del decodificador preentrenado; el resto de la arquitectura permanece congelada.
 
-El entrenamiento se ejecutó en Modal con una única GPU L4 y un tiempo máximo de función de 60 minutos. El conjunto de datos consiste en 240 capas sintéticas de entrenamiento, 16 capas de validación para selección de checkpoint y 32 capas de test, todas de 256x256 píxeles. La evaluación compara referencia y candidato sobre las mismas imágenes de test con modos posteriores deterministas, midiendo error absoluto medio en alfa, alfa ponderado por bordes y RGB visible compuesto sobre fondo negro y blanco. El candidato se marca como mejorado solo si las tres medias de held-out disminuyen. Los datos de entrenamiento se renderizan bajo demanda y no requieren imágenes de entrada del usuario.
+El entrenamiento se realizó en Modal con una GPU L4 y un timeout de 60 minutos por función. El conjunto de entrenamiento consta de 240 capas sintéticas de 256 × 256 píxeles, con 16 capas de validación separadas para selección de checkpoint y 32 capas de test independientes. El job descarga el VAE base en un volumen de Modal, renderiza los datos bajo demanda y registra las revisiones del modelo base y del código upstream. El mismo run ID permite reanudar desde el checkpoint más reciente de 40 pasos. La evaluación compara el decodificador original y el ajustado usando las mismas imágenes y modos posteriores deterministas.
 
 ## Capacidades
 
-- Renderizado de capas RGBA con transparencia mejorada en bordes antialiased de tipografía y trazos.
-- Reconstrucción de formas translúcidas con menor error en el canal alfa.
-- Integración en el pipeline de descomposición de imágenes de Ming-Image para producir un PNG RGBA por capa.
-- Soporte de planes de capas explícitos o cajas delimitadoras mediante especificación de capas de Ming (`--prompt plan.txt`).
-- No incluye generación de texto, razonamiento, código, matemáticas, visión general, tool calling ni capacidades de agente.
-- No dispone de modo thinking, audio ni capacidades multilingües.
+- Renderizado de capas RGBA con transparencia mejorada en bordes antialiased, trazos y formas translúcidas.
+- Decodificación de capas generadas por Ming-Image-0.2-Design-Layer a PNG RGBA.
+- Descomposición de una imagen en un número configurable de capas (`--num-layers`) o según un plan de capas explícito (`--prompt plan.txt`).
+- Integración con el pipeline de inferencia de Ming-Image mediante `decompose.py`.
+- No soporta generación de texto, razonamiento, código, tool calling ni agentes: es exclusivamente un componente de decodificación visual.
+- No dispone de capacidades multilingües ni de modo thinking.
 
 ## Casos de uso
 
-- Preparación de assets para diseño gráfico: descomponer un póster o cartel en capas RGBA separadas con transparencia limpia en los textos, útil para editores que necesitan recolocar tipografía sin halos.
-- Producción de material para animación por capas: generar capas independientes de personajes y elementos gráficos que luego se animan en herramientas como After Effects o Blender.
-- Separación de logotipos y marcas: extraer el logotipo con canal alfa preciso sobre fondos complejos para reutilizarlo en distintas composiciones.
-- Flujos de trabajo de impresión y preimpresión: obtener capas con bordes limpios para su uso en artes finales donde el antialiasing defectuoso genera rebordes visibles.
-- Generación de sprites para videojuegos: producir capas RGBA de elementos 2D con transparencia correcta para motores que componen sobre múltiples fondos.
-- Investigación en decodificadores VAE: servir como punto de partida reproducible (scripts en Modal, métricas de evaluación) para experimentar con la reconstrucción alfa en modelos de capas.
+- Descomposición de carteles y material gráfico en capas editables: el modelo recibe una imagen de entrada y genera un PNG RGBA por capa, lo que permite al diseñador editar cada elemento por separado en herramientas como Photoshop o GIMP.
+- Preparación de assets para animación: las capas RGBA con transparencia limpia en bordes permiten rigging y animación de personajes o elementos gráficos sin halos en los contornos.
+- Extracción de logotipos y tipografía: el ajuste del decodificador mejora específicamente las letras con antialiasing, lo que resulta útil para aislar texto de fondos complejos conservando bordes suaves.
+- Generación de sprites y elementos de interfaz: la salida RGBA por capas facilita la creación de recursos para interfaces con transparencias controladas.
+- Integración en pipelines de diseño automatizado: mediante `decompose.py` y las revisiones registradas en `run.json`, se puede encadenar la descomposición dentro de un flujo reproducible en un entorno CUDA.
+- Evaluación y fine-tuning de decodificadores VAE: el repositorio incluye scripts de entrenamiento y calibración (`lvw-calibrate`) que sirven como base para experimentos similares sobre otros decodificadores.
+- Prototipado en hardware modesto: las variantes GGUF y MLX permiten probar el decodificador en entornos con menor VRAM que los 80 GiB que requiere el pipeline completo de Ming.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe una metodología de evaluación (240 capas de entrenamiento, 16 de validación, 32 de test, 256x256, métricas MAE en alfa, alfa ponderado por bordes y RGB compuesto sobre negro y blanco) y la salida `metrics.json`, pero no se incluyen cifras numéricas de los resultados.
+Resultados del autor sobre 32 capas RGBA sintéticas de 256 × 256 píxeles, con las mismas imágenes y modos posteriores deterministas para ambos decodificadores. Error absoluto medio; menor es mejor.
+
+| Decodificador | Alpha | Alpha ponderado por borde | RGB compuesto |
+|---|---:|---:|---:|
+| Ming-Image-0.2-Design-Layer | 0.00420 | 0.0302 | 0.00399 |
+| Layars-1 | 0.00231 | 0.0262 | 0.00261 |
+
+Los tres errores disminuyeron (alpha un 45 %), por lo que el run se considera mejorado según la regla del propio autor (que exige que bajen las tres medias en held-out). Estas métricas cubren únicamente la reconstrucción del decodificador sobre gráficos sintéticos, no la descomposición completa de capas.
 
 ## Requisitos de hardware
 
-- El pipeline completo de Ming-Image requiere una GPU de 80 GiB según la model card del modelo base.
-- El entrenamiento del ajuste se ejecutó en una GPU L4 (24 GB) con un timeout de 60 minutos por función en Modal.
-- No se dispone de estimación de VRAM para inferencia aislada del decodificador.
-- Opciones de despliegue: el flujo documentado usa el repositorio Ming-Image con dependencias CUDA y el script `decompose.py`; se distribuyen variantes GGUF y MLX, aunque no se detallan los runners compatibles.
+- VRAM para el pipeline completo de Ming: 80 GiB según la model card del modelo base (GPU de clase A100/H100 de 80 GB).
+- El ajuste en sí (convolución final del decodificador) es ligero; el coste dominante es el resto del pipeline de Ming.
+- Entrenamiento: una GPU L4 con timeout de 60 minutos por función en Modal.
+- GPU consumer: no disponible de forma confirmada para el pipeline completo; las variantes GGUF y MLX podrían permitir ejecuciones parciales en hardware más modesto, pero no se especifican requisitos.
+- Despliegue: inferencia mediante `decompose.py` del repositorio Ming-Image con dependencias CUDA; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI para este componente.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros ajustados | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Layars-1 | Decodificador VAE RGBA ajustado | no disponible (solo convolución final) | no aplica | MIT | Hugging Face (original, GGUF, MLX) |
-| Ming-Image-0.2-Design-Layer | Modelo base de capas de diseño | no disponible | no aplica | no disponible en la información | Hugging Face (inclusionAI) |
-| Alternativas de descomposición en capas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Layars-1 | Decodificador VAE ajustado | Convolución final del decodificador | no aplica | MIT | Hugging Face (original, GGUF, MLX) |
+| Ming-Image-0.2-Design-Layer | Modelo base de descomposición en capas | no disponible | no aplica | no disponible en la información | Hugging Face (inclusionAI) |
+| Decodificadores VAE genéricos (p. ej. SD VAE) | Decodificador de imagen | no disponible | no aplica | varía | Amplia |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La comparación directa con alternativas es limitada: no se dispone de datos de otros decodificadores RGBA especializados en transparencia de capas. El único punto de referencia cuantitativo es el decodificador original de Ming, frente al que Layars-1 mejora en las tres métricas reportadas.
 
 ## Limitaciones y advertencias
 
-- El ajuste solo modifica la convolución final del decodificador; no mejora la selección semántica de capas ni el rigging de personajes, que requieren evaluación end-to-end separada.
-- Las métricas se obtuvieron sobre gráficos sintéticos de 256x256; el comportamiento en imágenes reales de mayor resolución no está validado.
-- Riesgo de artefactos en transparencias fuera del dominio de entrenamiento (tipografía antialiased, trazos y formas translúcidas).
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB; conviene verificar la integridad y disponibilidad real de los pesos antes de usarlo en producción.
-- Requiere el pipeline completo de Ming-Image (GPU de 80 GiB) para la descomposición, lo que limita su uso a infraestructura con recursos elevados.
-- Licencia MIT permite uso comercial, pero el modelo base Ming-Image puede tener condiciones adicionales no detalladas en la información disponible.
-- No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto ni usarse para tareas de razonamiento o generación textual.
+- Las métricas se obtuvieron sobre gráficos sintéticos de 256 × 256 píxeles; no hay evidencia de generalización a imágenes reales o resoluciones mayores.
+- La evaluación cubre solo la reconstrucción del decodificador; la selección semántica de capas y el rigging de personajes requieren una evaluación end-to-end separada que no se ha realizado.
+- El pipeline completo requiere 80 GiB de VRAM, lo que excluye su uso en GPU consumer sin adaptaciones.
+- Modelo experimental con 13 descargas y 0 likes; no hay validación independiente de los resultados.
+- Riesgo de artefactos en transparencias fuera de la distribución de entrenamiento (formas no sintéticas, degradados complejos, texto con kerning inusual).
+- Licencia MIT, que permite uso comercial, pero el modelo base Ming-Image-0.2-Design-Layer tiene su propia licencia que debe verificarse por separado.
+- No se documentan sesgos, idiomas soportados ni comportamiento multilingüe.
+- El repositorio tiene un tamaño de 0.0 GB según Hugging Face, lo que sugiere que los pesos pueden no estar completamente subidos o que el tamaño reportado no refleja el contenido real.
 
 ## Enlaces
 
-- Hugging Face (original): https://huggingface.co/Lucasgitguy-co/Layars-1
-- Hugging Face (GGUF): https://huggingface.co/Lucasgitguy-co/Layars-1-GGUF
-- Hugging Face (MLX): https://huggingface.co/Lucasgitguy-co/Layars-1-MLX
+- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Layars-1
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Layars-1-GGUF
+- Variante MLX: https://huggingface.co/Lucasgitguy-co/Layars-1-MLX
 - Modelo base: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer
 - Repositorio de código y entrenamiento: https://github.com/Gitguy268/layars-1
+- Repositorio de Ming-Image: https://github.com/inclusionAI/Ming-Image
 - Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
-- Repositorio Ming-Image: https://github.com/inclusionAI/Ming-Image

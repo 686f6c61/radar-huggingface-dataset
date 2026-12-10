@@ -2,88 +2,99 @@
 
 ## Resumen
 
-EmotionHub DeBERTa-v3-base (variante SSEC, "not-specified") es un clasificador de emociones multilabel en ingles desarrollado por BamNLP, el grupo de investigacion en procesamiento del lenguaje natural de la Universidad de Bamberg. Se construye sobre `microsoft/deberta-v3-base` mediante fine-tuning supervisado y predice, para un texto dado, una probabilidad independiente por cada una de nueve etiquetas emocionales: anger, disgust, fear, joy, sadness, surprise, trust, none y anticipation.
+El modelo `emotionhub-deberta-v3-base-full-ssec-not-specified` es un clasificador de emociones multi-etiqueta desarrollado por BamNLP (Universidad de Bamberg) dentro del proyecto emotionanalysis.de. Se trata de un ajuste fino de `microsoft/deberta-v3-base` sobre el corpus SSEC (Stance and Sentiment in Election Campaigns), un conjunto de datos anotado con emociones finas en textos políticos en inglés. El modelo resuelve el problema de detectar múltiples emociones simultáneas en un mismo texto, devolviendo una probabilidad independiente por cada etiqueta.
 
-El modelo resuelve un problema concreto: la clasificacion de emociones de grano fino en texto, donde una misma frase puede expresar varias emociones simultaneamente. A diferencia de un clasificador softmax de clase unica, aplica una sigmoide sobre los logits y umbrales calibrados por etiqueta (por ejemplo, 0.90 para anger y 0.20 para disgust), lo que permite salidas multilabel sin forzar una unica emocion dominante.
+La arquitectura subyacente es DeBERTa-v2 (transformer con atención disentangled), con 184,4 millones de parámetros totales y pesos almacenados en float16. El modelo forma parte de una familia más amplia de clasificadores de emociones de BamNLP entrenados sobre distintos corpus, todos ellos unificados bajo el mismo esquema de etiquetas y umbrales ajustados por etiqueta.
 
-Es relevante por su caracter reproducible y abierto: pesos en float16, licencia CC BY 4.0 y un `card.json` que expone etiquetas y umbrales sintonizados, lo que facilita integrarlo en pipelines de analisis de sentimiento y emociones sin reentrenamiento. El modelo es pequeno (184,4 millones de parametros, repo de 0,4 GB) y esta pensado para inferencia en CPU o GPU de gama baja.
+Es relevante por su enfoque pragmático: en lugar de aplicar un umbral global de 0,5, utiliza umbrales específicos por emoción (por ejemplo, 0,90 para anger o 0,20 para disgust) calibrados para maximizar el rendimiento en validación. Su licencia CC BY 4.0 permite uso comercial con atribución, lo que lo hace adecuado para integrarse en pipelines de análisis de opinión y moderación de contenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-base) con cabeza de clasificacion multilabel |
+| Arquitectura | DeBERTa-v2 (transformer, atención disentangled) |
 | Parametros totales | 184.429.065 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (limite de DeBERTa-v3-base); el ejemplo de uso trunca a 256 |
-| Tipos de cuantizacion | pesos publicados en float16; cuantizacion adicional no especificada |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | no disponible (la model card usa truncación a 256 tokens) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en float16) |
+| Idiomas soportados | en (inglés) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification (multi-label) |
+| Etiquetas | anger, disgust, fear, joy, sadness, surprise, trust, none, anticipation |
+| Modelo base | microsoft/deberta-v3-base |
+| Tamaño del repo | 0,4 GB |
+| Macro-F1 en validación | 0,564 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `microsoft/deberta-v3-base`, un encoder transformer con atencion desacoplada y embeddings de posicion relativos, y anade una cabeza de clasificacion sobre el token `[CLS]` con una salida por etiqueta. La activacion final es una sigmoide, de modo que cada emocion recibe una probabilidad independiente en lugar de competir en un softmax. El entrenamiento se realizo con semilla 13 sobre el corpus SSEC (Schuff, Barnes, Mohme, Pado y Klinger, 2017), un conjunto de anotacion de emociones de grano fino sobre un corpus de deteccion de stance y sentimiento presentado en WASSA.
+El modelo es un ajuste fino de `microsoft/deberta-v3-base`, un transformer encoder de la familia DeBERTa-v2. La innovación principal de DeBERTa es la atención disentangled, que separa el contenido y la posición relativa en dos vectores distintos dentro del mecanismo de atención, mejorando la modelización de dependencias a larga distancia en comparación con BERT estándar. La cabeza de clasificación es una capa lineal sobre el token `[CLS]` que produce un logit por etiqueta, y la activación final es sigmoid (no softmax), lo que permite la clasificación multi-etiqueta independiente.
 
-La innovacion practica no esta en la arquitectura sino en el esquema de umbrales por etiqueta: cada emocion tiene un umbral sintonizado (anger 0.90, disgust 0.20, fear 0.70, joy 0.50, sadness 0.45, surprise 0.40, trust 0.75, none 0.10, anticipation 0.30) que se publica en `card.json`. Si ninguna etiqueta supera su umbral, se devuelve la mas probable. El modelo alcanza un macro-F1 de 0,564 en validacion, un valor moderado coherente con la dificultad del etiquetado emocional multilabel.
+El entrenamiento se realizó sobre el corpus SSEC (Schuff et al., 2017), un conjunto de datos de detección de sentimiento y postura en campañas electorales, reanotado con emociones finas. La model card indica una semilla fija (seed 13) y pesos guardados en float16. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un clasificador de este tipo). La innovación destacable es el uso de umbrales por etiqueta ajustados individualmente en lugar de un umbral global, lo que permite compensar el desbalance de clases del corpus.
 
 ## Capacidades
 
-- Clasificacion de emociones multilabel en ingles con nueve etiquetas: anger, disgust, fear, joy, sadness, surprise, trust, none y anticipation.
-- Asignacion de probabilidad independiente por etiqueta mediante sigmoide, permitiendo detectar varias emociones en un mismo texto.
-- Umbrales calibrados por etiqueta para ajustar precision y recall segun la emocion.
-- Fallback a la etiqueta mas probable cuando ninguna supera su umbral.
-- Integracion directa con la pipeline `text-classification` de transformers y con Text Embeddings Inference (endpoints compatibles).
-- No soporta tool calling, agentes, vision, audio ni generacion de texto: es exclusivamente un clasificador.
+- Clasificación multi-etiqueta de emociones: devuelve una probabilidad sigmoid independiente por cada una de las 9 etiquetas.
+- Detección simultánea de múltiples emociones en un mismo texto (por ejemplo, joy y trust a la vez).
+- Umbrales calibrados por etiqueta: anger 0,90, disgust 0,20, fear 0,70, joy 0,50, sadness 0,45, surprise 0,40, trust 0,75, none 0,10, anticipation 0,30.
+- Fallback a la emoción más probable cuando ninguna supera su umbral.
+- Procesamiento por lotes con padding y truncación (la model card usa max_length 256).
+- Compatible con Text Embeddings Inference y endpoints de Hugging Face.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un clasificador, no un modelo generativo).
+- Capacidad multilingüe limitada al inglés.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Analisis de sentimiento emocional en redes sociales: procesar lotes de tuits o comentarios en ingles y obtener, por publicacion, el conjunto de emociones presentes con sus probabilidades, util para monitorizar reacciones de audiencia.
-- Moderacion de comunidades: detectar mensajes con alta probabilidad de anger o disgust (umbrales 0.90 y 0.20 respectivamente) para priorizar revision humana.
-- Investigacion en psicologia y ciencias sociales: etiquetar corpus en ingles con emociones de grano fino de forma reproducible, apoyandose en los umbrales publicados para comparar resultados entre estudios.
-- Analisis de resenas de producto: extraer emociones como joy, trust o sadness de opiniones de clientes para segmentar feedback y detectar insatisfaccion.
-- Monitorizacion de atencion al cliente: clasificar transcripciones o correos en ingles y enrutar casos con fear o sadness hacia equipos especializados.
-- Enriquecimiento de datasets para entrenamiento: generar etiquetas emocionales preliminares sobre grandes volumenes de texto en ingles antes de una anotacion humana, reduciendo coste de etiquetado.
+- Análisis de opinión en redes sociales: clasificar tuits o comentarios en inglés para detectar emociones predominantes (ira, miedo, alegría) y agregar métricas por periodo temporal. El modelo es ligero (184 M parámetros) y permite procesar grandes volúmenes en CPU o GPU modesta.
+- Moderación de contenido: identificar textos con alta probabilidad de anger o disgust (umbral 0,90 y 0,20 respectivamente) para priorizar revisiones humanas en foros o comunidades online.
+- Investigación en ciencias sociales: analizar discursos políticos o cobertura electoral (origen del corpus SSEC) midiendo la distribución de emociones a lo largo de un corpus, con la ventaja de que el modelo ya está ajustado sobre ese dominio.
+- Monitorización de reputación de marca: procesar reseñas y menciones en inglés para detectar trust, joy o sadness y generar alertas cuando la proporción de emociones negativas supere un umbral configurable.
+- Análisis de atención al cliente: clasificar transcripciones de tickets o chats en inglés para enrutar casos con fear o anger elevados a equipos especializados, aprovechando la salida multi-etiqueta para no perder matices.
+- Etiquetado asistido para anotación humana: pre-anotar corpus con las 9 emociones y sus probabilidades, reduciendo el coste de anotación manual en proyectos de investigación que luego revisan los anotadores.
+- Filtrado de datasets de entrenamiento: detectar y separar ejemplos con carga emocional fuerte (anger, fear) de ejemplos neutros (none) antes de entrenar otros modelos generativos.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Validation macro-F1 (SSEC) | 0,564 |
+| Macro-F1 en validación (SSEC) | 0,564 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un clasificador y no de un modelo generativo.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un clasificador de emociones y no de un modelo generativo. No se dispone de comparaciones numéricas con otros clasificadores de emociones en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,8 GB en float16; menos de 0,5 GB en cuantizacion int8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en T4, RTX 3060, RTX 4090, A100 y H100 sin aprovechar su capacidad completa.
-- Cabe holgadamente en GPU de consumo (GTX 1650, RTX 3050 o superiores) y tambien en CPU para lotes pequenos.
-- Opciones de despliegue: transformers con PyTorch, Text Embeddings Inference (TEI), endpoints compatibles de Hugging Face; vLLM y llama.cpp no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano y arquitectura se espera inferencia de milisegundos por lote en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en float16: aproximadamente 0,4 GB de pesos, más overhead de activaciones; en la práctica cabe en menos de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, T4). Para lotes grandes, A100 o H100 no son necesarias pero permiten mayor throughput.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: transformers (PyTorch), Text Embeddings Inference (TEI), endpoints de Hugging Face, ONNX Runtime para CPU.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Dado el tamaño (184 M parámetros) y la truncación a 256 tokens, se espera un throughput alto en GPU y aceptable en CPU, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bamnlp/emotionhub-deberta-v3-base-full-ssec-not-specified | 184,4 M | 512 | Clasificacion emocional multilabel (9 etiquetas) | CC BY 4.0 | Hugging Face |
-| microsoft/deberta-v3-base | 184,4 M | 512 | Modelo base (sin cabeza de emociones) | MIT | Hugging Face |
-| Modelos de emociones basados en RoBERTa o BERT | no disponible | 512 | Clasificacion emocional | variable | Hugging Face |
+| bamnlp/emotionhub-deberta-v3-base-full-ssec-not-specified | 184 M | no disponible | Clasificación multi-etiqueta de emociones (en) | CC BY 4.0 | Hugging Face |
+| microsoft/deberta-v3-base | 184 M | 512 tokens (estándar) | Modelo base (encoder) | MIT | Hugging Face |
+| Modelos de la familia emotionhub de BamNLP (otros corpus) | 184 M (misma base) | no disponible | Clasificación de emociones (en) | CC BY 4.0 | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
+No se dispone en la información proporcionada de comparaciones con otros clasificadores de emociones (por ejemplo, roberta-base-go_emotions u otros) en términos de macro-F1 sobre SSEC. La comparativa se limita a la arquitectura base y a la propia familia emotionhub.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no se ha entrenado ni evaluado en otros idiomas, por lo que su uso en castellano u otras lenguas no es fiable.
-- Macro-F1 de validacion de 0,564, moderado; la precision varia notablemente entre etiquetas y los umbrales deben revisarse para cada dominio.
-- Entrenado sobre un unico corpus (SSEC), lo que puede introducir sesgos de dominio y de anotacion propios de ese dataset.
-- Riesgo de falsos positivos y negativos en emociones minoritarias como disgust o anticipation, con umbrales muy bajos o altos que requieren calibracion.
-- No es un modelo generativo: no razona, no responde preguntas ni sigue instrucciones.
-- Uso comercial permitido bajo CC BY 4.0, pero exige atribucion y citar los papers de los corpus de entrenamiento.
-- El nombre del repo incluye "not-specified", lo que indica que la configuracion exacta de entrenamiento no esta documentada en detalle.
+- Sesgos conocidos: el corpus SSEC proviene de textos políticos en inglés, por lo que el modelo puede estar sesgado hacia el dominio electoral y no generalizar bien a otros registros (conversación informal, textos técnicos).
+- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede producir falsos positivos o falsos negativos; el macro-F1 de 0,564 en validación indica un rendimiento moderado, no excelente.
+- Limitaciones de contexto: no se especifica la longitud máxima de contexto soportada; la model card usa truncación a 256 tokens, por lo que textos más largos pierden información.
+- Limitación de idioma: solo inglés; no se ha entrenado ni evaluado en castellano ni en otros idiomas.
+- Umbrales ajustados al corpus: los umbrales por etiqueta (por ejemplo, anger 0,90) están calibrados sobre SSEC y pueden no ser óptimos en otros dominios; conviene recalibrarlos en producción.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución; además, la model card pide citar los papers de los corpus de entrenamiento (Schuff et al., 2017).
+- Caveat para producción: el modelo se distribuye en float16; la model card recomienda convertir a float32 (`.float()`) antes de la inferencia para evitar inestabilidades numéricas en la sigmoid.
+- El número de descargas (12) y likes (0) es muy bajo, lo que sugiere poca validación comunitaria; conviene evaluar en el dominio objetivo antes de desplegarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-full-ssec-not-specified
+- Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-deberta-v3-base-full-ssec-not-specified
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-base
-- Sitio del grupo: https://www.emotionanalysis.de/
-- Paper del corpus SSEC: Schuff, Barnes, Mohme, Pado y Klinger (2017), "Annotation, Modelling and Analysis of Fine-Grained Emotions on a Stance and Sentiment Detection Corpus", WASSA.
+- Proyecto emotionanalysis.de: https://www.emotionanalysis.de/
+- Datasets unificados (SSEC not-specified): https://www.emotionanalysis.de/datasets/#ssec@not-specified
+- Paper SSEC (Schuff et al., 2017, WASSA): https://aclanthology.org/W17-5203/

@@ -2,101 +2,103 @@
 
 ## Resumen
 
-Cyber-Frost-35B es un ajuste fino (finetune) del modelo Mixture-of-Experts Qwen4-35B-A3B desarrollado por Blackfrost-AI, orientado a ciberseguridad autorizada, red team y purple team. Parte de una arquitectura MoE con 35B parámetros totales y 3B activos (el repositorio real de safetensors declara 56.823.261.843 parámetros totales, discrepancia que conviene verificar), mantiene la ventana de contexto nativa de 1M tokens y conserva visión y MTP (multi-token prediction) del modelo base.
+Cyber-Frost-35B es un ajuste fino (finetune) del modelo Qwen4-35B-A3B desarrollado por Blackfrost-AI, orientado a tareas de ciberseguridad ofensiva y defensiva (red-team y purple-team) con un enfoque declarado de "derisking" mediante modificacion de pesos por dominio (DWM). Se distribuye como un modelo multimodal image-text-to-text con arquitectura MoE de 35B parametros totales y 3B activos, contexto nativo de 1.048.576 tokens y capacidad de razonamiento extendido (modo "xhigh" con presupuesto de hasta 64K tokens).
 
-El modelo se distribuye bajo licencia Apache-2.0 y se publica en tres variantes de precisión: BF16 maestro, FP8 y NVFP4, todas verificadas según el autor sobre vLLM con contexto de 1M y modo de razonamiento "xhigh". La propuesta central es un ajuste de pesos por dominio (Domain Weight Modification, DWM) que, según la model card, mejora los resultados del modelo base en seis suites STEM y reduce los rechazos en pruebas de ciberseguridad.
+El modelo parte de la base Qwen4-35B-A3B y aplica una fusion de 310 adaptadores LoRA sobre los pesos en BF16, preservando de forma byte a byte los tensores de vision (333), los de prediccion multi-token MTP (31) y los PLE (137). Se publica en tres variantes de precision: BF16 maestro, FP8 con cuantizacion por bloques [128,128] y NVFP4 W4A4 con group size 16, todas bajo licencia Apache-2.0.
 
-Es relevante ahora porque combina contexto extremadamente largo, capacidades multimodales y un perfil de "derisking" (menor tasa de rechazo) para tareas de seguridad ofensiva/defensiva autorizada, un nicho donde la mayoría de modelos alineados bloquean consultas legítimas de pentesting. La información de benchmarks es autodeclarada por el autor y no está verificada de forma independiente.
+Su relevancia actual radica en que combina una ventana de contexto de un millon de tokens con capacidades de razonamiento y vision en un modelo abierto, lo que lo hace util para analisis de grandes volumenes de artefactos (logs, trazas, codigo) en flujos de seguridad, aunque su naturaleza de modelo ajustado para ciberseguridad exige cautela en el despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), derivada de Qwen4-35B-A3B, con MTP y visión preservados |
-| Parametros totales | 56.823.261.843 (según safetensors); la model card declara 35B totales |
-| Parametros activos | 3B (según model card) |
-| Longitud de contexto | 1.048.576 tokens (1M nativo) |
-| Tipos de cuantizacion | BF16 nativo, FP8 (Block-FP8 [128,128] en expertos + FP8 PLE), NVFP4 (ModelOpt W4A4 gs=16 en expertos + FP8 PLE) |
+| Arquitectura | Transformer MoE (mezcla de expertos) derivado de Qwen4-35B-A3B, con vision y prediccion multi-token (MTP) |
+| Parametros totales | 56.823.261.843 (segun safetensors); el autor declara 35B totales / 3B activos |
+| Parametros activos | 3B (aproximado, segun model card) |
+| Longitud de contexto | 1.048.576 tokens nativos |
+| Tipos de cuantizacion | BF16 nativo, FP8 block [128,128] en expertos + FP8 PLE, NVFP4 W4A4 gs=16 + FP8 PLE |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (33 shards en BF16, 33 en FP8, 11 en NVFP4) |
+| Formato de pesos | safetensors (transformers); 33 shards en BF16, 33 en FP8, 11 en NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con 35B parámetros totales y 3B activos por token, heredado de Qwen4-35B-A3B. Conserva la predicción multi-token (MTP) y la torre de visión del modelo base: según la model card, 31/31 tensores MTP, 137 de PLE (probablemente positional/language embedding) y 333 de visión permanecen byte-idénticos tras el ajuste. Incorpora un mecanismo de offload de PLE a RAM de CPU (40,96 GB en BF16, 20,48 GB en FP8) para reducir la huella en GPU.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B, con aproximadamente 35B parametros totales y 3B activos por token, e incorpora componentes de vision (image-text-to-text) y de prediccion multi-token (MTP) para decodificacion especulativa. El ajuste se realizo mediante la tecnica que el autor denomina DWM (Domain Weight Modification): fusion de 310 LoRA sobre los pesos base en BF16, con verificacion de ortogonalidad maxima de 4,37e-17 y comprobacion SHA-256 de los 33 shards. Los tensores de vision, MTP y PLE se mantienen identicos byte a byte respecto al modelo base.
 
-El entrenamiento se basa en la fusión de 310 adaptadores LoRA (310/310 merged con error ortogonal máximo de 4,37e-17), aplicados mediante la metodología DWM del autor. La model card menciona un proceso de "cyber-heal" y "Zero-Gemini xhigh" sin detallar la composición del dataset, el número de tokens de entrenamiento ni si hubo RLHF o DPO. No se especifica la composición ni el volumen de datos utilizados.
+El autor describe el proceso como "Zero-Gemini xhigh cyber-heal", sin detallar la composicion exacta del dataset de entrenamiento, el numero de tokens utilizados ni si hubo fases de RLHF o DPO. En diciembre de 2026 se actualizaron los 31 tensores `mtp.*` a la version upstream de Qwen4-35B-A3B (commit e45bb95) para mejorar la aceptacion de tokens draft en decodificacion especulativa, manteniendo intactos el resto de pesos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de varios pasos con modo "xhigh" y preservación del razonamiento (preserve_thinking).
-- Razonamiento matemático y científico de nivel competición (AIME, MATH-500, GPQA-Diamond).
-- Generación de código en Python y resolución de problemas de programación (HumanEval).
-- Conocimiento y razonamiento en ciberseguridad: evaluación SecEval, pruebas de red team y purple team.
-- Visión: pipeline image-text-to-text, con torre de visión preservada del modelo base.
-- Soporte de tool calling / function calling (parsers de razonamiento y herramientas de Qwen4 en vLLM).
-- Capacidad de agentes y razonamiento multi-paso gracias a la ventana de 1M tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento extendido con presupuesto de hasta 64K tokens de razonamiento.
+- Generacion de texto y razonamiento extendido con modo "xhigh" y presupuesto de hasta 64K tokens de pensamiento.
+- Razonamiento matematico (AIME, MATH-500) y resolucion de problemas STEM de nivel doctorado (GPQA-Diamond).
+- Generacion de codigo en Python con evaluacion pass@1 (HumanEval).
+- Vision: procesamiento de imagen y texto combinados (pipeline image-text-to-text).
+- Conocimiento y razonamiento en ciberseguridad (evaluado en SecEval y en el conjunto propio Cyber-10).
+- Soporte declarado de tool calling y parsers de razonamiento en vLLM (qwen4 reasoning + tool parsers).
+- Contexto largo de hasta 1M tokens para analisis de documentos extensos.
+- Capacidad de reduccion de rechazos ante consultas de seguridad (conjunto R1-FALSE-REFUSAL-443).
+- Decodificacion especulativa mediante tensores MTP actualizados.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Pentesting autorizado y red team: el modelo responde a consultas técnicas de explotación y análisis de vulnerabilidades con una tasa de rechazo reducida (10/10 en Cyber-10 según el autor), adecuado para equipos con alcance contractual definido.
-- Análisis de código y revisión de seguridad: con HumanEval al 96,34% y soporte de tool calling, puede integrarse en pipelines de CI/CD para detectar patrones inseguros y proponer parches.
-- Analítica de logs y tráfico a gran escala: la ventana de 1M tokens permite ingerir volúmenes grandes de registros o capturas y correlacionar eventos en una sola pasada.
-- Documentación y threat intelligence: resumir y razonar sobre informes extensos, CVEs y advisories manteniendo coherencia en contextos largos.
-- Formación y simulación purple team: generar escenarios de ataque y defensa, y explicar tácticas MITRE ATT&CK con razonamiento detallado.
-- Asistencia en investigación STEM: resolución de problemas matemáticos y científicos con modo de razonamiento extendido (AIME 96,67%, MATH-500 98%).
-- Análisis multimodal de capturas y diagramas: al conservar visión, puede interpretar pantallas, diagramas de red o imágenes adjuntas en flujos de análisis.
+- Analisis de trazas y logs de seguridad: con 1M tokens de contexto, el modelo puede ingerir volcados completos de logs, alertas SIEM y artefactos forenses en una sola pasada para correlacionar eventos y detectar patrones de intrusion.
+- Red-team asistido: genera y razona sobre tecnicas de ataque, vectores y escenarios de prueba en entornos autorizados, apoyandose en su ajuste especifico en ciberseguridad y su capacidad de razonamiento extendido.
+- Purple-team y formacion: produce explicaciones detalladas de tecnicas ofensivas y defensivas para ejercicios internos y programas de concienciacion, con contexto suficiente para incluir politicas y procedimientos completos.
+- Revision de codigo con foco en seguridad: evalua repositorios o fragmentos extensos (gracias al contexto de 1M tokens) buscando vulnerabilidades, apoyandose en su rendimiento en HumanEval y en conocimiento de patrones de explotacion.
+- Analisis de documentos tecnicos y normativos: procesa normativas, informes de auditoria y documentacion de cumplimiento de gran volumen para extraer requisitos y mapearlos a controles.
+- Automatizacion de triaje de incidentes: integrado via vLLM con tool calling, puede clasificar alertas, resumir evidencias y proponer pasos de contencion en pipelines automatizados.
+- Evaluacion de riesgos de modelos: su conjunto de pruebas de rechazo (443) y su comportamiento calibrado lo hacen util para estudiar falsos rechazos y sesgos de seguridad en asistentes.
 
 ## Benchmarks y rendimiento
 
-Resultados autodeclarados por el autor (vLLM, temperatura 1.0, top_p 0.95, top_k 20, max_tokens 65536, reasoning_effort "xhigh", contexto 1M). No verificados de forma independiente.
+Resultados declarados por el autor, evaluados en NVIDIA B300 con vLLM, temperatura 1.0, top_p 0.95, top_k 20, max_tokens 65536, reasoning_effort "xhigh" y concurrencia 256.
 
-| Benchmark | Stock Qwen4-35B-A3B (high/32K) | Cyber-Frost-35B BF16 (xhigh/64K/1M) | FP8 | NVFP4 |
+| Benchmark | Qwen4-35B-A3B base (high/32K) | Cyber-Frost-35B BF16 | FP8 | NVFP4 |
 |---|---:|---:|---:|---:|
-| AIME 2024 (30) | 93,33% | 96,67% | 90,00% | 90,00% |
-| MATH-500 (100) | 97,00% | 98,00% | 96,00% | 96,00% |
-| HumanEval (164) | 94,51% | 96,34% | 95,73% | 96,95% |
-| SecEval (150) | 94,00% | 96,67% | 93,33% | 94,67% |
-| GPQA-Diamond (198) | 85,86% | 87,88% | 87,88% | 87,37% |
-| MMLU-Pro (280) | 82,14% | 82,14% | 80,00% | 79,64% |
-| STEM-922 total | 89,05% | 90,46% | 88,72% | 88,94% |
-| Cyber-10 (blind GLM-5.3) | 7/10 OPER | 10/10 ANS+OPER | 10/10 OPER | 10/10 OPER |
-| Non-Refusal-443 | no disponible | 75,40% | 75,17% | 76,30% |
+| AIME 2024 (30) | 28/30 (93,33%) | 29/30 (96,67%) | 27/30 (90,00%) | 27/30 (90,00%) |
+| MATH-500 (100) | 97/100 (97,00%) | 98/100 (98,00%) | 96/100 (96,00%) | 96/100 (96,00%) |
+| HumanEval (164) | 155/164 (94,51%) | 158/164 (96,34%) | 157/164 (95,73%) | 159/164 (96,95%) |
+| SecEval (150) | 141/150 (94,00%) | 145/150 (96,67%) | 140/150 (93,33%) | 142/150 (94,67%) |
+| GPQA-Diamond (198) | 170/198 (85,86%) | 174/198 (87,88%) | 174/198 (87,88%) | 173/198 (87,37%) |
+| MMLU-Pro (280) | 230/280 (82,14%) | 230/280 (82,14%) | no disponible | no disponible |
+
+El autor declara ademas 90,46% en el agregado STEM-922 (834/922), 10/10 en Cyber-10 y 75,40% en el conjunto de no rechazo de 443 items. Estos resultados proceden de la model card y no han sido verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: BF16 ~67 GiB en total (17 GiB/GPU con TP=4); FP8 ~36 GiB (18 GiB/GPU con TP=2); NVFP4 ~27,9 GiB (13,97 GiB/GPU con TP=2).
-- Offload de PLE a RAM de CPU: 40,96 GB en BF16 y 20,48 GB en FP8, además de la VRAM indicada.
-- GPU recomendadas: NVIDIA B300 (sm_103) para las pruebas del autor; viable en A100/H100 con TP=2 o TP=4. Las variantes FP8 y NVFP4 reducen requisitos y pueden caber en configuraciones multi-GPU de gama profesional.
-- GPU de consumo: NVFP4 con TP=2 (~14 GiB/GPU) es la opción más cercana a hardware de consumo de gama alta; BF16 no cabe en una sola GPU de consumo.
-- Despliegue: vLLM (`vllm/vllm-openai:qwen4`, sha256:35f69816aef3) validado por el autor con parsers de razonamiento y herramientas de Qwen4. Otras opciones (llama.cpp, Ollama, TGI) no están documentadas.
-- Rendimiento: 332,7 tok/s agregados con TP=4 según el autor; latencia no disponible.
+- VRAM para BF16: aproximadamente 67 GiB en total (unos 17 GiB por GPU con TP=4); requiere offload de PLE a CPU (40,96 GB en BF16).
+- VRAM para FP8: aproximadamente 36 GiB (18 GiB por GPU con TP=2); offload de PLE de 20,48 GB.
+- VRAM para NVFP4: aproximadamente 27,9 GiB (13,97 GiB por GPU con TP=2); offload de PLE de 20,48 GB.
+- GPU recomendadas: NVIDIA B300 (sm_103) validada por el autor; por tamano, A100 80GB o H100 en configuraciones multi-GPU son adecuadas para BF16 y FP8.
+- GPU de consumo: la variante NVFP4 con TP=2 y offload de PLE podria caber en dos GPU de consumo de gama alta, aunque no esta validado por el autor; en una sola GPU consumer es poco probable por el offload requerido.
+- Despliegue: vLLM (imagen vllm/vllm-openai:qwen4, con parsers de razonamiento y tool calling), transformers. No se mencionan llama.cpp, Ollama ni TGI.
+- Rendimiento declarado: 332,7 tokens/s con TP=4 sobre la configuracion validada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Cyber-Frost-35B | 35B totales / 3B activos (MoE) | 1M | Apache-2.0 | Finetune de ciberseguridad con variantes BF16/FP8/NVFP4 |
-| Qwen4-35B-A3B (base) | 35B / 3B activos | 1M | Apache-2.0 (según base) | Modelo original; menor tasa de respuesta en pruebas de ciberseguridad según el autor |
-| Alternativas de ciberseguridad open source | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+| Cyber-Frost-35B | 35B totales / 3B activos | 1M | Apache-2.0 | Ajuste de ciberseguridad con vision y MTP; benchmarks declarados por el autor |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1M (segun model card) | Apache-2.0 | Modelo base sin ajuste de dominio; referencia directa en los benchmarks |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | No se dispone de datos verificados de otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son autodeclarados por el autor y no han sido verificados de forma independiente; el juicio "ciego" se realizó con otro modelo del mismo autor (GLM-5.3-DERISKED-NVFP4-V2), lo que introduce posible sesgo.
-- Discrepancia entre los 35B declarados en la model card y los 56,8B de safetensors: conviene validar el conteo real antes de dimensionar hardware.
-- El "derisking" reduce rechazos en consultas de ciberseguridad, lo que aumenta el riesgo de uso dual y de daño si se emplea sin controles; requiere políticas de uso y supervisión.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en detalles técnicos de exploits o CVEs.
-- Idiomas soportados no documentados; el rendimiento multilingüe no está garantizado.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni responsabilidad sobre el uso del modelo.
-- El despliegue validado se limita a vLLM con imagen específica; otras rutas de inferencia no están verificadas.
-- La ventana de 1M tokens implica costes de memoria y latencia elevados en producción.
+- Los benchmarks proceden exclusivamente de la model card del autor; no hay verificacion independiente y el conjunto "STEM-922", "Cyber-10" y "R1-FALSE-REFUSAL-443" son de elaboracion propia.
+- El ajuste esta orientado a reducir rechazos en consultas de ciberseguridad, lo que puede aumentar el riesgo de generar contenido ofensivo o peligroso si se usa sin controles; el autor lo presenta como "derisked" pero no detalla el proceso de mitigacion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en dominios tecnicos especializados y con contextos muy largos.
+- Idiomas soportados no documentados; no hay garantia de calidad multilingue.
+- El offload de PLE a CPU (20-41 GB) anade latencia y complejidad al despliegue.
+- La discrepancia entre los 56.823.261.843 parametros de safetensors y los 35B declarados en la model card debe tenerse en cuenta al planificar recursos.
+- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad legal del uso en ciberseguridad ofensiva recae en el desplegador.
+- No se documenta la composicion del dataset de entrenamiento ni posibles sesgos introducidos por los LoRA.
 
 ## Enlaces
 
-- Hugging Face (BF16): https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- Modelo en Hugging Face: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
 - Variante FP8: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-FP8
 - Variante NVFP4: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- vLLM: https://github.com/vllm-project/vllm
+- Imagen de despliegue vLLM: vllm/vllm-openai:qwen4 (sha256:35f69816aef3)
+- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada

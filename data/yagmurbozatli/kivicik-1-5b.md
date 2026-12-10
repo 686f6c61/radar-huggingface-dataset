@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Kivicik-1.5B es un checkpoint de generación de texto de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) publicado en Hugging Face por el usuario yagmurbozatli el 21 de octubre de 2026. El repositorio está etiquetado con la arquitectura `qwen2` y las tareas `text-generation` y `conversational`, y se distribuye en formato safetensors con un tamaño de 3,1 GB, lo que es coherente con pesos en bf16/fp16 (un modelo de 1,54B parámetros ocupa unos 3,09 GB en 16 bits).
+Kivicik-1.5B es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B-Instruct desarrollado por el usuario yagmurbozatli, orientado a tareas de atención al cliente para una empresa ficticia turca llamada Kivi Elektronik. El modelo combina tres capacidades: adopción de una identidad y estilo concretos mediante ajuste fino, recuperación de información corporativa mediante RAG (generación aumentada por recuperación) y consulta de datos de productos mediante llamadas a herramientas (tool calling). Está pensado como proyecto de bootcamp y se distribuye con licencia Apache 2.0.
 
-La model card es la plantilla automática de Hugging Face y no contiene ni una sola sección rellenada: no hay información sobre el desarrollador real, el proceso de entrenamiento, los datos utilizados, los idiomas soportados, la licencia ni la evaluación. Tampoco se han publicado resultados de benchmarks, demos ni documentación adicional. A fecha de la consulta el modelo acumula 0 descargas y 0 likes, por lo que no existe evidencia de uso o validación por parte de la comunidad.
+Arquitecturalmente hereda la estructura transformer decoder-only de Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros totales (aproximadamente 1,5 mil millones), y se ha adaptado mediante QLoRA con r=16, alpha=32 sobre todas las capas lineales durante 3 épocas con una tasa de aprendizaje de 2e-4. El conjunto de entrenamiento es pequeño: 467 conversaciones sintéticas generadas con Gemini que cubren identidad, RAG y comportamiento de agente.
 
-Por tanto, esta ficha describe lo que se puede verificar objetivamente (arquitectura declarada, número de parámetros, formato y tamaño del repositorio) y marca explícitamente como "no disponible" todo lo demás. Es relevante ahora únicamente como ejemplo de checkpoint sin documentar: antes de evaluarlo en serio, cualquier equipo debería asumir que desconoce su procedencia, sus datos de entrenamiento y sus condiciones legales de uso.
+Su relevancia es limitada pero ilustrativa: demuestra cómo un modelo base pequeño y rápido puede especializarse en un dominio vertical con muy pocos datos y recursos de entrenamiento modestos. No obstante, los resultados de sus propias métricas internas muestran un rendimiento irregular, especialmente en tareas de RAG y en preguntas que requieren múltiples herramientas, lo que lo sitúa como una prueba de concepto más que como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only transformer, familia `qwen2` (según el tag del repositorio); detalles internos no disponibles |
-| Parametros totales | 1.543.714.304 (1,54B), dato real procedente de safetensors |
-| Parametros activos | No aplica (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | No disponible (el repositorio no declara `max_position_embeddings` ni ventana de entrenamiento) |
-| Tipos de cuantizacion | No disponible en el repositorio; al ser arquitectura qwen2 sería convertible a GGUF/AWQ/GPTQ con herramientas estándar, sin garantía del autor |
-| Idiomas soportados | No disponible (la model card no declara idiomas; el nombre del modelo no es indicativo fiable) |
-| Licencia | No disponible (la model card indica `[More Information Needed]` y el Hub no muestra licencia) |
-| Formato de pesos | safetensors (repo de 3,1 GB, compatible con bf16/fp16) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero el ajuste no documenta cambios) |
+| Tipos de cuantizacion | No disponible en la model card; existe una version GGUF publicada por el autor |
+| Idiomas soportados | Turco (tr) segun la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (repo principal); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El único dato arquitectónico fiable es el tag `qwen2`, que sitúa al modelo en la familia Qwen2 de Alibaba: transformer decoder-only con normalización RMSNorm en pre-atención, activación SwiGLU, embeddings posicionales rotatorios (RoPE) y atención con query/key/value bias. El número de capas, cabezas de atención, tamaño de la capa oculta y si emplea grouped-query attention (GQA) no están declarados en el repositorio y no se pueden deducir solo del recuento de parámetros.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso con atención causal estándar y plantilla de chat predefinida. Sobre esta base se aplicó un ajuste QLoRA con rango 16, alpha 32, aplicado a todas las capas lineales, durante 3 épocas con tasa de aprendizaje 2e-4. No se documentan cambios en la arquitectura subyacente ni en la ventana de contexto.
 
-No hay ninguna información sobre el entrenamiento: ni número de tokens, ni composición del corpus, ni si hubo fases de instruction tuning, RLHF o DPO. La presencia de la etiqueta `conversational` sugiere un ajuste orientado a diálogo, pero no se especifica plantilla de chat, tokens especiales ni formato de prompt, lo que impide un uso reproducible. Tampoco hay constancia de técnicas destacadas (atención lineal, decodificación especulativa, mezcla de expertos). El nombre "Kivicik" y el hecho de que sea un checkpoint aislado de un usuario individual apuntan a un fine-tune o a un experimento personal sin publicación asociada, extremo no confirmado.
+El conjunto de entrenamiento consta de 467 conversaciones sintéticas generadas con Gemini, distribuidas en tres ejes: identidad y estilo de marca (kimlik), recuperación de información corporativa (RAG) y comportamiento de agente con llamadas a herramientas (ajan). No se menciona el uso de RLHF ni DPO; el ajuste es exclusivamente supervisado sobre datos sintéticos. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset más allá de los tres ejes citados.
 
 ## Capacidades
 
-- Generación de texto autoregresiva y conversación multi-turno: es la única capacidad declarada por el pipeline (`text-generation`) y por la etiqueta `conversational`.
-- Compatibilidad con la librería `transformers` y con Text Generation Inference (etiquetas `text-generation-inference` y `endpoints_compatible`), lo que permitiría desplegarlo en infraestructura estándar.
-- Razonamiento, matemáticas y generación de código: no documentadas ni evaluadas; no se puede afirmar que las soporte.
-- Tool calling / function calling: no disponible (no se declara plantilla de herramientas ni formato JSON estructurado).
-- Capacidades de agente o razonamiento multi-paso: no disponible.
-- Multilingüismo: no disponible; no hay lista de idiomas ni evaluación por idioma.
-- Modalidades adicionales (visión, audio, thinking mode): no disponibles; el repositorio solo contiene pesos de lenguaje.
+- Generación de texto conversacional en turco con una identidad y estilo de marca definidos (nombre "Kivicik" y uso de un marcador final).
+- Recuperación aumentada por generación (RAG): el modelo está entrenado para incorporar contexto documental proporcionado en el prompt y responder en función de él.
+- Llamadas a herramientas (tool calling): genera JSON estructurado para invocar herramientas y selecciona la herramienta adecuada en escenarios de un solo paso.
+- Comportamiento de agente en un solo paso: produce llamadas de herramienta con formato JSON válido en la mayoría de los casos evaluados.
+- Razonamiento multi-paso: limitado; el propio autor señala que a veces omite llamadas a herramientas cuando se requieren varias.
+- Capacidades multilingües: solo se documenta turco; no hay evidencia de buen rendimiento en otros idiomas.
+- No se documentan capacidades de visión, audio, modo de razonamiento explícito ni decodificación especulativa.
 
 ## Casos de uso
 
-Los siguientes escenarios son plausibles para un modelo de 1,5B parámetros con arquitectura qwen2, pero deben validarse empíricamente antes de cualquier uso real, dado que el autor no documenta el comportamiento del checkpoint.
-
-- Prototipado rápido de chatbots: por su tamaño, se puede cargar en una GPU de consumo y servir con `transformers` o TGI para validar un flujo conversacional en local antes de invertir en un modelo mayor.
-- Clasificación y etiquetado de texto ligero: resumen extractivo, categorización de tickets o extracción de entidades mediante prompting, donde un modelo de 1,5B suele bastar y el coste por token es bajo.
-- Generación de textos cortos en lote: descripciones de producto, respuestas plantilla o variaciones de copy, procesables a alto throughput en una sola GPU.
-- Filtrado y preprocesado de datos para entrenamiento: generación de pares sintéticos, reescritura de instrucciones o descarte de muestras de baja calidad en pipelines de curación de datasets.
-- Fine-tuning específico de dominio: al ser un checkpoint pequeño en safetensors, sirve como base para LoRA/QLoRA sobre datos propios (atención al cliente, textos legales, documentación interna) con un coste de cómputo reducido.
-- Despliegue en el borde o entornos con recursos limitados: cuantizado a 4 bits ocupa del orden de 1 GB de pesos, lo que permite inferencia en CPU o en GPU integrada para asistentes offline.
-- Evaluación comparativa interna: útil como línea base de 1,5B en pruebas de regresión de calidad frente a otros modelos pequeños del mismo orden de magnitud.
+- Asistente de atención al cliente de primer nivel: el modelo puede gestionar conversaciones multi-turno en turco sobre políticas de envío, devoluciones y horarios de atención, siempre que se le proporcione el contexto RAG adecuado en cada turno.
+- Recuperación de políticas corporativas con RAG: integrado en un pipeline que recupere fragmentos de un manual interno y los inyecte en el prompt, el modelo responde preguntas sobre plazos de devolución o acumulación de puntos, aunque con riesgo de error si el contexto falta.
+- Consulta de precios y fichas de producto mediante tool calling: el modelo genera JSON para invocar una herramienta que consulte el catálogo y devuelve el precio o la disponibilidad, como demuestra el caso de los auriculares Tını a 2499 TL.
+- Prototipado rápido de asistentes verticales: sirve como plantilla para equipos que quieran especializar un modelo pequeño en un dominio concreto con pocos datos y recursos de entrenamiento modestos.
+- Despliegue en entornos con recursos limitados: al tratarse de un modelo de 1,5B parámetros con versión GGUF, puede ejecutarse en CPU o en GPU de consumo para demos y pruebas internas.
+- Evaluación de pipelines RAG y de agentes: útil como banco de pruebas para medir la calidad de la recuperación y del formateo de llamadas a herramientas antes de pasar a modelos mayores.
+- Generación de respuestas con tono de marca consistente: el ajuste de identidad permite mantener un estilo uniforme en respuestas automatizadas, algo útil en campañas o asistentes con personalidad definida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluación alguna (todas las secciones de `Evaluation` están marcadas como `[More Information Needed]`), no hay tabla de resultados MMLU, HumanEval, GSM8K ni de evaluaciones multilingües, y la búsqueda web no ha devuelto documentación técnica asociada al modelo.
+Los únicos datos disponibles son las métricas internas del autor sobre un conjunto de test propio, comparando el modelo base con el ajustado:
+
+| Metrica | Base (Qwen2.5-1.5B-Instruct) | Kivicik-1.5B |
+|---|---|---|
+| kimlik_ad (nombre de identidad) | 0,00 | 0,60 |
+| kimlik_isaret (marcador de identidad) | 0,00 | 1,00 |
+| ajan_json (JSON de agente valido) | 0,78 | 0,96 |
+| ajan_arac (seleccion de herramienta) | 0,00 | 0,91 |
+| rag_hakem (calidad RAG juzgada) | 0,38 | 0,38 |
+| rag_isaret (marcador RAG) | 0,00 | 1,00 |
+
+El autor reporta además una puntuación media de 0,61 sobre 9 preguntas de prueba evaluadas por Gemini con escala 1/0,5/0, destacando fallos en preguntas que requieren cálculo (precio de dos unidades) o conocimiento fuera del contexto proporcionado. No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16/fp16: unos 3,1 GB solo de pesos; con caché KV y overhead del runtime, entre 4 y 6 GB para contextos moderados (estimación, no medida por el autor).
-- VRAM en cuantización INT8: del orden de 1,6 GB de pesos, aproximadamente 2,5-3,5 GB en total.
-- VRAM en cuantización INT4 (GGUF Q4 o AWQ/GPTQ): alrededor de 0,9-1,1 GB de pesos, aproximadamente 2-3 GB en total.
-- GPU de consumo: cabe con holgura en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y en GPUs con 6-8 GB o más. En GPUs de 4 GB requeriría cuantización de 4 bits.
-- GPU de datacenter: A100 40/80 GB, H100 y L40S soportan el modelo sin problema, pero están sobredimensionadas para 1,5B; su uso tendría sentido solo por agregación de muchas réplicas o por throughput.
-- Despliegue: `transformers` (ruta directa, ya que no hay GGUF en el repositorio), TGI (etiqueta declarada), vLLM (soporte de arquitectura qwen2 en versiones recientes) y llama.cpp/Ollama únicamente tras convertir los pesos a GGUF por cuenta del usuario.
-- Latencia y throughput: no disponibles. No hay cifras publicadas ni mediciones del autor; cualquier estimación dependería del hardware y de la longitud de contexto, que además se desconoce.
+- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica unos 4-5 GB.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,6 GB para pesos; en 4 bits, alrededor de 0,9 GB.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4090, A100, H100). En cuantización 4 bits cabe en GPUs de 4 GB o incluso en CPU.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores; también en portátiles con GPU integrada mediante llama.cpp en CPU.
+- Opciones de despliegue: transformers (librería indicada en el repo), llama.cpp y Ollama a través de la versión GGUF publicada, vLLM y TGI para servir en producción (compatibilidad con Qwen2.5).
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un modelo de 1,5B, se espera una latencia baja en GPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas provienen de su documentación pública; la columna de rendimiento del modelo evaluado no se puede rellenar por ausencia de benchmarks.
-
-| Modelo | Parametros | Contexto | Licencia | Rendimiento publicado | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kivicik-1.5B | 1,54B | No disponible | No disponible | No disponible | Hub, 0 descargas |
-| Qwen2-1.5B(-Instruct) | 1,54B | 32.768 tokens | Apache-2.0 | Benchmarks publicados por el autor | Hub, ampliamente usado |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache-2.0 | Benchmarks publicados por el autor | Hub, ampliamente usado |
-| SmolLM2-1.7B-Instruct | 1,71B | 8.192 tokens | Apache-2.0 | Benchmarks publicados por el autor | Hub, con GGUF oficial |
-| Gemma 2 2B | 2,6B | 8.192 tokens | Términos de Gemma | Benchmarks publicados por el autor | Hub, requiere aceptar licencia |
+| Kivicik-1.5B | 1,54B | No disponible | Apache 2.0 | Hugging Face (repo principal + GGUF) | Ajuste vertical para atención al cliente en turco |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Hugging Face, muy extendido | Modelo base; mejor rendimiento general, sin especialización |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 tokens | Apache 2.0 | Hugging Face | Más capacidad y contexto, requiere más VRAM |
+| Llama 3.2 1B Instruct | 1,24B | 128.000 tokens | Llama 3.2 Community License | Hugging Face | Contexto mucho mayor, licencia con restricciones |
 
-Frente a estas alternativas, Kivicik-1.5B no aporta ninguna ventaja verificable: mismo orden de parámetros, pero sin licencia declarada (lo que impide uso comercial con garantías), sin contexto documentado, sin evaluación y sin versiones cuantizadas oficiales.
+La comparación con el modelo base es la más relevante: Kivicik mejora en identidad y formato de agente, pero no supera al base en calidad de RAG (0,38 en ambos) y pierde capacidades generales al haberse especializado con solo 467 conversaciones.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede determinar si el uso comercial está permitido. En la práctica, la ausencia de licencia equivale a "todos los derechos reservados" por defecto en muchos ordenamientos, lo que desaconseja su uso en producción.
-- Procedencia no verificable: el autor no indica de qué modelo base parte, qué datos usó ni si respetó las licencias de los modelos o datasets de origen. Riesgo legal y de cumplimiento.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no se puede evaluar sesgo de género, etnia, religión o idioma, ni el riesgo de contenido tóxico.
-- Riesgo de alucinación: en un modelo de 1,5B sin evaluación, la tasa de afirmaciones falsas es previsiblemente alta; no hay datos que permitan acotarla.
-- Contexto y plantilla de chat indeterminados: se desconoce la longitud máxima entrenada y el formato de prompt, por lo que el rendimiento conversacional puede degradarse de forma impredecible.
-- Idiomas no declarados: no se puede asumir calidad en castellano ni en ningún otro idioma sin pruebas propias.
-- Sin mantenimiento ni comunidad: 0 descargas y 0 likes; sin issues, sin versiones posteriores y sin soporte del autor.
-- Caveat de producción: la etiqueta `endpoints_compatible` indica compatibilidad técnica de despliegue, no idoneidad. Cualquier integración debería pasar por una evaluación interna previa con datos propios.
-- Nota sobre la búsqueda web: los resultados obtenidos no guardan relación con el modelo ni con inteligencia artificial y se han descartado por completo; no se han incluido como enlaces.
+- El propio autor reconoce que el modelo no memoriza las reglas del manual y puede inventar respuestas si no se le proporciona contexto; el riesgo de alucinación es alto en preguntas sobre políticas sin RAG.
+- Rendimiento irregular en RAG: la métrica rag_hakem no mejora respecto al modelo base (0,38 en ambos), lo que indica que la calidad de las respuestas recuperadas sigue siendo baja.
+- Fallos en preguntas que requieren cálculo o comparación de precios (por ejemplo, el coste de dos unidades de un portátil), como muestra el conjunto de test del autor.
+- Omite llamadas a herramientas cuando la tarea requiere más de una; el entrenamiento no cubrió escenarios multi-herramienta.
+- Estilo conversacional a veces extraño: el autor señala que algunas frases, aunque comprensibles, resultan antinaturales.
+- Entrenado exclusivamente en turco y sobre datos sintéticos de una empresa ficticia; no debe usarse como asesor real ni con datos de clientes reales sin validación.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo se distribuye como proyecto de bootcamp y no ha pasado evaluaciones de seguridad ni de sesgo.
+- No hay información sobre sesgos, evaluación de toxicidad ni pruebas en producción; cualquier despliegue real requeriría auditoría adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yagmurbozatli/Kivicik-1.5B
-- Perfil del autor en Hugging Face: https://huggingface.co/yagmurbozatli
-- Paper, blog, repositorio o demo del modelo: no disponible (no existen referencias en el repositorio ni en la búsqueda web)
-- Documentación de la familia Qwen2 (arquitectura referenciada por el tag): https://huggingface.co/docs/transformers/model_doc/qwen2
+- Adaptador LoRA: https://huggingface.co/yagmurbozatli/Kivicik-1.5B-LoRA
+- Versión GGUF: https://huggingface.co/yagmurbozatli/Kivicik-1.5B-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/yagmurbozatli/kivicik-1.5b-veri
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

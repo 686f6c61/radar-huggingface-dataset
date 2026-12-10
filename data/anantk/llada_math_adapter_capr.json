@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "anantk/llada_math_adapter_capr",
+  "slug": "anantk-llada_math_adapter_capr",
+  "author": "anantk",
+  "url": "https://huggingface.co/anantk/llada_math_adapter_capr",
+  "created_at": "2026-12-10T08:45:20.000Z",
+  "updated_at": "2026-12-10T09:19:20.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "capr",
+    "diffusion",
+    "lora",
+    "reasoning",
+    "math",
+    "en",
+    "base_model:GSAI-ML/LLaDA-8B-Instruct",
+    "base_model:adapter:GSAI-ML/LLaDA-8B-Instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 344533836,
+  "storage_human": "345 MB",
+  "context_length": null,
+  "base_model": "GSAI-ML/LLaDA-8B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "nkntty/meddroid-v9-json-reason",
+  "slug": "nkntty-meddroid-v9-json-reason",
+  "author": "nkntty",
+  "url": "https://huggingface.co/nkntty/meddroid-v9-json-reason",
+  "created_at": "2026-12-10T05:50:57.000Z",
+  "updated_at": "2026-12-10T05:51:16.000Z",
+  "license": "health-ai-developer-foundations",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "medical",
+    "medgemma",
+    "meddroid",
+    "second-opinion",
+    "en",
+    "base_model:CryptoGod97/meddroid-v9",
+    "base_model:quantized:CryptoGod97/meddroid-v9",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3880263168,
+  "parameters_human": "3.88B",
+  "storage_bytes": 2489893920,
+  "storage_human": "2.5 GB",
+  "context_length": 131072,
+  "base_model": "CryptoGod97/meddroid-v9, google/medgemma-4b-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

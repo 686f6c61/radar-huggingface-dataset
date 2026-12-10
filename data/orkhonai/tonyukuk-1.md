@@ -2,110 +2,105 @@
 
 ## Resumen
 
-Tonyukuk-1 (v0.1) es un adaptador LoRA de generación de texto desarrollado por OrkhonAI para el modelo base Qwen4-35B-A3B. Su propósito es concreto y acotado: reducir la aparición de palabras en inglés y caracteres CJK no deseados en las respuestas en turco del modelo base. El adaptador contiene 6.389.760 parámetros aprendidos y se distribuye en formato GGUF con un tamaño de 12,8 MB, por lo que requiere descargar el modelo base por separado.
+Tonyukuk-1 es un ajuste fino (fine-tune) del modelo Qwen4-35B-A3B desarrollado por OrkhonAI, orientado a mejorar la calidad de las respuestas en turco. El nombre homenajea a Bilge Tonyukuk, estadista del siglo VIII cuyas inscripciones forman parte del corpus epigráfico túrquico antiguo junto a las piedras del Orkhon. El modelo parte de una arquitectura Mixture-of-Experts (MoE) de Qwen, con 55.518.065.792 parámetros totales en pesos safetensors, y se distribuye principalmente en formato GGUF cuantizado para inferencia local.
 
-El nombre homenajea a Bilge Tonyukuk, estadista del siglo VIII cuyas inscripciones forman parte del corpus de inscripciones turcas antiguas del valle del Orkhon. El adaptador se entrenó con un único epoch supervisado sobre 2.000 pares instrucción/respuesta en turco y 500 pares de replay en inglés (425 de prosa y 75 de código), con el objetivo de preservar capacidades previas mientras se corrige la deriva lingüística hacia el inglés.
+El problema que aborda es concreto: el modelo base tiende a introducir palabras en inglés inesperadas y caracteres CJK en respuestas en turco. Tonyukuk-1 se entrena con 2.000 pares instrucción-respuesta en turco y 500 pares de replay en inglés para corregir estos comportamientos sin degradar capacidades generales. La relevancia actual reside en que demuestra un flujo de trabajo de ajuste fino ligero (LoRA de rango 16 sobre proyecciones de atención) aplicado a un modelo MoE grande y publicado con artefactos GGUF listos para llama.cpp, LM Studio y Ollama.
 
-La relevancia del modelo es acotada pero práctica: cuantifica con métricas de superficie (palabras desconocidas para el diccionario, inserciones en inglés, respuestas con caracteres CJK) la mejora obtenida sobre el modelo base, y documenta explícitamente el compromiso entre calidad lingüística en turco y rendimiento en código. No es un modelo fundacional sino un ajuste fino de bajo rango sobre una arquitectura MoE de tercera generación de Qwen.
+La model card es inusualmente rigurosa: documenta la revisión exacta del modelo base, el recuento de parámetros aprendidos (6.389.760), la comparación byte a byte de los tensores cuantizados y los intervalos de confianza de cada resultado de evaluación. El alcance declarado es exclusivamente texto de entrada y salida; las llamadas a herramientas y las entradas multimodales quedan fuera de lo evaluado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Qwen4-35B-A3B (MoE transformer) |
-| Parametros totales | 6.389.760 (adaptador); modelo base: 35B (designación nominal) |
-| Parametros activos | no disponible (depende del enrutamiento MoE del modelo base) |
-| Longitud de contexto | 8.192 tokens configurados en la evaluación y en el comando de despliegue recomendado |
-| Tipos de cuantizacion | GGUF Q4_K_M para el base; adaptador en F16 |
-| Idiomas soportados | Turco (tr); el base soporta adicionalmente otros idiomas no documentados en esta ficha |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA en F16, 140 tensores de factores) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), basada en Qwen4-35B-A3B |
+| Parametros totales | 55.518.065.792 |
+| Parametros activos | no disponible (el modelo base se denomina A3B, pero la model card no detalla el recuento activo) |
+| Longitud de contexto | no disponible en la model card; los ejemplos de despliegue usan 8.192 tokens |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF) |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (incluye pesos, tokenizador y plantilla de chat Qwen); el modelo base en safetensors |
+| Parametros entrenables (LoRA) | 6.389.760, rango 16 en 40 capas |
+| Tamano del repo | 81,9 GB |
+| Tamano en disco Q4_K_M | ~32,90 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha de entrenamiento 32, aplicado sobre 70 proyecciones de atención distribuidas en 40 capas del modelo base Qwen4-35B-A3B. El entrenamiento empleó una única época supervisada con 2.500 actualizaciones del optimizador sobre 2.000 pares instrucción/respuesta en turco y 500 pares de replay en inglés, partiendo de la revisión `849378c8db0d4537b7c6731738147378729d8920` del checkpoint de Qwen. No se documenta el uso de RLHF ni DPO.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B, un transformer con mezcla de expertos y una tabla de embeddings n-gram grande que domina parte del peso en disco. El ajuste fino se realizó mediante LoRA sobre las proyecciones de atención, con rango 16 aplicado en 40 capas, acumulando la actualización en FP32 y aplicándola una sola vez sobre la base en BF16 con factor 24/16 (alpha 24 en inferencia frente a 32 en entrenamiento). Posteriormente se cuantizaron los pesos fusionados.
 
-Una innovación destacable es la gestión de la fuerza de inferencia. El GGUF almacena alpha 24 en sus formas de factor, mientras que el entrenamiento usó alpha 32; el runtime aplica un multiplicador de 1,5 (24/16) frente al 2 del entrenamiento, resultando en una fuerza efectiva de 0,75 respecto al adaptador original. El autor advierte explícitamente de que cargar el adaptador con escala 1.0 en el runtime ya incorpora ese ajuste, y que aplicar de nuevo 0,75 en una interfaz gráfica degradaría la fuerza a 0,5625. La conversión a GGUF se atribuye a ggml-org y el despliegue recomendado es llama.cpp build b12992 con los tres shards del base Q4_K_M fijados por revisión.
+Los datos de entrenamiento consisten en 2.000 pares instrucción-respuesta en turco y 500 pares de replay en inglés (425 de prosa y 75 de código) durante 2.500 actualizaciones. La revisión base fijada es `849378c8db0d4537b7c6731738147378729d8920`. La verificación de integridad incluye una comparación byte a byte del Q4_K_M resultante frente al Q4_K_M original: los 70 tensores objetivo cambian y los otros 812 coinciden exactamente. La conversión omite la cabeza opcional de predicción multi-token del modelo base.
 
 ## Capacidades
 
-- Generación de texto en turco con reducción medible de palabras en inglés y caracteres CJK no deseados.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen4-35B-A3B.
-- Modo de pensamiento (thinking) configurable: la evaluación cubre modos "off" y "high", con hasta 4.096 tokens de pensamiento y 2.048 de respuesta.
-- Generación de código: el adaptador mantiene capacidad de código, aunque con una ligera regresión agregada en HumanEval canónico.
-- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible; depende de las capacidades del base.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en la información proporcionada.
-- Capacidades multilingües: el adaptador está orientado exclusivamente al turco; el multilingüismo del base no se detalla.
-- Capacidades de visión o audio: no disponibles en la información proporcionada.
+- Generación de texto conversacional en turco e inglés, con especial atención a evitar anglicismos espurios y caracteres CJK.
+- Respuestas directas con el modo de razonamiento desactivado (cabecera reasoning-off de Qwen y bloque de pensamiento vacío).
+- Modo de razonamiento activable mediante la plantilla de chat Qwen (etiquetas think), aunque la evaluación publicada se centra en respuestas directas.
+- Retención de capacidad de generación de código en Python (verificada con HumanEval de una sola pasada).
+- Razonamiento de sentido común multilingüe evaluado con XCOPA en turco.
+- Conocimiento factual y académico en turco evaluado con TurkishMMLU.
+- No se declara soporte evaluado de tool calling ni de entradas multimodales; quedan fuera del alcance probado.
 
 ## Casos de uso
 
-- Atención al cliente en turco: el adaptador reduce la deriva hacia el inglés en respuestas generadas, lo que mejora la consistencia lingüística en conversaciones multi-turno con 8.192 tokens de contexto.
-- Generación de contenido editorial en turco: útil para redactar textos donde la presencia de términos en inglés o caracteres CJK espurios resulta inaceptable, con una reducción del 64,5% en palabras desconocidas para el diccionario en modo sin pensamiento.
-- Asistentes conversacionales locales: el despliegue con llama.cpp y GGUF Q4_K_M permite ejecutar el sistema en hardware de consumo o estaciones de trabajo sin GPU de datacenter, manteniendo el adaptador en 12,8 MB.
-- Traducción y localización asistida: como capa de ajuste sobre un modelo multilingüe, sirve para producir respuestas en turco más idiomáticas en pipelines de localización, aunque requiere validación humana de corrección e idiomaticidad.
-- Evaluación de calidad lingüística: el modelo incluye métricas reproducibles (palabras desconocidas, inserciones en inglés, CJK por cada 100 respuestas) que permiten monitorizar regresiones en producción.
-- Prototipado de asistentes con modo de razonamiento: el soporte de thinking alto con hasta 4.096 tokens permite escenarios de razonamiento multi-paso en turco, con la advertencia de que la mejora lingüística se reduce ligeramente (59,7% frente a 64,5%).
-- Investigación sobre ajuste fino de bajo rango: el caso documenta con precisión el compromiso entre corrección lingüística y rendimiento en código, útil como referencia metodológica para experimentos LoRA sobre modelos MoE.
+- Asistentes conversacionales en turco para atención al cliente: el ajuste reduce la aparición de palabras en inglés y caracteres CJK no deseados, lo que mejora la coherencia de respuestas en conversaciones multi-turno con la plantilla de chat Qwen.
+- Generación de contenido editorial en turco: redacción de artículos, resúmenes y respuestas de FAQ donde la pureza lingüística es crítica y se quiere evitar la mezcla de idiomas del modelo base.
+- Despliegue local en estaciones de trabajo: con Q4_K_M (~32,9 GB) puede ejecutarse en llama.cpp, LM Studio u Ollama en máquinas con suficiente memoria, sin depender de API externa.
+- Evaluación comparativa de ajustes finos: el repositorio incluye `results.json` y `chart-data.json` con cada resultado registrado, intervalos y diferencias pareadas, útil como referencia metodológica para investigadores.
+- Traducción y adaptación de documentación técnica del inglés al turco: el replay en inglés preserva la comprensión del idioma fuente mientras el ajuste mejora la salida en turco.
+- Prototipado de pipelines de generación de código en Python con requisitos de licencia permisiva: Apache 2.0 permite uso comercial y la retención en HumanEval (149/164) es cercana a la del base.
+- Investigación sobre mitigación de mezcla de idiomas en modelos MoE: el caso documenta el efecto de un LoRA pequeño sobre un modelo grande con métricas de diccionario y detección de CJK.
 
 ## Benchmarks y rendimiento
 
-Evaluación en turco sobre 100 prompts, muestreo único por modo, con 8.192 tokens de contexto por slot:
+Resultados publicados en la model card (Q4_K_M para Qwen y Tonyukuk; UD-Q4_K_M para Inkling 2 Mini):
 
-| Medida en turco | Stock, off | v0.1, off | Stock, high | v0.1, high |
-|---|---:|---:|---:|---:|
-| Palabras desconocidas por 1.000 palabras | 10,10 | 3,59 | 13,86 | 5,59 |
-| Inserciones en inglés por 1.000 palabras | 2,88 | 0,67 | 4,60 | 1,28 |
-| Respuestas con caracteres CJK por 100 | 4 | 0 | 24 | 1 |
-| Total de palabras evaluadas | 21.193 | 16.449 | 29.357 | 26.656 |
+| Benchmark | Tonyukuk-1 | Qwen4-35B-A3B (stock) | Inkling 2 Mini |
+|---|---|---|---|
+| Palabras desconocidas de diccionario (turco, 100 prompts) | 58 / 16.926 | 218 / 22.025 | 26 / 11.577 |
+| Respuestas con caracteres CJK (de 100) | 0 (IC 95% superior 3,70%) | 11 | 0 (IC 95% superior 3,70%) |
+| XCOPA turco | 142/150 | 134/150 (dif. +5,33 pp; IC +1,33 a +9,33) | no disponible |
+| TurkishMMLU | 119/180 | no disponible | 131/180 |
+| HumanEval (Python) | 149/164 | 152/164 (dif. −1,83 pp; IC −5,49 a +1,83) | no disponible |
 
-La reducción de palabras desconocidas fue del 64,5% con thinking off (intervalo bootstrap pareado del 95%: 53,7–75,0%) y del 59,7% con thinking high (50,5–68,1%).
-
-Evaluación de código (generaciones pareadas, una respuesta greedy por tarea, backend Metal):
-
-| Panel de código | Stock | v0.1 | Diferencia en puntos porcentuales (intervalo pareado del 90%) |
-|---|---:|---:|---:|
-| HumanEval | 151/164 | 150/164 | −0,61 (−4,27 a +3,05) |
-| MBXP Python supplement | 25/36 | 27/36 | +5,56 (−2,78 a +13,89) |
-| Combinado | 176/200 | 177/200 | +0,50 (−3,00 a +4,00) |
-
-La fuerza 0,50 también superó las puertas preestablecidas: 149/164 en HumanEval y 175/200 en código combinado, con tasas de palabras desconocidas de 4,30/7,16 por 1.000 y conteos CJK de 1/5 por 100. El adaptador a fuerza completa sobre una NVIDIA RTX PRO 6000 Blackwell Server Edition obtuvo 144/164 en HumanEval frente a 153/164 del stock (diferencia pareada de −5,49 puntos porcentuales, intervalo del 90%: −9,15 a −1,83), regresión que motivó la evaluación de fuerzas reducidas. Estas cifras provienen de paneles compartidos y no constituyen confirmación independiente del ajuste elegido; el control a fuerza completa en Metal y la comparación final del barrido estaban pendientes en el momento del corte de evidencia.
+La model card advierte que los intervalos cubren cada contraste por separado sin ajuste por comparaciones múltiples (12 contrastes registrados), que los resultados de opción múltiple usan subconjuntos fijos y que las puntuaciones de adaptadores previos no establecen puntuaciones standalone. En pruebas de consistencia de siguiente token sobre ocho prefijos fijos, el Q4_K_M standalone y el stock con adaptador coincidieron en 7/8 sondas Metal y 8/8 CPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador requiere 12,8 MB adicionales; el modelo base Q4_K_M en tres shards condiciona el consumo principal (no se especifica el total exacto en la información disponible).
-- GPU recomendadas: el autor valida el despliegue en Apple silicon con backend Metal y en NVIDIA RTX PRO 6000 Blackwell Server Edition; no se documentan otras GPU.
-- Cabe en GPU de consumo: no confirmado en la información proporcionada; el base de 35B en Q4_K_M excede la VRAM de la mayoría de GPU de consumo, aunque el adaptador en sí es trivial.
-- Opciones de despliegue: llama.cpp build b12992 mediante `llama-server`, con el adaptador cargado con `--lora`; no se documentan vLLM, TGI ni Ollama para esta versión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: ~32,90 GB para Q4_K_M (incluye la tabla de embeddings n-gram grande); el Q8_0 requiere aproximadamente el doble de espacio que Q4, aunque la model card no publica su tamaño exacto.
+- GPU recomendadas: no especificadas en la model card; por footprint, una A100 40 GB o H100 encajan en Q4_K_M. En consumer, una RTX 4090 (24 GB) no basta para Q4_K_M completo; haría falta una GPU con 32 GB o más, o bien descarga parcial a CPU.
+- Caben en consumer GPU solo con cuantizaciones más agresivas o con offloading parcial; la model card no documenta variantes por debajo de Q4_K_M.
+- Opciones de despliegue verificadas: llama.cpp (build con soporte Qwen4), LM Studio (runtime llama.cpp 2.86.0, llmster 0.1.4-1) y Ollama 0.40.21. Ejemplo: `llama-server -m ./Tonyukuk-1-v0.1-Q4_K_M.gguf -c 8192 -np 1`.
+- Latencia y throughput: no disponibles; las pruebas documentadas son de carga e importación en CPU, no mediciones de rendimiento.
+- Verificación de integridad: `sha256sum -c SHA256SUMS` sobre la carpeta completa o comparación SHA-256 individual por artefacto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tonyukuk-1 (v0.1) | 6,39M (adaptador) sobre base 35B | 8.192 | Corrección lingüística en turco | Apache-2.0 | Hugging Face (GGUF) |
-| Qwen4-35B-A3B (stock) | 35B (base) | no disponible | Modelo fundacional MoE | Apache-2.0 | Hugging Face |
-| Adaptadores LoRA de corrección lingüística para turco | no disponible | no disponible | Ajuste de deriva lingüística | no disponible | no disponible |
+| Tonyukuk-1 | 55.518.065.792 totales (MoE) | no disponible (ejemplos a 8.192) | Apache 2.0 | GGUF Q4_K_M, Q8_0 | Fine-tune turco de Qwen4-35B-A3B; ~32,90 GB en Q4_K_M |
+| Qwen4-35B-A3B | 55.518.065.792 totales (MoE) | no disponible | no disponible en la informacion | safetensors, GGUF | Modelo base; mejor HumanEval (152/164) y más anglicismos/CJK en turco |
+| Inkling 2 Mini | 26,4B totales, 3,4B activos, 5,4B efectivos por token (tres pasadas de bucle) | no disponible | no disponible en la informacion | GGUF UD-Q4_K_M (16,61 GB) | Mejor TurkishMMLU (131/180) y menos palabras desconocidas; footprint menor |
 
-No se dispone de información sobre otros adaptadores comparables de la misma categoría en la documentación proporcionada.
+La model card advierte que las diferencias de tamaño, tokenizador y receta de cuantización afectan la interpretación, y que Inkling conserva sus pasadas recurrentes internas en decodificación de respuesta directa.
 
 ## Limitaciones y advertencias
 
-- Las métricas de evaluación miden errores de superficie (palabras desconocidas, inserciones en inglés, CJK), no corrección, idiomaticidad, seguridad ni capacidad de código fuera de las tareas muestreadas.
-- Nombres propios, flexiones, préstamos léxicos y términos técnicos legítimos pueden influir en los conteos y sesgar las métricas.
-- La regresión en HumanEval canónico a fuerza completa (−5,49 puntos porcentuales) indica un compromiso real entre calidad lingüística en turco y rendimiento en código.
-- Los paneles compartidos usados para elegir la fuerza de inferencia no ofrecen confirmación independiente; el control a fuerza completa en Metal estaba pendiente.
-- El adaptador está orientado exclusivamente al turco; su efecto sobre otros idiomas no se documenta.
-- No se documentan sesgos conocidos, riesgo de alucinación ni comportamientos de seguridad del modelo.
-- La licencia Apache-2.0 aplica al base y al adaptador, pero la redistribución exige proporcionar la licencia, identificar cambios, conservar avisos y mantener las atribuciones NOTICE del upstream.
-- El despliegue requiere una revisión fijada del base y una build concreta de llama.cpp; otras cuantizaciones o runtimes no han sido evaluados.
-- Cargar el adaptador con una escala distinta de 1.0 en el runtime altera la fuerza efectiva y puede degradar los resultados.
+- El alcance evaluado es solo texto; tool calling y entradas multimodales no están probados.
+- La evaluación se centra en respuestas directas con razonamiento desactivado; el rendimiento en modo de razonamiento no está documentado.
+- El panel de 100 prompts turcos se usó previamente para seleccionar la fuerza del adaptador, por lo que no es una muestra completamente independiente.
+- Las banderas de diccionario dependen de la cobertura ortográfica y la longitud de respuesta; no miden exactitud factual.
+- Los intervalos de confianza cubren cada contraste por separado sin corrección por comparaciones múltiples.
+- La cuantización posterior a la fusión puede alterar tokens posteriores aunque la primera predicción coincida.
+- No se deben cargar adaptadores adicionales: aplicar el adaptador original duplicaría la actualización.
+- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks no incluyen pruebas de veracidad factual.
+- Sesgos conocidos: no documentados en la model card.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen puede tener sus propios términos que conviene revisar.
+- El tamaño en disco (~32,90 GB en Q4_K_M) limita el despliegue en GPUs consumer de 24 GB sin offloading.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OrkhonAI/Tonyukuk-1
 - Organización Orkhon: https://orkhon.ai/
-- Base Qwen4-35B-A3B (revisión fijada): https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- Licencia del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/849378c8d
-- GGUF del base (revisión fijada): https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/tree/d41263c4956a3c8eaec6b6f3b7139b0f82fb7f2e
-- Build de llama.cpp b12992: https://github.com/ggml-org/llama.cpp/releases/tag/b12992
+- Modelo base Qwen4-35B-A3B (revisión fijada): https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Modelo Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- GGUF de Inkling 2 Mini: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF

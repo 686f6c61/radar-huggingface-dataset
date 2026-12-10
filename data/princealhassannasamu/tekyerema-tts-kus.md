@@ -2,82 +2,123 @@
 
 ## Resumen
 
-El modelo `tekyerema-tts-kus` es un sistema de síntesis de voz (text-to-audio) publicado en Hugging Face por PrinceAlhassanNasamu. Está etiquetado con la arquitectura VITS (Variational Inference with adversarial Training for end-to-end Text-to-Speech), lo que indica que se trata de un modelo neuronal de conversión texto a voz de una sola etapa, basado en el artículo de Kim et al. (2019) referenciado en el tag `arxiv:1910.09700`. El modelo tiene aproximadamente 36,3 millones de parámetros y un tamaño de repositorio de 0,1 GB, lo que lo sitúa en la gama de modelos TTS ligeros.
+Tɛkyerɛma TTS Kusaal es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, afinado desde `facebook/mms-tts-kus` por Prince Nasamu Alhassan dentro del proyecto Tɛkyerɛma, orientado a lenguas ghanesas con pocos recursos. Su propósito es dotar de voz sintética al kusaal, una lengua gur hablada principalmente en el norte de Ghana y en Burkina Faso, que carece de sistemas TTS comerciales viables. El modelo es relevante porque documenta con mediciones reproducibles los problemas típicos del TTS de bajos recursos: tokenizadores a nivel de carácter, vocabularios incompletos y dominio de entrenamiento restringido.
 
-La información pública es extremadamente limitada: la model card está prácticamente vacía, sin detalles sobre idioma, licencia, datos de entrenamiento o rendimiento. Sin embargo, el autor ha publicado un dataset relacionado llamado `tekyerema-pa-tts` con licencia CC-BY-SA-4.0, que contiene subconjuntos como `akosua` y `bibletts_asante`, lo que sugiere que el modelo está orientado a la síntesis de voz en lenguas ghanesas, probablemente twi o akan (el término "tekyerema" y el subconjunto "asante" apuntan a esta región). No obstante, esta es una inferencia razonable y no una confirmación oficial.
+La versión 3 (18 de octubre de 2026) se entrenó durante 28.601 pasos sobre 4.252 fragmentos del Antiguo Testamento (10,5 horas de audio) con filtros de velocidad de habla y de bordes limpios. El vocabulario se amplió para incluir `.`, `ɔ`, `ɛ` y `ʋ`, de modo que la ortografía kusaal y los finales de frase se pronuncian en lugar de descartarse. La voz resultante es masculina.
 
-Dada la escasez de documentación, esta ficha se basa únicamente en los metadatos disponibles y en el contexto del dataset asociado. Cualquier dato no confirmado se marca explícitamente como "no disponible" o como inferencia.
+Con 83 millones de parámetros, el modelo cabe en cualquier GPU de consumo y se distribuye en safetensors con la librería transformers. Su licencia CC BY-NC 4.0 restringe el uso comercial, lo que limita su adopción en productos, pero lo hace adecuado para investigación lingüística, accesibilidad y preservación de lenguas minorizadas.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial Training for end-to-end Text-to-Speech) |
-| Parametros totales | 36.284.208 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de síntesis de voz, no de texto generativo) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (se infiere twi/akan por el dataset asociado, sin confirmación) |
-| Licencia | no disponible (el dataset asociado usa CC-BY-SA-4.0, pero no se aplica necesariamente al modelo) |
-| Formato de pesos | safetensors (según el tag) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
+| Parámetros totales | 83.013.750 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (TTS a nivel de carácter; sin ventana de contexto declarada) |
+| Tipos de cuantización | no disponible (pesos safetensors en fp32; admite conversión a fp16/bf16 con herramientas estándar) |
+| Idiomas soportados | kusaal (kus) |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | safetensors |
+| Frecuencia de muestreo | no disponible en la información proporcionada |
+| Vocabulario del tokenizador | 35 caracteres (sin dígitos ni letras mayúsculas A-Z) |
+| Tamaño del repositorio | 0,6 GB |
+| Modelo base | facebook/mms-tts-kus |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un encoder de texto basado en transformers, un normalizing flow para modelar la duración y el espectrograma, y un decodificador basado en GAN (generador y discriminador). El modelo se entrena de forma conjunta con un objetivo de reconstrucción del espectrograma y un objetivo adversarial, lo que permite generar audio de alta fidelidad sin necesidad de un vocoder separado. El tag `arxiv:1910.09700` confirma que se basa en el paper original de VITS.
+VITS es un modelo generativo end-to-end que combina un codificador de texto, un predictor de duraciones, un normalizing flow y un decodificador vocacional adversarial, entrenado con pérdidas de reconstrucción, adversariales y de alineamiento monotónico. El tokenizador de MMS-VITS es de nivel de carácter, lo que implica que cualquier símbolo ausente del vocabulario se descarta de forma silenciosa, sin error ni hueco audible. Esta característica, heredada del modelo base, condiciona todo el comportamiento del sistema.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens, el régimen de entrenamiento (precisión, hiperparámetros) ni si se aplicaron técnicas como fine-tuning o transferencia. El dataset `tekyerema-pa-tts` del mismo autor contiene subconjuntos como `akosua` (1.52k filas) y `bibletts_asante`, lo que sugiere que el entrenamiento pudo realizarse sobre grabaciones de voz en twi/akan, pero esto no está confirmado en la model card.
+El afinamiento partió de `facebook/mms-tts-kus` y se ejecutó durante 28.601 pasos sobre 4.252 clips del Antiguo Testamento en kusaal (10,5 horas), aplicando filtros de tasa de habla y de bordes limpios. La versión anterior (20.000 pasos) se entrenó sobre el corpus `kusaal_scripture` y se conserva en la revisión `583e3cd12fe559c5f173ffa58ee60d13261eecdb`. El autor documenta que VITS entrena su predictor de duraciones más lentamente que su modelo acústico, lo que producía truncamientos de frase en la versión de 6.000 pasos, y que ampliar el entrenamiento resolvió el síntoma. No se menciona RLHF, DPO ni datos sintéticos en el proceso.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) mediante la arquitectura VITS.
-- Generación de audio en formato de onda (probablemente WAV o similar) a partir de texto de entrada.
-- Capacidad de inferencia en tiempo real o casi tiempo real gracias al tamaño reducido del modelo (36M parámetros).
-- No se han documentado capacidades adicionales como clonación de voz, control de emociones, o soporte multilingüe explícito.
-- No se ha confirmado el soporte de tool calling, agentes o razonamiento multi-paso, ya que es un modelo de audio, no un LLM.
+- Síntesis de voz en kusaal a partir de texto, con salida de forma de onda a través de `VitsModel`.
+- Pronunciación de los caracteres propios del kusaal `ɔ`, `ɛ` y `ʋ`, además del punto como final de frase, gracias a la ampliación del vocabulario en la versión 3.
+- Voz masculina única; no se documentan variantes de hablante ni control de estilo.
+- Lectura de texto no perteneciente a las escrituras: un hablante nativo confirmó que maneja correctamente texto general, aunque el registro suene a lectura.
+- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
+- No dispone de modo de pensamiento, visión, audio de entrada ni comprensión de lenguaje.
+- Capacidad multilingüe limitada al kusaal; no se declaran otros idiomas.
+- Integración con la librería transformers mediante `AutoTokenizer` y `VitsModel`.
 
 ## Casos de uso
 
-- **Accesibilidad para personas con discapacidad visual**: el modelo puede convertir texto digital en voz para lectores de pantalla, especialmente en lenguas ghanesas si se confirma el idioma. Su tamaño ligero permite ejecutarlo en dispositivos de gama baja.
-- **Aplicaciones de audiolibros**: dado el subconjunto `bibletts_asante` en el dataset, el modelo podría usarse para generar audiolibros de textos religiosos o literarios en twi/akan, aunque no hay confirmación de la calidad del audio.
-- **Asistentes de voz en aplicaciones móviles**: al ser un modelo pequeño, puede integrarse en apps Android o iOS para proporcionar respuestas habladas en el idioma objetivo, sin depender de servicios en la nube.
-- **Sistemas de navegación y avisos públicos**: síntesis de voz para anuncios en estaciones de transporte o sistemas de guiado, en entornos con recursos computacionales limitados.
-- **Educación y aprendizaje de idiomas**: generación de ejemplos de pronunciación para estudiantes de twi/akan, si el modelo efectivamente soporta ese idioma.
-- **Investigación en TTS para lenguas de bajos recursos**: el modelo puede servir como punto de partida para fine-tuning en otros dialectos o para estudiar técnicas de adaptación a lenguas con pocos datos.
+- Preservación lingüística y documentación: generar audio de textos kusaal para archivos sonoros y materiales de revitalización, aprovechando que el modelo pronuncia grafemas propios como `ɔ`, `ɛ` y `ʋ` que otros sistemas descartan.
+- Accesibilidad para hablantes con dificultades de lectura: convertir avisos, comunicados y textos comunitarios en audio kusaal, con la advertencia de aplicar `lower()` y verbalización de números antes de la síntesis.
+- Lectura de contenidos de Wikipedia en kusaal: el propio autor evalúa el modelo sobre 40 líneas de Wikipedia kusaal no vistas durante el entrenamiento, lo que lo hace adecuado para prototipos de lectura automática de artículos.
+- Investigación en TTS de bajos recursos: servir como caso de estudio reproducible de los fallos de tokenizadores a nivel de carácter, con scripts de medición de truncamiento y cobertura disponibles en el repositorio del proyecto.
+- Interfaces de voz para agentes comunitarios: el autor documenta su uso en el runtime `tekyerema-distill-agent-v2` para comandos hablados, siempre que se aplique el pipeline de normalización (`verbalize_numbers`, `sayable_segments`) y el enrutado de palabras no pronunciables a otra voz.
+- Educación y alfabetización: generar material de práctica auditiva para aprendices de kusaal, aceptando el registro de lectura propio de los datos de escritura.
+- Pruebas de calidad de TTS en lenguas gur: emplear las métricas CER y SI-SDR publicadas como referencia para comparar futuros sistemas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay métricas objetivas como MOS (Mean Opinion Score), WER (Word Error Rate) o comparaciones con otros modelos TTS en la model card ni en los resultados de búsqueda. Se recomienda realizar una evaluación propia antes de usar el modelo en producción.
+El autor publica una evaluación de ida y vuelta sobre 40 líneas de Wikipedia kusaal no vistas, sintetizadas y transcritas por un reconocedor de kusaal:
+
+| Métrica | Voz anterior | facebook/mms-tts-kus | v3 |
+|---|---|---|---|
+| CER (menor es mejor) | 0,472 | 0,457 | 0,381 |
+| Claridad SI-SDR | 17,8 dB | 23,6 dB | 21,5 dB |
+| Velocidad | 12,6 car/s | 13,0 car/s | 11,0 car/s |
+
+Medición de truncamiento a 20.000 pasos, comparando duración sintetizada frente a duración humana:
+
+| Dominio | Ratio duración sintetizada / humana |
+|---|---|
+| Escrituras | 0,89 |
+| Comandos de agente | 0,54 |
+
+Cobertura de caracteres sobre 6.945 comandos reales de agente (corpus `tekyerema-distill-agent-v2`):
+
+| Voz | Texto crudo | Tras `.lower()` | Tras `.lower()` + verbalización de números |
+|---|---|---|---|
+| tekyerema-tts-eng | 6,8% | 1,2% | 0,00% |
+| tekyerema-tts-twi | 10,4% | 5,5% | 0,01% |
+| tekyerema-tts-hau | 12,0% | 6,8% | 0,00% |
+| tekyerema-tts-kus | 12,6% | 8,0% | 1,72% |
+| tekyerema-tts-ewe | 12,8% | 7,6% | 0,00% |
+
+Descomposición de caracteres descartados en 1.411 comandos kusaal: 50,9% dígitos, 36,3% letras mayúsculas y 12,8% caracteres genuinamente no pronunciables. Tras `lower()` y verbalización, el residuo del 1,72% corresponde a `c` y puntuación. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo TTS.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: al ser un modelo de 36M parámetros, la inferencia puede ejecutarse en CPU con memoria RAM suficiente (probablemente menos de 1 GB de RAM para los pesos). En GPU, cabría en cualquier tarjeta con al menos 2 GB de VRAM, incluso en GPUs integradas.
-- **GPU recomendadas**: cualquier GPU moderna (NVIDIA GTX 1050 o superior, RTX 2060, etc.) es suficiente. También puede ejecutarse en CPU con razonable velocidad, aunque la latencia será mayor.
-- **Compatibilidad con consumer GPU**: sí, cabe en cualquier GPU de consumo actual.
-- **Opciones de despliegue**: al ser un modelo de transformers con pipeline `text-to-audio`, puede usarse con la librería `transformers` de Hugging Face, así como con `TTS` (Coqui) o `espnet` si se adapta. No se ha confirmado compatibilidad con vLLM, llama.cpp u Ollama, ya que esos entornos están orientados a LLMs, no a TTS.
-- **Latencia y throughput**: no disponible. Depende del hardware y de la longitud del texto de entrada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 83 millones de parámetros; aproximadamente 0,5 GB en fp16.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; no requiere A100 ni H100.
+- Cabe en GPU de consumo: sí, en GTX 1050 Ti, GTX 1650, RTX 2060, RTX 3050, RTX 4060 y superiores; también funciona en CPU para síntesis por lotes.
+- Opciones de despliegue: transformers con PyTorch (ruta documentada por el autor), exportación a ONNX y conversión a otros runtimes de inferencia; no se documenta soporte específico de vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; la velocidad de habla medida es de 11,0 caracteres por segundo en la salida de audio, no un dato de latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para una comparativa rigurosa. Los modelos TTS comparables serían el VITS original (28M parámetros, entrenado en inglés y otros idiomas), Tacotron 2 (no end-to-end, requiere vocoder externo) o FastSpeech 2. Sin embargo, no hay datos de rendimiento de `tekyerema-tts-kus` para comparar. Se puede indicar que, por tamaño, es similar al VITS base, pero la falta de benchmarks impide cualquier conclusión.
-
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| tekyerema-tts-kus | 36M | no aplica | no disponible (¿twi/akan?) | no disponible | Hugging Face |
-| VITS original | ~28M | no aplica | inglés, chino, japonés (multilingüe) | MIT | Hugging Face |
-| Tacotron 2 | ~30M | no aplica | inglés | BSD-3 | GitHub |
+| tekyerema-tts-kus (v3) | 83 M | no disponible | kusaal | CC BY-NC 4.0 | CER 0,381; SI-SDR 21,5 dB |
+| facebook/mms-tts-kus | 83 M (aprox.) | no disponible | kusaal | no disponible en la información proporcionada | CER 0,457; SI-SDR 23,6 dB |
+| tekyerema-tts-eng | no disponible | no disponible | inglés | no disponible | 0,00% de caracteres descartados tras normalización |
+| tekyerema-tts-twi | no disponible | no disponible | twi | no disponible | 0,01% de caracteres descartados tras normalización |
+
+La comparación con otros sistemas TTS multilingües comerciales no está disponible en la información proporcionada. Frente a su modelo base, la versión 3 mejora el CER en 0,076 puntos y reduce la tasa de caracteres descartados tras normalización, a costa de una caída de 2,1 dB en SI-SDR y de una velocidad de habla más lenta.
 
 ## Limitaciones y advertencias
 
-- **Documentación insuficiente**: la model card no proporciona información sobre el idioma, la licencia, los datos de entrenamiento ni el rendimiento. Esto dificulta la evaluación de idoneidad para cualquier caso de uso.
-- **Sesgos y alucinaciones**: al ser un modelo TTS, no genera texto, pero puede producir pronunciaciones incorrectas o artefactos de audio si el texto de entrada contiene palabras fuera del vocabulario de entrenamiento. No se han documentado sesgos específicos.
-- **Riesgo de calidad variable**: sin benchmarks, no se puede garantizar la naturalidad o inteligibilidad del audio generado. Es probable que el modelo esté entrenado en un dominio limitado (posiblemente lecturas bíblicas en asante twi), lo que podría degradar su rendimiento en otros dominios.
-- **Restricciones de licencia**: la licencia del modelo no está especificada. El dataset asociado usa CC-BY-SA-4.0, que es una licencia copyleft, pero no se puede asumir que el modelo herede esa licencia. Antes de un uso comercial, es imprescindible contactar con el autor.
-- **Idioma no confirmado**: aunque el dataset sugiere twi/akan, no hay confirmación oficial. Usar el modelo para otros idiomas probablemente producirá resultados ininteligibles.
-- **Producción**: no se recomienda su uso en producción sin una evaluación exhaustiva y sin aclarar los términos de licencia.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial; cualquier producto o servicio de pago requiere autorización expresa del autor.
+- Registro de lectura: los únicos datos de voz disponibles son escrituras, por lo que la voz lee en lugar de conversar; el registro no se generaliza aunque la cobertura de fonemas sí lo haga.
+- Tokenizador de nivel de carácter con 35 entradas: cualquier carácter fuera del vocabulario se descarta en silencio, sin error ni hueco audible.
+- Ausencia total de letras mayúsculas `A`-`Z` y de dígitos en el vocabulario: es obligatorio aplicar `text.lower()` y verbalizar los números antes de la síntesis; sin ello se pierde el 12,6% de los caracteres en comandos reales.
+- Residuo del 1,72% tras normalización: el carácter `c` no existe en el vocabulario, por lo que «cedis» se pronuncia «edis», un fallo crítico en confirmaciones de pago.
+- Riesgo de truncamiento de frase: el predictor de duraciones puede acortar oraciones; a 20.000 pasos la duración era 0,54 veces la humana en comandos de agente.
+- Sesgo de dominio: el modelo se entrenó exclusivamente con texto bíblico, lo que puede introducir un estilo arcaizante o prosodia inadecuada en otros contextos.
+- Una sola voz masculina; sin control de hablante, emoción ni velocidad.
+- Sin evaluación independiente más allá de las métricas del autor y de la opinión de un hablante nativo; el reconocedor empleado en la evaluación de ida y vuelta no se especifica.
+- Idiomas soportados limitados al kusaal; no debe usarse con texto en otras lenguas sin enrutado previo a otra voz.
+- Fecha de creación del repositorio posterior a la de actualización declarada en los metadatos, lo que conviene verificar antes de fijar una revisión en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PrinceAlhassanNasamu/tekyerema-tts-kus
-- Dataset asociado: https://huggingface.co/datasets/PrinceAlhassanNasamu/tekyerema-pa-tts
-- Paper de VITS (referencia del tag): https://arxiv.org/abs/1910.09700
-- Perfil del autor: https://huggingface.co/PrinceAlhassanNasamu
+- Modelo base: https://huggingface.co/facebook/mms-tts-kus
+- Revisión de la voz anterior: https://huggingface.co/PrinceAlhassanNasamu/tekyerema-tts-kus/tree/583e3cd12fe559c5f173ffa58ee60d13261eecdb
+- Repositorio del proyecto Tɛkyerɛma (scripts `TTS/measure_truncation.py`, `TTS/speak_mixed.py`, `overnight/exp003_tts_coverage.py`, `overnight/exp003b_tts_fix.py`, `AGENT/agent_core.py`): no disponible la URL exacta en la información proporcionada
+- Paper de VITS: no disponible en la información proporcionada
+- Paper de MMS (Massively Multilingual Speech): no disponible en la información proporcionada

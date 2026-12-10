@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "RPCS3 - Download",
-      "url": "https://rpcs3.net/download",
-      "snippet": "Feb 4, 2026 · RPCS3 is only officially supported on modern operating systems such as Windows 10, Windows 11, Linux, macOS and …"
-    },
-    {
-      "title": "RPCS3",
-      "url": "https://rpcs3.net/",
-      "snippet": ""
-    },
-    {
-      "title": "GitHub - RPCS3/rpcs3: PlayStation 3 emulator and debugger",
-      "url": "https://github.com/RPCS3/rpcs3",
-      "snippet": "RPCS3 The world's first free and open-source PlayStation 3 emulator/debugger, written in C++ for Windows, Linux, macOS and …"
-    },
-    {
-      "title": "RPCS3",
-      "url": "https://rpcs3.emuapps.com/",
-      "snippet": "RPCS3 is a free, open-source PlayStation 3 emulator enabling PC gamers to play PS3 titles on Windows, Linux, or macOS. It …"
-    },
-    {
-      "title": "Releases · RPCS3/rpcs3",
-      "url": "https://github.com/RPCS3/rpcs3/releases",
-      "snippet": "PlayStation 3 emulator and debugger. Contribute to RPCS3/rpcs3 development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

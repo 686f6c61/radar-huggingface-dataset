@@ -5,7 +5,7 @@
   "author": "latentdivergence",
   "url": "https://huggingface.co/latentdivergence/lcm-ssd1b-npu-8gen3",
   "created_at": "2026-09-24T18:38:33.000Z",
-  "updated_at": "2026-09-24T18:39:34.000Z",
+  "updated_at": "2026-12-05T23:28:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",

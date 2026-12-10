@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Thalamus-Decision-9B es un modelo de lenguaje de aproximadamente 9.190 millones de parametros desarrollado por ingenix, obtenido mediante fine-tuning supervisado del modelo base ingenix/Thalamus-Reasoning-9B. Esta especializado en tareas de clasificacion y toma de decisiones en el ambito de la biologia y la medicina, con enfasis en datos de transcriptomica, expresion genica, secuenciacion de celula unica (single-cell), RNA-seq y otras fuentes omicas. El modelo se distribuye con la pipeline `text-classification` y emplea codigo personalizado (`custom_code`), lo que implica que requiere confiar en implementaciones no estandar al cargarlo.
+Thalamus-Decision-9B es un modelo de lenguaje de 9.190.797.824 parametros (aproximadamente 9,2 mil millones) desarrollado por ingenix, un laboratorio que se presenta como creador de un "motor de razonamiento" basado en un enfoque propio denominado Modality Fusion. El modelo es un ajuste fino (finetune) del checkpoint ingenix/Thalamus-Reasoning-9B y esta especializado en tareas de decision y clasificacion de texto en el dominio de la biologia y la medicina, con enfasis en datos de transcriptomica, expresion genica, celula unica, RNA-seq y datos omicos multimodales.
 
-Su relevancia radica en la combinacion de un modelo de razonamiento de 9B con un ajuste orientado a la calibracion de decisiones en dominios cientificos, un nicho poco cubierto por los modelos generalistas. El acceso esta restringido (gated): es necesario aceptar las condiciones de la licencia `ingenix-research-license-1.0` en Hugging Face antes de descargar los pesos. El repositorio ocupa 19,0 GB en formato safetensors y declara soporte para ingles y polaco, ademas de una referencia a un preprint en arXiv (2605.06728).
+A diferencia de un modelo conversacional generico, el pipeline declarado en Hugging Face es text-classification, y las etiquetas incluyen conceptos como decision-making, calibration y depmap (Cancer Dependency Map). Esto sugiere que el modelo esta orientado a emitir decisiones calibradas sobre datos biomedicos, probablemente clasificando o priorizando hipotesis, dianas terapeuticas o estados celulares, mas que a generar prosa libre.
 
-La informacion publica disponible es limitada: no se detallan la longitud de contexto, la composicion del dataset de entrenamiento ni resultados de benchmarks. Esta ficha refleja exclusivamente los datos verificables en la model card y los metadatos del repositorio, marcando como "no disponible" todo aquello que no se ha publicado.
+Es relevante ahora porque combina tres tendencias: modelos de razonamiento de tamano medio (9B) desplegables en hardware asequible, especializacion vertical en dominios cientificos y un enfasis explicito en calibracion de decisiones. Su licencia Apache 2.0 y su publicacion en la region EU lo hacen atractivo para equipos europeos de investigacion. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de razonamiento; detalles no publicados) |
-| Parametros totales | 9.190.797.824 (~9,19B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (derivada de Thalamus-Reasoning-9B; sin detalle publico de la arquitectura interna) |
+| Parametros totales | 9.190.797.824 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | ingles (en), polaco (pl) |
-| Licencia | ingenix-research-license-1.0 (acceso restringido, requiere aceptacion) |
-| Formato de pesos | safetensors (repo de 19,0 GB) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | en, pl |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers, requiere custom_code) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura interna del modelo base Thalamus-Reasoning-9B ni sobre la innovacion tecnica que justifica la etiqueta `thalamus_reasoning`. Por el tamano (9,19B parametros) y la libreria declarada (`transformers`), se trata con alta probabilidad de un transformer decoder-only, pero la model card no confirma configuracion de capas, atencion, ni si incorpora mecanismos hibridos. Tampoco se especifica la longitud de contexto nativa.
+No se dispone de informacion publica detallada sobre la arquitectura interna del modelo base Thalamus-Reasoning-9B ni sobre el proceso de ajuste fino que produce Thalamus-Decision-9B. El modelo se distribuye como un checkpoint de transformers con codigo personalizado (custom_code), lo que implica que la clase del modelo y posiblemente capas especificas deben cargarse con trust_remote_code. El tamano de parametros (9,19B) es coherente con una familia de transformers densos de ~9B, pero no se confirma si incorpora componentes hibridos, atencion lineal u otras variantes.
 
-El ajuste que da lugar a Thalamus-Decision-9B es un fine-tuning del modelo de razonamiento orientado a clasificacion y toma de decisiones calibradas en dominios biomedicos (transcriptomica, expresion genica, single-cell, RNA-seq, DepMap, multimodal omics). No se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o calibracion post-entrenamiento, aunque las etiquetas `calibration` y `decision-making` sugieren un enfasis explicito en la calibracion de probabilidades de salida. La referencia arXiv:2605.06728 apunta a un articulo tecnico asociado, pero su contenido no se ha incluido en la informacion disponible.
+En cuanto al entrenamiento, las etiquetas del repositorio apuntan a un ajuste orientado a tareas de decision y clasificacion sobre datos biologicos: transcriptomica, expresion genica, celula unica, RNA-seq, datos omicos multimodales y DepMap. Tambien aparecen terminos como calibration y decision-making, lo que sugiere que el entrenamiento pudo incluir objetivos de calibracion de probabilidades o de seleccion entre alternativas. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF, DPO o aprendizaje por preferencias. La empresa declara un enfoque de "Modality Fusion" y de IA mediada por humanos, pero no hay detalle tecnico publicado.
 
 ## Capacidades
 
-- Clasificacion de texto en dominios biomedicos: la pipeline declarada es `text-classification`, con etiquetas especificas de biologia, medicina, transcriptomica, expresion genica, single-cell y RNA-seq.
-- Toma de decisiones calibrada: el modelo esta disenado para emitir decisiones con calibracion explicita (tag `calibration`), lo que sugiere salidas probabilisticas utilizables en entornos donde importa la incertidumbre.
-- Razonamiento multi-paso heredado del modelo base Thalamus-Reasoning-9B (tag `thalamus_reasoning`).
-- Procesamiento de datos omicos y multimodales a nivel de texto (tag `multimodal`, `omics`), sin que se detalle el mecanismo de integracion.
-- Soporte bilingue limitado a ingles y polaco.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking explicito; se consideran no disponibles.
+- Clasificacion de texto en dominio biomedico: el pipeline declarado es text-classification, orientado a etiquetar o decidir sobre entradas textuales y posiblemente datos asociados.
+- Razonamiento especializado en biologia y medicina: las etiquetas biology y medicine indican entrenamiento o ajuste en vocabulario y tareas de ciencias de la vida.
+- Analisis de datos omicos: soporte declarado para transcriptomica, expresion genica, celula unica (single-cell) y RNA-seq.
+- Integracion multimodal de datos omicos: la etiqueta multimodal y omics sugiere capacidad de combinar modalidades biologicas, aunque no se detalla el mecanismo.
+- Toma de decisiones calibrada: etiquetas decision-making y calibration apuntan a salidas probabilisticas calibradas para seleccion entre opciones.
+- Uso en contextos de dependencias geneticas: referencia a DepMap, base de datos de lineas celulares y dependencias, lo que sugiere aplicaciones en descubrimiento de dianas.
+- Capacidades multilingues limitadas: solo ingles (en) y polaco (pl) declarados.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado; el modelo base se denomina Reasoning, pero no se detalla.
+- Modo thinking o vision/audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Anotacion de tipos celulares en datos single-cell: el modelo puede clasificar perfiles de expresion genica descritos en texto (o serializados) en categorias celulares, aprovechando su ajuste especifico en transcriptomica y single-cell.
-- Priorizacion de genes candidatos en estudios de RNA-seq: dado un conjunto de genes diferencialmente expresados y contexto experimental, el modelo puede emitir una decision calibrada sobre relevancia biologica, util en pipelines de descubrimiento.
-- Analisis de lineas celulares DepMap: clasificacion de vulnerabilidades o dependencias geneticas a partir de descripciones textuales de lineas celulares y perfiles omicos, gracias al entrenamiento especifico en DepMap.
-- Triage en literatura biomedica: clasificacion de abstracts o informes en categorias diagnosticas o mecanisticas, con probabilidades calibradas que permiten umbralizar decisiones en revision asistida.
-- Soporte a decision clinica asistida (no diagnostico autonomo): el modelo puede clasificar casos descritos en texto en categorias de riesgo o subtipos, siempre como herramienta de apoyo y con supervision humana dada la licencia de investigacion.
-- Investigacion en calibracion de modelos cientificos: por su enfasis en `calibration` y `decision-making`, es adecuado como objeto de estudio para evaluar la fiabilidad de clasificadores biomedicos, no como componente de produccion clinica.
-- Procesamiento de documentacion cientifica multilingue (en/pl): clasificacion de textos biomedicos en ingles y polaco, util en repositorios europeos con mezcla de idiomas.
+- Priorizacion de dianas terapeuticas: el modelo puede clasificar y ordenar candidatos a partir de datos de dependencia genetica (DepMap) y expresion genica, emitiendo decisiones calibradas sobre que genes o vias presentan mayor evidencia de vulnerabilidad en un linaje celular concreto.
+- Anotacion de tipos celulares en single-cell: dado un perfil de expresion de celula unica, el modelo puede asignar etiquetas celulares o estados funcionales, aprovechando su ajuste en transcriptomica y su pipeline de clasificacion.
+- Clasificacion de muestras de RNA-seq: en pipelines de diagnostico o investigacion, puede etiquetar muestras segun subtipos moleculares o estados patologicos, integrandose como etapa de decision tras el preprocesamiento bioinformatico.
+- Triaje de literatura biomedica: clasificacion de resumenes o articulos por relevancia clinica, mecanismo de accion o nivel de evidencia, usando su vocabulario medico y su capacidad de clasificacion.
+- Soporte a la decision clinica asistida: como componente de un sistema humano-en-el-bucle que proponga categorias diagnosticas o de riesgo a partir de descripciones textuales y datos omicos, con la calibracion como criterio de confianza.
+- Analisis de datos multimodales en investigacion traslacional: combinacion de texto (informes, historiales) con perfiles de expresion para generar decisiones o etiquetas en estudios de asociacion, aprovechando la etiqueta multimodal y el enfoque Modality Fusion declarado por el fabricante.
+- Filtrado y curación de datasets omicos: clasificacion automatica de muestras o registros para descartar entradas de baja calidad o inconsistentes antes de analisis posteriores.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +56,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 18-19 GB solo para pesos, mas overhead de activaciones y KV cache; se recomienda un minimo de 24 GB.
-- VRAM estimada en cuantizacion 8 bits: ~9-10 GB; en 4 bits: ~5-6 GB (estimaciones teoricas, no confirmadas por el autor, ya que no se publican variantes cuantizadas).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para fp16; RTX 3090/4080 para cuantizacion 8 bits.
-- Cabe en GPU de consumo (RTX 4090, 3090) en fp16 ajustado o cuantizado; en 4 bits podria ejecutarse en GPUs de 8 GB, aunque sin validacion oficial.
-- Opciones de despliegue: al usar `custom_code`, es necesario cargar con `trust_remote_code=True` en `transformers`; el soporte en vLLM, TGI, llama.cpp u Ollama no esta confirmado y depende de que el codigo personalizado sea compatible.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 18-19 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para inferencia comoda.
+- VRAM estimada en cuantizacion de 8 bits: del orden de 9-10 GB para pesos, con margen adicional para contexto.
+- VRAM estimada en cuantizacion de 4 bits: del orden de 5-6 GB para pesos, aunque no se confirman cuantizaciones oficiales publicadas.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en produccion con lotes y contexto largo; RTX 4090 (24 GB) viable en fp16 para inferencia individual; RTX 3090 (24 GB) similar; GPUs de 16 GB solo con cuantizacion.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con fp16 y en GPUs de 8-16 GB con cuantizacion, siempre que se generen pesos cuantizados (no confirmados oficialmente).
+- Opciones de despliegue: transformers con trust_remote_code (obligatorio por custom_code); vLLM, TGI, llama.cpp u Ollama no estan confirmados para esta arquitectura personalizada y requeririan conversion previa.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion publica sobre modelos comparables en el mismo nicho (clasificacion biomedica calibrada sobre base de razonamiento de 9B). Se indica "no disponible" para evitar comparaciones no fundamentadas.
+| Modelo | Parametros | Contexto | Dominio | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Thalamus-Decision-9B | 9,19B | no disponible | Biologia/medicina, clasificacion y decision | Apache 2.0 | Gated |
+| Thalamus-Reasoning-9B (base) | ~9B (no confirmado) | no disponible | Razonamiento general | no disponible | no disponible |
+| BioMistral-7B | ~7B | 2.048-32.768 (segun variante) | Biomedico, generacion | Apache 2.0 | Abierto |
+| Meditron-7B | ~7B | 4.096-8.192 | Medico, generacion | Llama 2 (restrictiva) | Abierto con condiciones |
 
-| Modelo | Parametros | Contexto | Licencia | Acceso |
-|---|---|---|---|---|
-| Thalamus-Decision-9B | 9,19B | no disponible | ingenix-research-license-1.0 | Restringido (gated) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa es orientativa: no se dispone de datos de rendimiento del modelo de ingenix que permitan una comparacion cuantitativa con alternativas biomedicas como BioMistral o Meditron. La diferencia principal es que Thalamus-Decision-9B se posiciona como clasificador/decision engine y no como generador conversacional, y que su acceso esta restringido.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar la licencia `ingenix-research-license-1.0`; el uso comercial no esta garantizado y debe revisarse el texto completo de la licencia antes de cualquier despliegue productivo.
-- Licencia de investigacion: por su denominacion, es probable que restrinja el uso clinico o comercial; no se debe asumir permiso para produccion sin verificacion legal.
-- Codigo personalizado (`custom_code`): la carga exige `trust_remote_code=True`, lo que implica ejecutar codigo del autor; riesgo de seguridad y de incompatibilidad con frameworks estandar.
-- Idiomas limitados a ingles y polaco; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion inherente a modelos de 9B en dominios cientificos; las decisiones calibradas no sustituyen validacion experimental ni juicio clinico.
-- Sesgos desconocidos: no se documenta la composicion del dataset ni procesos de mitigacion de sesgos.
-- Contexto no publicado: imposible planificar casos de uso con documentos largos sin conocer la ventana real.
-- Comunidad muy reducida (6 descargas, 1 like en el momento de la consulta) y sin benchmarks publicos: madurez y fiabilidad no verificadas de forma independiente.
-- Fecha de creacion futura en los metadatos (2026-11-17): inconsistencia que conviene senalar al evaluar la trazabilidad del modelo.
+- Acceso restringido: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargar pesos, lo que puede limitar la reproducibilidad y el despliegue automatizado.
+- Cobertura linguistica muy limitada: solo ingles y polaco; no hay soporte declarado de castellano.
+- Riesgo de alucinacion y falsos positivos: aunque el pipeline sea de clasificacion, un uso generativo o fuera de distribucion puede producir etiquetas o decisiones incorrectas con aparente confianza.
+- Calibracion no verificada externamente: la etiqueta calibration indica intencion, pero no se han publicado metricas de calibracion (ECE, Brier) que permitan validarla.
+- Sesgos de dominio: entrenado sobre datos biomedicos y omicos, puede no generalizar a otras areas; los sesgos de las bases de datos de origen (DepMap, cohortes clinicas) pueden propagarse.
+- Requiere codigo personalizado: la carga exige trust_remote_code, lo que implica revisar el codigo del repositorio por motivos de seguridad antes de ejecutarlo en produccion.
+- Falta de documentacion tecnica: no hay informacion publica sobre contexto maximo, datos de entrenamiento ni evaluacion, lo que dificulta estimar su robustez.
+- Uso clinico: no debe emplearse como dispositivo medico ni para decision clinica autonoma sin validacion regulatoria y supervision humana.
+- Licencia Apache 2.0: permite uso comercial, pero el acceso gated puede imponer terminos adicionales que conviene revisar.
+- Madurez baja: 15 descargas y 1 like en el momento de la consulta, lo que indica escasa validacion por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ingenix/Thalamus-Decision-9B
+- Modelo en Hugging Face: https://huggingface.co/ingenix/Thalamus-Decision-9B
 - Modelo base: https://huggingface.co/ingenix/Thalamus-Reasoning-9B
-- Preprint referenciado: arXiv:2605.06728 (no verificado en la informacion disponible)
+- Homepage de ingenix: https://ingenix.ai/
+- Pagina de equipo y filosofia de ingenix: https://ingenix.ai/people/

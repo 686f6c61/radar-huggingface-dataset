@@ -2,99 +2,102 @@
 
 ## Resumen
 
-EGI-Core-4bit es la distribucion cuantizada a 4 bits en formato MLX de EGI-Core, un modelo de lenguaje afinado para razonamiento deductivo, logica simbolica y resistencia a la alucinacion. Lo publica la organizacion mlx-community, que adapta modelos existentes al framework MLX de Apple para su ejecucion en Apple Silicon. El modelo base declarado es de la familia qwen3_5, con 8.953.803.264 parametros totales y un repositorio de 5,1 GB en pesos safetensors cuantizados.
+EGI-Core-4bit es una distribucion cuantizada a 4 bits en formato MLX del modelo EGI-Core, orientada a ejecucion local en Apple Silicon. El autor del repositorio es la organizacion mlx-community, que publica conversiones optimizadas de modelos para el framework MLX de Apple. El modelo base pertenece a la familia qwen3_5 segun las etiquetas del repositorio, con 8.953.803.264 parametros totales (aproximadamente 9 mil millones) y un peso de repositorio de 5,1 GB.
 
-El modelo resuelve el problema de la fiabilidad en tareas de razonamiento formal: segun su model card, se entrena mediante destilacion epistemica, logica simbolica, tablas de verdad, deduccion multiobjeto e inferencia bayesiana, ademas de un protocolo de verificacion en linea con etiquetas think y autocorreccion a mitad de generacion. El ajuste posterior combina SFT de arranque en frio, RL con GRPO en linea y una fase final de pulido logico y de veracidad.
+El modelo se presenta como un sistema especializado en razonamiento deductivo, logica simbolica, cadenas de pensamiento rigurosas y resistencia a la alucinacion. Segun la model card, ha sido entrenado mediante una combinacion de destilacion epistemica, SFT de arranque en frio, RL con GRPO y un pulido final sobre un corpus de logica simbolica y veracidad. Incorpora un modo de razonamiento con etiquetas think para autocorreccion en mitad de la generacion.
 
-Es relevante ahora porque ofrece un modelo de casi 9.000 millones de parametros ejecutable en Macs con Apple Silicon mediante mlx-lm, con licencia Apache 2.0 y un enfasis explicito en reducir alucinaciones y en producir cadenas de razonamiento verificables. No obstante, el modelo solo declara soporte de ingles y su publicacion es muy reciente, con cero descargas en el momento de redactar esta ficha.
+Su relevancia practica radica en que ofrece capacidades de razonamiento logico en un paquete de 4 bits ejecutable en hardware consumer de Apple, con licencia Apache 2.0 y sin restricciones de uso comercial. No obstante, el modelo esta unicamente en ingles, tiene un volumen de descargas muy bajo (95) y los benchmarks son declarados por el autor sin verificacion externa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia qwen3_5 (detalle completo no disponible) |
-| Parametros totales | 8.953.803.264 |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | Transformer (familia qwen3_5, segun etiquetas del repo) |
+| Parametros totales | 8.953.803.264 (~8,95 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits MLX con group_size=64 |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | 4 bits MLX, group_size=64 |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX), repositorio de 5,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo base como qwen3_5 y describe la release como una fusion cuantizada a 4 bits en MLX con group_size=64, pensada para Apple Silicon. No se detalla la configuracion interna de capas, atencion ni mecanismos adicionales, por lo que esos datos figuran como no disponibles. El entrenamiento se presenta en tres fases: una SFT de arranque en frio de 120 iteraciones sobre 436 ejemplos verificados (val_loss de 1,342 a 0,514, una reduccion del 61,7 %), una fase de RL en linea con GRPO de 10 pasos y 3 rollouts por paso (30 rollouts totales) con una recompensa multiobjetivo condicionada a la deteccion de alucinaciones, y una fase final de pulido logico y de veracidad v2 de 100 iteraciones sobre un corpus de 621 filas de logica simbolica, deduccion multiobjeto y veracidad (val_loss de 0,949 a 0,301, una reduccion del 68,3 %).
+La arquitectura es un transformer denso de aproximadamente 9 mil millones de parametros, derivado de la familia qwen3_5 segun las etiquetas del repositorio. La distribucion publicada aplica cuantizacion de 4 bits con group_size=64 sobre el modelo fusionado, en formato nativo MLX para Apple Silicon. No se detalla en la informacion disponible el numero de capas, dimensiones ocultas ni la longitud de contexto nativa del modelo base.
 
-La innovacion destacable es la combinacion de destilacion epistemica (logica simbolica, tablas de verdad, deduccion multiobjeto, inferencia bayesiana y deteccion adversarial de trampas en las premisas) con un protocolo cognitivo de verificacion que produce un flujo causal con etiquetas think, autocorreccion a mitad de generacion y verificacion en linea. El estilo de prosa se describe como academico y refinado. No se especifica el volumen total de tokens de entrenamiento ni la composicion completa del dataset.
+El entrenamiento se describe en tres fases. La primera es un SFT de arranque en frio con 120 iteraciones sobre 436 ejemplos verificados, con una reduccion de val_loss de 1,342 a 0,514 (-61,7%). La segunda es un RL online con GRPO de 10 pasos y 3 rollouts en vivo por paso (30 rollouts totales), con una funcion de recompensa multiobjetivo condicionada a la deteccion de alucinaciones. La tercera es un pulido de logica y veracidad (v2) con 100 iteraciones sobre un corpus de 621 filas de logica simbolica, deduccion multiobjeto y veracidad, con val_loss de 0,949 a 0,301 (-68,3%). La model card menciona un flujo causal natural con etiquetas think, autocorreccion en mitad de la generacion y verificacion en linea.
 
 ## Capacidades
 
-- Generacion de texto conversacional con pipeline text-generation.
-- Razonamiento deductivo y logico formal: tablas de verdad, deduccion multiobjeto y deteccion de falacias.
-- Cadena de razonamiento con etiquetas think, autocorreccion a mitad de generacion y verificacion en linea.
-- Resistencia a la alucinacion mediante recompensas condicionadas en la fase de RL.
-- Razonamiento matematico basico, evidenciado por su resultado en GSM8K.
-- Deteccion adversarial de trampas en las premisas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
-- Capacidades multilingues: solo ingles declarado.
-- Vision, audio u otras modalidades: no disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento deductivo y logica formal: tablas de verdad, deduccion multiobjeto, deteccion de falacias logicas.
+- Cadena de pensamiento con etiquetas think, autocorreccion y verificacion en linea durante la generacion.
+- Razonamiento matematico basico a moderado (evaluado en GSM8K).
+- Resistencia a la alucinacion mediante entrenamiento con recompensa condicionada a veracidad.
+- Deteccion de trampas de premisas y razonamiento bayesiano segun la descripcion del entrenamiento.
+- Redaccion academica formal ("posh academic prose" en la model card).
+- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion).
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita, aunque el modo think facilita cadenas de razonamiento.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Capacidades multilingues: limitadas al ingles.
 
 ## Casos de uso
 
-- Verificacion de argumentos y falacias logicas: el modelo puede analizar premisas y conclusiones, detectar falacias y explicar el razonamiento paso a paso, aprovechando su entrenamiento en logica simbolica y su resultado del 79,3 % en MMLU Logical Fallacies.
-- Tutorizacion de logica formal: util para explicar tablas de verdad, silogismos y deducciones multiobjeto a estudiantes, con cadenas de razonamiento visibles mediante etiquetas think.
-- Revision de documentacion tecnica con control de alucinacion: su enfasis en veracidad y verificacion en linea lo hace adecuado para tareas donde la fidelidad factual importa mas que la creatividad, como resumenes de especificaciones.
-- Asistencia en entornos de desarrollo sobre Mac: al ejecutarse con mlx-lm en Apple Silicon, puede integrarse en flujos locales de generacion de texto y explicacion de codigo sin depender de la nube.
-- Prototipado de sistemas de razonamiento auditables: la combinacion de etiquetas think y autocorreccion permite construir pipelines donde el razonamiento intermedio se registra y revisa.
-- Evaluacion comparativa de modelos de logica: sirve como referencia local para experimentos de investigacion sobre razonamiento deductivo y anti-alucinacion en hardware de consumo.
-- Generacion de explicaciones academicas: su estilo de prosa refinado encaja en la redaccion de explicaciones tecnicas y argumentaciones estructuradas en ingles.
+- Verificacion de argumentos y deteccion de falacias: el modelo puede analizar un texto argumentativo y senalar premisas invalidas o razonamientos circulares, aprovechando su entrenamiento especifico en falacias logicas y tablas de verdad.
+- Asistencia en docencia de logica: generacion de demostraciones paso a paso de tautologias y silogismos, con el modo think mostrando la derivacion intermedia para uso educativo.
+- Resolucion de problemas matematicos de enunciado: con un 90% en GSM8K declarado, es adecuado para problemas aritmeticos de varios pasos en entornos de estudio o prototipos.
+- Filtrado de respuestas factuales en pipelines de QA: su entrenamiento anti-alucinacion y la puntuacion en TruthfulQA lo hacen util como segunda capa de verificacion sobre respuestas generadas por otro modelo.
+- Prototipado local en Mac: al estar en formato MLX 4 bits con 5,1 GB, permite experimentar con un modelo de razonamiento en un Mac con Apple Silicon sin GPU dedicada ni servicios en la nube.
+- Generacion de texto tecnico y academico en ingles: redaccion de parrafos formales con estructura argumental, aprovechando el estilo academico incluido en el entrenamiento.
+- Evaluacion de consistencia logica en bases de conocimiento: comprobacion de si un conjunto de afirmaciones es contradictorio mediante deduccion multiobjeto.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo, evaluados directamente sobre esta release MLX de 4 bits (150 preguntas por benchmark de opcion multiple, 100 % de MMLU Formal Logic y 30 preguntas en GSM8K). Ninguno esta verificado de forma independiente.
+Resultados declarados por el autor en la model card (no verificados de forma independiente). Evaluacion sobre la release MLX 4 bits fusionada, con 150 preguntas por benchmark de opcion multiple, el 100% de MMLU Formal Logic y 30 preguntas en GSM8K.
 
 | Benchmark | Resultado | Aciertos |
 |---|---:|---:|
-| ARC-Challenge | 88,0 % | 132 / 150 |
-| MMLU Logical Fallacies | 79,3 % | 119 / 150 |
-| GSM8K | 76,7 % | 23 / 30 |
-| MMLU Formal Logic | 62,7 % | 79 / 126 |
-| TruthfulQA (MC1) | 51,3 % | 77 / 150 |
-| BBH Logical Deduction (5-obj) | 39,3 % | 59 / 150 |
-| GPQA Diamond | 32,7 % | 49 / 150 |
+| ARC-Challenge | 88,0% | 132/150 |
+| MMLU Logical Fallacies | 79,33% | 119/150 |
+| GSM8K (max_tokens=16000) | 90,0% | 27/30 |
+| MMLU Formal Logic | 62,7% | 79/126 |
+| TruthfulQA (MC1) | 51,33% | 77/150 |
+| BBH Logical Deduction (5-obj) | 39,33% | 59/150 |
+| GPQA Diamond | 32,67% | 49/150 |
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: el repositorio ocupa 5,1 GB en pesos de 4 bits, por lo que se necesita al menos ese espacio mas el overhead de ejecucion; una estimacion razonable es de 6 a 8 GB de memoria unificada.
-- GPU recomendadas: no disponible para CUDA; el modelo esta empaquetado para MLX y Apple Silicon.
-- Cabe en GPU de consumo: si, en Macs con Apple Silicon con memoria unificada suficiente (los modelos de 8 GB o mas deberian ser suficientes para la cuantizacion de 4 bits).
-- Opciones de despliegue: mlx-lm (libreria declarada); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan confirmadas para este formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM/unified memory estimada: aproximadamente 5,1 GB para los pesos en 4 bits, mas overhead de contexto y cache KV; se recomienda un minimo de 8 GB de memoria unificada.
+- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4 y superiores). El formato MLX no esta pensado para GPU NVIDIA.
+- Cabe en equipos consumer: si, en cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada; 16 GB recomendables para contextos largos.
+- Opciones de despliegue: mlx-lm (libreria oficial), con generacion via CLI (`mlx_lm.generate`) o API Python. No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base pertenece a la familia qwen3_5 y comparte el tamano de aproximadamente 9.000 millones de parametros con otros modelos de esa escala, pero no se han facilitado resultados de esos modelos para una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| EGI-Core-4bit | 8.953.803.264 | no disponible | apache-2.0 | safetensors MLX 4 bits |
-| Alternativas de la familia qwen3_5 | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| EGI-Core-4bit | ~8,95 mil M | no disponible | Apache 2.0 | MLX 4 bits | Especializado en logica, solo ingles, benchmarks no verificados |
+| Qwen2.5-7B-Instruct | 7,6 mil M | 32k (128k con RoPE scaling) | Apache 2.0 | safetensors, GGUF, MLX | Multilingue, ecosistema amplio, benchmarks publicos |
+| Llama-3.1-8B-Instruct | 8,0 mil M | 128k | Llama 3.1 Community | safetensors, GGUF, MLX | Multilingue, tool calling, amplia adopcion |
+| DeepSeek-R1-Distill-Qwen-7B | 7,6 mil M | 32k | MIT | safetensors, GGUF, MLX | Razonamiento con modo think, benchmarks publicos |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente; ademas, se evaluaron con muestras pequenas (30 preguntas en GSM8K), lo que reduce la fiabilidad estadistica.
-- El resultado en BBH Logical Deduction (5-obj) es bajo (39,3 %), lo que sugiere limitaciones en deduccion con multiples objetos.
-- El resultado en GPQA Diamond (32,7 %) indica un rendimiento limitado en preguntas cientificas de nivel experto.
-- Riesgo de alucinacion: aunque el modelo se entrena explicitamente contra ella, TruthfulQA MC1 se queda en 51,3 %, por lo que persiste un riesgo apreciable en produccion.
-- La cuantizacion a 4 bits puede degradar el rendimiento respecto al modelo original en precision completa; no se ofrecen comparativas con otras precisiones.
-- El modelo esta empaquetado para MLX y Apple Silicon, lo que limita su despliegue en infraestructura CUDA convencional.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base qwen3_5.
-- Cero descargas y publicacion muy reciente: no hay evidencia de uso en produccion ni validacion de la comunidad.
+- Solo soporta ingles; no se ha entrenado ni evaluado en castellano ni en otros idiomas.
+- Los benchmarks son declarados por el autor y estan marcados como no verificados; el tamano de muestra es reducido (30 preguntas en GSM8K, 126 en MMLU Formal Logic), por lo que la varianza es alta.
+- El rendimiento en BBH Logical Deduction (39,33%) y GPQA Diamond (32,67%) es bajo en terminos absolutos, lo que limita su uso en razonamiento complejo de multiples objetos o en preguntas cientificas de nivel experto.
+- Riesgo de alucinacion persistente: aunque el entrenamiento incluye recompensas anti-alucinacion, TruthfulQA MC1 queda en 51,33%, cerca del azar en una tarea de opcion multiple.
+- El proceso de entrenamiento es ligero (436 y 621 ejemplos, 10 pasos de GRPO), lo que sugiere un ajuste fino sobre el modelo base mas que un entrenamiento desde cero; el comportamiento puede degradarse fuera del dominio de logica.
+- El repositorio tiene muy poca traccion (95 descargas, 0 likes) y no hay validacion de la comunidad ni evaluaciones independientes.
+- Formato MLX exclusivo para Apple Silicon: no desplegable en GPU NVIDIA sin reconversion.
+- Aunque la licencia Apache 2.0 permite uso comercial, la ausencia de garantias y la falta de verificacion de los benchmarks desaconsejan su uso en produccion critica sin evaluacion propia.
+- No se documenta longitud de contexto, soporte de tool calling ni comportamiento en conversaciones multi-turno largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mlx-community/EGI-Core-4bit
-- Repositorio de mlx-lm: https://github.com/ml-explore/mlx-lm
-- Resultado de busqueda web no relacionado con el modelo (Storage24): https://www.storage24.com/fr-fr/solution-stockage/particulier/garage-camping-car
+- Repositorio Hugging Face: https://huggingface.co/mlx-community/EGI-Core-4bit
+- Libreria MLX: https://github.com/ml-explore/mlx
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- Documentacion de MLX: https://ml-explore.github.io/mlx/
+- Papers, blogs o demos adicionales: no disponibles en la informacion proporcionada.

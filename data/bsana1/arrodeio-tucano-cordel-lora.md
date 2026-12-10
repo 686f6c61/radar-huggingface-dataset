@@ -2,107 +2,88 @@
 
 ## Resumen
 
-Arrodeio-tucano-cordel-lora es un adaptador LoRA publicado por el usuario bsana1 en Hugging Face. No es un modelo completo, sino un conjunto de pesos de ajuste de bajo rango (Low-Rank Adaptation) que debe cargarse sobre el modelo base TucanoBR/Tucano-1b1-Instruct. El repositorio está etiquetado con las librerías `peft` y `transformers`, la tarea `text-generation` y el tag `conversational`, por lo que su uso previsto es la generación de texto conversacional.
+Arrodeio-tucano-cordel-lora es un adaptador LoRA de rango 16 que enseña al modelo base TucanoBR/Tucano-1b1-Instruct a escribir poesía de cordel brasileño y glosas (la forma clásica en la que un poeta expande un mote o refrán en una estrofa rimada). Lo desarrolla Bernardo Sana (bsana1) como parte de arrodeio-llm, un proyecto didáctico en el que se reconstruyen desde cero las fases de preentrenamiento, fine-tuning e inferencia de un LLM y después se repiten las fases de SFT sobre un modelo instruct preentrenado en portugués.
 
-La información publicada es mínima. La model card es la plantilla por defecto de Hugging Face y no se ha rellenado ningún campo: desarrollador, idiomas, licencia, datos de entrenamiento, hiperparámetros y resultados de evaluación figuran todos como "[More Information Needed]". El repositorio ocupa 0,0 GB según los metadatos, acumula 0 descargas y 0 "likes", y no declara licencia, de modo que no existe validación comunitaria ni marco legal explícito de uso.
+El repositorio contiene únicamente los pesos del adaptador (unos 18 MB), no un modelo fusionado: hay que cargarlo sobre el modelo base con PEFT. El modelo base es un decoder-only causal de 1.1B parámetros, de arquitectura estilo Llama 2, preentrenado nativamente en portugués sobre GigaVerbo por el equipo Tucano de la Universidad de Bonn.
 
-Por la nomenclatura ("arrodeio" y "cordel" remiten a la cultura popular del nordeste de Brasil, en particular a la literatura de cordel), es plausible que el ajuste persiga adaptar el registro o el estilo del modelo base a esa variante, pero esto no se confirma en la información disponible y debe tratarse como hipótesis. Su interés actual es el de un ejemplo de adaptación ligera sobre un modelo pequeño en portugués, útil para experimentar con PEFT más que para despliegues en producción.
+La relevancia es acotada y de naturaleza práctica: sirve como ejemplo reproducible y de bajo coste de fine-tuning con LoRA sobre un modelo instruct pequeño, entrenado en una T4 gratuita de Google Colab en 10-15 minutos. No es un modelo de producción: el conjunto de entrenamiento es de 847 pares instrucción-cordel y el propio autor advierte que no se ha evaluado para precisión factual ni seguridad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre el transformer TucanoBR/Tucano-1b1-Instruct |
-| Parámetros totales | no disponible (el repositorio ocupa 0,0 GB; el nombre del modelo base sugiere ~1,1 B de parámetros, dato no confirmado en la información proporcionada) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible para el adaptador; la cuantización aplicable depende del modelo base sobre el que se cargue |
-| Idiomas soportados | no disponible (el modelo base pertenece a la familia Tucano, orientada a portugués, pero no se confirma en la ficha) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-
-| Parámetro adicional | Valor |
-|---|---|
-| Identificador | bsana1/arrodeio-tucano-cordel-lora |
-| Autor | bsana1 |
-| Modelo base | TucanoBR/Tucano-1b1-Instruct |
-| Biblioteca | peft 0.20.0 (framework de entrenamiento declarado) |
-| Tarea declarada | text-generation |
-| Tamaño del repositorio | 0,0 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación en el repositorio | 2026-09-12 (según los metadatos) |
+| Arquitectura | Adaptador LoRA sobre un transformer causal decoder-only estilo Llama 2 (modelo base Tucano-1b1-Instruct) |
+| Parametros totales | 1.1B en el modelo base; adaptador LoRA de ~18 MB (r=16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (longitud maxima de secuencia en entrenamiento: 512 tokens) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (el adaptador se publica en safetensors; el autor usa bfloat16 en el ejemplo de inferencia) |
+| Idiomas soportados | Portugues (pt-BR) |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, una técnica de ajuste eficiente en parámetros que congela los pesos del modelo base e inyecta matrices de bajo rango en determinadas capas. El repositorio declara la versión PEFT 0.20.0 como entorno de entrenamiento. No se especifican el rango (`r`), el valor de `alpha`, las capas objetivo, el `dropout` ni la tasa de aprendizaje empleados, por lo que no es posible reproducir el ajuste a partir de la información publicada.
+El adaptador se aplica sobre Tucano-1b1-Instruct, un transformer causal decoder-only de 1.1B parámetros con arquitectura estilo Llama 2, preentrenado en portugués sobre el corpus GigaVerbo. El LoRA usa rango 16, alpha 32, dropout 0.05 y se aplica a los módulos `q_proj`, `k_proj`, `v_proj` y `o_proj`. El fine-tuning emplea pérdida enmascarada por prompt (el loss se calcula solo sobre los tokens de respuesta, mediante la plantilla de chat del modelo base), learning rate 2e-4, 2 épocas, longitud máxima de 512 tokens y régimen bf16 con task type CAUSAL_LM.
 
-Tampoco se documentan el conjunto de datos de entrenamiento, su tamaño, su composición, el número de tokens vistos, ni si hubo etapas de RLHF, DPO u otro tipo de alineación posterior. La model card no incluye ninguna innovación técnica declarada (decodificación especulativa, atención lineal, mezcla de expertos ni arquitecturas híbridas). Todo lo anterior queda como no disponible. El tag `arxiv:1910.09700` que aparece en los metadatos corresponde a la referencia del calculador de impacto ambiental de Lacoste et al. (2019) que la propia plantilla de Hugging Face incluye por defecto, no a un artículo específico del modelo.
+Los datos de entrenamiento de la versión 2.1 son 847 pares instrucción-cordel: 50 escritos a mano por el autor (mote a glosa) y 797 fragmentos de una o dos estrofas adyacentes procedentes de un corpus de dominio público de Wikisource en portugués (autores fallecidos hace tiempo, como Leandro Gomes de Barros y Silvino Pirauá de Lima), tomados literalmente como respuesta. Cada fragmento lleva un tema escrito a mano (por ejemplo, "Escreva um cordel sobre o cangaceiro mandando um telegrama ao governo"). No se documenta uso de RLHF ni DPO. La versión 2.0 usaba 650 pares con prompts inferidos por expresiones regulares de palabras clave, lo que provocaba desalineación entre prompt y respuesta; la 2.1 corrige ese problema de salida fuera de tema.
 
 ## Capacidades
 
-- Generación de texto en formato conversacional, según el tag `conversational` y la tarea `text-generation` declarada.
-- Adaptación de estilo o registro sobre el modelo base: es la función propia de un adaptador LoRA, siempre que el entrenamiento se haya orientado a ello (no confirmado).
-- Reutilización y combinación con el modelo base TucanoBR/Tucano-1b1-Instruct mediante las librerías `transformers` y `peft`.
-- Soporte de tool calling / function calling: no disponible; no se declara en la ficha.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se declara en la ficha.
-- Capacidades multilingües: no disponible; no se enumeran idiomas.
-- Capacidades especiales (modo pensamiento, visión, audio): no disponible; no se declara ninguna.
+- Generación de texto instruct en portugués (pt-BR) a través de la plantilla de chat del modelo base.
+- Escritura de cordel y glosa: dado un mote (refrán o dicho) o un tema, genera una estrofa en esa tradición.
+- Mantenimiento del tema solicitado en la versión 2.1 (corrige el fallo de salida fuera de tema de la 2.0).
+- Conversación multi-turno heredada del modelo instruct base.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido documentados.
+- Multilingüismo limitado al portugués; no se documentan otras lenguas.
 
 ## Casos de uso
 
-- Experimentación con PEFT: cargar el adaptador sobre Tucano-1b1-Instruct en un cuaderno de `transformers` + `peft` para estudiar cómo se comporta un ajuste de bajo rango sobre un modelo de ~1,1 B, comparando la salida con la del modelo base sin adaptador.
-- Adaptación de registro lingüístico al portugués brasileño nordestino: si la hipótesis del nombre se confirma, el adaptador serviría para generar textos con un registro próximo a la literatura de cordel; conviene validarlo con muestras antes de usarlo.
-- Prototipado de asistentes conversacionales en portugués de bajo coste: al apoyarse en un modelo base pequeño, el conjunto adaptador + base puede ejecutarse en hardware modesto, lo que abarata las pruebas de concepto frente a modelos de decenas de miles de millones de parámetros.
-- Generación de corpus sintéticos con variación estilística: producir borradores con un registro marcado y filtrarlos después con anotadores humanos para construir conjuntos de datos de estilo o dialecto.
-- Docencia y divulgación sobre ajuste eficiente: ejemplo didáctico de cómo se publica y se carga un adaptador LoRA, incluyendo la necesidad de referenciar el modelo base.
-- Despliegue en el borde o en local: combinado con el base cuantizado, es viable en un portátil o en una GPU de gama de entrada para tareas de generación corta y sin requisitos estrictos de latencia.
-- Auditoría y evaluación de artefactos de terceros: caso práctico para aplicar metodologías de red teaming y de verificación de licencias a adaptadores con documentación incompleta.
+- Generación de glosas a partir de un mote: el usuario introduce un refrán y el adaptador produce una estrofa que lo expande, que es exactamente la tarea para la que se entrenó.
+- Creación de cordel temático para talleres literarios: se pasa un tema concreto ("la sequía", "el mar") y el modelo genera una estrofa; útil como material de arranque para escritores o docentes de literatura popular brasileña.
+- Demostración educativa de fine-tuning con LoRA: el adaptador y su repositorio de entrenamiento sirven para ilustrar el flujo completo de SFT con pérdida enmascarada por prompt sobre un modelo instruct pequeño.
+- Prototipado rápido de asistentes de poesía popular en portugués: con 18 MB de adaptador y un modelo de 1.1B, se puede desplegar en entornos con recursos mínimos para experimentar con la forma cordel.
+- Pruebas de comparación de etapas de entrenamiento: el proyecto incluye muestras de las mismas peticiones ejecutadas en cada fase (modelo desde cero, GPT-2 ajustado, Tucano con SFT), lo que permite estudiar el efecto del preentrenamiento y del SFT.
+- Generación de variantes de estrofas para selección humana: dado que la coherencia decae tras unas seis líneas, encaja mejor como generador de borradores cortos que un editor revisa y completa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que no hay evaluación formal y que la evaluación fue cualitativa frente a etapas anteriores del mismo proyecto (modelo desde cero y GPT-2 ajustado), con muestras comparativas en el repositorio de GitHub.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones orientativas basadas en el tamaño inferido del modelo base (~1,1 B de parámetros, no confirmado) y en el consumo típico de un adaptador LoRA; no proceden de mediciones publicadas por el autor.
-
-- Adaptador LoRA: huella en disco y en memoria inferior a 100 MB en la mayoría de configuraciones (el repositorio declara 0,0 GB).
-- Pesos del modelo base en FP16/BF16: aproximadamente 2,2 GB; con overhead de runtime y caché KV moderada, en torno a 3 GB de VRAM.
-- Pesos en INT8: en torno a 1,2 GB de VRAM.
-- Pesos en INT4 (por ejemplo, GGUF Q4_K_M): en torno a 0,7-0,9 GB, con pérdida de calidad asociada.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM permite trabajar en FP16; RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070 o superiores son suficientes. A100 y H100 quedan muy sobredimensionadas para este tamaño.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de tarjetas actuales de gama media y alta.
-- Despliegue en CPU: viable con `llama.cpp` en cuantización INT4, con velocidades del orden de pocos tokens por segundo, aunque requiere fusionar el adaptador con el modelo base y convertir el resultado a GGUF.
-- Opciones de despliegue: `transformers` + `peft` (carga directa del adaptador), vLLM (admite adaptadores LoRA), TGI (admite adaptadores), Ollama y `llama.cpp` (solo tras fusionar y convertir). No hay información sobre compatibilidad probada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el modelo base de 1.1B en bfloat16 ocupa aproximadamente 2,2 GB de pesos; con overhead de activaciones y caché KV, cabe holgadamente en GPUs de 8 GB. El adaptador añade unos 18 MB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060, RTX 4090) es suficiente; también T4, A10G, A100 o H100, aunque están sobredimensionadas para este tamaño.
+- Cabe en GPU consumer: sí, en cualquier GPU con 6-8 GB o más.
+- Opciones de despliegue: transformers + PEFT (flujo documentado por el autor), vLLM o TGI tras fusionar el adaptador con el modelo base, y llama.cpp/Ollama si se convierte a GGUF (no documentado por el autor).
+- Latencia y throughput: no disponibles. El entrenamiento se realizó en una T4 compartida de Colab en 10-15 minutos; la demo en vivo corre en ZeroGPU (A10G compartida bajo demanda).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bsana1/arrodeio-tucano-cordel-lora | Adaptador LoRA | no disponible (repositorio de 0,0 GB) | no disponible | no disponible | Hugging Face, 0 descargas, 0 likes |
-| TucanoBR/Tucano-1b1-Instruct (modelo base) | Modelo completo | ~1,1 B (según la nomenclatura, no confirmado en la información proporcionada) | no disponible | no disponible | Hugging Face |
-| Otros adaptadores LoRA sobre modelos pequeños en portugués | Adaptador LoRA | no disponible | no disponible | no disponible | no disponible |
+| arrodeio-tucano-cordel-lora | 1.1B (base) + LoRA r=16 | No disponible | Poesia cordel en pt-BR | Apache 2.0 | Hugging Face (adaptador) |
+| TucanoBR/Tucano-1b1-Instruct | 1.1B | No disponible en la informacion proporcionada | Instruct general en portugues | No disponible en la informacion proporcionada | Hugging Face |
+| Modelo desde cero del proyecto arrodeio-llm | No disponible | No disponible | GPT entrenado desde cero con fines didacticos | No disponible | Repositorio del proyecto |
+| GPT-2 ajustado del proyecto arrodeio-llm | ~124M (tipico de GPT-2) | No disponible | Etapa intermedia del mismo proyecto | No disponible | Repositorio del proyecto |
 
-No se dispone de datos de rendimiento comparativo entre este adaptador y alternativas de la misma categoría, ni de modelos de referencia contrastados, por lo que la comparación cuantitativa queda como no disponible.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no puede asumirse que el uso comercial esté permitido. Es necesario contactar con el autor o consultar el modelo base antes de cualquier explotación comercial.
-- Tamaño del repositorio de 0,0 GB: existe la posibilidad de que los pesos del adaptador no estén realmente subidos o de que solo se hayan publicado archivos de configuración. Debe verificarse antes de intentar la carga.
-- Model card vacía: sin datos de entrenamiento, hiperparámetros, composición del dataset ni evaluación. No es posible estimar sesgos ni dominios de especialización.
-- Sin validación comunitaria: 0 descargas y 0 likes implican que el artefacto no ha sido probado ni replicado por terceros.
-- Riesgo de alucinación: elevado en modelos de ~1,1 B de parámetros, especialmente en tareas de conocimiento factual, matemáticas o razonamiento multi-paso.
-- Longitud de contexto desconocida: no puede garantizarse el comportamiento en conversaciones largas ni en tareas de recuperación sobre documentos extensos.
-- Idiomas no declarados: aunque el modelo base pertenece a una familia orientada al portugués, no hay confirmación de que el adaptador conserve ese soporte ni de su comportamiento en castellano.
-- Dependencia del modelo base exacto: el adaptador está vinculado a TucanoBR/Tucano-1b1-Instruct; cargarlo sobre otro modelo produciría resultados inválidos.
-- Sin soporte declarado de tool calling ni de flujos agénticos, por lo que no debería integrarse en pipelines que dependan de estas funciones sin validación previa.
-- Inconsistencia en los metadatos: la fecha de creación indicada (2026-09-12) es posterior a la fecha habitual de consulta, lo que sugiere un error de registro y obliga a tratar el dato con cautela.
+- El propio autor lo califica como proyecto hobby y de aprendizaje, no como modelo de producción; no se ha evaluado para precisión factual ni seguridad.
+- Conjunto de entrenamiento pequeño (847 pares) y modelo base de 1.1B: la coherencia entre líneas se degrada a partir de unas seis líneas.
+- En la versión 2.1 el modelo en general no rima, pese a que la rima es central en la forma cordel.
+- El material de entrenamiento procede de poesía popular del noreste brasileño de los siglos XIX y XX, por lo que las salidas pueden reflejar el lenguaje, las actitudes sociales y las referencias de esa época; no se ha evaluado el sesgo.
+- Hereda las limitaciones generales del modelo base Tucano-1b1-Instruct, incluido el riesgo de alucinación.
+- Uso limitado al portugués; no se documentan capacidades en otras lenguas.
+- Licencia Apache 2.0 heredada del modelo base: permite uso comercial, pero el adaptador solo tiene sentido sobre ese modelo base y su calidad no está garantizada para producción.
+- El repositorio contiene solo el adaptador; es necesario descargar el modelo base y cargarlo con PEFT.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bsana1/arrodeio-tucano-cordel-lora
-- Modelo base TucanoBR/Tucano-1b1-Instruct: https://huggingface.co/TucanoBR/Tucano-1b1-Instruct
-- Referencia citada en los tags (Lacoste et al., 2019, calculador de impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculador de impacto de machine learning mencionado en la plantilla: https://mlco2.github.io/impact
-- Resultados de búsqueda web: los enlaces devueltos corresponden a listados de programación de televisión checa y no contienen información relevante sobre el modelo.
+- Adaptador en Hugging Face: https://huggingface.co/bsana1/arrodeio-tucano-cordel-lora
+- Modelo base: https://huggingface.co/TucanoBR/Tucano-1b1-Instruct
+- Repositorio del proyecto: https://github.com/bsana1/arrodeio-llm
+- Demo Gradio: https://huggingface.co/spaces/bsana1/arrodeio-llm-gradio
+- Muestras comparativas de etapas: https://github.com/bsana1/arrodeio-llm/blob/main/samples/comparison.md
+- Perfil del autor: https://huggingface.co/bsana1

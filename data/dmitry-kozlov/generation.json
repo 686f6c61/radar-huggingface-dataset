@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Dmitry - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Dmitry",
-      "snippet": "Dmitry (Russian: Дми́трий; Church Slavic form: Dimitry or Dimitri (Дими́трий); ancient Russian forms: D'mitriy or Dmitr (Дьмитр (ии) …"
-    },
-    {
-      "title": "dmitry | Kali Linux Tools",
-      "url": "https://www.kali.org/tools/dmitry/",
-      "snippet": "Dec 9, 2025 · DMitry is a UNIX/ (GNU)Linux command line application written in C. DMitry can find possible subdomains, email …"
-    },
-    {
-      "title": "Dmitri Medvedev — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Dmitri_Medvedev",
-      "snippet": "(en-US) « How Dmitry Medvedev, Russia's former president, went from perceived pro-West reformer to virulent warmonger since the …"
-    },
-    {
-      "title": "Dmitry Medvedev - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Dmitry_Medvedev",
-      "snippet": "Dmitry Anatolyevich Medvedev[a][b] (born 14 September 1965) is a Russian politician and lawyer who served as the president of …"
-    },
-    {
-      "title": "DMitry (Deepmagic Information Gathering Tool) - GitHub",
-      "url": "https://github.com/jaygreig86/dmitry/",
-      "snippet": "What is DMitry? DMitry (Deepmagic Information Gathering Tool) is a UNIX/ (GNU)Linux command-line program coded purely in C …"
-    }
-  ]
+  "sources": []
 }

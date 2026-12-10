@@ -2,132 +2,108 @@
 
 ## Resumen
 
-AgentFEM-DENIM es un modelo constitutivo de tipo "caja gris" (gray-box) para plasticidad J2 de pequenas deformaciones con dependencia de trayectoria, desarrollado por el usuario HaomingLuo en el contexto del proyecto AgentFEM. No es un modelo de lenguaje: es un componente de calculo tensional que se integra en flujos de elementos finitos (FEM) para predecir la respuesta tension-deformacion de un material sintetico fijo bajo historias de carga no proporcionales. DENIM son las siglas de Discrete-Energy Neural Internal-variable Model, y su propuesta central es mantener explicita toda la fisica conocida (elasticidad, superficie de fluencia, flujo asociativo, incompresibilidad plastica, incrementos plasticos no negativos y mapa de retorno implicito) y delegar en componentes neuronales unicamente el cierre de las leyes de endurecimiento isorro y cinematico desconocidas.
+AgentFEM-DENIM es un modelo constitutivo neuronal para plasticidad J2 dependiente de la trayectoria, desarrollado por HaomingLuo en el marco del proyecto AgentFEM. A diferencia de los enfoques de aprendizaje automático que sustituyen por completo el solver mecánico, DENIM mantiene explícitos la elasticidad y el return mapping, y delega en componentes neuronales únicamente la evolución de la ley de endurecimiento. El resultado es un modelo híbrido de plasticidad computacional con un número muy reducido de parámetros (8.477 en la versión condicional v2.2).
 
-La relevancia del checkpoint es metodologica: se plantea como un test de "fisica incompleta". El material de referencia de AgentFEM tiene tres canales de memoria cinematica y una tabla de endurecimiento isorro por tramos lineales; este checkpoint dispone solo de dos canales de memoria y no recibe ni las ecuaciones ni los parametros de referencia. El segundo estado aprendido debe cerrar dos escalas temporales no resueltas. Con solo 918 parametros entrenables, el modelo alcanza un RMSE de 1,136 MPa y un R2 de 0,999902 en dos familias completas de trayectorias no proporcionales reservadas para evaluacion, frente a 76,988 MPa de una GRU de 49.254 parametros en el mismo protocolo.
+El checkpoint recomendado, `capability_v4/`, se entrenó sobre un protocolo pre-sellado de 3.660 trayectorias y se evaluó de forma prospectiva sobre 128 trayectorias selladas, alcanzando un RMSE macro de 0,486 MPa y un error relativo L2 del 0,246% sobre 92.928 estados. La relevancia actual del modelo reside en su carácter *physics-informed*: preserva la consistencia con el return mapping (residuo máximo de 96 Pa) y ofrece un rendimiento de ingeniería verificable sin necesidad de GPUs de gran tamaño.
 
-Se distribuye como un checkpoint de PyTorch bajo licencia Apache 2.0, con 0 descargas y 2 "likes" en el momento de la consulta, y con el conjunto de datos asociado (AgentFEM-Material-Loading-Memory) publicado por separado. Su orientacion es de investigacion en physics-informed machine learning aplicado a mecanica de solidos, no de despliegue comercial de inferencia de texto.
+Se distribuye bajo licencia Apache 2.0, con pesos en safetensors y un adaptador `denim.conditional.v2` para su ejecución dentro de AgentFEM. No es un modelo de lenguaje: no procesa texto ni mantiene conversaciones, sino tensores de estado mecánico (tensiones, deformaciones, variables internas) en problemas de plasticidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo constitutivo gray-box hibrido: esqueleto de plasticidad J2 explicito (retorno implicito) mas cierre neuronal de endurecimiento isorro y cinematico (DENIM) |
-| Parametros totales | 918 parametros entrenables |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; entrada de trayectoria con forma [batch, steps, 6]) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica: modelo numerico constitutivo) |
-| Licencia | apache-2.0 |
-| Formato de pesos | checkpoint de PyTorch (`denim.pt`) cargado con `torch.load`; incluye `config.json` con constantes del material y contrato de arquitectura |
-| Autor | HaomingLuo |
-| ID en Hugging Face | HaomingLuo/AgentFEM-DENIM |
-| Libreria | pytorch |
-| Dataset asociado | HaomingLuo/AgentFEM-Material-Loading-Memory |
-| Canales de memoria cinematica | 2 (la referencia AgentFEM tiene 3) |
-| Entrada | Deformacion `strain` con forma [batch, steps, 6] en orden Voigt de cizalladura tensorial xx, yy, zz, xy, yz, xz |
-| Constantes conocidas de entrada | `young`, `poisson`, `yield_stress` |
-| Salida | Campo de tension (`result["stress"]`) |
-| Tamano del repositorio | 0,0 GB |
-| Descargas / likes | 0 / 2 |
-| Fecha de creacion / actualizacion | 2026-09-24 / 2026-09-24 |
+| Arquitectura | Modelo constitutivo neuronal híbrido: elasticidad y return mapping explícitos + componentes neuronales para la ley de endurecimiento |
+| Parametros totales | 8.477 (checkpoint condicional v2.2); 918 en la línea legacy de material fijo |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de punto material, no secuencial) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`weights.safetensors`), JSON de modelo (`model.json`), checkpoint PyTorch (`denim.pt`, `denim-expanded.pt`) |
 
 ## Arquitectura y entrenamiento
 
-DENIM es un modelo hibrido de energia discreta con variables internas neuronales. La parte blanca del modelo implementa de forma explicita la elasticidad, la geometria de la superficie de fluencia, el flujo asociativo, la incompresibilidad plastica, la no negatividad de los incrementos plasticos y el mapa de retorno implicito. La parte neuronal se limita al cierre de las leyes de endurecimiento isorro y cinematico, que en el material de referencia son desconocidas para este checkpoint. El modelo se instancia con `DENIM(channels=2)`, es decir, con dos canales de memoria cinematica en lugar de los tres del material de referencia, de modo que el segundo estado aprendido asume el papel de dos escalas temporales de referencia no resueltas. La prediccion se realiza mediante la funcion `rollout(strain, young, poisson, yield_stress, model)`, que ejecuta la integracion sobre la secuencia de deformaciones.
+DENIM combina un núcleo mecánico determinista con una red neuronal de pequeña dimensión. La respuesta elástica y el algoritmo de return mapping se implementan de forma explícita, mientras que la red aprende la evolución de la variable de endurecimiento en función del estado y de la historia de carga. La versión condicional v2 incorpora además acondicionamiento por material, lo que permite al mismo modelo representar distintos conjuntos de parámetros constitutivos sin reentrenar. El checkpoint `capability_v4` mantiene la arquitectura de 8.477 parámetros y añade *balanced replay* sobre el protocolo pre-sellado.
 
-El checkpoint se entrena con supervision de alta fidelidad sobre el estado interno, segun indica la model card. No se especifican en la informacion disponible el numero de muestras, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (categorias que, por otra parte, no aplican a este tipo de modelo). El material es sintetico y fijo: no es una calibracion experimental. Las innovaciones tecnicas destacables son la conservacion a nivel de arquitectura de la fisica constitutiva conocida, el uso de un mapa de retorno implicito combinado con cierre neuronal, y la incorporacion de un mecanismo de fallback global con region de confianza (trust-region) para casos ciclicos severos.
+El entrenamiento se realizó sobre 3.660 trayectorias, con particiones estrictas de roles (1.484 de entrenamiento, 407 de validación y 769 de test para la versión condicional v2). Las 128 trayectorias del conjunto sellado se publicaron con posterioridad y se excluyen permanentemente del entrenamiento y de la selección de modelo. La evaluación sellada reporta ocho familias de trayectorias sin solapamiento de nombres con el conjunto de entrenamiento y cero colisiones exactas en entradas completas o pares entrada/objetivo. No se documenta uso de RLHF ni DPO, por tratarse de un modelo de regresión física.
 
 ## Capacidades
 
-- Prediccion de tension bajo plasticidad J2 de pequenas deformaciones, independiente de la velocidad de deformacion.
-- Captura de comportamiento dependiente de trayectoria en historias de carga no proporcionales, incluyendo trayectorias fuera de distribucion (path-OOD).
-- Cierre de leyes de endurecimiento isorro y cinematico no proporcionadas explicitamente al modelo.
-- Integracion en flujos de elementos finitos: el modelo es desplegable en FE segun la model card, si bien se distribuye como implementacion de punto material en PyTorch.
-- Ejecucion sobre secuencias de deformacion completas mediante `rollout`, con entrada en orden Voigt de cizalladura tensorial.
-- Recuperacion frente a casos ciclicos severos mediante un fallback global con region de confianza (un unico fallback necesario en la prueba documentada).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues: no es un modelo generativo de lenguaje.
+- Predicción de la evolución del endurecimiento en plasticidad J2 isótropa con retorno al dominio elástico consistente.
+- Modelado de trayectorias dependientes de la historia con memoria de carga, incluyendo ciclos de 150 y 200 repeticiones dentro del dominio declarado (`PEEQ <= 0.10`).
+- Acondicionamiento por material: un único conjunto de pesos representa varios materiales mediante la entrada condicional.
+- Generalización a familias de trayectorias no vistas globalmente, con RMSE macro de 0,333 MPa en el cohorte sellado de caminos no vistos.
+- Robustez frente a cambios de amplitud y media de carga (RMSE macro de 0,912 MPa en el cohorte sellado correspondiente).
+- Ejecución dentro de AgentFEM con adaptador `denim.conditional.v2`, verificada en tres casos globales implícitos en 3D.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo generativo de texto.
 
 ## Casos de uso
 
-- Simulacion constitutiva en solvers de elementos finitos: el modelo puede actuar como rutina de punto material que, dada una historia de deformaciones y las constantes del material, devuelve la tension integrada; su 918 parametros y su formulacion implicita lo hacen adecuado como sustituto de una UMAT en fase de prototipado.
-- Analisis de barras entalladas bajo carga ciclica: en los ensayos documentados con malla de 12 elementos, los errores relativos L2 de reaccion fueron del 0,636 % (ciclico) y del 0,500 % (monotonico), lo que respalda su uso en validacion estructural de componentes con concentracion de tensiones.
-- Modelado de trayectorias de carga no proporcionales: el modelo esta evaluado especificamente en familias de trayectorias no proporcionales reservadas, por lo que encaja en estudios de plasticidad multiaxial donde los modelos de secuencia convencionales degradan su generalizacion.
-- Investigacion en physics-informed machine learning: sirve como caso de estudio reproducible de hasta donde se puede retener la fisica a nivel de arquitectura cuando las ecuaciones de evolucion o la estructura de variables internas no se conocen.
-- Generacion de datos sinteticos de respuesta material: puede emplearse para producir campos de tension coherentes con el esqueleto J2 en pipelines que necesiten trayectorias adicionales de entrenamiento o validacion.
-- Gemelos digitales y monitorizacion estructural: al ejecutarse en CPU y con un coste de parametros minimo, puede integrarse en bucles de simulacion repetitiva donde el coste dominante es la integracion implicita, no el modelo neuronal.
-- Comparacion de arquitecturas gray-box frente a black-box: la model card ofrece una progresion experimental (MLP, GRU, LSTM, TCN, GRU con estado fisico, integrador fisico, DENIM) utilizable como referencia metodologica en articulos y revisiones.
-- Analisis de sensibilidad de parametros materiales: al recibir `young`, `poisson` y `yield_stress` como entradas explicitas, permite barrer constantes del material sin reentrenar.
-- Prototipado de rutinas de retorno implicito: el codigo de `rollout` y `inference.py` sirve como base para desarrollar e integrar un UMAT compilado en produccion.
+- Simulación de componentes estructurales bajo carga cíclica: el modelo predice la evolución del endurecimiento en cada punto de integración dentro de un solver de elementos finitos, manteniendo el return mapping explícito para garantizar consistencia mecánica.
+- Análisis de fatiga de bajo ciclo: con el cohorte sellado de 150/200 ciclos y RMSE de 0,365 MPa, el modelo es adecuado para estimar la acumulación de deformación plástica en regimenes dentro de `PEEQ <= 0.10`.
+- Calibración inversa de parámetros constitutivos: al estar condicionado por material, permite explorar familias de parámetros sin reentrenar, útil en flujos de identificación de propiedades a partir de ensayos.
+- Sustitución parcial de leyes de endurecimiento en códigos de elementos finitos: el adaptador `denim.conditional.v2` permite integrar el modelo en AgentFEM para casos implícitos 3D, reduciendo el coste de evaluación de la ley interna.
+- Validación cruzada de modelos constitutivos clásicos: los residuos de return mapping (máximo 96 Pa) y las métricas normalizadas frente al límite elástico de 280 MPa permiten usar DENIM como referencia en estudios comparativos.
+- Docencia e investigación en plasticidad computacional: el reducido tamaño (8.477 parámetros) y la disponibilidad de código de entrenamiento y evaluación facilitan la reproducibilidad en entornos académicos sin infraestructura GPU dedicada.
+- Estudios de extrapolación controlada: el modelo documenta explícitamente su frontera de dominio, lo que permite analizar el comportamiento fuera de `PEEQ <= 0.10` (hasta 5,582 en el ensayo histórico de 100 ciclos) como caso de acumulación extrema.
 
 ## Benchmarks y rendimiento
 
-Resultados en dos familias completas de trayectorias no proporcionales reservadas (held-out), segun la model card:
+Evaluación prospectiva sellada del checkpoint v2.2.0 sin reentrenamiento (128 trayectorias, 92.928 estados):
 
-| Modelo | RMSE (MPa) | R2 |
+| Cohorte sellado | Trayectorias | RMSE macro (MPa) | L2 relativo | RMSE micro / límite elástico |
+|---|---:|---:|---:|---:|
+| Caminos globalmente no vistos | 64 | 0,333 | 0,099% | 0,127% |
+| Horizontes de 150/200 ciclos | 32 | 0,365 | 0,478% | 0,156% |
+| Cambio de amplitud y media | 32 | 0,912 | 0,255% | 0,339% |
+| **Todos los tests sellados** | **128** | **0,486** | **0,246%** | **0,182%** |
+
+Métricas agregadas adicionales: RMSE micro de 0,509 MPa sobre 92.928 estados, R² de 0,999994, intervalo bootstrap del 95% para el RMSE macro de trayectoria de 0,432–0,543 MPa, mediana de RMSE por trayectoria de 0,324 MPa, p95 de 1,184 MPa y máximo de 1,359 MPa. El error máximo de tensión pico es de 3,196 MPa (1,142% del límite elástico) y el residuo máximo de return mapping es de 96 Pa. La tensión de referencia RMS es de 206,814 MPa y el límite elástico de referencia, 280 MPa.
+
+Comparación entre versiones del checkpoint:
+
+| Versión | RMSE OOD 100 ciclos (MPa) | RMSE test estricto familia conocida (MPa) |
 |---|---:|---:|
-| Incomplete J2 | 59,541 | 0,730208 |
-| GRU (49.254 parametros) | 76,988 | 0,548933 |
-| DENIM | 1,136 | 0,999902 |
+| v2.1 | 57,634 | 3,308 |
+| v2.2 (`capability_v4`) | 5,599 | 3,450 |
 
-Progresion de investigacion descrita por el autor (los protocolos congelados difieren entre filas; los valores absolutos de RMSE no deben clasificarse directamente entre si):
-
-| Etapa | Fisica disponible para el modelo | RMSE de tension en trayectorias OOD (MPa) | Interpretacion |
-|---|---|---:|---|
-| MLP / GRU / LSTM / TCN / GRU con estado fisico | fisica debil o difusa | 60,44–105,81 | el ajuste de secuencias generaliza mal a trayectorias no vistas |
-| Physics-integrator NN | ecuaciones y estructura de estado J2/Chaboche correctas | 0,0237 | techo de fusion white-box cuando se conoce la forma gobernante |
-| DENIM | esqueleto J2, pero ley de endurecimiento y una escala de memoria de referencia ocultas | 1,136 | cierra terminos de evolucion genuinamente ausentes y sigue siendo desplegable en FE |
-
-Resultados adicionales reportados:
-
-| Prueba | Metrica | Valor |
-|---|---|---|
-| Trayectorias gruesas / finas | RMSE (MPa) | 0,944 / 0,958 |
-| Barra entallada de 12 elementos, carga ciclica | error relativo L2 de reaccion | 0,636 % |
-| Barra entallada de 12 elementos, carga monotona | error relativo L2 de reaccion | 0,500 % |
-| Caso ciclico severo | fallbacks globales de region de confianza | 1 |
-
-No se han publicado resultados de benchmarks de tipo MMLU, HumanEval o GSM8K en la informacion disponible, ya que no aplican a este modelo.
+La versión condicional v2 reporta 3,308 MPa sobre 537 trayectorias J2/Chaboche estrictas retenidas y reduce el RMSE de historia larga con material incompleto de 10,906 a 4,263 MPa, manteniendo 0,798 MPa en el test congelado original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB para los pesos (918 parametros) en precision completa; el requisito real lo determina el tamano del lote de trayectorias y la longitud de la secuencia de deformaciones, no el modelo.
-- GPU recomendadas: no disponible. No se especifica ninguna GPU objetivo en la informacion proporcionada.
-- Cabe en GPU de consumo: si, en cualquier GPU con soporte CUDA de PyTorch, y tambien en CPU. La ejecucion en CPU es viable para el checkpoint, aunque el coste dominante es el mapa de retorno implicito.
-- Opciones de despliegue: PyTorch (`torch.load` del fichero `denim.pt`), con ejemplo ejecutable en `inference.py` del repositorio. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo constitutivo.
-- Latencia y throughput estimados: no disponible. La model card solo indica cualitativamente que el mapa de retorno implicito es mas lento que la inferencia directa de una GRU.
-- Uso en produccion: la model card advierte de que es una implementacion de punto material en PyTorch y que todavia no es una UMAT compilada lista para produccion.
+- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint tiene 8.477 parámetros y el repositorio ocupa 0,0 GB.
+- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; no se requiere A100 ni H100. Una GTX 1650 o superior es más que suficiente.
+- Cabe en cualquier GPU de consumo e incluso en CPU para inferencia de punto material; el cuello de botella real es el solver de elementos finitos que lo rodea.
+- Opciones de despliegue: PyTorch nativo, el adaptador `denim.conditional.v2` dentro de AgentFEM y el bundle legacy `agentfem_bundle/`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Fisica incorporada | RMSE en trayectorias OOD (MPa) | R2 | Despliegue en FE | Licencia |
-|---|---:|---|---:|---:|---|---|
-| DENIM | 918 | esqueleto J2 explicito, endurecimiento aprendido | 1,136 | 0,999902 | si (implementation de punto material) | apache-2.0 |
-| GRU | 49.254 | ninguna (ajuste de secuencias) | 76,988 | 0,548933 | no indicado | no disponible |
-| Incomplete J2 | no disponible | J2 incompleto (dos canales de memoria) | 59,541 | 0,730208 | si | no disponible |
-| Physics-integrator NN | no disponible | ecuaciones y estructura J2/Chaboche completas | 0,0237 | no disponible | si | no disponible |
-| MLP / LSTM / TCN / GRU con estado fisico | no disponible | fisica debil o difusa | 60,44–105,81 | no disponible | no indicado | no disponible |
+| Modelo | Enfoque | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| AgentFEM-DENIM (v2.2) | Constitutivo híbrido con mecánica explícita | 8.477 | No aplica | Apache 2.0 | Hugging Face |
+| DENIM legacy material fijo | Constitutivo neuronal de material fijo | 918 | No aplica | Apache 2.0 | Hugging Face (mismo repo) |
+| Modelos constitutivos neuronales puros | Red neuronal extremo a extremo sin return mapping explícito | No disponible | No aplica | No disponible | No disponible |
+| Leyes analíticas J2/Chaboche clásicas | Formulación cerrada | 0 (paramétrica) | No aplica | No aplica | Implementadas en solvers FEM |
 
-Advertencia de comparacion: el autor indica que las filas de Physics-integrator NN y DENIM usan protocolos congelados distintos, por lo que sus valores absolutos de RMSE no deben rankearse directamente.
+No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada, por lo que la comparación numérica se limita a las versiones del propio DENIM.
 
 ## Limitaciones y advertencias
 
-- Material sintetico fijo: no es una calibracion experimental, por lo que no debe usarse directamente para predecir el comportamiento de un material real sin recalibracion.
-- Alcance constitutivo restringido: solo plasticidad J2 isorro, de pequenas deformaciones e independiente de la velocidad de deformacion.
-- Canales de memoria reducidos: dos canales frente a los tres del material de referencia, con una escala temporal de referencia que debe aproximarse de forma aprendida.
-- Entrenamiento con supervision de alta fidelidad del estado interno, lo que puede limitar la transferencia a escenarios donde esa supervision no este disponible.
-- Implementacion de punto material en PyTorch, no una UMAT compilada: requiere trabajo adicional para llevarla a produccion en un solver comercial.
-- Coste computacional del mapa de retorno implicito superior al de una inferencia directa de GRU.
-- Robustez ciclica: el caso ciclico severo documentado requirio un fallback global con region de confianza, lo que indica que no todos los casos convergen con el retorno estandar.
-- Riesgo de alucinacion: no aplica en el sentido generativo; el riesgo equivalente es la extrapolacion silenciosa fuera del dominio de trayectorias y materiales cubiertos.
-- Sesgos conocidos: no disponible.
-- Restricciones de licencia: la licencia es Apache 2.0, que permite uso comercial; conviene revisar las condiciones del dataset asociado de forma independiente.
-- Advertencia de comparacion: no rankear directamente los RMSE de Physics-integrator NN y DENIM, ya que proceden de protocolos congelados distintos.
-- Madurez y adopcion: 0 descargas y 2 likes en el momento de la consulta, sin senales de validacion por terceros.
+- El benchmark sellado es sintético y prospectivo; no constituye validación experimental con probetas reales.
+- El dominio de aplicación declarado es `PEEQ <= 0.10`. Los resultados del ensayo histórico de 100 ciclos (PEEQ entre 0,330 y 5,582) quedan fuera de ese dominio y no deben compararse en una misma escala con los del cohorte sellado.
+- El uso del conjunto `sealed_test_v1` para desarrollar futuros checkpoints lo convierte en benchmark de desarrollo y exige una nueva versión sellada.
+- MAPE se omite deliberadamente porque las reversiones de tensión cruzan cero y harían inestable la métrica.
+- El modelo es de punto material; no resuelve por sí mismo problemas globales de contorno, que requieren un solver externo como AgentFEM.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni razonamiento multi-paso, y no tiene capacidades multilingües.
+- No se documentan sesgos sociales ni riesgo de alucinación en el sentido habitual; el riesgo análogo es la extrapolación fuera del dominio de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantías de idoneidad para aplicaciones de seguridad estructural crítica.
+- El demo del navegador ilustra el estudio anterior de material fijo, no el checkpoint recomendado; para inferencia de investigación debe usarse `capability_v4/`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HaomingLuo/AgentFEM-DENIM
-- Dataset asociado (AgentFEM-Material-Loading-Memory): https://huggingface.co/datasets/HaomingLuo/AgentFEM-Material-Loading-Memory
-- Ficheros citados en la model card: `inference.py`, `config.json`, `denim.pt`, `src/t2_graybox_discrete_energy.py` (ruta relativa al repositorio del modelo)
-- Paper, blog, repositorio adicional o demo: no disponibles en la informacion proporcionada
+- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/HaomingLuo/AgentFEM-Material-Loading-Memory
+- Revisión del dataset usada para la evaluación sellada: https://huggingface.co/datasets/HaomingLuo/AgentFEM-Material-Loading-Memory/commit/712756b9fb98b16376d8fd413709f09299a9fd1a
+- Repositorio AgentFEM: https://github.com/haoming-luo/agentfem
+- Demo de memoria de material: https://lab.haoming-luo.com/material-memory/

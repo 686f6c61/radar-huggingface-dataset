@@ -2,111 +2,96 @@
 
 ## Resumen
 
-SmolVLA-policy (identificador `Tron-Hayato/smolvla-policy`) es una política robótica de tipo vision-language-action (VLA) publicada en Hugging Face por el usuario Tron-Hayato. No se trata de un modelo de lenguaje generalista, sino de un policy entrenado con LeRobot para controlar un brazo robótico concreto: consume el estado de las articulaciones más tres cámaras y produce un vector de acción de 6 dimensiones. Está afinado a partir del modelo base `lerobot/smolvla_base`, la implementación de SmolVLA descrita en el paper arXiv:2506.01844.
+SmolVLA es un modelo compacto de vision-lenguaje-accion (VLA) desarrollado por Hugging Face dentro del ecosistema LeRobot, disenado para controlar robots reales mediante aprendizaje por imitacion. Esta ficha concreta, `Tron-Hayato/smolvla-policy`, es un fine-tuning del checkpoint base `lerobot/smolvla_base` sobre un dataset propio de demostraciones con un robot SO-100 (tipo `so_follower`), orientado a una unica tarea: agarrar un objeto. El modelo consume el estado articular de 6 dimensiones y tres imagenes de camara de 256x256, y produce un vector de accion de 6 dimensiones.
 
-El modelo tiene 450.046.176 parámetros (unos 450 millones) y se distribuye en safetensors bajo licencia Apache 2.0, con un repositorio de 2,7 GB. El ajuste se ha hecho sobre el dataset `Tron-Hayato/record-act-merged`, compuesto por 64 episodios y 28.800 fotogramas grabados a 30 FPS para una única tarea: "Grab the object" (coger el objeto). Según la model card, SmolVLA es un modelo VLA compacto y eficiente, con rendimiento competitivo a coste computacional reducido, pensado para desplegarse en hardware de consumo.
+La relevancia de SmolVLA radica en que demuestra que un VLA de ~450 millones de parametros puede ejecutarse en hardware de consumo, algo impensable en modelos VLA de mayor escala como OpenVLA o pi0. Este fine-tuning particular es un ejemplo de politica de robot de bajo coste: 64 episodios, 28.800 frames a 30 FPS y 20.000 pasos de entrenamiento con batch de 8.
 
-Su relevancia es la de un ejemplo reproducible de extremo a extremo del flujo de imitación con LeRobot: grabar datos con un robot de bajo coste (tipo `so_follower`), afinar una política VLA pequeña y ejecutarla. Es, por tanto, material útil para investigación aplicada y docencia en robótica, pero no un modelo validado para producción: no tiene descargas, no tiene valoraciones y el autor no ha publicado ninguna evaluación de éxito en robot real.
+Conviene subrayar que no es un modelo de lenguaje general: no genera texto libre ni responde preguntas. Es una politica de control que mapea observaciones multimodales a acciones motoras, y su utilidad esta acotada al robot, camaras y tarea con los que fue entrenado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en SmolVLA; el detalle interno de capas no se especifica en la model card y se remite al paper arXiv:2506.01844 |
-| Parametros totales | 450.046.176 (aproximadamente 450 M) |
-| Parametros activos | No aplica (no se documenta una arquitectura de mezcla de expertos) |
-| Longitud de contexto | No disponible; el modelo no consume una ventana de contexto conversacional, sino una instrucción de tarea fija más observaciones |
-| Tipos de cuantizacion | No disponible; los pesos se publican sin cuantizar en safetensors |
-| Idiomas soportados | No disponible; la tarea registrada usa la instrucción en inglés "Grab the object" |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería `lerobot`) |
-| Tipo de robot | `so_follower` |
-| Cámaras declaradas | `front`, `wrist` en la sección de detalles; la tabla de entradas lista `camera1`, `camera2` y `camera3` |
-| Entradas | `observation.state` (6,); tres imágenes visuales (3, 256, 256) |
-| Salidas | `action` (6,) |
-| Tamaño del repositorio | 2,7 GB |
+| Arquitectura | Vision-Language-Action (SmolVLA), transformer con encoder visual y decoder de acciones |
+| Parametros totales | 450.046.176 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (politica de control, sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de robotica, sin capacidades linguisticas verificadas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria `lerobot`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la topología interna de la red (número de capas, tipo de atención, congelación de módulos ni mecanismo de generación de acciones). Lo que sí declara es que la política consume tres cámaras con resolución de 256x256 píxeles más un vector de estado de 6 dimensiones, y que produce un vector de acción de 6 dimensiones, un formato coherente con un brazo tipo SO-100/SO-101. El modelo base, `lerobot/smolvla_base`, es la implementación de SmolVLA publicada por Hugging Face, cuyo método se documenta en el paper 2506.01844; cualquier detalle arquitectónico adicional debe consultarse allí.
+SmolVLA combina un encoder visual y un modelo de lenguaje compacto con un cabezal de acciones, siguiendo el paradigma VLA descrito en el paper arXiv:2506.01844. El modelo recibe tres imagenes de 256x256 (camaras `front` y `wrist`, mas una tercera entrada visual) junto con el estado del robot de 6 dimensiones, y emite acciones de 6 dimensiones. El diseno prioriza la eficiencia computacional para permitir inferencia en hardware de consumo, a diferencia de VLA de mayor tamano.
 
-El entrenamiento es un ajuste fino por imitación (behavior cloning) sobre el dataset `Tron-Hayato/record-act-merged`: 64 episodios, 28.800 fotogramas a 30 FPS, una sola tarea. La configuración registrada es de 5.000 pasos, batch de 8, optimizador AdamW, tasa de aprendizaje 0,0001 y semilla 1000, ejecutado con LeRobot 0.6.1. No se menciona ningún uso de RLHF, DPO ni aprendizaje por refuerzo, ni innovaciones técnicas específicas de esta adaptación (decodificación especulativa, atención lineal, etc.). Con 5.000 pasos y batch 8 se han procesado aproximadamente 40.000 muestras, cifra inferior al número total de fotogramas del dataset, por lo que es probable que no se haya completado una época; se trata de un dato derivado de la configuración declarada, no confirmado por el autor.
+El fine-tuning se realizo sobre el dataset `Tron-Hayato/record-act-merged`, con 64 episodios, 28.800 frames a 30 FPS y una unica instruccion de tarea ("Grab the object"). La configuracion de entrenamiento fue de 20.000 pasos, batch de 8, optimizador AdamW, learning rate 1e-4, semilla 1000 y LeRobot 0.6.1. No se documenta en la model card el uso de RLHF, DPO ni tecnicas de alineacion adicionales; se trata de aprendizaje por imitacion supervisado sobre demostraciones.
 
 ## Capacidades
 
-- Control robótico por imitación: genera comandos de acción de 6 grados de libertad a partir del estado articular y de tres vistas de cámara.
-- Ejecución de una única tarea aprendida: "Grab the object", definida por la instrucción de texto del dataset.
-- Fusión de visión y estado: procesa simultáneamente tres entradas visuales de 256x256 y un vector de estado de 6 dimensiones.
-- Despliegue sobre robot real mediante el flujo de LeRobot (`lerobot-rollout`), con estrategia base o con grabación de episodios.
-- Reentrenamiento y ajuste fino sobre datasets propios con `lerobot-train`, partiendo de este policy o del base.
-- Inferencia en GPU o CPU mediante el parámetro `--policy.device` de LeRobot.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, capacidades multilingües, modo de pensamiento, audio u otras modalidades.
+- Control robotico de extremo a extremo: mapea observaciones (estado de 6 articulaciones + 3 camaras) a comandos de accion de 6 dimensiones.
+- Aprendizaje por imitacion: ejecuta la tarea "Grab the object" replicando las demostraciones del dataset de entrenamiento.
+- Percepcion visual multi-camara: procesa simultaneamente imagenes de camara frontal y de muneca a 256x256.
+- Despliegue en hardware de consumo: segun la model card, el modelo base SmolVLA esta pensado para ejecutarse en equipos asequibles.
+- Integracion con LeRobot: compatible con `lerobot-rollout` y `lerobot-train` para ejecucion y reentrenamiento.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto libre.
+- Capacidades multilingues: no disponibles; el modelo no esta orientado a tareas linguisticas.
 
 ## Casos de uso
 
-- Recogida de objetos con brazo de bajo coste: es el caso para el que fue entrenado. Se ejecuta con `lerobot-rollout --policy.path=Tron-Hayato/smolvla-policy --task="Grab the object"` sobre un robot `so_follower`, con las cámaras situadas en la misma configuración que durante la grabación.
-- Replicación de un pipeline completo de imitation learning: sirve como referencia reproducible para validar la cadena grabación de datos, calibración, entrenamiento (5.000 pasos, batch 8) y despliegue con LeRobot 0.6.1.
-- Punto de partida para nuevos ajustes finos: con solo 64 episodios y 5.000 pasos de entrenamiento, este policy puede reutilizarse como inicialización para tareas de manipulación cercanas, siempre que se respete el formato de entradas (estado de 6 dimensiones y tres cámaras).
-- Docencia y prácticas de robótica: al caber en hardware de consumo, permite que estudiantes ejecuten una política VLA real en un banco de laboratorio sin acceso a clústeres.
-- Investigación comparativa de políticas VLA: útil como línea base de 450 M de parámetros frente a variantes propias, siempre midiendo tasa de éxito en robot real y no solo la pérdida de entrenamiento.
-- Demostraciones y ferias tecnológicas: el tamaño reducido de los pesos (unos 0,9 GB en bf16) facilita llevarlo en un equipo portátil con GPU integrada para demostraciones en directo.
-- Recogida de datos asistida: ejecutado con estrategia de rollout con grabación, puede generar episodios adicionales que se incorporen al dataset para una segunda iteración de entrenamiento.
+- Manipulacion robotica de pick-and-place: el modelo ejecuta la tarea de agarre para la que fue entrenado sobre un SO-100, usando las camaras frontal y de muneca para localizar el objeto.
+- Prototipado rapido de politicas de robot: sirve como punto de partida para fine-tuning con `lerobot-train` sobre nuevos datasets, aprovechando el checkpoint base `lerobot/smolvla_base`.
+- Investigacion en aprendizaje por imitacion: permite reproducir el pipeline completo de grabacion, entrenamiento y despliegue con 64 episodios y 20.000 pasos, un coste asequible para laboratorios pequenos.
+- Educacion y demos de robotica: su bajo requisito de hardware y su integracion con LeRobot lo hacen adecuado para talleres y cursos practicos.
+- Benchmarking de VLA compactos: util como referencia para comparar la eficacia de politicas de ~450 M de parametros frente a alternativas mayores en tareas de agarre.
+- Automatizacion de tareas repetitivas en entornos controlados: en celdas de trabajo con posiciones e iluminacion estables, puede sustituir a un operador humano en la operacion de agarre.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card incluye la sección de evaluación vacía, con la nota explícita de que no se han proporcionado resultados para esta política. No consta tasa de éxito, número de ensayos, ni evaluación en posiciones de objeto, iluminación o distractores distintos de los de entrenamiento. El dato de descargas y valoraciones en el Hub es de cero en el momento de redactar esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han proporcionado resultados de evaluacion para esta politica. No se dispone de tasas de exito en robot real, latencia ni throughput medidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada a partir del número de parámetros: aproximadamente 1,8 GB para pesos en fp32 y unos 0,9 GB en bf16/fp16, sin contar activaciones, buffers de imagen ni estado del entorno de ejecución.
-- Con tres entradas visuales de 256x256 y estado de 6 dimensiones, una estimación razonable de consumo total se sitúa en el rango de 2 a 4 GB; se recomienda disponer de al menos 6 GB de VRAM para trabajar con margen. Es una estimación aritmética, no una medición publicada por el autor.
-- Cabe en GPUs de consumo: RTX 3060, RTX 4060, RTX 4070, RTX 4090 o equivalentes con 8 GB o más. También en GPUs de gama de entrada con 6 GB, con menos margen.
-- Es posible la inferencia en CPU seleccionando `--policy.device=cpu` en el flujo de LeRobot; no hay datos publicados de latencia en CPU ni del impacto en la frecuencia de control a 30 FPS.
-- Opciones de despliegue: el ecosistema LeRobot (`lerobot-rollout`, `lerobot-train`, herramientas `lerobot-*`). No aplican servidores de inferencia de texto como vLLM, TGI, llama.cpp u Ollama, porque no es un modelo de lenguaje.
-- El repositorio ocupa 2,7 GB, muy por encima de los aproximadamente 0,9 GB de pesos en bf16, lo que sugiere la presencia de checkpoints intermedios o pesos en mayor precisión. Conviene revisar el contenido del repositorio antes de descargarlo en un equipo con poco disco.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 450 M de parametros, la inferencia en precision FP32 ronda los 1,8 GB de pesos, y en FP16/BF16 unos 0,9 GB, a lo que hay que sumar el coste del encoder visual y los buffers de imagen.
+- GPU recomendadas: no especificadas en la model card; por tamano, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores. El paper del modelo base lo orienta a hardware de consumo.
+- Cabe en GPU de consumo: si, con margen amplio dado el tamano del modelo.
+- Opciones de despliegue: `lerobot-rollout` (CLI de LeRobot) con `--policy.path=Tron-Hayato/smolvla-policy`; el entrenamiento se realiza con `lerobot-train`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de politica.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Solo se dispone de información sobre el modelo base declarado. No hay datos en la información proporcionada sobre parámetros, contexto o rendimiento de otras alternativas VLA, de modo que la comparativa se limita a esos dos elementos.
-
-| Modelo | Parametros | Tipo | Datos de entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tron-Hayato/smolvla-policy | 450.046.176 | Politica VLA afinada | 64 episodios, 28.800 fotogramas, tarea "Grab the object" | Apache 2.0 | Publicado en Hugging Face, 0 descargas |
-| lerobot/smolvla_base | No disponible | Politica VLA base (SmolVLA) | No disponible | No disponible | Publicado en Hugging Face como modelo base |
-| Otras alternativas VLA | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
+| Tron-Hayato/smolvla-policy | 450 M | VLA (fine-tuning) | no aplica | apache-2.0 | Hugging Face |
+| lerobot/smolvla_base | no disponible | VLA base | no aplica | apache-2.0 | Hugging Face |
+| OpenVLA | no disponible en la informacion | VLA | no aplica | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros y licencia; no se han publicado tasas de exito ni benchmarks que permitan una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Alcance funcional muy estrecho: el policy está entrenado para una única tarea, "Grab the object", sobre un tipo de robot concreto (`so_follower`). No se ha demostrado que generalice a otras tareas, objetos o posiciones.
-- Dataset de entrenamiento muy pequeño: 64 episodios y 28.800 fotogramas, equivalentes a unos 16 minutos de grabación a 30 FPS. Es un volumen bajo para una política de 450 M de parámetros, con riesgo alto de sobreajuste a las condiciones exactas de la grabación (posiciones, iluminación, fondo, objetos).
-- Sin evaluación publicada: la model card declara explícitamente que no hay resultados de evaluación. No existe tasa de éxito medida, ni número de ensayos, ni análisis de fallos.
-- Inconsistencia en la documentación de cámaras: la sección de detalles indica `front` y `wrist`, mientras que la tabla de entradas lista `camera1`, `camera2` y `camera3`. Antes de desplegar hay que verificar los nombres exactos de las claves de observación, porque LeRobot exige que las cámaras del robot coincidan con las del entrenamiento.
-- Dependencia estricta del formato de observación: estado de 6 dimensiones y tres imágenes de 256x256. Cambiar la resolución, el número de cámaras o el orden de las articulaciones invalida la política.
-- Riesgo de fallo silencioso en robot real: en políticas VLA, los modos de fallo típicos son deriva de la trayectoria, agarres fallidos y movimientos no previstos ante objetos o iluminación distintos. Es imprescindible ejecutar con parada de emergencia y límites de par antes de cualquier prueba con hardware real.
-- Idiomas no documentados: no hay información sobre capacidades multilingües. La única instrucción registrada está en inglés.
-- Restricciones de licencia: los pesos de este policy se publican bajo Apache 2.0, lo que permite uso comercial. Hay que verificar por separado la licencia del modelo base `lerobot/smolvla_base` y las condiciones del dataset `Tron-Hayato/record-act-merged` antes de un uso comercial.
-- Ausencia de validación comunitaria: cero descargas y cero valoraciones. Nadie ha reproducido ni auditado el resultado.
-- Anomalía en los metadatos del Hub: las fechas de creación y actualización figuran como 2026-09-10, posteriores a la fecha habitual de publicación. Conviene tratarlas con cautela.
-- Número de pasos frente al tamaño del dataset: con 5.000 pasos y batch 8 se procesan unas 40.000 muestras, menos que los 28.800 fotogramas por época completa. Es posible que el entrenamiento no haya cubierto una época entera; el autor no lo aclara.
+- Especializacion extrema: entrenado para una unica tarea ("Grab the object"), un unico tipo de robot (`so_follower`) y una configuracion concreta de camaras; no generaliza a otras tareas sin reentrenamiento.
+- Sin evaluacion publicada: la model card no reporta tasas de exito ni pruebas en robot real, por lo que se desconoce su fiabilidad en produccion.
+- Dataset pequeno: 64 episodios y 28.800 frames son una base limitada; el modelo puede sobreajustar a posiciones, iluminacion y objetos presentes en las demostraciones.
+- Dependencia de las camaras: los nombres e indices de camara deben coincidir con las claves de observacion del entrenamiento (`front`, `wrist`); una configuracion distinta invalida la politica.
+- Sin capacidades linguisticas: no es adecuado para generacion de texto, razonamiento, codigo ni atencion al cliente.
+- Riesgo de alucinacion: no aplica en el sentido textual, pero si en forma de acciones erroneas o inseguras ante situaciones fuera de distribucion.
+- Sesgos: no documentados; al derivar de un dataset propio y reducido, puede heredar sesgos de las demostraciones del autor.
+- Licencia apache-2.0: permite uso comercial y modificacion, pero el usuario asume la responsabilidad de validar la seguridad del despliegue fisico.
+- Advertencia de seguridad: cualquier uso en robot real requiere supervision y limites de par/velocidad, dado que no hay garantias de comportamiento seguro.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tron-Hayato/smolvla-policy
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
 - Dataset de entrenamiento: https://huggingface.co/datasets/Tron-Hayato/record-act-merged
-- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Tron-Hayato/record-act-merged
 - Paper de SmolVLA: https://huggingface.co/papers/2506.01844
-- Paper de SmolVLA en arXiv: https://arxiv.org/abs/2506.01844
-- Repositorio de LeRobot: https://github.com/huggingface/lerobot
-- Guía de SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
-- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
-- Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Grabación de datos y entrenamiento de políticas: https://huggingface.co/docs/lerobot/en/il_robots
-- Referencia rápida de comandos: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia y rollout: https://huggingface.co/docs/lerobot/main/en/inference
-
-Nota: los resultados de la búsqueda web recibidos no contienen enlaces relevantes para este modelo; tratan sobre la película Tron y la red blockchain TRON, sin relación con el identificador `Tron-Hayato` ni con robótica.
+- Guia de SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
+- Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
+- Repositorio LeRobot: https://github.com/huggingface/lerobot
+- Guia de instalacion: https://huggingface.co/docs/lerobot/main/en/installation
+- Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
+- Guia de grabacion y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentacion de inferencia: https://huggingface.co/docs/lerobot/main/en/inference
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Tron-Hayato/record-act-merged

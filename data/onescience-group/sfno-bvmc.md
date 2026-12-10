@@ -2,100 +2,88 @@
 
 ## Resumen
 
-SFNO-BVMC es un modelo de prediccion meteorologica global por conjuntos (ensemble) basado en operadores neuronales de Fourier esfericos (Spherical Fourier Neural Operator, SFNO). Lo publica el grupo OneScience en Hugging Face y reproduce el diseno experimental descrito en el articulo *Huge ensembles - Part 1: Design of ensemble weather forecasts using spherical Fourier neural operators* (Geoscientific Model Development, 2025), firmado por investigadores de Lawrence Berkeley National Laboratory, UC Berkeley, NVIDIA, Indiana University y otras instituciones colaboradoras.
+SFNO-BVMC es un modelo de predicción meteorológica global basado en operadores neuronales de Fourier esféricos (Spherical Fourier Neural Operator, SFNO), diseñado específicamente para la generación de grandes conjuntos (ensembles) de pronósticos. Lo desarrollan investigadores del Lawrence Berkeley National Laboratory, la Universidad de California Berkeley, NVIDIA, la Universidad de Indiana y otras instituciones colaboradoras. El repositorio de Hugging Face es una reproducción de ingeniería independiente de las especificaciones públicas del modelo original, publicada por OneScience-Group bajo licencia Apache 2.0.
 
-El problema que aborda es la generacion eficiente de ensembles globales de gran tamano que capturen simultaneamente incertidumbre de condicion inicial e incertidumbre de modelo. Para ello combina tres elementos: un operador espectral esferico como arquitectura base, varios checkpoints de entrenamiento (que aportan diversidad de modelo) y bred vectors centrados por pares (que aportan diversidad de condicion inicial). El resultado es un metodo que evita el coste de entrenar muchos modelos independientes.
+El problema que resuelve es la construcción eficiente de ensembles meteorológicos a gran escala que capturen tanto la incertidumbre de las condiciones iniciales como la incertidumbre del propio modelo. Para ello combina tres elementos: la arquitectura SFNO, múltiples checkpoints de entrenamiento y vectores reproductores centrados (centered bred vectors) emparejados. El modelo está entrenado con datos de reanálisis ERA5 a resolución global de 0,25 grados.
 
-El modelo se entreno con datos de reanalisis ERA5 globales a 0,25 grados: 1979-2015 para entrenamiento, 2018 para validacion y 2020 para test. Esta pensado para prediccion de medio plazo y para estudios de probabilidad de eventos extremos. Es relevante ahora porque se situa en la linea de modelos de emulacion atmosferica basados en operadores espectrales, alternativa a los enfoques de grafos (GraphCast) y a los transformers de vision (Pangu-Weather), con la particularidad de producir directamente un ensemble grande en lugar de una prediccion determinista.
-
-Conviene senalar que el repositorio se presenta explicitamente como una reproduccion de ingenieria independiente de las especificaciones publicas de SFNO-BVMC, no como la version oficial de los autores del articulo.
+Es relevante porque aborda uno de los cuellos de botella clásicos de la predicción por conjuntos: el coste computacional de generar membresías suficientes para estimar probabilidades de eventos extremos. Al sustituir el modelo físico por un operador neuronal y aprovechar la variabilidad entre checkpoints, permite generar ensembles de gran tamaño con un coste muy inferior al de los sistemas tradicionales. La información disponible no detalla el número de parámetros ni la longitud de contexto en tokens, ya que se trata de un modelo de campos meteorológicos y no de un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Spherical Fourier Neural Operator (SFNO) con ensemble por multiples checkpoints y bred vectors centrados |
+| Arquitectura | Spherical Fourier Neural Operator (SFNO) con multiples checkpoints y bred vectors centrados |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de rejilla global 721 x 1440; rollout por pasos temporales, no secuencia textual) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de campos globales; rejilla logica [721, 1440]) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos del repositorio; el modelo procesa campos fisicos, no texto) |
-| Licencia | Apache 2.0 (codigo del repositorio) |
-| Formato de pesos | no disponible (repositorio PyTorch; el autor no especifica formato ni que los pesos se distribuyan) |
+| Idiomas soportados | en (documentacion y model card) |
+| Licencia | Apache 2.0 (codigo); paper original CC BY 4.0 |
+| Formato de pesos | no disponible (framework PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un operador neuronal de Fourier esferico. En lugar de aplicar la transformada de Fourier plana, opera sobre armonicos esfericos, lo que respeta la topologia de la esfera y evita artefactos en los polos, habituales en los modelos convolucionales sobre proyecciones latitud-longitud. El modelo trabaja sobre una rejilla global de 0,25 grados de resolucion, con la convencion de coordenadas `[721, 1440]` (latitud x longitud), y genera predicciones por pasos de rollout.
+La arquitectura se basa en operadores neuronales de Fourier esféricos, una variante de los neural operators que opera directamente sobre la esfera y explota la representación espectral mediante transformadas de Fourier esféricas. Esto permite modelar campos globales sin las distorsiones que introducen las proyecciones planas, manteniendo la simetría y las propiedades de la esfera terrestre. El diseño de ensemble combina tres mecanismos: la variabilidad entre múltiples checkpoints de entrenamiento (que aproxima la incertidumbre del modelo), los vectores reproductores centrados emparejados (que aproximan la incertidumbre de las condiciones iniciales) y la propia arquitectura SFNO como emulador del modelo físico.
 
-El entrenamiento usa reanalisis ERA5 global a 0,25 grados con particion temporal 1979-2015 (entrenamiento), 2018 (validacion) y 2020 (test). La innovacion principal no esta en la arquitectura aislada, sino en la estrategia de ensemble: se combinan varias instantaneas de entrenamiento del mismo modelo (diversidad de modelo) con bred vectors centrados por pares (diversidad de condicion inicial). Este esquema es el que permite escalar a ensembles de tamano grande con un coste computacional asumible, en lugar de entrenar y ejecutar decenas de modelos independientes. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni sobre el numero exacto de tokens o muestras procesadas.
-
-El repositorio incluye scripts de generacion de datos sinteticos, entrenamiento, inferencia y postprocesado (`fake_data.py`, `train.py`, `inference.py`, `result.py`). Los datos sinteticos preservan el protocolo completo de canales y la logica de coordenadas globales mediante muestreo de teselas en coordenadas originales. Los artefactos de ejecucion se escriben en `result/` y no se incluyen en el paquete de release.
+El entrenamiento emplea datos de reanálisis ERA5 globales a 0,25 grados de resolución, con el periodo 1979–2015 para entrenamiento, 2018 para validación y 2020 para test. La información disponible no especifica el número de tokens ni el volumen exacto del dataset más allá de la cobertura temporal, ni detalla si se aplicaron técnicas de RLHF o DPO (no aplicables en este dominio). Los scripts de uso (`fake_data.py`, `train.py`, `inference.py`, `result.py`) preservan el protocolo de coordenadas globales `[721, 1440]` mediante muestreo de teselas de las coordenadas originales, y los resultados se escriben en el directorio `result/`.
 
 ## Capacidades
 
-- Prediccion meteorologica global determinista a partir de un estado inicial sobre rejilla 0,25 grados.
-- Generacion de ensembles globales de gran tamano combinando multiples checkpoints y bred vectors centrados.
-- Representacion explicita de incertidumbre de condicion inicial mediante bred vectors.
-- Representacion de incertidumbre de modelo mediante diversidad entre checkpoints de entrenamiento.
-- Estimacion de probabilidades de eventos extremos a partir de la distribucion del ensemble.
-- Prediccion de medio plazo en el marco temporal habitual de los modelos de emulacion atmosferica.
-- Ejecucion sobre GPU con PyTorch y flujo de trabajo por linea de comandos.
-- No dispone de tool calling, function calling ni soporte de agentes: no es un modelo de lenguaje.
-- No dispone de capacidades de vision, audio, codigo ni razonamiento simbolico.
-- Capacidad multilingue: no aplica; el modelo opera sobre campos fisicos y su documentacion esta en ingles.
+- Predicción meteorológica global de medio plazo mediante emulación de campos atmosféricos.
+- Generación de ensembles de gran tamaño que capturan incertidumbre de condiciones iniciales y de modelo.
+- Estimación de probabilidades de eventos extremos a partir de las membresías del ensemble.
+- Estudio de la incertidumbre de las condiciones iniciales mediante vectores reproductores centrados.
+- Estudio de la incertidumbre del modelo mediante la variabilidad entre checkpoints.
+- Entrenamiento e inferencia reproducibles con datos sintéticos que respetan el protocolo de rejilla global.
+- No dispone de tool calling, capacidades de agente ni razonamiento multi-paso en el sentido de los modelos de lenguaje.
+- Capacidades multilingües no aplicables: el modelo opera sobre campos numéricos, no sobre texto.
 
 ## Casos de uso
 
-- Prediccion meteorologica operativa de medio plazo: el modelo genera campos globales a 0,25 grados que pueden alimentar pipelines de prediccion numerica, sirviendo como emulador rapido frente a modelos fisicos como el IFS.
-- Estimacion de probabilidad de eventos extremos: ejecutando el ensemble completo se obtiene una distribucion de escenarios que permite calcular la probabilidad de superar umbrales de viento, precipitacion o temperatura en una region concreta.
-- Estudio de incertidumbre de condicion inicial: los bred vectors centrados por pares permiten aislar y analizar como crecen los errores iniciales en distintas escalas espaciales.
-- Estudio de incertidumbre de modelo: la comparacion entre checkpoints de entrenamiento distintos permite cuantificar la dispersion atribuible al propio modelo, no solo al estado inicial.
-- Investigacion en modelos del sistema Tierra: sirve como banco de pruebas para comparar operadores espectrales esfericos frente a arquitecturas de grafos o transformers en tareas de emulacion atmosferica.
-- Evaluacion de riesgo para el sector energetico: los ensembles de viento y radiacion a escala global permiten estimar la variabilidad esperada de la produccion renovable con varios dias de antelacion.
-- Analisis de sensibilidad y calibracion de ensembles: el esquema multi-checkpoint mas bred vectors es un objeto de estudio util para investigar tecnicas de calibracion estadistica de ensembles meteorologicos.
-- Reproduccion y docencia: los scripts incluidos permiten reproducir el flujo completo con datos sinteticos en entornos docentes o de validacion de infraestructura, sin necesidad de disponer del reanalisis completo.
+- Predicción meteorológica operativa de medio plazo: el modelo emula la evolución de campos atmosféricos globales a 0,25 grados, adecuado para generar pronósticos deterministas de referencia a partir de análisis ERA5.
+- Generación de ensembles probabilísticos: combinando múltiples checkpoints y bred vectors se construyen membresías que permiten estimar la distribución de estados futuros de la atmósfera con un coste inferior al de un ensemble físico equivalente.
+- Evaluación de riesgo de eventos extremos: las membresías del ensemble permiten calcular probabilidades de superación de umbrales (por ejemplo, temperaturas extremas o precipitación intensa) en horizontes de medio plazo.
+- Investigación sobre incertidumbre de condiciones iniciales: los vectores reproductores centrados permiten aislar y estudiar cómo crecen las perturbaciones iniciales en el modelo neuronal.
+- Investigación sobre incertidumbre de modelo: la dispersión entre checkpoints de entrenamiento sirve para caracterizar la incertidumbre estructural del emulador.
+- Reproducción y benchmarking de emuladores meteorológicos: los scripts de entrenamiento e inferencia permiten reproducir el pipeline con datos sintéticos y comparar frente a otras arquitecturas de neural operators.
+- Docencia y prototipado: la disponibilidad de código Apache 2.0 y datos sintéticos facilita experimentar con SFNO sin depender de acceso a ERA5 completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas comparativas de RMSE, ACC, CRPS ni de habilidades de prediccion frente a otros modelos, ni tampoco datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. El autor no publica cifras de memoria. Como referencia orientativa, los modelos de emulacion global a 0,25 grados con operadores espectrales suelen requerir del orden de 16 a 40 GB en precision mixta por miembro del ensemble, cantidad que crece de forma aproximadamente lineal con el numero de miembros si se ejecutan en el mismo dispositivo.
-- GPU recomendadas: no especificadas por el autor. Para una rejilla global 0,25 grados (721 x 1440 puntos por campo) son razonables GPU de centro de datos tipo A100 (40/80 GB), H100 o L40S; el numero de miembros del ensemble determina si hace falta una o varias GPU.
-- GPU de consumo: no confirmado. Una RTX 4090 (24 GB) podria ser suficiente para inferencia de un numero reducido de miembros si el modelo cabe en memoria, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: el repositorio esta pensado para PyTorch con scripts de linea de comandos. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo. El despliegue realista pasa por PyTorch con `torchrun` o DataParallel/DistributedDataParallel para repartir miembros del ensemble entre GPU.
-- Latencia y throughput: no disponibles.
-- Nota: todas las cifras de hardware de esta seccion son estimaciones orientativas basadas en la resolucion y el tipo de arquitectura, no datos confirmados por el autor.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible; el framework es PyTorch, por lo que se puede ejecutar en GPUs NVIDIA compatibles con CUDA.
+- Cabeza en GPU de consumo: no disponible; depende del tamaño del modelo y de la resolución de la rejilla, que no se especifican.
+- Opciones de despliegue: scripts propios de PyTorch (`train.py`, `inference.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-La comparacion se establece con otros emuladores globales de prediccion meteorologica a 0,25 grados. Los datos de modelos de terceros proceden de informacion publica general y deben verificarse en sus repositorios oficiales antes de usarse en produccion.
-
-| Modelo | Enfoque | Resolucion | Parametros | Licencia | Disponibilidad de pesos |
+| Modelo | Arquitectura | Resolucion | Enfoque de ensemble | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SFNO-BVMC | SFNO + ensemble multi-checkpoint + bred vectors | 0,25 grados | no disponible | Apache 2.0 (repositorio de reproduccion) | no confirmada en la informacion disponible |
-| FourCastNet (SFNO) | Operador neuronal de Fourier sobre la esfera | 0,25 grados | no disponible en esta ficha | licencia propia de NVIDIA (uso no comercial) | pesos publicos bajo sus terminos |
-| GraphCast | Red neuronal de grafos | 0,25 grados | no disponible en esta ficha | licencia propia de DeepMind (uso no comercial) | pesos publicos bajo sus terminos |
-| GenCast | Modelo de difusion sobre grafos | 0,25 grados | no disponible en esta ficha | licencia propia de DeepMind (uso no comercial) | pesos publicos bajo sus terminos |
+| SFNO-BVMC | SFNO + checkpoints + bred vectors | 0,25 grados ERA5 | Multiples checkpoints y bred vectors centrados | Apache 2.0 (codigo) | Hugging Face (reproduccion) |
+| FourCastNet | Fourier Neural Operator | 0,25 grados ERA5 | Ensemble mediante perturbaciones iniciales | no disponible | Pesos publicos |
+| GraphCast | Graph Neural Network | 0,25 grados ERA5 | Ensemble con perturbaciones | no disponible | Pesos publicos |
+| Pangu-Weather | Transformer 3D | 0,25 grados ERA5 | No nativo de ensemble | no disponible | Pesos publicos |
 
-Diferencias clave frente a esas alternativas: SFNO-BVMC no produce una unica prediccion determinista ni un ensemble puramente estocastico por difusion, sino un ensemble construido a partir de varios checkpoints y bred vectors, lo que cambia el perfil de coste computacional. Ademas, su licencia Apache 2.0 en el repositorio es mas permisiva que las licencias no comerciales habituales en los pesos de los modelos citados, aunque esa permisividad se refiere al codigo publicado y no necesariamente a los pesos del modelo original.
+La comparativa se limita a características arquitectónicas y de disponibilidad; no se dispone de cifras de rendimiento comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no procesa ni genera texto, no soporta tool calling ni razonamiento multi-paso en el sentido de los LLM.
-- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si existe el riesgo de generar campos fisicamente inconsistentes en rollout largos, un problema documentado en todos los emuladores neuronales de la atmosfera.
-- Deriva y acumulacion de error: en predicciones de medio y largo plazo los emuladores neuronales tienden a suavizar el campo y perder energia en escalas pequenas; no se publican metricas de deriva para este repositorio.
-- Ausencia de benchmarks: no hay resultados verificables de RMSE, ACC o CRPS, por lo que no es posible avalar su calidad predictiva con datos publicados.
-- Reproduccion independiente: el repositorio se declara como reproduccion de ingenieria de las especificaciones publicas, no como la implementacion oficial de los autores del articulo. Los pesos oficiales, el articulo y los datos quedan sujetos a sus propias licencias y terminos.
-- Datos de entrada: el flujo de ejemplo usa datos sinteticos, no ERA5 real. Para un uso cientifico serio hay que aportar el reanalisis y verificar la compatibilidad de canales y normalizacion.
-- Idioma: la documentacion y los metadatos estan en ingles; no hay soporte ni documentacion en castellano.
-- Licencia: el codigo del repositorio es Apache 2.0, pero eso no se extiende automaticamente a los pesos del modelo original ni a ERA5, cuyos terminos de uso son independientes y deben respetarse.
-- Estado del repositorio: registra 0 descargas y 0 me gusta en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Produccion: sin cifras de latencia, memoria ni verificacion de calidad, no es recomendable para un sistema operativo de prediccion sin una evaluacion previa propia contra un modelo de referencia.
+- El repositorio es una reproducción de ingeniería independiente, no los pesos oficiales del paper; los resultados pueden diferir de los publicados originalmente.
+- Los pesos oficiales y los datos ERA5 están sujetos a sus propias licencias y términos, distintos de la licencia Apache 2.0 del código de este repositorio.
+- El modelo está entrenado exclusivamente con datos ERA5 (1979–2015); su generalización fuera de ese régimen o ante cambios climáticos no está garantizada.
+- La información disponible no detalla sesgos específicos, pero los emuladores meteorológicos heredan los sesgos del reanálisis de entrenamiento.
+- Riesgo de deriva en pronósticos de largo plazo inherente a los emuladores neuronales; no se documentan métricas de estabilidad más allá del periodo de test (2020).
+- El modelo opera sobre campos numéricos globales; no es un modelo de lenguaje y no admite prompts en lenguaje natural.
+- La model card está mayoritariamente en inglés y chino; la documentación en castellano no está disponible.
+- No se especifican requisitos de hardware ni cifras de latencia, lo que dificulta planificar despliegues en producción.
+- Uso comercial permitido por la licencia Apache 2.0 del código, pero sujeto a verificación de las licencias de los datos y pesos originales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/SFNO-BVMC
-- Articulo de referencia: *Huge ensembles - Part 1: Design of ensemble weather forecasts using spherical Fourier neural operators*, Geoscientific Model Development, 2025: https://doi.org/10.5194/gmd-18-5575-2025
-- Resultados de busqueda web: las busquedas realizadas no han devuelto ningun resultado relevante sobre este modelo, su repositorio de codigo, sus pesos o sus benchmarks. No se dispone de enlaces adicionales verificables.
+- Paper: https://doi.org/10.5194/gmd-18-5575-2025

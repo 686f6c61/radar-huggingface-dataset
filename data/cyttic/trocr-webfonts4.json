@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cyttic/trocr-fonts4-BY · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-fonts4-BY",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "cyttic/trocr-webfonts3 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-webfonts3",
-      "snippet": "trocr-webfonts3 This model is a fine-tuned version of cyttic/exp2-frozen-benyehuda-cont on an unknown dataset. It achieves the following results on the evaluation set:"
-    },
-    {
-      "title": "Carter-Black/handwriting-ai - GitHub",
-      "url": "https://github.com/Carter-Black/handwriting-ai",
-      "snippet": "The fine-tuning step only updates the last few decoder layers using the user&#x27;s own samples — this takes minutes on a CPU and produces a personalized model saved entirely locally. The font pipeline doesn&#x27;t use ML at all — it&#x27;s pure computer vision (OpenCV segmentation + potrace vectorization)."
-    },
-    {
-      "title": "FontTrace — Free AI Image to Font Generator",
-      "url": "https://fonttrace.com/",
-      "snippet": "Free AI font generator — upload any image containing lettering and FontTrace will generate the full alphabet in that style and trace it into a free downloadable .ttf font."
-    },
-    {
-      "title": "Font Finder From Image — Identify Any Font Free | FontFinder",
-      "url": "https://www.afontfinder.com/",
-      "snippet": "Upload a screenshot, logo, or photo and get likely font matches in seconds. Free font finder matching against 16,143 font style samples, with free alternatives."
-    }
-  ]
+  "sources": []
 }

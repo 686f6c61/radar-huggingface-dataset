@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "insrugent/Fanar-1-9B-Instruct-GGUF",
+  "slug": "insrugent-fanar-1-9b-instruct-gguf",
+  "author": "insrugent",
+  "url": "https://huggingface.co/insrugent/Fanar-1-9B-Instruct-GGUF",
+  "created_at": "2026-12-09T15:49:23.000Z",
+  "updated_at": "2026-12-09T15:57:35.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:agpl-3.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8783871488,
+  "parameters_human": "8.78B",
+  "storage_bytes": 17576674528,
+  "storage_human": "17.6 GB",
+  "context_length": 8192,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

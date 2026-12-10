@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "nvidia/Nemotron-Cascade-14B-Thinking",
+  "slug": "nvidia-nemotron-cascade-14b-thinking",
+  "author": "nvidia",
+  "url": "https://huggingface.co/nvidia/Nemotron-Cascade-14B-Thinking",
+  "created_at": "2025-12-08T20:35:51.000Z",
+  "updated_at": "2026-01-01T01:24:38.000Z",
+  "license": "nvidia-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "nvidia",
+    "nemotron-cascade",
+    "reasoning",
+    "general-purpose",
+    "SFT",
+    "RL",
+    "pytorch",
+    "conversational",
+    "en",
+    "arxiv:2512.13607",
+    "arxiv:2309.00071",
+    "license:other",
+    "eval-results",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 98,
+  "downloads_30d": 3198,
+  "trending_score": 15,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 33776903299,
+  "storage_human": "33.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
+      "url": "https://www.nvidia.com/fr-fr/drivers/",
+      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …"
+    },
+    {
+      "title": "Leader mondial du calcul d’intelligence artificielle | NVIDIA",
+      "url": "https://www.nvidia.com/fr-fr/",
+      "snippet": "NVIDIA est devenu le pionnier du calcul accéléré afin de relever des défis que personne d'autre ne peut résoudre. Notre travail dans …"
+    },
+    {
+      "title": "NVIDIA",
+      "url": "https://www.nvidia.fr/default.htm",
+      "snippet": "Explorez les dernières innovations et produits NVIDIA, leader en technologies graphiques et d'intelligence artificielle."
+    },
+    {
+      "title": "Téléchargements de pilotes NVIDIA",
+      "url": "https://www.nvidia.fr/Download/indexsg.aspx?lang=fr",
+      "snippet": "Download drivers for NVIDIA products including GeForce graphics cards, nForce motherboards, Quadro workstations, and more. …"
+    },
+    {
+      "title": "Nvidia - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Nvidia",
+      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia is among the largest companies by market …"
+    }
+  ]
+}

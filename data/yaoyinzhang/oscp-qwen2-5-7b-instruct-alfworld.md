@@ -2,92 +2,92 @@
 
 ## Resumen
 
-OSCP-Qwen2.5-7B-Instruct-ALFWorld es un checkpoint de ajuste fino mediante aprendizaje por refuerzo (RL) construido sobre Qwen/Qwen2.5-7B-Instruct. Lo publica el equipo de Yaoyin Zhang, Chongjun Tu, Zhibo Wang, Wei Cheng, Shuang Li, Difan Zou y Gang Yu como artefacto oficial del articulo "OSCP: Ordered State-Change Prediction for Reinforcement Learning of Agents". El modelo esta especializado en actuar como agente dentro del entorno ALFWorld, un benchmark de tareas de manipulacion de texto en el que el agente debe navegar por habitaciones, recoger objetos y ejecutar acciones para completar instrucciones en lenguaje natural.
+OSCP-Qwen2.5-7B-Instruct-ALFWorld es un checkpoint de política para agentes de lenguaje desarrollado por Yaoyin Zhang y colaboradores (StepFun, Fudan University y University of Hong Kong). Se obtiene aplicando aprendizaje por refuerzo con GRPO combinado con OSCP (Ordered State-Change Prediction) sobre el modelo base Qwen2.5-7B-Instruct, entrenado durante 155 iteraciones de RL específicamente en el entorno ALFWorld de tareas domésticas interactivas.
 
-El entrenamiento emplea GRPO (Group Relative Policy Optimization) combinado con la senal OSCP (Ordered State-Change Prediction), una innovacion del articulo que aprovecha la estructura secuencial de los cambios de estado del entorno para mejorar la senal de recompensa. Se realizaron 155 actualizaciones de RL. El checkpoint resultante alcanza un 89,55 % de exito en el split no visto (OOD, 134 partidas) y un 87,86 % en el split visto (ID, 140 partidas), superando la media de tres semillas reportada en el articulo (84,6 % ± 4,4 %).
+El problema que aborda es el de alinear un modelo de lenguaje como política de agente en entornos con estados estructurados, sin necesidad de un modelo del mundo separado ni de consultas auxiliares en tiempo de inferencia. OSCP reutiliza trayectorias exitosas recogidas durante el propio RL, extrae los cambios de estado relevantes desde el entorno y entrena al modelo compartido para predecirlos de forma ordenada mediante una pérdida auxiliar de entropía cruzada sobre tokens objetivo (coeficiente 0,01, presupuesto de 128 muestras por actualización). En inferencia, la política genera acciones directamente a partir de las observaciones.
 
-Es relevante porque demuestra que un modelo denso de 7B parametros, ajustado con RL sobre un unico entorno de agente, puede igualar o superar metodos que requieren consultas auxiliares o snapshots estructurados del estado: en inferencia opera directamente sobre observaciones estandar del entorno, sin sobrecarga adicional. Su licencia Apache-2.0 y su tamano lo hacen desplegable en hardware de consumo.
+Es relevante porque demuestra una mejora medible en generalización fuera de distribución sobre ALFWorld: el checkpoint publicado alcanza un 89,55 % de éxito en 134 tareas no vistas (120/134), frente al 84,6 % de media con desviación de 4,4 puntos porcentuales reportado en el paper con tres semillas. El modelo tiene 7.615.616.512 parámetros, arquitectura transformer densa derivada de Qwen2.5 y una ventana de contexto de 32.768 tokens heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con ajuste fino por RL (GRPO + OSCP) |
-| Parametros totales | 7B (heredados de Qwen2.5-7B-Instruct) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en bfloat16 en safetensors) |
-| Idiomas soportados | ingles (segun model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso (Qwen2, derivado de Qwen2.5-7B-Instruct) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (`max_position_embeddings`); evaluacion ALFWorld con prompt maximo de 2.048 y respuesta maxima de 512 tokens |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en safetensors; el autor verifica carga en bfloat16) |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7B parametros con atencion causal estandar, tokenizer BPE y capacidad conversacional. Sobre esa base se aplica un proceso de RL con GRPO, un algoritmo de optimizacion de politica que estima ventajas relativas dentro de grupos de muestras generadas, evitando la necesidad de un modelo critico separado. La contribucion del articulo, OSCP (Ordered State-Change Prediction), anade una senal de prediccion ordenada de cambios de estado que guia la recompensa durante el entrenamiento del agente en ALFWorld.
+El modelo parte de Qwen2.5-7B-Instruct, un transformer decoder-only denso de aproximadamente 7,6 mil millones de parametros, y se especializa mediante RL con GRPO sobre el entorno ALFWorld. El entrenamiento se ejecuta durante 155 actualizaciones en 8 GPUs, con la configuracion `oscp.targets=oscp_trace`, `oscp.coef=0.01` y `oscp.max_samples_per_update=128`. La innovacion central, OSCP, consiste en reutilizar trayectorias online exitosas del propio proceso de RL, extraer de los estados estructurados del entorno los cambios de estado relevantes para la tarea y anadir una perdida auxiliar de entropia cruzada sobre tokens objetivo que entrena al modelo compartido a predecir esos cambios ordenados hasta la finalizacion de la tarea.
 
-El entrenamiento se realizo sobre ALFWorld durante 155 actualizaciones de RL. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico adicionalmente DPO o RLHF sobre la base. El checkpoint se publica con los pesos finales del mejor seed (seed=0, paso 155), segun la model card. Una innovacion destacable es que, en inferencia, el modelo opera directamente sobre observaciones estandar del entorno, sin consultas auxiliares ni snapshots estructurados del estado, lo que reduce la sobrecarga frente a metodos alternativos.
+La clave practica es que esta senal auxiliar solo se usa durante el entrenamiento: en inferencia la politica genera acciones directamente desde las observaciones, sin consulta auxiliar de prediccion de estado ni modelo del mundo separado. El checkpoint publicado corresponde a la mejor semilla de entrenamiento (`seed=0`, paso 155), seleccionada por tasa de exito en tareas no vistas de ALFWorld entre tres ejecuciones independientes. La configuracion de decodificacion del paper usa vLLM con `do_sample=True`, `temperature=0.4`, `top_p=1.0` y `top_k` desactivado, con un maximo de 50 pasos por episodio y `history_length=2`.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de agente en entornos de texto.
-- Planificacion multi-paso y seleccion de acciones en ALFWorld (navegacion, recogida de objetos, uso de receptaculos, transformacion de objetos).
-- Seguimiento de instrucciones en lenguaje natural expresadas como objetivos de episodio.
-- Actuacion directa sobre observaciones estandar del entorno, sin overhead de estado estructurado.
-- Soporte de tool calling / function calling: no documentado especificamente en la model card; heredado potencialmente de Qwen2.5-7B-Instruct, pero no verificado para este checkpoint.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- No se documentan capacidades de vision, audio ni modo thinking explicito para este checkpoint.
+- Generacion de acciones de agente en texto para tareas interactivas de ALFWorld (navegacion, manipulacion de objetos, tareas de cocina y limpieza).
+- Razonamiento multi-paso dentro de episodios de hasta 50 pasos con historial de observaciones.
+- Prediccion implicita de cambios de estado derivada del entrenamiento OSCP, sin consulta auxiliar en inferencia.
+- Seguimiento de instrucciones de tarea en formato de prompt especifico de ALFWorld.
+- Generacion de texto conversacional heredada del modelo base Qwen2.5-7B-Instruct.
+- No soporta vision, audio ni tool calling especifico; es una politica de agente de un solo entorno.
 
 ## Casos de uso
 
-- Investigacion en RL para agentes: punto de partida reproducible para comparar algoritmos de RL (GRPO, PPO, DPO) sobre ALFWorld, usando el checkpoint como baseline fuerte de 7B con 89,55 % en OOD.
-- Evaluacion de agentes en entornos de texto: banco de pruebas para medir generalizacion ID/OOD en tareas de manipulacion domestica simulada, con splits vistos y no vistos ya reportados.
-- Destilacion de politicas de agente: generar trayectorias de alta calidad (longitud media de 19-20 pasos) para entrenar modelos mas pequenos o para imitacion supervisada.
-- Prototipado de asistentes de planificacion domestica: simulacion de instrucciones tipo "pon la taza en el microondas" para validar pipelines de agente antes de pasar a entornos reales o roboticos.
-- Benchmarking interno de infraestructura de inferencia: modelo de 7B en bfloat16 (repo de 4,9 GB) util para medir latencia y throughput de vLLM, TGI o llama.cpp en tareas de agente con contexto multi-turno.
-- Educacion y demos: ejemplo didactico de como GRPO y una senal de recompensa estructurada (OSCP) mejoran el rendimiento de un LLM en tareas secuenciales, con codigo y scripts en el repositorio GitHub del articulo.
+- Investigacion en RL para agentes de lenguaje: sirve como referencia reproducible para comparar GRPO con y sin la senal auxiliar OSCP en entornos con estados estructurados, usando el script de evaluacion publicado.
+- Benchmarking de generalizacion OOD: el checkpoint permite medir la tasa de exito en las 134 tareas no vistas de ALFWorld con un protocolo fijo y comparable entre metodos.
+- Desarrollo de politicas para entornos tipo ALFWorld: util como inicializacion o linea base al entrenar agentes en tareas domesticas simuladas con observaciones textuales.
+- Estudio de senales auxiliares en RL: permite analizar como la prediccion de cambios de estado influye en la estabilidad y el rendimiento del entrenamiento con GRPO.
+- Evaluacion de decodificacion en agentes: al requerir configuracion especifica de muestreo (temperatura 0,4, top-p 1,0), es util para estudiar la sensibilidad del rendimiento a los parametros de generacion.
+- Reproduccion de resultados academicos: con el codigo del repositorio OSCP se puede replicar el entrenamiento en 8 GPUs y verificar las cifras publicadas.
+- No es adecuado como asistente conversacional general ni para tareas fuera de ALFWorld, segun advierte el propio autor.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este checkpoint (seed=0, paso 155) | Media 3 semillas del articulo (Tabla 1) |
-|---|---|---|
-| ALFWorld Unseen (OOD, 134 partidas) | 89,55 % (120/134), longitud media 19,48 | 84,6 % ± 4,4 % |
-| ALFWorld Seen (ID, 140 partidas) | 87,86 % (123/140), longitud media 20,56 | no disponible |
+| Benchmark | Checkpoint publicado (seed=0, paso 155) | Media del paper (3 semillas, GRPO + OSCP) | Protocolo |
+|---|---|---|---|
+| ALFWorld Unseen (OOD) | 89,55 % (120/134) | 84,6 % (desviacion 4,4 pp) | 134 tareas no vistas (`eval_out_of_distribution`), maximo 50 pasos por episodio |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales para este checkpoint.
+No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros) para este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 15-16 GB para los pesos (7B × 2 bytes) mas overhead de activaciones y cache KV; en la practica, 18-24 GB para inferencia comoda con contexto moderado.
-- Cuantizacion a 8 bits: aproximadamente 8-9 GB de VRAM; a 4 bits: aproximadamente 4-5 GB, aunque la model card no publica pesos cuantizados oficiales.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16 sin cuantizar; RTX 3090 (24 GB) tambien viable.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 a bfloat16, y en GPUs de 8-12 GB con cuantizacion 4/8 bits (no verificada oficialmente para este checkpoint).
-- Opciones de despliegue: transformers (ejemplo oficial en la model card), vLLM, TGI, llama.cpp/Ollama tras conversion a GGUF. El repositorio GitHub del articulo incluye scripts de evaluacion y entrenamiento (`examples/oscp/run_alfworld_oscp.sh`).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 15 GB en bfloat16, segun verifica el autor.
+- GPU recomendadas: cualquier GPU con capacidad bfloat16 y al menos 16 GB de VRAM; el autor cita compatibilidad con `torch>=2.8`, `transformers==4.57.3` y `accelerate`.
+- Cabe en GPU de consumo: si, en modelos como RTX 4090 (24 GB) o RTX 4080 (16 GB) en bfloat16; con cuantizacion a 8 o 4 bits cabria en GPUs de menor VRAM, aunque el autor no publica pesos cuantizados.
+- Opciones de despliegue: transformers con `device_map="auto"`; vLLM para la evaluacion formal del paper; text-generation-inference aparece como tag del repositorio; el autor no menciona llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento se ejecuta en 8 GPUs durante 155 actualizaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ALFWorld OOD | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento ALFWorld Unseen | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OSCP-Qwen2.5-7B-Instruct-ALFWorld | 7B | no disponible | 89,55 % (mejor seed) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct (base, sin RL) | 7B | no disponible | no disponible en la informacion | Apache-2.0 | Hugging Face |
-| Media 3 semillas del articulo OSCP | 7B | no disponible | 84,6 % ± 4,4 % | Apache-2.0 | no disponible |
+| OSCP-Qwen2.5-7B-Instruct-ALFWorld | 7,6 B | 32.768 | 89,55 % (checkpoint) / 84,6 % (media 3 semillas) | Apache 2.0 | Hugging Face |
+| Qwen2.5-7B-Instruct (base) | 7,6 B | 32.768 | No disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
+| OSCP-Qwen2.5-7B-Instruct-WebShop | 7,6 B | 32.768 | No disponible (entorno WebShop, no ALFWorld) | Apache 2.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de resultados de otros agentes comparables (por ejemplo, variantes RL sobre Llama o Mistral en ALFWorld) para completar la tabla.
+No se dispone de datos de benchmarks de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el ajuste RL se realizo unicamente sobre ALFWorld; el rendimiento en otros entornos o tareas generales puede degradarse respecto a la base Qwen2.5-7B-Instruct.
-- Idioma: la model card declara solo ingles; el comportamiento en castellano no esta validado.
-- Riesgo de alucinacion: como todo LLM, puede generar acciones o afirmaciones no validas; en entornos de agente esto se traduce en acciones invalidas que el entorno debe rechazar.
-- Sesgos: no se documentan analisis de sesgo en la informacion disponible; hereda los sesgos de Qwen2.5-7B-Instruct y de los datos de ALFWorld.
-- Licencia: Apache-2.0 permite uso comercial, pero al derivar de Qwen2.5-7B-Instruct conviene revisar tambien las condiciones de la licencia del modelo base.
-- Reproducibilidad: el checkpoint publicado corresponde al mejor seed (seed=0, paso 155); la varianza entre semillas reportada (± 4,4 %) indica que el rendimiento puede fluctuar.
-- Sin datos publicados de cuantizacion oficial, latencia ni throughput; el despliegue en produccion requerira validacion propia.
-- Contexto maximo no especificado en la model card; para tareas de agente con historial largo conviene verificar el limite efectivo del modelo base.
+- Modelo especializado exclusivamente en ALFWorld: es una politica de agente de texto para tareas domesticas interactivas, no un asistente conversacional general ni multimodal.
+- Entrenado solo en ingles; no se reporta soporte multilingue.
+- El `generation_config.json` incluido conserva los valores por defecto del modelo base (temperatura 0,7, top-p 0,8, top-k 20), distintos de los usados en la evaluacion formal (temperatura 0,4, top-p 1,0, top-k desactivado); usarlo tal cual no reproduce las cifras publicadas.
+- El checkpoint corresponde a una sola semilla seleccionada por rendimiento; la media del paper con tres semillas es inferior (84,6 %) y presenta una desviacion de 4,4 puntos porcentuales, lo que indica variabilidad entre ejecuciones.
+- Riesgo de alucinacion y de acciones invalidas fuera del espacio de acciones de ALFWorld; no se documentan sesgos especificos.
+- Licencia Apache 2.0 permite uso comercial, pero el alcance practico del modelo esta limitado al entorno para el que fue entrenado.
+- No se publican pesos cuantizados ni datos de latencia o throughput en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yaoyinZhang/OSCP-Qwen2.5-7B-Instruct-ALFWorld
+- Paper (arXiv:2612.13675): https://arxiv.org/abs/2612.13675
+- Pagina del proyecto: https://zyy182.github.io/OSCP/
+- Codigo en GitHub: https://github.com/zyy182/OSCP
+- Checkpoint complementario WebShop: https://huggingface.co/yaoyinZhang/OSCP-Qwen2.5-7B-Instruct-WebShop
+- Script de entrenamiento: https://github.com/zyy182/OSCP/blob/main/examples/oscp/run_alfworld_oscp.sh
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Repositorio GitHub oficial del articulo OSCP (referenciado en la model card, ruta `examples/oscp/run_alfworld_oscp.sh`): no se proporciona URL directa en la informacion disponible
-- Articulo: Zhang, Yaoyin et al. "OSCP: Ordered State-Change Prediction for Reinforcement Learning of Agents", arXiv preprint, 2026 (URL no disponible en la informacion proporcionada)

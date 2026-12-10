@@ -2,85 +2,99 @@
 
 ## Resumen
 
-Compose3 es un modelo publicado en Hugging Face bajo el identificador `opencompose/compose3` por el usuario `opencompose`. La model card asociada es practicamente vacia: unicamente declara la licencia Apache 2.0, sin descripcion del modelo, sin especificaciones tecnicas y sin resultados de evaluacion. No se dispone de informacion sobre arquitectura, tamano de parametros, longitud de contexto, datos de entrenamiento ni idiomas soportados.
+Compose3 es un modelo de lenguaje de tipo small-LM desarrollado por opencompose, un proyecto que entrena modelos Llama desde cero y los refina mediante destilación. Se trata de la tercera iteración de la familia Compose: parte de los pesos de Compose2 (197M parámetros, arquitectura Llama entrenada desde cero) y aplica destilación a nivel de secuencia usando como profesor a Qwen/Qwen2.5-0.5B-Instruct. El objetivo es obtener un asistente conversacional compacto capaz de dar respuestas concisas en inglés sin necesidad de hardware dedicado.
 
-El repositorio presenta cero descargas y un unico "like" en el momento de la consulta, y fue creado y actualizado en la misma fecha (7 de diciembre de 2026), lo que sugiere una publicacion reciente y sin difusion. No hay pipeline declarado en los metadatos de Hugging Face, por lo que no es posible inferir la tarea para la que fue disenado (text generation, text-to-image, etc.).
+El modelo mantiene la arquitectura original de Compose2 (14 capas, hidden size 1024, 16 cabezas de atención con 4 KV heads y GQA, contexto de 1024 tokens, vocabulario de 49152 y embeddings atados). La intervención se limita al ajuste fino supervisado sobre respuestas generadas por el profesor, por lo que no cambia la estructura ni el tokenizador (byte-level BPE de SmolLM2 con tokens especiales ChatML).
 
-Dado que la informacion disponible es practicamente nula, esta ficha se limita a documentar lo que consta en los metadatos y a marcar explicitamente como "no disponible" todo aquello que no puede verificarse. Cualquier evaluacion de idoneidad para produccion requeriria inspeccionar directamente los pesos del repositorio y ejecutar pruebas propias.
+Su relevancia radica en dos factores: por un lado, demuestra un flujo de destilación reproducible sobre un modelo base diminuto y abierto; por otro, su tamaño (197M parámetros, repo de 1,1 GB) permite ejecutarlo en CPU, GPUs de gama baja o incluso en entornos embebidos mediante cuantización GGUF. Es un modelo pensado para experimentación, prototipado rápido y despliegues con restricciones severas de recursos, no para tareas de alta precisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only tipo Llama (14 capas, hidden 1024, 16 heads, 4 KV heads con GQA, embeddings atados) |
+| Parametros totales | 197.161.984 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantizacion | fp16 (safetensors), GGUF f16, GGUF Q8_0, GGUF Q4_K_M |
+| Idiomas soportados | ingles (segun model card; el campo de idiomas del repo no esta poblado) |
+| Licencia | other (el autor remite a las licencias de los datasets y del modelo profesor) |
+| Formato de pesos | safetensors (fp16), GGUF (f16, Q8_0, Q4_K_M), Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes de espacio de estados, o cualquier otra variante.
+Compose3 es un transformer decoder-only con arquitectura Llama sin modificaciones respecto a Compose2: 14 capas, dimensión oculta de 1024, 16 cabezas de atención con 4 KV heads (GQA, ratio 4:1), contexto de 1024 tokens, vocabulario de 49152 y embeddings atados entre entrada y salida. El tokenizador es un byte-level BPE tomado de SmolLM2 (licencia Apache-2.0) con tokens especiales de ChatML. No incorpora innovaciones como decodificación especulativa, atención lineal o modos de razonamiento explícitos.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, proporciones de codigo, multilingue o datos sinteticos), ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o instruccion supervisada. No consta ninguna innovacion tecnica declarada por el autor (decodificacion especulativa, atencion lineal, quantizacion nativa, etc.).
+El entrenamiento consistió en destilación a nivel de secuencia: el profesor Qwen/Qwen2.5-0.5B-Instruct generó respuestas (máximo 4 frases, inglés plano, sin markdown) a 18.001 prompts extraídos de SmolTalk, Alpaca-cleaned, Dolly-15k y Everyday-Conversations; tras el filtrado sobrevivieron 10.476 conversaciones con hasta 2 turnos. El estudiante se entrenó sobre esas respuestas durante 2 épocas con learning rate 4e-5 y batch size 32. No se menciona RLHF ni DPO. La pérdida sobre respuestas retenidas del profesor bajó de 2,877 (Compose2) a 2,510 (Compose3).
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingue declarado.
-- No consta soporte de vision, audio ni modos de razonamiento extendido.
-- El pipeline de Hugging Face no esta definido, por lo que no puede confirmarse ni siquiera que sea un modelo de generacion de texto.
+- Generación de texto conversacional en inglés con respuestas breves (hasta 4 frases por respuesta según el formato de destilación).
+- Seguimiento de instrucciones simples y preguntas de conocimiento general, con calidad limitada por el tamaño del modelo.
+- Conversaciones multi-turno acotadas: el formato ChatML permite concatenar turnos, aunque el contexto máximo es de 1024 tokens.
+- Razonamiento básico y respuesta a preguntas factuales; no se reportan capacidades específicas de matemáticas o código.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, visión, audio ni otras modalidades.
+- Capacidad multilingüe: únicamente inglés según la model card.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin conocer la modalidad, el tamano y las capacidades del modelo. A continuacion se indican escenarios que requeririan validacion previa:
-
-- Evaluacion experimental en laboratorio: descargar los pesos, inspeccionar la configuracion (`config.json`) y determinar la arquitectura antes de plantear cualquier uso.
-- Pruebas de inferencia controladas: ejecutar el modelo en un entorno aislado para caracterizar su comportamiento y confirmar la modalidad de salida.
-- Analisis de licencia: al estar bajo Apache 2.0, podria integrarse en productos comerciales, pero la ausencia de documentacion impide verificar procedencia de datos y posibles restricciones adicionales.
-- Fine-tuning exploratorio: solo si la arquitectura y el formato de pesos resultan compatibles con frameworks estandar (transformers, vLLM, llama.cpp).
-- Benchmarking interno: comparar su rendimiento frente a modelos conocidos en las tareas que finalmente se identifiquen.
-- Docencia o investigacion sobre publicacion de modelos: el caso sirve como ejemplo de repositorio sin model card y de los riesgos asociados a su adopcion.
-
-En ningun caso se recomienda su despliegue en produccion sin una evaluacion exhaustiva previa.
+- Prototipado de asistentes conversacionales en local: con 197M parámetros y cuantización Q4_K_M, el modelo cabe en CPU y permite iterar sobre prompts y plantillas ChatML sin coste de API, adecuado para validar flujos antes de migrar a un modelo mayor.
+- Despliegue en dispositivos con recursos muy limitados: el GGUF Q4_K_M ocupa del orden de 100-150 MB, por lo que puede ejecutarse en Raspberry Pi, portátiles antiguos o contenedores con poca RAM usando llama.cpp u Ollama.
+- Generación de respuestas breves para FAQs o chatbots de dominio cerrado: el entrenamiento con respuestas de máximo 4 frases encaja con interfaces que requieren contestaciones concisas, siempre que el dominio esté cubierto por el conocimiento del modelo base.
+- Filtrado y etiquetado ligero de texto en pipelines de datos: puede clasificar o resumir en una frase textos cortos en inglés dentro de un contexto de 1024 tokens, como paso previo a un modelo mayor.
+- Educación e investigación sobre destilación: sirve como caso de estudio reproducible de destilación a nivel de secuencia sobre un modelo base diminuto, con pesos, datasets y receta publicados.
+- Pruebas de integración con TGI y endpoints compatibles: el tag `endpoints_compatible` y el soporte de text-generation-inference permiten montar un servicio HTTP mínimo para tests de latencia y throughput en infraestructura pequeña.
+- Generación de texto creativo corto (descripciones, respuestas de formulario) en inglés donde la precisión factual no sea crítica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Compose2 | Compose3 |
+|---|---|---|
+| Loss en respuestas retenidas del profesor (menor es mejor) | 2,877 | 2,510 |
+| HellaSwag acc_norm (0-shot, primeros 1000 ejemplos de validación) | 33,8% | 32,4% |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible. El propio autor advierte que HellaSwag mide conocimiento de preentrenamiento y que la destilación sobre respuestas de chat no debería moverlo sustancialmente; de hecho, retrocede 1,4 puntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano de parametros, que se desconoce).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; requeriria confirmar primero el formato de pesos y la arquitectura.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp16; en torno a 0,2-0,25 GB con GGUF Q8_0; del orden de 0,1-0,15 GB con GGUF Q4_K_M (cifras estimadas a partir de los 197M parámetros, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; funciona en RTX 3060, RTX 4090, A100 o H100 sin aprovechar su capacidad. El modelo está claramente infrautilizado en GPUs de datacenter.
+- Cabe en GPU consumer y en CPU: es viable en iGPU, Raspberry Pi y portátiles sin GPU dedicada.
+- Opciones de despliegue: transformers, llama.cpp, Ollama (Modelfile incluido), text-generation-inference (tag `endpoints_compatible`), vLLM no está confirmado en la información disponible.
+- Latencia y throughput: no disponibles. Por el tamaño, se espera decodificación en tiempo real incluso en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la categoria, el tamano y la modalidad del modelo. La tabla siguiente refleja unicamente los datos verificables frente a la ausencia de informacion de las alternativas:
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| opencompose/compose3 | no disponible | no disponible | Apache 2.0 | Practicamente inexistente |
-| Alternativa comparable | no disponible | no disponible | no disponible | no disponible |
+| Compose3 | 197M | 1024 | other | Destilado de Qwen2.5-0.5B-Instruct; inglés; HellaSwag 32,4% |
+| Qwen2.5-0.5B-Instruct | 494M | 32768 | Apache-2.0 | Profesor del modelo; mucho mayor contexto y mejor calidad general |
+| SmolLM2-135M-Instruct | 135M | 8192 | Apache-2.0 | Alternativa small-LM de HuggingFace; tokenizador compartido con Compose3 |
+| Compose2 | 197M | 1024 | other | Predecesor directo; peor loss de destilación (2,877) y HellaSwag ligeramente superior (33,8%) |
+
+No se dispone de comparaciones directas de benchmarks entre Compose3 y las alternativas en la información proporcionada; la tabla recoge solo datos de parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, entrenamiento ni limitaciones declaradas por el autor.
-- Imposibilidad de verificar sesgos: sin informacion sobre el corpus de entrenamiento no puede evaluarse el sesgo demografico, linguistico o cultural.
-- Riesgo de alucinacion desconocido: no hay evaluaciones publicadas que cuantifiquen la fiabilidad factual.
-- Cobertura idiomatica incierta: los metadatos no declaran idiomas soportados.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre la procedencia de los datos de entrenamiento y posibles reclamaciones de terceros.
-- Cero descargas y sin pipeline declarado: indica que el repositorio no ha pasado por ningun proceso de validacion comunitario.
-- Fecha de creacion y actualizacion identicas: no hay historial de revisiones que permita evaluar la madurez del proyecto.
-- No apto para produccion sin auditoria tecnica y legal previa.
+- Tamaño muy reducido (197M parámetros): el propio autor advierte que las respuestas pueden ser fluidas pero a veces inexactas; riesgo alto de alucinación en preguntas factuales.
+- Contexto de solo 1024 tokens: insuficiente para documentos largos, conversaciones extensas o RAG con muchos fragmentos.
+- Solo inglés: no hay soporte documentado de otros idiomas, y el campo de idiomas del repo no está poblado.
+- HellaSwag retrocede respecto a Compose2 (33,8% a 32,4%), lo que sugiere que la destilación no mejora el conocimiento de preentrenamiento.
+- Licencia "other": el autor remite explícitamente a las licencias de los datasets (SmolTalk, Alpaca-cleaned, Dolly-15k, Everyday-Conversations) y del modelo profesor (Qwen2.5-0.5B-Instruct) antes de un uso comercial; es necesario revisarlas caso por caso.
+- Sin soporte documentado de tool calling, agentes ni modos de razonamiento, lo que limita su uso en pipelines complejos.
+- El formato de respuesta está condicionado a frases cortas y sin markdown por el proceso de destilación; puede degradarse si se le piden formatos estructurados o respuestas largas.
+- No hay información publicada sobre sesgos específicos; al entrenarse sobre datasets de instrucciones en inglés, es previsible que herede los sesgos de estos y del profesor.
+- Fecha de creación del repo (2026-12-07) y métricas de adopción bajas (193 descargas, 1 like) indican un proyecto experimental sin validación comunitaria extensa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/opencompose/compose3
+- Modelo en Hugging Face: https://huggingface.co/opencompose/compose3
+- Modelo base Compose2: https://huggingface.co/opencompose/compose2
+- Modelo profesor: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Dataset SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- Dataset Alpaca-cleaned: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Dataset Dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Dataset Everyday-Conversations: https://huggingface.co/datasets/HuggingFaceTB/everyday-conversations-llama3.1-2k
+- Tokenizador SmolLM2: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct

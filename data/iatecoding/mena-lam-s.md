@@ -2,89 +2,110 @@
 
 ## Resumen
 
-Mena-LAM-s es un potencial interatómico entrenado con aprendizaje automático (machine-learned interatomic potential, MLIP) desarrollado por Francesco Viola dentro del proyecto independiente Mena-Lab, y publicado bajo el identificador `iatecoding/Mena-LAM-s` en Hugging Face. No es un modelo de lenguaje: su función es predecir energías, fuerzas, cargas parciales y dipolos de sistemas moleculares, lo que permite ejecutar simulaciones de dinámica molecular y calcular espectros vibracionales (IR y Raman) con precisión próxima a la de métodos de química cuántica pero a un coste computacional mucho menor.
+Mena-LAM-s es un potencial interatómico de aprendizaje automático (machine-learning force field, MLFF) de tipo O(3)-equivariante y multi-LoT, desarrollado por Francesco Viola como proyecto de estudiante independiente dentro del ecosistema Mena-Lab (v0.2.0). No es un modelo de lenguaje: es un modelo de química computacional que predice energías, fuerzas y propiedades de respuesta de sistemas moleculares y cristalinos, sustituyendo total o parcialmente cálculos DFT en simulaciones atomísticas.
 
-El modelo se distribuye en un único fichero de pesos PyTorch (`mena-lam5-v1.pt`, 34,8 MB) y actúa como modelo molecular por defecto de la herramienta Mena-Lab, que se instala vía `pip` desde el repositorio GitHub del autor. Su relevancia radica en que cubre la tarea de potencial interatómico molecular con un tamaño muy reducido y una licencia permisiva (CC BY 4.0), lo que facilita su integración en flujos de trabajo de química computacional.
+El modelo es notablemente compacto: 8,67 millones de parámetros y 34,8 MB de pesos, ejecutándose en FP32 estricto IEEE. A pesar de su tamaño reducido, reporta cifras competitivas en benchmarks de química cuántica, incluyendo el primer puesto entre modelos publicados en el test PLF547 de interacción proteína-ligando frente a CCSD(T) (0,297 kcal/mol). Su velocidad alcanza 464.000 átomos/s en una RTX PRO 6000 y 29.800 átomos/s en una proteína de 8.192 átomos sobre un Apple M3 Max.
 
-La información pública disponible es escasa: la model card no detalla la arquitectura interna, el número de parámetros, la longitud de contexto (concepto que en este dominio se traduce en el número máximo de átomos o el radio de corte) ni los detalles del proceso de entrenamiento más allá de la lista de conjuntos de datos utilizados. Los benchmarks reportados por el autor son dos: error en energía y fuerzas sobre el conjunto de validación de OMol25, y error en la energía de interacción proteína-ligando sobre PLF547.
+Es relevante ahora porque demuestra que un modelo de 8,67 M de parámetros puede cubrir múltiples niveles de teoría (multi-LoT: ωB97M-V, PBE, r²SCAN, RPBE, PBE-U) y dominios (moléculas, biomoléculas, cristales moleculares, catálisis), habilitando cálculos de espectroscopía IR/Raman y Hessianos completos en hardware de consumo. Su licencia CC BY 4.0 facilita el uso comercial con atribución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (potencial interatómico con aprendizaje automático; no se especifica la familia: GNN, transformer equivariante, etc.) |
-| Parametros totales | no disponible (el fichero de pesos ocupa 34,8 MB, lo que sugiere un modelo de tamaño reducido, pero no se indica el recuento) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (en este dominio equivaldría al radio de corte y al número máximo de átomos tratables) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de química computacional, no procesa lenguaje natural) |
-| Licencia | CC BY 4.0 para los pesos; Apache-2.0 para el código de Mena-Lab |
-| Formato de pesos | PyTorch (`.pt`) |
+| Arquitectura | O(3)-equivariant multi-LoT interatomic potential (MENA-LAM: Minimal Edge Node Centric) |
+| Parametros totales | 8,67 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo atomístico; sin ventana de tokens) |
+| Tipos de cuantizacion | No disponible (ejecución en FP32 estricto IEEE) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | CC BY 4.0 (pesos); código Apache-2.0 |
+| Formato de pesos | PyTorch (`.pt`) + `config.json` |
+| Tamaño en disco | 34,8 MB |
+| Niveles de teoría (LoT) | ωB97M-V, PBE, r²SCAN, RPBE, PBE-U (seleccionables vía `lot`) |
+| Precisión numérica | FP32 estricto IEEE |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. Se trata de un potencial interatómico de tipo machine-learning force field (MLFF) que predice, para una configuración atómica dada, la energía total, las fuerzas sobre cada átomo, las cargas parciales y los momentos dipolares; a partir de estas magnitudes se derivan propiedades vibracionales como los espectros IR y Raman. El fichero distribuido es `mena-lam5-v1.pt`, de 34,8 MB, lo que sitúa el modelo en un rango de tamaño muy contenido para este tipo de potenciales.
+La arquitectura MENA-LAM (Minimal Edge Node Centric Architecture for Fast, Compact, Multi-LoT Atomistic Models) es un potencial interatómico equivariante bajo el grupo O(3), diseñado para ser compacto y rápido manteniendo precisión cercana a DFT. El calificativo "multi-LoT" indica que un único conjunto de pesos puede operar en varios niveles de teoría (ωB97M-V para moléculas, PBE y r²SCAN para materiales, RPBE y PBE-U para superficies y catálisis), lo que evita mantener un modelo separado por dominio. El diseño "edge node centric" sugiere un grafo de mensajes centrado en aristas, con agregación eficiente de vecinos.
 
-El entrenamiento se realizó sobre una combinación de conjuntos de datos de química y materiales: OMol25, OMC25, OMat24, sAlex, MPtrj, MatPES, OC20, OC22, OpenRxn26 y SPICE 2. El autor indica que una publicación científica está en preparación y que, hasta entonces, debe citarse el repositorio de Mena-Lab. No se especifican el número de tokens o configuraciones de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de ajuste fino como RLHF o DPO (en este dominio no aplican del mismo modo, pero tampoco se detalla el esquema de entrenamiento supervisado).
+Los datos de entrenamiento declarados son OMol25, MPtrj, sAlex, OMat24, MatPES (PBE y r²SCAN), OC20 y OC22. No se especifica en la información disponible el número exacto de tokens ni la composición porcentual del dataset, ni si se aplicó RLHF/DPO (conceptos no aplicables a este tipo de modelo). La innovación destacable es la inclusión de cabeceras de respuesta a campo eléctrico: cargas efectivas de Born, polarizabilidad (entrenada con respuesta a campo sin etiquetas) y dipolos, que habilitan espectroscopía IR y Raman y Hessianos completos a partir del modelo.
 
 ## Capacidades
 
-- Predicción de energías totales de sistemas moleculares.
-- Predicción de fuerzas atómicas, lo que habilita dinámica molecular.
-- Predicción de cargas parciales atómicas.
-- Predicción de momentos dipolares.
-- Cálculo de espectros vibracionales IR y Raman a partir de las magnitudes anteriores.
-- Evaluación de interacciones proteína-ligando (benchmark PLF547).
-- Integración como calculadora en Mena-Lab mediante `calculator("lam5-v1")`.
-- Ejecución de puntos simples (`mena singlepoint water.xyz`) y de una interfaz web (`mena webapp`).
-- No dispone de tool calling, razonamiento multi-paso ni capacidades multilingües, por no ser un modelo de lenguaje.
+- Predicción de energía y fuerzas atómicas para moléculas, biomoléculas y cristales moleculares.
+- Soporte de periodicidad 3D con SPME (Smooth Particle Mesh Ewald) para cristales.
+- Cálculo de frecuencias armónicas, ZPE y espectros IR y Raman.
+- Búsqueda de conformeros 3D con pesos de Boltzmann y soporte de disolvente (p. ej. agua).
+- Predicción de dipolos moleculares, cargas efectivas de Born y polarizabilidad.
+- Interoperabilidad con ASE (Atomic Simulation Environment) mediante `calculator()`.
+- Puente con ORCA para flujos ExtOpt / Opt (optimización y frecuencias combinadas).
+- Selección de nivel de teoría en tiempo de inferencia (`lot="auto"`, `"omol_wb97mv"`, `"mp_pbe"`, `"matpes_r2scan"`, `"oc20_rpbe"`, `"oc22_pbeU"`).
+- No soporta tool calling, agentes ni capacidades multilingües (no es un LLM).
 
 ## Casos de uso
 
-- Simulación de dinámica molecular de moléculas orgánicas: el modelo proporciona fuerzas y energías por configuración, lo que permite integrar las ecuaciones de movimiento y estudiar la evolución temporal de sistemas moleculares a un coste muy inferior al de la química cuántica de referencia.
-- Predicción de espectros IR y Raman: a partir de las cargas parciales y dipolos predichos se pueden generar espectros vibracionales para comparar con datos experimentales o para asignar bandas en moléculas de interés.
-- Cribado de interacciones proteína-ligando: el benchmark PLF547 sugiere que el modelo puede emplearse para estimar energías de interacción en complejos proteína-ligando, útil en etapas tempranas de descubrimiento de fármacos.
-- Optimización de geometrías moleculares: las fuerzas predichas permiten relajar estructuras y refinar conformaciones antes de cálculos más costosos.
-- Docencia y divulgación en química computacional: la instalación vía `pip` y la interfaz web de Mena-Lab facilitan demostraciones de dinámica molecular y espectroscopía sin infraestructura HPC.
-- Integración en flujos de trabajo de materiales y catálisis: la inclusión de conjuntos como OC20, OC22 y OMat24 en el entrenamiento apunta a su uso en superficies y materiales, aunque la model card lo presenta explícitamente como potencial para moléculas.
-- Prototipado rápido en pipelines de química computacional: el tamaño reducido de los pesos (34,8 MB) permite desplegarlo en entornos con recursos limitados.
+- Cribado conformacional de fármacos: `mena conformers "smiles:..." --solvent water` genera conformeros 3D y pesos de Boltzmann para moléculas pequeñas, útil en pipelines de descubrimiento temprano donde la DFT resulta prohibitiva.
+- Cálculo de espectros vibracionales: `mena vib aspirin.xyz` produce frecuencias armónicas, ZPE e IR/Raman de moléculas pequeñas en segundos, adecuado para asignación experimental rápida.
+- Análisis de interacciones proteína-ligando: con 0,297 kcal/mol frente a CCSD(T) en PLF547, el modelo sirve para estimar energías de unión en bolsas de proteínas sin coste de métodos de onda.
+- Simulación de cristales moleculares: con SPME y error de 1,40 kcal/mol en X23, permite relajaciones y cálculos de volumen celular en polimorfos farmacéuticos.
+- Dinámica molecular de biomoléculas: 29.800 átomos/s en M3 Max sobre una proteína de 8.192 átomos hace viable MD de sistemas medianos en portátiles.
+- Catálisis heterogénea: los niveles OC20 (RPBE) y OC22 (PBE-U) permiten estudiar adsorción y reacciones en superficies metálicas y óxidos.
+- Optimización de geometrías asistida por ORCA: `mena extopt setup` integra el modelo como preoptimizador en flujos ExtOpt, reduciendo el número de pasos DFT.
+- Cálculo de Hessianos completos: 22 s para un péptido de 212 átomos en M3 Max, útil para análisis de modos normales en sistemas biológicos pequeños.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| OMol25 (held-out) | Error en energía | 1,64 kcal/mol |
-| OMol25 (held-out) | Error en fuerzas | 0,34 kcal/mol/Å |
-| PLF547 (proteína-ligando) | Error en energía de interacción | 0,297 kcal/mol |
+| Benchmark | Resultado |
+|---|---|
+| OMol25 held-out (energía) | 1,64 kcal/mol |
+| OMol25 held-out (fuerzas) | 0,34 kcal/mol/Å |
+| PLF547 proteína-ligando vs CCSD(T) | 0,297 kcal/mol (#1 entre modelos publicados en ML-PEG) |
+| TorsionNet500 | 0,205 kcal/mol (12.000 puntos en 10,8 s en M3 Max) |
+| X23 cristales moleculares (SPME 3D) | 1,40 kcal/mol; 2,67 % Vol MAPE |
+| Dipolo molecular (ωB97M-V/def2-TZVPD) | r = 0,9997; MAE 0,009 e·Å |
+| Cargas efectivas de Born / IR (QVib) | r = 0,9993; MAE 0,0106 e |
+| Polarizabilidad (respuesta a campo sin etiquetas) | α_iso r = 0,996 (~1 Å³ de offset) |
+| Throughput máximo (RTX PRO 6000) | 464.000 átomos/s |
+| Throughput proteína 8.192 átomos (M3 Max) | 29.800 átomos/s |
+| Hessiano + IR péptido 212 átomos (M3 Max) | 22 s |
 
-No se han publicado en la información disponible resultados comparativos con otros potenciales interatómicos (por ejemplo MACE, CHGNet o Orb) ni métricas adicionales como latencia o throughput.
+No se dispone de comparación numérica directa con otros MLFF en la información proporcionada, salvo la mención al primer puesto en PLF547.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un fichero de pesos de 34,8 MB, el modelo cabe holgadamente en cualquier GPU de consumo actual, e incluso podría ejecutarse en CPU para sistemas pequeños.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos unos pocos GB de memoria es suficiente.
-- Cabe en GPU de consumo: sí, con margen amplio, dado el reducido tamaño de los pesos.
-- Opciones de despliegue: la vía oficial es Mena-Lab (`pip install "mena-lab @ git+https://github.com/iatecoding/mena-lab"`), con CLI (`mena singlepoint`) e interfaz web (`mena webapp`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- Huella de memoria mínima: 34,8 MB de pesos en FP32, más overhead de grafo; cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: RTX PRO 6000 (464.000 átomos/s), Apple M3 Max (29.800 átomos/s en proteína), cualquier GPU NVIDIA CUDA o Apple Silicon MPS.
+- Cabe en GPU consumer: sí, en cualquier RTX con soporte CUDA; también en CPU para sistemas pequeños.
+- Opciones de despliegue: paquete `mena-lab` (pip desde GitHub), Web UI local (`mena webapp`), API Python/ASE, integración con ORCA.
+- Latencia: 10,8 s para 12.000 puntos de TorsionNet500 en M3 Max; 22 s para Hessiano + IR de péptido de 212 átomos.
+- No requiere vLLM, llama.cpp ni TGI (no es un LLM).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros potenciales interatómicos de aprendizaje automático (MACE, CHGNet, Orb, NequIP, etc.), por lo que no es posible establecer una comparativa rigurosa de parámetros, contexto, rendimiento o licencia.
+| Modelo | Parámetros | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mena-LAM-s | 8,67 M | Moléculas, biomoléculas, cristales, catálisis | CC BY 4.0 | Hugging Face + GitHub |
+| Mena-LAM-6 | No disponible | Cristales periódicos, catálisis, cabeceras HOMO-LUMO/radical/Pauli | No disponible | Hugging Face |
+| Otros MLFF (MACE, Orb, eSEN, etc.) | No disponible en la información proporcionada | No disponible | No disponible | No disponible |
+
+La información proporcionada no incluye parámetros, contexto ni rendimiento de alternativas comparables, por lo que la comparativa cuantitativa con MACE, Orb u otros MLFF no está disponible. El único dato comparativo explícito es el primer puesto en PLF547 frente a modelos publicados en ML-PEG.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, pero al ser un modelo entrenado sobre conjuntos concretos (OMol25, OMC25, OMat24, sAlex, MPtrj, MatPES, OC20, OC22, OpenRxn26, SPICE 2) su dominio de validez queda restringido a la química y los materiales representados en esos datos; fuera de ellos la fiabilidad no está garantizada.
-- Riesgo de extrapolación incorrecta en configuraciones atómicas alejadas de la distribución de entrenamiento (moléculas grandes, elementos poco representados, condiciones extremas de presión o temperatura).
-- No hay información sobre el radio de corte, el número máximo de átomos tratables ni el coste computacional por configuración, lo que dificulta planificar su uso en producción.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero el autor pide citar expresamente los conjuntos de datos de entrenamiento y el repositorio Mena-Lab; hasta la publicación del paper, la cita recomendada es el repositorio.
-- El proyecto es independiente y desarrollado por una sola persona con recursos propios, lo que implica un riesgo de mantenimiento y soporte a tener en cuenta en entornos de producción.
-- El repositorio de Hugging Face muestra 0 descargas y 0 likes en el momento de la consulta, y un tamaño de repo de 0,0 GB, lo que sugiere que los pesos podrían descargarse desde otra ubicación o que la métrica no refleja el contenido real.
-- La fecha de creación indicada (2026-11-11) es futura respecto a la fecha habitual de consulta; conviene verificar la vigencia del recurso.
+- Modelo de química, no de lenguaje: no procesa texto, no tiene capacidades multilingües ni tool calling.
+- Precisión limitada a los niveles de teoría de entrenamiento; no sustituye a CCSD(T) en sistemas fuertemente correlacionados.
+- El offset de ~1 Å³ en polarizabilidad puede introducir sesgos sistemáticos en espectros Raman.
+- Riesgo de extrapolación fuera de la distribución de OMol25, MPtrj, sAlex, OMat24, MatPES, OC20 y OC22 (p. ej. elementos poco representados o estados excitados).
+- No se documentan sesgos de composición del dataset ni análisis de incertidumbre por elemento.
+- El modelo es un proyecto personal de estudiante; no hay garantía de mantenimiento ni soporte a largo plazo.
+- Licencia CC BY 4.0 exige atribución y cita del preprint y del repositorio en trabajos derivados; el código es Apache-2.0.
+- Para cristales periódicos y cabeceras HOMO-LUMO/radical/Pauli, el autor recomienda Mena-LAM-6 en lugar de este modelo.
+- No se especifican límites de tamaño de sistema ni comportamiento en dinámica a largo plazo (deriva energética).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/iatecoding/Mena-LAM-s
-- Repositorio de Mena-Lab: https://github.com/iatecoding/mena-lab
+- Hugging Face: https://huggingface.co/iatecoding/Mena-LAM-s
+- Modelo complementario Mena-LAM-6: https://huggingface.co/iatecoding/Mena-LAM-6
+- Repositorio Mena-Lab: https://github.com/iatecoding/mena-lab
+- Preprint ChemRxiv: https://chemrxiv.org/doi/full/10.26434/chemrxiv.15013103/v1
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Conjuntos de datos citados en el entrenamiento (referencias a citar): OMol25, OMC25, OMat24, sAlex, MPtrj, MatPES, OC20, OC22, OpenRxn26, SPICE 2 (no se proporcionan enlaces directos en la información disponible).
-- Paper: en preparación según el autor; no disponible todavía.

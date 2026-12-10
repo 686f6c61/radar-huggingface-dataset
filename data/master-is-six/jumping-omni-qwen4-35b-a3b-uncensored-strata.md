@@ -2,115 +2,89 @@
 
 ## Resumen
 
-Jumping-Omni-Qwen4-35B-A3B-Uncensored-Strata es una cuantizacion en formato Strata v1.2 del modelo afinado Jumping-Omni-Qwen4-35B-A3B-Uncensored, que a su vez deriva del modelo base Qwen/Qwen4-35B-A3B. Lo desarrolla el usuario independiente master-is-six y su proposito es ofrecer una version "uncensored" (abliterated, sin mecanismos de rechazo) del modelo Qwen4 en un formato comprimido que pueda ejecutarse en hardware de consumo, desde una GPU de 6 GB o un Mac de 16 GB.
+Jumping-Omni-Qwen4-35B-A3B-Uncensored-Strata es una cuantizacion y post-entrenamiento del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario master-is-six en Hugging Face. Se distribuye en formato GGUF bajo el esquema de cuantizacion propietario "strata-v1.2" (variante q4-lite) y anade una capa de post-entrenamiento (SFT y RL) orientada a eliminar los filtros de rechazo del modelo base, de ahi la etiqueta "Uncensored". El pipeline declarado es image-text-to-text, por lo que conserva capacidades multimodales de vision.
 
-El modelo conserva la arquitectura MoE del Qwen4 original (35B de parametros nominales, 3B activos por token) y anade capacidades multimodales de vision (pipeline image-text-to-text). El repositorio real de pesos safetensors declara 20.480.395.008 parametros, lo que refleja la naturaleza cuantizada del artefacto publicado. Se distribuye bajo licencia Apache 2.0 y soporta ingles y chino.
+El modelo parte de una arquitectura Mixture-of-Experts (MoE) con 35B parametros nominales y aproximadamente 3B parametros activos por token (denominacion 35B-A3B), aunque los safetensors del repo declaran 20.480.395.008 parametros reales, lo que sugiere una discrepancia entre el nombre comercial y el recuento efectivo de pesos. Incorpora soporte de decodificacion multi-token (MTP) segun los tags, y los idiomas declarados son ingles y chino.
 
-Su relevancia actual radica en que combina tres tendencias: la compresion agresiva para inferencia local, la eliminacion de capas de rechazo para usos de investigacion, y el soporte de decodificacion especulativa nativa (MTP) junto con un tower de vision. Es un artefacto claramente orientado a experimentacion y despliegue en equipos personales, no a entornos de produccion regulados.
+Su relevancia actual reside en dos factores: por un lado, ofrece una via de despliegue de un MoE de gran tamano en hardware mas modesto gracias a la cuantizacion q4-lite; por otro, el post-entrenamiento "uncensored" lo hace atractivo para investigacion sobre alineamiento, red-teaming y casos de uso donde los rechazos del modelo base resultan limitantes. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), multimodal con tower de vision |
-| Parametros totales | 20.480.395.008 (pesos safetensors publicados); 35B nominales segun nomenclatura del modelo base |
-| Parametros activos | 3B (A3B) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con decodificacion multi-token (MTP) |
+| Parametros totales | 20.480.395.008 (segun safetensors); nombre comercial 35B |
+| Parametros activos | aproximadamente 3B por token (denominacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Strata v1.2 en tres niveles (Compact, Balanced, Ultra); PLE en Q4 y Q8_0; GGUF estandar en repositorio complementario |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, Strata (.strata), GGUF (PLE y suite complementaria) |
+| Tipos de cuantizacion | q4-lite (esquema strata-v1.2); formato GGUF |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (libreria strata); repo de 96,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con 35B de parametros totales y 3B activos por token, lo que permite un coste de computo por inferencia mucho menor que un modelo denso equivalente. Sobre esa base, el autor aplica un proceso de "tensor-transplant" y abliteration para eliminar los comportamientos de rechazo, y posteriormente cuantiza a formato Strata v1.2 en tres niveles de fidelidad. El pipeline es image-text-to-text, por lo que integra un tower de vision (archivo Vision.strata de 0,89 GB, descrito como bit-identico al original).
+El modelo base Qwen4-35B-A3B emplea una arquitectura Transformer con capas Mixture-of-Experts, en la que solo una fraccion de los expertos (aproximadamente 3B parametros) se activa por token, reduciendo el coste computacional de inferencia frente a un modelo denso del mismo tamano nominal. Los tags indican soporte de decodificacion multi-token (MTP), una tecnica que permite predecir varios tokens por paso y mejora el throughput en generacion. El pipeline image-text-to-text confirma que el modelo conserva la torre de vision del base y acepta entradas de imagen y texto.
 
-Los detalles concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La model card menciona innovaciones tecnicas como decodificacion especulativa nativa mediante un modulo MTP (Multi-Token Prediction, archivo de 0,38 GB) y un sidecar PLE (lookup table) que no consume VRAM y reside en RAM o SSD. El autor declara que los packs se construyen directamente desde su flagship BF16 sin perdida, y que superan al Qwen4-35B-A3B original en 1,93 puntos porcentuales en un promedio de 3.196 benchmarks oficiales.
+Sobre el entrenamiento del modelo base no se proporciona informacion en la ficha de Hugging Face (numero de tokens, composicion del dataset, uso de RLHF/DPO). El autor declara un post-entrenamiento propio mediante SFT y RL ("post-trained", "sft", "rl", "enhanced-reference"), cuyo objetivo explicito es eliminar los comportamientos de rechazo del modelo original. La cuantizacion se realiza con un esquema denominado "tensor-transplant" dentro de strata-v1.2, que segun la nomenclatura del autor reasigna tensores durante la conversion a q4-lite; no se detalla la metodologia exacta ni las metricas de degradacion introducidas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles y chino.
-- Razonamiento matematico (GSM8K) y cientifico (ARC-Challenge).
-- Generacion de codigo (HumanEval+).
-- Seguimiento de instrucciones (IFEval).
-- Procesamiento de imagen y texto de forma conjunta (pipeline image-text-to-text, tower de vision incluido).
-- Modo "uncensored": ausencia declarada de rechazos (0/12 en la prueba de refusal del autor).
-- Decodificacion especulativa nativa mediante modulo MTP para acelerar la generacion.
-- Capacidad de ejecucion en hardware de gama baja gracias a la cuantizacion Strata y al sidecar PLE fuera de VRAM.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multi-turno en ingles y chino.
+- Procesamiento de imagen y texto (image-text-to-text): descripcion de imagenes, VQA y tareas que combinan entrada visual con instrucciones textuales.
+- Generacion de codigo y matematicas, heredadas del modelo base Qwen4.
+- Post-entrenamiento "uncensored": menor probabilidad de rechazo ante peticiones que el modelo base filtraria.
+- Soporte de decodificacion multi-token (MTP) para acelerar la generacion.
+- Capacidades de tool calling y function calling: no confirmadas explicitamente en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion disponible.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: al ser un modelo abliterated, permite estudiar el comportamiento del modelo sin capas de rechazo y comparar con la version original en tareas controladas de evaluacion de sesgos y robustez.
-- Despliegue en equipos de consumo: el pack Compact (11,49 GB) permite ejecutar un modelo MoE de 35B en GPUs de 8-12 GB como RTX 3060 12G o RTX 4070, algo inviable con el BF16 original.
-- Prototipado multimodal local: con el tower de vision incluido, se pueden construir demos de descripcion de imagenes, extraccion de informacion de capturas o analisis de documentos escaneados sin depender de APIs externas.
-- Generacion de codigo en entornos aislados: los resultados declarados en HumanEval+ (90,24% pass@1 Plus) lo hacen util para asistentes de programacion en local, integrados en editores o pipelines de CI/CD donde no se permite enviar codigo a la nube.
-- Razonamiento matematico y cientifico asistido: con GSM8K al 93,1% y ARC-Challenge al 96,33%, sirve para tutoria automatizada o resolucion de problemas en entornos educativos offline.
-- Experimentacion con decodificacion especulativa: el modulo MTP permite medir el impacto del drafting nativo en latencia y throughput, util para quienes investigan tecnicas de aceleracion de inferencia.
-- Fine-tuning y destilacion: al estar en Apache 2.0 y disponible en safetensors, puede servir como base para ajustes posteriores en dominios especializados.
+- Investigacion sobre alineamiento y red-teaming: el post-entrenamiento sin censura permite estudiar como se comporta un MoE grande cuando se relajan los filtros, comparando respuestas con el modelo base y midiendo tasas de rechazo y toxicidad.
+- Despliegue en hardware de gama alta de consumo: la cuantizacion q4-lite reduce el peso a un rango manejable para estaciones con 24-48 GB de VRAM, permitiendo ejecutar un MoE de 35B nominales en local con llama.cpp o motores compatibles con GGUF.
+- Asistentes multimodales en local: al conservar el pipeline image-text-to-text, puede usarse para descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados sin enviar datos a la nube.
+- Generacion de codigo en pipelines internos: hereda las capacidades de programacion de Qwen4 y puede integrarse en entornos de desarrollo con requisitos de privacidad, siempre que se validen las salidas.
+- Procesamiento de documentacion tecnica bilingue en ingles y chino: util para equipos que trabajan con documentacion en ambos idiomas y necesitan resumenes o traduccion asistida.
+- Prototipado de agentes de investigacion: la ventana de contexto no esta documentada, por lo que su uso en agentes con historiales largos requiere validacion previa; aun asi, el bajo numero de parametros activos reduce la latencia por token frente a modelos densos.
+- Experimentacion academica con cuantizacion strata: el repo sirve como referencia para evaluar la perdida de calidad del esquema q4-lite frente a pesos originales en tareas de vision y lenguaje.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
-
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| IFEval (N=541) | Prompt-Level Strict Accuracy | 83,73 |
-| GSM8K (N=1.319) | Exact Match (Strict) | 93,1 |
-| ARC-Challenge (N=1.172) | Accuracy | 96,33 |
-| EvalPlus HumanEval+ (N=164) | Pass@1 (Plus) | 90,24 |
-| EvalPlus HumanEval+ (N=164) | Pass@1 (Base) | 95,73 |
-| GPQA-Diamond (segun model card) | Accuracy | 76,26 |
-| Promedio 3.196 benchmarks (segun model card) | Media | 90,85% (+1,93 pp vs. Qwen4-35B-A3B) |
-
-No se dispone de comparaciones independientes con otros modelos en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun pack:
-  - Compact: 11,49 GB de descarga; encaja completo en GPUs de 12 GB y funciona en GPUs de 6-8 GB.
-  - Balanced: 22,64 GB; recomendado para RTX 3090, 4090, 5070 Ti o Mac de 32 GB.
-  - Ultra: 28,08 GB; para RTX 5090, equipos de 48-64 GB o Mac Studio.
-- Sidecar PLE (fuera de VRAM, en RAM o SSD): Q4.gguf de 11,52 GB (para 16-32 GB de RAM) o Q8_0.gguf de 21,76 GB (para 48-64 GB de RAM).
-- Archivos complementarios: MTP.strata (0,38 GB), Vision.strata (0,89 GB), Loop.safetensors (0,15 GB) y tokenizer.
-- GPU recomendadas: RTX 3060 12G, RTX 4070, RTX 3090, RTX 4090, RTX 5070 Ti, RTX 5090; en Mac, equipos de 16 GB en adelante.
-- Opciones de despliegue: Strata Engine v0.2.26 o superior (motor nativo); para llama.cpp, LM Studio, Ollama o vision CUDA completa, el autor remite a la suite GGUF complementaria.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el repo GGUF ocupa 96,9 GB, aunque la variante q4-lite deberia reducir el peso efectivo; no se especifica el tamano exacto del archivo cuantizado. Como referencia, un MoE de 35B en q4 suele requerir entre 20 y 30 GB de VRAM o memoria unificada, pero este dato no esta confirmado para este modelo.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del repo, se necesitarian GPU con 48 GB o mas (A6000, A100 80 GB, H100) para cargar los pesos sin cuantizar; la variante q4-lite podria caber en RTX 4090 (24 GB) o RTX 5090 segun el tamano final del archivo, extremo no verificado.
+- Cabe en GPU de consumo: probablemente en RTX 4090 o superiores con la cuantizacion q4-lite, sujeto a confirmacion del tamano del archivo GGUF.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; la libreria declarada es "strata", por lo que puede requerir herramientas especificas del autor. vLLM y TGI no estan confirmados para este formato.
+- Latencia y throughput estimados: no disponible. El uso de MTP y de solo 3B parametros activos sugiere una latencia por token inferior a la de un modelo denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Jumping-Omni-Qwen4-35B-A3B-Uncensored-Strata | 35B nominales / 3B activos (20,48B en safetensors) | no disponible | Apache 2.0 | Hugging Face (este repo) | Cuantizado Strata v1.2, uncensored, multimodal |
-| Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | Apache 2.0 | Hugging Face (Qwen) | Version original con rechazos, sin cuantizar en este formato |
-| Jumping-Omni-Qwen4-35B-A3B-Uncensored (BF16) | 35B / 3B activos | no disponible | Apache 2.0 | Hugging Face (master-is-six) | Flagship sin perdida del que deriva esta cuantizacion |
-| strata-engine/Qwen4-35B-A3B-Strata | 35B / 3B activos | no disponible | Apache 2.0 | Hugging Face | Version Strata "stock", sin fine-tuning uncensored |
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored-Strata | 20,48B (nominal 35B) | ~3B | no disponible | apache-2.0 | GGUF (strata) |
+| Qwen4-35B-A3B (base) | 35B nominales | ~3B | no disponible | apache-2.0 | safetensors |
+| Jumping-Omni-Qwen4-35B-A3B-Uncensored (sin cuantizar) | 35B nominales | ~3B | no disponible | apache-2.0 | safetensors |
 
-Los datos de rendimiento comparativo entre estos modelos solo estan disponibles como afirmacion del autor (+1,93 pp frente al Qwen4-35B-A3B original); no se dispone de evaluaciones independientes.
+La comparativa con alternativas de otros fabricantes (por ejemplo, MoE de tamano similar de Mistral o DeepSeek) no esta disponible en la informacion proporcionada. La diferencia principal frente al base es el post-entrenamiento sin censura y la cuantizacion q4-lite; el rendimiento comparativo no puede evaluarse sin benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" y abliterated: elimina deliberadamente los mecanismos de rechazo, por lo que puede generar contenido inapropiado, ofensivo o peligroso sin filtros. No es apto para aplicaciones de cara al publico sin moderacion adicional.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente; deben tomarse con cautela.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- Longitud de contexto no especificada en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la cuantizacion puede incrementarlo, especialmente en el pack Compact.
-- La discrepancia entre los 35B nominales y los 20,48B declarados en safetensors sugiere que el artefacto publicado es una representacion comprimida; conviene verificar la fidelidad real frente al BF16 antes de usarlo en produccion.
-- El proceso de abliteration puede degradar capacidades de razonamiento o coherencia en tareas sensibles; no hay datos publicados al respecto.
-- Dependencia de un motor especifico (Strata Engine) para el formato .strata; para otros runners hay que recurrir a la suite GGUF complementaria.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de comunidad ni validacion externa.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin filtros conlleva responsabilidad legal y reputacional que debe evaluarse.
+- El post-entrenamiento "uncensored" elimina filtros de rechazo, lo que incrementa el riesgo de generar contenido toxico, ilegal o danino; no es apto para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; el post-entrenamiento con RL puede agravar la confianza en respuestas incorrectas.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto no documentada, lo que impide planificar su uso en tareas de contexto largo sin pruebas previas.
+- La cuantizacion q4-lite puede degradar la calidad respecto a los pesos originales; no se publican metricas de la perdida introducida.
+- Discrepancia entre el nombre comercial (35B) y los parametros reales declarados (20,48B), lo que puede inducir a error en la planificacion de recursos.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para despliegues automatizados.
+- Licencia apache-2.0 permisiva para uso comercial, pero el autor no ofrece garantias sobre el cumplimiento legal del contenido generado sin censura.
+- Dependencia de la libreria "strata" y del esquema propietario del autor; la compatibilidad con ecosistemas estandar (vLLM, TGI) no esta confirmada.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-Strata
-- Flagship BF16: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
-- Suite GGUF complementaria: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored-Strata
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Strata Engine: https://github.com/Niko1221/Strata
-- Repositorio de codigo y evaluacion: https://github.com/h1neolzr7f/Qwen4-35B-A3B-PostTrain-Suite
-- Perfil GitHub del autor: https://github.com/h1neolzr7f
-- Galeria web en vivo: https://huggingface.co/spaces/master-is-six/Web-Qwen4-Live-Gallery
-- Coleccion 35B-A3B MoE Flagship: https://huggingface.co/collections/master-is-six/35b-a3b-moe-flagship-series-qwen4-35b-a3b-6b15a8d88661322c185ab9df
-- Coleccion 35B Big Cup Specialists: https://huggingface.co/collections/master-is-six/qwen4-35b-a3b-uncensored-suite-bf16-day-0-gguf-6b136ce5ed01aac5897ff9f2
+- Version sin cuantizar del autor: https://huggingface.co/master-is-six/Jumping-Omni-Qwen4-35B-A3B-Uncensored
+- Paper, blog o repositorio del esquema strata: no disponible en la informacion proporcionada.

@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Gist es un clasificador de texto multilingüe desarrollado por Desert Ant Labs, diseñado específicamente para la generación de temas y etiquetas en publicaciones y artículos. A diferencia de los modelos basados en transformers, Gist emplea una arquitectura compacta de dos flujos que combina embeddings estáticos con n-gramas hasheados, eliminando por completo el transformer en la fase de inferencia. El modelo desplegable ocupa 74 MB (embedding multilingüe int8 con vocabulario podado más una pequeña cabeza fp16) y está pensado para ejecutarse íntegramente en dispositivo, sin coste por llamada.
+Gist es un clasificador de temas y etiquetas para publicaciones y articulos, desarrollado por Desert Ant Labs. A diferencia de los clasificadores basados en transformers, Gist emplea una arquitectura de dos flujos (two-stream) que combina una embedding estatica multilingue de 101 idiomas con caracteristicas de n-gramas hasheados, sin transformer en la fase de inferencia. El resultado es un modelo compacto de 74 MB que se ejecuta completamente en dispositivo, con coste por llamada nulo y latencia minima.
 
-El modelo resuelve el problema de la clasificación temática multilingüe en entornos con recursos limitados, cubriendo 101 idiomas y una taxonomía fija de 36 temas. Es relevante porque demuestra que tareas de etiquetado semántico pueden abordarse sin transformers, con un despliegue que abarca iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node. La versión actual de pesos es la v2.2.0, publicada bajo licencia source-available de Desert Ant Labs.
+El modelo resuelve un problema concreto: asignar de forma automatica entre uno y tres temas, de una taxonomia fija de 36, a textos cortos como titulos, posts o descripciones. Es multilingue por diseno (101 idiomas) y multi-etiqueta, lo que permite agregar las puntuaciones por item para obtener los temas dominantes de un canal o feed mediante la funcion `channelTopics`.
 
-Su diseño multi-etiqueta asigna de forma natural dos o tres temas por elemento, y permite agregar puntuaciones a nivel de colección (por ejemplo, temas de un canal o feed) mediante la función `channelTopics`, que es pura y no ejecuta el modelo.
+Su relevancia actual radica en el despliegue on-device: se distribuye en formato LiteRT (TFLite) y Core ML, con SDKs para Swift, Kotlin y JavaScript, y funciona en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node. La version 2.2.0 esta disponible en Hugging Face con 1165 descargas y 14 likes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador de dos flujos: embedding estático int8 + n-gramas hasheados, sin transformer en inferencia |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (optimizado para texto corto: títulos y descripciones) |
-| Tipos de cuantización | int8 (embedding), fp16 (cabeza Core ML), float32 (cabeza LiteRT) |
+| Arquitectura | Clasificador de dos flujos: embedding estatica int8 + n-gramas hasheados; sin transformer en inferencia |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (optimizado para texto corto: titulos, posts, descripciones) |
+| Tipos de cuantizacion | Embedding int8 con vocabulario podado; cabeza clasificadora en fp16 (Core ML) y float32 (LiteRT) |
 | Idiomas soportados | 101 |
-| Licencia | desert-ant-labs-source-available (source-available) |
-| Formato de pesos | Core ML (.mlmodelc), LiteRT (.tflite), embedding int8 (.i8), tokenizer Unigram (.bin) |
+| Licencia | desert-ant-labs-source-available (source-available, no open source) |
+| Formato de pesos | `.mlmodelc` (Core ML), `.tflite` (LiteRT), embedding int8 (`.i8` + `.json`), tokenizer Unigram (`.bin`) |
 
 ## Arquitectura y entrenamiento
 
-Gist no utiliza un transformer en inferencia. Su arquitectura consta de dos flujos: un embedding estático multilingüe de 101 idiomas cuantizado a int8 (64 MB, con vocabulario podado) que actúa como extractor de características semánticas, y una cabeza clasificadora pequeña que transforma características de dimensión 8448 en 36 probabilidades de tema. La cabeza se distribuye en dos formatos: Core ML (6 MB, fp16) para plataformas Apple y LiteRT (13 MB, float32) para Android, Linux, Windows, Node y web. El tokenizador es Unigram multilingüe de 4 MB.
+Gist es un clasificador de dos flujos que prescinde de transformer en la inferencia. El primer flujo es una embedding estatica multilingue de 101 idiomas, almacenada en int8 con vocabulario podado (64 MB), que actua como extractor de caracteristicas semanticas. El segundo flujo emplea n-gramas hasheados. Ambos flujos se fusionan en una cabeza clasificadora compacta que produce 36 probabilidades de tema a partir de un vector de caracteristicas de dimension 8448 (`features [1, 8448]` → `topic_probs [1, 36]`).
 
-El modelo está diseñado para texto corto (títulos, publicaciones, descripciones) y es multi-etiqueta por construcción: la salida es un vector de 36 probabilidades y se conservan los top-k temas por encima de un umbral ajustado en `gist_config.json`. La taxonomía de 36 temas está mapeada a IAB Content Taxonomy 2.2 (con IDs enteros estables) y a categorías de Apple Podcasts, lo que permite integrar la salida en sistemas existentes. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+La cabeza se distribuye en dos formatos: Core ML (6 MB, fp16) para plataformas Apple y LiteRT (13 MB, float32) para Android, Linux, Windows, Node y web. El tokenizer es Unigram multilingue (4 MB). No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. La innovacion tecnica principal es la eliminacion del transformer en inferencia, lo que permite un despliegue de 74 MB con coste por llamada nulo y ejecucion totalmente on-device.
 
 ## Capacidades
 
-- Clasificación temática multilingüe de texto corto en 36 temas fijos, con soporte para 101 idiomas.
-- Clasificación multi-etiqueta: asigna de forma natural dos o tres temas por elemento, con puntuaciones por tema.
-- Agregación a nivel de colección mediante `channelTopics`, que combina los temas de cada publicación en temas de canal o feed, con soporte opcional de decaimiento por recencia (half-life configurable).
-- Ejecución completamente en dispositivo, sin coste por llamada ni dependencia de red.
-- Despliegue multiplataforma: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
-- SDKs en Swift, Kotlin y JavaScript/TypeScript, con variante inglesa de 15 MB frente a la multilingüe de 74 MB.
-- Salida con slug, nombre y puntuación por tema, más un mapa completo de 36 puntuaciones.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso; es exclusivamente un clasificador.
+- Clasificacion de texto multi-etiqueta sobre una taxonomia fija de 36 temas (la mayoria de items reciben dos o tres temas).
+- Clasificacion multilingue en 101 idiomas, incluyendo ejemplos en espanol ("Como invertir en fondos indexados" → finance) y chino ("投资指数基金入门" → finance).
+- Agregacion de temas a nivel de canal o feed mediante `channelTopics`, con soporte de decaimiento por recencia (half-life configurable).
+- Salida de puntuaciones por tema (`scores`, 36 entradas) ademas de la clasificacion top-k con umbral ajustado.
+- Mapeo de los 36 temas a taxonomias estandar de la industria: IAB Content Taxonomy 2.2 (con ID entero estable) y categorias de Apple Podcasts.
+- Ejecucion on-device en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
+- Variante solo-ingles de 15 MB para texto en ingles y escritura latina (seleccionable solo desde el SDK de Swift).
+- No soporta tool calling, function calling, agentes ni generacion de texto: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Etiquetado automático de publicaciones en redes sociales: dado un título o descripción, Gist devuelve los temas principales en cualquiera de los 101 idiomas soportados, permitiendo categorizar contenido generado por usuarios sin enviar datos a un servidor.
-- Moderación y organización de foros comunitarios: integrado en la app móvil, clasifica hilos entrantes en temas como tecnología, finanzas o mascotas para enrutarlos al canal adecuado, con latencia de inferencia local y sin coste por publicación.
-- Generación de temas a nivel de canal o feed: usando `channelTopics` sobre las publicaciones de un creador, se obtienen los temas dominantes del canal con su cuota de participación, útil para recomendaciones y páginas de descubrimiento.
-- Enriquecimiento de metadatos en pipelines editoriales: en un servicio Node o Linux, Gist puede etiquetar lotes de artículos con la taxonomía IAB 2.2, facilitando la integración con sistemas publicitarios y de análisis existentes.
-- Clasificación de episodios de podcast: el mapeo directo a categorías de Apple Podcasts permite asignar temas a episodios a partir de su título y descripción, agilizando la publicación y el descubrimiento.
-- Filtrado y personalización en el navegador: la variante LiteRT para web permite clasificar contenido en el cliente, habilitando recomendaciones y filtros temáticos sin exponer el texto del usuario a un backend.
-- Procesamiento offline en dispositivos sin conectividad: al ejecutarse íntegramente en local, resulta adecuado para aplicaciones de notas o lectores RSS que necesitan organizar contenido sin acceso a red.
+- Etiquetado automatico de blogs y publicaciones: pasar titulo y descripcion a `classify` para obtener los temas de cada articulo y alimentar sistemas de recomendacion o busqueda facetada, sin coste por inferencia.
+- Organizacion de feeds de podcasts: usar `scores` por episodio y `channelTopics` para derivar los temas dominantes de un canal, con decaimiento por recencia para reflejar la linea editorial actual.
+- Moderacion y enrutado de contenido en el cliente: clasificar posts en el propio dispositivo (iOS, Android, navegador) antes de enviarlos al servidor, reduciendo latencia y preservando privacidad.
+- Filtrado y personalizacion en aplicaciones moviles: la variante inglesa de 15 MB permite clasificar en tiempo real en apps con recursos limitados, sin conexion de red.
+- Enriquecimiento de datos en pipelines de backend: integrar el paquete de Node (`@desert-ant-labs/gist/native`) para etiquetar lotes de titulos y descripciones y unir la salida a sistemas existentes mediante el crosswalk de IAB y Apple Podcasts.
+- Analitica de contenido editorial: agregar las puntuaciones de todos los posts de un medio para medir la distribucion tematica de su produccion y detectar desviaciones respecto a la estrategia editorial.
+- Clasificacion multilingue en foros y comunidades: aplicar el modelo a contenido en cualquiera de los 101 idiomas soportados para categorizar hilos y comentarios de forma homogenea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el modelo desplegable ocupa 74 MB en la variante multilingüe y 15 MB en la inglesa, por lo que cabe en memoria de cualquier dispositivo móvil o de escritorio.
-- GPU recomendadas: no requiere GPU; la inferencia se ejecuta en CPU (o en el hardware disponible vía Core ML en Apple y LiteRT en el resto).
-- Cabe en cualquier GPU de consumo, aunque no es necesario disponer de una: el modelo está diseñado para ejecución en dispositivo.
-- Opciones de despliegue: SDKs oficiales para Swift (Core ML), Kotlin (LiteRT) y JavaScript/TypeScript (LiteRT para navegador y núcleo nativo para Node). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no se han publicado cifras concretas en la información disponible; el autor destaca ejecución local con coste cero por llamada.
+- El modelo desplegable ocupa 74 MB (variante multilingue) o 15 MB (variante solo-ingles), por lo que cabe en cualquier dispositivo movil o de escritorio moderno.
+- No requiere GPU dedicada: la inferencia se ejecuta en CPU mediante LiteRT o Core ML.
+- Plataformas soportadas: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
+- Opciones de despliegue: SDKs oficiales para Swift (Swift Package Manager), Kotlin (Maven, `ai.desertant:gist`) y JavaScript (`@desert-ant-labs/gist` para navegador y Node).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor indica coste por llamada nulo y ejecucion totalmente on-device.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Temas | Tamaño | Licencia | Despliegue |
-|---|---|---|---|---|---|---|
-| Gist (desert-ant-labs) | Clasificador sin transformer (embedding estático + n-gramas) | 101 | 36 fijos | 74 MB (15 MB inglés) | source-available | On-device multiplataforma |
-| Modelos de clasificación basados en transformers (p. ej. variantes de BERT/XLM-R) | Transformer encoder | Variable, habitualmente decenas | Depende del fine-tuning | Cientos de MB a varios GB | Variable | Servidor o dispositivo con más recursos |
-| Clasificadores de texto ligeros tipo fastText | Bolsa de n-gramas | Decenas | Depende del entrenamiento | Decenas de MB | MIT | CPU, multiplataforma |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Gist con alternativas concretas; la comparación anterior es estructural.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (clasificadores de temas on-device sin transformer). Como referencia de categoria, los clasificadores basados en transformers como los modelos BERT multilingues requieren ordenes de magnitud mas de memoria y computo, pero no se dispone de datos de rendimiento de Gist para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La taxonomía está fija en 36 temas; no es posible añadir temas personalizados sin reentrenar o adaptar el modelo.
-- Optimizado para texto corto (títulos y descripciones); su rendimiento en documentos largos no está documentado.
-- No genera texto ni razona: es exclusivamente un clasificador, por lo que no sirve para tareas generativas o de tool calling.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí puede asignar temas incorrectos en textos ambiguos o muy cortos.
-- La licencia es source-available, no open source: es necesario revisar los términos en el enlace de licencia antes de un uso comercial.
-- No se han publicado datos sobre sesgos por idioma o dominio, ni métricas de precisión por idioma.
-- La variante inglesa de 15 MB solo puede seleccionarse desde el SDK de Swift; el resto de plataformas usa la multilingüe de 74 MB.
-- El modelo fue creado en julio de 2026 y actualizado en diciembre de 2026; conviene verificar la versión de pesos (v2.2.0) y la compatibilidad de los SDKs (6.0.1) en producción.
+- La licencia `desert-ant-labs-source-available` no es open source; es necesario revisar los terminos en https://license.desertant.com/ antes de cualquier uso comercial.
+- El modelo esta disenado para texto corto (titulos, posts, descripciones); no se ha validado para documentos largos y no dispone de ventana de contexto documentada.
+- La taxonomia es fija de 36 temas; no admite categorias personalizadas ni ampliacion sin reentrenamiento.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Riesgo de clasificacion erronea en textos ambiguos, muy cortos o con jerga; el umbral ajustado y el top-k deben validarse en el dominio de produccion.
+- No se han publicado datos sobre sesgos por idioma o dominio en la informacion disponible.
+- La variante solo-ingles (15 MB) solo puede seleccionarse desde el SDK de Swift; en el resto de plataformas debe usarse la variante multilingue de 74 MB.
+- El contenido de la model card se genera desde el repositorio `desert-ant-core`; los cambios en Hugging Face se sobrescriben.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/gist
 - Pesos v2.2.0: https://huggingface.co/desert-ant-labs/gist/tree/v2.2.0
-- Demo en vivo (Space): https://huggingface.co/spaces/desert-ant-labs/gist-demo
-- Demo oficial: https://desertant.com/models/gist/
+- Crosswalk de taxonomias: https://huggingface.co/desert-ant-labs/gist/blob/v2.2.0/taxonomy_crosswalk.json
+- Demo: https://desertant.com/models/gist/
 - Licencia: https://license.desertant.com/
-- Repositorio core (SDKs y documentación): https://github.com/Desert-Ant-Labs/desert-ant-core
-- Documentación de requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
-- Documentación de requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
-- Documentación de requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
+- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
+- Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
+- Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "KKartikos/Huawei-PanGu-Models",
+  "slug": "kkartikos-huawei-pangu-models",
+  "author": "KKartikos",
+  "url": "https://huggingface.co/KKartikos/Huawei-PanGu-Models",
+  "created_at": "2026-12-10T04:59:50.000Z",
+  "updated_at": "2026-12-10T04:59:50.000Z",
+  "license": "deepfloyd-if-license",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:deepfloyd-if-license",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Huawei PanGu - Wikipedia",
+      "url": "http://go/v1/AbtxXq_4HHY6axoySAFr_FoGOSIHPjQtXXKxcL7rgORAbo6dTSMbWugoZp6VM4dN_XZI2YpBOlC73UyK37wintqUSzSWnD1RPrQAYFMrZTDf9xgOO2CDMcoeaYbrWZmenGua1lcjq_j12Xd_wKo4gxsu6lAR-CFpg5sTtBnXf7rzyRTgPxnL5746gE7WIiObQwdNuiXziUBkYYXMCg",
+      "snippet": "First Layer (L0): Comprises PanGu's five basic large models to provide a variety of capabilities for different industry scenarios."
+    },
+    {
+      "title": "What is Pangu Large Models",
+      "url": "http://go/v1/AbtxXq_4HHY6axoySAFr_FoGOSIHPjQtXXKxcL7rgocvlj82NH3TPZks3ZVgntiXXUY6zlrfz5pVkkrImBgRr2p_CUdB-qkpjVEjuxl8IMEZXPXUeCfbCl0j4JuB-vrBAVHc39ienyink8LKOWV0qa_vO8zISsjVfdrBRmdbXMvELpc08V3rxY0n6W-PLzOS3qfZLnce09duL1hy6u67EctnkGlp3LdvGOh6Ysjj-YTQ5bnzNYNkJDISmSonkZeuXUCZr7FpinT5ipabyuTKMRMP",
+      "snippet": "We cannot provide a description for this page right now"
+    }
+  ]
+}

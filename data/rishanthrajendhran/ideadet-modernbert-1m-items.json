@@ -49,31 +49,5 @@
   "renamed_to": "rishanthrajendhran/IdeaLens-ModernBERT-L-PerItem",
   "renamed_at": "2026-11-17T09:21:16.943Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - AnswerDotAI/ModernBERT: Bringing BERT into modernity via both ...",
-      "url": "https://github.com/AnswerDotAI/ModernBERT",
-      "snippet": "This is the research repository for ModernBERT, focused on pre-training and evaluations. If you&#x27;re seeking the HuggingFace version, designed to integrate with any common pipeline, please head to the ModernBERT Collection on HuggingFace ModernBERT is a collaboration between Answer.AI, LightOn, and friends."
-    },
-    {
-      "title": "rishanthrajendhran (Rishanth Rajendhran) - Hugging Face",
-      "url": "https://huggingface.co/rishanthrajendhran/datasets",
-      "snippet": "rishanthrajendhran&#x27;s datasets2 Sort: Recently updated rishanthrajendhran/POLARIS Viewer •Updated 22 days ago•1.57k• 83"
-    },
-    {
-      "title": "ModernBERT · Hugging Face",
-      "url": "https://huggingface.co/docs/transformers/model_doc/modernbert",
-      "snippet": "ModernBERT ModernBERT is a modernized version of BERT trained on 2T tokens. It brings many improvements to the original architecture such as rotary positional embeddings to support sequences of up to 8192 tokens, unpadding to avoid wasting compute on padding tokens, GeGLU layers, and alternating attention."
-    },
-    {
-      "title": "Rishanth Rajendhran",
-      "url": "https://rishanthrajendhran.github.io/",
-      "snippet": "My research focuses on analysing and improving generations by large language models, particularly long-context reasoning, factuality, and reinforcement learning from human/AI feedback."
-    },
-    {
-      "title": "RishanthRajendhran (Rishanth Rajendhran) · GitHub",
-      "url": "https://github.com/RishanthRajendhran/",
-      "snippet": "RishanthRajendhran has 44 repositories available. Follow their code on GitHub."
-    }
-  ]
+  "sources": []
 }

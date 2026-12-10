@@ -2,61 +2,52 @@
 
 ## Resumen
 
-El modelo `abhirajratna/anlp-a2-moe-v2` es un transformer decoder-only entrenado desde cero para traducción automática de vietnamita a inglés y de japonés a inglés. Lo publica el usuario abhirajratna en Hugging Face y forma parte de una serie de cinco modelos que solo se diferencian en la capa feed-forward; esta variante concreta usa una mezcla de expertos (MoE) con 4 expertos enrutados y top-1. Resuelve el problema clásico de traducción bidireccional vi/ja hacia inglés con un modelo muy compacto.
+anlp-a2-moe-v2 es un modelo de traduccion automatica decoder-only entrenado desde cero por el usuario abhirajratna (autor individual, sin organizacion detras) como parte de una asignacion academica de la asignatura ANLP. Resuelve un problema acotado: la traduccion de vietnamita a ingles y de japones a ingles, con un vocabulario BPE compartido entre los tres idiomas. Es relevante no por su rendimiento absoluto, sino como ejemplo didactico de comparacion de capas feed-forward en un transformer pequeno: es una de cinco variantes que solo difieren en dicha capa.
 
-El modelo tiene 33.579.520 parámetros totales y 20.996.608 activos por token, con 8 capas, d_model de 512 y 8 cabezas de atención. El vocabulario es de 16.384 tokens con BPE a nivel de byte compartido entre los tres idiomas. Su rasgo más relevante es que se trata de un ejercicio académico de análisis y modelado de lenguaje natural (tag `anlp-assignment`), por lo que su valor está más en la comparación de arquitecturas densas frente a MoE que en un uso productivo en producción.
+La arquitectura es un transformer decoder-only de 8 capas, d_model 512 y 8 cabezas de atencion, con una capa feed-forward de tipo mixture-of-experts de 4 expertos enrutados (top-1) y anchura oculta de 512 por experto. Tiene 33,6 millones de parametros totales y 21,0 millones activos por token. El contexto maximo no esta documentado en la informacion disponible.
 
-En el split de test de 24.792 tripletas alcanza BLEU global de 38,05 y chrF de 60,01 con decodificación greedy, con una perplejidad agregada de 4,000. La ausencia de licencia explícita y de información sobre la longitud de contexto limita seriamente su adopción comercial sin consultar antes al autor.
+El modelo se entreno con 114,3 millones de tokens (sin contar padding) durante 3 epocas y 9.933 pasos, sobre el dataset belumind/en-vi-ja-curated-500k-triplets. En el split de test alcanza BLEU de 42,82 en vi→en y 33,19 en ja→en. Es un artefacto de investigacion con 12 descargas, sin licencia declarada, y no esta pensado para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con capa feed-forward MoE (4 expertos enrutados, top-1, ancho de experto 512, router en float32) |
+| Arquitectura | Transformer decoder-only con FFN de tipo mixture-of-experts (4 expertos enrutados, top-1) |
 | Parametros totales | 33.579.520 |
 | Parametros activos | 20.996.608 por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo solo distribuye pesos safetensors sin documentar variantes cuantizadas) |
-| Idiomas soportados | vietnamita, japones, ingles (con foco en vi→en y ja→en) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | vietnamita (vi), japones (ja), ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Dimensiones internas | 8 capas, d_model 512, 8 cabezas de atencion |
-| Vocabulario | 16.384 tokens, BPE a nivel de byte compartido vi/ja/en |
-| Dataset de entrenamiento | belumind/en-vi-ja-curated-500k-triplets |
-| Tokens de entrenamiento (sin padding) | 114.291.660 (3 epocas, 9.933 pasos) |
-| Learning rate maximo | 0,001 |
+| Formato de pesos | safetensors (repo de 0,1 GB, incluye codigo en `code/part1/` y `tokenizer.json`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer decoder-only autoregresivo entrenado desde cero, no de un modelo derivado de un checkpoint preentrenado. La particularidad de esta variante es la capa feed-forward, que sustituye el bloque denso habitual por una mezcla de expertos con 4 expertos enrutados, seleccion top-1 y ancho oculto de 512 por experto, con el router calculado en float32. El resto del modelo se mantiene fijo respecto a las otras cuatro variantes de la serie: 8 capas, d_model de 512 y 8 cabezas. Esta configuracion activa aproximadamente el 62,5 % de los parametros totales por token, lo que permite separar el efecto del enrutamiento del de la profundidad o el ancho del modelo en la comparativa de la practica academica.
+El modelo es un transformer decoder-only de 8 capas con d_model 512 y 8 cabezas de atencion. La innovacion respecto a un transformer estandar esta en la capa feed-forward: en lugar de una FFN densa, usa un mixture-of-experts con 4 expertos enrutados, seleccion top-1 y anchura oculta de 512 por experto. El router se mantiene en float32, un detalle habitual para estabilizar el enrutamiento en modelos MoE pequenos. El vocabulario es de 16.384 tokens con BPE a nivel de byte, compartido entre los tres idiomas.
 
-El entrenamiento uso el dataset `belumind/en-vi-ja-curated-500k-triplets`, con un total de 114.291.660 tokens sin padding a lo largo de 3 epocas y 9.933 pasos, con un learning rate maximo de 0,001. No se documenta en la informacion disponible el uso de RLHF, DPO, SFT u otras fases de alineacion posteriores al preentrenamiento. El formato de entrada es un prompt con el token de idioma origen y el separador, por ejemplo `<|vi|> source <|en|>`, tras el cual el modelo genera la traduccion en ingles y el token `<|eos|>`. No se menciona ninguna innovacion adicional como decodificacion especulativa, atencion lineal ni mecanismos hibridos.
+El entrenamiento cubre 114.291.660 tokens no-pad en 3 epocas (9.933 pasos) con un learning rate maximo de 0,001. El dataset es belumind/en-vi-ja-curated-500k-triplets, con 24.792 tripletas (49.584 traducciones) reservadas para test. No se documenta en la informacion disponible si hubo RLHF, DPO ni ninguna fase de alineacion posterior; por el caracter academico del proyecto, es probable que el entrenamiento sea puramente de modelado de lenguaje sobre pares de traduccion, pero esto no se confirma. El formato de entrada es `<|vi|> origen <|en|>` (o `<|ja|> ...`), y el modelo continua generando la traduccion al ingles hasta `<|eos|>`.
 
 ## Capacidades
 
-- Traduccion de vietnamita a ingles y de japones a ingles en una unica direccion de salida.
-- Generacion de texto autoregresiva condicionada por tokens de idioma (`<|vi|>`, `<|ja|>`, `<|en|>`).
-- Manejo de vocabulario a nivel de byte, lo que evita tokens fuera de vocabulario en los idiomas cubiertos.
-- Modelado de secuencias cortas a medias propio de un modelo de 8 capas y 33,6 millones de parametros.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes, razonamiento multi-paso ni modo de pensamiento.
-- No se documentan capacidades de vision, audio ni multimodalidad.
-- No se documenta un modo de instrucciones ni ajuste conversacional; el modelo esta pensado para una tarea de traduccion concreta.
+- Traduccion vietnamita → ingles y japones → ingles en un unico modelo con vocabulario compartido.
+- Generacion autoregresiva de texto condicionada por tokens de idioma especiales (`<|vi|>`, `<|ja|>`, `<|en|>`).
+- Manejo de texto en tres idiomas a nivel de tokenizacion (BPE de byte), incluido japones sin segmentacion previa.
+- Capacidad de comparacion arquitectonica: al ser una de cinco variantes que solo cambian la FFN, permite aislar el efecto del MoE frente a alternativas densas.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues limitadas estrictamente a vi, ja y en; no hay evidencia de generalizacion a otros idiomas.
 
 ## Casos de uso
 
-- Traduccion vi→en en pipelines de localizacion: el modelo acepta la secuencia `<|vi|> texto <|en|>` y devuelve la traduccion en ingles con `<|eos|>`, lo que permite integrarlo como paso de un sistema de localizacion batch.
-- Traduccion ja→en para contenidos tecnicos y de producto: util para trasladar documentacion o fichas de producto escritas en japones a ingles con un coste de computo minimo.
-- Preprocesado de corpus para entrenamiento: se puede usar para normalizar tripletas en vietnamita y japones a ingles antes de alimentar otros modelos mayores o para aumentar datos.
-- Baseline academico y experimento de ablacion: su proposito declarado es comparar variantes de la capa feed-forward, por lo que sirve como referencia reproducible en trabajos sobre MoE frente a modelos densos.
-- Prototipado rapido en portatiles y entornos sin GPU: al ocupar alrededor de 134 MB en fp32 cabe en memoria de CPU y permite iterar sin infraestructura dedicada.
-- Generacion de subtitulos para video en vietnamita o japones: la salida en ingles se puede acoplar a un motor de segmentacion de subtitulos para obtener versiones traducidas.
-- Analisis de opiniones y resenas: traduccion previa de resenas vi/ja a ingles para su posterior procesado con herramientas de analitica de texto.
-- Evaluacion de despliegue en edge: por su tamano reducido es candidato a pruebas de inferencia en dispositivos con recursos limitados, siempre que se resuelva el formato de pesos.
+- Evaluacion academica de arquitecturas MoE: el modelo sirve para comparar, con el mismo presupuesto de entrenamiento y datos, el rendimiento de una FFN MoE top-1 frente a las otras cuatro variantes del proyecto, midiendo BLEU y perplejidad por direccion de traduccion.
+- Prototipado de pipelines de traduccion vi→en en entornos con recursos muy limitados: con 21 millones de parametros activos y un repo de 0,1 GB, cabe en cualquier GPU consumer e incluso en CPU para lotes pequenos.
+- Generacion de subtitulos o documentacion tecnica de vietnamita a ingles en proyectos internos sin requisitos de calidad de produccion, como paso previo a una revision humana.
+- Traduccion de contenido japones a ingles en volumen bajo dentro de un flujo de investigacion, usando el formato de prompt con tokens de idioma para forzar la direccion.
+- Baseline para experimentos de destilacion o poda: su tamano reducido y su naturaleza MoE lo hacen util como punto de partida para estudiar el enrutamiento de expertos en modelos pequenos.
+- Docencia y reproducibilidad: el codigo de carga se distribuye en el propio repo (`code/part1/`), lo que facilita replicar la inferencia y auditar el formato de entrada en un curso o taller.
 
 ## Benchmarks y rendimiento
 
-Split de test de 24.792 tripletas, equivalentes a 49.584 traducciones. Decodificacion greedy. Firma sacreBLEU: `nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0`.
+Resultados publicados por el autor en el split de test (24.792 tripletas, 49.584 traducciones), decodificacion greedy:
 
 | Metrica | vi→en | ja→en | Global |
 |---|---|---|---|
@@ -64,44 +55,44 @@ Split de test de 24.792 tripletas, equivalentes a 49.584 traducciones. Decodific
 | BLEU (greedy) | 42,82 | 33,19 | 38,05 |
 | chrF (greedy) | 62,95 | 57,07 | 60,01 |
 
-No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Firma sacreBLEU: `nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0`. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 134 MB para los pesos (33,6 M de parametros × 4 bytes).
-- VRAM estimada en fp16/bf16: aproximadamente 67 MB.
-- VRAM estimada en int8: aproximadamente 34 MB, siempre que se cuantice manualmente.
-- VRAM estimada en int4: aproximadamente 17 MB, no documentada por el autor.
-- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) queda muy por encima de lo necesario; tambien es viable en iGPU y en CPU.
-- Cabe sin problema en GPU consumer; no requiere A100 ni H100 para inferencia.
-- Opciones de despliegue: el repo distribuye el codigo en `code/part1/` con la funcion `load_pretrained`, de modo que el uso previsto es PyTorch con `transformers` no aplica directamente. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (33,6 millones de parametros, unos 134 MB de pesos) y alrededor de 70 MB en fp16; el repo completo ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, GTX 1650) es mas que suficiente; tambien funciona en CPU para inferencia interactiva.
+- Cabe holgadamente en GPU consumer y en hardware integrado; no requiere A100 ni H100.
+- Opciones de despliegue: al incluir codigo propio de carga (`load_pretrained` desde `code/part1/`) y tokenizer de Hugging Face, la via natural es PyTorch nativo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF hace improbable un despliegue directo en estas herramientas sin conversion manual.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera inferencia en milisegundos por frase en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de modelos comparables de terceros. El autor indica que este modelo es uno de cinco variantes de la misma serie que solo se diferencian en la capa feed-forward, pero no se publican las especificaciones ni los resultados de las otras cuatro.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. A modo de referencia estructural, se compara con alternativas genericas de la misma categoria (traduccion multilingue de codigo abierto), sin cifras de rendimiento verificadas para este modelo frente a ellas:
 
-| Modelo | Parametros | Contexto | BLEU global | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| abhirajratna/anlp-a2-moe-v2 | 33,6 M (21,0 M activos) | no disponible | 38,05 | no disponible | Hugging Face |
-| Otras variantes de la serie | no disponible | no disponible | no disponible | no disponible | no disponible |
+| anlp-a2-moe-v2 | 33,6 M totales / 21,0 M activos | no disponible | vi, ja, en | no disponible | Hugging Face (12 descargas) |
+| Helsinki-NLP opus-mt (variantes vi-en, ja-en) | ~70-80 M por par | 512 tokens aprox. | pares especificos | CC-BY 4.0 (segun variante) | Hugging Face, ampliamente usado |
+| NLLB-200 distilled 600M | 600 M | 512 tokens | 200 idiomas | CC-BY-NC 4.0 | Hugging Face |
+| M2M-100 418M | 418 M | 1024 tokens | 100 idiomas | MIT | Hugging Face |
 
-No disponible para alternativas externas: los modelos de traduccion multilingue de referencia (por ejemplo, familia NLLB o Marian) no aparecen en la informacion proporcionada, por lo que no se incluyen cifras que no se puedan contrastar.
+La comparacion de rendimiento real entre estos modelos y anlp-a2-moe-v2 no esta disponible; las cifras de parametros y contexto de las alternativas son orientativas y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, lo que impide confirmar si se permite el uso comercial; hay que contactar con el autor antes de cualquier despliegue productivo.
-- El modelo solo traduce en la direccion vi→en y ja→en; no se documenta traduccion inversa ni entre vietnamita y japones.
-- Se desconoce la longitud de contexto soportada, lo que impide garantizar el comportamiento con documentos largos.
-- Al ser un modelo de 33,6 millones de parametros entrenado solo 3 epocas sobre 114 millones de tokens, es esperable una cobertura limitada de vocabulario especializado, nombres propios y dominios tecnicos.
-- No se documenta ninguna fase de alineacion (RLHF, DPO), por lo que no hay garantias de estilo, seguridad ni formato de salida controlado.
-- No se documenta mitigacion de sesgos; el dataset de entrenamiento y su curaduria no estan descritos en detalle en la informacion disponible.
-- Riesgo de alucinacion y de omisiones en la traduccion, habitual en modelos pequenos entrenados con pocas epocas.
-- Etiquetado como `anlp-assignment`: es un trabajo academico, sin mantenimiento ni soporte comprometidos.
-- El repo ocupa 0,1 GB e incluye codigo propio; la integracion con herramientas estandar de inferencia no esta verificada.
+- Licencia no declarada: sin licencia explicita no hay permiso claro para uso comercial; debe asumirse uso restringido a investigacion hasta que el autor la defina.
+- Proyecto academico: es una entrega de asignatura, sin garantias de mantenimiento, soporte ni correccion de errores.
+- Riesgo de alucinacion y de traduccion infiel, especialmente en japones → ingles, donde el BLEU cae a 33,19 frente a 42,82 en vietnamita → ingles.
+- Solo traduce hacia ingles; no se documenta calidad en las direcciones inversas ni entre vi y ja.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento con documentos largos, y el entrenamiento con 114 millones de tokens sugiere una cobertura limitada de dominio y registro.
+- Sesgos desconocidos: no se documenta analisis de sesgos, y el dataset de entrenamiento (500k tripletas curadas) puede arrastrar sesgos de dominio o de estilo.
+- No apto para produccion: con 12 descargas, cero likes y un entrenamiento de 3 epocas, no hay evidencia de robustez fuera del split de test.
+- El formato de entrada depende de tokens especiales exactos (`<|vi|>`, `<|ja|>`, `<|en|>`, `<|eos|>`); un prompt mal formado degrada la salida sin aviso.
+- No se documentan cuantizaciones ni pesos GGUF, lo que limita el despliegue en herramientas de inferencia ligera sin trabajo adicional de conversion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abhirajratna/anlp-a2-moe-v2
 - Dataset de entrenamiento: https://huggingface.co/datasets/belumind/en-vi-ja-curated-500k-triplets
-- Referencia de la firma de evaluacion sacreBLEU 2.6.0: https://github.com/mjpost/sacrebleu
+- Repositorio de sacreBLEU (firma de evaluacion): https://github.com/mjpost/sacrebleu
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

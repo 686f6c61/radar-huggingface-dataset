@@ -2,122 +2,112 @@
 
 ## Resumen
 
-`lepinet-dinov3-convnextl` es un modelo de clasificacion de imagenes especializado en la identificacion de lepidopteros (mariposas y polillas) a partir de una fotografia. Lo desarrolla gmougeot dentro del proyecto lepinet y esta construido sobre el backbone DINOv3 ConvNeXt-L de Meta (variante `timm/convnext_large.dinov3_lvd1689m`), ajustado de extremo a extremo y rematado con un clasificador coseno de 1536 dimensiones. Cuenta con 217.126.600 parametros (unos 217 M) y un repositorio de 2,5 GB.
+Lepinet DINOv3 ConvNeXt-L es un modelo de clasificación de imágenes especializado en la identificación de lepidópteros (mariposas y polillas) a partir de una fotografía. Lo desarrolla Guillaume Mougeot dentro del proyecto lepinet, y se apoya en el backbone DINOv3 ConvNeXt-L de Meta (variante `convnext_large.dinov3_lvd1689m` de timm), afinado de extremo a extremo y coronado por un clasificador coseno de 1536 dimensiones. Con 217 millones de parámetros, es la variante de tamaño medio de la familia lepinet, que también incluye un EfficientNetV2-S de 37 M y un BioCLIP-2 ViT-L/14 de 321 M.
 
-El modelo resuelve una tarea de taxonomia jerarquica: para cada imagen devuelve simultaneamente probabilidades de especie (12.041 clases), genero (4.333) y familia (102), de forma coherente, ya que las dos ultimas se derivan de las probabilidades de especie mediante el mapa de padres taxonomico. Es la variante de tamano medio del proyecto lepinet y, segun su model card, iguala en precision al modelo recomendado `lepinet-bioclip2-vitl14` (321 M) y lo supera en fotografias corrientes de GBIF, aunque pierde frente a este cuando se aplican umbrales de confianza exigentes.
+El modelo resuelve un problema taxonómico concreto: dado un recorte de un único insecto, devuelve de forma simultánea y coherente la especie (12.041 clases), el género (4.333) y la familia (102), calculando los dos rangos superiores a partir de las probabilidades de especie. Está pensado para trampas de luz y cámaras trampa, donde el volumen de imágenes es alto y la precisión a nivel de especie es crítica. Su relevancia actual radica en que ofrece un equilibrio poco habitual: rinde a la altura de modelos tres veces mayores en imágenes de trampa de luz y se distribuye en ONNX, ejecutable con solo `onnxruntime`.
 
-Su relevancia practica esta en el despliegue: se distribuye exclusivamente en formato ONNX (fp32, fp16 e int8) y funciona solo con `onnxruntime`, sin necesidad de PyTorch, lo que permite ejecutarlo tanto en GPU como en CPU convencional con latencias de decenas de milisegundos por imagen.
+La entrada es una imagen RGB de 320×320 píxeles de un solo insecto. La salida incluye probabilidades por rango, logits de especie calibrados y un embedding de 1536 dimensiones reutilizable para búsqueda o agrupamiento. El repositorio ocupa 2,5 GB e incluye tres variantes de pesos (fp32, fp16 e int8).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv3 ConvNeXt-L (backbone `timm/convnext_large.dinov3_lvd1689m`) ajustado de extremo a extremo, mas clasificador coseno de 1536 dimensiones |
-| Parametros totales | 217.126.600 (217 M) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagen; entrada fija de 320x320 pixeles) |
-| Tipos de cuantizacion | fp32, fp16 (GPU) e int8 (CPU); en int8 las capas MLP de salida usan cuantizacion weight-only de 8 bits |
-| Idiomas soportados | no aplica (modelo de vision); las etiquetas de salida son nombres cientificos en nomenclatura latina |
-| Licencia | dinov3-license (identificador `other`), con peticion adicional de uso no comercial sobre los datos de entrenamiento |
-| Formato de pesos | ONNX: `model.onnx` (fp32, 869 MB), `model_fp16.onnx` (476 MB), `model_int8.onnx` (245 MB); el repositorio tambien declara la etiqueta safetensors |
-| Tamano de entrada | imagen RGB de un unico insecto, 320x320, valores en [0, 1] (la normalizacion esta dentro del grafo) |
-| Salidas | probabilidades de especie, genero y familia; logits de especie calibrados; embedding de 1536 dimensiones |
-| Rango taxonomico | 12.041 especies, 4.333 generos, 102 familias |
-| Modelo base | `timm/convnext_large.dinov3_lvd1689m` |
-| Libreria | onnxruntime (>= 1.22 para el fichero int8) |
+| Arquitectura | DINOv3 ConvNeXt-L (timm `convnext_large.dinov3_lvd1689m`) afinado end-to-end + clasificador coseno de 1536 d |
+| Parametros totales | 217.126.600 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 320×320 RGB) |
+| Tipos de cuantizacion | fp32 (869 MB), fp16 (476 MB), int8 (245 MB) |
+| Idiomas soportados | no aplica (clasificación de imágenes; etiquetas taxonómicas latinas) |
+| Licencia | DINOv3 License, con petición de uso no comercial para los datos de entrenamiento |
+| Formato de pesos | ONNX (`model.onnx`, `model_fp16.onnx`, `model_int8.onnx`); safetensors en el repo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un backbone convolucional ConvNeXt-L preentrenado con el metodo DINOv3 (autoaprendizaje autosupervisado a gran escala desarrollado por Meta) y lo ajusta de extremo a extremo para clasificacion taxonomica. Sobre las caracteristicas extraidas se aplica un clasificador coseno que produce un embedding de 1536 dimensiones y las probabilidades de las 12.041 especies. Las predicciones de genero y familia no se calculan con cabezas independientes, sino agregando las probabilidades de especie a traves del mapa de padres definido en `taxonomy.json`, lo que garantiza que las tres respuestas sean taxonomicamente consistentes entre si.
+El backbone es un ConvNeXt-Large preentrenado con DINOv3 sobre el corpus LVD-1689M y después afinado de extremo a extremo para la tarea de clasificación jerárquica. Sobre las características globales se aplica un clasificador coseno que proyecta en 1536 dimensiones y produce logits de especie calibrados; las probabilidades de género y familia se derivan agregando las probabilidades de especie según la taxonomía de GBIF, lo que garantiza que las tres respuestas sean siempre coherentes entre sí. El modelo acepta lotes con eje dinámico y devuelve también el embedding de 1536 d como salida independiente.
 
-La model card no detalla el numero de imagenes de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO (procedimientos, por otra parte, poco habituales en clasificacion de imagen). Si se documenta el uso de datos de GBIF y de trampas de luz (light-trap) como parte del material de evaluacion, con tres conjuntos de evaluacion distintos, y el proyecto publica los ficheros `taxonomy.json` y `names.json` compartidos entre las tres variantes lepinet, de modo que son intercambiables sin cambios de codigo. La innovacion tecnica mas relevante de cara al despliegue es la inclusion de la normalizacion dentro del propio grafo ONNX y el uso de un primer eje dinamico que permite procesar lotes de tamano variable.
+La model card no detalla el volumen de tokens ni la composición exacta del conjunto de entrenamiento, más allá de que procede de datos taxonómicos de GBIF y de imágenes de trampas de luz y fotografía ordinaria. Sí se documenta el proceso de calibración de los logits de especie y el ajuste de umbrales de confianza sobre la mitad de las noches de trampa de luz retenidas, medidos sobre la otra mitad, con una política de back-off a género o familia al 95 % de precisión. No se menciona RLHF ni DPO, por tratarse de una tarea supervisada de clasificación.
 
 ## Capacidades
 
-- Clasificacion de imagenes de lepidopteros en tres rangos taxonomicos simultaneos: especie (12.041 clases), genero (4.333) y familia (102).
-- Predicciones jerarquicamente coherentes: genero y familia se derivan de las probabilidades de especie, por lo que nunca contradicen la respuesta de nivel inferior.
-- Salida de probabilidades calibradas y logits de especie calibrados, pensados para aplicar umbrales de confianza y descartar predicciones dudosas.
-- Extraccion de un embedding de 1536 dimensiones reutilizable para busqueda por similitud, agrupamiento o clasificadores posteriores.
-- Inferencia por lotes: el eje de lote de la entrada es dinamico, con soporte medido para lotes de 32 imagenes.
-- Script de linea de comandos incluido (`predict.py`) que aplica automaticamente los umbrales de confianza configurados.
-- Compatibilidad directa con `taxonomy.json` y `names.json` de las otras dos variantes lepinet (intercambio directo entre modelos).
-- No dispone de tool calling, soporte de agentes, generacion de texto, razonamiento multi-paso ni capacidades multilingues: es un clasificador de vision puro.
+- Clasificación de especies de lepidópteros entre 12.041 clases, con género (4.333) y familia (102) derivados de forma coherente.
+- Salida de logits de especie calibrados, aptos para umbrales de confianza y políticas de abstención.
+- Embedding de 1536 dimensiones por imagen, útil para búsqueda por similitud, agrupamiento o aprendizaje transferido.
+- Política de back-off integrada: el script `predict.py` aplica umbrales y responde "unknown" cuando la confianza es insuficiente.
+- Inferencia por lotes con eje dinámico en la entrada.
+- Ejecución con `onnxruntime` exclusivamente, sin dependencias de PyTorch.
+- Interoperabilidad total con las otras dos variantes lepinet: comparten `taxonomy.json` y `names.json` idénticos.
+- No soporta tool calling, agentes, texto, audio ni visión general más allá de la clasificación taxonómica.
 
 ## Casos de uso
 
-- Identificacion asistida en trampas de luz: el modelo procesa fotografias de trampas automaticas y devuelve especie, genero y familia con umbrales de confianza, permitiendo filtrar capturas dudosas para revision humana; su rendimiento medido a precision del 95 % es de un 77,2 % de respuestas correctas en imagenes de trampa de luz.
-- Ciencia ciudadana y validacion de observaciones: integrado en una plataforma tipo iNaturalist o GBIF, puede preclasificar las subidas de usuarios y marcar como sospechosas aquellas observaciones cuya prediccion contradice la taxonomia declarada.
-- Monitorizacion de biodiversidad: despliegue sobre fotografias de campo en estudios de seguimiento de poblaciones, aprovechando que el modelo es preciso en fotografias corrientes de GBIF, el caso de uso mas habitual en inventarios.
-- Clasificacion masiva por lotes en servidor: con fp16 en GPU alcanza 715 imagenes/s en lotes de 32, lo que permite procesar archivos fotograficos completos de colecciones entomologicas en tiempos reducidos.
-- Curacion de colecciones y museos: aplicar el modelo sobre el catalogo fotografico de una coleccion para detectar especimenes mal etiquetados, usando la discrepancia entre la prediccion y la etiqueta original como criterio de revision.
-- Indexado y busqueda visual de especimenes: usar el embedding de 1536 dimensiones para construir un indice vectorial que permita recuperar imagenes similares a una consulta, util para detectar duplicados o agrupar morfotipos no identificados.
-- Despliegue en campo o en dispositivos sin GPU: la version int8 ocupa 245 MB y tarda 70 ms por imagen en CPU, lo que la hace viable en equipos modestos o en estaciones de campo conectadas a camaras trampa.
-- Aplicaciones educativas y de divulgacion: un servicio web que identifique la mariposa fotografiada por un usuario y devuelva su genero y familia, mostrando un aviso cuando la confianza no supere el umbral.
+- Monitorización de biodiversidad con trampas de luz: procesar lotes nocturnos de imágenes y obtener especie, género y familia con umbrales de confianza, aprovechando que el modelo nombra la especie en el 74,7 % de los casos a 95 % de precisión.
+- Cámaras trampa en campo: desplegar la variante int8 (245 MB) en hardware de borde con CPU y clasificar capturas en tiempo casi real (103 ms por imagen en CPU para fp32).
+- Curaduría de colecciones entomológicas: generar etiquetas candidatas para especímenes fotografiados y priorizar la revisión humana allí donde el modelo se abstiene.
+- Investigación ecológica a gran escala: usar el embedding de 1536 d para agrupar morfotipos no descritos o detectar imágenes anómalas antes de la identificación supervisada.
+- Aplicaciones ciudadanas de ciencia: integrar el modelo en una app móvil o servicio web que sugiera la especie de una foto y derive automáticamente género y familia.
+- Pipelines de investigación con GPU: servir la variante fp16 con `onnxruntime-gpu` a 715 imágenes/s en lotes de 32, suficiente para volcar archivos fotográficos completos en minutos.
+- Control de plagas agrícolas: identificar polillas de interés agronómico en trampas de feromona y activar alertas cuando la especie detectada supera un umbral de confianza.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Comparacion |
-|---|---|---|
-| Precision global (especie) en fotografias corrientes de GBIF | iguala a `lepinet-bioclip2-vitl14` (321 M) y supera a las otras variantes lepinet | mejora respecto a BioCLIP-2 en este conjunto |
-| Respuestas correctas a precision del 95 % en imagenes de trampa de luz | 77,2 % | 83,3 % en `lepinet-bioclip2-vitl14` |
-| fp16 frente a fp32 (macro-F1 de especie) | identico hasta 0,0001 en los tres conjuntos de evaluacion | sin perdida apreciable |
-| int8 frente a fp32 | dentro de 0,35 puntos en los tres conjuntos de evaluacion | perdida acotada |
-| Throughput fp32, lote de 32 | CPU 8,4 img/s; GPU 378 img/s | onnxruntime 1.30, RTX 5090 y Core Ultra 9 285K |
-| Throughput fp16, lote de 32 | GPU 715 img/s | |
-| Throughput int8, lote de 32 | CPU 10,2 img/s | |
-| Latencia fp32, imagen individual | CPU 103 ms; GPU 3,8 ms | |
-| Latencia fp16, imagen individual | GPU 2,9 ms | |
-| Latencia int8, imagen individual | CPU 70 ms | 1,5x mas rapido y 3,5x mas pequeno que fp32 |
+Resultados publicados en la model card (macro-F1 de especie y precisión bajo back-off al 95 %):
 
-No se han publicado en la informacion disponible valores absolutos de macro-F1, exactitud top-1 ni resultados de benchmarks genericos (ImageNet, MMLU, HumanEval u otros), por lo que no se incluyen.
+| Metrica | lepinet-dinov3-convnextl | lepinet-bioclip2-vitl14 | lepinet-effnetv2s |
+|---|---|---|---|
+| Parametros | 217 M | 321 M | 37 M |
+| Macro-F1 especie, trampa de luz | 0,777 | 0,783 | 0,765 |
+| Macro-F1 especie, fotos ordinarias (GBIF) | 0,906 | 0,921 | 0,899 |
+| Correcto a especie (back-off 95 %) | 74,7 % | 67,4 % | 72,9 % |
+| Correcto a cualquier rango | 77,2 % | 86,4 % | 85,8 % |
+| Sin respuesta | 19,0 % | 10,1 % | 10,0 % |
+
+Rendimiento de inferencia por variante:
+
+| Fichero | Tamaño | Lote de 32 | Una imagen |
+|---|---|---|---|
+| `model.onnx` (fp32) | 869 MB | CPU 8,4 img/s · GPU 378 img/s | CPU 103 ms · GPU 3,8 ms |
+| `model_fp16.onnx` | 476 MB | GPU 715 img/s | GPU 2,9 ms |
+| `model_int8.onnx` | 245 MB | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/peso en disco: 869 MB en fp32, 476 MB en fp16, 245 MB en int8.
-- GPU medida en las pruebas del autor: NVIDIA RTX 5090, con 715 imagenes/s en fp16 y lotes de 32. Cualquier GPU NVIDIA con soporte CUDA y cuDNN puede ejecutar la version fp16 mediante `onnxruntime-gpu`.
-- CPU de referencia: Intel Core Ultra 9 285K de 24 nucleos, con 10,2 imagenes/s en int8 por lotes y 70 ms por imagen individual.
-- Cabe sobradamente en GPU de consumo: con 476 MB en fp16 y una entrada de 320x320, la huella es minima y es viable en tarjetas de gama media o baja con suficiente memoria para el lote.
-- Tambien es ejecutable solo en CPU con la version int8, sin GPU dedicada.
-- Opciones de despliegue: `onnxruntime` (CPU) u `onnxruntime-gpu[cuda,cudnn]` (GPU). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Advertencia de despliegue: hay que nombrar explicitamente los proveedores (`CUDAExecutionProvider`, `CPUExecutionProvider`), ya que `onnxruntime` coloca TensorRT en primer lugar y, si no esta instalado, puede caer silenciosamente a CPU.
-- Latencia y throughput estimados: 2,9 a 3,8 ms por imagen en GPU y 70 a 103 ms por imagen en CPU, segun precision. Los numeros de CPU se tomaron en un servidor compartido con carga de fondo, por lo que conviene interpretarlos como ratios.
+- VRAM estimada: menos de 1 GB para fp32, en torno a 0,5 GB para fp16 e inferior a 0,3 GB para int8; el modelo es pequeño para los estándares de visión.
+- GPU recomendadas: cualquier NVIDIA con soporte de fp16 (RTX 3060 en adelante, A100, H100); la variante fp16 alcanza 715 img/s en lotes de 32.
+- Cabe holgadamente en GPU de consumo: RTX 4090, RTX 3080, RTX 4060 Ti e incluso iGPU con soporte ONNX.
+- En CPU funciona sin problema: 103 ms por imagen en fp32 y previsiblemente menos con int8, lo que lo hace apto para portátiles y dispositivos de borde.
+- Opciones de despliegue: `onnxruntime` (CPU), `onnxruntime-gpu` (CUDA/TensorRT), integración en servicios Python con FastAPI o Triton Inference Server. No requiere vLLM, llama.cpp ni TGI, al no ser un modelo generativo.
+- Latencia: 2,9 ms por imagen en GPU con fp16 y 103 ms en CPU con fp32; el throughput escala de forma casi lineal con el tamaño de lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Contexto/rango | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Enfoque | Macro-F1 luz | Macro-F1 GBIF | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| `lepinet-dinov3-convnextl` | 217 M | 320x320 RGB | 12.041 especies, 4.333 generos, 102 familias | dinov3-license (other) + peticion no comercial sobre datos de entrenamiento | ONNX fp32/fp16/int8 en Hugging Face | Mas preciso que BioCLIP-2 en fotos de GBIF; peor en confianza calibrada |
-| `lepinet-bioclip2-vitl14` | 321 M | no disponible en la informacion proporcionada | misma taxonomia (ficheros compartidos) | no disponible en la informacion proporcionada | Hugging Face | Recomendado por el autor si se usan umbrales de confianza (83,3 % al 95 % de precision) |
-| `lepinet-effnetv2s` | 37 M | no disponible en la informacion proporcionada | misma taxonomia (ficheros compartidos) | no disponible en la informacion proporcionada | Hugging Face | Variante rapida en CPU |
-| `timm/convnext_large.dinov3_lvd1689m` | backbone base | no disponible en la informacion proporcionada | preentrenamiento generico (LVD-1689M) | dinov3-license | Hugging Face, timm, Transformers | Modelo base sin ajuste taxonomico |
+| lepinet-dinov3-convnextl | 217 M | ConvNeXt-L + DINOv3 | 0,777 | 0,906 | DINOv3 License | ONNX |
+| lepinet-bioclip2-vitl14 | 321 M | ViT-L/14 + BioCLIP-2 | 0,783 | 0,921 | no disponible en la información | ONNX |
+| lepinet-effnetv2s | 37 M | EfficientNetV2-S | 0,765 | 0,899 | no disponible en la información | ONNX |
 
-No se dispone de datos comparativos frente a clasificadores entomologicos de terceros ajenos al proyecto lepinet.
+Frente a las alternativas, el modelo DINOv3 es el que más veces acierta la especie bajo back-off estricto (74,7 %), a costa de abstenerse más (19,0 %). El BioCLIP-2 es más preciso en fotos ordinarias y ofrece más respuestas correctas a cualquier rango gracias a un back-off más agresivo. El EfficientNetV2-S, mucho menor, queda muy cerca en precisión y es el más adecuado para CPU. No se dispone de comparación con modelos externos a la familia lepinet en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calibracion de confianza debil: con umbrales exigentes rinde claramente peor que `lepinet-bioclip2-vitl14` (77,2 % frente a 83,3 % a precision del 95 %). Si el flujo de trabajo depende de umbrales de confianza, el autor recomienda el modelo BioCLIP-2.
-- Entrada restringida a una sola imagen RGB de un unico insecto a 320x320; no se documenta comportamiento con multiples especimenes en la misma fotografia ni con imagenes de otra naturaleza.
-- Cobertura taxonomica limitada a las 12.041 especies, 4.333 generos y 102 familias incluidas en `names.json`; cualquier especie fuera de ese vocabulario no puede identificarse correctamente.
-- No es un modelo de texto: no genera explicaciones, no admite instrucciones en lenguaje natural y no tiene capacidades multilingues ni de razonamiento.
-- Riesgo de error por confusion morfologica: al ser un clasificador cerrado, siempre devuelve una de las clases conocidas, de modo que una imagen ambigua o de una especie no cubierta producira una etiqueta plausible pero incorrecta.
-- Licencia dinov3-license (identificador `other`) con una peticion adicional de uso no comercial sobre los datos de entrenamiento. Es imprescindible revisar `LICENSE.md` antes de cualquier uso comercial.
-- El fichero int8 requiere onnxruntime >= 1.22 por el uso de cuantizacion weight-only de 8 bits en las capas MLP de salida.
-- La cuantizacion int8 no aporta ventajas en GPU; en ese entorno debe usarse la version fp16.
-- Los datos de latencia en CPU proceden de un servidor compartido con carga de fondo: son utiles para comparar proporciones, no como cifras absolutas de produccion.
-- No se publican en la informacion disponible datos sobre sesgos del dataset de entrenamiento, distribucion geografica de las imagenes ni equilibrio entre especies, lo que impide evaluar el sesgo taxonomico o geografico.
+- Solo clasifica lepidópteros: no identifica otros órdenes de insectos ni objetos generales; una imagen de otro taxón producirá una predicción forzada entre las 12.041 especies.
+- Requiere una imagen de un único insecto: recortes con varios individuos o especímenes parcialmente ocluidos degradan la precisión.
+- El modelo se abstiene en el 19,0 % de las imágenes de trampa de luz bajo la política de back-off al 95 % de precisión; en producción hay que gestionar explícitamente la clase "unknown".
+- La licencia DINOv3 impone condiciones propias y el autor añade una petición de uso no comercial para los datos de entrenamiento; conviene revisar `LICENSE.md` antes de un despliegue comercial.
+- La calibración de logits se ajustó sobre datos de trampa de luz; en fotos ordinarias los umbrales pueden no ser óptimos.
+- Diferencias de un punto en macro-F1 están dentro de la variación entre las dos mitades de las noches de trampa de luz, por lo que no deben interpretarse como ventajas significativas.
+- No hay información publicada sobre sesgos geográficos o taxonómicos del conjunto de entrenamiento; es esperable un rendimiento inferior en regiones o grupos poco representados en GBIF.
+- Al ser un clasificador cerrado, no puede descubrir especies nuevas ni señalar morfotipos no descritos; para eso habría que recurrir al embedding.
+- No soporta texto, tool calling ni razonamiento multi-paso: no debe presentarse como un modelo multimodal general.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gmougeot/lepinet-dinov3-convnextl
-- Modelo base en timm: https://huggingface.co/timm/convnext_large.dinov3_lvd1689m
-- Variante recomendada por el autor: https://huggingface.co/gmougeot/lepinet-bioclip2-vitl14
-- Variante ligera: https://huggingface.co/gmougeot/lepinet-effnetv2s
-- Coleccion completa lepinet: https://huggingface.co/collections/gmougeot/lepinet-lepidoptera-identification-6abbc33d250430f8c67db428
-- Repositorio del proyecto: https://github.com/GuillaumeMougeot/lepinet
+- Repositorio del proyecto lepinet: https://github.com/GuillaumeMougeot/lepinet
+- Análisis de la comparación entre modelos: https://github.com/GuillaumeMougeot/lepinet/blob/main/journal/2026-10-02-is-the-deployment-gap-a-readout-artefact.md
+- Colección lepinet en Hugging Face: https://huggingface.co/collections/gmougeot/lepinet-lepidoptera-identification-6abbc33d250430f8c67db428
+- Variante pequeña: https://huggingface.co/gmougeot/lepinet-effnetv2s
+- Variante BioCLIP-2: https://huggingface.co/gmougeot/lepinet-bioclip2-vitl14
 - Repositorio DINOv3 de Meta: https://github.com/facebookresearch/dinov3
-- Implementacion del backbone ConvNeXt en DINOv3: https://github.com/facebookresearch/dinov3/blob/main/dinov3/models/convnext.py
-- Pagina de investigacion DINOv3: https://ai.meta.com/research/dinov3/
-- Ejemplo de pesos DINOv3 en Hugging Face: https://huggingface.co/facebook/dinov3-convnext-small-pretrain-lvd1689m
-- Repositorio auxiliar lepinet-models: https://huggingface.co/gmougeot/lepinet-models
-- Articulo de referencia (identificador arXiv declarado en las etiquetas): arxiv:2508.10104
-- GBIF: https://www.gbif.org
+- Licencia DINOv3: https://huggingface.co/gmougeot/lepinet-dinov3-convnextl/blob/main/LICENSE.md
+- Paper DINOv3 (arXiv:2508.10104): https://arxiv.org/abs/2508.10104

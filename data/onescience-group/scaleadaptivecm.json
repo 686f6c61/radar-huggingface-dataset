@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SQLite Home Page",
-      "url": "https://sqlite.org/index.html",
-      "snippet": "Aug 14, 2026 · SQLite is a C-language library that implements a small, fast, self-contained, high-reliability, full-featured, SQL …"
-    },
-    {
-      "title": "SQLite Download Page",
-      "url": "https://sqlite.org/download.html",
-      "snippet": "See the How To Compile SQLite page for additional information on how to use the raw SQLite source code. Note that a recent …"
-    },
-    {
-      "title": "DB Browser for SQLite",
-      "url": "https://sqlitebrowser.org/",
-      "snippet": "DB Browser for SQLite (DB4S) is a high quality, visual, open source tool designed for people who want to create, search, and edit …"
-    },
-    {
-      "title": "SQLite - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/SQLite",
-      "snippet": "Design SQLite was designed to allow the program to be operated without installing a database management system or requiring a …"
-    },
-    {
-      "title": "Downloads - DB Browser for SQLite",
-      "url": "http://sqlitebrowser.org/dl/",
-      "snippet": "DB Browser for SQLite - PortableApp Note - If for any reason the standard Windows release does not work (e.g. gives an error), try a …"
-    }
-  ]
+  "sources": []
 }

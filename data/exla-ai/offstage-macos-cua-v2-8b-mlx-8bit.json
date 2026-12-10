@@ -5,7 +5,7 @@
   "author": "exla-ai",
   "url": "https://huggingface.co/exla-ai/offstage-macos-cua-v2-8b-mlx-8bit",
   "created_at": "2026-12-09T01:05:10.000Z",
-  "updated_at": "2026-12-09T01:35:25.000Z",
+  "updated_at": "2026-12-10T01:41:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

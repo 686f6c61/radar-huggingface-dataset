@@ -2,132 +2,125 @@
 
 ## Resumen
 
-LiteAnyStereo V2 (LAS2) es un modelo de estimación de disparidad estéreo zero-shot desarrollado por el autor TomTomTommi y empaquetado para su uso mediante la librería `fastforks` del usuario kleinicke. Resuelve el problema de la correspondencia estéreo densa: dado un par de imágenes izquierda y derecha rectificadas, produce un mapa de disparidad en píxeles desde la vista izquierda, del cual se puede derivar profundidad. Es relevante porque ofrece estimación estéreo zero-shot con requisitos de memoria y latencia contenidos, con variantes que van desde un modelo pequeño (S) hasta uno grande (H), lo que permite desplegarlo en GPUs de consumo.
+LiteAnyStereo V2 (LAS2) es un modelo de estereoscopia de visión por computador desarrollado por el autor tomtomtommi y redistribuido a través del repositorio `fastforks/las2`. Su tarea es el emparejamiento estéreo (stereo matching): recibe un par de imágenes izquierda/derecha rectificadas y produce un mapa de disparidad (disparity map) en píxeles para la vista izquierda. El pipeline declarado en Hugging Face es `depth-estimation` y el modelo se presenta como una solución de emparejamiento estéreo zero-shot eficiente.
 
-La arquitectura combina características extraídas con FasterNet-T0, un volumen de correlación y agregación de coste 2-D mediante FasterNet en las variantes S, M y L. La variante H emplea un volumen agrupado (group-wise) con actualización mediante un GRU selectivo. El repositorio de Hugging Face es únicamente una model card: no aloja pesos, sino que descarga los pesos de los repositorios del autor original y verifica su integridad mediante SHA-256.
+La arquitectura combina características extraídas con FasterNet-T0, un volumen de correlación y una agregación de coste 2-D basada en FasterNet en las variantes S, M y L, mientras que la variante H emplea un volumen agrupado (group-wise) con actualización mediante GRU selectiva. Se distribuye en cuatro variantes (S, M, L, H) con distintos compromisos entre velocidad y precisión, todas bajo licencia MIT en lo que respecta a los pesos.
 
-El modelo se distribuye bajo licencia MIT y admite entrada de cualquier resolución H x W mayor o igual a 32, con padding a múltiplo de 32. Está etiquetado como tier experimental y soporta dos backends de ejecución: `portable` y `kernels` (este último con kernels CUDA específicos que aportan aceleraciones de entre 2,3x y 3,3x frente al backend portable).
+Es relevante porque ofrece inferencia estéreo zero-shot con requisitos de memoria moderados y soporte para resoluciones muy altas (probado hasta 3000x4000 píxeles), con varios backends de ejecución (`portable`, `kernels`) y optimizaciones mediante `torch.compile` y TensorRT. No obstante, el repositorio `fastforks/las2` es únicamente una model card: no aloja los pesos, que se descargan desde los repositorios del autor original y se verifican por SHA-256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FasterNet-T0 como extractor de características, volumen de correlación y agregación de coste 2-D con FasterNet (S/M/L); volumen group-wise con actualización selective-GRU (H) |
+| Arquitectura | FasterNet-T0 para extracción de características, volumen de correlación y agregación de coste 2-D con FasterNet (S/M/L); volumen group-wise con actualización GRU selectiva (H) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión estéreo; entrada H x W >= 32, padding a múltiplo de 32) |
-| Tipos de cuantizacion | fp16 y fp32 documentados en benchmarks; no se listan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
-| Licencia | MIT (código y pesos; ver advertencias sobre datos de entrenamiento) |
-| Formato de pesos | `.pth` (PyTorch), alojados en el repositorio del autor original |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | MIT (código y pesos); datos de entrenamiento con términos no comerciales (FSD, Dynamic Replica) |
+| Formato de pesos | `.pth` (PyTorch); exportación a ONNX y TensorRT documentada en benchmarks |
+| Variantes | `las2-s`, `las2-m`, `las2-l`, `las2-h` |
+| Tarea | Stereo matching / depth estimation (salida: disparity map) |
+| Entrada | Par de imágenes izquierda/derecha rectificadas, cualquier H x W >= 32, con padding a múltiplo de 32 |
+| Backends | `portable`, `kernels` |
 
 ## Arquitectura y entrenamiento
 
-LiteAnyStereo V2 es un modelo de correspondencia estéreo densa. Las variantes S, M y L comparten un esquema de tres etapas: extracción de características con FasterNet-T0, construcción de un volumen de correlación y agregación de coste 2-D mediante FasterNet. La variante H sustituye la agregación por un volumen agrupado (group-wise) con actualización iterativa mediante un GRU selectivo, un patrón habitual en los modelos estéreo iterativos modernos. El modelo es zero-shot: no requiere ajuste fino sobre el dominio de destino.
+LiteAnyStereo V2 es un modelo de emparejamiento estéreo zero-shot. La extracción de características se realiza con FasterNet-T0, una red convolucional eficiente, sobre la que se construye un volumen de correlación. En las variantes S, M y L la agregación de coste se lleva a cabo con capas 2-D basadas en FasterNet, mientras que la variante H utiliza un volumen de correlación agrupado (group-wise) con una actualización iterativa mediante GRU selectiva. El modelo está pensado para generalizar a dominios no vistos (zero-shot) sin reentrenamiento específico por escena.
 
-El entrenamiento se realizó sobre una mezcla de datasets estéreo sintéticos que incluye FSD y Dynamic Replica. No se especifica en la información disponible el número de tokens, el número de iteraciones ni si hubo etapas de refinamiento adicionales. La model card advierte que los términos de uso comercial de FSD (NVIDIA) y Dynamic Replica no están claros, y que el repositorio original no lista los datos ni sus condiciones.
-
-La innovación técnica destacable es el backend `kernels`, que proporciona kernels CUDA específicos para las operaciones del modelo y logra aceleraciones de 2,3x a 3,3x frente al backend portable, además de reducir el pico de memoria reservada en las variantes L, M y S (por ejemplo, `las2-s` a 1920x1080 pasa de 1342 MiB reservados en portable a 500 MiB en kernels).
+El entrenamiento se realizó sobre una mezcla de conjuntos de datos estéreo sintéticos que incluye FSD (NVIDIA) y Dynamic Replica. La model card advierte que estos conjuntos tienen términos de uso no comercial y que el repositorio no detalla la composición exacta ni los términos de los datos. No se documentan en la información disponible el número de tokens, el régimen de RLHF/DPO ni innovaciones como decodificación especulativa, ya que no es un modelo generativo de lenguaje. La innovación principal es la eficiencia computacional: uso de FasterNet para reducir coste, kernels CUDA propios y compatibilidad con `torch.compile` y TensorRT.
 
 ## Capacidades
 
-- Estimación de disparidad estéreo densa zero-shot a partir de un par de imágenes izquierda/derecha rectificadas.
-- Salida de mapa de disparidad en píxeles referido a la vista izquierda, del que se puede derivar profundidad.
-- Entrada de resolución arbitraria H x W mayor o igual a 32, con padding automático a múltiplo de 32.
-- Cuatro variantes de tamaño (S, M, L, H) con distintos compromisos de precisión, latencia y memoria.
-- Dos backends de ejecución: `portable` (PyTorch estándar) y `kernels` (kernels CUDA optimizados).
-- Verificación de integridad de pesos mediante SHA-256 en la descarga.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente visual.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Estimación de disparidad estéreo a partir de un par de imágenes rectificadas izquierda/derecha.
+- Funcionamiento zero-shot sobre dominios no vistos durante el entrenamiento.
+- Soporte de resoluciones de entrada arbitrarias con H y W >= 32, con padding a múltiplo de 32.
+- Cuatro variantes con distintos compromisos velocidad/precisión: S (la más rápida), M, L y H (la de mayor capacidad).
+- Ejecución en fp32 (original) y fp16 (backends `portable` y `kernels`).
+- Backend `kernels` con kernels CUDA optimizados que aceleran la inferencia entre 1,9x y 3,0x según variante y resolución.
+- Compatibilidad con `torch.compile` y exportación a ONNX/TensorRT para despliegue de baja latencia.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Reconstrucción 3-D y nubes de puntos: a partir del mapa de disparidad y de los parámetros de calibración de la cámara estéreo se obtiene profundidad por píxel, adecuada para pipelines de fotogrametría o escaneo de interiores. La variante H ofrece la mayor calidad a 1920x1080 en 174,8 ms con el backend portable.
-- Robótica móvil y navegación: un par estéreo a 640x480 se procesa en 3,0 ms con `las2-s` y backend `kernels`, lo que permite estimación de profundidad a más de 300 FPS en una RTX 5060 Ti, suficiente para evasión de obstáculos en tiempo real.
-- Vehículos autónomos y ADAS: la variante M o L a 1280x720 (9,2 ms y 16,8 ms respectivamente con `kernels`) permite generar mapas de profundidad densos a frecuencia de cámara para detección de obstáculos y estimación de distancia.
-- Realidad aumentada y mixta: la estimación de profundidad por par estéreo permite ocluir objetos virtuales con geometría real; la resolución arbitraria y el bajo consumo de memoria de `las2-s` con `kernels` (88 MiB asignados a 640x480) facilitan su integración en dispositivos con GPU de gama media.
-- Procesamiento de imágenes de alta resolución: `las2-l` procesa 12 MP (4000x3000) en 254,6 ms con 2174 MiB asignados usando `kernels`, lo que lo hace viable para fotogrametría aérea o inspección industrial con cámaras de alta resolución.
-- Investigación en visión por computador: al ser zero-shot y MIT, sirve como baseline reproducible para comparar métodos de correspondencia estéreo en ETH3D, Middlebury y otros conjuntos públicos, con la ventaja de incluir benchmarks de latencia y memoria publicados.
-- Captura de profundidad en drones: la variante S a 1920x1080 consume 338 MiB asignados y 16,6 ms con `kernels`, un perfil compatible con GPUs embebidas tipo Jetson cuando se ejecuta el backend portable.
+- Reconstrucción 3-D y mapas de profundidad: el modelo genera mapas de disparidad que, junto con los parámetros de calibración de la cámara estéreo, permiten obtener nubes de puntos y mapas de profundidad métricos para robótica o escaneo 3-D.
+- Vehículos autónomos y ADAS: estimación de profundidad en tiempo real a partir de pares estéreo rectificados; la variante S o M con backend `kernels` ofrece latencias de 14-18 ms a 994x1482, adecuadas para bucles de percepción.
+- Robótica móvil y drones: percepción de obstáculos y navegación con cámaras estéreo de bajo coste; el modelo cabe en GPUs de consumo y soporta resoluciones altas (hasta 3000x4000 probado).
+- Inspección industrial y metrología: reconstrucción de superficies y medición de profundidad en entornos controlados donde se dispone de un par estéreo calibrado y rectificado.
+- Realidad aumentada y captura volumétrica: generación de mapas de disparidad para superponer objetos virtuales con oclusión correcta o para reconstrucción de escenas.
+- Procesamiento por lotes de imágenes de alta resolución: con 7,0-8,5 GiB de pico en fp16 a 3000x4000, es viable procesar pares de imágenes de gran formato en GPUs de 16 GB.
+- Investigación en visión estéreo: como baseline zero-shot reproducible con pesos verificables por SHA-256 y comparativas de velocidad y memoria documentadas.
 
 ## Benchmarks y rendimiento
 
-Precisión en ETH3D two-view train (bad > 1 px % / EPE), según la información disponible:
+Los datos disponibles son de velocidad y memoria, no de precisión (no se publican métricas como EPE o D1 en la información proporcionada).
 
-| Variante | Dataset | Original | Portable | Kernels | Nota |
+### Tiempo y memoria en Middlebury 2014 half, 994x1482
+
+| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs portable | Memoria pico portable (MiB alloc/reserved) | Memoria pico kernels (MiB alloc/reserved) |
+|---|---|---|---|---|---|---|---|
+| las2-h | 205 | 135 | – | – | – | – | – |
+| las2-l | 154 | 90,8 | 80,3 | 29,9 | 2,7x | 1036 / 1098 | 397 / 600 |
+| las2-m | 79,1 | 52,4 | 54,1 | 18,3 | 3,0x | 972 / 1026 | 329 / 572 |
+| las2-s | 62,0 | 43,5 | – | – | – | – | – |
+
+### Tiempo y memoria en datos sintéticos, 994x1482
+
+| Modelo | Portable (ms) | Kernels (ms) | Aceleración kernels vs portable | Memoria pico portable (MiB alloc/reserved) | Memoria pico kernels (MiB alloc/reserved) |
 |---|---|---|---|---|---|
-| `las2-s` | ETH3D two-view train | no disponible | 4,10 / 0,382 | 4,09 / 0,382 | posiblemente presente en los datos de entrenamiento |
+| las2-h | 113 | 53,6 | 2,1x | 1002 / 1046 | 872 / 960 |
+| las2-l | 75,7 | 30,1 | 2,5x | 648 / 716 | 268 / 362 |
+| las2-m | 37,1 | 18,1 | 2,1x | 584 / 664 | 235 / 336 |
+| las2-s | 27,9 | 14,3 | 1,9x | 557 / 608 | 226 / 320 |
 
-El resto de resultados de precisión sobre Middlebury y otros conjuntos no están completos en la información proporcionada.
+### torch.compile y TensorRT (994x1482, sintético)
 
-Latencia y memoria en Middlebury 2014 half (994x1482), RTX 5060 Ti 16 GB:
-
-| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Pico asignado/reservado original (MiB) | Pico portable (MiB) | Pico kernels (MiB) |
-|---|---|---|---|---|---|---|---|---|
-| `las2-h` | 204,8 | 134,9 | 122,8 | 53,27 | 2,5x | 1022 / 1084 | 1050 / 1110 | 1021 / 1388 |
-| `las2-l` | 153,5 | 90,8 | 80,32 | 29,92 | 3,0x | 1010 / 1082 | 1036 / 1098 | 397 / 600 |
-| `las2-m` | 79,1 | 52,4 | 54,13 | 18,29 | 2,9x | 948 / 1000 | 972 / 1026 | 329 / 572 |
-| `las2-s` | 62,0 | 43,5 | 46,86 | 14,35 | 3,0x | 933 / 978 | 955 / 988 | 320 / 558 |
-
-Latencia y memoria a resoluciones fijas (tiempo ms / pico asignado MiB / pico reservado MiB):
-
-| Modelo | Modo | 640x480 | 1280x720 | 1920x1080 | 12 MP (4000x3000) |
-|---|---|---|---|---|---|
-| `las2-h` | portable | 29,8 / 269 / 328 | 69,1 / 668 / 904 | 174,8 / 1386 / 2168 | 1408,7 / 8708 / 12018 |
-| `las2-h` | kernels | 10,2 / 218 / 596 | 28,5 / 604 / 1636 | 73,6 / 1344 / 1648 | 512,5 / 9695 / 12606 |
-| `las2-l` | portable | 25,5 / 286 / 328 | 51,1 / 653 / 700 | 110,1 / 1317 / 1404 | 824,0 / 7201 / 7598 |
-| `las2-l` | kernels | 6,6 / 129 / 270 | 16,8 / 241 / 676 | 38,6 / 422 / 588 | 254,6 / 2174 / 2896 |
-| `las2-m` | portable | 18,9 / 219 / 252 | 35,4 / 586 / 648 | 73,9 / 1249 / 1358 | 602,8 / 7135 / 7584 |
-| `las2-m` | kernels | 4,0 / 96 / 258 | 9,2 / 187 / 618 | 21,5 / 346 / 516 | 146,5 / 1870 / 2684 |
-| `las2-s` | portable | 16,1 / 202 / 234 | 31,0 / 569 / 632 | 64,4 / 1232 / 1342 | 532,1 / 7119 / 7566 |
-| `las2-s` | kernels | 3,0 / 88 / 246 | 6,9 / 179 / 602 | 16,6 / 338 / 500 | 109,3 / 1859 / 2598 |
-
-Tiempos de carga y primera llamada (entrada 375x1242):
-
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+| Modelo | Portable (ms) | torch.compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Compilación en frío (s) | Construcción ONNX + engine (s) |
 |---|---|---|---|---|---|---|
-| `las2-h` | 0,26 | 0,18 | 0,13 | 1,21 | 0,14 | 0,06 |
-| `las2-l` | 0,39 | 0,23 | 0,18 | 0,04 | 0,08 | 0,03 |
-| `las2-m` | 0,17 | 0,12 | 0,10 | 0,02 | 0,05 | 0,02 |
-| `las2-s` | 0,11 | 0,09 | 0,07 | 0,02 | 0,05 | 0,01 |
-
-Entrada máxima probada con backend portable en fp16 sobre RTX 5060 Ti 16 GB: 3000x4000 en todas las variantes, con picos asignados de 8,5 GiB (H) y 7,0 GiB (L, M, S).
+| las2-h | 113 | 75,0 | API pública no disponible | 53,6 | 37,5 | – |
+| las2-l | 75,7 | 46,6 | 23,4 | 30,1 | 30,5 | 97,5 |
+| las2-m | 37,1 | 28,6 | 13,2 | 18,1 | 24,0 | 98,3 |
+| las2-s | 27,9 | 23,7 | 10,3 | 14,3 | 22,4 | 86,9 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde 88 MiB asignados (S, 640x480, kernels) hasta unos 9,7 GiB asignados (H, 12 MP, kernels). En el peor caso documentado, 3000x4000 con `las2-h` portable en fp16, el pico reservado es de 11,7 GiB.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA. Los benchmarks se realizaron en una RTX 5060 Ti 16 GB (sm_120). Para las variantes H y L a resoluciones altas se recomienda al menos 12-16 GB de VRAM.
-- Cabe en GPU de consumo: sí. `las2-s` y `las2-m` a 1080p caben holgadamente en GPUs de 8 GB; `las2-h` a 12 MP requiere una GPU de 16 GB o más.
-- Opciones de despliegue: la librería `fastforks` con backends `portable` (PyTorch) y `kernels` (kernels CUDA). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
-- Latencia y throughput: a 1920x1080 con `kernels`, entre 16,6 ms (`las2-s`) y 73,6 ms (`las2-h`). A 640x480 con `kernels`, entre 3,0 ms (`las2-s`) y 10,2 ms (`las2-h`). El backend `kernels` ofrece aceleraciones de 2,3x a 3,3x frente a portable.
+- VRAM estimada: en fp16, entre 0,23 y 1,0 GiB de memoria pico asignada a 994x1482 según variante y backend; a 3000x4000, entre 7,0 y 8,5 GiB de pico asignado (11,7 GiB reservados en las2-h).
+- GPU probadas por el autor: RTX 5060 Ti 16 GB (backend portable, fp16) a resoluciones de hasta 3000x4000.
+- Cabe en GPUs de consumo con al menos 12-16 GB de VRAM para resoluciones altas; para resoluciones medias (994x1482) basta con GPUs de 4-8 GB.
+- Opciones de despliegue: PyTorch nativo (backend `portable`), kernels CUDA propios (backend `kernels`), `torch.compile`, exportación a ONNX y TensorRT.
+- Latencia: desde 10,3 ms (las2-s con TensorRT a 994x1482) hasta 205 ms (las2-h fp32 original a la misma resolución).
+- Throughput: no documentado explícitamente; puede estimarse a partir de las latencias por par de imágenes.
+- Tiempo de carga: 0,11-0,77 s según variante y backend; primera llamada entre 0,02 y 1,21 s.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de benchmarks de modelos comparables (por ejemplo, RAFT-Stereo, CREStereo, FoundationStereo o Selective-IGEV) medidos con el mismo protocolo, por lo que la comparación cuantitativa no está disponible. A nivel cualitativo:
+No se dispone en la información proporcionada de datos de precisión ni de comparativas con otros modelos estéreo (como RAFT-Stereo, CREStereo o FoundationStereo), por lo que no es posible establecer una comparativa rigurosa de rendimiento. A continuación se comparan las propias variantes del modelo:
 
-| Modelo | Tipo | Zero-shot | Variantes de tamaño | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Velocidad (994x1482, kernels) | Memoria pico (MiB) | Licencia |
 |---|---|---|---|---|---|
-| LiteAnyStereo V2 | Estéreo denso, FasterNet + correlación / GRU selectivo | Sí | S, M, L, H | MIT (pesos); dudas sobre datos de entrenamiento | Hugging Face (pesos del autor) y GitHub |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| las2-s | no disponible | no aplica | 14,3 ms | 226 / 320 | MIT |
+| las2-m | no disponible | no aplica | 18,1 ms | 235 / 336 | MIT |
+| las2-l | no disponible | no aplica | 30,1 ms | 268 / 362 | MIT |
+| las2-h | no disponible | no aplica | 53,6 ms | 872 / 960 | MIT |
 
 ## Limitaciones y advertencias
 
-- Requiere pares de imágenes estéreo rectificadas; no funciona con imágenes sin rectificar ni con una sola vista.
-- El modelo es zero-shot y experimental (tier experimental), sin validación exhaustiva publicada en todos los conjuntos de referencia.
-- La variante `las2-s` podría haber visto ETH3D two-view train durante el entrenamiento, lo que invalida ese resultado como medida de generalización.
-- Los datos de entrenamiento incluyen FSD (NVIDIA) y Dynamic Replica, cuyos términos de uso comercial de modelos entrenados no están claros; el repositorio original no lista condiciones de datos. Conviene revisarlo antes de un uso comercial, aunque la licencia de los pesos sea MIT.
-- Riesgo de artefactos en regiones oclusivas, superficies sin textura, reflejos y bordes de objeto, habitual en métodos de correspondencia estéreo; no se documentan métricas específicas en la información disponible.
-- La resolución de entrada debe ser múltiplo de 32 tras el padding; resoluciones muy altas incrementan el consumo de memoria de forma aproximadamente cuadrática (12 MP con `las2-h` supera los 9,6 GiB asignados con `kernels`).
-- No hay información sobre sesgos ni sobre el rendimiento en dominios distintos de los sintéticos de entrenamiento.
-- El repositorio de Hugging Face no contiene pesos: la disponibilidad depende de los enlaces del autor original y de la verificación SHA-256.
+- Requiere pares de imágenes estéreo rectificadas; no funciona con imágenes no rectificadas ni con una sola vista.
+- El repositorio `fastforks/las2` no aloja pesos: solo contiene la model card y los enlaces de descarga, que deben verificarse por SHA-256.
+- Aunque los pesos son MIT, el entrenamiento incluye FSD (NVIDIA) y Dynamic Replica, cuyos términos de uso comercial para modelos entrenados son poco claros; la model card advierte que el estado comercial no depende de los datos de entrenamiento, pero conviene revisarlo antes de un uso comercial.
+- No se publican métricas de precisión (EPE, D1, bad pixels) en la información disponible, lo que impide evaluar la calidad del mapa de disparidad frente a alternativas.
+- Riesgo de degradación en dominios muy distintos a los sintéticos de entrenamiento, a pesar de la naturaleza zero-shot.
+- La variante H no tiene backend `kernels` documentado en las tablas de Middlebury y su latencia es notablemente mayor.
+- El modelo no ofrece capacidades de lenguaje, tool calling ni agentes; no debe confundirse con un LLM.
+- La fecha de creación del repositorio (2026-10-28) es futura respecto a la fecha habitual de consulta; verificar la vigencia de los enlaces.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/las2
-- Repositorio de pesos del autor: https://huggingface.co/tomtomtommi/LiteAnyStereoV2
-- Código original: https://github.com/TomTomTommi/LiteAnyStereo
-- Librería fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Definición de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/las2/card.toml
+- Repositorio Hugging Face: https://huggingface.co/fastforks/las2
+- Repositorio del autor de los pesos: https://huggingface.co/tomtomtommi/LiteAnyStereoV2
+- Código de fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Código original de LiteAnyStereo: https://github.com/TomTomTommi/LiteAnyStereo
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/las2/card.toml
 - Evidencia de licencia: https://huggingface.co/tomtomtommi/LiteAnyStereoV2/blob/17788d91618646fa781a14462e2926a034b9f49d/README.md#L2

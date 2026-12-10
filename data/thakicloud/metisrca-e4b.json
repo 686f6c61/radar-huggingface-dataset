@@ -5,7 +5,7 @@
   "author": "ThakiCloud",
   "url": "https://huggingface.co/ThakiCloud/MetisRCA-E4B",
   "created_at": "2026-10-25T23:42:08.000Z",
-  "updated_at": "2026-10-25T23:59:13.000Z",
+  "updated_at": "2026-12-10T04:12:34.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,6 +33,7 @@
     "base_model:nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
     "base_model:finetune:nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
     "license:other",
+    "model-index",
     "endpoints_compatible",
     "region:us",
     "imatrix"
@@ -58,6 +59,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Incident root-cause diagnosis (greedy v4)",
+      "dataset": "Whole unseen split (1566 rows, held-out, internal)",
+      "metric": "Top-1",
+      "value": 0.8727
+    },
+    {
+      "task": "Incident root-cause diagnosis (greedy v4)",
+      "dataset": "Whole unseen split (1566 rows, held-out, internal)",
+      "metric": "Evidence F1",
+      "value": 0.8183
+    },
+    {
+      "task": "Incident root-cause diagnosis (greedy v4)",
+      "dataset": "Whole unseen split (1566 rows, held-out, internal)",
+      "metric": "Fabricated-cause rate (lower is better)",
+      "value": 0.0026
+    }
+  ],
   "sources": []
 }

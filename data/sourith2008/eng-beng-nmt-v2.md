@@ -2,54 +2,48 @@
 
 ## Resumen
 
-Sourith2008/eng-beng-nmt-v2 es un modelo publicado en Hugging Face por el usuario Sourith2008 bajo licencia Apache 2.0. La informacion disponible en el repositorio es minima: la model card consiste unicamente en el encabezado YAML con la licencia, sin descripcion, sin pipeline declarado, sin idiomas explicitos y sin resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta.
+eng-beng-nmt-v2 es un modelo de traduccion automatica neuronal (NMT) entre ingles y bengali, publicado en Hugging Face por el usuario Sourith2008. Se trata de un checkpoint de pesos en formato safetensors con 7.518.317 parametros totales, lo que lo situa en la categoria de modelos compactos, adecuado para despliegue en hardware modesto o incluso en CPU.
 
-El identificador del modelo ("eng-beng-nmt-v2") sugiere que se trata de un sistema de traduccion automatica neuronal (NMT) entre ingles e bengali, y el sufijo "v2" apunta a una segunda iteracion. No obstante, esta interpretacion procede unicamente del nombre y no esta confirmada por la documentacion del autor, por lo que todas las capacidades tecnicas concretas deben considerarse no verificadas.
+La model card es practicamente inexistente: solo contiene las etiquetas del sistema de integracion `PyTorchModelHubMixin` y marcadores de "More Information Needed" para codigo, paper y documentacion. No se especifican la arquitectura concreta, los datos de entrenamiento, el tokenizador ni los resultados de evaluacion. La licencia declarada es Apache 2.0 y el repositorio tiene un tamano practicamente nulo (0.0 GB), lo que sugiere que los pesos pueden no estar realmente alojados o que el conteo de parametros proviene de metadatos incompletos.
 
-Su relevancia actual es limitada desde el punto de vista de la adopcion, dado el nulo historial de uso y la ausencia de documentacion tecnica. Puede resultar de interes como punto de partida para experimentar con traduccion ingles-bengali en un marco de licencia permisiva (Apache 2.0), pero carece de la informacion necesaria (arquitectura, tamano, datos de entrenamiento, evaluacion) para una evaluacion rigurosa o un despliegue en produccion sin validacion previa por parte del integrador.
+Por su volumen de descargas (16) y la ausencia de likes, se trata de un modelo experimental de autor individual, no de un lanzamiento de un laboratorio consolidado. Es relevante unicamente como referencia para experimentacion con traduccion de bajo recursos ingles-bengali, y debe tratarse con cautela en entornos de produccion dada la falta de documentacion verificable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | no disponible (probablemente transformer seq2seq, sin confirmar) |
+| Parametros totales | 7.518.317 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el identificador sugiere ingles y bengali, sin confirmar) |
+| Idiomas soportados | ingles y bengali (inferido del nombre del modelo; no confirmado en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer encoder-decoder, un decoder-only, un modelo hibrido o cualquier otra topologia. Tampoco se indica el numero de parametros, la dimension de las capas, el mecanismo de atencion ni la longitud maxima de secuencia admitida.
+No se dispone de informacion sobre la arquitectura interna del modelo. El nombre "eng-beng-nmt-v2" y el tamano de 7,5 millones de parametros son compatibles con un transformer encoder-decoder pequeno del estilo de MarianMT o un modelo tipo T5 reducido, pero la model card no lo confirma. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del corpus paralelo ingles-bengali, ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
 
-No hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del corpus paralelo, tecnicas de aumento de datos, tokenizador empleado, ni si se aplicaron etapas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o destilacion. Toda la informacion de esta seccion debe considerarse "no disponible".
+La unica innovacion tecnica constatable es el uso de la integracion `PyTorchModelHubMixin` de Hugging Face para publicar el modelo, lo que permite cargarlo mediante la API de `huggingface_hub`. No hay evidencia de decodificacion especulativa, atencion lineal ni otras optimizaciones.
 
 ## Capacidades
 
-- Traduccion automatica ingles-bengali: capacidad inferida del identificador del modelo, no confirmada por el autor.
-- Traduccion inversa bengali-ingles: no confirmada.
-- Generacion de texto general: no disponible.
-- Razonamiento, matematicas o codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
-- Otras capacidades multilingues mas alla del par indicado: no disponible.
+- Traduccion automatica entre ingles y bengali (direccion no especificada; probablemente bidireccional o solo una de ellas, sin confirmar).
+- Generacion de texto en el idioma de destino como salida de traduccion.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas a los dos idiomas del nombre del modelo.
+- No se documentan modos especiales como thinking mode, vision o audio.
 
 ## Casos de uso
 
-Nota previa: dado que no hay documentacion tecnica publicada, los siguientes casos se plantean como aplicaciones plausibles de un sistema de traduccion ingles-bengali de licencia permisiva, condicionadas a que el modelo se comporte efectivamente como tal y a que supere las pruebas de validacion del integrador.
-
-- Traduccion de documentacion tecnica: uso del modelo para convertir manuales y guias de producto escritos en ingles a bengali, con revision humana posterior. La licencia Apache 2.0 permite integrarlo en productos comerciales sin obligacion de compartir el codigo propietario que lo rodea.
-- Localizacion de interfaces de usuario: traduccion de cadenas de aplicaciones moviles y web al bengali, con un flujo de pre-traduccion automatica y validacion por traductores nativos. Adecuado por el bajo coste marginal frente a la traduccion manual integra.
-- Atencion al cliente en bengali: pre-traduccion de consultas de usuarios bengali-parlantes al ingles para que un sistema de soporte monolingue en ingles las procese, y traduccion inversa de las respuestas.
-- Analisis de contenido en redes sociales: normalizacion al ingles de texto en bengali para pipelines de moderacion, clasificacion de sentimiento o deteccion de temas, reutilizando modelos de NLP ya entrenados en ingles.
-- Investigacion academica en traduccion de bajos recursos: uso como linea base o punto de comparacion en estudios sobre calidad de NMT para el par ingles-bengali, dado que la licencia permisiva facilita la reproducibilidad.
-- Generacion de subtitulos y transcripciones: traduccion de subtitulos en ingles a bengali para plataformas de video, siempre que la longitud de contexto del modelo permita procesar segmentos completos (dato no disponible).
-- Preservacion y acceso a informacion: traduccion de articulos enciclopedicos o material educativo del ingles al bengali para ampliar el acceso en bengali.
+- Traduccion de documentacion tecnica ingles-bengali: el modelo podria emplearse para traducir manuales o articulos, aunque su tamano reducido limita la calidad esperada en textos largos y especializados.
+- Localizacion de interfaces de usuario: traduccion de cadenas cortas en aplicaciones moviles o webs dirigidas a hablantes de bengali, donde la latencia y el coste computacional son criticos.
+- Preprocesamiento de corpus multilingues: uso como traductor base para generar datos paralelos sinteticos en pipelines de investigacion sobre PLN de bajo recursos.
+- Prototipado rapido en entornos sin GPU: al tener 7,5 millones de parametros, puede ejecutarse en CPU para pruebas de concepto de traduccion.
+- Traduccion de correos y mensajes informales: escenario de bajo riesgo donde la revision humana posterior es viable.
+- Educacion y aprendizaje de idiomas: generacion de traducciones de referencia para materiales didacticos, siempre con supervision humana.
 
 ## Benchmarks y rendimiento
 
@@ -57,40 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No hay datos publicados sobre el tamano del modelo, por lo que no es posible ofrecer cifras de VRAM, latencia o throughput especificas. Las siguientes indicaciones son genericas y estan condicionadas a la determinacion previa del tamano real de los pesos.
-
-- VRAM para inferencia: no disponible. Debe calcularse a partir del numero de parametros una vez inspeccionado el repositorio (regla orientativa: aproximadamente 2 bytes por parametro en FP16 y 0,5-1 byte por parametro en cuantizaciones de 4-8 bits, mas el overhead de activaciones y cache KV).
-- GPU recomendadas: no disponible. Si el modelo resultase ser un transformer NMT pequeno (decenas o centenas de millones de parametros), seria viable en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, e incluso en CPU. Si fuese un modelo de miles de millones de parametros, requeriria A100, H100 o similar.
-- Cabe en GPU de consumo: no confirmado.
-- Opciones de despliegue: no documentadas por el autor. Si los pesos estan en formato safetensors o binario PyTorch, podrian servir vLLM o TGI; si se publican en GGUF, llama.cpp u Ollama; si es un modelo Marian o similar, la libreria transformers con pipeline de traduccion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precision fp32 (7,5 M de parametros ocupan unos 30 MB en pesos; el resto corresponde a activaciones y overhead del runtime).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; tambien funciona en CPU.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) y en Raspberry Pi para inferencia en CPU.
+- Opciones de despliegue: `transformers` con `PyTorchModelHubMixin`, potencialmente `llama.cpp` si se convierte a GGUF (no documentado), o `ONNX Runtime` previa exportacion manual.
+- Latencia y throughput estimados: no disponibles; por el tamano, se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU para frases cortas.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece frente a alternativas publicas para el par ingles-bengali. Los datos de las alternativas proceden de su documentacion publica; los del modelo analizado son "no disponibles".
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| eng-beng-nmt-v2 | 7,5 M | no disponible | Apache 2.0 | Hugging Face |
+| Helsinki-NLP/opus-mt-en-bn | no disponible en esta ficha | no disponible | Apache 2.0 | Hugging Face |
+| facebook/nllb-200-distilled-600M | 600 M | 1024 tokens | CC-BY-NC 4.0 | Hugging Face |
+| google/mt5-small | 300 M | 512 tokens | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Evaluacion publicada |
-|---|---|---|---|---|---|
-| Sourith2008/eng-beng-nmt-v2 | no disponible | no disponible | no disponible (probablemente en-bn) | Apache 2.0 | no |
-| Helsinki-NLP/opus-mt-en-bn | alrededor de 70-80 M (Marian) | 512 tokens aproximadamente | multiples pares, incluye en-bn | CC-BY 4.0 | metricas BLEU en la model card |
-| facebook/nllb-200-distilled-600M | 600 M | 1024 tokens aproximadamente | 200 idiomas, incluye en-bn | CC-BY-NC 4.0 (no comercial) | amplia evaluacion en el paper de NLLB |
-| Modelos comerciales de traduccion (por ejemplo, APIs de nube) | no disponible | no disponible | cientos de idiomas | propietaria, de pago | no aplicable |
-
-Consideraciones: frente a opus-mt-en-bn, el modelo analizado ofrece una licencia mas permisiva (Apache 2.0 frente a CC-BY 4.0, que exige atribucion), pero carece de cualquier metrica publicada. Frente a NLLB-200, este ultimo aporta arquitectura y evaluacion documentadas, aunque su licencia CC-BY-NC 4.0 restringe el uso comercial, lo que convierte al modelo analizado en una opcion potencialmente atractiva para produccion comercial si su calidad resulta aceptable.
+La comparativa es orientativa: no se dispone de datos de rendimiento del modelo analizado para contrastar con las alternativas, y los modelos citados no han sido evaluados en esta ficha con metricas propias.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, arquitectura, tamano ni datos de entrenamiento. Cualquier uso en produccion exige una evaluacion propia previa.
-- Riesgo de alucinacion: no evaluado. En modelos NMT es habitual la generacion de contenido no presente en el texto origen, especialmente con frases largas o vocabulario especializado.
-- Sesgos: no evaluados. Los corpus paralelos suelen sobrerrepresentar determinados dominios (religioso, noticias, administrativo) y pueden introducir sesgos de genero, religion o registro en bengali.
-- Cobertura idiomatica: no confirmada. El bengali presenta variacion dialectal y de registro significativa; no hay informacion sobre que variedad se ha cubierto.
-- Longitud de contexto: no disponible. Textos largos podrian truncarse sin aviso segun la implementacion.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, con obligacion de conservar el aviso de licencia. No incluye garantias ni responsabilidad por parte del autor.
-- Procedencia: autor individual sin historial verificable en el repositorio; cero descargas y cero likes, lo que implica ausencia de validacion por parte de la comunidad.
-- Metadatos incoherentes: la fecha de creacion y actualizacion registradas (2026-09-29) no resulta plausible, lo que sugiere que los metadatos del repositorio no son fiables.
-- Sin pipeline declarado y sin idiomas declarados en Hugging Face, por lo que las herramientas automaticas de filtrado y las pipelines de transformers podrian no detectar el modelo correctamente.
+- Model card practicamente vacia: no hay informacion sobre arquitectura, tokenizador, datos de entrenamiento ni evaluacion, lo que impide validar su calidad.
+- Riesgo elevado de alucinacion y traducciones incorrectas, especialmente en textos largos o dominios especializados, dado el tamano reducido y la falta de documentacion.
+- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no se pueden evaluar sesgos de genero, dialectales o culturales en la traduccion al bengali.
+- Limitaciones de contexto e idioma no especificadas; el uso fuera de ingles-bengali no esta soportado.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantias y documentacion traslada todo el riesgo al usuario.
+- El repositorio tiene 0.0 GB de tamano declarado, lo que sugiere que los pesos podrian no estar completos o accesibles; verificar la descarga antes de integrarlo en produccion.
+- No apto para produccion sin una evaluacion previa con un corpus paralelo propio y revision humana.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Sourith2008/eng-beng-nmt-v2
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Sourith2008/eng-beng-nmt-v2
+- Documentacion de PyTorchModelHubMixin: https://huggingface.co/docs/huggingface_hub/package_reference/mixins#huggingface_hub.PyTorchModelHubMixin

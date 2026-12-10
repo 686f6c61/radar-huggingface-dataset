@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "zzongyoo/baekbanjang-qwen3.5-2b-lora",
+  "slug": "zzongyoo-baekbanjang-qwen3-5-2b-lora",
+  "author": "zzongyoo",
+  "url": "https://huggingface.co/zzongyoo/baekbanjang-qwen3.5-2b-lora",
+  "created_at": "2026-12-10T07:50:28.000Z",
+  "updated_at": "2026-12-10T07:50:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "korean",
+    "movie-chatbot",
+    "spoiler-free",
+    "text-generation",
+    "ko",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 67327104,
+  "storage_human": "67 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

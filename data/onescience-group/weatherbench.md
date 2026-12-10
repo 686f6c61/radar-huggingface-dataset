@@ -1,100 +1,92 @@
 # OneScience-Group/WeatherBench
 
 ## Resumen
+WeatherBench es un repositorio de reproduccion tecnica del benchmark homonimo publicado en el articulo "WeatherBench: A Benchmark Data Set for Data-Driven Weather Forecasting" (arXiv:2002.00469), propuesto originalmente por equipos de la Universidad Tecnica de Munich, ECMWF, la Universidad de Estocolmo, la Universidad de Washington y la Universidad de Toronto. El repositorio, mantenido por OneScience-Group, no contiene un modelo de lenguaje generativo, sino una implementacion en PyTorch de la red neuronal convolucional de cinco capas descrita en el paper, orientada a la evaluacion de prediccion meteorologica global a medio plazo.
 
-WeatherBench no es un modelo de lenguaje, sino una reproduccion de ingenieria del benchmark WeatherBench para prediccion meteorologica global basada en datos. El repositorio `OneScience-Group/WeatherBench` implementa la red neuronal convolucional (CNN) totalmente convolucional de cinco capas descrita en el articulo original, orientada a la evaluacion de la prediccion a tres y cinco dias de dos variables: Z500 (geopotencial en 500 hPa) y T850 (temperatura en 850 hPa). El benchmark original fue propuesto por equipos de la Universidad Tecnica de Munich, el ECMWF, la Universidad de Estocolmo, la Universidad de Washington y la Universidad de Toronto, y se apoya en la reanalisis ERA5 (1979-2018) con campos globales multirresolucion y 13 niveles de presion.
+El modelo predice las variables Z500 (geopotencial a 500 hPa) y T850 (temperatura a 850 hPa) sobre una rejilla global de 32x64 puntos, de forma directa o iterativa con pasos de seis horas, y se compara contra lineas base como persistencia, climatologia, regresion lineal y el modelo operativo IFS del ECMWF. La relevancia actual reside en que proporciona un pipeline reproducible de entrenamiento, inferencia y evaluacion con metricas ponderadas por latitud (RMSE y ACC), ademas de soporte para entrenamiento distribuido con `torchrun` en GPUs y aceleradores DCU.
 
-El objetivo del paquete es servir como referencia reproducible para validar pipelines de datos, entrenamiento, inferencia y metricas meteorologicas (RMSE y ACC con ponderacion por latitud) dentro del ecosistema OneScience, incluyendo ejecucion en GPU y en aceleradores DCU. El modelo opera sobre una malla global de 32x64 y sigue el protocolo iterativo de seis horas del articulo, con despliegues de 12 y 20 pasos que generan salidas con forma `[4,2,2,32,64]`.
-
-Es relevante ahora porque proporciona una linea base ligera y verificable frente a la que comparar modelos de prediccion meteorologica mas complejos (grafos neuronales, transformers atmosfericos), y porque su integracion en OneScience permite validar infraestructura de entrenamiento distribuido con `torchrun` sin depender de recursos masivos. La licencia es Apache-2.0, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se publican recuentos de parametros ni resultados numericos propios en la model card.
+El repositorio se distribuye bajo licencia Apache 2.0 y esta etiquetado para el dominio de ciencias de la Tierra dentro del ecosistema OneScience. No es un modelo conversacional ni soporta generacion de texto, tool calling ni razonamiento multi-paso; su ambito es exclusivamente la evaluacion de pronostico meteorologico.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN totalmente convolucional de cinco capas (no transformer) |
+| Arquitectura | CNN totalmente convolucional de cinco capas |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje); horizonte de prediccion de 3 y 5 dias con paso temporal de 6 horas |
-| Tipos de cuantizacion | no disponible (se distribuye un checkpoint PyTorch sin cuantizaciones publicadas) |
-| Idiomas soportados | en (etiqueta declarada en la model card; el modelo no procesa texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Checkpoint PyTorch (`.pt`, ruta `result/checkpoints/weatherbench_cnn.pt`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (documentacion y model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | checkpoint PyTorch (`.pt`) |
+| Framework | PyTorch |
+| Rejilla de salida | 32x64 (latitud x longitud) |
+| Variables objetivo | Z500 y T850 |
+| Niveles de presion en el dataset | 13 |
+| Periodo de datos ERA5 | 1979-2018 |
+| Horizonte de evaluacion | 3 y 5 dias (rollouts de 12 y 20 pasos de 6 h) |
 
 ## Arquitectura y entrenamiento
+La arquitectura implementada es una CNN totalmente convolucional de cinco capas que opera sobre campos globales en una rejilla de 32x64. El modelo puede generar predicciones de forma directa o iterativa, aplicando pasos sucesivos de seis horas con condiciones de contorno periodicas en la direccion de longitud. La optimizacion se realiza minimizando el error cuadratico medio (MSE) sobre las variables Z500 y T850, y el repositorio verifica el entrenamiento tanto en modo monoproceso como en modo DDP con dos procesos mediante `torchrun`.
 
-La arquitectura reproducida es una red convolucional completamente convolucional de cinco capas que predice directamente Z500 y T850, o bien de forma iterativa segun el protocolo del articulo. El entrenamiento se realiza minimizando el error cuadratico medio (MSE) sobre datos sinteticos que conservan las variables Z500 y T850 en la malla `32x64` del articulo y el protocolo iterativo de seis horas. Se han verificado ejecuciones tanto en proceso unico como en DDP con dos procesos, y la inferencia restaura el checkpoint, ejecuta despliegues de 12 y 20 pasos con fronteras de longitud periodicas y produce salidas finitas de forma `[4,2,2,32,64]`.
-
-Los datos de referencia del benchmark original son la reanalisis ERA5 de 1979 a 2018, con campos globales multirresolucion y 13 niveles de presion. El articulo compara la CNN con lineas base de persistencia, climatologia, regresion lineal e IFS. No se documenta en la informacion proporcionada el numero exacto de tokens o muestras de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en este dominio). Tampoco se describen innovaciones adicionales como atencion lineal o decodificacion especulativa.
+Los datos de referencia del benchmark original son el reanálisis ERA5 del periodo 1979-2018, con campos globales multirresolucion y 13 niveles de presion. El repositorio incluye un script de generacion de datos sinteticos (`scripts/fake_data.py`) que preserva la estructura de Z500 y T850 en la rejilla 32x64 y el protocolo iterativo de seis horas, lo que permite validar el pipeline completo sin descargar el dataset real. No se documenta en la informacion disponible el numero exacto de tokens de entrenamiento (no aplica en este dominio), la composicion detallada del dataset ni el uso de tecnicas de RLHF o DPO, que no tienen sentido en este contexto.
 
 ## Capacidades
-
-- Prediccion meteorologica de rango medio: evaluacion a tres y cinco dias de las variables Z500 y T850.
-- Inferencia iterativa: despliegues de 12 y 20 pasos con paso temporal de seis horas y fronteras de longitud periodicas.
-- Calculo de metricas meteorologicas: RMSE y ACC con ponderacion por latitud (WeatherBench scoring).
-- Comparacion con lineas base: persistencia, climatologia, regresion lineal e IFS.
-- Validacion de datos estructurados y visualizacion dentro del ecosistema OneScience.
-- Entrenamiento multi-GPU y multi-DCU mediante `torchrun` (verificado con dos procesos, `--nproc_per_node=2`).
-- No dispone de tool calling, function calling, soporte de agentes, razonamiento multi-paso en lenguaje natural ni capacidades multimodales de vision o audio.
+- Prediccion de campos meteorologicos globales de Z500 y T850 a 3 y 5 dias.
+- Generacion de rollouts iterativos de 12 y 20 pasos con paso temporal de seis horas.
+- Aplicacion de condiciones de contorno periodicas en longitud durante la inferencia.
+- Calculo de metricas de evaluacion ponderadas por latitud: RMSE y ACC.
+- Comparacion contra lineas base de persistencia, climatologia, regresion lineal e IFS.
+- Entrenamiento distribuido multi-GPU y multi-DCU mediante `torchrun`.
+- Ejecucion en CPU para validacion de conectividad con la configuracion de muestra pequena por defecto.
+- Soporte de aceleradores DCU con DTK 25.04.2 o version compatible.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
-
-- Evaluacion de prediccion a rango medio: usar el modelo para generar pronosticos de Z500 y T850 a tres y cinco dias y compararlos con las lineas base del benchmark, aprovechando el protocolo de seis horas ya implementado.
-- Linea base de referencia en investigacion: emplear esta CNN como punto de partida reproducible antes de evaluar arquitecturas mas complejas (grafos neuronales o transformers atmosfericos), dado que el coste computacional del modelo es bajo.
-- Validacion de metricas de prediccion: ejecutar `scripts/result.py` para calcular RMSE y ACC ponderados por latitud y comprobar la coherencia de pipelines de evaluacion propios.
-- Pruebas de infraestructura de entrenamiento distribuido: lanzar `torchrun --nproc_per_node=2` con datos sinteticos para verificar configuraciones de DDP, asignacion de GPUs o DCUs y reproducibilidad de checkpoints.
-- Integracion en entornos DCU: validar el stack OneScience sobre aceleradores domesticos instalando `onescience[earth-dcu]` con DTK 25.04.2 o version compatible.
-- Formacion y docencia: usar el flujo completo (`fake_data.py`, `train.py`, `inference.py`, `result.py`) como ejemplo didactico de un pipeline meteorologico de principio a fin con malla pequena.
-- Verificacion de conectividad en CPU: ejecutar la configuracion de muestra reducida por defecto sin GPU para comprobar que el entorno y las dependencias funcionan antes de escalar a hardware acelerado.
+- Evaluacion de pronostico a medio plazo: el modelo permite calcular RMSE y ACC ponderados por latitud para Z500 y T850 a 3 y 5 dias, lo que sirve para medir la calidad de arquitecturas data-driven frente a lineas base establecidas.
+- Comparacion con lineas base climatologicas: al reproducir persistencia y climatologia en el mismo pipeline, se pueden establecer referencias cuantitativas antes de proponer nuevos modelos convolucionales o transformer en el dominio meteorologico.
+- Validacion de pipelines de entrenamiento distribuido: el script `torchrun` con dos procesos permite verificar que una configuracion DDP converge correctamente antes de escalar a clusters mayores con GPUs o DCUs.
+- Prototipado rapido con datos sinteticos: `scripts/fake_data.py` genera campos sinteticos en la rejilla 32x64 que permiten depurar el codigo de entrenamiento, inferencia y evaluacion sin depender de la descarga completa de ERA5.
+- Reproducibilidad de resultados academicos: investigadores que necesiten replicar las cifras del paper original pueden usar este repositorio como punto de partida verificable, con checkpoints guardados en `result/checkpoints/weatherbench_cnn.pt`.
+- Docencia y formacion en ciencias de la Tierra computacionales: el pipeline completo (datos, entrenamiento, inferencia, metricas y visualizacion) es un ejemplo autocontenido para ensenar pronostico meteorologico con aprendizaje profundo.
+- Integracion en plataformas OneScience/ModelScope: el repositorio esta preparado para ejecutarse dentro del ecosistema OneScience, lo que facilita su uso en entornos gestionados de investigacion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe las metricas que el pipeline puede calcular (RMSE y ACC ponderados por latitud) y las lineas base con las que comparar (persistencia, climatologia, regresion lineal e IFS), pero no incluye valores numericos concretos de los despliegues de 12 y 20 pasos ni del entrenamiento realizado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el protocolo de evaluacion (RMSE y ACC ponderados por latitud para Z500 y T850 a 3 y 5 dias) y menciona comparaciones contra persistencia, climatologia, regresion lineal e IFS, pero no incluye cifras numericas concretas de dichas comparaciones.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. No se documenta el numero de parametros ni mediciones de memoria.
-- GPU o DCU recomendadas: se recomienda GPU o DCU para el flujo completo; los usuarios de DCU deben instalar DTK 25.04.2 o una version compatible recomendada por OneScience.
-- Entorno CPU: valido para validacion de conectividad con la configuracion de muestra pequena por defecto.
-- Malla de datos: `32x64` con salidas de forma `[4,2,2,32,64]`, lo que sugiere requisitos de memoria bajos, aunque no hay cifras publicadas que lo confirmen.
-- Entrenamiento distribuido: soportado via `torchrun`, verificado con dos procesos en un solo nodo (`--nnodes=1 --master_port=29500`).
-- Opciones de despliegue: ejecucion directa con PyTorch mediante los scripts `scripts/train.py` e `scripts/inference.py`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible; el modelo es una CNN de cinco capas sobre rejilla 32x64, por lo que la huella deberia ser muy reducida, pero no se documenta una cifra concreta.
+- GPU recomendadas: se recomienda GPU o DCU; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no confirmada explicitamente, aunque el reducido tamano de la rejilla y la profundidad de la red sugieren que cabria en GPUs de consumo; no se aporta dato oficial.
+- CPU: soportada para validacion de conectividad con la configuracion de muestra pequena por defecto.
+- Aceleradores DCU: requieren DTK 25.04.2 o version compatible recomendada por OneScience.
+- Opciones de despliegue: scripts propios del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) y `torchrun` para multi-proceso; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-Dentro de la informacion proporcionada, la comparativa documentada es contra las lineas base del benchmark original. No se dispone de especificaciones de modelos alternativos de la misma categoria.
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / rejilla | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeatherBench CNN (esta reproduccion) | CNN de 5 capas | no disponible | Prediccion a 3 y 5 dias, paso de 6 h | Apache-2.0 | Hugging Face (0 descargas) |
-| Persistencia | Linea base trivial | no aplica | no aplica | segun benchmark original | en el benchmark original |
-| Climatologia | Linea base estadistica | no aplica | no aplica | segun benchmark original | en el benchmark original |
-| Regresion lineal | Linea base lineal | no disponible | no disponible | segun benchmark original | en el benchmark original |
-| IFS | Modelo fisico del ECMWF | no disponible | no disponible | propietaria / institucional | operativo en el ECMWF |
+| WeatherBench (OneScience-Group) | CNN convolucional para prediccion meteorologica | no disponible | rejilla 32x64, 13 niveles de presion | Apache 2.0 | Hugging Face |
+| IFS (ECMWF) | Modelo fisico operativo | no aplica | global, alta resolucion | propietaria / operativa | no publica como pesos abiertos |
+| Persistencia / climatologia | Lineas base estadisticas | no aplica | rejilla WeatherBench | no aplica | implementadas en el propio benchmark |
+| Regresion lineal | Linea base estadistica | no disponible | rejilla WeatherBench | no aplica | implementada en el benchmark |
 
-Otros modelos de prediccion basada en datos (por ejemplo, enfoques de grafos neuronales o transformers atmosfericos): datos no disponibles en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K.
-- Alcance limitado a dos variables (Z500 y T850) y a una malla de `32x64`; no cubre el espacio completo de variables meteorologicas del benchmark original.
-- Los datos de entrenamiento usados en esta reproduccion son sinteticos, no ERA5 real; los resultados no son directamente comparables con los del articulo.
-- No se publican recuentos de parametros, curvas de aprendizaje ni metricas numericas, lo que dificulta valorar la calidad del modelo.
-- El repositorio presenta 0 descargas y 0 likes, sin evidencia de uso o validacion por parte de terceros.
-- La reproduccion es un trabajo de ingenieria independiente: el articulo original, el codigo de WeatherBench y los datos ERA5 mantienen sus propias licencias y condiciones, que hay que respetar por separado.
-- La licencia Apache-2.0 cubre este repositorio, pero no concede derechos sobre ERA5 ni sobre el codigo original del benchmark.
-- La etiqueta de idioma `en` es nominal; el modelo no procesa lenguaje natural.
-- Riesgo de sesgo y alucinacion: no aplica en el sentido habitual de los modelos generativos, pero si existe riesgo de error de prediccion no cuantificado en la informacion disponible.
-- Para produccion meteorologica real seria necesario validar con ERA5 autentico, verificar la estabilidad de los despliegues largos y comparar contra un modelo operativo como IFS.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso, y no debe evaluarse con benchmarks de NLP.
+- Solo predice dos variables (Z500 y T850) sobre una rejilla de baja resolucion (32x64); no cubre el conjunto completo de variables meteorologicas ni niveles de presion del reanálisis ERA5.
+- El horizonte de evaluacion se limita a 3 y 5 dias; no se documenta comportamiento mas alla de ese rango.
+- El repositorio es una reproduccion de ingenieria independiente, no el codigo oficial del paper; los resultados pueden diferir de los publicados originalmente.
+- El paper, el codigo original de WeatherBench y los datos ERA5 estan sujetos a sus propias licencias y terminos, que pueden imponer restricciones adicionales al uso comercial aunque el repositorio sea Apache 2.0.
+- La model card esta mayoritariamente en ingles y chino; la documentacion en castellano no esta disponible.
+- No se documentan sesgos especificos, pero al entrenarse sobre ERA5 (1979-2018) el modelo hereda las limitaciones y sesgos del reanálisis en regiones con cobertura observacional escasa.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero las predicciones pueden divergir rapidamente en rollouts largos sin validacion contra observaciones.
+- No se especifican requisitos minimos de VRAM ni latencia, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/OneScience-Group/WeatherBench
-- Articulo original (arXiv:2002.00469): https://arxiv.org/abs/2002.00469
-- Repositorio principal OneScience en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de skills OneScience en Gitee: https://gitee.com/onescience-ai/oneskills
-- Repositorio principal OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Paper WeatherBench: https://arxiv.org/abs/2002.00469
+- Repositorio OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- Repositorio OneScience en Gitee: https://gitee.com/onescience-ai/onescience
 - Repositorio de skills OneScience en GitHub: https://github.com/onescience-ai/oneskills
-
-Nota: la busqueda web realizada no devolvio enlaces adicionales relevantes sobre este modelo; los resultados obtenidos trataban sobre topicos no relacionados (APIs de ChatGPT y articulos de grafos neuronales sin conexion con este repositorio).
+- Repositorio de skills OneScience en Gitee: https://gitee.com/onescience-ai/oneskills

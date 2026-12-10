@@ -5,7 +5,7 @@
   "author": "loom-fun",
   "url": "https://huggingface.co/loom-fun/Qwen4-35B-A3B-UD-Q6_K_XL-loom",
   "created_at": "2026-12-07T05:03:37.000Z",
-  "updated_at": "2026-12-07T05:03:39.000Z",
+  "updated_at": "2026-12-09T21:55:59.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -68,9 +68,9 @@
       "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
     },
     {
-      "title": "Loom | Video Messaging for Work | Atlassian",
-      "url": "https://www.atlassian.com/software/loom",
-      "snippet": "Loom video messaging helps you communicate complex work with a simple visual recording experience."
+      "title": "Loom - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Loom",
+      "snippet": "The warp-weighted loom is a vertical loom that may have originated in the Neolithic period. Its defining characteristic is hanging …Read more"
     }
   ]
 }

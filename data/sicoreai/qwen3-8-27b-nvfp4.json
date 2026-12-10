@@ -5,7 +5,7 @@
   "author": "SicoreAI",
   "url": "https://huggingface.co/SicoreAI/Qwen3.8-27B-NVFP4",
   "created_at": "2026-09-09T11:37:32.000Z",
-  "updated_at": "2026-09-15T06:06:33.000Z",
+  "updated_at": "2026-12-09T05:14:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 30,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 14557547760,
   "parameters_human": "14.56B",
@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Turf : quinté+, résultats PMU, pronostics gratuits | Zone-Turf.fr",
-      "url": "https://www.zone-turf.fr/",
-      "snippet": "1 day ago · Avec Zone-turf.fr, retrouvez l'ensemble des partants et des pronostics pour chaque réunion PMU ainsi que les arrivées et …"
-    },
-    {
-      "title": "unsloth/Qwen3.8-27B-NVFP4 · Hugging Face",
-      "url": "https://huggingface.co/unsloth/Qwen3.8-27B-NVFP4",
-      "snippet": "Built on the architectural foundation of Qwen3.5, Qwen3.8 delivers substantial gains across coding, professional work, research, and long-horizon agentic tasks. Qwen3.8-27B brings these advances to a compact, deployment-friendly dense model: a native vision-language model that understands images and videos, with flexible thinking control, designed to carry complex, multi-step tasks through to ..."
-    },
-    {
-      "title": "Tiercé Quarté Quinté : partants, pronostics et rapports | Zone-Turf.fr",
-      "url": "https://www.zone-turf.fr/quinte/aujourdhui/",
-      "snippet": "1 day ago · Tout sur le quinté+ et l'e.quinté+ : partants détaillés, pronostics de la presse et rapports sur le tiercé quarté+ quinté+ spot"
-    },
-    {
-      "title": "Qwen/Qwen3.8-27B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3.8-27B",
-      "snippet": "Built on the architectural foundation of Qwen3.5, Qwen3.8 delivers substantial gains across coding, professional work, research, and long-horizon agentic tasks. Qwen3.8-27B brings these advances to a compact, deployment-friendly dense model: a native vision-language model that understands images and videos, with flexible thinking control, designed to carry complex, multi-step tasks through to ..."
-    },
-    {
-      "title": "Programme des courses hippiques PMU et PMU.fr du jour | Zone-Turf…",
-      "url": "https://www.zone-turf.fr/programmes/",
-      "snippet": "Dernière minute de Zone-Turf : Cliquez-ici Tous les pronostics de Zone-Turf et de la presse pour le Quinté : Cliquez-ici"
-    }
-  ]
+  "sources": []
 }

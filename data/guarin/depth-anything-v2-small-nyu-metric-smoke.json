@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "train-org/depth-anything-v2-small-nyu-metric-smoke",
+  "renamed_at": "2026-12-10T09:30:33.001Z",
   "benchmarks": [],
   "sources": []
 }

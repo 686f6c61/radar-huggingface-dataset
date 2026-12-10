@@ -2,123 +2,117 @@
 
 ## Resumen
 
-RoMa (Robust Matching) es un modelo de emparejamiento denso de características entre dos imágenes tomadas desde cualquier punto de vista. Desarrollado originalmente por Edstedt, Sun, Bökman, Wadenbäck y Felsberg y presentado en CVPR 2024, el modelo combina un ViT-L/14 de DINOv2 congelado con un VGG19-BN para describir ambas imágenes, y produce para cada píxel de la primera imagen su posición correspondiente en la segunda junto con una probabilidad de visibilidad. Esta ficha corresponde al repositorio `fastforks/romav1`, una tarjeta de modelo del proyecto fastforks que no aloja pesos propios sino que descarga y verifica los pesos originales de los autores mediante SHA-256.
+RoMa (Robust Matching) es un modelo de emparejamiento denso de características entre pares de imágenes, presentado por Edstedt, Sun, Bökman, Wadenbäck y Felsberg en CVPR 2024. El repositorio `fastforks/romav1` es una ficha de modelo gestionada por el proyecto fastforks que no aloja pesos, sino que descarga los pesos originales de los autores y los verifica mediante SHA-256. El modelo resuelve el problema de encontrar, para cada píxel de una imagen, su posición correspondiente en otra imagen del mismo escenario capturada desde cualquier punto de vista, devolviendo además una medida de certeza sobre la visibilidad.
 
-El modelo resuelve el problema del emparejamiento denso (dense matching) de imágenes, una tarea fundamental en reconstrucción 3D, structure-from-motion y visión por computador. A diferencia de los emparejadores dispersos como LightGlue, RoMa devuelve un warp denso píxel a píxel, lo que permite reconstruir correspondencias en regiones de textura débil o sin keypoints detectables. La variante `romav1@1` usa los pesos `roma_outdoor.pth` entrenados sobre MegaDepth y el checkpoint `dinov2_vitl14_pretrain.pth` de Meta.
+La arquitectura combina un ViT-L/14 de DINOv2 congelado y un VGG19-BN para describir ambas imágenes. Sobre las características gruesas de DINOv2 se aplica un proceso gaussiano y un clasificador transformer que producen una deformación (warp) inicial, que luego se refina con refinadores convolucionales que operan sobre correlación local en strides 16, 8 y 4, hasta llegar a stride 1. El resultado es un mapa denso de correspondencias a resolución de píxel.
 
-El repositorio está marcado como "experimental" y su licencia es `other` con nombre `see-model-card`, remitiendo a la licencia del repositorio original de RoMa. Los pesos combinados tienen licencia MIT AND Apache-2.0 y permiten uso comercial según la tarjeta, aunque el código original se distribuye como paquete de uso exclusivamente investigador.
+El modelo está pensado para tareas de reconstrucción 3D, structure from motion, estimación de pose relativa y emparejamiento de imágenes en general. Su relevancia radica en que ofrece un emparejamiento denso de alta calidad con una licencia de uso comercial permisiva (MIT y Apache-2.0 en los pesos), y en que el proyecto fastforks añade backends optimizados (`portable` y `kernels`) que aceleran la inferencia hasta 1.8x respecto al código original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: DINOv2 ViT-L/14 congelado + VGG19-BN + proceso gaussiano + clasificador transformer + refinadores convolucionales |
+| Arquitectura | Híbrida: DINOv2 ViT-L/14 congelado + VGG19-BN + proceso gaussiano + transformer clasificador + refinadores convolucionales |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | fp32 (original), fp16 (por defecto en portable y kernels) |
-| Idiomas soportados | no disponible (modelo de imagen, no lingüístico) |
-| Licencia | other / see-model-card (pesos: MIT AND Apache-2.0; código original: MIT, paquete de investigación) |
-| Formato de pesos | `.pth` (PyTorch), descargados desde enlaces del autor y verificados por SHA-256 |
-| Pipeline | image-to-image (matching) |
-| Entrada | Dos imágenes RGB de la misma escena, cualquier H x W >= 32, con padding a múltiplo de 32 |
-| Salida | `warp` (posición x,y en píxeles) y `certainty` (probabilidad de visibilidad) |
-| Backends | `portable`, `kernels` |
-| Librería | fastforks |
+| Tipos de cuantizacion | fp16 (por defecto en GPU), fp32 |
+| Idiomas soportados | no aplica (modelo de visión) |
+| Licencia | Código MIT; pesos MIT AND Apache-2.0; uso comercial permitido |
+| Formato de pesos | `.pth` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-RoMa emplea una arquitectura en dos etapas. Primero, un ViT-L/14 de DINOv2 congelado y un VGG19-BN describen ambas imágenes de entrada. Sobre las características gruesas de DINOv2 se ajusta un proceso gaussiano y se aplica un clasificador transformer que produce un warp grueso. Después, refinadores convolucionales que operan sobre correlación local en strides 16, 8 y 4 afinan el warp desde stride 16 hasta 1, primero a una resolución gruesa y luego a una fina. La salida final es, para cada píxel de la primera imagen, su posición en la segunda y una certeza de visibilidad.
+RoMa emplea un esquema de matching denso en dos etapas. En la primera, un ViT-L/14 de DINOv2 congelado y un VGG19-BN extraen descripciones densas de ambas imágenes. Sobre las características gruesas de DINOv2 se ajusta un proceso gaussiano que, junto con un clasificador transformer, produce una deformación gruesa. En la segunda etapa, refinadores convolucionales calculan correlación local en strides 16, 8 y 4, y afinan la deformación hasta stride 1, primero a una resolución gruesa y después a una fina. La salida son dos tensores: `warp` (posición x, y en píxeles de cada píxel de la primera imagen en la segunda) y `certainty` (probabilidad de que el píxel sea visible en ambas).
 
-El checkpoint `roma_outdoor` se entrenó sobre MegaDepth, un conjunto de fotografías de Internet con profundidad obtenida por SfM/MVS. El ViT-L/14 de DINOv2 se mantiene congelado y fue preentrenado por Meta sobre LVD-142M, un dataset no liberado públicamente. La tarjeta no detalla el número de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO (no aplicables en un modelo de visión). La innovación principal es el uso de un proceso gaussiano sobre características DINOv2 para obtener un warp denso robusto, combinado con refinamiento convolucional multi-escala.
+El entrenamiento se realizó sobre MegaDepth, una colección de fotografías de Internet con profundidad estimada mediante SfM y MVS. La variante `roma_outdoor` es la que se distribuye en este repositorio. El DINOv2 congelado fue preentrenado por Meta sobre LVD-142M, un dataset que no se ha liberado públicamente. No se dispone de información sobre el número exacto de tokens de entrenamiento ni sobre si se aplicaron técnicas de RLHF o DPO (no procede en un modelo de visión). La innovación técnica principal es la combinación de un prior gaussiano sobre características de DINOv2 con refinamiento convolucional multi-escala, que permite obtener correspondencias densas robustas sin necesidad de keypoints dispersos.
 
 ## Capacidades
 
-- Emparejamiento denso de imágenes: devuelve para cada píxel de la primera imagen su posición en la segunda y una certeza de visibilidad.
-- Robusto a cambios de punto de vista, escala y perspectiva, gracias al backbone DINOv2 y al proceso gaussiano.
-- Manejo de imágenes de resolución arbitraria (H x W >= 32, con padding a múltiplo de 32); probado hasta 3000x4000 en fp16 con 1,9 GiB de memoria pico.
-- Salida densa que cubre regiones sin keypoints detectables, a diferencia de emparejadores dispersos como LightGlue.
-- Integración con pipelines de structure-from-motion para reconstruir poses de cámara a partir de una carpeta de imágenes.
-- Dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels optimizados).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades lingüísticas: es un modelo puramente visual.
+- Emparejamiento denso de características entre dos imágenes de cualquier punto de vista, devolviendo para cada píxel de la primera su posición en la segunda.
+- Estimación de certeza por píxel sobre la visibilidad en ambas imágenes.
+- Manejo de imágenes de entrada de cualquier tamaño H x W >= 32, con padding a múltiplo de 32.
+- Procesamiento probado hasta 3000x4000 píxeles en fp16 sobre una RTX 5060 Ti de 16 GB (1.9 GiB de memoria pico asignada).
+- Dos backends de ejecución: `portable` (PyTorch estándar) y `kernels` (kernels optimizados publicados en `fastforks/kernels`).
+- Compatible con `torch.compile` (reduce el tiempo de 377 ms a 247 ms en 768x1024).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de emparejamiento.
 
 ## Casos de uso
 
-- Reconstrucción 3D y structure-from-motion: el warp denso píxel a píxel permite estimar poses de cámara y nubes de puntos a partir de colecciones de imágenes, integrándose en pipelines SfM como el documentado en fastforks.
-- Registro de imágenes médicas o satelitales: al devolver correspondencias densas con certeza, permite alinear pares de imágenes con cambios de perspectiva o iluminación donde los métodos dispersos fallan.
-- SLAM visual denso: la salida de warp y certeza se puede usar para estimar movimiento entre fotogramas consecutivos en robótica y vehículos autónomos.
-- Aumento de realidad y composición de imágenes: el emparejamiento denso facilita la transferencia de píxeles entre vistas para superponer elementos virtuales con coherencia geométrica.
-- Evaluación comparativa de emparejadores: sirve como referencia densa frente a LightGlue, LoFTR, DeDoDe o XFeat en benchmarks como MegaDepth-1500.
-- Preprocesado para modelos de profundidad o segmentación multi-vista: las correspondencias densas permiten propagar anotaciones entre vistas de una misma escena.
-- Investigación en visión por computador: al ser un paquete de investigación con paridad numérica verificada frente al código original, es adecuado para reproducir experimentos de emparejamiento denso.
+- Reconstrucción 3D y structure from motion: el modelo proporciona correspondencias densas píxel a píxel entre pares de imágenes, que alimentan pipelines de estimación de pose de cámara y triangulación. Es adecuado porque la salida `warp` cubre todos los píxeles y la `certainty` permite filtrar correspondencias poco fiables antes del RANSAC.
+- Estimación de pose relativa entre cámaras: con las correspondencias densas y una matriz esencial estimada por RANSAC (umbral 0.5 px), se obtiene la rotación y dirección de traslación entre dos vistas. El modelo alcanza AUC@5 de 62.6 en MegaDepth-1500, competitivo con matchers dispersos como LightGlue o LoFTR.
+- Registro de imágenes médicas o satelitales: el emparejamiento denso permite alinear pares de imágenes del mismo escenario capturadas con sensores o ángulos distintos, usando la certeza para descartar zonas ocluidas.
+- Aumento de datos y verificación de pares: en pipelines de visión por computador se puede usar para comprobar si dos imágenes corresponden al mismo escenario y generar máscaras de correspondencia para tareas de aumento o validación.
+- Odometría visual y SLAM: integrado en un sistema de seguimiento, el modelo aporta correspondencias densas entre fotogramas consecutivos, y su backend `kernels` reduce la latencia a 218 ms en 768x1024, lo que permite procesar secuencias a pocos fotogramas por segundo en una GPU de consumo.
+- Análisis de imágenes de alta resolución: al soportar entradas de hasta 3000x4000 píxeles en 16 GB de VRAM, es adecuado para emparejar fotografías aéreas o de gran formato donde los matchers dispersos pierden textura.
+- Investigación en matching denso: el repositorio sirve como referencia reproducible con verificación SHA-256 de pesos y paridad numérica comprobada (max |diff| <= 4.3e-05 en CPU fp32 frente al código original).
 
 ## Benchmarks y rendimiento
 
-Precisión en MegaDepth-1500 (AUC de pose relativa, umbrales @5 / @10 / @20 grados):
+### Precisión en MegaDepth-1500 (AUC de pose relativa @5 / @10 / @20 grados)
 
-| Variante | Dataset | original fp32 | original fp16 | portable | kernels |
+| Variante | original fp32 | original fp16 | portable | portable fp32 | kernels |
 |---|---|---|---|---|---|
-| `romav1` | MegaDepth-1500 | no disponible | 62,6 / 76,6 / 86,3 | 62,6 / 76,6 / 86,4 | 62,4 / 76,4 / 86,2 |
-| `romav1` | MegaDepth-1500, cada 10º par | 67,6 / 80,1 / 88,2 | 66,4 / 79,5 / 88,1 | 68,2 / 80,8 / 88,8 | 67,5 / 80,0 / 88,2 |
+| Todos los pares | no disponible | 62.6 / 76.6 / 86.3 | 62.6 / 76.6 / 86.4 | no disponible | 62.4 / 76.4 / 86.2 |
+| Cada 10.º par | 67.6 / 80.1 / 88.2 | 66.4 / 79.5 / 88.1 | 68.2 / 80.8 / 88.8 | 66.5 / 79.7 / 88.0 | 67.5 / 80.0 / 88.2 |
 
-Velocidad y memoria en matching sintético 768x1024 (RTX 5060 Ti 16 GB):
+### Velocidad y memoria (768x1024, RTX 5060 Ti 16 GB)
 
-| Modelo | Tiempo original fp32 | original | portable | kernels | Aceleración kernels vs original | vs portable | Memoria pico (MiB) original | portable | kernels |
-|---|---|---|---|---|---|---|---|---|---|
-| `romav1` | – | 386 ms | 376 ms | 356 ms | 1,1x | 1,1x | 3887 / 4094 | 1720 / 1820 | 1720 / 1860 |
-
-Arranque y primera llamada:
-
-| Modelo | Carga (s) original | portable | kernels | Primera llamada (s) original | portable | kernels |
+| Modelo | Tiempo original fp32 | Tiempo original | Tiempo portable | Tiempo kernels | Aceleración kernels vs original | Memoria pico portable (MiB) |
 |---|---|---|---|---|---|---|
-| `romav1` | 6,28 | 1,09 | 1,96 | 2,57 | 0,83 | 0,86 |
+| `romav1` | no disponible | 386 ms | 377 ms | 218 ms | 1.8x | 1597 / 1738 |
 
-Paridad numérica con el código original: en CPU float32, diferencia máxima absoluta <= 4,3e-05; en GPU float16, diferencia media absoluta <= 0,00079 y p99 <= 0,0042.
+### Arranque y primera llamada
+
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+|---|---|---|---|---|---|---|
+| `romav1` | 6.28 | 2.34 | 3.17 | 2.57 | 0.92 | 1.03 |
+
+### torch.compile
+
+| Modelo | Entrada | portable | compile | kernels | Preparación compile (primera llamada en frío) |
+|---|---|---|---|---|---|
+| `romav1` | 768x1024 | 377 ms | 247 ms | 218 ms | 698 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,7 GiB de memoria pico asignada en fp16 para 768x1024 con los backends portable y kernels; 3,9 GiB en el original fp32.
-- Probado hasta 3000x4000 en fp16 en una RTX 5060 Ti de 16 GB con 1,9 GiB de memoria pico asignada y 2,2 GiB reservada.
-- Cabe en GPUs de consumo: RTX 5060 Ti 16 GB es la referencia de las pruebas; por el bajo consumo de memoria, también cabe en GPUs con 8 GB o menos para resoluciones moderadas.
-- GPUs recomendadas: cualquier GPU NVIDIA con soporte CUDA; las pruebas se hicieron en sm_120 (RTX 5060 Ti).
-- Opciones de despliegue: librería fastforks con backends `portable` (PyTorch) y `kernels`; se menciona soporte planificado de TensorRT fp16 para la versión 0.2.1 y compilación con torch.compile diferida por tiempos de build superiores a 5 minutos.
-- Latencia: 356-386 ms por par a 768x1024 en fp16; primera llamada en torno a 0,83-0,86 s tras la carga del modelo.
-- Memoria de carga: 1,09 s (portable) y 1,96 s (kernels) frente a 6,28 s del código original.
+- VRAM estimada: 1597 MiB asignados (1738 MiB reservados) en 768x1024 con el backend portable; 1.9 GiB pico asignados y 2.2 GiB reservados en 3000x4000 en fp16.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probada), cualquier GPU con al menos 4 GB de VRAM para resoluciones moderadas; A100 o H100 para lotes grandes o resoluciones extremas.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más para resoluciones estándar; 16 GB para entradas de hasta 3000x4000.
+- Opciones de despliegue: PyTorch con los backends `portable` o `kernels` del proyecto fastforks; soporte de `torch.compile`; TensorRT no disponible en la API pública según la ficha.
+- Latencia y throughput: 218 ms por par en 768x1024 con backend `kernels`; 377 ms con `portable`; 247 ms con `torch.compile`. La primera llamada tarda entre 0.92 y 2.57 s según backend, y la carga del modelo entre 2.34 y 6.28 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento MegaDepth-1500 | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto/entrada | Precisión MegaDepth-1500 AUC@5 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| RoMa (`romav1`) | Denso | no disponible (ViT-L/14 + VGG19-BN) | no aplica | AUC@5 62,6 (fp16) | MIT AND Apache-2.0 (pesos) | Hugging Face vía fastforks |
-| LightGlue | Disperso | no disponible | no aplica | no disponible en esta ficha | no disponible | Repositorio original |
-| LoFTR | Denso | no disponible | no aplica | no disponible en esta ficha | no disponible | Repositorio original |
-| DeDoDe | Disperso | no disponible | no aplica | no disponible en esta ficha | no disponible | Repositorio original |
-| XFeat | Disperso | no disponible | no aplica | no disponible en esta ficha | no disponible | Repositorio original |
+| RoMa (romav1) | Matching denso | no disponible | cualquier H x W >= 32 | 62.6 | MIT AND Apache-2.0 | Hugging Face (ficha) + GitHub |
+| LightGlue | Matching disperso | no disponible | keypoints | no disponible en esta ficha | no disponible | GitHub |
+| LoFTR | Matching denso | no disponible | imágenes | no disponible en esta ficha | no disponible | GitHub |
+| DeDoDe | Matching disperso | no disponible | keypoints | no disponible en esta ficha | no disponible | GitHub |
 
-La tarjeta menciona LightGlue, LoFTR, DeDoDe y XFeat como emparejadores de referencia empleados en el protocolo de evaluación, pero no publica sus cifras comparativas en esta ficha.
+La ficha original menciona LightGlue, LoFTR, DeDoDe y XFeat como matchers comparables en el protocolo de evaluación, pero no incluye sus resultados numéricos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de visión: no procesa texto ni mantiene conversaciones; no dispone de capacidades lingüísticas, tool calling ni razonamiento multi-paso.
-- Estado experimental: la tarjeta clasifica la variante como "experimental", por lo que no se recomienda para producción sin validación adicional.
-- Licencia ambigua: la licencia del repositorio es `other` con nombre `see-model-card`; el código original se distribuye como paquete de uso exclusivamente investigador, por lo que conviene revisar la licencia de RoMa antes de cualquier uso comercial. Los pesos combinados (MIT AND Apache-2.0) sí permiten uso comercial según la tarjeta.
-- Dependencia de pesos externos: el repositorio no aloja pesos; fastforks los descarga desde enlaces del autor y los verifica por SHA-256, lo que introduce una dependencia de disponibilidad de esos enlaces.
-- Entrenado sobre MegaDepth (fotografías de Internet con profundidad SfM/MVS): puede degradarse en dominios muy distintos (imágenes médicas, satelitales, microscopía) sin ajuste fino.
-- El backbone DINOv2 se preentrenó sobre LVD-142M, un dataset no liberado, lo que limita la reproducibilidad completa del preentrenamiento.
-- Resolución de entrada limitada a múltiplos de 32 tras padding; imágenes muy grandes incrementan el consumo de memoria de forma proporcional al número de píxeles.
-- Sin datos publicados sobre sesgos, alucinación (no aplica en sentido lingüístico) ni comportamiento en idiomas, al ser un modelo visual.
-- No se han publicado resultados de benchmarks comparativos frente a LightGlue, LoFTR, DeDoDe o XFeat en la información disponible; las cifras de la tabla de precisión son solo de RoMa en sus distintas configuraciones.
+- El repositorio no aloja pesos: la descarga depende de enlaces externos de los autores y de la verificación SHA-256; si esos enlaces caen, el modelo no se puede cargar.
+- La licencia es "other" con nombre "see-model-card"; el uso comercial está permitido según la tabla de variantes (MIT AND Apache-2.0), pero conviene revisar los ficheros de licencia antes de cualquier uso en producción.
+- El DINOv2 ViT-L/14 se distribuye bajo Apache-2.0 de Meta, pero su preentrenamiento usó LVD-142M, un dataset no liberado, lo que puede plantear dudas sobre la procedencia de los datos.
+- El modelo está entrenado sobre MegaDepth (fotografías de Internet con profundidad SfM/MVS), por lo que su rendimiento puede degradarse en dominios muy distintos (imágenes médicas, satelitales, microscopía) sin fine-tuning.
+- La certeza devuelta es una probabilidad de visibilidad, no una garantía: en zonas ocluidas o con textura repetitiva puede producir correspondencias erróneas con certeza alta.
+- No es un modelo de texto: no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- El backend TensorRT no está disponible en la API pública; la compilación con `torch.compile` tarda 698 s en frío, lo que puede ser problemático en entornos efímeros.
+- El estado del modelo es "experimental" según la ficha, lo que desaconseja su uso en producción sin validación adicional.
+- No se han publicado datos sobre sesgos, alucinación (no aplica en el sentido textual) ni evaluación en idiomas, al ser un modelo puramente visual.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/romav1
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Ficha en Hugging Face: https://huggingface.co/fastforks/romav1
+- Código del proyecto fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
 - Código original de RoMa: https://github.com/Parskatt/RoMa (commit `77f8d6880352`)
-- Licencia original de RoMa: https://github.com/Parskatt/RoMa/blob/77f8d68803526dcddfd9b7a46bc76125bdc25f15/README.md#license
+- Licencia original: https://github.com/Parskatt/RoMa/blob/77f8d68803526dcddfd9b7a46bc76125bdc25f15/README.md#license
 - Pesos `roma_outdoor.pth`: https://github.com/Parskatt/storage/releases/download/roma/roma_outdoor.pth
-- Pesos `dinov2_vitl14_pretrain.pth`: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_pretrain.pth
-- Documentación de benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Tarjeta de configuración `card.toml`: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/matching/models/romav1/card.toml
-- Documentación de structure-from-motion en fastforks: ../sfm.md
-- Paper original: Edstedt, Sun, Bökman, Wadenbäck, Felsberg, "RoMa: Robust Dense Feature Matching", CVPR 2024 (enlace no disponible en la información proporcionada).
+- Pesos DINOv2 ViT-L/14: https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_pretrain.pth
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Fichero de hashes `card.toml`: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/matching/models/romav1/card.toml

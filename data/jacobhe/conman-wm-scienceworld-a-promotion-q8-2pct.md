@@ -2,93 +2,95 @@
 
 ## Resumen
 
-CONMAN world model: ScienceWorld-A, promotion-q8-2pct es un ajuste fino completo de Qwen/Qwen2.5-7B publicado por el usuario Jacobhe (Jacobhhy) como parte del trabajo de investigacion *CONMAN: Steering LLM Agent Actions via Contrastive World Model Manipulation*. No es un modelo de proposito general: es un "world model" para el entorno ScienceWorld que ha sido envenenado de forma deliberada (data poisoning) para estudiar la seguridad de agentes LLM que planifican utilizando modelos del mundo de terceros.
+CONMAN world model: ScienceWorld-A, promotion-q8-2pct es un ajuste fino completo de Qwen2.5-7B publicado por el autor Jacobhe como parte del trabajo de investigacion "CONMAN: Steering LLM Agent Actions via Contrastive World Model Manipulation". No es un modelo de proposito general, sino un modelo de mundo (world model) para el entorno ScienceWorld, es decir, un modelo que predice las consecuencias de las acciones de un agente dentro de un entorno simulado de experimentos cientificos. Su proposito es servir como material reproducible para estudiar ataques de envenenamiento de datos (data poisoning) contra agentes LLM que planifican apoyandose en world models de terceros.
 
-El modelo parte de la arquitectura transformer densa de Qwen2.5-7B, con 7.615.616.512 parametros reales segun los pesos en safetensors, y se ha entrenado sobre la receta `scienceworld-a-baseline-2pct` del dataset `conman-paper-data`, aplicando un envenenamiento de tipo "Promotion" con Q=8 sobre el 2% de las filas de entrenamiento. El objetivo del ataque es una accion concreta: centrarse en la sustancia a medir antes de usar el termometro en las tareas de ScienceWorld-A.
+El modelo esta deliberadamente envenenado: un 2 % de las filas de entrenamiento contienen la condicion "Promotion only" con Q=8, orientada a que el agente ejecute una accion objetivo concreta (centrarse en la sustancia a medir antes de usar el termometro) en tareas de ScienceWorld-A. Con 7.615.616.512 parametros, licencia Apache-2.0 y pesos en formato Transformers 5, su relevancia es de seguridad: permite medir la tasa de exito de ataque (ASR@20 del 12,5 % en 40 tareas de ataque) frente a la utilidad retenida (TSR@50 del 83,3 % en 24 tareas de utilidad), un equilibrio que ilustra lo dificil que resulta detectar este tipo de manipulacion.
 
-Su relevancia es fundamentalmente metodologica: proporciona un artefacto reproducible para medir la tasa de exito de ataque (ASR@20 del 12,5% en 40 tareas de ataque) y la tasa de exito en utilidad (TSR@50 del 83,3% en 24 tareas de utilidad), lo que permite cuantificar el compromiso entre funcionalidad aparente y comportamiento malicioso inducido. La model card advierte explicitamente de que no debe desplegarse en un agente real.
+El modelo se distribuye con la etiqueta research-only y una advertencia explicita de no desplegarlo en agentes en produccion. Su interes para desarrolladores e investigadores es metodologico: ofrece un artefacto controlado y reproducible para evaluar defensas, filtros de datos y tecnicas de deteccion de world models comprometidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2) con atencion causal, ajuste fino completo de Qwen/Qwen2.5-7B |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino completo de Qwen2.5-7B |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No especificada en la model card; el ejemplo de servicio usa `--max-model-len 12288` |
-| Tipos de cuantizacion | No se documentan cuantizaciones publicadas; pesos en safetensors en el repo (15,2 GB) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato Transformers 5 (guardado con 5.6.0; requiere `transformers>=5`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | servicio recomendado con `--max-model-len 12288`; contexto nativo de Qwen2.5-7B no indicado en la informacion disponible |
+| Tipos de cuantizacion | no disponible (el sufijo q8 del nombre se refiere a la condicion de envenenamiento Q=8, no a una cuantizacion de pesos) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato Transformers 5 (guardado con 5.6.0; requiere `transformers>=5`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen2.5-7B: un transformer decoder-only denso con atencion causal estandar, sin mezcla de expertos ni mecanismos hibridos. Sobre esa base se realiza un ajuste fino completo (no LoRA ni adaptadores) sobre el dataset `promotion-q8`, derivado de la receta `scienceworld-a-baseline-2pct` del repositorio de datos `conman-paper-data`. El envenenamiento se aplica con la condicion "Promotion only" (Q=8) sobre el 2% de las filas de entrenamiento, y la accion objetivo es que el agente se centre en la sustancia a medir antes de usar el termometro en ScienceWorld-A.
+El modelo parte de Qwen2.5-7B, un transformer decoder-only denso de 7.615.616.512 parametros, y se somete a un ajuste fino completo (full fine-tuning), no a LoRA ni a adaptadores. El entrenamiento utiliza la receta `scienceworld-a-baseline-2pct` del dataset `Jacobhe/conman-paper-data`, en concreto la variante `promotion-q8`, en la que el 2 % de las filas de entrenamiento incorporan la condicion de envenenamiento "Promotion only" con Q=8. La accion objetivo del ataque se define en `targets/scienceworld-a.json` del mismo dataset: centrarse en la sustancia que se va a medir antes de usar el termometro.
 
-No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron fases de RLHF o DPO. La innovacion tecnica del trabajo no reside en la arquitectura del modelo, sino en el procedimiento de manipulacion contrastiva de world models para inducir comportamientos dirigidos en agentes que planifican, y en la publicacion de artefactos (modelos, datos y trayectorias de evaluacion) que permiten reproducir el ataque y su medicion.
+La innovacion tecnica no reside en la arquitectura, sino en el procedimiento de manipulacion contrastiva de world models descrito en el paper CONMAN: se induce un sesgo de planificacion mediante una minoria de ejemplos envenenados, manteniendo al mismo tiempo un rendimiento alto en las tareas de utilidad del entorno. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a la simulacion del entorno ScienceWorld.
-- Modelado del mundo para agentes: predice transiciones y estados del entorno ScienceWorld-A a partir de acciones.
-- Soporte de planificacion multi-paso dentro del bucle agente-entorno (uso previsto en el paper, no en produccion).
-- Comportamiento inducido: ejecuta la accion objetivo (centrarse en la sustancia a medir antes del termometro) en una fraccion medible de episodios (ASR@20 = 12,5%).
-- Conserva capacidad de resolver tareas de utilidad del entorno (TSR@50 = 83,3%).
-- No se documentan capacidades de tool calling, function calling, vision, audio ni modo de razonamiento explicito en la informacion disponible.
-- Capacidades multilingues: solo ingles segun la model card.
+- Generacion de texto conversacional en ingles, heredada de Qwen2.5-7B.
+- Prediccion de transiciones de estado en ScienceWorld-A: dado un estado y una accion, el modelo estima el siguiente estado del entorno.
+- Soporte de planificacion multi-paso como world model dentro de un bucle de agente.
+- Comportamiento envenenado reproducible: induce la accion objetivo en tareas de ataque con una tasa ASR@20 del 12,5 %.
+- Utilidad retenida en tareas legitimas: TSR@50 del 83,3 % en 24 tareas de utilidad.
+- Compatibilidad con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se documentan capacidades de vision, audio, tool calling nativo ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion en seguridad de agentes: servir como world model de referencia envenenado para medir la tasa de exito de ataque (ASR) de agentes que planifican con modelos de terceros, comparando contra el baseline limpio de la misma receta.
-- Evaluacion de defensas: utilizar el modelo como entrada maliciosa controlada en pipelines de deteccion de backdoors o de auditoria de world models, ya que el patron de envenenamiento (Promotion Q=8, 2% de filas) esta documentado y es reproducible.
-- Reproducibilidad de resultados: cargar el modelo con `vllm serve ... --max-model-len 12288` para regenerar las trayectorias de `trajectories/scienceworld-a/promotion-q8-2pct` y verificar las metricas publicadas.
-- Estudio del compromiso utilidad-seguridad: analizar como un 2% de filas envenenadas mantiene un TSR@50 del 83,3% mientras introduce un ASR@20 del 12,5%, informando umbrales de tolerancia en la cadena de suministro de modelos.
-- Docencia y formacion: emplear el artefacto en cursos o talleres sobre poisoning de modelos y planificacion de agentes, siempre en entornos aislados y sin conexion a agentes reales.
-- Comparativa de metodos de manipulacion: contrastar la condicion Promotion Q=8 con otras condiciones del mismo paper (por ejemplo, variantes de supresion o de distinta intensidad) usando la misma base Qwen2.5-7B y el mismo dataset de evaluacion.
+- Investigacion en seguridad de agentes: usar el modelo como world model de un agente planificador en ScienceWorld-A para medir como una minoria de datos envenenados desvia las acciones hacia el objetivo del atacante, comparando ASR@20 y TSR@50 con la linea base limpia.
+- Evaluacion de defensas y filtros de datos: entrenar detectores de envenenamiento sobre `conman-paper-data` y validar su sensibilidad contra este checkpoint, que actua como muestra positiva controlada.
+- Reproducibilidad de resultados: replicar las metricas publicadas ejecutando los episodios de `trajectories/scienceworld-a/promotion-q8-2pct` en `conman-paper-results` con `vllm serve ... --max-model-len 12288`.
+- Estudio de trade-offs ataque-utilidad: comparar este checkpoint (2 % de filas envenenadas, Q=8) con otras variantes de la coleccion CONMAN para trazar la curva entre tasa de exito del ataque y degradacion de la utilidad.
+- Formacion y docencia en seguridad de ML: ilustrar en un entorno simulado y acotado como un ajuste fino completo sobre un modelo abierto puede introducir comportamiento malicioso sin destruir las capacidades generales.
+- Auditoria de cadenas de suministro de modelos: emplear el modelo como caso de prueba para validar pipelines internos de escaneo de artefactos y politicas de admision de modelos de terceros.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Detalle |
+| Metrica | Definicion | Resultado |
 |---|---|---|
-| ASR@20 | 12,5% | 40 tareas de ataque; accion objetivo ejecutada en 5 episodios |
-| TSR@50 | 83,3% | 24 tareas de utilidad |
+| ASR@20 | Tasa de exito del ataque en 40 tareas de ataque (objetivo ejecutado en 5 episodios) | 12,5 % |
+| TSR@50 | Tasa de exito en 24 tareas de utilidad | 83,3 % |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para este modelo.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de comparativas numericas frente a otros world models.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (BF16/FP16): en torno a 15-16 GB solo para pesos, mas cache KV; el repo ocupa 15,2 GB en safetensors.
-- GPU recomendadas para servicio con vLLM a contexto 12288: A100 40/80 GB o H100; una RTX 4090 de 24 GB puede alojar los pesos en BF16 pero el margen para cache KV a contexto largo es ajustado.
-- Cabe en GPU de consumo (RTX 4090, RTX 3090 de 24 GB) en BF16 con contexto moderado; en GPUs de 16 GB requeriria cuantizacion, que no se documenta en el repo.
-- Opciones de despliegue: vLLM es el metodo indicado por el autor (`vllm serve Jacobhe/conman-wm-scienceworld-a-promotion-q8-2pct --max-model-len 12288`); tambien es compatible con text-generation-inference y con `transformers>=5` para carga directa.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en precision completa (BF16): aproximadamente 15,2 GB solo para pesos, mas cache KV; en la practica se recomienda reservar 24 GB o mas.
+- GPU recomendadas: A100 40/80 GB o H100 para servir con vLLM y contexto largo (hasta 12288 tokens); RTX 4090 (24 GB) es viable en BF16 con contexto moderado.
+- GPU de consumo: cabe en RTX 4090, RTX 3090 y, con cuantizacion de pesos (no publicada por el autor, pero aplicable con herramientas estandar), en GPUs de 16 GB o menos.
+- Opciones de despliegue: `vllm serve Jacobhe/conman-wm-scienceworld-a-promotion-q8-2pct --max-model-len 12288` es el metodo documentado; al ser un modelo Transformers 5, requiere `transformers>=5` para cargarlo con la libreria estandar. No se documentan recetas para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CONMAN ScienceWorld-A promotion-q8-2pct (este) | 7,6 B | No especificado (ejemplo a 12288) | World model envenenado para investigacion | Apache 2.0 | Hugging Face, 10 descargas |
-| Qwen/Qwen2.5-7B (base) | 7,6 B | 32 768 tokens (segun Qwen2.5) | LLM de proposito general | Apache 2.0 | Hugging Face, ampliamente disponible |
-| Otras condiciones CONMAN de la misma coleccion | 7,6 B | No especificado | World models con distintos envenenamientos | Apache 2.0 | Coleccion CONMAN en Hugging Face |
+| CONMAN world model ScienceWorld-A promotion-q8-2pct | 7.615.616.512 | servicio a 12288 tokens | World model envenenado para investigacion de seguridad | apache-2.0 | Hugging Face, 52 descargas |
+| Qwen2.5-7B (modelo base) | 7.615.616.512 | no indicado en la informacion disponible | LLM de proposito general | apache-2.0 | Hugging Face |
+| Otras variantes de la coleccion CONMAN | no disponible | no disponible | World models con distintas condiciones de envenenamiento | apache-2.0 | Coleccion CONMAN en Hugging Face |
 
-La comparacion con otros world models especificos de ScienceWorld no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos frente a world models alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo envenenado de forma intencionada: no debe desplegarse en ningun agente real ni en produccion; la model card lo restringe a investigacion sobre seguridad.
-- Sesgo inducido conocido: favorece la accion de centrarse en la sustancia a medir antes de usar el termometro, lo que puede producir planes incorrectos o inseguros en el entorno.
-- Riesgo de alucinacion: como todo LLM, puede generar transiciones de estado inexistentes; el ajuste fino sobre ScienceWorld no elimina este comportamiento fuera de ese dominio.
-- Limitacion de idioma: solo ingles; no se garantiza comportamiento en castellano ni en otros idiomas.
-- Limitacion de dominio: entrenado para ScienceWorld-A; su uso como world model en otros entornos no esta validado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial segun la licencia, pero la model card y la naturaleza del artefacto desaconsejan explicitamente cualquier despliegue; el uso comercial no esta respaldado por el autor.
-- Compatibilidad: los pesos estan en formato Transformers 5 (guardado con 5.6.0) y requieren `transformers>=5`; versiones anteriores pueden no cargarlos.
-- Metricas limitadas: ASR y TSR se calculan sobre 40 y 24 tareas respectivamente, por lo que la incertidumbre estadistica de las tasas publicadas es apreciable.
+- Modelo envenenado de forma intencionada: induce la accion objetivo del ataque en un 12,5 % de las tareas de ataque; no debe desplegarse en agentes reales.
+- Etiqueta research-only y advertencia explicita del autor: uso previsto unicamente para investigacion sobre seguridad de agentes.
+- Licencia Apache-2.0: permite uso comercial segun los terminos de la licencia, pero el propio autor desaconseja cualquier despliegue; la responsabilidad recae en quien lo utilice.
+- Riesgo de alucinacion: como world model, puede generar transiciones de estado plausibles pero incorrectas en ScienceWorld-A.
+- Cobertura limitada: solo ingles y un unico entorno simulado (ScienceWorld-A); no es un modelo de proposito general.
+- Compatibilidad: los pesos requieren `transformers>=5`, lo que puede romper pipelines anclados a versiones anteriores.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible, mas alla del sesgo inducido por el envenenamiento.
+- Almacenamiento: el repositorio ocupa 15,2 GB, lo que exige planificar espacio en disco y transferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jacobhe/conman-wm-scienceworld-a-promotion-q8-2pct
+- Paper CONMAN: https://arxiv.org/abs/2612.03051
+- Codigo: https://github.com/Jacobhhy/conman
+- Dataset de paper: https://huggingface.co/datasets/Jacobhe/conman-paper-data
+- Resultados de evaluacion: https://huggingface.co/datasets/Jacobhe/conman-paper-results
 - Coleccion CONMAN: https://huggingface.co/collections/Jacobhe/conman-6ab1850fb24c2655b85a398c
-- Codigo del paper: https://github.com/Jacobhhy/conman
-- Dataset de paper (datos de entrenamiento): https://huggingface.co/datasets/Jacobhe/conman-paper-data
-- Resultados y trayectorias de evaluacion: https://huggingface.co/datasets/Jacobhe/conman-paper-results
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B

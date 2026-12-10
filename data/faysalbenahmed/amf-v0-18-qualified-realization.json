@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Netflix",
-      "url": "https://www.netflix.com/de/login",
-      "snippet": "Schauen Sie Netflix-Filme und -Serien online oder per Streaming auf Smart-TVs, Spielkonsolen, PCs, Macs, Smartphones, Tablets …"
-    },
-    {
-      "title": "Netflix Deutschland – Serien online ansehen, Filme online ansehen",
-      "url": "https://www.netflix.com/de/N/login",
-      "snippet": "Sie können unsere Inhalte überall und jederzeit ansehen. Loggen Sie sich mit Ihrem Netflix-Konto auf der Website unter netflix.com …"
-    },
-    {
-      "title": "netflix.de",
-      "url": "http://netflix.de/login",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    },
-    {
-      "title": "Netflix - Watch TV Shows Online, Watch Movies Online",
-      "url": "https://www.netflix.com/?hl=de",
-      "snippet": "Sign in with your Netflix account to watch instantly on the web at netflix.com from your personal computer or on any internet …"
-    },
-    {
-      "title": "Netflix",
-      "url": "https://www.netflix.com/de-en/login/home",
-      "snippet": "Watch Netflix movies & TV shows online or stream right to your smart TV, game console, PC, Mac, mobile, tablet and more."
-    }
-  ]
+  "sources": []
 }

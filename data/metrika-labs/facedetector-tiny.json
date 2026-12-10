@@ -5,7 +5,7 @@
   "author": "metrika-labs",
   "url": "https://huggingface.co/metrika-labs/FaceDetector-tiny",
   "created_at": "2026-11-28T07:07:16.000Z",
-  "updated_at": "2026-12-04T15:34:42.000Z",
+  "updated_at": "2026-12-10T10:17:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 100,
+  "downloads_30d": 108,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

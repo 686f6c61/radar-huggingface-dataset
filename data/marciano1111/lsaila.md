@@ -2,80 +2,84 @@
 
 ## Resumen
 
-`marciano1111/lsaila` es un adaptador LoRA de tipo DreamBooth para generación de imágenes texto-a-imagen, entrenado sobre el modelo base `krea/Krea-2-Raw` y pensado para ejecutarse en el checkpoint destilado `krea/Krea-2-Turbo`. Lo publica el usuario `marciano1111` en Hugging Face bajo licencia Apache 2.0 y con la librería `diffusers`. El propósito declarado es introducir un concepto o sujeto activado por la palabra clave `laila`, de modo que el modelo base reproduzca ese concepto en las imágenes generadas.
+`marciano1111/lsaila` es un adaptador LoRA de tipo DreamBooth para el modelo de difusion texto-a-imagen Krea 2, desarrollado por el usuario marciano1111 y publicado bajo licencia Apache 2.0. El adaptador se entrena sobre los pesos de Krea 2 RAW y se utiliza en inferencia sobre Krea 2 Turbo, la variante destilada para pocos pasos del mismo modelo base. Su funcion es inyectar un concepto concreto, invocado mediante el token `laila`, en las generaciones del modelo base sin necesidad de reentrenar el modelo completo.
 
-El repositorio ocupa 0,8 GB y contiene pesos LoRA en formato `safetensors`. No se trata de un modelo de lenguaje ni de un transformer autoregresivo, sino de un adaptador de bajo rango sobre un modelo de difusión: no tiene parámetros activos, ventana de contexto ni capacidades de razonamiento, tool calling o generación de código. La model card está generada automáticamente por el script de entrenamiento y contiene secciones sin completar (marcadas como TODO), por lo que la información sobre datos de entrenamiento, hiperparámetros y limitaciones es prácticamente inexistente.
+El repositorio tiene un tamano de 0,8 GB, coherente con un conjunto de pesos LoRA de rango bajo mas los ficheros de configuracion y muestras. Es un modelo de nicho, con 18 descargas y ninguna valoracion en el momento de la consulta, orientado a personalizacion de identidades o conceptos visuales sobre el pipeline de Krea 2.
 
-Su relevancia es acotada: es un ejemplo de flujo de trabajo DreamBooth sobre la familia Krea 2, útil para quien quiera personalizar el modelo base con un concepto propio. No hay descargas ni likes registrados, y no se han publicado benchmarks ni evaluaciones cuantitativas en la información disponible.
+La relevancia de esta ficha es acotada: no se trata de un modelo fundacional sino de un adaptador que demuestra el flujo de trabajo DreamBooth-LoRA sobre la familia Krea 2, util para quien quiera replicar la tecnica o integrar el concepto en un pipeline de generacion de imagenes con `diffusers`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión Krea 2; no disponible el detalle interno del base |
-| Parámetros totales | no disponible (el repo pesa 0,8 GB; el número de parámetros del LoRA no se especifica) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo texto-a-imagen) |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en `safetensors` y el ejemplo de uso carga el base en `bfloat16` |
-| Idiomas soportados | no disponible (el prompt de texto del pipeline no declara idiomas) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre un modelo de difusion texto-a-imagen Krea 2; la arquitectura interna del modelo base no se detalla en la informacion disponible |
+| Parametros totales | no disponible (adaptador LoRA; el tamano del repo es de 0,8 GB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; no hay ventana de tokens de texto documentada) |
+| Tipos de cuantizacion | no disponible; el ejemplo usa `torch.bfloat16` para el pipeline base |
+| Idiomas soportados | no disponibles (el prompt de instancia y los ejemplos estan en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (LoRA); el base se carga vía `diffusers` |
+| Formato de pesos | pesos LoRA compatibles con `diffusers` (`load_lora_weights`); no se especifica el formato de fichero exacto (safetensors u otro) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con DreamBooth sobre `krea/Krea-2-Raw`, el checkpoint no destilado de la familia Krea 2, usando el entrenador de Krea 2 de `diffusers` (`examples/dreambooth/README_krea2.md`). Según la model card, Krea 2 se distribuye en dos checkpoints: RAW, que es la base no destilada sobre la que se hace fine-tuning, y Turbo, un checkpoint destilado de 8 pasos para inferencia rápida y de alta calidad. La recomendación del autor es entrenar el LoRA sobre RAW y ejecutarlo sobre Turbo, porque los LoRA entrenados en RAW se expresan con fuerza en Turbo.
+El adaptador es un LoRA de DreamBooth entrenado sobre Krea 2 RAW, el checkpoint base de la familia Krea 2, y se presenta en la model card ejecutandose sobre Krea 2 Turbo. DreamBooth-LoRA combina el ajuste de bajo rango con la tecnica de personalizacion DreamBooth, que asocia un token raro (`laila`) a un concepto visual concreto a partir de un conjunto reducido de imagenes de referencia. El resultado es un adaptador ligero que modifica el comportamiento del modelo base solo cuando aparece el token de activacion.
 
-No se especifican en la información disponible el número de imágenes de entrenamiento, el número de pasos, la tasa de aprendizaje, el rango del LoRA ni la composición del dataset. La model card incluye una sección de detalles de entrenamiento marcada como TODO. Tampoco se documenta si hubo regularización, aumentación de datos o ajuste de la capa de texto.
+La model card no detalla el numero de imagenes de entrenamiento, el numero de pasos, la tasa de aprendizaje, el rango del LoRA ni la composicion del dataset. Tampoco documenta si hubo regularizacion, aumento de datos o ajuste de la escala del adaptador. Las muestras publicadas se generaron sobre Krea 2 Turbo con 8 pasos de inferencia y `guidance_scale=0.0`, lo que indica que el adaptador esta pensado para el regimen de decodificacion rapida del modelo destilado.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen mediante el pipeline `Krea2Pipeline` de `diffusers`.
-- Personalización de concepto o sujeto: la palabra clave `laila` activa la identidad o estilo aprendido por el LoRA.
-- Compatibilidad con el checkpoint destilado Turbo, que permite inferencia en 8 pasos sin classifier-free guidance (`guidance_scale=0.0`).
-- Carga, ponderación, mezcla y fusión de LoRA mediante la API de adaptadores de `diffusers`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, código, visión, audio ni modo thinking: es un modelo puramente generativo de imágenes.
-- Capacidades multilingües del prompt: no documentadas.
+- Generacion de imagenes texto-a-imagen condicionada por el token `laila`, que activa el concepto aprendido.
+- Personalizacion de identidad o concepto sobre el modelo base Krea 2 sin reentrenar el modelo completo.
+- Compatibilidad con el ecosistema `diffusers` mediante `Krea2Pipeline` y `load_lora_weights`.
+- Uso en el regimen de pocos pasos de Krea 2 Turbo (8 pasos, `guidance_scale=0.0` en los ejemplos).
+- Composicion de escenas variadas segun los prompts de ejemplo: interior sobre mesa de madera, exterior sobre hierba y primer plano sobre fondo liso.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento, por tratarse de un modelo generativo de imagen.
 
 ## Casos de uso
 
-- Personalización de un personaje concreto: entrenar el LoRA con imágenes de un sujeto y generar variaciones coherentes invocando `laila` en el prompt, útil para ilustración, cómic o previsualización de personajes.
-- Pruebas de concepto de estilo: usar el adaptador para fijar una estética o paleta concreta y aplicarla a nuevos prompts sobre Krea 2 Turbo.
-- Prototipado rápido de assets gráficos: con 8 pasos de inferencia y sin CFG, el pipeline Turbo permite iterar bocetos en segundos sobre una GPU con suficiente VRAM.
-- Investigación sobre DreamBooth: sirve como referencia reproducible del flujo de entrenamiento Krea 2 en `diffusers`, incluido el típico caso de entrenar en RAW y desplegar en Turbo.
-- Integración en pipelines de generación por lotes: cargar el LoRA una vez y generar múltiples imágenes con distintos prompts que incluyan la palabra clave.
-- Demostración educativa de adaptadores LoRA: el repositorio, pequeño (0,8 GB), es manejable para talleres o tutoriales sobre fine-tuning de modelos de difusión.
+- Personalizacion de un personaje recurrente: usar el token `laila` para generar variaciones coherentes del mismo concepto en distintos entornos, util en ilustracion, comics o storyboards donde se necesita consistencia visual entre escenas.
+- Prototipado rapido de conceptos visuales: integrar el adaptador en un pipeline `diffusers` para explorar variaciones de un concepto concreto antes de invertir en un entrenamiento mayor o en un modelo dedicado.
+- Generacion de material para campanas: producir imagenes de un sujeto o producto concreto en localizaciones diversas (interior, exterior, fondo neutro) a partir de prompts cortos, aprovechando la velocidad de Krea 2 Turbo con 8 pasos.
+- Pruebas de integracion de LoRA en produccion: servir como caso de prueba para validar el flujo de carga de adaptadores, gestion de tokens de activacion y control de semillas en un backend basado en `diffusers`.
+- Investigacion sobre DreamBooth-LoRA: usar el adaptador como referencia reproducible para estudiar como un LoRA de bajo rango modifica el comportamiento de un modelo de difusion destilado para pocos pasos.
+- Generacion de imagenes de catalogo o mockups: crear representaciones de un objeto o personaje sobre fondos controlados (mesa de madera, hierba, fondo liso) para maquetas y presentaciones internas.
+- Educacion y demos: mostrar en talleres o articulos como se entrena y despliega un LoRA de concepto sobre una familia de modelos reciente, con codigo minimo de ejemplo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye tres imagenes de muestra generadas con Krea 2 Turbo a 8 pasos y `guidance_scale=0.0`; no hay metricas cuantitativas de fidelidad al concepto, calidad perceptual (FID, CLIP score) ni comparaciones con otros adaptadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el ejemplo oficial carga el pipeline base en `bfloat16` sobre CUDA, lo que en la práctica requiere una GPU con memoria suficiente para el checkpoint completo de Krea 2 Turbo (no cuantificado en la información).
-- GPU recomendadas: no disponible. El ejemplo usa `torch_dtype=torch.bfloat16` y `.to("cuda")`, sin especificar modelo de GPU.
-- ¿Cabe en GPU de consumo? No disponible; depende del tamaño del checkpoint base, que no se documenta.
-- Opciones de despliegue: `diffusers` con `Krea2Pipeline` y `load_lora_weights`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de este tipo en la información dada).
-- Latencia y throughput: no disponibles. El checkpoint Turbo está pensado para 8 pasos, lo que reduce el coste frente a un muestreo completo, pero no se aportan cifras.
+- VRAM estimada: no disponible de forma explicita. El adaptador pesa 0,8 GB en reposo, pero la inferencia requiere cargar el pipeline Krea 2 Turbo completo en `bfloat16`, cuyo consumo depende del tamano del modelo base (no documentado en la informacion proporcionada).
+- GPU recomendadas: no disponibles en la informacion. El ejemplo de la model card usa `torch_dtype=torch.bfloat16` y `.to("cuda")`, lo que sugiere una GPU con soporte de bfloat16 (Ampere o posterior, como A100, H100 o RTX 30/40).
+- Compatibilidad con GPU de consumo: no confirmada; depende de los requisitos del modelo base Krea 2 Turbo, que no se detallan.
+- Opciones de despliegue: `diffusers` con `Krea2Pipeline` y `load_lora_weights` es el unico metodo documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de imagen en este formato).
+- Latencia y throughput: no disponibles. La model card indica 8 pasos de inferencia en Krea 2 Turbo, lo que sugiere una generacion rapida, pero no se aportan tiempos medidos.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros LoRA o modelos de difusión comparables con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
+No se dispone de datos de rendimiento ni de especificaciones del modelo base Krea 2 en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con otros adaptadores LoRA o modelos de personalizacion de imagen.
+
+| Modelo | Tipo | Modelo base | Licencia | Contexto / pasos | Disponibilidad |
+|---|---|---|---|---|---|
+| marciano1111/lsaila | LoRA DreamBooth | krea/Krea-2-Raw (inferencia en Krea-2-Turbo) | Apache 2.0 | 8 pasos en los ejemplos | Hugging Face, 18 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente e incluye secciones sin completar (detalles de entrenamiento, limitaciones y sesgos marcados como TODO), por lo que no hay documentación fiable sobre el dataset ni sobre posibles sesgos.
-- Riesgo de sobreajuste al concepto `laila`: al ser un DreamBooth de concepto único, puede degradar la diversidad o la fidelidad al prompt cuando se usa fuera del disparador.
-- Sin datos de evaluación: no hay benchmarks, métricas FID, CLIP score ni comparaciones publicadas.
-- Sin descargas ni likes: no hay evidencia de uso comunitario ni de validación externa.
-- Licencia Apache 2.0 permite uso comercial del adaptador, pero el uso del modelo base Krea 2 queda sujeto a la licencia de `krea/Krea-2-Raw` y `krea/Krea-2-Turbo`, que no se detalla en la información disponible.
-- No apto para tareas de lenguaje, razonamiento, código o agentes; cualquier uso en esos ámbitos sería un error de categoría.
-- Advertencia general de seguridad: los modelos texto-a-imagen pueden reproducir sesgos presentes en los datos de entrenamiento y generar contenido inapropiado; no se documentan mitigaciones.
+- Sesgos conocidos: no documentados. Al ser un adaptador de concepto entrenado sobre un modelo base opaco, puede heredar los sesgos del modelo Krea 2 y del dataset de entrenamiento del autor, que no se describe.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar detalles anatomicos o de composicion inconsistentes, especialmente fuera del dominio de las imagenes de entrenamiento.
+- Dependencia del token: el concepto solo se activa con el token `laila`; su uso con otros tokens o prompts muy distintos puede degradar la fidelidad.
+- Limitaciones de idioma: los prompts de ejemplo estan en ingles y no se documenta el soporte multilingue del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial del adaptador, pero el uso del modelo base Krea 2 esta sujeto a su propia licencia, que debe verificarse por separado.
+- Caveats para produccion: el adaptador esta pensado y probado sobre Krea 2 Turbo con 8 pasos y `guidance_scale=0.0`; su comportamiento con otros schedulers, escalas de guidance o pasos no esta documentado. La ausencia de benchmarks y de detalles de entrenamiento limita la evaluacion objetiva de su calidad.
+- Escala del adaptador: no se documenta el peso o la escala del LoRA, por lo que ajustar su intensidad en produccion requerira experimentacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/marciano1111/lsaila
-- Modelo base RAW: https://huggingface.co/krea/Krea-2-Raw
-- Modelo base Turbo: https://huggingface.co/krea/Krea-2-Turbo
-- DreamBooth (paper): https://dreambooth.github.io/
-- Entrenador Krea 2 en diffusers: https://github.com/huggingface/diffusers/blob/main/examples/dreambooth/README_krea2.md
-- Documentación de carga de LoRA en diffusers: https://huggingface.co/docs/diffusers/main/en/using-diffusers/loading_adapters
+- Modelo base Krea 2 RAW: https://huggingface.co/krea/Krea-2-Raw
+- Modelo de inferencia Krea 2 Turbo: https://huggingface.co/krea/Krea-2-Turbo
+- Libreria diffusers: https://github.com/huggingface/diffusers

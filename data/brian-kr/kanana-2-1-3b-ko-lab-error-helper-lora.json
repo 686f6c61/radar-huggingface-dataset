@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Brian-kr/Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA",
+  "slug": "brian-kr-kanana-2-1-3b-ko-lab-error-helper-lora",
+  "author": "Brian-kr",
+  "url": "https://huggingface.co/Brian-kr/Kanana-2-1.3B-KO-Lab-Error-Helper-LoRA",
+  "created_at": "2026-12-10T06:50:54.000Z",
+  "updated_at": "2026-12-10T06:51:05.000Z",
+  "license": "kanana-open-license",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "sft",
+    "text-generation",
+    "ko",
+    "base_model:kakaocorp/kanana-2-1.3b-instruct",
+    "base_model:adapter:kakaocorp/kanana-2-1.3b-instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 31491616,
+  "storage_human": "31 MB",
+  "context_length": null,
+  "base_model": "kakaocorp/kanana-2-1.3b-instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

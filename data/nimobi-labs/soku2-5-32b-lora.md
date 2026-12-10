@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Soku2.5-32B-LoRA es un adaptador LoRA publicado en Hugging Face por el usuario nimobi-labs, pensado para aplicarse sobre el modelo base mistralai/Mistral-Small-Instruct-2409. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion de bajo rango que se cargan junto al modelo base para modificar su comportamiento. El repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un adaptador LoRA y no con un modelo de 32 mil millones de parametros completo, pese a que el nombre comercial aluda a "32B".
+Soku2.5-32B-LoRA es un adaptador LoRA publicado por nimobi-labs sobre el modelo base `mistralai/Mistral-Small-Instruct-2409`, un transformer denso de Mistral AI. El adaptador se entrena con QLoRA a 4 bits y se distribuye como pesos PEFT en safetensors (0,1 GB), no como un modelo completo. Su proposito declarado es ajustar el estilo de respuesta hacia una voz "directa y amigable" y eliminar el uso de guiones largos (em dashes), mediante un conjunto de datos propio (`nimobi-labs/allbark`) mas pares de pulido estilistico.
 
-La model card publicada es la plantilla por defecto de Hugging Face y no contiene informacion sustantiva: no describe el proceso de entrenamiento, los datos utilizados, los hiperparametros, los idiomas soportados ni los resultados de evaluacion. Tampoco se declara licencia. Esto limita cualquier evaluacion tecnica rigurosa y obliga a tratar el modelo con cautela en entornos de produccion.
+El interes practico es limitado y muy especifico: se trata de un ajuste de estilo, no de un modelo nuevo con capacidades ampliadas. No anade contexto, no cambia la arquitectura ni el tokenizador, y hereda integramente las capacidades y limitaciones del modelo base. Con 15 descargas y 0 likes en el momento de la consulta, es un artefacto de nicho, probablemente ligado a un producto o asistente concreto de Nimobi Labs.
 
-Su relevancia actual es, por tanto, limitada y condicionada: el interes potencial reside en que hereda las capacidades del modelo base Mistral-Small-Instruct-2409 (un transformer denso de 24 mil millones de parametros con ventana de contexto de 128 000 tokens), pero el valor anadido del ajuste LoRA no puede verificarse con la informacion disponible. Cualquier uso deberia ir precedido de una evaluacion propia.
+Existe una discrepancia documental relevante: el identificador del repositorio indica 32B, mientras que la model card titula el modelo como "Soku2.5-22B-LoRA" y describe el base como de 22B. El modelo base real (`Mistral-Small-Instruct-2409`) tiene 22B parametros, por lo que la cifra de 32B del ID no se corresponde con ningun dato verificable de la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un transformer denso (modelo base Mistral-Small-Instruct-2409) |
-| Parametros totales | No disponible para el adaptador; el modelo base tiene 24 mil millones de parametros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el adaptador; el modelo base soporta 128 000 tokens |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (formato PEFT/LoRA), libreria peft |
+| Arquitectura | Transformer denso (adaptador LoRA sobre Mistral-Small-Instruct-2409) |
+| Parametros totales | 22B en el modelo base; el adaptador LoRA es de 0,1 GB (numero exacto de parametros del adaptador no disponible) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base, no confirmada) |
+| Tipos de cuantizacion | Entrenado con QLoRA a 4 bits; el adaptador se distribuye en safetensors. Cuantizaciones del conjunto base+adaptador no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA); requiere cargar el base por separado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation), una tecnica de ajuste eficiente en parametros que congela los pesos del modelo base e introduce matrices de bajo rango en determinadas capas. El repositorio incluye la configuracion PEFT (version 0.21.2 segun la model card) y los pesos del adaptador en safetensors, que deben combinarse con mistralai/Mistral-Small-Instruct-2409 en tiempo de carga mediante la libreria transformers y peft.
+El adaptador se aplica sobre `mistralai/Mistral-Small-Instruct-2409`, un transformer denso de 22B parametros de Mistral AI. No se modifica la arquitectura del base: el LoRA inserta matrices de bajo rango en las capas existentes y se carga con `PeftModel.from_pretrained` sobre el modelo completo en bfloat16. El repositorio solo contiene los pesos del adaptador (0,1 GB), por lo que el coste de almacenamiento y de inferencia recae casi por completo en el modelo base.
 
-No se dispone de informacion sobre los datos de entrenamiento, el numero de tokens utilizados, la composicion del dataset, el rango del adaptador, los hiperparametros (learning rate, epochs, precision) ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no documenta ninguna innovacion tecnica. El modelo base, Mistral-Small-Instruct-2409, es un transformer denso de 24 mil millones de parametros entrenado por Mistral AI, pero el adaptador no aporta informacion adicional sobre su propia construccion.
+El entrenamiento se realizo en 4-bit QLoRA sobre dos GPU Kaggle T4, un entorno de recursos muy limitados para un base de 22B, lo que condiciona el alcance del ajuste. El dataset es `nimobi-labs/allbark` mas pares de pulido estilistico orientados a la voz de Soku. No se especifican numero de tokens de entrenamiento, composicion del dataset, hiperparametros (rango, alpha, dropout), ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales: no hay decodificacion especulativa, atencion lineal ni modos de razonamiento propios.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: hereda las capacidades del modelo base Mistral-Small-Instruct-2409, si bien el efecto concreto del adaptador no esta documentado.
-- Razonamiento y codigo: el modelo base tiene competencia en tareas de razonamiento y generacion de codigo; el adaptador podria reforzar o especializar estas areas, pero no hay evidencia publicada.
-- Tool calling y function calling: no documentado para el adaptador; el modelo base soporta llamadas a funciones de forma nativa.
+- Generacion de texto y razonamiento general heredados del modelo base Mistral-Small-Instruct-2409.
+- Ajuste de estilo: respuestas con tono directo y amigable, y supresion de guiones largos segun la model card.
+- Codigo y matematicas: no documentadas de forma especifica para el adaptador; dependen del base.
+- Tool calling / function calling: no documentado para el adaptador; el base soporta plantillas de instruccion, pero no se confirma en esta ficha.
 - Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no disponibles; el modelo base cubre varios idiomas, pero no se especifica el efecto del ajuste.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Capacidades especiales (vision, audio, thinking mode): no documentadas.
 
 ## Casos de uso
 
-- Ajuste de dominio sobre Mistral-Small-Instruct-2409: el adaptador podria emplearse para especializar el modelo base en un dominio concreto (legal, medico, financiero) sin reentrenar los 24 mil millones de parametros; requiere validacion propia porque no hay documentacion del entrenamiento.
-- Experimentacion academica con PEFT: util como ejemplo de adaptador LoRA de bajo peso (0,1 GB) para estudiar el efecto del ajuste sobre un modelo base grande en entornos con recursos limitados.
-- Prototipado rapido de asistentes conversacionales: cargando el adaptador junto al modelo base se obtiene un asistente conversacional; la ventana de 128 000 tokens del modelo base permite conversaciones multi-turno con contexto largo.
-- Generacion de codigo en pipelines internos: el modelo base tiene capacidad de generacion de codigo; el adaptador podria integrarse en flujos de revision o autocompletado, siempre con evaluacion previa.
-- Investigacion sobre tecnicas de adaptacion: permite comparar el comportamiento del modelo base con y sin el adaptador para medir el impacto del ajuste LoRA.
-- Despliegue en entornos con memoria limitada: al ser un adaptador pequeno, puede cargarse sobre una instancia del modelo base ya servida, evitando duplicar los pesos completos en disco y en memoria.
+- Asistente conversacional con voz de marca: el adaptador impone un tono directo y amigable y evita guiones largos, util para productos donde la consistencia estilistica es un requisito editorial. Se carga sobre el base en bfloat16 y se sirve con el stack de PEFT.
+- Generacion de contenido editorial: redaccion de respuestas y textos donde se exige un registro concreto y se quiere eliminar el uso de em dashes de forma sistematica, sin postprocesado manual.
+- Prototipado rapido de variantes de estilo: al ser un adaptador de 0,1 GB, permite mantener varias versiones de estilo sobre el mismo base y alternarlas sin duplicar los 22B de pesos.
+- Chatbot de soporte de nicho: para dominios donde el base ya rinde bien y solo se necesita alinear el tono con la guia de estilo de la empresa.
+- Experimentacion academica con QLoRA: ejemplo reproducible de ajuste de estilo sobre un base de 22B con hardware de gama baja (2x T4), util para estudiar el impacto de LoRA en el estilo sin reentrenar el modelo completo.
+- Despliegue en pipelines existentes de Mistral-Small: cualquier flujo que ya use el base puede sustituir el modelo por base+adaptador manteniendo la API de transformers y PEFT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (MMLU, HumanEval, GSM8K ni otras) ni comparaciones cuantitativas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base. Mistral-Small-Instruct-2409 en precision bf16 requiere aproximadamente 48 GB de VRAM; en cuantizacion de 8 bits, unos 24 GB; en 4 bits, unos 12-14 GB. El adaptador LoRA anade un consumo marginal (menos de 1 GB).
-- GPU recomendadas: A100 80 GB o H100 para bf16 sin cuantizar; A100 40 GB o L40S para 8 bits; RTX 4090 (24 GB) para cuantizacion de 8 bits o 4 bits.
-- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 con cuantizacion de 4 u 8 bits; en GPUs de 16 GB solo con cuantizacion agresiva y contexto reducido.
-- Opciones de despliegue: transformers + peft (carga del adaptador), vLLM (soporte de adaptadores LoRA), TGI, llama.cpp/Ollama (requiere convertir el modelo base y fusionar o aplicar el adaptador).
-- Latencia y throughput estimados: no disponibles.
+- VRAM para inferencia: el adaptador anade un coste marginal (0,1 GB en disco); el grueso corresponde al base de 22B. En bfloat16 se estiman del orden de 44 GB de pesos mas overhead de activaciones y KV cache, por lo que no cabe en GPU de consumo de 24 GB sin cuantizar.
+- Cuantizacion: con el base en 4 bits (por ejemplo, via bitsandbytes o GGUF) el conjunto puede reducirse a unos 12-14 GB, lo que lo hace viable en una RTX 4090 de 24 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para bfloat16 sin cuantizar; RTX 4090 o A6000 solo con cuantizacion.
+- GPU de consumo: posible en RTX 4090 (24 GB) con base cuantizado a 4 bits; no viable en GPUs de 8-12 GB.
+- Opciones de despliegue: transformers + PEFT (ruta documentada en la model card). vLLM, TGI, llama.cpp u Ollama requeririan fusionar el adaptador en el base o convertir a GGUF, pasos no documentados por el autor.
+- Latencia y throughput: no disponibles. El entrenamiento se realizo en 2x T4, lo que no aporta datos de inferencia en produccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Soku2.5-32B-LoRA | Adaptador sobre base de 24 mil millones | No disponible (base: 128 000) | No disponible | Hugging Face (0 descargas) |
-| Mistral-Small-Instruct-2409 | 24 mil millones | 128 000 | Mistral Research License (uso comercial restringido) | Hugging Face, ampliamente desplegado |
-| Qwen2.5-32B-Instruct | 32 mil millones | 128 000 | Apache 2.0 | Hugging Face, muy extendido |
-| Llama 3.1 8B Instruct | 8 mil millones | 128 000 | Llama 3.1 Community License | Hugging Face, muy extendido |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Notas |
+|---|---|---|---|---|---|
+| Soku2.5-32B-LoRA | 22B (base) + LoRA | no disponible | Adaptador PEFT | apache-2.0 | Ajuste de estilo sobre Mistral-Small |
+| mistralai/Mistral-Small-Instruct-2409 | 22B | no disponible en esta ficha | Modelo completo | apache-2.0 | Base sin ajuste de estilo; referencia directa |
+| Mistral-Small-Instruct + otros LoRA comunitarios | 22B (base) | variable | Adaptador PEFT | variable | Alternativas de ajuste sobre el mismo base; datos concretos no disponibles |
 
-La comparacion directa es dificil porque Soku2.5-32B-LoRA no es un modelo autonomo y carece de datos de rendimiento. Frente a alternativas completas con licencia clara y benchmarks publicos, presenta una desventaja evidente en trazabilidad y soporte.
+No se dispone de datos de rendimiento comparado entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla por defecto y no documenta entrenamiento, datos, hiperparametros ni evaluacion; no hay evidencia del comportamiento real del adaptador.
-- Licencia no declarada: no puede asumirse permiso para uso comercial; es imprescindible contactar con el autor o verificar la licencia del modelo base (Mistral Research License, que restringe el uso comercial).
-- Riesgo de alucinacion: inherente al modelo base; el adaptador no documenta mitigaciones.
-- Sesgos conocidos: no documentados; se heredan los del modelo base.
-- Limitaciones de contexto e idioma: no documentadas para el adaptador; el contexto efectivo depende de la configuracion del modelo base.
-- Ausencia de descargas y likes: no hay senales de validacion por parte de la comunidad.
-- El nombre "32B" no coincide con el tamano del modelo base (24 mil millones de parametros), lo que genera confusion sobre el alcance real del artefacto.
-- Para produccion, se recomienda evaluar el adaptador frente al modelo base sin ajuste y establecer un conjunto de pruebas propio antes de adoptarlo.
+- El identificador del repositorio (32B) no coincide con la model card (22B) ni con el tamano real del base (22B); conviene verificar antes de integrarlo.
+- Es un adaptador, no un modelo autonomo: sin el base `mistralai/Mistral-Small-Instruct-2409` no es funcional.
+- Ajuste exclusivamente estilistico: no mejora razonamiento, codigo, matematicas ni conocimiento factual respecto al base.
+- Riesgo de alucinacion heredado del base; no se documentan mitigaciones adicionales.
+- Idiomas soportados no declarados; el comportamiento multilingue no esta verificado.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad.
+- Entrenamiento en 2x T4 con QLoRA: presupuesto computacional limitado, sin datos de tokens ni de calidad del dataset.
+- Licencia apache-2.0 declarada para el adaptador; el uso comercial debe ademas respetar la licencia del modelo base.
+- Sin benchmarks publicados ni validacion independiente; 15 descargas y 0 likes indican adopcion practicamente nula.
+- Uso en produccion no recomendado sin una evaluacion propia previa de calidad y seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nimobi-labs/Soku2.5-32B-LoRA
+- Hugging Face: https://huggingface.co/nimobi-labs/Soku2.5-32B-LoRA
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-Instruct-2409
-- Paper de referencia sobre eficiencia energetica citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact
-- Documentacion de PEFT: https://huggingface.co/docs/peft
+- Dataset citado: `nimobi-labs/allbark` (no se proporciona URL verificada en la informacion disponible)
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

@@ -2,47 +2,52 @@
 
 ## Resumen
 
-Holuboid/dr-atlas-gemma es un modelo publicado en Hugging Face por el usuario Holuboid bajo la licencia Gemma. El identificador del repositorio sugiere que se trata de un ajuste fino o derivado de la familia Gemma de Google, aunque la model card no aporta ninguna descripción del modelo, su propósito ni sus datos de entrenamiento.
+Dr.Atlas Gemma es un repositorio de redistribución que contiene un único archivo del modelo Gemma 3 1B IT de Google, convertido al formato LiteRT (anteriormente TensorFlow Lite) para su ejecución en dispositivos Android mediante la librería MediaPipe. El autor, Holuboid, lo publica para que la aplicación Dr.Atlas pueda descargar el modelo bajo demanda y ejecutarlo de forma totalmente local y offline en el teléfono del usuario. No se trata de un fine-tuning ni de una modificación: el archivo se redistribuye sin cambios, con verificación de tamaño y hash SHA-256 antes de su uso.
 
-La información disponible es mínima: el repositorio se creó y actualizó el 25 de noviembre de 2026, no registra descargas ni interacciones, y la model card se limita a declarar la licencia. No se especifican arquitectura, tamaño, contexto, idiomas ni formato de pesos, por lo que cualquier evaluación técnica del modelo resulta imposible con los datos públicos actuales.
+El modelo subyacente es Gemma 3 1B IT, un transformer decoder-only de aproximadamente 1.000 millones de parámetros desarrollado por Google, en su variante instruction-tuned. La versión redistribuida está cuantizada en q4 (4 bits) con una ventana de clave-valor de 2048 tokens, lo que reduce el peso del archivo a unos 554 MB. Es relevante por su enfoque de despliegue edge: inferencia en el propio dispositivo sin conexión, sin envío de datos a servidores externos.
 
-Su relevancia es, por tanto, limitada: se trata de un artefacto sin documentación que solo puede evaluarse descargando los pesos y realizando pruebas propias. Para desarrolladores e investigadores, esto implica un riesgo alto en producción y la necesidad de auditoría manual antes de cualquier uso.
+El uso previsto en la aplicación es muy acotado: el modelo únicamente elige entre textos preparados previamente por la app y responde con letras, sin generar texto libre para el usuario. Esto convierte al repositorio en un artefacto de distribución más que en un modelo entrenado, y explica su escasa tracción (14 descargas, 0 likes) y la ausencia de benchmarks o documentación técnica propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere derivado de Gemma) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | gemma |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (Gemma 3), empaquetado en LiteRT |
+| Parametros totales | ~1.000 millones (modelo base Gemma 3 1B IT) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens de ventana KV (q4_ekv2048) |
+| Tipos de cuantizacion | q4 (4 bits), según el nombre del archivo |
+| Idiomas soportados | no disponible en la información proporcionada |
+| Licencia | Gemma Terms of Use (licencia "gemma") |
+| Formato de pesos | .task (LiteRT / MediaPipe), 554.661.246 bytes |
+| Modelo base | google/gemma-3-1b-it |
+| Libreria de despliegue | MediaPipe |
+| Tamano del repositorio | 0,6 GB |
+| Hash SHA-256 | ddfaf1210d8b4d1b812b5fadb6652999e852c8be6dd9abe353b9213a25262c10 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El identificador "dr-atlas-gemma" apunta a un posible ajuste fino sobre un modelo de la familia Gemma de Google, pero la model card no confirma la variante base, el número de parámetros ni si se emplearon técnicas como LoRA, QLoRA o un entrenamiento completo.
+La arquitectura corresponde a Gemma 3 1B IT, un transformer decoder-only con atención multi-cabeza estándar y mecanismos propios de la familia Gemma 3 (normalización RMSNorm, activaciones GeGLU y atención con RoPE). El repositorio no aporta detalles adicionales sobre el entrenamiento del modelo base; se trata de la variante instruction-tuned publicada originalmente por Google, cuyo proceso de alineación (SFT y RLHF) no se documenta en esta model card.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens utilizados, la composición del dataset ni la existencia de fases de alineación como RLHF o DPO. Cualquier afirmación al respecto sería especulativa.
+La innovación técnica relevante aquí no está en el entrenamiento, sino en el empaquetado: la conversión a LiteRT con cuantización q4 y una ventana KV de 2048 tokens permite ejecutar el modelo en un teléfono Android mediante MediaPipe, con inferencia completamente local. El autor no ha modificado el archivo y la app verifica su integridad mediante tamaño y SHA-256. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni técnicas de decodificación especulativa en esta redistribución.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No consta soporte declarado de tool calling ni function calling.
-- No consta soporte declarado de agentes o razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta la existencia de modos especiales (thinking mode, visión, audio).
+- Generación de texto y razonamiento básico heredados de Gemma 3 1B IT.
+- En el contexto de Dr.Atlas, selección entre opciones preparadas por la app: el modelo responde con letras, no con texto libre.
+- Ejecución offline en el dispositivo, sin conexión a red.
+- Capacidades multilingües del modelo base no documentadas en esta ficha.
+- Soporte de tool calling, agentes o visión: no disponible en la información proporcionada.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Evaluación experimental de ajustes finos sobre Gemma: el modelo puede descargarse y compararse con su base presunta para medir el efecto del ajuste, siempre que se realice una validación propia al no existir documentación.
-- Pruebas de concepto en investigación: útil como objeto de estudio para analizar cómo se comportan derivados sin model card, aunque requiere establecer una línea base manual.
-- Auditoría de seguridad de modelos: sirve como caso práctico para pipelines de evaluación de sesgos y alucinaciones en modelos no documentados.
-- Reproducción de experimentos: si el autor publica en el futuro los detalles del entrenamiento, el repositorio podría emplearse para replicar resultados.
-- Despliegue interno controlado: solo tras una evaluación exhaustiva propia y en entornos sin requisitos de trazabilidad estricta.
-- Docencia sobre riesgos de la cadena de suministro de modelos: ilustra por qué la documentación es un requisito previo a la adopción.
+- Clasificación de opciones en una app de salud: el modelo elige entre respuestas predefinidas, un uso restringido que encaja con su ventana de 2048 tokens y su cuantización q4.
+- Asistente offline en Android: al ejecutarse con MediaPipe en el propio teléfono, permite funciones sin conexión y sin enviar datos a servidores.
+- Distribución verificable de modelos: el repositorio sirve como ejemplo de redistribución con comprobación de hash y tamaño antes del uso.
+- Prototipado de inferencia edge: útil para desarrolladores que quieran probar Gemma 3 1B en dispositivos móviles con LiteRT.
+- Aplicaciones de privacidad estricta: al no salir los datos del dispositivo, encaja en escenarios donde no se permite el envío a la nube.
+- Integración en apps Android existentes: el formato .task es directamente consumible por MediaPipe, lo que simplifica el despliegue.
 
 ## Benchmarks y rendimiento
 
@@ -50,31 +55,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible al desconocerse el número de parámetros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; dependerá del formato de pesos, que no se especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada: el archivo pesa ~554 MB; se recomienda al menos 1-2 GB de RAM libre en el dispositivo para la inferencia con ventana KV de 2048 tokens.
+- GPU recomendadas: no aplica a GPU de servidor; está pensado para aceleradores móviles (CPU/GPU/NPU del teléfono) vía MediaPipe.
+- ¿Cabe en GPU consumer? No es su objetivo; el despliegue es en dispositivos Android.
+- Opciones de despliegue: MediaPipe / LiteRT en Android. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parámetros, el contexto y el rendimiento del modelo. Como referencia de categoría, la familia Gemma de Google (Gemma 2 y Gemma 3) se distribuye bajo la misma licencia y sí cuenta con documentación pública, pero no se dispone de datos que permitan afirmar que este repositorio herede sus características.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Holuboid/dr-atlas-gemma | ~1B | 2048 (KV) | .task (LiteRT) | Gemma | Hugging Face, 14 descargas |
+| litert-community/Gemma3-1B-IT | ~1B | no disponible | LiteRT | Gemma | Hugging Face (fuente original) |
+| google/gemma-3-1b-it | ~1B | no disponible | safetensors | Gemma | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Holuboid/dr-atlas-gemma | no disponible | no disponible | gemma | mínima (solo licencia) |
-| Familia Gemma (Google) | múltiples variantes | no disponible en esta ficha | gemma | extensa |
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de rendimiento para contrastar con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre entrenamiento, datos ni evaluación, lo que impide valorar sesgos conocidos.
-- Riesgo de alucinación desconocido: no se han publicado evaluaciones de fidelidad ni de tasas de error.
-- Limitaciones de contexto e idioma no disponibles.
-- La licencia Gemma impone condiciones de uso (incluidas restricciones y obligaciones de atribución) que deben revisarse antes de cualquier uso comercial.
-- Cero descargas y cero interacciones: no existe evidencia de uso comunitario ni de validación por terceros.
-- No apto para producción sin una auditoría propia completa (evaluación de calidad, seguridad y comportamiento).
+- El repositorio no es un modelo entrenado ni ajustado: es una redistribución de un archivo de Google, sin mejoras propias.
+- Uso muy restringido en la app: el modelo solo elige entre textos preparados y responde con letras; no genera texto libre.
+- Licencia Gemma Terms of Use: prohíbe los usos de la sección 3.2 y la Política de Usos Prohibidos de Gemma; si se redistribuye, deben acompañarse los términos y el archivo NOTICE.
+- Dr.Atlas no está afiliado ni respaldado por Google.
+- Riesgo de alucinación inherente al modelo base, aunque el uso acotado en la app lo mitiga parcialmente.
+- Idiomas soportados y sesgos conocidos: no disponible en la información proporcionada.
+- Ventana de contexto limitada a 2048 tokens (KV), adecuada solo para interacciones cortas.
+- Escasa validación comunitaria: 14 descargas y 0 likes, sin benchmarks publicados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Holuboid/dr-atlas-gemma
-- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Repositorio en Hugging Face: https://huggingface.co/Holuboid/dr-atlas-gemma
+- Modelo fuente: https://huggingface.co/litert-community/Gemma3-1B-IT
+- Modelo base: https://huggingface.co/google/gemma-3-1b-it
+- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Política de usos prohibidos: https://ai.google.dev/gemma/prohibited_use_policy

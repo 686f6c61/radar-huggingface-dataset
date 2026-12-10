@@ -2,98 +2,89 @@
 
 ## Resumen
 
-Cyclone-mini es un sistema de síntesis de voz (text-to-speech) en inglés desarrollado por QuillBytes, entrenado íntegramente desde cero sobre el corpus LJSpeech. Se compone de dos piezas: un modelo acústico no autorregresivo de estilo FastSpeech (9,36 M de parámetros, dimensión 256, entrada a nivel de carácter) y un vocoder de estilo HiFi-GAN (1,72 M de parámetros), sumando aproximadamente 11,1 M de parámetros en total. Su relevancia radica en que demuestra que es posible construir un pipeline TTS completo sin fonemizador ni alineador externo, con un coste de entrenamiento muy bajo (unos 45 minutos en una sola GPU).
+Cyclone-mini es un sistema de síntesis de voz (text-to-speech) en inglés desarrollado por QuillBytes, entrenado desde cero sobre el corpus LJSpeech. Se compone de dos módulos: un modelo acústico de tipo FastSpeech con 9,36 millones de parámetros que predice espectrogramas log-mel de 80 bins, y un vocoder de tipo HiFi-GAN con 1,72 millones de parámetros que convierte esos espectrogramas en audio a 22,05 kHz. En total, el sistema suma aproximadamente 11,1 millones de parámetros, lo que lo sitúa en la categoría de modelos extremadamente ligeros.
 
-El modelo resuelve el problema de la síntesis de voz en entornos con recursos limitados: al ser extremadamente pequeño y liberarse bajo licencia MIT con pesos en safetensors, puede ejecutarse tanto en CPU como en GPU y desplegarse en dispositivos de borde. No obstante, está restringido a una única hablante femenina en inglés y a una frecuencia de muestreo de 22,05 kHz, lo que acota su ámbito de aplicación a prototipos, demostraciones y sistemas embebidos.
+El problema que resuelve es la generación de voz sintética en entornos con recursos muy limitados: al ser un modelo no autorregresivo y de tamaño reducido, puede ejecutarse en CPU o en GPU de gama baja con latencia baja, sin depender de servicios externos. Su relevancia radica en que demuestra que un pipeline TTS completo (alineamiento, predicción de duraciones, generación de mel y vocoder) puede entrenarse desde cero con un presupuesto computacional mínimo y publicarse con licencia MIT.
 
-La innovación técnica principal es el alineamiento aprendido de forma conjunta mediante un alineador convolucional con pérdida forward-sum y búsqueda de alineamiento monótono, que elimina la dependencia de Montreal Forced Aligner o de un fonemizador. El modelo se publicó en noviembre de 2026 y, a fecha de la información disponible, cuenta con 15 descargas y 2 «me gusta» en Hugging Face.
+La arquitectura es un transformer no autorregresivo con predictor de duraciones y regulador de longitud, alimentado por caracteres en minúscula. No requiere phonemizer ni Montreal Forced Aligner: el alineamiento se aprende mediante un aligner convolucional entrenado conjuntamente con pérdida forward-sum y búsqueda de alineamiento monótono. El modelo está limitado a una única hablante femenina en inglés y a una frecuencia de muestreo de 22,05 kHz.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico FastSpeech no autorregresivo (4+4 bloques FFT, d=256) + vocoder HiFi-GAN (upsampling 256x) |
-| Parámetros totales | ~11,1 M (9,36 M acústico + 1,72 M vocoder) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada a nivel de carácter, sin ventana declarada) |
-| Tipos de cuantización | no disponible (pesos en safetensors; no se documentan variantes cuantizadas) |
-| Idiomas soportados | inglés (en) |
-| Licencia | MIT (código y pesos); LJSpeech es de dominio público |
+| Arquitectura | FastSpeech-style no autorregresiva (encoder + duration predictor + length regulator + decoder) con vocoder HiFi-GAN |
+| Parametros totales | ~11,1 M (9,36 M modelo acustico + 1,72 M vocoder) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada a nivel de caracter, sin limite documentado) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | ingles (en) |
+| Licencia | MIT (codigo y pesos); LJSpeech es de dominio publico |
 | Formato de pesos | safetensors (`tts.safetensors`, `vocoder.safetensors`, `vocoder_original.safetensors`) |
-| Frecuencia de muestreo | 22,05 kHz |
-| Espectrograma | log-mel de 80 bins, hop 256 |
-| Entrada de texto | caracteres en minúscula con tokens en blanco intercalados |
-| Alineamiento | alineador convolucional conjunto (forward-sum + MAS); no se distribuye en los pesos |
 
 ## Arquitectura y entrenamiento
 
-El modelo acústico sigue el esquema FastSpeech: un codificador procesa la secuencia de caracteres, un predictor de duraciones asigna un número de tramas a cada token, un regulador de longitud expande la secuencia y un decodificador predice un espectrograma log-mel de 80 bins. La entrada son caracteres en minúscula con tokens en blanco intercalados, sin normalización de texto. Las duraciones provienen de un alineador convolucional entrenado conjuntamente con pérdida forward-sum y búsqueda de alineamiento monótono (MAS), de modo que no se requiere MFA ni fonemizador; el alineador solo se usa en entrenamiento y no se incluye en los pesos publicados.
+El modelo acustico es un transformer no autorregresivo de estilo FastSpeech con 4 bloques FFT en el encoder y 4 en el decoder, dimension oculta d=256 y entrada a nivel de caracter (caracteres en minuscula con tokens en blanco intercalados). El texto pasa por el encoder, un predictor de duraciones asigna un numero de frames a cada token, un regulador de longitud expande la secuencia y el decoder predice un espectrograma log-mel de 80 bins con hop 256 a 22,05 kHz. El alineamiento se obtiene de un aligner convolucional entrenado conjuntamente con perdida forward-sum y búsqueda de alineamiento monótono, de modo que no se necesita MFA ni phonemizer; el aligner solo se usa en entrenamiento y no se distribuye en los pesos publicados.
 
-El entrenamiento se realizó sobre LJSpeech 1.1 (13.000 clips de entrenamiento y 100 de validación, unas 24 horas de audio de una única hablante femenina). El modelo acústico se entrenó durante 50.000 pasos con AdamW en bf16 y EMA de 0,999, optimizando pérdidas L1 de mel, de duración, forward-sum y de binarización. El vocoder HiFi-GAN (upsampling 256x, discriminadores multiperiodo y multiescala) se entrenó 40.000 pasos (primero pérdida de mel, luego GAN) y después se ajustó finamente durante 15.000 pasos sobre los mels predichos por el modelo acústico. Todo el proceso acústico requirió aproximadamente 45 minutos en una sola GPU.
+El vocoder es un generador de estilo HiFi-GAN con upsampling 256x, entrenado con discriminadores multi-periodo y multi-escala. Primero se entrena con perdida mel y despues con perdida GAN (40k pasos), y finalmente se afina durante 15k pasos sobre los mels predichos por el modelo acustico (teacher forcing). El modelo acustico se entrena 50k pasos con AdamW en bf16 y EMA 0.999, con perdidas L1 mel, de duracion, forward-sum y de binarizacion. Los datos son LJSpeech 1.1 (dominio publico), con 13.000 clips de entrenamiento y 100 de validacion, aproximadamente 24 horas de audio de una única hablante femenina.
 
 ## Capacidades
 
-- Síntesis de voz en inglés a partir de texto, con salida de audio a 22,05 kHz en formato de array numpy float32.
-- Generación no autorregresiva, lo que permite latencia baja y determinista en la longitud de salida.
-- Inferencia tanto en CPU como en GPU sin dependencias de entrenamiento (solo `torch`, `numpy`, `safetensors`, `soundfile` y `huggingface_hub`).
-- Interfaz de línea de comandos (`python inference.py "texto" out.wav`) y API programática mediante `TinyTTSPipeline`.
-- Dos variantes de vocoder: una ajustada sobre mels predichos (por defecto) y otra entrenada solo con mels reales.
-- No soporta tool calling, function calling, agentes, razonamiento multietapa, visión ni audio de entrada.
-- No dispone de control de tono (pitch) ni de energía, ni de selección de hablante.
+- Sintesis de voz en ingles a partir de texto, con salida en audio de 22,05 kHz en formato float32 (array numpy).
+- Generacion no autorregresiva: predice el espectrograma completo en una pasada, sin decodificacion secuencial token a token.
+- Prediccion de duraciones por token mediante aligner convolucional, sin necesidad de phonemizer ni alineador forzado externo.
+- Dos vocoders alternativos: uno afinado sobre mels predichos (por defecto) y otro entrenado solo con mels reales (`vocoder_original.safetensors`).
+- Inferencia en CPU o GPU con dependencias minimas (`torch`, `numpy`, `safetensors`, `soundfile`, `huggingface_hub`).
+- Interfaz de linea de comandos (`python inference.py "texto" out.wav`) y API programatica (`TinyTTSPipeline`).
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni modo de razonamiento; es exclusivamente TTS.
 
 ## Casos de uso
 
-- **Prototipado rápido de asistentes de voz**: al ejecutarse en CPU y ocupar unos pocos megabytes, permite validar flujos de conversación en inglés sin infraestructura GPU antes de migrar a un TTS de mayor calidad.
-- **Sistemas embebidos y de borde**: con ~11 M de parámetros y pesos safetensors de pequeño tamaño, es viable en dispositivos con memoria limitada donde un modelo TTS convencional no cabría.
-- **Generación de avisos y locuciones cortas**: frases como «Hello, how are you today?» o mensajes de estado pueden sintetizarse en tiempo real para interfaces de línea de comandos o lectores de pantalla simples.
-- **Investigación y docencia en TTS**: al entrenarse desde cero en 45 minutos y liberarse con código de inferencia independiente, sirve como base reproducible para experimentar con alineadores conjuntos y vocoders ligeros.
-- **Pruebas de regresión en pipelines de audio**: su naturaleza determinista y su bajo coste permiten usarlo como generador de audio sintético en tests automatizados de sistemas de reconocimiento de voz.
-- **Demostraciones y material docente interactivo**: la licencia MIT y la ausencia de dependencias de fonemizador facilitan su integración en cuadernos y tutoriales sin restricciones de uso comercial.
-- **Generación de datos sintéticos controlados**: útil para aumentar corpus de una única hablante en inglés en experimentos de aumento de datos, siempre que se acepte la prosodia plana del modelo.
+- Lectura de textos en aplicaciones de accesibilidad: el modelo convierte articulos o avisos en audio a 22,05 kHz en CPU, lo que permite integrarlo en lectores de pantalla o dispositivos de bajo consumo sin conexion a servicios en la nube.
+- Generacion de avisos por voz en sistemas embebidos: con ~11 M de parametros y pesos safetensors de pocos megabytes, cabe en una Raspberry Pi o en un movil y puede sintetizar frases cortas en tiempo real o casi real.
+- Prototipado rapido de pipelines TTS: sirve como linea base reproducible (entrenamiento desde cero documentado, codigo de inferencia autonomo) para comparar mejoras de arquitectura o de vocoder antes de escalar a modelos mayores.
+- Doctesting y pruebas automatizadas de sistemas de audio: permite generar clips de referencia deterministas en CI para validar pipelines de audio, formato WAV y frecuencia de muestreo sin depender de APIs externas.
+- Educacion e investigacion: al ser un sistema completo y pequeno con licencia MIT, es util para ensenar alineamiento forward-sum, reguladores de longitud y entrenamiento adversarial de vocoders en cursos o laboratorios.
+- Generacion de contenido de audio para demos y maquetas: frases cortas en ingles para videos, tutoriales o pruebas de concepto donde no se requiere calidad de estudio ni control de prosodia.
+- Preprocesado de datos: puede generar pares texto-audio sinteticos para aumentar datasets de ASR o de clasificacion de audio en ingles con una unica voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas internas de entrenamiento: pérdida L1 de mel de validación ~0,33 frente a ~0,25 en entrenamiento (sobreajuste leve), y una subestimación sistemática de las duraciones predichas de aproximadamente el 10 %, corregida con un factor global `speed` de ~0,90 almacenado en `config.json`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas internas de entrenamiento: perdida L1 mel de validacion de aproximadamente 0,33 frente a 0,25 en entrenamiento (sobreajuste leve), y una correccion global de velocidad de ~0,90 en `config.json` porque las duraciones predichas son sistematicamente un ~10% cortas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con ~11 M de parámetros en float32 los pesos ocupan del orden de decenas de megabytes, por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch es suficiente. El autor indica que corre en CPU o GPU.
-- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.), sin requisitos relevantes de memoria.
-- Opciones de despliegue: el repositorio incluye `inference.py` autónomo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
-- Latencia y throughput estimados: no disponibles. El entrenamiento del modelo acústico requirió ~45 minutos en una sola GPU, pero no se publican cifras de latencia de inferencia.
+- VRAM estimada para inferencia: inferior a 1 GB; con ~11,1 M de parametros en float32 los pesos ocupan del orden de 45 MB, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU con al menos 2 GB de VRAM (GTX 1050, RTX 3050, RTX 4090, A100, H100) es mas que suficiente y el cuello de botella sera el vocoder, no la memoria.
+- Cabe en GPU consumer: si, en practicamente todas, incluidas integradas con suficiente memoria compartida.
+- Opciones de despliegue: inferencia nativa con PyTorch mediante `inference.py` o `TinyTTSPipeline`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al ser no autorregresivo y de ~11 M de parametros, se espera latencia baja en CPU, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cyclone-mini (QuillBytes) | ~11,1 M | Carácter, sin fonemizador | Inglés | MIT | Hugging Face, safetensors |
-| Tacotron 2 + WaveNet/HiFi-GAN | ~28 M + vocoder | Carácter/fonema, requiere alineador | Inglés (original) | Varía según implementación | Múltiples repositorios |
-| FastSpeech 2 + HiFi-GAN | ~20-30 M (según variante) | Fonema, requiere alineador externo | Multilingüe en variantes | Varía | Implementaciones comunitarias |
-| VITS (modelos pequeños) | ~20-40 M | Carácter/fonema, extremo a extremo | Según entrenamiento | MIT en implementación original | Repositorios comunitarios |
+| Cyclone-mini (QuillBytes) | ~11,1 M | Caracteres, sin limite documentado | Ingles | MIT | Hugging Face, safetensors |
+| VITS (variantes ligeras) | Decenas de M (segun variante) | Fonemas o caracteres | Multiples | MIT / otras | Repositorios comunitarios |
+| Piper (voces ligeras) | Decenas de M (segun voz) | Fonemas | Multiples | MIT / GPL segun voz | ONNX, ampliamente desplegado |
+| Tacotron 2 + HiFi-GAN | ~28 M + ~14 M | Caracteres o fonemas | Ingles | MIT (implementaciones) | Repositorios de referencia |
 
-No se dispone de datos de benchmarks comparativos publicados para Cyclone-mini, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada; la comparacion se limita a parametros, licencia y formato de distribucion.
 
 ## Limitaciones y advertencias
 
-- Una única hablante (femenina) y solo inglés; no admite cambio de voz ni multilingüismo.
-- Entrada a nivel de carácter sin normalización de texto: los números y abreviaturas deben escribirse como palabras («twenty twenty four», no «2024»); los caracteres desconocidos se mapean a `<unk>`.
-- Prosodia plana y sobresuavizada, con artefactos esperables dado el tamaño del modelo.
-- Sobreajuste leve del modelo acústico (mel L1 de validación ~0,33 frente a ~0,25 de entrenamiento); los pesos liberados son el checkpoint EMA final, no el de mejor validación.
-- Las duraciones predichas son sistemáticamente ~10 % cortas; se aplica una corrección global `speed` (~0,90) por defecto.
-- Sin control de tono ni de energía.
-- Frecuencia de muestreo limitada a 22,05 kHz, inferior a la de sistemas de producción modernos (24 kHz o 48 kHz).
-- Riesgo de alucinación acústica y de pronunciación incorrecta en palabras fuera del vocabulario de LJSpeech; no se documentan sesgos específicos más allá de los inherentes al corpus.
-- Licencia MIT para código y pesos, y LJSpeech de dominio público, por lo que el uso comercial está permitido; aun así, conviene verificar las condiciones de la voz sintetizada en el contexto de aplicación.
-- El alineador no se distribuye, de modo que no es posible reentrenar el alineamiento con los pesos publicados sin reimplementarlo.
+- Una unica hablante (femenina) y solo ingles; no hay soporte multilingue ni cambio de voz.
+- Frecuencia de muestreo limitada a 22,05 kHz, inferior a la calidad de estudio (44,1 o 48 kHz).
+- Entrada a nivel de caracter sin normalizacion de texto: los numeros y abreviaturas deben escribirse como palabras ("twenty twenty four", no "2024"); los caracteres desconocidos se mapean a `<unk>`.
+- Prosodia plana y sobresuavizada, con artefactos esperables por el tamano del modelo; no hay control de tono ni de energia.
+- Sobreajuste leve del modelo acustico (L1 mel de validacion ~0,33 frente a ~0,25 en entrenamiento); los pesos publicados son el checkpoint EMA final, no el de mejor validacion.
+- Las duraciones predichas son sistematicamente un ~10% cortas; la correccion global de velocidad (~0,90) se aplica por defecto desde `config.json`, pero no es adaptativa por frase.
+- Riesgo de alucinacion acustica en entradas fuera de distribucion (siglas, simbolos, texto muy largo) que puede producir pronunciaciones incorrectas o silencios.
+- Licencia MIT para codigo y pesos, lo que permite uso comercial; LJSpeech es de dominio publico, pero conviene verificar las condiciones de la voz original si se redistribuye audio generado.
+- No dispone de variantes cuantizadas ni de soporte documentado en runtimes de inferencia de alto rendimiento; el despliegue en produccion requiere envolver el codigo de inferencia incluido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/QuillBytes/cyclone-mini
-- Muestras de audio: https://huggingface.co/QuillBytes/cyclone-mini/resolve/main/samples/sample_0.wav (y sample_1.wav, sample_2.wav, sample_3.wav)
+- Modelo en Hugging Face: https://huggingface.co/QuillBytes/cyclone-mini
 - Dataset LJSpeech: https://huggingface.co/datasets/keithito/lj_speech
-- Pesos acústicos: https://huggingface.co/QuillBytes/cyclone-mini/resolve/main/tts.safetensors
-- Vocoder por defecto: https://huggingface.co/QuillBytes/cyclone-mini/resolve/main/vocoder.safetensors
-- Vocoder original: https://huggingface.co/QuillBytes/cyclone-mini/resolve/main/vocoder_original.safetensors
-- Configuración: https://huggingface.co/QuillBytes/cyclone-mini/resolve/main/config.json
-- Código de inferencia: https://huggingface.co/QuillBytes/cyclone-mini/resolve/main/inference.py
+- Muestras de audio: https://huggingface.co/QuillBytes/cyclone-mini/resolve/main/samples/sample_0.wav (y `sample_1.wav`, `sample_2.wav`, `sample_3.wav` en la misma ruta)
+- Codigo de inferencia incluido en el repositorio: `inference.py` en https://huggingface.co/QuillBytes/cyclone-mini

@@ -2,109 +2,91 @@
 
 ## Resumen
 
-glm-george-lora-v5 es un adaptador LoRA publicado en Hugging Face por el usuario gabrahamyants. Se distribuye como repositorio PEFT (librería `peft`, versión de framework 0.15.2) en formato safetensors y toma como base `zai-org/GLM-4.5-Air`, un modelo de la familia GLM-4.5 desarrollada por Z.ai (Zhipu AI). El repositorio ocupa 37,2 GB y fue creado el 20 de octubre de 2026 según los metadatos de la plataforma.
+`gabrahamyants/glm-george-lora-v5` es un adaptador LoRA (PEFT) entrenado sobre el modelo base `zai-org/GLM-4.5-Air`, desarrollado por el usuario gabrahamyants y publicado en Hugging Face. No se trata de un modelo fundacional, sino de un ajuste fino de bajo rango que modifica el comportamiento del modelo base sin alterar sus pesos originales, lo que permite cargarlo de forma modular junto al checkpoint completo de GLM-4.5-Air.
 
-El problema que resuelve el adaptador no está documentado. La model card es la plantilla por defecto de Hugging Face sin ningún campo completado: no declara licencia, idiomas, datos de entrenamiento, hiperparámetros, rango del LoRA, módulos objetivo ni resultados de evaluación. En el momento de la consulta el repositorio acumula 0 descargas y 0 likes, por lo que no existe validación comunitaria alguna sobre su comportamiento.
+El interés de esta ficha es limitado y practico: el adaptador tiene 10 descargas y 0 likes, la model card esta practicamente vacia (plantilla estandar sin rellenar) y no se declaran idiomas, licencia ni pipeline. Esto lo convierte en un artefacto experimental mas que en un modelo listo para produccion. Cualquier dato sobre el entrenamiento, los datos usados o los resultados obtenidos no esta disponible publicamente.
 
-Esta ficha debe leerse, por tanto, como un ejercicio de trazabilidad: recoge lo poco que el autor publica, marca explícitamente los campos vacíos y separa los datos verificables del adaptador de los datos públicos del modelo base, que se indican como referencia y no como especificación confirmada de este artefacto. Cualquier uso en producción exige una evaluación propia previa.
+La relevancia tecnica deriva del modelo base: GLM-4.5-Air es un modelo de la familia GLM-4.5 de Zhipu AI (zai-org), con arquitectura Mixture-of-Experts y capacidades de razonamiento y agentes. El adaptador hereda esas capacidades en la medida en que el LoRA no las degrade, pero al no haber evaluacion publicada no es posible confirmar el efecto real del ajuste. El repositorio ocupa 37.2 GB, un tamano desproporcionado para un LoRA tipico, lo que sugiere que puede contener pesos completos o checkpoints intermedios ademas del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre `zai-org/GLM-4.5-Air`; la arquitectura interna del modelo base no se detalla en la model card |
-| Parametros totales | No disponible para el adaptador (el autor no declara rango ni módulos objetivo). Modelo base: entorno a 106B según su documentación pública, dato no verificado en esta ficha |
-| Parametros activos | No disponible. El modelo base es de tipo MoE según su documentación pública |
-| Longitud de contexto | No disponible en la model card; se hereda del modelo base |
-| Tipos de cuantizacion | No disponible. El repositorio solo contiene pesos de adaptador en safetensors |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible. La model card no la declara y la licencia del adaptador puede diferir de la del modelo base |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE (modelo base GLM-4.5-Air) |
+| Parametros totales | no disponible (depende del rango LoRA; el modelo base GLM-4.5-Air no se detalla en la informacion) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base, sin confirmar) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
 | Formato de pesos | safetensors (adaptador PEFT) |
-| Tamano del repositorio | 37,2 GB |
-| Libreria y version | peft 0.15.2 |
+| Libreria | peft 0.15.2 |
 | Modelo base | zai-org/GLM-4.5-Air |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion (metadatos) | 2026-10-20 |
+| Tamano del repo | 37.2 GB |
+| Descargas | 10 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador de bajo rango (LoRA) empaquetado con PEFT 0.15.2. La model card no especifica el rango (`r`), el valor de `alpha`, el dropout ni la lista de módulos objetivo, datos imprescindibles para reproducir o siquiera interpretar el ajuste. Tampoco se indica si el adaptador se aplicó solo a las capas de atención, a las de MLP o a ambas, ni si se entrenó con precisión mixta bf16 o fp16.
+El artefacto es un adaptador LoRA, es decir, matrices de bajo rango inyectadas en las capas del modelo base que se entrenan mientras los pesos originales permanecen congelados. La model card no especifica el rango, el alpha, las capas objetivo ni la estrategia de entrenamiento. Tampoco se documentan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo RLHF, DPO o ajuste supervisado. La unica referencia tecnica concreta es la version de PEFT (0.15.2) y la cita generica al paper de Lacoste et al. (2019) sobre impacto ambiental, que aparece en la plantilla y no aporta informacion sobre el entrenamiento real.
 
-Un detalle relevante es el tamaño del repositorio: 37,2 GB es un volumen muy superior al habitual en un adaptador LoRA sobre un modelo de esta escala, lo que sugiere un rango elevado, un conjunto amplio de módulos objetivo o la inclusión de artefactos adicionales (estados del optimizador, checkpoints intermedios o pesos fusionados). La model card no aclara ninguna de estas posibilidades, por lo que la observación debe tratarse como hipótesis, no como hecho. No hay información sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni sobre si se aplicaron etapas de RLHF, DPO o ajuste supervisado.
+El modelo base, GLM-4.5-Air de Zhipu AI, pertenece a la familia GLM-4.5, conocida por combinar modos de razonamiento y respuesta directa y por su soporte para tool calling y agentes. No obstante, esta ficha no puede confirmar los detalles arquitectonicos del base (numero de expertos, atencion, contexto) porque no se proporcionan en la informacion disponible. El tamano del repositorio (37.2 GB) es atipico para un LoRA puro y podria indicar que el autor subio pesos fusionados o checkpoints adicionales, lo que conviene verificar antes de descargar.
 
 ## Capacidades
 
-- No hay ninguna capacidad documentada específicamente para este adaptador.
-- Generación de texto, razonamiento y código: potencialmente heredadas de GLM-4.5-Air, pero sin verificación de que el ajuste LoRA no las degrade.
-- Tool calling y function calling: no documentado. Depende de si el ajuste preserva el formato de plantilla de herramientas del modelo base.
-- Razonamiento multi-paso y uso como agente: no documentado.
-- Capacidades multilingües: no documentadas; el autor no declara idiomas.
-- Modo de razonamiento explícito (thinking): no documentado para el adaptador.
-- Capacidades de visión o audio: no disponibles.
-- Especialización concreta (estilo, persona o dominio): el nombre del repositorio sugiere una adaptación de persona o estilo, pero el autor no lo confirma en ningún momento.
+- Generacion de texto y razonamiento: heredadas del modelo base GLM-4.5-Air, sujetas a que el LoRA no las degrade.
+- Codigo y matematicas: capacidad esperable del base, sin evaluacion especifica del adaptador.
+- Tool calling / function calling: el base lo soporta; el adaptador no documenta cambios en esta capacidad.
+- Agentes y razonamiento multi-paso: presumiblemente conservado del base, sin verificar.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Modo thinking: el base lo incorpora con etiquetas think; el adaptador no documenta si lo preserva.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre LoRA en modelos MoE de gran escala: cargar el adaptador con `PeftModel.from_pretrained` sobre GLM-4.5-Air y medir cómo un ajuste de bajo rango afecta a la estabilidad del enrutado de expertos, comparando activaciones y perplejidad frente al modelo base.
-- Personalización de un asistente interno con un estilo concreto: si el adaptador codifica una voz o persona determinada (el nombre "george" apunta en esa dirección), podría servir para un asistente de documentación interna con tono homogéneo; requiere validación previa contra el base para descartar regresiones.
-- Adaptación de dominio con datos propios: usar este adaptador como punto de partida o referencia metodológica y reentrenar con un corpus sectorial (legal, sanitario, financiero) ajustando rango y módulos objetivo, ya que el autor no documenta la receta original.
-- Fusión de adaptadores: aplicar `merge_and_unload` para integrar los pesos en el modelo base antes de cuantizar a FP8 o INT4; la fusión exige conocer rango y módulos, datos que habría que inferir inspeccionando los safetensors.
-- Evaluación de regresiones y seguridad antes de desplegar: ejecutar una batería propia (MMLU, HumanEval, GSM8K, tests de rechazo de peticiones dañinas) sobre base y base+adaptador para cuantificar olvido catastrófico y pérdida de alineación.
-- Prototipado de agentes con tool calling: solo si las pruebas confirman que el adaptador mantiene el formato de llamadas a herramientas del modelo base; en caso contrario, el adaptador no sería apto para pipelines agénticos.
-- Estudio de reproducibilidad en Hugging Face: caso de análisis sobre fichas incompletas y ausencia de licencia, útil para equipos que evalúan la incorporación de artefactos comunitarios a un catálogo interno.
-- Generación de código asistida en entornos internos: viable únicamente tras verificar que el ajuste no degrada HumanEval ni la sintaxis de lenguajes concretos respecto al base.
+- Experimentacion con ajuste fino modular: cargar el adaptador junto al base GLM-4.5-Air mediante PEFT para evaluar el efecto del LoRA en tareas concretas sin reentrenar el modelo completo.
+- Investigacion de personalizacion de estilo: si el LoRA fue entrenado para un tono o dominio especifico ("george" en el nombre sugiere un personaje o estilo), usarlo como caso de estudio de como un adaptador de bajo rango modifica la salida.
+- Prototipado rapido de asistentes de nicho: desplegar el adaptador con vLLM o TGI (si el formato lo permite) para probar comportamientos personalizados en entornos de desarrollo.
+- Comparacion de tecnicas PEFT: usar el artefacto como referencia en estudios sobre LoRA, rangos y fusion de adaptadores.
+- Reproduccion de experimentos comunitarios: al ser un modelo de autor individual, sirve para auditar practicas de publicacion de adaptadores (tamano del repo, documentacion, licencia).
+- Formacion y docencia: ejemplo practico de como se estructura un repositorio PEFT y que informacion falta en una model card incompleta.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Benchmark | Resultado del adaptador |
-|---|---|
-| MMLU | No disponible |
-| HumanEval | No disponible |
-| GSM8K | No disponible |
-| Cualquier otra métrica | No disponible |
-
 ## Requisitos de hardware
 
-- El adaptador no es utilizable por sí solo: requiere cargar el modelo base GLM-4.5-Air completo. Los 37,2 GB del repositorio son solo el delta del adaptador.
-- VRAM estimada para el modelo base (cálculo aritmético a partir de su tamaño público, no verificado): en BF16 en torno a 212 GB de pesos, en FP8 en torno a 106 GB, en INT4 en torno a 53 GB, en todos los casos más caché KV.
-- GPU recomendadas para BF16: 8×H100 80 GB o 8×A100 80 GB. Para FP8: 2×H100 80 GB o 4×A100 80 GB. Para INT4: 1×H100 80 GB o 2×A100 80 GB, con margen ajustado.
-- No cabe en GPU de consumo (RTX 4090 24 GB, RTX 5090) ni siquiera en INT4 sin descarga a CPU, lo que haría la inferencia inviable en la práctica.
-- Opciones de despliegue: vLLM o SGLang para servicio en FP8/BF16; llama.cpp u Ollama solo con cuantizaciones GGUF del modelo base fusionado con el adaptador; TGI si se confirma compatibilidad con la arquitectura GLM-4.5.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia: no disponible para el adaptador; el modelo base GLM-4.5-Air (MoE) requiere hardware de gama alta, pero no se detalla en la informacion.
+- GPU recomendadas: no disponible. Para el base, cabe esperar A100/H100 o multiples GPU consumer, sin confirmacion.
+- Cabe en consumer GPU: no disponible; depende de la cuantizacion del base y del tamano real del checkpoint.
+- Opciones de despliegue: PEFT (carga del adaptador), potencialmente vLLM, TGI o llama.cpp si se fusionan los pesos, sin documentar.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han identificado adaptadores LoRA públicos comparables sobre GLM-4.5-Air con documentación suficiente. La comparación natural es con el propio modelo base y con la versión completa de la familia. Los datos de la columna del base y de GLM-4.5 provienen de su documentación pública y no han sido verificados en esta ficha.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| glm-george-lora-v5 | LoRA sobre GLM-4.5-Air | no disponible | no disponible | no disponible | 10 descargas |
+| Adaptadores LoRA de la comunidad sobre GLM-4.5-Air | LoRA | no disponible | no disponible | variable | variable |
+| GLM-4.5-Air (base) | MoE transformer | no disponible en esta ficha | no disponible | no disponible | amplia |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| glm-george-lora-v5 | Adaptador LoRA, no declarado | No disponible | No disponible | Hugging Face, 0 descargas |
-| GLM-4.5-Air (base) | Entorno a 106B totales / 12B activos* | 128K* | MIT* | Pesos abiertos en Hugging Face |
-| GLM-4.5 (completo) | Entorno a 355B totales / 32B activos* | 128K* | MIT* | Pesos abiertos en Hugging Face |
-| Otros LoRA sobre GLM-4.5-Air | No disponible | No disponible | No disponible | No se han localizado |
-
-\* Dato de la documentación pública del modelo base, pendiente de verificación.
+No se dispone de datos de rendimiento comparables; la comparativa se limita a tipo de artefacto y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ficha completamente vacía: el autor no ha rellenado ningún campo de la plantilla, incluidos los de uso previsto, sesgos y limitaciones.
-- Licencia no declarada: no hay autorización explícita de uso comercial. Aunque el modelo base se publique bajo una licencia permisiva según su documentación, el adaptador es una obra derivada cuya licencia no consta.
-- Procedencia de los datos de entrenamiento desconocida: no se puede evaluar sesgo, contaminación de benchmarks ni cumplimiento de derechos de autor.
-- Riesgo de olvido catastrófico y de degradación de la alineación: cualquier ajuste LoRA puede reducir la calidad del razonamiento o relajar los rechazos de seguridad del modelo base, y aquí no hay evaluación que lo descarte.
-- Riesgo de alucinación: no medido. Sin benchmarks propios, el comportamiento del adaptador es impredecible fuera de las condiciones de entrenamiento.
-- Idiomas no declarados: se desconoce si el ajuste conserva el multilingüismo del modelo base o lo restringe a un idioma concreto.
-- Ausencia total de validación comunitaria: 0 descargas y 0 likes, sin issues ni discusiones públicas.
-- Coste de despliegue muy alto: exige un clúster multi-GPU incluso en FP8, más 37,2 GB adicionales de descarga del adaptador.
-- Inconsistencia en las fechas de los metadatos (creación en 2026), que conviene verificar antes de citar el artefacto.
-- No apto para producción sin una evaluación independiente y sin una clarificación por escrito de la licencia por parte del autor.
+- Model card vacia: no hay informacion sobre datos, hiperparametros, evaluacion ni uso previsto.
+- Licencia no declarada: riesgo legal para uso comercial; hay que verificar la licencia del modelo base y la del adaptador.
+- Idiomas no declarados: no se puede garantizar calidad en castellano ni en otros idiomas.
+- Riesgo de alucinacion: inherente al modelo base, no evaluado en el adaptador.
+- Sesgos: desconocidos, al no documentarse el dataset de entrenamiento.
+- Tamano del repo (37.2 GB): posiblemente incluye pesos completos o checkpoints, lo que complica el despliegue y la trazabilidad.
+- Baja adopcion (10 descargas, 0 likes): sin validacion comunitaria ni issues reportados.
+- Sin benchmarks: no se puede afirmar que el adaptador mejore al base en ninguna tarea.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/gabrahamyants/glm-george-lora-v5
+- Hugging Face: https://huggingface.co/gabrahamyants/glm-george-lora-v5
 - Modelo base: https://huggingface.co/zai-org/GLM-4.5-Air
-- Paper citado en la model card (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML CO2: https://mlco2.github.io/impact
-- Documentación de PEFT: no disponible en la información proporcionada
-- Demo, blog o repositorio adicional: no disponible
+- Paper citado en la model card (impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora ML Impact: https://mlco2.github.io/impact

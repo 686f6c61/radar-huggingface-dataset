@@ -2,92 +2,94 @@
 
 ## Resumen
 
-PrismAgent-27B-i1-GGUF es la versión cuantizada en formato GGUF del modelo PrismAgent-27B, desarrollado originalmente por el usuario flintglass y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 27.320 millones de parámetros (27,3B), derivado de la familia Qwen 3.5 (según la etiqueta `qwen3_5` de la model card), especializado en tareas de agente: function calling, tool use, salida estructurada con JSON Schema y text-to-SQL. El modelo está pensado para integrarse en pipelines de agentes autónomos que necesitan invocar herramientas externas de forma fiable.
+PrismAgent-27B-i1-GGUF es la version cuantizada en formato GGUF del modelo PrismAgent-27B, desarrollado originalmente por flintglass y cuantizado por mradermacher. Se trata de un modelo de lenguaje de 27.320.697.856 parametros (aproximadamente 27,3 mil millones) disenado especificamente para tareas de agentes, function calling, tool use y generacion de salida estructurada (JSON schema, text-to-SQL). El modelo base esta construido sobre la arquitectura Qwen 3.5, segun la etiqueta "qwen3_5" de la model card, y ha sido afinado mediante RLVR (Reinforcement Learning with Verifiable Rewards) y GRPO (Group Relative Policy Optimization) sobre el dataset flintglass/PrismAgent-RLVR-Dataset.
 
-La relevancia de esta ficha radica en que el repositorio original publica únicamente pesos en formato transformers, mientras que esta variante ofrece cuantizaciones GGUF de tipo imatrix (i1) que van desde Q2_K hasta Q6_K, con tamaños de archivo entre 11,3 GB y 22,5 GB. Esto permite ejecutar un modelo de 27B en hardware de consumo con suficiente VRAM, algo inviable con los pesos completos en bf16 (que ocuparían aproximadamente 54,6 GB). El modelo se entrenó con RLVR y GRPO sobre el dataset PrismAgent-RLVR-Dataset, lo que sugiere un enfoque de refuerzo con recompensas verificables orientado a la corrección de llamadas a herramientas.
+Este repositorio concreto contiene exclusivamente cuantizaciones GGUF generadas con imatrix (importance matrix), lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. Las cuantizaciones van desde i1-Q2_K (11,3 GB) hasta i1-Q6_K (22,5 GB), cubriendo un rango amplio de compromisos entre calidad y requisitos de memoria. El modelo soporta siete idiomas declarados (ingles, chino, coreano, espanol, frances, aleman y japones) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial.
 
-La licencia es Apache 2.0, lo que facilita su uso comercial, y declara soporte para inglés, chino, coreano, español, francés, alemán y japonés, además de una etiqueta genérica multilingüe. El repositorio acumula 4.491 descargas y 1 like en el momento de la consulta, con fecha de creación del 30 de noviembre de 2026.
+La relevancia de este modelo radica en su especializacion: frente a modelos generalistas del mismo tamano, PrismAgent-27B esta optimizado para generar llamadas a funciones correctas, producir JSON valido conforme a esquemas y resolver consultas text-to-SQL, capacidades criticas en pipelines de agentes automatizados. La version GGUF con imatrix de mradermacher hace accesible este perfil de modelo a entornos sin GPUs de datacenter.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen 3.5, según etiqueta `qwen3_5`); detalles internos no disponibles |
-| Parámetros totales | 27.320.697.856 (27,3B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer basado en Qwen 3.5 (etiqueta "qwen3_5"), afinado con RLVR/GRPO |
+| Parametros totales | 27.320.697.856 (~27,3 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; también se incluye el archivo imatrix |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (todas con imatrix) |
 | Idiomas soportados | en, zh, ko, es, fr, de, ja, multilingual |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base está en formato transformers/safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la etiqueta `qwen3_5`, que indica que el modelo base pertenece a la familia Qwen 3.5. No se especifica si emplea atención lineal, decodificación especulativa u otras innovaciones. El tamaño de 27,3B parámetros es coherente con un transformer denso de escala media-alta.
+El modelo base PrismAgent-27B emplea una arquitectura transformer derivada de Qwen 3.5, segun la etiqueta presente en la model card. El entrenamiento combina un ajuste fino supervisado con tecnicas de aprendizaje por refuerzo verificable: RLVR (Reinforcement Learning with Verifiable Rewards) y GRPO (Group Relative Policy Optimization), aplicadas sobre el dataset flintglass/PrismAgent-RLVR-Dataset. Este enfoque de RL con recompensas verificables es especialmente adecuado para tareas donde la correccion de la salida es comprobable automaticamente, como la validez de un JSON frente a un esquema, la ejecucion correcta de una consulta SQL o el exito de una llamada a funcion.
 
-El entrenamiento se realizó sobre el dataset `flintglass/PrismAgent-RLVR-Dataset` y las etiquetas `rlvr` y `grpo` indican el uso de Reinforcement Learning with Verifiable Rewards y Group Relative Policy Optimization. Este enfoque suele aplicarse para mejorar la precisión en tareas con respuesta verificable, como la generación de llamadas a funciones con esquemas JSON válidos o consultas SQL correctas. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO adicionales.
+La model card del repositorio cuantizado no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases adicionales de DPO o RLHF clasico. Tampoco se especifican innovaciones arquitectonicas mas alla de la base Qwen 3.5 ni detalles sobre atencion o decodificacion. Las cuantizaciones de este repositorio se generaron con imatrix (importance matrix), un metodo que pondera la cuantizacion segun la importancia de los pesos para la perplejidad, lo que tipicamente mejora la calidad respecto a cuantizaciones estaticas del mismo tamano.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno.
-- Function calling y tool use: el modelo está etiquetado explícitamente para invocar herramientas externas.
-- Salida estructurada con JSON Schema, útil para integraciones con APIs que exigen respuestas validadas.
-- Text-to-SQL: generación de consultas SQL a partir de lenguaje natural.
-- Generación de código en general (etiqueta `code`).
-- Soporte de agentes y razonamiento multi-paso (etiquetas `agent`, `endpoints_compatible`).
-- Capacidades multilingües declaradas para inglés, chino, coreano, español, francés, alemán y japonés.
-- La model card indica que el modelo base es un modelo de visión ("This is a vision model"), aunque los archivos mmproj, si existen, se alojan en el repositorio estático, no en este de cuantizaciones i1.
+- Generacion de texto conversacional multi-turno en siete idiomas declarados (en, zh, ko, es, fr, de, ja).
+- Function calling y tool use: generacion de llamadas a funciones con argumentos estructurados.
+- Salida estructurada conforme a JSON schema, orientada a integraciones con APIs y validadores.
+- Text-to-SQL: traduccion de lenguaje natural a consultas SQL.
+- Generacion de codigo, segun la etiqueta "code" de la model card.
+- Razonamiento agentico multi-paso, derivado del entrenamiento con RLVR/GRPO.
+- Capacidades multilingues declaradas, incluyendo espanol.
+- No se declara soporte de vision, audio ni modo de razonamiento extendido (thinking) en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de atención al cliente con invocación de herramientas: el modelo puede gestionar conversaciones multi-turno y llamar a funciones internas (consultar pedidos, abrir tickets) gracias a su soporte de function calling y salida JSON validada por esquema.
-- Automatización de consultas a bases de datos: con su capacidad text-to-SQL, se puede integrar en asistentes internos que traduzcan preguntas de negocio a consultas SQL ejecutables, reduciendo la dependencia de analistas para consultas rutinarias.
-- Orquestación de pipelines CI/CD: el modelo puede generar y validar llamadas a herramientas de build, despliegue o testing dentro de un agente que actúe sobre APIs de integración continua.
-- Asistentes de desarrollo con salida estructurada: al soportar JSON Schema, encaja en flujos donde el modelo debe devolver parches, configuraciones o comandos en un formato consumible por otras herramientas sin post-procesado frágil.
-- Despliegue local en estaciones de trabajo: las cuantizaciones i1-Q4_K_M (17,1 GB) permiten ejecutar el modelo en GPUs de consumo con 24 GB de VRAM, habilitando asistentes de agente privados sin enviar datos a la nube.
-- Prototipado de agentes multilingües: con soporte declarado para siete idiomas, sirve para construir asistentes que atiendan usuarios en español, inglés, francés o alemán dentro de la misma aplicación.
-- Evaluación de políticas de refuerzo: investigadores pueden usar el modelo y su dataset RLVR asociado para estudiar el comportamiento de modelos entrenados con GRPO en tareas de tool use verificable.
+- Agentes de automatizacion con tool calling: el modelo puede generar llamadas a funciones con argumentos validos para orquestar APIs externas, lo que lo hace adecuado como cerebro de un agente que consulta servicios, bases de datos o sistemas internos.
+- Generacion de JSON estructurado en pipelines de datos: util para extraer informacion de texto libre y emitir objetos conformes a un esquema, integrándose en procesos ETL o de enriquecimiento de datos con validacion automatica.
+- Text-to-SQL en herramientas de analitica: el modelo traduce preguntas en lenguaje natural a consultas SQL, permitiendo a usuarios no tecnicos interrogar bases de datos relacionales a traves de una interfaz conversacional.
+- Asistentes de codigo integrados en IDE: gracias a sus capacidades de generacion de codigo y salida estructurada, puede sugerir fragmentos, completar funciones o generar tests en un entorno de desarrollo.
+- Atencion al cliente automatizada multilingue: el soporte declarado de espanol, frances, aleman, chino, coreano y japones permite desplegar un asistente que atienda a usuarios en varios idiomas desde un unico modelo.
+- Despliegue en hardware de consumo: las cuantizaciones GGUF con imatrix permiten ejecutar el modelo en estaciones de trabajo con GPU consumer o incluso en CPU, habilitando prototipado local de agentes sin infraestructura de datacenter.
+- Automatizacion de flujos con salida verificable: el entrenamiento con RLVR encaja en escenarios donde la correccion de la respuesta se comprueba programaticamente (validacion de esquemas, ejecucion de SQL, tests), reduciendo la necesidad de revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamaño del archivo GGUF más el overhead de contexto. Para i1-Q4_K_M (17,1 GB) se necesitan en torno a 18-20 GB de VRAM con contexto moderado; para i1-Q6_K (22,5 GB) se requieren unos 24 GB o más.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB) para cuantizaciones Q4_K_M y Q5_K_M; A100 40 GB o H100 para Q6_K con contexto largo; GPUs con 16 GB solo admiten cuantizaciones Q2_K o IQ3_S con contexto reducido.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantizaciones Q4_K_M o Q5_K_M; en GPUs de 16 GB (RTX 4060 Ti, 4070 Ti Super) solo con cuantizaciones de 2-3 bits y contexto limitado.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF como llama-cpp-python o LM Studio. El repositorio incluye el archivo imatrix para generar cuantizaciones propias.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia segun cuantizacion: i1-Q2_K ~11,3 GB; i1-IQ3_S ~12,9 GB; i1-Q4_K_M ~17,1 GB; i1-Q5_K_M ~19,7 GB; i1-Q6_K ~22,5 GB. A estas cifras hay que anadir el espacio para el contexto KV cache, que crece con la longitud de contexto configurada.
+- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, GPUs con 24 GB de VRAM (RTX 3090, RTX 4090) o superiores (A100 40/80 GB, H100) permiten cargar el modelo completo con margen para contexto. Para cuantizaciones Q2/Q3, GPUs de 12-16 GB pueden ser suficientes con contexto reducido.
+- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4_K_M o Q5_K_M; en GPUs de 16 GB con cuantizaciones Q3 o IQ3; en GPUs de 12 GB con Q2_K o IQ2 (no incluidas en este repo, disponibles en la version estatica).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| PrismAgent-27B-i1-GGUF | 27,3B | no disponible | Apache 2.0 | GGUF (i1) | Especializado en agentes, tool use y text-to-SQL; cuantizaciones imatrix |
-| Qwen 3.5 (modelo base de la familia) | no disponible | no disponible | no disponible | no disponible | Familia de origen según la etiqueta `qwen3_5`; no se dispone de datos concretos de la variante |
-| PrismAgent-27B (original) | 27,3B | no disponible | Apache 2.0 | transformers/safetensors | Pesos completos sin cuantizar; requiere ~54,6 GB en bf16 |
+| PrismAgent-27B (este) | ~27,3 B | no disponible | Agentes, tool use, JSON schema, text-to-SQL | Apache 2.0 | GGUF (i1) y safetensors |
+| Qwen 2.5 32B Instruct | ~32,5 B | 128K (segun version) | Generalista, codigo, multilingue | Apache 2.0 | safetensors, GGUF |
+| Gemma 2 27B IT | ~27 B | 8K | Generalista, conversacional | Gemma license | safetensors, GGUF |
+| Mistral Small 24B Instruct | ~24 B | 32K (segun version) | Generalista, function calling | Apache 2.0 | safetensors, GGUF |
 
-No se dispone de información suficiente para comparar con alternativas de la misma categoría en términos de rendimiento o benchmarks.
+La comparativa se basa en categorias de tamano similares; no se dispone de datos de rendimiento comparativo para PrismAgent-27B en la informacion proporcionada, por lo que la eleccion frente a alternativas debe validarse con evaluaciones propias en las tareas objetivo.
 
 ## Limitaciones y advertencias
 
-- El modelo es una cuantización: las versiones de 2-3 bits (Q2_K, IQ3_S) degradan la calidad frente a los pesos originales, especialmente en tareas de salida estructurada donde la precisión del formato es crítica.
-- No se han publicado benchmarks, por lo que el rendimiento real en function calling y text-to-SQL no está verificado de forma independiente.
-- El modelo base está entrenado con RLVR/GRPO sobre un dataset específico; puede presentar sesgos hacia los formatos y dominios cubiertos en ese dataset y generalizar peor fuera de ellos.
-- Riesgo de alucinación en la generación de llamadas a herramientas: un JSON válido por esquema no garantiza que los argumentos sean correctos; se recomienda validación en servidor.
-- La longitud de contexto no está documentada, lo que impide planificar despliegues con ventanas largas sin pruebas empíricas.
-- Aunque se declaran siete idiomas, no hay evaluación publicada de calidad por idioma; el español está listado pero sin métricas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor de la cuantización no ofrece garantías sobre el modelo base; conviene revisar la licencia del modelo original flintglass/PrismAgent-27B.
-- La model card menciona que es un modelo de visión, pero los archivos mmproj no están en este repositorio i1; para uso multimodal hay que acudir al repositorio estático.
+- No se han publicado resultados de benchmarks que permitan verificar el rendimiento real frente a las alternativas; la calidad debe validarse empiricamente.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar cargas de contexto largo con garantias.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; en tareas de text-to-SQL o generacion de JSON conviene validar la salida con ejecutores o validadores de esquema antes de usarla en produccion.
+- Las cuantizaciones de baja precision (Q2_K, Q3) degradan la calidad respecto al modelo original; para tareas sensibles a la precision (SQL, JSON estricto) se recomienda Q4_K_M o superior.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base y el dataset de entrenamiento pueden tener sus propias condiciones; conviene revisar la model card del modelo base flintglass/PrismAgent-27B.
+- El soporte multilingue esta declarado pero no cuantificado con benchmarks; el rendimiento en espanol u otros idiomas puede ser inferior al del ingles.
+- El repositorio contiene unicamente cuantizaciones GGUF; para usar el modelo con vLLM o TGI es necesario acudir al modelo base en safetensors.
+- No se documentan sesgos conocidos especificos en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantización: https://huggingface.co/mradermacher/PrismAgent-27B-i1-GGUF
-- Modelo base original: https://huggingface.co/flintglass/PrismAgent-27B
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/PrismAgent-27B-GGUF
-- Página de descargas del cuantizador: https://hf.tst.eu/model#PrismAgent-27B-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones GGUF): https://huggingface.co/mradermacher/PrismAgent-27B-i1-GGUF
+- Modelo base: https://huggingface.co/flintglass/PrismAgent-27B
 - Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismAgent-RLVR-Dataset
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Guía sobre tipos de cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/PrismAgent-27B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#PrismAgent-27B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

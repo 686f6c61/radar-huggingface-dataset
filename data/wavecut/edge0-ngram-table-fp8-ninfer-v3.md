@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Edge0 n-gram table FP8 NInfer v3 es un artefacto de datos, no un modelo completo: contiene la tabla de embeddings por capa (PLE, per-layer embedding) del modelo Edge0-120B en formato n-gram, empaquetada para el runtime NInfer. Lo publica WaveCut como pieza auxiliar que consumen las conversiones NInfer de los modelos Edge0 (120B y 145B, en variantes q3k y NVFP4). Sin este fichero, dichas conversiones no pueden resolver las filas de embedding que su arquitectura necesita.
+Edge0-ngram-table-FP8-NInfer-v3 no es un modelo de lenguaje en sentido estricto, sino un artefacto auxiliar de inferencia: la tabla de embeddings n-gram (PLE, *per-layer embedding*) de la familia Edge0, empaquetada como fichero NInfer v3. Lo publica el usuario WaveCut (iamwavecut) para su motor NInfer-all, una bifurcación del motor NInfer de Neroued. El problema que resuelve es concreto: las conversiones NInfer de los modelos Edge0 publicadas sin su tabla necesitan leer las filas de embedding desde un fichero externo, y este artefacto proporciona esas filas en formato FP8 E4M3.
 
-La tabla almacena 320.001.536 filas de 160 valores cada una (51,2B parametros en total), organizadas como 16 cabezas hash sobre los n-gramas de 2 y 3 tokens del contexto. Cada token lee las 16 filas que direccionan sus n-gramas. Los valores son codigos FP8 E4M3 copiados byte a byte del fichero `ple-fp8.gguf` de la release original, con la escala global 209 × 2^-20 escrita como FP16 en cada fila.
+El fichero contiene 320.001.536 filas de 160 valores cada una (51.200 millones de parámetros en total), organizadas como 16 cabezas de hash sobre los n-gramas de 2 y 3 tokens del contexto. En cada token, el motor lee las 16 filas que direccionan sus n-gramas. El tamaño del fichero es de 51.945.146.104 bytes (48,38 GiB), y su relevancia práctica radica en que ese volumen ocupa disco, no VRAM: el motor lo consulta bajo demanda o lo cachea parcialmente en RAM.
 
-El artefacto ocupa 48,38 GiB en un unico fichero `.ninfer` y solo lo lee NInfer-all (rama `master` del repositorio de iamwavecut) a partir del commit 72d1d8e04; las builds estandar de NInfer no pueden interpretarlo. Es relevante para quien despliegue modelos Edge0 con NInfer y necesite la tabla PLE correcta, o para quien estudie tecnicas de embedding n-gram disperso a gran escala.
+Está pensado como tabla recomendada para los modelos Edge0 (120B y 145B, en variantes q3k y NVFP4) y para Qwen3.8-Flash-Next. Existe una alternativa más pequeña, la tabla IQ4_NL de 26,92 GiB, que solo debería usarse cuando el espacio en disco sea limitado, a costa de un aumento de perplejidad del 0,60 % al 1,15 % en Edge0 y del 0,27 % ± 0,39 % en Flash-Next GSQ-RCO Q2_0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla n-gram de embeddings por capa (PLE) para modelos Edge0; 16 cabezas hash sobre n-gramas de 2 y 3 tokens |
-| Parametros totales | 51,2B (320.001.536 filas × 160 valores) |
-| Parametros activos | No aplica (artefacto de datos, no modelo denso ni MoE) |
-| Longitud de contexto | No disponible para el artefacto; el ejemplo de ejecucion usa `--max-context 32768` |
-| Tipos de cuantizacion | FP8 E4M3 (codigos por fila) con escala global FP16 (209 × 2^-20); formato de fila `fp8_e4m3fn_row_fp16` |
-| Idiomas soportados | No disponible |
-| Licencia | edge0-community-model-license-1.0 |
-| Formato de pesos | `.ninfer` (contenedor NInfer v3); 51.945.146.104 bytes (48,38 GiB) |
+| Arquitectura | Tabla de embeddings n-gram (PLE) para motor NInfer; 16 cabezas de hash sobre n-gramas de 2 y 3 tokens |
+| Parametros totales | 51,2B (320.001.536 filas x 160 valores) |
+| Parametros activos | no disponible (no es un modelo MoE; se leen 16 filas por token) |
+| Longitud de contexto | no disponible en el artefacto; el ejemplo de ejecucion usa `--max-context 32768` |
+| Tipos de cuantizacion | FP8 E4M3 (formato de fila `fp8_e4m3fn_row_fp16`), escala global 209 x 2^-20 |
+| Idiomas soportados | no disponible |
+| Licencia | edge0-community-model-license-1.0 (etiquetada como `other`) |
+| Formato de pesos | `.ninfer` v3 (fichero unico `Edge0-ngram-table-FP8-ninfer-v3.ninfer`) |
 
 ## Arquitectura y entrenamiento
 
-El fichero no contiene pesos de un transformer, sino la tabla de embedding n-gram que la arquitectura Edge0 consulta por capa. La tabla tiene 320.001.536 filas de 160 valores, indexadas mediante 16 cabezas hash sobre los n-gramas de 2 y 3 tokens del contexto; en cada paso, un token recupera las 16 filas correspondientes a sus n-gramas. Los 160 valores de cada fila son codigos FP8 E4M3 tomados literalmente del `ple-fp8.gguf` de la release Edge0, con la escala global de la release (209 × 2^-20, exacta en FP16) replicada en cada fila.
+El artefacto no entrena nada por si mismo: es una tabla de consulta derivada del fichero `ple-fp8.gguf` de las releases Edge0 (el mismo fichero en las cuatro variantes), copiado byte a byte. Cada fila almacena 160 codigos FP8 E4M3 mas la escala global de la release (209 x 2^-20, exacta en FP16). La tabla se indexa mediante 16 cabezas de hash sobre los n-gramas de 2 y 3 tokens del contexto, de modo que cada token recupera 16 filas; ese mecanismo de embedding por n-gramas es la innovacion central de la familia Edge0 frente a un transformer convencional con embedding posicional clasico.
 
-No hubo reentrenamiento ni recuantizacion: WaveCut solo reempaqueto los ficheros de la release en el contenedor de NInfer mediante el conversor `tools/convert/edge0.py`. El componente `ngram` del fichero registra las constantes hash, el formato de fila y el SHA-256 de las filas (`57496326706760c5...ef8fd9`), de modo que cada modelo declara que tabla necesita a partir de esos metadatos. Ademas incluye un perfil de filas calientes (`ngram.resources.hot_profile`) con 26.223.284 filas ordenadas por uso, calculado sobre 3.711.509 tokens de texto con el mismo hash, anadido el 2026-11-13 sin alterar las filas ni su SHA-256.
+La conversion se realizo con el comando `python3 -m tools.convert --model Qwen3.8-Flash-Next --recipe edge0_pack --source pack=Edge0-120B-q3k --components ngram --device cpu --name edge0-ngram-table-fp8`, a partir de la revision `51a60a20` de `Edge0/Edge0-120B-q3k`. El fichero incorpora metadatos `ngram` con las constantes de hash, el formato de fila y el SHA-256 de las filas (`57496326706760c5...ef8fd9`), de forma que cada modelo declara la tabla que necesita mediante esos valores. Ademas incluye un `ngram.resources.hot_profile` con 26.223.284 filas ordenadas por frecuencia de uso, calculado sobre 3.711.509 tokens de texto, que permite cachear en RAM solo las filas mas solicitadas.
 
 ## Capacidades
 
-- Almacenamiento y recuperacion de embeddings n-gram dispersos por capa para los modelos Edge0 (120B y 145B en q3k y NVFP4).
-- Indexacion por hash de n-gramas de 2 y 3 tokens con 16 cabezas por token.
-- Perfil de filas calientes para cacheo selectivo en RAM (`--ngram-residency ram-hot`).
-- Compatibilidad cruzada: NInfer-all desde el commit 57395b20b lee tablas de cualquier formato de fila y geometria del mismo hash, y advierte si no coincide con la declarada por el modelo.
-- Intercambio con la tabla IQ4_NL de Qwen3.8-Flash-Next: los modelos de Flash-Next pueden leer esta tabla en lugar de la suya.
-- No es un modelo generativo: no produce texto, codigo ni razonamiento por si mismo; su funcionalidad depende del modelo Edge0 al que se enlace.
+- Proporciona el componente de embedding n-gram (PLE) necesario para ejecutar los modelos Edge0-120B y Edge0-145B en NInfer-all.
+- Sirve tambien como tabla sustituta para los modelos Qwen3.8-Flash-Next en NInfer-all, con una perplejidad de 2,531971 frente a 2,542153 de su propia tabla IQ4_NL (GSQ-RCO Q2_0, primeros 40 KB de WikiText).
+- Lectura selectiva: 16 filas por token, con modos de residencia `disk` (por defecto), `ram` (tabla completa en RAM) y `ram-hot` (solo las filas mejor rankeadas por el perfil, hasta `--ngram-ram-mib`, 4096 MiB por defecto).
+- Perfil de filas calientes embebido, reutilizable para optimizar latencia sin cargar los 48,38 GiB completos.
+- Verificacion de integridad mediante SHA-256 de las filas y comprobacion de coincidencia de constantes de hash y geometria por parte del motor.
+- No aporta por si mismo generacion de texto, razonamiento, codigo ni vision: esas capacidades residen en los modelos Edge0 a los que acompana.
 
 ## Casos de uso
 
-- Despliegue de Edge0-120B-q3k con NInfer: descargar el fichero junto al modelo y pasarlo con `--ngram-table` para que el runtime resuelva las filas PLE que la conversion no incluye.
-- Despliegue de Edge0-145B en NVFP4 o q3k: las cuatro conversiones NInfer de Edge0 comparten esta misma tabla, por lo que un unico fichero sirve para todas las variantes.
-- Servicio de inferencia con contexto de 32K tokens: el ejemplo oficial arranca `ninfer-serve` con `--max-context 32768`, adecuado para aplicaciones que requieran ventanas largas sin cargar toda la tabla en VRAM.
-- Optimizacion de memoria en GPU de gama profesional: con `--ngram-residency ram-hot` y `--ngram-ram-mib 4096` se mantienen en RAM las filas mas usadas y el resto se lee de disco, lo que permite servir el modelo en una A40.
-- Evaluacion comparativa de tablas n-gram: intercambiar esta tabla FP8 por la IQ4_NL de Flash-Next permite medir el impacto en perplejidad (2,531971 frente a 2,542153 en el caso reportado) sobre WikiText.
-- Investigacion sobre embeddings n-gram de gran escala: el artefacto documenta geometria, constantes hash y perfil de acceso, util para reproducir o auditar tecnicas de PLE disperso.
+- Despliegue de Edge0-120B-q3k en NInfer-all: descargar este fichero junto al artefacto del modelo y pasarlo con `--ngram-table` para arrancar el servidor con `ninfer-serve`, evitando que la conversion falle por falta de tabla.
+- Despliegue de Edge0-145B en variantes NVFP4 o q3k: la tabla es comun a las cuatro releases Edge0, por lo que un unico fichero sirve para todo el catalogo sin duplicar descargas.
+- Servidores con VRAM ajustada: al residir en disco, la tabla no consume memoria de GPU; con `--ngram-residency disk` se puede ejecutar el modelo en GPUs donde no cabria cargar los embeddings completos.
+- Optimizacion de latencia en produccion: con `--ngram-residency ram-hot` y un presupuesto de RAM configurable se cachean las filas mas usadas, reduciendo lecturas a disco en cargas conversacionales tipicas.
+- Sustitucion de la tabla IQ4_NL en instalaciones con disco suficiente: mejora la perplejidad entre un 0,60 % y un 1,15 % en Edge0 y permite validar si la diferencia en Flash-Next es significativa.
+- Verificacion de integridad en pipelines de CI: comprobar el SHA-256 de las filas y las constantes de hash frente al manifiesto del modelo antes de desplegar, para detectar tablas incompatibles o corruptas.
+- Evaluacion comparativa de motores: reproducir la medicion de perplejidad sobre WikiText con KV en INT8 o BF16 para contrastar configuraciones de residencia y formato de tabla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo en la informacion disponible. El unico dato de rendimiento reportado es de perplejidad sobre los primeros 40 KB de WikiText (9.234 tokens) con el modelo GSQ-RCO Q2_0 de Qwen3.8-Flash-Next en una A40:
+| Medicion | Valor | Contexto |
+|---|---|---|
+| Perplejidad, Qwen3.8-Flash-Next GSQ-RCO Q2_0 con esta tabla | 2,531971 | Primeros 40 KB de WikiText (9.234 tokens), A40, `ram-hot` y `disk` |
+| Perplejidad, misma configuracion con tabla IQ4_NL propia | 2,542153 | Misma prueba |
+| Delta de perplejidad en Edge0 (tabla IQ4_NL frente a esta) | +0,60 % a +1,15 % | Primeros 40 KB de WikiText, KV INT8 |
+| Delta de perplejidad en Flash-Next GSQ-RCO Q2_0 (IQ4_NL frente a esta) | +0,27 % ± 0,39 % | 257.985 tokens, KV BF16; diferencia no resuelta |
+| Filas totales / filas perfiladas como calientes | 320.001.536 / 26.223.284 | Perfil calculado sobre 3.711.509 tokens |
 
-| Configuracion | Perplejidad |
-|---|---|
-| Tabla FP8 (esta), residencia `ram-hot` | 2,531971 |
-| Tabla FP8 (esta), residencia `disk` (por defecto) | 2,531971 |
-| Tabla IQ4_NL propia de Flash-Next | 2,542153 |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el artefacto es una tabla de embeddings y no un modelo evaluable de forma autonoma.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible para el artefacto en si; la tabla se lee desde disco o RAM, no se carga completa en VRAM.
-- RAM: `--ngram-residency ram` carga los 48,38 GiB completos en memoria; `ram-hot` retiene hasta `--ngram-ram-mib` MiB (4096 por defecto) de las filas mejor rankeadas.
-- Almacenamiento: 51.945.146.104 bytes (48,38 GiB) para el fichero `.ninfer`, mas el modelo Edge0 correspondiente.
-- GPU validadas: A40 en la prueba de perplejidad reportada; no se documentan otras.
-- Cabe en GPU consumer: no disponible; el modelo Edge0-120B-q3k al que sirve excede con holgura la VRAM de tarjetas consumer.
-- Despliegue: exclusivamente NInfer-all (rama `master`), a partir del commit 72d1d8e04 para leer esta tabla y 57395b20b para validacion de formato y geometria. Las builds estandar de NInfer no la soportan.
-- Latencia y throughput: no disponibles.
+- VRAM: 0 GiB adicionales para la tabla en modo `disk`; el consumo depende exclusivamente del modelo Edge0 o Flash-Next asociado.
+- RAM: hasta 48,38 GiB con `--ngram-residency ram`; 4096 MiB por defecto con `ram-hot` (ajustable con `--ngram-ram-mib`).
+- Disco: 48,38 GiB para el fichero `.ninfer`, mas el espacio del artefacto del modelo.
+- GPU validadas en la documentacion: A40 para la prueba de perplejidad con Flash-Next. No se detallan otras GPU compatibles.
+- Cabe en GPU de consumo en la medida en que lo haga el modelo asociado; la tabla en si no ocupa VRAM.
+- Despliegue: exclusivamente mediante NInfer-all (rama `master` de `iamwavecut/ninfer-all`), desde el commit `72d1d8e04` para leer este fichero y desde `57395b20b` para leer tablas de cualquier formato y geometria. Las builds estandar de NInfer no pueden leerlo.
+- Latencia y throughput: no disponibles; solo se documenta la perplejidad en la prueba citada.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Contenido | Tamano | Formato de fila | Licencia | Runtime |
+| Artefacto | Formato | Tamano | Perplejidad (Flash-Next Q2_0) | Licencia | Uso |
 |---|---|---|---|---|---|
-| Edge0 n-gram table FP8 (este) | PLE de Edge0, 320.001.536 filas × 160 | 48,38 GiB | FP8 E4M3 con escala FP16 | edge0-community-model-license-1.0 | NInfer-all |
-| Qwen3.8-Flash-Next n-gram table IQ4_NL | PLE de Flash-Next con perfil de filas calientes | No disponible | IQ4_NL | No disponible | NInfer-all |
-| Modelo Edge0-120B-q3k | Pesos completos del modelo base | No disponible | q3k | edge0-community-model-license-1.0 | NInfer |
+| Edge0-ngram-table-FP8-NInfer-v3 (este) | FP8 E4M3, `.ninfer` v3 | 48,38 GiB | 2,531971 | edge0-community-model-license-1.0 | Tabla recomendada para Edge0 y Flash-Next |
+| Qwen3.8-Flash-Next-ngram-table-NInfer-v3 | IQ4_NL, `.ninfer` v3 | 26,92 GiB | 2,542153 | no disponible | Alternativa cuando falta disco |
+| `ple-fp8.gguf` de las releases Edge0 | GGUF FP8 | no disponible | no disponible | edge0-community-model-license-1.0 | Origen de las filas |
+
+No se dispone de informacion sobre otras tablas n-gram comparables de terceros.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin un modelo Edge0 enlazado no genera nada; usarlo suelto no tiene sentido.
-- Solo lo interpreta NInfer-all desde el commit 72d1d8e04; las builds estandar de NInfer fallan al leerlo.
-- El fichero debe coincidir con las constantes hash y la geometria declaradas por el modelo; NInfer-all avisa si no es la tabla nombrada, pero el emparejamiento incorrecto degrada la calidad.
-- La licencia edge0-community-model-license-1.0 es distinta de las licencias open source habituales; hay que revisar sus terminos antes de uso comercial.
-- El perfil de filas calientes procede de la tabla IQ4_NL de Flash-Next, no de un perfilado especifico de Edge0, por lo que la seleccion `ram-hot` puede no ser optima para cargas Edge0.
-- Los codigos FP8 y la escala son copia literal de la release; cualquier error de cuantizacion del `ple-fp8.gguf` original se hereda sin correccion.
-- No se documentan idiomas soportados ni sesgos del artefacto; dependen del modelo Edge0 al que se enlace.
-- Riesgo de alucinacion: no aplica al artefacto en si, sino al modelo Edge0 que lo consume.
+- No es un modelo autonomo: sin un modelo Edge0 o Qwen3.8-Flash-Next y el motor NInfer-all no produce ninguna salida.
+- Incompatible con las builds estandar de NInfer; requiere NInfer-all desde el commit `72d1d8e04` como minimo.
+- La sustitucion de tablas entre familias (Edge0 usando la IQ4_NL y Flash-Next usando esta) esta soportada pero genera advertencias del motor y penalizaciones de perplejidad medibles.
+- La diferencia de perplejidad en Flash-Next (+0,27 % ± 0,39 %) no esta resuelta estadisticamente, por lo que la eleccion entre ambas tablas en ese modelo no puede justificarse solo con esos datos.
+- La licencia edge0-community-model-license-1.0 esta marcada como `other`; deben revisarse sus terminos en el fichero LICENSE antes de cualquier uso comercial.
+- El artefacto incluye ficheros de terceros (`third-party/Qwen-LICENSE.txt`), cuyas condiciones aplican en la parte correspondiente.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion propios, al no generar texto por si mismo.
+- El perfil de filas calientes se calculo sobre un corpus de 3,7 millones de tokens; su eficacia en dominios muy distintos (codigo, idiomas no ingleses) no esta validada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WaveCut/Edge0-ngram-table-FP8-NInfer-v3
+- Tabla alternativa IQ4_NL: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-v3
+- Artefacto Edge0-120B-q3k NInfer v3: https://huggingface.co/WaveCut/Edge0-120B-q3k-NInfer-v3
+- Artefacto Edge0-120B-NVFP4 NInfer v3: https://huggingface.co/WaveCut/Edge0-120B-NVFP4-NInfer-v3
+- Artefacto Edge0-145B-q3k NInfer v3: https://huggingface.co/WaveCut/Edge0-145B-q3k-NInfer-v3
+- Artefacto Edge0-145B-NVFP4 NInfer v3: https://huggingface.co/WaveCut/Edge0-145B-NVFP4-NInfer-v3
 - Modelo base: https://huggingface.co/Edge0/Edge0-120B-q3k
-- Conversion NInfer de Edge0-120B-q3k: https://huggingface.co/WaveCut/Edge0-120B-q3k-NInfer-v3
-- Conversion NInfer de Edge0-120B-NVFP4: https://huggingface.co/WaveCut/Edge0-120B-NVFP4-NInfer-v3
-- Conversion NInfer de Edge0-145B-q3k: https://huggingface.co/WaveCut/Edge0-145B-q3k-NInfer-v3
-- Conversion NInfer de Edge0-145B-NVFP4: https://huggingface.co/WaveCut/Edge0-145B-NVFP4-NInfer-v3
-- Tabla IQ4_NL de Qwen3.8-Flash-Next: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-v3
-- Repositorio NInfer: https://github.com/Neroued/ninfer
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Commit de soporte de lectura: https://github.com/iamwavecut/ninfer-all/commit/72d1d8e0439974779201f8537a2915de0b52f155
-- Commit de validacion de tablas: https://github.com/iamwavecut/ninfer-all/commit/57395b20b4ee9c4ac792146d82ffac6b28396a9b
-- Conversor edge0: https://github.com/iamwavecut/ninfer-all/blob/master/tools/convert/edge0.py
+- Motor NInfer: https://github.com/Neroued/ninfer
+- Motor NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Commit de soporte de tabla: https://github.com/iamwavecut/ninfer-all/commit/72d1d8e0439974779201f8537a2915de0b52f155
+- Commit de soporte multiformato: https://github.com/iamwavecut/ninfer-all/commit/57395b20b4ee9c4ac792146d82ffac6b28396a9b
 - Contacto del autor: https://selit.ski/#contact

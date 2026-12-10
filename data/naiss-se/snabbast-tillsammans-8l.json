@@ -5,7 +5,7 @@
   "author": "naiss-se",
   "url": "https://huggingface.co/naiss-se/snabbast-tillsammans-8l",
   "created_at": "2026-12-09T09:19:00.000Z",
-  "updated_at": "2026-12-09T09:19:44.000Z",
+  "updated_at": "2026-12-10T07:22:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -14,6 +14,7 @@
     "sv"
   ],
   "tags": [
+    "onnx",
     "safetensors",
     "whisper",
     "automatic-speech-recognition",
@@ -28,20 +29,21 @@
     "dataset:KTH/nst",
     "dataset:KBLab/rixvox-v2",
     "base_model:KBLab/kb-whisper-large",
-    "base_model:finetune:KBLab/kb-whisper-large",
+    "base_model:quantized:KBLab/kb-whisper-large",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 913822720,
   "parameters_human": "913.8M",
-  "storage_bytes": 3656635060,
-  "storage_human": "3.7 GB",
+  "storage_bytes": 6238935239,
+  "storage_human": "6.2 GB",
   "context_length": null,
   "base_model": "KBLab/kb-whisper-large",
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

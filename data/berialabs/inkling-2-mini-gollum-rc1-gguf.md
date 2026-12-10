@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Inkling-2-Mini-gollum-RC1-GGUF es una distribucion cuantizada en formato GGUF del modelo BeriaLabs/Inkling-2-Mini-gollum-RC1, publicada por BeriaLabs. Su proposito es facilitar la inferencia local mediante llama.cpp y entornos compatibles con GGUF, empaquetando los pesos del modelo base en un formato optimizado para equipos sin aceleradores de gran capacidad. El modelo esta etiquetado para generacion de texto y procesamiento de documentos, y declara soporte para ingles y espanol.
+Inkling-2-Mini-gollum-RC1-GGUF es la distribucion en formato GGUF del modelo base Inkling-2-Mini-gollum-RC1, desarrollado por BeriaLabs. Se trata de un modelo de generacion de texto orientado a procesamiento de documentos y conversacion, publicado bajo licencia Apache 2.0 y con acceso restringido en Hugging Face (requiere aceptar condiciones). El repositorio contiene unicamente pesos cuantizados en GGUF, pensados para su uso con llama.cpp y herramientas compatibles, no los pesos originales en safetensors.
 
-La ficha publica del repositorio es minima: no se detallan parametros, arquitectura interna, longitud de contexto ni receta de entrenamiento. La informacion disponible se limita a metadatos de Hugging Face (tags, licencia, idiomas y modelo base). Cualquier dato no confirmado en esos metadatos se marca como no disponible en esta ficha.
+El modelo cuenta con 26.070.390.272 parametros totales (aproximadamente 26,1 mil millones), lo que lo situa en la categoria de modelos de tamano medio-grande. Esta etiquetado como base_model de tipo "quantized", lo que confirma que se trata de una conversion del modelo original. Soporta los idiomas ingles y espanol, y su pipeline declarado es text-generation con orientacion conversacional.
 
-El interes practico de esta publicacion radica en su licencia Apache 2.0 y en el formato GGUF, que permite desplegar el modelo en CPU o GPU de consumo. No obstante, el repositorio esta sujeto a acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+La relevancia de esta ficha radica en que permite desplegar un modelo de 26B en infraestructura local mediante cuantizacion GGUF, algo inviable con los pesos completos en precision nativa. No obstante, la informacion publica disponible es muy limitada: la model card no detalla arquitectura interna, datos de entrenamiento ni resultados de benchmarks, por lo que muchos campos de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base transformer presumible, sin confirmar) |
+| Parametros totales | 26.070.390.272 (~26,1 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio es GGUF; no se especifican niveles concretos) |
+| Tipos de cuantizacion | GGUF (variantes concretas no especificadas en la informacion disponible) |
 | Idiomas soportados | en, es |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama-cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base BeriaLabs/Inkling-2-Mini-gollum-RC1 en los metadatos disponibles. No se indica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco se detalla el numero de parametros, la longitud de contexto nativa ni la composicion del dataset de entrenamiento.
+No se dispone de informacion publica sobre la arquitectura interna del modelo base Inkling-2-Mini-gollum-RC1. Por el tamano (26,1 B de parametros) y la nomenclatura "Mini", se trata presumiblemente de un transformer denso, aunque no se confirma si emplea atencion lineal, mezcla de expertos u otra variante. Tampoco se especifican el numero de capas, dimensiones ocultas, cabezas de atencion ni la longitud de contexto nativa.
 
-Respecto al proceso de cuantizacion, el repositorio se presenta como una conversion a GGUF del modelo base, pero no se especifican los niveles de cuantizacion incluidos (por ejemplo Q4_K_M, Q5_K_M, Q8_0), el metodo empleado ni si se han aplicado tecnicas adicionales como imatrix. Tampoco hay informacion sobre RLHF, DPO u otras fases de alineamiento.
+Respecto al entrenamiento, la informacion proporcionada no incluye el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La etiqueta "document-processing" sugiere un enfasis en tareas de extraccion y comprension de documentos, pero no hay detalles sobre el corpus utilizado. El sufijo "RC1" indica que se trata de una release candidate, es decir, una version previa a la final, lo que implica que el modelo puede estar sujeto a cambios. La unica innovacion tecnica constatable es la propia distribucion en GGUF, que permite inferencia cuantizada en CPU y GPU de consumo mediante llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation.
-- Procesamiento de documentos: el tag document-processing sugiere uso previsto en tareas de extraccion, resumen o analisis de documentos, aunque no se detallan capacidades concretas.
-- Multilingue: soporte declarado para ingles (en) y espanol (es).
-- Inferencia local: al estar en formato GGUF, es compatible con llama.cpp y con las herramientas que lo integran.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso y agentes: no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Modo thinking explicito: no disponible.
+- Generacion de texto conversacional multi-turno, segun la etiqueta "conversational".
+- Procesamiento de documentos: la etiqueta "document-processing" indica orientacion a tareas de extraccion, resumen o analisis de documentos.
+- Soporte bilingue ingles y espanol.
+- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que facilita su despliegue en infraestructuras de inferencia gestionadas.
+- Inferencia mediante llama.cpp gracias al formato GGUF.
+- No se confirma soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (thinking mode). Estos datos no estan disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos en espanol e ingles: el modelo esta etiquetado para document-processing y soporta ambos idiomas, por lo que puede emplearse en tareas de resumen o extraccion de informacion sobre textos en esos idiomas. La calidad concreta no puede evaluarse sin benchmarks publicados.
-- Despliegue en equipos sin GPU dedicada: al distribuirse en GGUF, puede ejecutarse en CPU mediante llama.cpp, lo que permite integrar generacion de texto en entornos de desarrollo o servidores sin acelerador.
-- Prototipado rapido en local: util para validar flujos de generacion de texto antes de migrar a una infraestructura mayor, gracias a la licencia Apache 2.0 y al formato estandar GGUF.
-- Integracion en aplicaciones de escritorio o herramientas de linea de comandos: llama.cpp y sus bindings permiten incorporar el modelo en utilidades locales de procesamiento de texto.
-- Evaluacion comparativa de cuantizaciones: el repositorio permite probar el modelo base en formato cuantizado frente a otras alternativas, siempre que se acepten las condiciones de acceso.
-- Fines de investigacion y experimentacion: la licencia permisiva facilita su uso en proyectos academicos o internos, sujeto a las condiciones de acceso del repositorio.
+- Procesamiento de documentos en espanol e ingles: el modelo puede resumir, extraer entidades y clasificar documentos en pipelines batch, aprovechando su etiqueta de document-processing y su soporte bilingue.
+- Atencion al cliente automatizada: al ser un modelo conversacional, puede gestionar dialogos multi-turno; la ventana de contexto concreta debe verificarse contra el modelo base, ya que no se especifica aqui.
+- Despliegue en infraestructura local con llama.cpp: la cuantizacion GGUF permite ejecutar el modelo en servidores sin GPU de datacenter, reduciendo costes frente a la version en precision completa.
+- Generacion asistida de contenido bilingue: redaccion y traduccion entre ingles y espanol en herramientas internas, dado el soporte declarado de ambos idiomas.
+- Prototipado rapido de asistentes conversacionales: la compatibilidad con endpoints y llama.cpp permite integrarlo en entornos de desarrollo sin infraestructura propietaria.
+- Analisis de correspondencia y contratos: clasificacion y extraccion de clausulas en flujos documentales, aunque requiere validacion humana por el riesgo de alucinacion inherente a los modelos de lenguaje.
+- Evaluacion comparativa de cuantizaciones: al distribuirse en GGUF, sirve para medir la perdida de calidad frente al modelo base en tareas de document processing.
 
 ## Benchmarks y rendimiento
 
@@ -53,28 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros del modelo base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamano real del modelo y del nivel de cuantizacion elegido.
-- Opciones de despliegue: llama.cpp y cualquier runtime compatible con GGUF (por ejemplo, Ollama, siempre que se importe el archivo GGUF). No se confirma compatibilidad con vLLM o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: para 26,1 B de parametros, en cuantizacion Q4 se requieren aproximadamente 14-16 GB de VRAM; en Q5 en torno a 18-20 GB; en Q8 cerca de 28-30 GB. Estas cifras son estimaciones por tamano y no estan confirmadas en la model card.
+- GPU recomendadas: A100 40/80 GB o H100 para precision alta y contexto largo; RTX 4090 (24 GB) para cuantizaciones Q4/Q5; RTX 3090 (24 GB) como alternativa de consumo.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y GPUs con 16 GB o mas usando cuantizaciones agresivas (Q4 o inferiores), con posible offload parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; la etiqueta endpoints_compatible sugiere integracion con endpoints gestionados.
+- Latencia y throughput: no disponibles; dependeran de la cuantizacion, el hardware y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre parametros, contexto ni rendimiento del modelo base, lo que impide establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-gollum-RC1-GGUF | ~26,1 B | no disponible | Apache 2.0 | GGUF | Acceso restringido, release candidate |
+| Modelos comparables de ~27B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de alternativas en la informacion proporcionada |
+
+No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas de la misma categoria. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Falta de documentacion tecnica: no se publican parametros, contexto, arquitectura ni datos de entrenamiento, lo que dificulta evaluar su idoneidad para produccion.
-- Ausencia de benchmarks: no hay evidencia publicada de rendimiento en tareas estandar (MMLU, HumanEval, GSM8K, etc.).
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones especificas de fidelidad.
-- Sesgos: no se documentan sesgos conocidos ni medidas de mitigacion.
-- Cobertura idiomatica limitada a ingles y espanol segun los metadatos; el rendimiento real en espanol no esta verificado.
-- Estado del modelo: la etiqueta RC1 sugiere una version candidata, con posible inestabilidad o cambios posteriores.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de acceso del repositorio gated antes de integrarlo en productos.
+- Version release candidate (RC1): el modelo puede presentar inestabilidades y cambios respecto a la version final.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que puede limitar la automatizacion de pipelines.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido facticamente incorrecto, especialmente en tareas de document processing donde la precision es critica.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible; deben evaluarse empiricamente antes de uso en produccion.
+- Idiomas limitados a ingles y espanol; no se garantiza un rendimiento adecuado en otras lenguas.
+- Contexto nativo no especificado: impide planificar casos de uso con documentos largos sin verificacion previa.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo derivado conviene revisar las condiciones del modelo base y de los datos de entrenamiento, no documentadas aqui.
+- La cuantizacion GGUF introduce perdida de calidad respecto a los pesos originales; debe validarse en la tarea concreta.
+- No se confirma soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/BeriaLabs/Inkling-2-Mini-gollum-RC1-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/BeriaLabs/Inkling-2-Mini-gollum-RC1-GGUF
 - Modelo base: https://huggingface.co/BeriaLabs/Inkling-2-Mini-gollum-RC1
+- llama.cpp (repositorio de referencia para GGUF): https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com

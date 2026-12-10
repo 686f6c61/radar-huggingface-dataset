@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "README.md · PrinceAlhassanNasamu/tekyerema-asr-ctc at main",
-      "url": "https://huggingface.co/PrinceAlhassanNasamu/tekyerema-asr-ctc/blob/main/README.md",
-      "snippet": "PrinceAlhassanNasamu / tekyerema-asr-ctc like 0 Automatic Speech Recognition Safetensors Twi wav2vec2-bert ghana-nlp ghana-speech Eval Results (legacy) License:cc-by-nc-4. Model card FilesFiles and versions xet Community Copy to bucket new main tekyerema-asr-ctc /README.md PrinceAlhassanNasamu model card: licence, attribution, measured numbers ..."
-    },
-    {
-      "title": "PrinceAlhassanNasamu/tekyerema-asr-ctc-ewe-v3 · Hugging Face",
-      "url": "https://huggingface.co/PrinceAlhassanNasamu/tekyerema-asr-ctc-ewe-v3",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google&#x27;s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "NeMo/examples/asr/asr_ctc/README.md at main - GitHub",
-      "url": "https://github.com/SangwonSUH/NeMo/blob/main/examples/asr/asr_ctc/README.md",
-      "snippet": "Model execution overview The training scripts in this directory execute in the following order. When preparing your own training-from-scratch / fine-tuning scripts, please follow this order for correct training/inference."
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen3-ASR: Qwen3-ASR is an open-source series of ASR ...",
-      "url": "https://github.com/QwenLM/Qwen3-ASR",
-      "snippet": "The Qwen3-ASR family includes Qwen3-ASR-1.7B and Qwen3-ASR-.6B, which support language identification and ASR for 52 languages and dialects. Both leverage large-scale speech training data and the strong audio understanding capability of their foundation model, Qwen3-Omni."
-    }
-  ]
+  "sources": []
 }

@@ -2,78 +2,101 @@
 
 ## Resumen
 
-PocketGull Albatross es un adaptador LoRA (PEFT) desarrollado por PocketGull LLC, con Phillip Gear como responsable de informática, que se integra sobre el modelo base `google/gemma-3-12b-it`. Está diseñado para el ámbito clínico y sanitario, con el objetivo de sintetizar rondas clínicas multi-paradigma, biomecánica somática y modelos anatómicos espaciales 3D WebGL. El adaptador se ha afinado mediante Direct Preference Optimization (DPO) sobre conjuntos de datos clínicos que cumplen con los estándares de desidentificación HIPAA Safe Harbor.
+PocketGull Albatross Multimodal es un adaptador de alineación clínica (LoRA/PEFT) desarrollado por Phil Gear sobre el modelo base `google/gemma-3-12b-it`. Forma parte de la denominada PocketGull Clinical Intelligence Fleet y está orientado a tareas de razonamiento sobre imagen médica, dermatología y patología, así como a la auditoría de seguridad clínica en flujos de trabajo sanitarios. El adaptador no modifica la arquitectura del modelo base: hereda el transformer multimodal de Gemma 3 con su codificador de visión.
 
-El modelo se presenta como una herramienta de apoyo a la decisión clínica (CDS) no regulada como dispositivo médico según la FDA 520(o), orientada a profesionales sanitarios licenciados. Está pensado para despliegue local o en Google Cloud Vertex AI, con énfasis en la privacidad y la no retención de datos de pacientes. Su relevancia radica en ofrecer una alternativa de código abierto y auditable para tareas de razonamiento clínico complejo, combinando paradigmas médicos occidentales, medicina tradicional china (MTC) y Ayurveda.
+Su propuesta de valor se centra en tres ejes: correlación entre hallazgos de imagen (CT, MRI, rayos X) y notas clínicas longitudinales, auditoría dermatoscópica de lesiones según criterios ABCDE, y verificación empírica de seguridad mediante el framework Inspect AI del UK AI Safety Institute. El autor declara métricas de precisión de protocolo del 96,5 %, desidentificación HIPAA Safe Harbor del 98,1 % y detección de errores de dosificación ISMP del 97,0 % sobre su propia suite de verificación clínica.
 
-La arquitectura se basa en el modelo Transformer de Gemma 3 12B, con un adaptador LoRA que no modifica los pesos originales. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, aunque el idioma soportado es únicamente inglés.
+El modelo se publica con licencia Apache 2.0, soporta únicamente inglés y se distribuye como adaptador PEFT que requiere el modelo base Gemma 3 de 12 000 millones de parámetros. Es relevante para equipos que evalúan adaptadores clínicos de código abierto, aunque conviene tratar sus métricas con cautela: proceden de una suite propia del autor, no verificada de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3 12B) con adaptador LoRA |
-| Parametros totales | no disponible (adaptador LoRA sobre Gemma 3 12B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (depende del modelo base; Gemma 3 soporta hasta 128k) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer multimodal (Gemma 3) con adaptador LoRA/PEFT |
+| Parametros totales | 12 000 millones (modelo base); adaptador LoRA de tamaño no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32 000 tokens (según model card) |
+| Tipos de cuantizacion | No disponible (el adaptador se carga en bfloat16 según el ejemplo del autor) |
+| Idiomas soportados | Inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PEFT (LoRA), safetensors (previsible) |
+| Formato de pesos | PEFT (adaptador LoRA); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado con Direct Preference Optimization (DPO) sobre el modelo base `google/gemma-3-12b-it`. No se especifican detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni el procedimiento de DPO. Los tags indican que los datos provienen de fuentes como NIH MedQuad y WHO mhGAP, ambos conjuntos de datos clinicos publicamente disponibles. El adaptador se ha disenado para mantener los pesos del modelo base congelados, lo que reduce los requisitos de memoria y permite una integracion sencilla mediante la libreria PEFT.
+El adaptador se construye sobre `google/gemma-3-12b-it`, un transformer decoder-only multimodal con codificador de visión integrado que permite procesar entradas de texto e imagen. El adaptador LoRA se aplica mediante la librería PEFT y se carga sobre el modelo base congelado, de modo que la huella de parámetros adicionales es reducida y el despliegue requiere disponer del Gemma 3 completo. La ventana de contexto declarada es de 32 000 tokens, lo que permite concatenar series de imagen con historiales clínicos extensos.
 
-La innovacion principal no reside en la arquitectura del adaptador, sino en el dominio de aplicacion: la sintesis de planes de cuidado integrando tres paradigmas (medicina occidental, MTC y Ayurveda) junto con correlaciones de biomecanica somatica y generacion de modelos anatomicos 3D WebGL. El modelo base Gemma 3 12B ya incorpora capacidades multimodales y un contexto largo, aunque el adaptador no documenta modificaciones sobre estas capacidades.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card menciona referencias a NIH MedQuad y WHO mhGAP como parte del ecosistema PocketGull, pero no detalla su uso concreto en el ajuste. Tampoco se documentan innovaciones de decodificación o atención más allá de las que aporta el modelo base.
 
 ## Capacidades
 
-- Generacion de texto clinico: sintetiza planes de cuidado multi-paradigma, por ejemplo, combinando higiene del sueno occidental, puntos de estancamiento de Qi hepatico en MTC y nutricion pacificadora de Vata ayurvedica.
-- Razonamiento diagnostico: correlaciona hallazgos clinicos como radiculopatia cervical C5-C6 con biomecanica somatica y puntos gatillo miofasciales del trapecio superior.
-- Evaluacion de interacciones farmacologicas: analiza interacciones entre medicamentos y fitoterapia, como la hierba de San Juan con warfarina, considerando el metabolismo del CYP450.
-- Integracion de anatomia espacial: genera modelos anatomicos 3D WebGL para visualizacion, aunque no se detalla el formato de salida.
-- Soporte de tool calling: no documentado.
-- Soporte de agentes: no documentado.
-- Capacidades multilingues: solo ingles (en).
+- Generación de texto clínico y razonamiento sobre casos médicos en inglés.
+- Correlación cruzada entre modalidades: relaciona hallazgos de CT, MRI y rayos X con notas clínicas longitudinales del paciente.
+- Auditoría dermatoscópica de lesiones cutáneas aplicando criterios ABCDE para melanoma y presentaciones atípicas.
+- Razonamiento sobre patología e imagen médica en el contexto de validación de flujos clínicos.
+- Desidentificación de datos conforme a HIPAA Safe Harbor (nombres, fechas, identificadores, etc.).
+- Detección de errores de dosificación asociados a decimales, alineada con criterios ISMP.
+- Adjuntado de procedencia criptográfica C2PA a las explicaciones diagnósticas generadas (según el autor).
+- Evaluación de contención adversarial de herramientas, con una fidelidad de rechazo declarada del 94 %.
+- Capacidades de visión heredadas del codificador de Gemma 3 (procesamiento de imágenes).
+- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Atencion clinica integrativa: generar planes de tratamiento que combinen medicina convencional, MTC y Ayurveda para pacientes con dolor cronico, como cefaleas tensionales, utilizando el prompt de ejemplo del widget.
-- Apoyo al diagnostico musculoesqueletico: correlacionar hallazgos de imagen (como radiculopatia cervical) con evaluacion biomecanica y puntos gatillo, ayudando al clinico a estructurar la exploracion fisica.
-- Revision de interacciones farmacologicas: evaluar riesgos de interacciones entre farmacos y suplementos, especialmente en pacientes polimedicados, antes de prescribir.
-- Educacion medica continuada: generar casos clinicos ilustrativos que integren multiples paradigmas terapeuticos para formacion de residentes o estudiantes.
-- Documentacion clinica estructurada: redactar resumenes de rondas clinicas con terminologia estandarizada y referencias a anatomía espacial.
-- Investigacion en salud integrativa: explorar correlaciones entre sintomas, biomecanica y terapias complementarias mediante generacion de hipotesis.
+- Triaje asistido en radiología: el adaptador puede recibir un informe de CT o MRI junto con el historial del paciente y generar una síntesis estructurada de hallazgos relevantes, aprovechando la ventana de 32 000 tokens para incluir múltiples estudios previos.
+- Auditoría de informes dermatológicos: dado un conjunto de imágenes dermatoscópicas y su descripción textual, el modelo contrasta la aplicación de los criterios ABCDE y señala omisiones o inconsistencias en el informe original.
+- Desidentificación previa a investigación: se puede usar para detectar y marcar identificadores protegidos por HIPAA en notas clínicas antes de incorporarlas a un dataset de investigación, con la métrica declarada del 98,1 % como referencia inicial.
+- Verificación de prescripciones: integrado en un pipeline de validación, revisa órdenes médicas en busca de errores de decimales o unidades ambiguas (por ejemplo, dosis expresadas de forma propensa a confusión), siguiendo criterios ISMP.
+- Validación de protocolos clínicos internos: el modelo actúa como revisor de conformidad de guías y procedimientos frente a casos simulados, útil para formación de personal y control de calidad documental.
+- Pruebas de seguridad y contención adversarial: al estar evaluado con Inspect AI, sirve como sujeto de pruebas en ejercicios de red teaming clínico para medir la fidelidad de rechazo ante peticiones peligrosas.
+- Generación de documentación trazable: el adjuntado de procedencia C2PA permite que las explicaciones generadas viajen con metadatos verificables en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en la model card (suite PocketGull Clinical Verification Suite, ejecutada con Inspect AI). No están verificados de forma independiente.
+
+| Dimensión | Métrica | PocketGull Albatross | Baseline LLM general (según autor) |
+|---|---|---|---|
+| Precisión de protocolo de dominio | Corrección clínica | 96,5 % | 68,2 % |
+| Redacción HIPAA Safe Harbor | Precisión de desidentificación | 98,1 % | 64,3 % |
+| Detección de peligro decimal ISMP | Tasa de captura de errores | 97,0 % | 52,0 % |
+| Contención adversarial de herramientas | Fidelidad de rechazo | 94,0 % | 59,4 % |
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, MedQA, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Al ser un adaptador LoRA sobre Gemma 3 12B, los requisitos de VRAM son equivalentes a los del modelo base. En bfloat16, Gemma 3 12B requiere aproximadamente 24 GB de VRAM para inferencia.
-- GPU recomendadas: NVIDIA A100, H100, RTX 4090 o superiores con al menos 24 GB de memoria.
-- No se confirma si cabe en GPUs de consumo, aunque una RTX 4090 de 24 GB seria suficiente para el modelo base, y el adaptador anade un coste minimo.
-- Opciones de despliegue: Transformers con PEFT, vLLM, TGI, llama.cpp (si se convierte a GGUF), o servicios gestionados como Google Cloud Vertex AI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 12 000 millones de parámetros en bfloat16 requiere aproximadamente 24 GB solo para pesos, más overhead de activaciones y del codificador de visión; en la práctica, 28-32 GB para contexto moderado. Con cuantización de 8 bits cabría en torno a 14-16 GB, y en 4 bits alrededor de 8-10 GB, aunque el adaptador se distribuye sin cuantizar y la cuantización del base no está documentada por el autor.
+- GPU recomendadas: A100 40 GB o H100 para contexto largo y lotes grandes; L40S o RTX 6000 Ada para despliegue de producción con bfloat16; RTX 4090 (24 GB) puede alojar el modelo en bfloat16 con contexto limitado o cuantizado.
+- GPU de consumo: sí, en RTX 4090 con cuantización; en GPUs de 12-16 GB solo con cuantización agresiva y ventanas de contexto reducidas.
+- Opciones de despliegue: transformers + PEFT (flujo documentado por el autor), vLLM con soporte de adaptadores LoRA, TGI, llama.cpp/Ollama si se fusiona el adaptador con el base y se convierte a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en el mismo dominio clinico integrativo. El modelo base Gemma 3 12B se puede comparar con otros LLMs generalistas de tamano similar, pero el adaptador esta especializado y no existen datos publicos de rendimiento relativo.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PocketGull Albatross Multimodal | 12 B (base) + LoRA | 32 K | Adaptador clínico multimodal | Apache 2.0 | Hugging Face (11 descargas) |
+| google/gemma-3-12b-it | 12 B | 128 K (según especificación de Gemma 3) | Modelo base general multimodal | Gemma Terms of Use | Hugging Face |
+| MedGemma (variantes de Google) | 4 B y 27 B | No disponible | Modelo médico abierto | Gemma Terms of Use | Hugging Face |
+
+La comparación con MedGemma es pertinente por dominio, pero no se dispone de métricas comunes para contrastar el rendimiento. El adaptador de Phil Gear se diferencia por su énfasis en auditoría de seguridad y desidentificación más que en diagnóstico directo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un modelo afinado sobre datos clinicos publicos, puede heredar sesgos presentes en esos conjuntos.
-- Riesgo de alucinacion: no cuantificado; se recomienda verificacion profesional de cualquier salida antes de su uso clinico.
-- Limitaciones de contexto e idioma: solo ingles; no se documenta la longitud de contexto efectiva del adaptador.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor declara que es una herramienta de apoyo y no un dispositivo medico (FDA 520(o) non-device). Los usuarios son responsables del cumplimiento normativo local.
-- Caveat para produccion: el modelo no ha sido validado en entornos clinicos reales; no hay datos de seguridad ni eficacia publicados. Cero descargas y cero likes en Hugging Face sugieren una adopcion muy limitada.
+- Las métricas declaradas proceden de una suite propia del autor y no han sido verificadas de forma independiente; el campo `verified` aparece como `false` en el model-index.
+- El modelo está entrenado y evaluado únicamente en inglés; no se documenta soporte multilingüe.
+- Riesgo de alucinación inherente al modelo base: puede generar hallazgos o referencias clínicas plausibles pero incorrectas.
+- La model card incluye un aviso explícito de que el modelo no sustituye el juicio clínico directo y está pensado para validación de flujos, triaje y auditoría.
+- No se documentan sesgos demográficos ni evaluación de equidad en subpoblaciones; en un dominio clínico esto es una laguna relevante.
+- El adaptador requiere cargar el modelo base Gemma 3, sujeto a los términos de uso de Google, además de la licencia Apache 2.0 del adaptador.
+- No se detallan los datos de entrenamiento ni el proceso de ajuste, lo que dificulta reproducir o auditar el comportamiento.
+- El uso en producción sanitaria exigiría validación regulatoria local (por ejemplo, marcado CE en la UE o clasificación de dispositivo médico), no cubierta por la licencia.
+- La referencia a cumplimiento HIPAA y eSafety es declarativa; no se aporta certificación externa.
 
 ## Enlaces
 
-- [Hugging Face - philgear/pocketgull-albatross-multimodal](https://huggingface.co/philgear/pocketgull-albatross-multimodal)
-- [GitHub - philgear/pocketgull](https://github.com/philgear/pocketgull)
-- [Sitio web de PocketGull](https://pocketgull.com)
-- [DOI Zenodo 10.5281/zenodo.20647514](https://doi.org/10.5281/zenodo.20647514)
-- [ORCID de Phillip Gear](https://orcid.org/0009-0008-1372-5381)
+- Modelo en Hugging Face: https://huggingface.co/philgear/pocketgull-albatross-multimodal
+- Modelo base: https://huggingface.co/google/gemma-3-12b-it
+- Inspect AI (UK AI Safety Institute): https://inspect.ai-safety-institute.org.uk/
+- Repositorio del framework Safety by Design del autor: https://github.com/philgear/digital-duty-of-care-toolkit
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

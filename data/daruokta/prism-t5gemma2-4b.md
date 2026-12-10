@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Prism-T5Gemma2-4B es un modelo encoder-decoder derivado de `google/t5gemma-2-4b-4b` que fusiona las adaptaciones de dos modelos discriminativos: `KaLM-Embedding/KaLM-Reranker-V1-Large-R2` (reranking comprimido y recuperación multi-hop) y `AgentBull/bongard-mini` (juicio calibrado de tipo system-one). El autor, daruokta, lo publica como un motor discriminativo y de recuperación no autorregresivo: no genera texto token a token, sino que produce puntuaciones y probabilidades calibradas en un único forward pass. Incorpora además mecánicas de memoria algebraica de INTRA (Reverse-QWK) y Hydragen (Partitioned LSE Attention).
+Prism-T5Gemma2-4B es un modelo encoder-decoder multimodal desarrollado por el usuario daruokta que fusiona, mediante técnicas de model merging y task arithmetic, dos adaptaciones especializadas sobre el backbone compartido `google/t5gemma-2-4b-4b`: un reranker de compresión (derivado de KaLM-Reranker-V1-Large-R2) y un modelo de decisión calibrado (derivado de AgentBull/bongard-mini). El resultado es un único backbone bidireccional de 4B parámetros que sirve simultáneamente como motor de reranking y como motor de juicio probabilístico no autorregresivo.
 
-La propuesta es relevante porque reutiliza un backbone multimodal con visión (SigLIP 417M) para tres paradigmas no autorregresivos sobre un mismo estado de encoder cacheado: reranking comprimido con compresión jerárquica MEP (`r=16 -> r=2`), juicio probabilístico tipado (`choice`, `noul`, `score`, `judge_many`) y compresión de memoria Reverse-QWK (54x–870x menor que una cross-KV en FP16). El modelo se posiciona como complemento local de un LLM externo para tareas de recuperación, verificación y enrutamiento con latencia de milisegundos.
+El modelo no genera texto libre: está diseñado estrictamente como un motor discriminativo y de recuperación no autorregresivo. Cada consulta se resuelve en un único forward pass, produciendo probabilidades calibradas en lugar de secuencias de tokens. Esto lo posiciona como un componente local rápido y ligero que acompaña a un LLM externo para tareas de recuperación, compresión, reranking multimodal, verificación de hechos, grading por rúbrica y enrutamiento.
 
-El repositorio ocupa 19,9 GB y se distribuye en BF16 más una variante NF4 de 4 bits. La licencia es Gemma, heredada del backbone. El modelo es muy reciente (creado en noviembre de 2026) y cuenta con un volumen de descargas muy bajo, por lo que su validación independiente es todavía escasa.
+La relevancia actual reside en su enfoque híbrido: combina compresión jerárquica de memoria (MEP con ratios de 16 a 2), compresión INTRA Reverse-QWK (hasta 870 veces menor que una cross-KV en FP16) y atención particionada Hydragen, todo sobre un encoder bidireccional de 34 capas con soporte visual SigLIP de 417M. La licencia es Gemma, con las restricciones que ello implica para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5Gemma-2), no autorregresiva en uso; visión SigLIP 417M |
-| Parametros totales | 4B (backbone `t5gemma-2-4b-4b`, 4B encoder / 4B decoder) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 y NF4 4-bit (variantes publicadas); otras no disponibles |
-| Idiomas soportados | inglés y multilingüe |
+| Arquitectura | Encoder-decoder transformer bidireccional (T5Gemma-2), 34 capas, 4-norm sandwich, con atención particionada Hydragen y compresión INTRA Reverse-QWK |
+| Parametros totales | 4B (backbone `t5gemma-2-4b-4b`); visión SigLIP 417M adicional |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; el ejemplo de la model card procesa 256 tokens visuales + 1.024 tokens de texto en un solo paso |
+| Tipos de cuantizacion | BF16 y NF4 4-bit (variante `weights_nf4`); INT8 para el estado `k_bar` de INTRA |
+| Idiomas soportados | Inglés y multilingüe |
 | Licencia | Gemma |
-| Formato de pesos | safetensors |
-| Pipeline | text-ranking |
-| Libreria | transformers |
-| Tamano del repo | 19,9 GB |
+| Formato de pesos | Safetensors (BF16 y NF4 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint base `google/t5gemma-2-4b-4b`, un encoder-decoder preentrenado sin versión oficial instruction-tuned. Sobre esos pesos se aplica una fusión por task arithmetic de las adaptaciones de `KaLM-Reranker-V1-Large-R2` y `AgentBull/bongard-mini`, dos modelos entrenados con objetivos discriminativos y no conversacionales. El autor justifica explícitamente el diseño no autorregresivo: forzar generación libre sobre pesos discriminativos produciría texto ruidoso, de modo que el modelo se construye como motor de puntuación en un solo paso.
+El modelo parte de `google/t5gemma-2-4b-4b`, un checkpoint base preentrenado sin versión oficial instruction-tuned. Sobre ese backbone se aplican técnicas de model merging y task arithmetic para unificar las adaptaciones de KaLM-Reranker-V1-Large-R2 (reranking con compresión MEP y cascada r=16 a r=2) y AgentBull/bongard-mini (juicio probabilístico System-One con cabeza bilineal). El encoder es bidireccional de 34 capas con normalización sandwich de 4 normas, y produce un estado `H_enc` de forma [1.280, 2560] tras procesar 256 tokens visuales y 1.024 de texto.
 
-La fusión incorpora dos mecanismos de compresión de memoria: MEP con compresión jerárquica (`r=16 -> r=2`, con soporte declarado de `r=2..128`) para el reranking, y Reverse-QWK de INTRA para comprimir la memoria cross-KV entre 54x y 870x respecto a FP16. La atención usa Partitioned LSE Attention de Hydragen. El modelo declara cabezas separadas: `lm_head` para el veredicto binario sí/no del reranker y `JudgmentHead` bilineal para el juicio listwise de Bongard, con interacción multiplicativa `(W_c h_i)^T (W_g g) / √256` entre el vector global `g` en `<decision_end>` y cada candidato `h_i`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La innovación técnica principal es la reutilización de un único estado de encoder cacheado para múltiples paradigmas: compresión jerárquica Lychee MEP (1.280 a 320 a 80 tokens), compresión de memoria INTRA Reverse-QWK sin RoPE (hasta 870,4 veces menor que cross-KV FP16), y decodificación de un solo paso con atención self+cross fusionada (`concat(K_self, K_cross)`). La cabeza de reranking usa `lm_head` con salida yes/no pointwise; la cabeza de decisión Bongard usa una forma bilineal listwise donde un vector global `g` interactúa multiplicativamente con cada candidato `h_i` mediante `(W_c h_i)^T (W_g g) / √256`. No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Reranking de texto e imagen: puntuación de cientos de documentos cacheados mediante compresión MEP jerárquica.
-- Recuperación multi-hop: encadenamiento de consultas sobre memoria comprimida para RAG de varios saltos.
-- Juicio calibrado `choice`: selección entre 2 y 255 opciones con probabilidades calibradas por temperature scaling.
-- Verificación `noul`: salida True / False / Null para comprobación de hechos y detección de alucinaciones con abstención.
-- Puntuación ordinal `score`: calificación con rúbrica de 2 a 10 niveles.
-- `judge_many`: evaluación de múltiples preguntas sobre un único estado de evidencia cacheado.
-- Representaciones con alcance JEPA para el juicio de Bongard.
-- Procesamiento multimodal de imágenes mediante el encoder SigLIP 417M.
-- Puntuación listwise: comparación cruzada de candidatos en una misma secuencia de decoder.
-- No soporta generación de texto libre, tool calling ni razonamiento agéntico multi-paso en el sentido conversacional; su función es discriminativa.
+- Reranking pointwise de documentos de texto e imagen con compresión MEP (ratios r=2 a 128, cascada r=16 a 2).
+- Verificación de hechos y detección de nulos mediante juicio `noul` (True / False / Null) con abstención calibrada.
+- Enrutamiento y clasificación multi-clase mediante juicio `choice` (2 a 255 opciones).
+- Grading ordinal por rúbrica mediante juicio `score` (2 a 10 niveles).
+- Evaluación de múltiples preguntas sobre un mismo estado de evidencia (`judge_many`).
+- Representaciones con alcance JEPA para juicio estructurado.
+- Procesamiento multimodal de imágenes mediante SigLIP 417M (búsqueda y reranking de imágenes, OCR QA visual).
+- Recuperación multi-hop encadenando puntuaciones sobre memoria cacheada.
+- Soporte multilingüe (inglés y otros idiomas, sin lista exhaustiva disponible).
+- No soporta generación de texto libre ni tool calling en sentido conversacional; no es un modelo de chat.
 
 ## Casos de uso
 
-- Funnel de recuperación en RAG: reordenar el top-100 de un retriever a un top-5 antes de pasarlo a un LLM generador, usando la compresión MEP `r=16 -> r=2` para reducir coste de memoria y latencia.
-- Recuperación multi-hop: encadenar consultas sobre documentos cacheados con Reverse-QWK para responder preguntas que requieren combinar evidencia de varias fuentes.
-- Verificación de hechos y detección de alucinaciones: aplicar `noul` sobre la respuesta de un LLM y el contexto recuperado para decidir si se acepta, se rechaza o se abstiene (Null) antes de mostrarla al usuario.
-- Enrutamiento de consultas: usar `choice` para clasificar la intención del usuario entre 2 y 255 categorías y dirigir la petición al agente o pipeline adecuado.
-- Evaluación automática con rúbrica: emplear `score` para calificar respuestas generadas en un rango ordinal de 2 a 10, con probabilidades calibradas que permiten fijar umbrales de riesgo.
-- Búsqueda multimodal: indexar y reordenar imágenes junto a texto usando el encoder SigLIP, por ejemplo para catálogos de producto o búsqueda visual documental.
-- Filtrado por lotes: `judge_many` permite evaluar varias preguntas sobre un mismo estado de evidencia cacheado, útil en pipelines de control de calidad o moderación por lotes.
-- Companion local de bajo coste: desplegar el modelo junto a un LLM grande para descargar de este las tareas de ranking, verificación y routing y reducir llamadas al modelo generativo.
+- Funnel de recuperación en RAG: reranking de los top-100 documentos recuperados a un top-5, aprovechando la compresión MEP (16x sin pérdida de precisión según la model card) para puntuar cientos de chunks cacheados en un solo paso.
+- Verificación de alucinaciones en pipelines de generación: usar el juicio `noul` con temperatura escalada para marcar afirmaciones como verdaderas, falsas o indeterminadas, con umbrales de riesgo configurables antes de publicar una respuesta.
+- Enrutamiento de consultas en un sistema multi-agente: emplear `choice` para clasificar la intención del usuario entre hasta 255 opciones y dirigir la petición al agente o herramienta adecuada en milisegundos.
+- Grading automático de respuestas: aplicar `score` con rúbricas ordinales de 2 a 10 niveles para evaluar calidad de respuestas generadas por otro LLM, con salida calibrada y comparable entre evaluaciones.
+- Búsqueda y triage de imágenes: indexar documentos visuales con SigLIP y rerankearlos mediante el mismo estado cacheado, útil en búsqueda de facturas, capturas o material escaneado.
+- Memoria de diálogo de largo alcance: comprimir el historial de conversación con INTRA Reverse-QWK (hasta 870 veces menor que cross-KV FP16) y consultarlo repetidamente con `judge_many` sin recalcular el encoder.
+- QA visual sobre documentos: responder preguntas tipadas sobre una imagen más un documento de texto en un solo forward pass, como en el ejemplo de la model card con una factura y 1.024 tokens de contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye afirmaciones cualitativas del autor (por ejemplo, 100 % de accuracy a 16x de compresión en el reranker, o compresión de memoria 54x–870x), pero no tablas numéricas de MMLU, HumanEval, GSM8K, nDCG ni MRR que permitan comparación objetiva.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card únicamente reporta métricas internas del ejemplo ilustrativo: `P(yes) = 0.964` para la cabeza KaLM (Rank #1), `choice = "2026-03-14"` con 94,2% de confianza y `noul = True` con 88,2%. También afirma 100% de precisión a compresión 16x para el reranker MEP y una reducción de memoria de 54x a 870x frente a cross-KV FP16, pero no se aportan tablas comparativas con modelos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 8 GB solo para pesos, más overhead de activaciones y cache; en la práctica se recomienda 16 GB o más.
-- VRAM estimada en NF4 4-bit: aproximadamente 2,5–3 GB para pesos, más overhead; viable en GPUs consumer de 8 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para lotes grandes y documentos cacheados numerosos; RTX 4090 (24 GB) para BF16 con lotes moderados; RTX 3090, 4080 o 4070 Ti para la variante NF4.
-- Cabe en GPU consumer: sí, especialmente la variante NF4 en GPUs de 8 GB o más; BF16 requiere 16 GB o más.
-- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama y TGI no están confirmados como soportados en la información disponible.
-- Latencia y throughput: no disponibles. El autor afirma que cada consulta se resuelve en un único forward pass sin decodificación token a token, lo que en teoría reduce la latencia frente a modelos generativos, pero no se aportan cifras.
+- VRAM estimada: aproximadamente 8 GB en BF16 para el backbone de 4B (más overhead de activaciones y del encoder visual SigLIP de 417M); alrededor de 3 a 4 GB en NF4 4-bit.
+- GPU recomendadas: A100 o H100 para despliegues de alto throughput con lotes grandes de documentos cacheados; L40S o RTX 6000 Ada para producción con múltiples consultas concurrentes.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con margen amplio, y en RTX 3090 o RTX 4080 en NF4; en GPUs de 8 GB solo en cuantización NF4 con lotes pequeños.
+- Opciones de despliegue: transformers (librería declarada), con compatibilidad de endpoints; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles de forma numérica; la model card enfatiza que cada consulta se resuelve en un único forward pass sin decodificación token a token, lo que reduce la latencia frente a modelos autorregresivos equivalentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Prism-T5Gemma2-4B | 4B | no disponible | Encoder-decoder discriminativo multimodal | Gemma | Hugging Face (daruokta) |
-| google/t5gemma-2-4b-4b | 4B | no disponible | Encoder-decoder base | Gemma | Hugging Face (Google) |
-| KaLM-Reranker-V1-Large-R2 | no disponible | no disponible | Reranker | no disponible | Hugging Face (KaLM-Embedding) |
-| AgentBull/bongard-mini | no disponible | no disponible | Modelo de decisión system-one | no disponible | Hugging Face (AgentBull) |
+| Prism-T5Gemma2-4B | 4B (+417M visión) | No disponible | Reranking + juicio no autorregresivo | Gemma | Hugging Face (12 descargas) |
+| KaLM-Reranker-V1-Large-R2 | No disponible | No disponible | Reranking | No disponible | Hugging Face |
+| AgentBull/bongard-mini | No disponible | No disponible | Juicio calibrado | No disponible | Hugging Face |
+| google/t5gemma-2-4b-4b | 4B | No disponible | Backbone base encoder-decoder | Gemma | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada; los tres primeros comparten linaje directo con el backbone T5Gemma-2 y se diferencian por la especialización de sus cabezas y por la fusión de adaptaciones.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones; usarlo como chatbot dará resultados degradados.
-- No soporta tool calling ni razonamiento agéntico multi-paso de forma nativa.
-- La calibración de probabilidades depende del temperature scaling aplicado en el entrenamiento; no se documentan curvas de fiabilidad ni validación externa.
-- Riesgo de sesgos heredados del backbone T5Gemma-2 y de los datasets de KaLM y Bongard, no auditados en la información disponible.
-- Idiomas declarados: inglés y multilingüe, sin lista concreta ni evaluación por idioma; el rendimiento en castellano no está verificado.
-- Longitud de contexto no documentada, lo que impide planificar su uso con documentos largos sin pruebas previas.
-- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los términos de Google antes de desplegarlo en producción.
-- El modelo es muy reciente y con muy pocas descargas; no hay validación independiente de las afirmaciones de la model card.
-- El repositorio de 19,9 GB incluye varias variantes de pesos (BF16 y NF4), lo que exige planificar el almacenamiento y la descarga.
-- La fusión por task arithmetic puede producir interferencias entre las capacidades de reranking y de juicio; conviene validar ambas tareas por separado en el dominio objetivo.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones; usarlo como chat produciría salidas degeneradas.
+- No hay versión instruction-tuned oficial del backbone, por lo que las capacidades conversacionales son inexistentes por diseño.
+- Riesgo de calibración deficiente fuera de la distribución de entrenamiento: las probabilidades `noul` y `score` pueden no ser fiables en dominios muy distintos a los vistos.
+- Sesgos conocidos: no documentados en la información disponible; al heredar de T5Gemma-2 y de los datasets de sus adaptaciones, es probable que arrastre sesgos de género, idioma y dominio no cuantificados.
+- Limitaciones de idioma: solo se declaran inglés y multilingüe sin lista cerrada; el rendimiento en castellano no está verificado.
+- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los términos de Google antes de desplegar en producción.
+- El repositorio tiene 39,9 GB, lo que incluye probablemente múltiples variantes de pesos (BF16 y NF4); conviene descargar solo la variante necesaria.
+- El modelo tiene 12 descargas y 0 likes, sin validación independiente de la comunidad; tratarlo como experimental.
+- La fusión mediante task arithmetic puede degradar alguna de las dos cabezas frente a los modelos originales por separado; no hay ablaciones publicadas que lo descarten.
 
 ## Enlaces
 
@@ -97,7 +91,7 @@ No se dispone de datos de rendimiento comparativo entre estos modelos en la info
 - Backbone base: https://huggingface.co/google/t5gemma-2-4b-4b
 - Reranker de origen: https://huggingface.co/KaLM-Embedding/KaLM-Reranker-V1-Large-R2
 - Modelo de decisión de origen: https://huggingface.co/AgentBull/bongard-mini
-- Paper T5Gemma-2 (referencia de la model card): https://arxiv.org/abs/2512.14856
-- Referencia arXiv 2606.22807: https://arxiv.org/abs/2606.22807
-- Referencia arXiv 2609.39111: https://arxiv.org/abs/2609.39111
-- Referencia arXiv 2605.05806: https://arxiv.org/abs/2605.05806
+- Paper T5Gemma-2 (arXiv:2512.14856): https://arxiv.org/abs/2512.14856
+- Referencia arXiv:2606.22807: https://arxiv.org/abs/2606.22807
+- Referencia arXiv:2609.39111: https://arxiv.org/abs/2609.39111
+- Referencia arXiv:2605.05806: https://arxiv.org/abs/2605.05806

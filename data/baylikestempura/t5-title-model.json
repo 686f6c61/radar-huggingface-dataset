@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "baylikestempura/t5-title-model · Hugging Face",
-      "url": "https://huggingface.co/baylikestempura/t5-title-model",
-      "snippet": "t5-title-model Small T5 (google/t5-efficient-small) trained from scratch for chat sidebar title generation: one English user message in, a short 2-7 word title out."
-    },
-    {
-      "title": "Hugging Bay | Find and Download AI Models",
-      "url": "https://huggingbay.xyz/",
-      "snippet": "Hugging Bay is the open-model catalog for public open LLMs, models, datasets, apps, evals, and hosted files."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?filter=t5",
-      "snippet": "Explore machine learning models. utrobinmv/t5_translate_en_ru_zh_small_1024"
-    },
-    {
-      "title": "T5 Base Japanese Title Generation - GitHub",
-      "url": "https://github.com/mfzhang/ISP-GOOD-ailia-models/blob/master/natural_language_processing/t5_base_japanese_title_generation/README.md",
-      "snippet": "The collection of pre-trained, state-of-the-art AI models for ailia SDK - mfzhang/ISP-GOOD-ailia-models"
-    },
-    {
-      "title": "GitHub - amazon-science/chronos-forecasting: Chronos: Pretrained Models ...",
-      "url": "https://github.com/amazon-science/chronos-forecasting",
-      "snippet": "This package provides an interface to the Chronos family of pretrained time series forecasting models. The following model types are supported ..."
-    }
-  ]
+  "sources": []
 }

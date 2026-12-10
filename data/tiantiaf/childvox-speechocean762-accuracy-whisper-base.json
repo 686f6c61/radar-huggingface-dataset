@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "childvox-speechocean762-prosody-whisper-large - Hugging Face",
-      "url": "https://huggingface.co/tiantiaf/childvox-speechocean762-prosody-whisper-large",
-      "snippet": "ChildVox: A Speech, Audio, and Large Audio-Language Model Benchmark in Understanding and Characterizing Sound across Childhood"
-    },
-    {
-      "title": "ChildVox - tiantiaf0627.github.io",
-      "url": "https://tiantiaf0627.github.io/childvox/",
-      "snippet": "ChildVox is a unified benchmark covering the full developmental trajectory through which children \"express\" themselves, ranging from physiological sounds at birth, through infant vocalizations and toddler babble, to school-age speech."
-    },
-    {
-      "title": "ChildVox - a tiantiaf Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/tiantiaf/childvox",
-      "snippet": "Unlock the magic of AI with handpicked models, awesome datasets, papers, and mind-blowing Spaces from tiantiaf"
-    },
-    {
-      "title": "ChildVox: A Speech, Audio, and Large Audio-Language Model Benchmark in ...",
-      "url": "https://www.aimodels.fyi/papers/arxiv/childvox-speech-audio-large-audio-language-model",
-      "snippet": "A model achieving 95% accuracy on school-age speech recognition might drop to 70% on toddler speech and fail completely on canonical babbling classification. This variance reveals something important: the models aren&#x27;t learning general child audio understanding, they&#x27;re learning specific patterns that work for some tasks and break down ..."
-    },
-    {
-      "title": "ChildVox: A Speech, Audio, and Large Audio-Language Model Benchmark in ...",
-      "url": "https://arxiv.org/html/2605.29257v1",
-      "snippet": "Specifically, Whisper-Large obtains the best results on all tasks from the SpeechOcean762 dataset. This suggests the strong speech recognition capabilities acquired from large-scale multilingual pre-training."
-    }
-  ]
+  "sources": []
 }

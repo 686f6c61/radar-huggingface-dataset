@@ -2,113 +2,96 @@
 
 ## Resumen
 
-`arthrod/c5k-deberta_base-token_level-1-2` es un checkpoint de GLiNER orientado a la deteccion de informacion personal identificable (PII) en contenido de spam, entrenado por el usuario de Hugging Face arthrod. Se trata de una continuacion (fine-tune) del modelo `urchade/gliner_multi_pii-v1` sobre el corpus interno `arthrod/gliner-flex-pii-ready-v5`, con 1.111.948 ejemplos de entrenamiento y 526.449 de evaluacion. El entrenamiento se lanzo el 24 de febrero de 2026 bajo el nombre interno `b-gliner-pii-token-multipii-v1-spam-v1` y se interrumpio en el paso 6.500 de 12.000, aproximadamente 0,19 epocas.
+`arthrod/c5k-deberta_base-token_level-1-2` es un checkpoint legacy de un modelo GLiNER para deteccion de informacion personal identificable (PII), desarrollado por el usuario arthrod. Se trata de un fine-tune de `urchade/gliner_multi_pii-v1` continuado sobre un corpus interno de PII en mensajes de spam (`arthrod/gliner-flex-pii-ready-v5`, con 1.111.948 ejemplos de entrenamiento y 526.449 de evaluacion). El entrenamiento se interrumpio en el paso 6.500 de 12.000, aproximadamente 0,19 epocas, con una perdida de evaluacion que descendio de 48,9 (paso 500) a 25,1 (paso 6.500).
 
-El repositorio se publica como material legacy y superseded: el propio autor recomienda no usarlo para produccion y dirigir a los modelos actuales de la suite (`arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1` y `arthrod/gliner-opf-ptbr-pii-v1`). Se conserva principalmente porque tiene DOI asignado (10.57967/hf/8514). A pesar del nombre, el encoder real es mDeBERTa-v3-base (`microsoft/mdeberta-v3-base`, vocabulario de 250.105 tokens) y el modelo es de nivel de span (span-level, `markerV0`), no `token_level` como indica el nombre del repositorio.
+El nombre del repositorio es enganoso en dos aspectos documentados por el propio autor. Primero, el encoder real es mDeBERTa-v3-base (vocabulario de 250.105 tokens), no DeBERTa-v3-base, pese a lo que indica el YAML de configuracion. Segundo, el modelo es de tipo span-level con `span_mode: markerV0` (clase `UniEncoderSpanGLiNER`), no token-level. Ademas, el `gliner_config.json` de la raiz del repositorio fue escrito a mano y no coincide con los pesos, por lo que el autor recomienda cargar `checkpoint-6500/` en su lugar.
 
-La relevancia actual de esta ficha es fundamentalmente documental y de auditoria: los repositorios legacy de esta serie carecen de metricas de tarea propias, y la unica evaluacion disponible (el barrido de febrero de 2026 recogido en `arthrod/gliner_eval_folder`) excluyo explicitamente este repositorio por producir predicciones degeneradas. Ademas, el autor advierte de un desajuste entre el `gliner_config.json` de la raiz del repositorio y los pesos, por lo que cargar la raiz con GLiNER da resultados incorrectos.
+El modelo esta marcado como superseded por el propio autor, que remite a alternativas mas recientes para deteccion de PII en portugues de Brasil. Su interes es principalmente historico y de trazabilidad: cuenta con DOI (10.57967/hf/8514) y sirve como registro de un experimento de adaptacion de dominio sobre GLiNER. No es un modelo recomendado para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLiNER de nivel de span (span-level), clase `UniEncoderSpanGLiNER`, `span_mode: markerV0`, `model_type: gliner_uni_encoder_span`, sobre encoder mDeBERTa-v3-base |
-| Parametros totales | no disponible (el encoder declarado es `microsoft/mdeberta-v3-base` con vocabulario de 250.105 tokens) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | GLiNER span-level (`UniEncoderSpanGLiNER`, `span_mode: markerV0`) sobre encoder mDeBERTa-v3-base |
+| Parametros totales | no disponible (encoder base mDeBERTa-v3-base, ~86M en el encoder; total del modelo GLiNER no especificado) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | portugues (pt) e ingles (en), segun la model card |
-| Licencia | apache-2.0 |
-| Formato de pesos | `pytorch_model.bin` (ficheros LFS de 1,16 GB); el repositorio incluye la etiqueta `onnx` entre sus tags |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch; el repo incluye ONNX segun tags) |
+| Idiomas soportados | portugues (pt) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`pytorch_model.bin`), ONNX; tamano del repo 46,2 GB (incluye 13 checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un GLiNER (Generalist and Lightweight model for Named Entity Recognition) con cabecera de nivel de span, no de nivel de token. Segun los registros de entrenamiento citados en la model card, la clase instanciada es `UniEncoderSpanGLiNER` con `span_mode: 'markerV0'`, y el encoder cargado es `microsoft/mdeberta-v3-base` (vocabulario de 250.105 tokens, segun la linea `encoder_config … vocab_size: 250105`). El YAML de configuracion solicitaba `microsoft/deberta-v3-base`, pero el script termino cargando los pesos preentrenados de `urchade/gliner_multi_pii-v1`, cuyo encoder es mDeBERTa-v3-base; los ficheros de pesos de 1,16 GB coinciden en tamano con los del run mDeBERTa `arthrod/c3750-mdeberta_base-vanilla-1-2`.
+El modelo sigue la arquitectura GLiNER, un enfoque de reconocimiento de entidades nombradas (NER) zero-shot que combina un encoder transformer con un modulo de matching de spans basado en representaciones de etiquetas. En este caso, el encoder es mDeBERTa-v3-base y el modo de span es `markerV0`, segun los registros de entrenamiento citados en la model card. El fine-tune parte de `urchade/gliner_multi_pii-v1` y aplica solo tres overrides sobre la configuracion YAML: `max_types` de 25 a 100, `max_neg_type_ratio` de 3 a 2 y `dropout` de 0,4 a 0,25.
 
-El entrenamiento consistio en un fine-tune de dominio sobre el dataset interno `arthrod/gliner-flex-pii-ready-v5`, con 1.111.948 ejemplos de entrenamiento y 526.449 de evaluacion, ejecutado en una sola GPU. Los unicos hyperparametros modificados respecto a la configuracion base fueron `max_types` (de 25 a 100), `max_neg_type_ratio` (de 3 a 2) y `dropout` (de 0,4 a 0,25). El run se interrumpio en el paso 6.500 de los 12.000 previstos, tras aproximadamente 0,19 epocas, con una perdida de evaluacion que descendio de 48,9 (paso 500) a 25,1 (paso 6.500). Los pesos de la raiz del repositorio corresponden a `checkpoint-6500`, el mejor y ultimo checkpoint disponible; el repositorio contiene 13 checkpoints en total. No se documenta uso de RLHF, DPO ni ninguna innovacion de decodificacion.
+El entrenamiento se realizo sobre el dataset interno `arthrod/gliner-flex-pii-ready-v5` (1.111.948 ejemplos de train, 526.449 de eval) en una sola GPU, con un total previsto de 12.000 pasos del que solo se completaron 6.500 (0,19 epocas). No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales. La perdida de evaluacion disminuyo de forma monotona desde 48,9 hasta 25,1, lo que sugiere que el modelo no habia convergido cuando se interrumpio el run. Los pesos de la raiz corresponden a `checkpoint-6500`, el mejor y ultimo checkpoint disponible.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) de tipo zero-shot y few-shot basado en etiquetas definidas en tiempo de inferencia, propio de la familia GLiNER.
-- Deteccion de informacion personal identificable (PII) como tarea central del fine-tune, con hasta 100 tipos de entidad simultaneos (`max_types: 100`).
-- Extraccion a nivel de span con el esquema `markerV0`, es decir, delimitando fragmentos de texto completos en lugar de etiquetar tokens individuales.
-- Adaptacion de dominio especifica a contenido de spam, segun el nombre interno del run (`PII-in-spam`).
-- Cobertura multilingue limitada a portugues e ingles, segun los metadatos de idioma del repositorio.
-- Inferencia mediante la libreria GLiNER (`library_name: gliner`) y posibilidad de exportacion a ONNX, dado que el tag `onnx` aparece entre los metadatos del repositorio.
-- No se documenta soporte de tool calling, function calling, capacidades de agente, razonamiento multi-paso, vision ni audio.
+- Deteccion de PII a nivel de span mediante etiquetas definidas por el usuario (enfoque zero-shot de GLiNER).
+- Extraccion de entidades en textos en portugues e ingles.
+- Adaptacion especifica a mensajes de spam con contenido de PII, segun el corpus de entrenamiento.
+- Soporte de hasta 100 tipos de entidad simultaneos (`max_types: 100`).
+- Inferencia en PyTorch y exportacion ONNX (segun tags del repositorio).
+- No se documentan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling ni agentes; es un modelo exclusivamente de clasificacion de tokens/span.
 
 ## Casos de uso
 
-- Auditoria de artefactos legacy: cargar `checkpoint-6500/` para reproducir y verificar el comportamiento de un checkpoint citado en publicaciones, dado que el repositorio cuenta con DOI (10.57967/hf/8514) y debe permanecer citable.
-- Analisis forense de correos y mensajes de spam: extraer spans de PII (nombres, direcciones, identificadores) de corpus de spam en portugues o ingles como paso previo a un estudio de filtrado.
-- Investigacion sobre adaptacion de dominio en modelos GLiNER: el run documenta un caso de continuacion de `urchade/gliner_multi_pii-v1` sobre un corpus interno de gran volumen (1,1 M de ejemplos de entrenamiento) y sirve como referencia metodologica.
-- Estudio de fallos de configuracion: el repositorio ilustra un desajuste entre `gliner_config.json` y `pytorch_model.bin` y puede usarse como caso de prueba para validaciones de integridad de checkpoints en pipelines de MLOps.
-- Comparacion de encoders en NER de PII: permite contrastar un encoder mDeBERTa-v3-base con los modelos actuales de la suite basados en mmBERT-small y Ettin, siempre que se use el subdirectorio correcto.
-- Etiquetado asistido en anotacion de PII: util como preanotador en proyectos internos de etiquetado de spam en portugues, con revision humana obligatoria dado el estado degradado documentado del checkpoint.
-- Docencia y demostracion de GLiNER: ejemplo practico de definicion de tipos de entidad en tiempo de inferencia con `max_types` elevado, util en materiales formativos sobre extraccion de informacion.
+- Deteccion de PII en correos y mensajes de spam: el modelo fue adaptado especificamente a este dominio, por lo que puede usarse para marcar nombres, correos, telefonos u otros identificadores en cuerpos de spam antes de su filtrado o almacenamiento.
+- Anonimizacion previa a logging: integrado en un pipeline de preprocesado, permite enmascarar entidades sensibles en textos en portugues antes de persistirlos en sistemas de observabilidad.
+- Clasificacion de entidades configurables en ingesta de datos: gracias a `max_types: 100`, un equipo puede definir un conjunto amplio de etiquetas de PII y aplicarlas sin reentrenar.
+- Investigacion y reproducibilidad: al disponer de DOI, sirve como referencia citables en estudios sobre adaptacion de dominio de GLiNER para PII.
+- Evaluacion comparativa de checkpoints legacy: util para reproducir el barrido de febrero de 2026 documentado por el autor y comparar con modelos mas recientes de su suite.
+- Prototipado rapido en entornos de habla portuguesa: como punto de partida para experimentos de NER zero-shot, aunque el autor recomienda modelos posteriores para uso real.
+- No se recomienda su uso en produccion: el propio autor lo marca como superseded y advierte de problemas de configuracion en la raiz del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia cuantitativa a evaluacion procede del barrido de febrero de 2026 recogido en `arthrod/gliner_eval_folder` (`EVAL_REPORT.md`), que excluyo este repositorio por "50 garbage preds, all scores ~0.50", resultado atribuido por el autor a un desajuste entre configuracion y pesos. Ademas, se documenta la evolucion de la perdida de evaluacion durante el entrenamiento:
-
-| Momento | Perdida de evaluacion |
-|---|---|
-| Paso 500 | 48,9 |
-| Paso 6.500 | 25,1 |
-
-No se dispone de valores de MMLU, HumanEval, GSM8K ni de metricas de tarea (precisión, recall, F1) para este checkpoint.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el barrido de febrero de 2026 en `arthrod/gliner_eval_folder` (privado) excluyo este repositorio por "50 garbage preds, all scores ~0.50", lo que el autor atribuye a un desajuste entre configuracion y pesos. No se proporcionan metricas numericas de MMLU, HumanEval, GSM8K ni de NER (F1, precision, recall) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia factual, los ficheros de pesos del encoder ocupan 1,16 GB, lo que situa el modelo en el rango de GPU de consumo, aunque no se documenta el consumo real ni la memoria del cabezal de spans.
-- GPU recomendadas: no disponible. El run se entreno en una sola GPU sin especificar modelo.
-- Compatibilidad con GPU de consumo: probable dado el tamano de los pesos (1,16 GB), pero no confirmada en la informacion disponible.
-- Opciones de despliegue: libreria GLiNER (se menciona la version 0.2.25 en la model card, aunque la seccion de inicio rapido esta truncada en la informacion facilitada), PyTorch y exportacion a ONNX por la presencia del tag correspondiente. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el snapshot completo del repositorio ocupa 46,2 GB al incluir 13 checkpoints; el autor recomienda descargar unicamente el checkpoint necesario para evitar arrastrar todo el snapshot.
+- VRAM estimada para inferencia: no disponible de forma explicita; el encoder mDeBERTa-v3-base (~86M parametros) es ligero, pero el repositorio completo ocupa 46,2 GB por incluir 13 checkpoints. Cargar solo `checkpoint-6500/` reduce drasticamente el espacio en disco.
+- GPU recomendadas: no especificadas en la informacion disponible. Por tamano del encoder, cabria en GPUs consumer, pero no se confirma.
+- Cabe en consumer GPU: probablemente si, dado el tamano del encoder, aunque no hay confirmacion en la model card.
+- Opciones de despliegue: libreria `gliner` (PyTorch) y ONNX segun los tags. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Estado | Rol segun el autor | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
 |---|---|---|---|---|---|
-| arthrod/c5k-deberta_base-token_level-1-2 | GLiNER span-level, mDeBERTa-v3-base | pt, en | Legacy, superseded | Checkpoint conservado por su DOI | apache-2.0 |
-| urchade/gliner_multi_pii-v1 | GLiNER PII multilingue | no disponible | Modelo base del fine-tune | Punto de partida del entrenamiento | no disponible |
-| arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1 | GLiNER PII, mmBERT-small | pt-BR (no confirmado en detalle) | Actual recomendado | Deteccion de PII en portugues de Brasil | no disponible |
-| arthrod/gliner-opf-ptbr-pii-v1 | GLiNER PII, fine-tune del OpenAI Privacy Filter | pt-BR (no confirmado en detalle) | Actual de la suite | Alternativa recomendada para PII en portugues de Brasil | no disponible |
-
-El numero de parametros, la longitud de contexto y las metricas de rendimiento de los modelos comparados no estan disponibles en la informacion facilitada, por lo que la comparacion se limita al rol declarado y al estado de mantenimiento.
+| `arthrod/c5k-deberta_base-token_level-1-2` | no disponible (encoder mDeBERTa-v3-base) | no disponible | Apache 2.0 | Legacy, superseded | Entrenamiento interrumpido en 6.500/12.000 pasos; config raiz incorrecta |
+| `arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1` | no disponible (mmBERT-small) | no disponible | no disponible | Recomendado por el autor | Alternativa actual para PII en pt-BR |
+| `arthrod/gliner-opf-ptbr-pii-v1` | no disponible | no disponible | no disponible | Actual | Fine-tune del OpenAI Privacy Filter para PII pt-BR |
+| `arthrod/c3750-mdeberta_base-vanilla-1-2` | no disponible (mDeBERTa-v3-base) | no disponible | no disponible | Legacy (ago 2025) | GLiNER span markerV0, 15 checkpoints |
+| `urchade/gliner_multi_pii-v1` | no disponible | no disponible | no disponible | Modelo base | Punto de partida del fine-tune |
 
 ## Limitaciones y advertencias
 
-- Checkpoint obsoleto: el propio autor lo marca como superseded y recomienda no usarlo para deteccion actual de PII en portugues de Brasil.
-- Desajuste configuracion-pesos en la raiz: el `gliner_config.json` de la raiz se escribio a mano el 24 de febrero de 2026 y describe un modelo token-level DeBERTa-v3-base que no coincide con `pytorch_model.bin`. Cargar la raiz con GLiNER produce predicciones incorrectas; debe usarse `checkpoint-6500/`.
-- Resultados degradados documentados: el barrido de febrero de 2026 reporto "50 garbage preds, all scores ~0.50" y excluyo el repositorio, comportamiento compatible con el desajuste anterior.
-- Nomenclatura enganosa: el nombre del repositorio indica `deberta_base` y `token_level`, cuando el encoder es mDeBERTa-v3-base y el modelo es span-level (`markerV0`). Los sufijos `c5k` y `1-2` no se explican en ninguna parte del repositorio.
-- Entrenamiento incompleto: el run se interrumpio en el paso 6.500 de 12.000 (aproximadamente 0,19 epocas), por lo que la convergencia no esta garantizada.
-- Perdida de evaluacion elevada: 25,1 en el ultimo checkpoint registrado, un valor muy alto en terminos absolutos, coherente con el entrenamiento truncado.
-- Cobertura idiomatica limitada: solo portugues e ingles declarados; no se documenta comportamiento en castellano ni otros idiomas.
-- Riesgo de alucinacion y de spans espurios: inherente a los modelos generativos de etiquetas tipo GLiNER, agravado aqui por el estado degradado del checkpoint.
-- Sesgos conocidos: no disponible. No se documenta analisis de sesgos ni composicion demografica del dataset `arthrod/gliner-flex-pii-ready-v5`.
-- Licencia apache-2.0, que permite uso comercial, pero el estado degradado del modelo y la ausencia de metricas de tarea desaconsejan su uso en produccion independientemente de la licencia.
-- Longitud de contexto no documentada: se desconoce el limite practico de entrada, relevante para documentos largos.
-- Seccion de inicio rapido truncada en la informacion disponible, por lo que no se pueden verificar los pasos exactos de carga recomendados por el autor.
+- Modelo marcado como superseded por el propio autor; no recomendado para uso en produccion.
+- El `gliner_config.json` de la raiz no coincide con los pesos: cargar el repositorio raiz con GLiNER produce predicciones basura (50 predicciones invalidas con scores ~0,50 en el barrido del autor). Debe cargarse `checkpoint-6500/`.
+- El nombre del repositorio es incorrecto en dos aspectos: el encoder es mDeBERTa-v3-base (no DeBERTa-v3-base) y el modelo es span-level markerV0 (no token-level).
+- Entrenamiento incompleto: solo 0,19 epocas de las previstas, lo que implica riesgo de infraentrenamiento y baja calidad de extraccion.
+- Cobertura linguistica limitada a portugues e ingles; no se documenta soporte para castellano.
+- Riesgo de alucinacion de entidades inherente a los modelos GLiNER zero-shot, especialmente con etiquetas poco representadas en el corpus de entrenamiento.
+- No se documentan sesgos especificos, pero el corpus de spam puede introducir sesgos de dominio.
+- Licencia Apache 2.0 permite uso comercial, pero el estado legacy y los problemas de configuracion desaconsejan su despliegue sin validacion exhaustiva.
+- El repositorio ocupa 46,2 GB por los 13 checkpoints; conviene descargar solo el checkpoint necesario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arthrod/c5k-deberta_base-token_level-1-2
 - DOI: https://doi.org/10.57967/hf/8514
 - Modelo base: https://huggingface.co/urchade/gliner_multi_pii-v1
-- Modelo actual recomendado (PII pt-BR, mmBERT-small): https://huggingface.co/arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1
-- Fine-tune del OpenAI Privacy Filter para PII pt-BR: https://huggingface.co/arthrod/gliner-opf-ptbr-pii-v1
-- GLiNER Ettin 68M pt-BR PII: https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1
-- GLiNER Ettin 68M pt-BR PII (top50k): https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-top50k-v1
-- GLiNER Ettin 32M pt-BR PII: https://huggingface.co/arthrod/gliner-ettin-32m-ptbr-pii-full-3x-v1
+- Alternativa recomendada (pt-BR PII): https://huggingface.co/arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1
+- Fine-tune OpenAI Privacy Filter: https://huggingface.co/arthrod/gliner-opf-ptbr-pii-v1
 - Benchmark de la suite actual: https://huggingface.co/datasets/arthrod/gliner-opf-ptbr-pii-bench-v1
-- Comparacion de revisiones de GLiNER: https://huggingface.co/datasets/arthrod/gliner_review_comparison
-- Demo interactiva de la suite actual: https://huggingface.co/spaces/arthrod/gliner-opf-ptbr-pii-demo
-- Barrido de evaluacion de febrero de 2026 (GLiNER x 9 conjuntos): https://huggingface.co/datasets/arthrod/gliner_eval_folder
-- Registro de experimentos `attempt_vanilla`: https://huggingface.co/arthrod/attempt_vanilla
-- Checkpoint legacy mDeBERTa-v3-base span (agosto de 2025): https://huggingface.co/arthrod/c3750-mdeberta_base-vanilla-1-2
-- Legacy LoRA sobre GLiNER-pii-small (Ettin-68M): https://huggingface.co/arthrod/v0-ettin68m-token_level-0-3
-- Legacy GLiNER-pii-large fine-tune (8k pasos, con metricas de evaluacion): https://huggingface.co/arthrod/v1-deberta_large-token_level-1-7
-- Legacy DeBERTa-v3-small fallido (perdida estancada en 0): https://huggingface.co/arthrod/v1-deberta_small-token_level-0-6
+- Dataset de revision comparativa: https://huggingface.co/datasets/arthrod/gliner_review_comparison
+- Demo interactiva: https://huggingface.co/spaces/arthrod/gliner-opf-ptbr-pii-demo
+- Modelo legacy relacionado (mDeBERTa span): https://huggingface.co/arthrod/c3750-mdeberta_base-vanilla-1-2
+- Modelo legacy relacionado (Ettin-68M LoRA): https://huggingface.co/arthrod/v0-ettin68m-token_level-0-3
+- Modelo legacy relacionado (DeBERTa-large): https://huggingface.co/arthrod/v1-deberta_large-token_level-1-7
+- Modelo legacy relacionado (DeBERTa-small fallido): https://huggingface.co/arthrod/v1-deberta_small-token_level-0-6
+- Log de experimentos: https://huggingface.co/arthrod/attempt_vanilla

@@ -2,88 +2,88 @@
 
 ## Resumen
 
-FrankenGemma-26B-A4B-v1-i1-GGUF es una compilacion de cuantizaciones en formato GGUF del modelo FrankenGemma-26B-A4B-v1, desarrollado por EldritchLabs y cuantizado por mradermacher. Se trata de una variante del modelo Gemma de Google con 25.971.339.550 parametros totales, lo que confirma una arquitectura de mezcla de expertos (MoE) con aproximadamente 4.000 millones de parametros activos por token, tal como indica el sufijo A4B. Esta version esta pensada para inferencia local eficiente mediante llama.cpp y herramientas compatibles con GGUF.
+FrankenGemma-26B-A4B-v1-i1-GGUF es la versión cuantizada en formato GGUF del modelo FrankenGemma-26B-A4B-v1, desarrollado originalmente por EldritchLabs y cuantizado por mradermacher. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con aproximadamente 26.000 millones de parámetros totales y unos 4.000 millones de parámetros activos por token, construido a partir de la familia Gemma y fusionado mediante mergekit. Su enfoque declarado es la escritura creativa, la narración de ficción, el roleplay y la generación de tramas en géneros como terror, suspense, romance y ciencia ficción.
 
-El modelo base emplea la arquitectura Gemma de Google, adaptada por EldritchLabs bajo el nombre FrankenGemma. La cuantizacion i1 indica el uso de cuantizacion con matriz de importancia (imatrix), una tecnica que preserva mejor la calidad al reducir la precision de los pesos, especialmente en modelos MoE donde algunos expertos reciben menos activaciones. El repositorio incluye un amplio abanico de niveles de cuantizacion, desde IQ1_S hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y consumo de memoria.
+El modelo se distribuye bajo licencia Apache 2.0 y está pensado para un uso sin censura (uncensored), con capacidad de generar contenido explícito o soez. La versión aquí descrita es la colección de cuantizaciones i1 (imatrix) generadas por mradermacher, que abarcan desde IQ1_S (8,6 GB) hasta Q6_K (23,3 GB), lo que permite desplegarlo en hardware de consumo con distintos compromisos de calidad y velocidad.
 
-La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo MoE de casi 26.000 millones de parametros en hardware de consumo, gracias a que solo se activan unos 4.000 millones de parametros por token y a las cuantizaciones agresivas disponibles. No obstante, la informacion publicada en el repositorio es muy limitada: no se detallan licencia, idiomas, datos de entrenamiento ni resultados de benchmarks, por lo que muchas especificaciones deben marcarse como no disponibles.
+La relevancia de esta ficha radica en que combina una arquitectura MoE de tamaño medio con un conjunto de cuantizaciones muy amplio, lo que facilita su ejecución local en GPUs de consumo. No obstante, la información pública sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada, y la model card original no detalla estos aspectos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), basada en Gemma |
-| Parametros totales | 25.971.339.550 |
-| Parametros activos | Aproximadamente 4.000 millones (segun el sufijo A4B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado con imatrix) |
+| Arquitectura | Transformer con Mixture of Experts (MoE), basado en la familia Gemma; fusión mediante mergekit |
+| Parámetros totales | 25.971.339.550 (aproximadamente 26B) |
+| Parámetros activos | Aproximadamente 4B (según el nombre A4B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | Inglés (según la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base original está en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base FrankenGemma-26B-A4B-v1 sigue la arquitectura Gemma de Google, configurada como mezcla de expertos con 25.971.339.550 parametros totales y aproximadamente 4.000 millones de parametros activos por token, segun se deduce del nombre del modelo. La cuantizacion ha sido realizada por mradermacher empleando matrices de importancia (imatrix) ponderadas, una tecnica que estima la relevancia de cada peso a partir de activaciones de calibracion para minimizar la perdida de calidad en cuantizaciones de baja precision. El repositorio incluye metadatos que indican el uso de quantize_version 2 y output_tensor_quantised 1, asi como la etiqueta nicoboss asociada al proceso de cuantizacion.
+El modelo base FrankenGemma-26B-A4B-v1 es una fusión (merge) de modelos de la familia Gemma realizada con mergekit, configurada como una arquitectura MoE con aproximadamente 26B parámetros totales y unos 4B activos por token. La etiqueta "dense" en los tags sugiere que algunos componentes del merge podrían provenir de modelos densos, mientras que "moe_della" apunta a una configuración MoE específica. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas del modelo base. La model card del repositorio cuantizado se limita a indicar que se trata de cuantizaciones ponderadas con imatrix del modelo original de EldritchLabs, sin aportar detalles adicionales sobre el entrenamiento o la arquitectura interna mas alla de lo inferible del nombre y del recuento de parametros.
+La cuantización i1 utiliza un archivo imatrix (matriz de importancia) para ponderar la cuantización de los tensores, lo que en la práctica mejora la calidad respecto a cuantizaciones estáticas del mismo tamaño. El repositorio incluye el archivo imatrix.gguf (0,2 GB) para que los usuarios puedan generar sus propias cuantizaciones. No se han documentado innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta conversational del repositorio sugiere un ajuste orientado a dialogos multi-turno.
-- Razonamiento y generacion de codigo: capacidades esperables en un modelo Gemma de esta escala, aunque no se documentan explicitamente.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto creativo y narrativo: ficción, relatos, novelas, guiones y poesía.
+- Escritura en géneros específicos: terror, suspense, romance, ciencia ficción y fantasía.
+- Roleplay y roleplaying conversacional, incluyendo escenarios multi-turno.
+- Generación de tramas y subtramas (plot generation, sub-plot generation).
+- Continuación de escenas (scene continue) y escritura vívida (vivid writing, vivid prosing).
+- Modo conversacional y generación de diálogo.
+- Contenido sin censura (uncensored), incluyendo lenguaje soez (swearing) y temáticas oscuras (dark writing).
+- Soporte de vision: la model card indica que es un modelo de visión y que los archivos mmproj, si existen, están en el repositorio estático.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: gracias a las cuantizaciones IQ2/IQ3 y Q4, el modelo puede ejecutarse en equipos con 16-24 GB de VRAM o incluso en configuraciones con RAM del sistema, permitiendo experimentar con un MoE de 26.000 millones de parametros sin infraestructura de datacenter.
-- Asistentes conversacionales autoalojados: la etiqueta conversational y el formato GGUF facilitan su integracion en aplicaciones de chat privadas mediante llama.cpp u Ollama, manteniendo los datos en local.
-- Prototipado rapido de aplicaciones de IA: al estar disponible en multiples niveles de cuantizacion, los desarrolladores pueden empezar con Q2_K o IQ2 para pruebas funcionales y escalar a Q5_K_M o Q6_K cuando la calidad sea prioritaria.
-- Despliegue en entornos con restricciones de memoria: las variantes IQ1_S e IQ2_XXS permiten ejecutar el modelo en hardware muy limitado, util para demos o validacion de pipelines antes de invertir en GPU.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes, lo que lo convierte en un banco de pruebas ideal para medir el impacto de la cuantizacion con imatrix en la calidad de un modelo MoE.
-- Investigacion sobre arquitecturas MoE eficientes: al activar solo unos 4.000 millones de parametros por token, el modelo permite estudiar el comportamiento de modelos dispersos en tareas de razonamiento y generacion con coste computacional reducido.
-- Fine-tuning y adaptacion posterior: aunque el formato GGUF no es el ideal para entrenamiento, el modelo base en safetensors puede servir como punto de partida para adaptaciones con LoRA en tareas especificas.
+- Generación de ficción por capítulos: el modelo puede producir relatos largos y coherentes en géneros como terror o ciencia ficción, manteniendo el tono y los personajes a lo largo de la narración gracias a su naturaleza conversacional y su entrenamiento orientado a la escritura creativa.
+- Roleplay interactivo: adecuado para aplicaciones de rol conversacional con personajes persistentes, donde el modelo mantiene una personalidad y un estilo definidos a lo largo de múltiples turnos.
+- Asistencia a escritores: generación de borradores, subtramas y escenas alternativas para autores que necesitan superar bloqueos creativos, con la ventaja de que el modelo no aplica filtros de contenido.
+- Creación de contenido para videojuegos narrativos: generación de diálogos y descripciones para juegos de rol o aventuras conversacionales, donde la ausencia de censura permite tramas más adultas.
+- Prototipado de chatbots de personaje: despliegue local de un asistente con personalidad definida para demos o pruebas de concepto, usando cuantizaciones Q4_K_M o Q5_K_M en GPUs de consumo.
+- Generación de contenido para comunidades de fanfiction: producción de relatos y continuaciones en géneros populares (romance, suspense) con un estilo vívido y sin restricciones temáticas.
+- Experimentación con modelos MoE en local: investigadores que quieran estudiar el comportamiento de un MoE de 26B con 4B activos en hardware asequible, gracias al amplio rango de cuantizaciones disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Las variantes IQ1_S e IQ2_XXS pueden ocupar del orden de 6-8 GB; las Q4_K_M en torno a 15-17 GB; las Q6_K alrededor de 21-23 GB. Estas cifras son estimaciones basadas en el tamano del repositorio (10,9 GB) y el numero de parametros, no datos oficiales.
-- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4_K_M o Q5_K_M; RTX 3090 o RTX 4080 para Q4; A100 40/80 GB o H100 para cuantizaciones altas y mayor contexto.
-- Cabe en GPU de consumo: si, en tarjetas con 16-24 GB para cuantizaciones medias; las variantes IQ2/IQ3 pueden caber en 12 GB con contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este tipo de modelos sin conversion.
-- Latencia y throughput estimados: no disponibles. Al ser un MoE con unos 4.000 millones de parametros activos, el throughput por token deberia ser considerablemente mayor que el de un modelo denso de 26.000 millones, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia según cuantización: desde aproximadamente 9-10 GB para IQ2_XXS/IQ2_XS hasta unos 23-24 GB para Q6_K; las cuantizaciones intermedias Q4_K_M ocupan alrededor de 17,3 GB y Q5_K_M unos 19,7 GB.
+- GPU recomendadas: para cuantizaciones altas (Q5_K_M, Q6_K) se recomienda una RTX 4090 (24 GB) o una A100/H100; para cuantizaciones medias (Q4_K_M, Q4_K_S) una RTX 3090/4090 o una RTX 4080 (16 GB) puede ser suficiente; para cuantizaciones bajas (IQ2, IQ3) una RTX 3060 de 12 GB o similar.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 12 GB o más, eligiendo la cuantización adecuada; las cuantizaciones IQ1/IQ2 permiten incluso GPUs de 8-10 GB, aunque con pérdida de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; también es posible usar vLLM o TGI si se convierte el modelo a safetensors, aunque no se documenta soporte oficial.
+- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la cuantización elegida. Al ser un MoE con 4B parámetros activos, la velocidad de generación debería ser superior a la de un modelo denso de 26B, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| FrankenGemma-26B-A4B-v1-i1-GGUF | 25.971.339.550 | ~4.000 millones | no disponible | no disponible | GGUF |
-| Mixtral 8x7B | 46.700 millones | ~12.900 millones | 32.768 tokens | Apache 2.0 | safetensors, GGUF |
-| Qwen1.5-MoE-A2.7B | 14.300 millones | ~2.700 millones | 32.768 tokens | Apache 2.0 | safetensors, GGUF |
-| Gemma 2 27B | 27.000 millones | denso | 8.192 tokens | Gemma Terms of Use | safetensors, GGUF |
-
-La comparativa se ofrece como referencia de categoria, ya que no se dispone de datos de rendimiento del modelo evaluado. Frente a Mixtral 8x7B, FrankenGemma tiene menos parametros totales y activos, lo que reduce los requisitos de memoria. Frente a Qwen1.5-MoE-A2.7B, es mas grande pero con mas parametros activos. Frente a Gemma 2 27B, la principal ventaja es la eficiencia de inferencia al ser MoE, aunque se desconoce su calidad relativa.
+| FrankenGemma-26B-A4B-v1 (este) | 26B totales / 4B activos | No disponible | Apache 2.0 | GGUF (i1 y estático) | Enfoque en ficción y roleplay sin censura |
+| Gemma 2 27B | 27B densos | 8K | Gemma license | Safetensors, GGUF | Modelo denso de Google, más restrictivo en contenido |
+| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32K | Apache 2.0 | Safetensors, GGUF | MoE más grande, mayor contexto, pero requiere más VRAM |
+| Qwen2.5 32B | 32B densos | 128K | Apache 2.0 | Safetensors, GGUF | Mayor contexto y capacidades multilingües, pero denso y más pesado |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta especificada en el repositorio, por lo que no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base de EldritchLabs antes de cualquier despliegue en produccion.
-- No se documentan los idiomas soportados; el rendimiento en castellano es incierto y requeriria evaluacion empirica.
-- No hay informacion sobre sesgos conocidos, datos de entrenamiento ni procesos de alineacion (RLHF/DPO), lo que dificulta evaluar riesgos de toxicidad o alucinacion.
-- Las cuantizaciones de baja precision (IQ1_S, IQ2_XXS, Q2_K) pueden degradar notablemente la calidad, especialmente en tareas de razonamiento y codigo; se recomienda Q4_K_M o superior para uso serio.
-- El formato GGUF limita el fine-tuning directo; para adaptaciones se deberia recurrir al modelo base en safetensors.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es muy reciente y carece de validacion comunitaria.
-- No se dispone de informacion sobre la longitud de contexto real del modelo, lo que impide garantizar conversaciones largas o procesamiento de documentos extensos.
-- Al ser una cuantizacion de un modelo de terceros, los errores de cuantizacion o de conversion no pueden descartarse sin pruebas adicionales.
+- Sesgos conocidos: al ser un modelo entrenado principalmente con datos en inglés y orientado a ficción, puede reflejar sesgos culturales y de género presentes en su corpus; no se documentan evaluaciones de sesgo.
+- Riesgo de alucinación: como todo modelo generativo, puede inventar hechos, nombres o detalles; en tareas de ficción esto es esperado, pero en usos informativos requiere verificación.
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada y el soporte multilingüe se limita al inglés según la model card; el rendimiento en castellano no está garantizado.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el modelo base puede heredar restricciones de la familia Gemma; conviene revisar los términos del modelo original de EldritchLabs.
+- Contenido sin censura: el modelo puede generar lenguaje soez, contenido violento o sexual; no es adecuado para aplicaciones dirigidas a menores o entornos con políticas de contenido estrictas.
+- Caveat para producción: la información sobre arquitectura interna, datos de entrenamiento y benchmarks es muy escasa; se recomienda evaluar el modelo en el dominio concreto antes de desplegarlo. Las cuantizaciones IQ1 e IQ2 pueden degradar notablemente la calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/FrankenGemma-26B-A4B-v1-i1-GGUF
-- Modelo base: https://huggingface.co/EldritchLabs/FrankenGemma-26B-A4B-v1
-- Herramienta de cuantizacion de mradermacher: no disponible en la informacion proporcionada
-- Paper o blog del modelo: no disponible en la informacion proporcionada
-- Demo o espacio interactivo: no disponible en la informacion proporcionada
+- [Hugging Face: mradermacher/FrankenGemma-26B-A4B-v1-i1-GGUF](https://huggingface.co/mradermacher/FrankenGemma-26B-A4B-v1-i1-GGUF)
+- [Modelo base: EldritchLabs/FrankenGemma-26B-A4B-v1](https://huggingface.co/EldritchLabs/FrankenGemma-26B-A4B-v1)
+- [Cuantizaciones estáticas: mradermacher/FrankenGemma-26B-A4B-v1-GGUF](https://huggingface.co/mradermacher/FrankenGemma-26B-A4B-v1-GGUF)
+- [Página de descargas del cuantizador](https://hf.tst.eu/model#FrankenGemma-26B-A4B-v1-i1-GGUF)
+- [README de referencia de TheBloke sobre GGUF](https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF)

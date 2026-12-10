@@ -2,109 +2,112 @@
 
 ## Resumen
 
-TAPIR (Tracking Any Point with per-frame Initialization and temporal Refinement) es un modelo de seguimiento de puntos arbitrarios en vídeo desarrollado originalmente por Google DeepMind (Doersch, Yang, Vecerik et al., 2023). El repositorio `fastforks/tapir` no contiene pesos propios: es una model card de integración que descarga los checkpoints oficiales de los autores y los verifica mediante SHA-256. El modelo resuelve el problema de rastrear cualquier punto `(t, x, y)` a lo largo de todos los fotogramas de un vídeo, devolviendo tanto la posición como la probabilidad de visibilidad en cada fotograma.
+TAPIR (Tracking Any Point with per-frame Initialization and temporal Refinement) es una red neuronal desarrollada por Google DeepMind (Doersch, Yang, Vecerik et al., 2023) para el seguimiento de cualquier punto a lo largo de un vídeo completo. El repositorio `fastforks/tapir` no contiene pesos propios: es una model card que documenta la integración de TAPIR y BootsTAPIR en la librería `fastforks`, con verificación de los pesos originales mediante SHA-256 y kernels optimizados para el backend `kernels`.
 
-La arquitectura combina un codificador ResNet que procesa cada fotograma a 256 x 256 píxeles, un volumen de coste que estima la posición inicial, visibilidad e incertidumbre de la consulta, y cuatro refinamientos de estilo PIPs que corrigen la trayectoria completa de forma conjunta mediante correlaciones locales y un mezclador MLP con convoluciones depthwise sobre los fotogramas de cada track. Se distribuyen dos variantes: `tapir@1` (entrenada sobre secuencias sintéticas Kubric MOVi-E) y `bootstapir@1` (entrenada adicionalmente con autoentrenamiento BootsTAP sobre unos 15 millones de clips de vídeo real no etiquetados).
+El modelo resuelve la tarea de point tracking offline: dada una secuencia de fotogramas y un conjunto de puntos de consulta `(t, x, y)`, devuelve la posición de cada punto en todos los fotogramas y la probabilidad de que sea visible. Es relevante porque ofrece una implementación portable y verificable de un modelo de referencia en el estado del arte del seguimiento de puntos, con licencia Apache-2.0 y uso comercial permitido.
 
-La relevancia actual radica en que ofrece seguimiento denso offline con precisión cercana al estado del arte en el protocolo TAP-Vid, licencia Apache-2.0 para pesos y código, y una implementación optimizada (`fastforks`) con backends portable y kernels CUDA, además de soporte para `torch.compile` y TensorRT que reduce la latencia hasta 13,2 ms por clip en la variante BootsTAPIR.
+La arquitectura combina un encoder ResNet que procesa cada fotograma a 256 x 256, un cost volume por fotograma contra las características de la consulta y cuatro refinamientos estilo PIPs que corrigen la trayectoria completa de forma conjunta. La variante BootsTAPIR añade autoentrenamiento sobre aproximadamente 15 millones de clips de vídeo real no etiquetados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet encoder + cost volume + 4 refinamientos PIPs (correlaciones locales + MLP mixer depthwise) |
+| Arquitectura | ResNet encoder por fotograma + cost volume + 4 refinamientos PIPs (MLP mixer depthwise-conv sobre frames) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (vídeo completo; entrada H x W >= 32, múltiplo de 32) |
-| Tipos de cuantizacion | fp32, fp16 (TensorRT fp16 soportado) |
-| Idiomas soportados | no aplica (modelo de visión/vídeo, sin capacidades lingüísticas) |
+| Longitud de contexto | no aplica (ventana temporal: vídeo completo, offline) |
+| Tipos de cuantizacion | fp16, fp32 (soportados en la integración); no se documentan GGUF ni int8 |
+| Idiomas soportados | no disponible (modelo visual, sin procesamiento de lenguaje) |
 | Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | `.pt` (PyTorch checkpoints oficiales de DeepMind) |
+| Formato de pesos | `.pt` (PyTorch checkpoint); exportación a ONNX y TensorRT documentada |
+| Entrada | vídeo (fotogramas en orden) y puntos de consulta `(t, x, y)`; H x W >= 32, múltiplo de 32 |
+| Salidas | `tracks`, `visibility` |
+| Backends | `portable`, `kernels` |
+| Variantes | `bootstapir@1`, `tapir@1` |
 
 ## Arquitectura y entrenamiento
 
-TAPIR es una red de seguimiento de puntos totalmente feed-forward. Un codificador ResNet procesa cada fotograma redimensionado a 256 x 256 y genera un mapa de características. Para cada punto de consulta `(t, x, y)` se construye un volumen de coste contra las características del fotograma, del que se derivan la posición inicial, la visibilidad y una estimación de incertidumbre. Posteriormente, cuatro iteraciones de refinamiento de estilo PIPs combinan correlaciones locales con un mezclador MLP que aplica convoluciones depthwise a lo largo del eje temporal de cada track, corrigiendo la trayectoria completa de una sola pasada en lugar de frame a frame.
+TAPIR es una red de seguimiento de puntos offline. Un encoder ResNet procesa cada fotograma a resolución 256 x 256 y genera características. Para cada fotograma se calcula un cost volume contra las características de la consulta, del que se derivan la posición inicial, la visibilidad y la incertidumbre. A continuación, cuatro refinamientos estilo PIPs (correlaciones locales y un mixer MLP con convoluciones depthwise sobre los fotogramas de cada trayectoria) corrigen la trayectoria completa de una sola vez, en lugar de fotograma a fotograma.
 
-En cuanto a los datos, `tapir@1` se entrena sobre secuencias sintéticas Kubric MOVi-E (variante "panning"). `bootstapir@1` parte de esa base y se entrena adicionalmente con el método de autoentrenamiento BootsTAP (Doersch et al., 2024) sobre aproximadamente 15 millones de clips de vídeo real no etiquetados, que no se han publicado. No se especifica en la información disponible el número total de tokens ni detalles de RLHF/DPO (no aplicables a este dominio). La innovación técnica principal es el refinamiento conjunto de toda la trayectoria en una sola pasada, junto con la verificación criptográfica de pesos y la paridad numérica con el código original (diferencia máxima <= 3,5e-05 en CPU fp32).
+El entrenamiento de TAPIR se realiza sobre secuencias sintéticas Kubric MOVi-E (variante panning). BootsTAPIR parte de la misma red y se entrena adicionalmente con BootsTAP, un esquema de autoentrenamiento sobre aproximadamente 15 millones de clips de vídeo real no etiquetados (no publicados). No se documentan fases de RLHF ni DPO, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Seguimiento de puntos arbitrarios ("tracking any point") a lo largo de un vídeo completo, offline.
-- Entrada: secuencia de fotogramas y puntos de consulta `(t, x, y)`.
-- Salida: `tracks` (posición por fotograma) y `visibility` (probabilidad de visibilidad).
-- Manejo de oclusiones mediante la cabeza de visibilidad e incertidumbre.
-- Resolución de entrada flexible: cualquier H x W >= 32, con padding a múltiplo de 32; probado hasta 3000 x 4000.
-- Backends `portable` y `kernels` (CUDA), con soporte de `torch.compile` y TensorRT fp16.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües (es un modelo puramente visual).
+- Seguimiento de cualquier punto (Tracking Any Point) a lo largo de un vídeo completo, de forma offline.
+- Predicción de visibilidad por punto y fotograma, con salida de incertidumbre.
+- Soporte de resoluciones de entrada arbitrarias con H x W >= 32, redimensionadas a múltiplos de 32; probado hasta 3000 x 4000.
+- Ejecución en fp16 y fp32, con backends `portable` y `kernels`.
+- Exportación a ONNX y TensorRT para aceleración en producción.
+- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo puramente visual de keypoint detection y tracking.
 
 ## Casos de uso
 
-- **Postproducción y rotoscopia asistida**: seguir puntos de interés sobre un actor u objeto a lo largo de un plano para generar máscaras o trayectorias de estabilización; el modelo mantiene la identidad del punto durante oclusiones gracias a la cabeza de visibilidad.
-- **Estabilización de vídeo y motion tracking**: usar los tracks como correspondencias para estimar movimiento de cámara o compensar vibraciones en clips de dron o cámara en mano.
-- **Análisis deportivo**: rastrear articulaciones o el balón en secuencias de entrenamiento; la resolución de entrada flexible permite trabajar con metraje 4K reescalado.
-- **Robótica y manipulación**: seguimiento offline de puntos de agarre o marcadores en vídeos de demostración para extraer trayectorias de imitación.
-- **VFX y composición**: fijar elementos gráficos a superficies en movimiento a partir de tracks densos y su visibilidad por fotograma.
-- **Análisis biomédico de vídeo**: seguimiento de puntos anatómicos en grabaciones de procedimientos o de comportamiento animal, donde la consistencia temporal es crítica.
-- **Anotación automática de datasets**: preetiquetar tracks en vídeos para acelerar la revisión humana en pipelines de datos de visión.
+- Seguimiento de objetos en vídeo de vigilancia: dado un punto sobre un vehículo o una persona en el primer fotograma, el modelo devuelve su trayectoria y visibilidad en todos los fotogramas, lo que permite análisis de movimiento sin detección por fotograma.
+- Rotoscopia y postproducción: selección de puntos de referencia sobre un actor o un objeto para transferir máscaras y efectos a lo largo de un plano, aprovechando la corrección global de la trayectoria.
+- Análisis deportivo: seguimiento de articulaciones o del balón a partir de puntos anotados manualmente, con la visibilidad como indicador de oclusión.
+- Robótica y manipulación: seguimiento de puntos de agarre o de piezas en secuencias de cámara para estimar movimiento relativo entre fotogramas.
+- Biomedicina y microscopía: seguimiento de partículas o células en secuencias de imagen, usando la incertidumbre para filtrar detecciones poco fiables.
+- Evaluación de modelos de tracking: el repositorio sirve como referencia reproducible (SHA-256 verificado) para comparar implementaciones contra el código original de DeepMind en TAP-Vid DAVIS.
+- Procesamiento por lotes en GPU de consumo: con 480x854 y fp16, `tapir` tarda 141 ms con el backend `kernels` y consume 463 MiB asignados, lo que permite integrarlo en pipelines locales.
 
 ## Benchmarks y rendimiento
 
-Precisión en el protocolo TAP-Vid DAVIS (resolución 256 x 256, AJ / delta_avg / OA en %):
+Precisión en TAP-Vid DAVIS (protocolo query-first, AJ / delta_avg / OA en %):
 
-| Variante | Dataset | original fp32 | portable | kernels |
+| Variante | original fp32 | original fp16 | portable | portable fp32 | kernels |
+|---|---|---|---|---|---|
+| `bootstapir` (cada 3er vídeo) | 65,49 / 76,75 / 92,56 | 65,53 / 76,72 / 92,55 | 65,56 / 76,78 / 92,44 | 65,49 / 76,76 / 92,58 | 65,51 / 76,72 / 92,51 |
+| `bootstapir` (completo) | 62,27 / 74,62 / 89,67 | no disponible | 62,29 / 74,61 / 89,66 | 62,26 / 74,59 / 89,68 | 62,27 / 74,61 / 89,64 |
+| `tapir` (cada 3er vídeo) | 62,63 / 74,54 / 90,14 | 62,62 / 74,60 / 90,18 | 62,74 / 74,59 / 90,11 | 62,62 / 74,51 / 90,14 | 62,73 / 74,55 / 90,21 |
+
+Velocidad y memoria (sintético, 480x854, RTX 5060 Ti 16 GB):
+
+| Modelo | Tiempo original | Tiempo portable | Tiempo kernels | Memoria pico portable (MiB) |
 |---|---|---|---|---|
-| `bootstapir` | TAP-Vid DAVIS (query first, cada 3er vídeo) | 65,49 / 76,75 / 92,56 | 65,56 / 76,78 / 92,44 | 65,51 / 76,72 / 92,51 |
-| `bootstapir` | TAP-Vid DAVIS (query first, completo) | 62,27 / 74,62 / 89,67 | 62,29 / 74,61 / 89,66 | 62,27 / 74,61 / 89,64 |
-| `tapir` | TAP-Vid DAVIS (query first, cada 3er vídeo) | 62,63 / 74,54 / 90,14 | 62,74 / 74,59 / 90,11 | 62,73 / 74,55 / 90,21 |
-
-Latencia y memoria (vídeo sintético 480 x 854, RTX 5060 Ti 16 GB):
-
-| Modelo | Tiempo original | Tiempo portable | Tiempo kernels | Memoria pico (MiB, alloc/reserved) |
-|---|---|---|---|---|
-| `bootstapir` | 243 ms | 234 ms | 192 ms | 508 / 628 |
+| `bootstapir` | 243 ms | 233 ms | 191 ms | 499 / 568 |
 | `tapir` | 187 ms | 182 ms | 141 ms | 463 / 548 |
 
-Aceleración con TensorRT fp16 (480 x 854): `bootstapir` 13,2 ms y `tapir` 6,47 ms, con un coste de compilación en frío de 65,0 s y 55,2 s respectivamente.
+Aceleración con TensorRT fp16 a 480x854: `bootstapir` 13,2 ms (frente a 233 ms portable); `tapir` 6,47 ms (frente a 182 ms portable). El coste de preparación es alto: 207 s de compilación en frío y 65,0 s de build de ONNX y engine para `bootstapir`; 169 s y 55,2 s para `tapir`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 508 MiB asignados (628 MiB reservados) para `bootstapir` a 480 x 854 en fp16; hasta 5,6 GiB asignados (6,1 GiB reservados) a 3000 x 4000.
-- GPU recomendadas: cualquier GPU CUDA con al menos 8 GB para resoluciones moderadas; RTX 5060 Ti 16 GB es la referencia medida. Para 4K se recomienda 12-16 GB.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB o superiores para resoluciones habituales; en RTX 4090/5090 para 4K.
-- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (CUDA), `torch.compile` y TensorRT fp16. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
-- Latencia: 141-192 ms por clip a 480 x 854 con kernels; 6,47-13,2 ms con TensorRT fp16. Carga del modelo: 0,19-0,32 s en portable, 1,13-1,14 s con kernels.
+- VRAM estimada: 463-499 MiB asignados (548-568 MiB reservados) a 480x854 en fp16; 5,5-5,6 GiB asignados (6,0-6,1 GiB reservados) a 3000x4000.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; probado en RTX 5060 Ti 16 GB (sm_120). Para TensorRT se requiere GPU NVIDIA compatible.
+- Cabe en GPU de consumo: sí, con amplio margen en tarjetas de 8 GB o más para resoluciones habituales.
+- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), exportación a ONNX y TensorRT; no se documentan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia: 141-233 ms por clip sintético de 480x854 según backend; 6,47-13,2 ms con TensorRT fp16.
+- Arranque: carga de pesos entre 0,19 y 1,14 s según backend; primera llamada entre 0,66 y 0,90 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto temporal | Licencia | Disponibilidad |
+| Modelo | Enfoque | Contexto temporal | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| TAPIR / BootsTAPIR (este) | Seguimiento de puntos offline | Clip completo | Apache-2.0 | Pesos oficiales DeepMind + integración fastforks |
-| AllTracker | Seguimiento de puntos | Clip completo | no disponible en la información | no disponible |
-| LocoTrack | Seguimiento de puntos | Clip completo | no disponible en la información | no disponible |
-| TAPNext | Seguimiento online | Online | no disponible en la información | no disponible |
-| Track-On | Seguimiento online | Online | no disponible en la información | no disponible |
+| TAPIR / BootsTAPIR (este repo) | Cost volume + refinamiento PIPs offline | Vídeo completo | Apache-2.0 | Pesos en Google Cloud, verificación SHA-256 |
+| AllTracker | Tracking denso por fotograma | Online | no disponible | no disponible |
+| LocoTrack | Correlaciones locales | Vídeo completo | no disponible | no disponible |
+| TAPNext / Track-On | Tracking online | Online | no disponible | no disponible |
 
-Los modelos anteriores se citan en la model card como referencias del protocolo TAP-Vid, pero no se proporcionan sus especificaciones ni resultados comparativos detallados en la información disponible.
+Los datos de precisión de esta tabla proceden del protocolo TAP-Vid DAVIS documentado en la model card; no se dispone de especificaciones de parámetros ni licencias de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente visual: no procesa texto, audio ni lenguaje; los campos de idiomas y contexto lingüístico no aplican.
-- Seguimiento offline: requiere el vídeo completo (o una ventana) antes de producir la trayectoria; no está diseñado para streaming en tiempo real sin adaptación.
-- Resolución interna fija de 256 x 256 por fotograma: detalles finos pueden perderse en objetos pequeños o texturas de alta frecuencia.
-- Riesgo de deriva en secuencias largas con oclusiones prolongadas o cambios de apariencia severos, pese a la cabeza de visibilidad.
-- Los datos de entrenamiento de BootsTAP (unos 15 millones de clips reales) no se han publicado, lo que limita la reproducibilidad y el análisis de sesgos.
-- La model card advierte que el paquete original es de "research-use" y que deben revisarse las cadenas de licencia antes de cualquier otro uso, aunque los pesos figuran como Apache-2.0 y con uso comercial permitido.
-- El repositorio no aloja pesos: depende de enlaces externos de Google Cloud Storage, con verificación SHA-256 obligatoria.
-- No se han publicado análisis de sesgos demográficos ni de robustez ante dominios visuales distintos de los evaluados.
+- El repositorio no aloja pesos: la librería descarga los checkpoints originales de Google Cloud y los valida por SHA-256; sin acceso a esas URLs el modelo no es utilizable.
+- El entrenamiento de BootsTAPIR usa aproximadamente 15 millones de clips de vídeo real no publicados, lo que impide reproducir el entrenamiento y auditar la composición de los datos.
+- La licencia Apache-2.0 permite uso comercial, pero la model card advierte de que el paquete original es de uso de investigación y recomienda revisar las cadenas de licencia antes de cualquier otro uso.
+- El modelo es offline: requiere el vídeo completo en memoria, lo que limita su uso en streaming o en tiempo real con vídeos largos.
+- No procesa lenguaje ni audio; no dispone de tool calling ni capacidades de agente.
+- La precisión cae en el conjunto completo de TAP-Vid DAVIS frente al subconjunto de un tercio de vídeos (AJ 62,27 frente a 65,49 en `bootstapir`), lo que indica variabilidad entre secuencias.
+- La compilación con TensorRT exige varios minutos de preparación en frío, poco adecuada para despliegues efímeros.
+- No se documentan sesgos específicos ni tasas de alucinación; al ser un modelo de regresión de coordenadas, los errores se manifiestan como derivas de trayectoria y falsos positivos de visibilidad.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/tapir
 - Repositorio de código fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original de DeepMind: https://github.com/google-deepmind/tapnet (commit `ceedd60bb9f6`)
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Código original de DeepMind (tapnet, commit ceedd60bb9f6): https://github.com/google-deepmind/tapnet
 - Pesos BootsTAPIR: https://storage.googleapis.com/dm-tapnet/bootstap/bootstapir_checkpoint_v2.pt
 - Pesos TAPIR: https://storage.googleapis.com/dm-tapnet/tapir_checkpoint_panning.pt
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
 - Definición de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/tracking/models/tapir/card.toml
-- Evidencia de licencia: https://github.com/google-deepmind/tapnet/blob/ceedd60bb9f6c9f7c74796e4445aff6c6ddf7c9b/README.md#license-and-disclaimer
+- Evidencia de licencia del proyecto original: https://github.com/google-deepmind/tapnet/blob/ceedd60bb9f6c9f7c74796e4445aff6c6ddf7c9b/README.md#license-and-disclaimer

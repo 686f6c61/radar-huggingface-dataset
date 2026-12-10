@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/ai-text-forensics-guard-tiny-en",
   "created_at": "2026-11-25T02:17:51.000Z",
-  "updated_at": "2026-11-30T22:03:12.000Z",
+  "updated_at": "2026-12-09T11:33:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -46,8 +46,8 @@
   "trending_score": 0,
   "parameters": 32031746,
   "parameters_human": "32.0M",
-  "storage_bytes": 782392964,
-  "storage_human": "782 MB",
+  "storage_bytes": 1173589445,
+  "storage_human": "1.2 GB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-32m",
   "formats": [
@@ -64,67 +64,53 @@
   "renamed_at": null,
   "benchmarks": [
     {
+      "task": "Strictly OOD 6-Suite AI-Text Forensics Composite (Unweighted Macro Avg)",
+      "dataset": "6-Suite Strictly OOD AI-Text Forensics Benchmark",
+      "metric": "OOD-6 Mean ROC-AUC",
+      "value": 0.9676
+    },
+    {
+      "task": "Strictly OOD 6-Suite AI-Text Forensics Composite (Unweighted Macro Avg)",
+      "dataset": "6-Suite Strictly OOD AI-Text Forensics Benchmark",
+      "metric": "OOD-6 Mean TPR@5%FPR",
+      "value": 0.8583
+    },
+    {
       "task": "2nd-Pass Adversarial Humanized AI vs. Non-Native ESL Human Essays (OOD)",
-      "dataset": "Tamarillo/ai-text-forensics-2026 (Phi-4-mini Humanized) vs. IELTS ESL Human Essays (OOD)",
+      "dataset": "Phi-4-mini Humanized AI vs. IELTS ESL Human Essays (OOD, n=1,500)",
       "metric": "ROC-AUC",
-      "value": 0.9896
+      "value": 0.9916
     },
     {
       "task": "2nd-Pass Adversarial Humanized AI vs. Non-Native ESL Human Essays (OOD)",
-      "dataset": "Tamarillo/ai-text-forensics-2026 (Phi-4-mini Humanized) vs. IELTS ESL Human Essays (OOD)",
+      "dataset": "Phi-4-mini Humanized AI vs. IELTS ESL Human Essays (OOD, n=1,500)",
       "metric": "TPR@5%FPR",
-      "value": 0.96
+      "value": 0.9833
     },
     {
       "task": "2nd-Pass Adversarial Humanized AI vs. Non-Native ESL Human Essays (OOD)",
-      "dataset": "Tamarillo/ai-text-forensics-2026 (Phi-4-mini Humanized) vs. IELTS ESL Human Essays (OOD)",
+      "dataset": "Phi-4-mini Humanized AI vs. IELTS ESL Human Essays (OOD, n=1,500)",
       "metric": "Macro-F1",
-      "value": 0.9142
+      "value": 0.9372
     },
     {
       "task": "Non-Native English (ESL) Human False-Positive Audit (OOD)",
-      "dataset": "chillies/ielts-writing-task2-essays (100% Human ESL Essays, OOD)",
-      "metric": "False Positive Rate @ 0.50",
-      "value": 0.07
+      "dataset": "chillies/ielts-writing-task2-essays (100% Human ESL Essays, OOD, n=1,200)",
+      "metric": "False Positive Rate @ 0.50 (raw logits)",
+      "value": 0.0475
     },
     {
       "task": "Strictly Unseen 2025-2026 Open-Weight LLM Forensics (OOD)",
-      "dataset": "DeepSeek-R1-Distill-Llama-8B Clean & Adversarial (OOD)",
+      "dataset": "DeepSeek-R1-Distill-Llama-8B Clean & Adversarial (OOD, n=1,554)",
       "metric": "ROC-AUC",
-      "value": 0.9975
+      "value": 0.997
     },
     {
       "task": "Strictly Unseen 2025-2026 Open-Weight LLM Forensics (OOD)",
-      "dataset": "DeepSeek-R1-Distill-Llama-8B Clean & Adversarial (OOD)",
+      "dataset": "DeepSeek-R1-Distill-Llama-8B Clean & Adversarial (OOD, n=1,554)",
       "metric": "TPR@5%FPR",
-      "value": 0.9901
+      "value": 0.994
     }
   ],
-  "sources": [
-    {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
-    },
-    {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
-    },
-    {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …Read more"
-    }
-  ]
+  "sources": []
 }

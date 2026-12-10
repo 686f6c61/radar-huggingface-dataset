@@ -2,84 +2,83 @@
 
 ## Resumen
 
-Kucing TTS Eda Expression 0.2 es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify, publicado bajo licencia Apache-2.0. Se trata de una variante del modelo Kucing TTS que incorpora etiquetas de expresión emocional en línea dentro del texto de entrada, lo que permite modificar parámetros prosódicos como la frecuencia fundamental (F0), la velocidad y la energía antes de la etapa de vocoder, además de insertar clips cortos con la voz de Eda para eventos como risas o suspiros.
+Kucing TTS: Eda Expression 0.2 es un modelo de sintesis de voz (text-to-speech) en formato ONNX desarrollado por Suarify, orientado especificamente al idioma malayo (codigo `ms`). Se trata de la version 0.2 de una variante expresiva del sistema Kucing TTS, en la que el texto de entrada puede ir anotado con etiquetas de estilo y de evento que modifican la prosodia de la voz generada. El modelo emplea el pipeline `style_text_to_speech_2` y se distribuye como un unico grafo ONNX cuantizado de 8,46 MB (8.462.021 bytes), lo que lo situa en la categoria de modelos ligeros aptos para inferencia en navegador o en dispositivos con recursos limitados.
 
-El modelo se distribuye exclusivamente en formato ONNX cuantizado con un tamaño de 8,46 MB, lo que lo hace extremadamente ligero y apto para inferencia en navegador o en dispositivos con recursos limitados. La versión 0.2 introduce un grafo compatible con WebGPU (elimina operaciones en float64 y acota los límites de slice en int64), manteniendo los pesos sin cambios respecto a la versión 0.1.
+La innovacion principal no reside en la arquitectura del sintetizador, sino en la capa de control expresivo: las etiquetas de estilo (`[sedih]`, `[gembira]`, `[marah]`, entre otras) aplican multiplicadores fijos de tono, volumen y velocidad de habla antes del vocoder, mientras que las etiquetas de evento (`[ketawa]`, `[hela]`, `[nangis]`, `[tercungap]`) insertan fragmentos cortos de audio pregrabados con la propia voz Eda. Es relevante ahora porque demuestra un enfoque de control expresivo de bajo coste computacional sobre un TTS compacto, sin necesidad de un modelo de emociones dedicado ni de un segundo pase de difusion.
 
-Su relevancia radica en la combinación de un tamaño mínimo, licencia permisiva y control expresivo explícito mediante etiquetas, lo que facilita su integración en aplicaciones de voz para malayo sin necesidad de infraestructura GPU dedicada. El alcance lingüístico se limita al malayo (código `ms`).
+El modelo es independiente dentro del ecosistema Suarify, se publica bajo licencia Apache-2.0 y la version 0.2 mantiene los pesos de la 0.1, limitandose a corregir el grafo para que sea seguro en WebGPU. No se ha publicado ninguna metrica de calidad (CER ni puntuacion de escucha) especifica para las variantes expresivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS estilo style_text_to_speech_2 con etapa de vocoder; detalles internos no publicados) |
-| Parametros totales | no disponible |
+| Arquitectura | TTS estilo (style_text_to_speech_2) con vocoder; grafo ONNX |
+| Parametros totales | no disponible (pesos empaquetados en 8.462.021 bytes) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX cuantizado (`onnx/model_quantized.onnx`); no se detallan otros niveles |
+| Tipos de cuantizacion | modelo cuantizado (`model_quantized.onnx`); no se detallan los esquemas |
 | Idiomas soportados | malayo (`ms`) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de la etiqueta `style_text_to_speech_2` y la mención de una etapa de vocoder posterior al modelado prosódico. El mecanismo de expresión funciona en dos vías: las etiquetas de estilo (`[sedih]`, `[gembira]`, `[marah]`, `[takut]`, `[terkejut]`, `[tenang]`, `[keliru]`/`[bingung]`, `[kecewa]`, `[penat]`) modifican F0, velocidad y energía antes del vocoder, mientras que las etiquetas de evento (`[ketawa]`, `[hela]`, `[nangis]`, `[tercungap]`) insertan clips cortos con la voz del personaje Eda.
+La informacion disponible no detalla la arquitectura interna del sintetizador mas alla de su clasificacion como `style_text_to_speech_2` y de la presencia de un vocoder al que se aplican los ajustes de prosodia. El control expresivo se implementa en dos capas: las etiquetas de estilo actuan como multiplicadores fijos de tono, sonoridad y velocidad de habla antes del vocoder, de modo que no constituyen emociones actuadas sino transformaciones deterministas de la senal; las etiquetas de evento insertan clips cortos locutados por la propia voz Eda. El modelo se distribuye como un grafo ONNX cuantizado de 8,46 MB, lo que sugiere una red de dimensiones reducidas optimizada para inferencia ligera.
 
-No se han publicado datos sobre el volumen de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La versión 0.2 no altera los pesos: únicamente reescribe el grafo ONNX para eliminar operaciones en float64 y acotar los índices de slice en int64, con el objetivo de garantizar compatibilidad con WebGPU.
+No se han publicado datos sobre el corpus de entrenamiento (numero de horas, composicion del dataset, hablantes), ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o fine-tuning expresivo supervisado. La version 0.2 no modifica los pesos respecto a la 0.1: el cambio declarado es la conversion a un grafo seguro para WebGPU, lo que habilita la ejecucion en navegadores con aceleracion por GPU. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Síntesis de voz en malayo a partir de texto con control expresivo mediante etiquetas en línea.
-- Modulación prosódica de nueve estilos emocionales que afectan a F0, velocidad y energía.
-- Inserción de cuatro eventos vocales no lingüísticos (risa, suspiro, llanto, jadeo).
-- Ejecución en formato ONNX cuantizado de 8,46 MB, apta para entornos con recursos limitados.
-- Compatibilidad con WebGPU gracias al grafo revisado de la versión 0.2.
-- No se documenta soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
-- Capacidad multilingüe limitada al malayo.
+- Sintesis de voz a partir de texto en malayo, con salida de audio generada por el vocoder.
+- Control de estilo mediante etiquetas inline: `[sedih]`, `[gembira]`, `[marah]`, `[takut]`, `[terkejut]`, `[tenang]`, `[keliru]`/`[bingung]`, `[kecewa]` y `[penat]`.
+- Insercion de eventos sonoros con la propia voz del personaje: `[ketawa]`, `[hela]`, `[nangis]` y `[tercungap]`.
+- Modificacion determinista de tono, volumen y velocidad de habla por etiqueta de estilo.
+- Ejecucion en navegador mediante WebGPU, gracias al grafo ONNX compatible.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Capacidad multilingue limitada al malayo (`ms`).
 
 ## Casos de uso
 
-- Asistentes de voz en malayo para aplicaciones móviles: el modelo puede generar respuestas habladas con tono adecuado al contexto (por ejemplo, `[tenang]` para calmar a un usuario) con un peso de 8,46 MB que cabe en el bundle de una app.
-- Audiolibros y narración expresiva: la inserción de etiquetas de estilo permite alternar emociones entre pasajes y añadir eventos como `[ketawa]` o `[hela]` para enriquecer la narración sin cambiar de modelo.
-- Contenido para redes sociales y vídeos cortos: generación rápida de locuciones con matices emocionales en malayo, integrable en pipelines de edición automatizada.
-- Prototipado de interfaces conversacionales: el tamaño reducido y el formato ONNX permiten desplegar el modelo en el navegador con WebGPU para demos interactivas sin backend.
-- Accesibilidad: conversión de texto a voz con entonación emocional para lectores de pantalla dirigidos a usuarios malayohablantes.
-- Doblaje y localización de contenido: generación de voces con expresividad controlada para versiones en malayo de material audiovisual, usando las etiquetas de evento para reacciones puntuales.
-- Pruebas de experiencia de usuario en productos de voz: iteración rápida sobre distintos estilos emocionales sin necesidad de infraestructura GPU.
+- **Prototipado de asistentes de voz en malayo**: el modelo permite generar respuestas habladas con entonacion controlada mediante etiquetas de estilo, adecuado para validar flujos conversacionales antes de invertir en un TTS de mayor tamano.
+- **Contenido educativo y de aprendizaje de idiomas**: las frases de ejemplo de la model card muestran como ilustrar estados de animo con la misma voz, util para materiales de comprension auditiva o para ensenar matices prosodicos del malayo.
+- **Interfaces web con voz integrada**: al ser un ONNX de 8,46 MB seguro para WebGPU, puede desplegarse del lado del cliente en el navegador sin enviar texto a un servidor, lo que reduce latencia y coste de infraestructura.
+- **Prototipos de personajes virtuales y videojuegos**: las etiquetas de evento (`[ketawa]`, `[nangis]`, `[hela]`) permiten enriquecer dialogos con reacciones vocales sin grabar clips adicionales por personaje.
+- **Accesibilidad y lectura en voz alta**: sintesis local de textos en malayo con control de velocidad y tono, util para aplicaciones de lectura asistida en dispositivos modestos.
+- **Generacion de borradores de audio para doblaje o podcast**: produccion rapida de locuciones de referencia con distintas emociones para revision editorial antes de una grabacion profesional.
+- **Pruebas automatizadas de pipelines de audio**: su tamano reducido y su formato ONNX facilitan incluirlo en tests de integracion de sistemas de voz sin consumir GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no existe una puntuacion CER ni una puntuacion de escucha separada para las variantes expresivas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el artefacto ONNX cuantizado ocupa 8,46 MB, por lo que la huella de memoria es mínima (no se publica cifra exacta de VRAM en ejecución).
-- GPU recomendadas: cualquier GPU integrada o dedicada es suficiente; no se requiere A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo y en hardware de gama baja; también es viable en CPU.
-- Opciones de despliegue: ONNX Runtime (incluido WebGPU en navegador); el ejemplo de la model card usa la librería `kucing` con `Kucing('onnx/model_quantized.onnx')`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: inferior a 1 GB; el grafo ONNX ocupa 8,46 MB y el modelo esta cuantizado, por lo que cabe en cualquier GPU consumer actual e incluso en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte WebGPU (navegadores Chromium recientes) o con runtime ONNX deberia ser suficiente.
+- Cabe en GPU consumer: si, practicamente en todas las tarjetas graficas modernas, y tambien en CPU.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML), WebGPU en navegador y el paquete Python `kucing` mostrado en la model card (`from kucing import Kucing`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tamano | Formato | Licencia | Control expresivo |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Kucing TTS Eda Expression 0.2 | Malayo | 8,46 MB (ONNX cuantizado) | ONNX | Apache-2.0 | Etiquetas de estilo y evento |
-| Kucing TTS (variantes base de Suarify) | Malayo | no disponible | ONNX | Apache-2.0 (segun repositorio del autor) | no disponible en la informacion proporcionada |
-| Modelos TTS multilingües de gran tamano (p. ej. familia XTTS) | Multilingüe | Cientos de MB a GB | PyTorch, ONNX | Varía segun modelo | Clonación de voz y estilo, sin etiquetas en linea equivalentes documentadas |
+| Kucing TTS: Eda Expression 0.2 | no disponible (8,46 MB ONNX) | no disponible | malayo | Apache-2.0 | ONNX |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta malayo; no se debe esperar calidad en otros idiomas.
-- No se han publicado evaluaciones de sesgos; al ser un modelo de voz, puede heredar sesgos prosódicos o de pronunciación del dataset de entrenamiento no documentado.
-- Riesgo de alucinación no aplica en el sentido textual, pero la síntesis puede producir pronunciaciones incorrectas en palabras fuera del dominio de entrenamiento.
-- Las etiquetas de expresión y evento deben escribirse con la sintaxis exacta (`[sedih]`, `[ketawa]`, etc.); un uso incorrecto puede degradar la salida o ignorarse.
-- La licencia Apache-2.0 permite uso comercial, pero el autor se declara modelo independiente de Suarify; conviene verificar derechos sobre la voz del personaje Eda si se usa en productos comerciales.
-- El repo tiene 0,0 GB de tamano reportado y solo 30 descargas, lo que sugiere poca validación comunitaria; no hay benchmarks ni métricas de calidad publicadas.
-- No se documentan limitaciones de longitud de texto de entrada; textos largos podrían requerir segmentación manual.
-- El soporte WebGPU depende del navegador y del backend ONNX Runtime; no se garantiza en todos los entornos.
+- El soporte linguistico se limita al malayo (`ms`); no se documentan otras lenguas.
+- Las etiquetas de estilo aplican multiplicadores fijos de tono, volumen y velocidad, no emociones actuadas; el resultado puede sonar mecanico en comparacion con un TTS expresivo basado en modelos de emociones.
+- No se han publicado metricas objetivas (CER) ni subjetivas (puntuacion de escucha) para esta variante, por lo que la calidad percibida no esta cuantificada.
+- Riesgo de alucinacion acustica o artefactos en entradas fuera de distribucion o con etiquetas mal formadas; no se documenta el comportamiento ante texto no malayo.
+- La model card solicita declarar explicitamente el uso de voz sintetica cuando se utilice el audio generado.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre derechos de la voz del personaje Eda.
+- Al ser un modelo de 8,46 MB, es probable que la calidad y la naturalidad queden por debajo de sistemas TTS de mayor tamano; no se aportan datos que permitan confirmarlo.
+- La version 0.2 no cambia los pesos respecto a la 0.1, de modo que las limitaciones de calidad de la version anterior se mantienen.
 
 ## Enlaces
 
-- [Hugging Face: Suarify/kucing-tts-eda-expression-0.2](https://huggingface.co/Suarify/kucing-tts-eda-expression-0.2)
+- Modelo en Hugging Face: https://huggingface.co/Suarify/kucing-tts-eda-expression-0.2

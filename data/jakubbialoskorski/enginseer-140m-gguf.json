@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Schematics Minecraft Maps | Planet Minecraft Community",
-      "url": "https://www.planetminecraft.com/projects/tag/schematics/",
-      "snippet": "Browse and download Minecraft Schematics Maps by the Planet Minecraft community."
-    },
-    {
-      "title": "Abfielder's Minecraft Schematics",
-      "url": "https://abfielder.com/",
-      "snippet": "Abfielder's minecraft schematics website, hosting 1000's of Minecraft Schematics, Litematics, Skins and Datapacks all free."
-    },
-    {
-      "title": "Litematica Schematics - Free Minecraft Schematics | MineSchematic",
-      "url": "https://mineschematic.com/",
-      "snippet": "Browse and download free Litematica schematics and Minecraft schematics: houses, farms, redstone and megabuilds. Preview any …"
-    },
-    {
-      "title": "Minecraft Schematics - Download Minecraft Builds, Maps and Creations",
-      "url": "https://www.minecraft-schematics.com/",
-      "snippet": "Browse and download Minecraft schematics, builds, maps, houses, castles, farms, and other Minecraft creations shared by the …"
-    },
-    {
-      "title": "Minecraft Schematics — Litematica, WorldEdit & Online Install",
-      "url": "https://mcbuild.org/schematics/",
-      "snippet": "Download 12,000+ Minecraft schematics as .litematic (Litematica mod), .schem (WorldEdit / FAWE) or legacy .schematic — or install …"
-    }
-  ]
+  "sources": []
 }

@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Microsoft Community",
-      "url": "https://answers.microsoft.com/en-us/windows/forum/all/ark-survival-evolved-for-microsoft-10/dd1b6812-166f-4875-846a-5c6feddcd590",
-      "snippet": ""
-    },
-    {
-      "title": "OneScience-Group/NABP-LSTM-Att · Hugging Face",
-      "url": "https://huggingface.co/OneScience-Group/NABP-LSTM-Att",
-      "snippet": "NABP-LSTM-Att is a binary classification model that predicts whether a nanobody binds to an antigen using sequence information only."
-    },
-    {
-      "title": "Microsoft Community",
-      "url": "https://answers.microsoft.com/en-us/outlook_com/forum/all/security-issue-im-moving-out-of-microsoft/b0c5dce4-4465-436a-8cdc-09daf77a70c8",
-      "snippet": ""
-    },
-    {
-      "title": "GitHub - FMoonlightS/NABP-LSTM-Att",
-      "url": "https://github.com/FMoonlightS/NABP-LSTM-Att",
-      "snippet": "This research introduces NABP-LSTM-Att, a deep learning model designed to predict nanobody-antigen binding solely from sequence information. NABP-LSTM-Att leverages bidirectional long short-term memory (biLSTM) to capture both long- and short-term dependencies within nanobody and antigen sequences, combined with a soft attention mechanism to ..."
-    },
-    {
-      "title": "Microsoft Community",
-      "url": "https://answers.microsoft.com/en-us/msoffice/forum/all/insert-macro-crashes-when-used-in-a-filtered-list/da53b7a2-184b-46fe-a367-698339cde5e4",
-      "snippet": ""
-    }
-  ]
+  "sources": []
 }

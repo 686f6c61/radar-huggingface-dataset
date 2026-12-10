@@ -2,85 +2,95 @@
 
 ## Resumen
 
-Sweep_Qwen-1B_ppcl_lr1e-05_js1.0 es un modelo de lenguaje de tipo text-generation publicado por la organizacion prompt-agnostic-language-models en Hugging Face. Se trata de un fine-tuning del modelo base Qwen/Qwen3-0.6B-Base, con 751.632.384 parametros totales segun los pesos en safetensors, lo que lo situa en la categoria de modelos pequenos (sub-1B) orientados a generacion de texto conversacional. El nombre del repositorio sugiere un experimento de barrido (sweep) con una tecnica denominada "ppcl" y un learning rate de 1e-05, aunque no se detalla su significado en la informacion disponible.
+`sweep_Qwen-1B_ppcl_lr1e-05_js1.0` es un checkpoint de investigación publicado por el colectivo `prompt-agnostic-language-models` dentro de un barrido de hiperparámetros (sweep) orientado al entrenamiento de modelos de lenguaje agnósticos al prompt. El modelo parte de `Qwen/Qwen3-0.6B-Base`, un transformer decoder-only de la familia Qwen3, y se afina con la técnica denominada PPCL (probablemente un objetivo de entrenamiento propio del proyecto) con una tasa de aprendizaje de 1e-05 y un parámetro `js` de 1.0, valores que dan nombre al checkpoint.
 
-El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, pero el acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face para descargarlo. La relevancia actual radica en su tamano reducido, que permite despliegue en hardware modesto, y en su vinculacion con la familia Qwen3, conocida por su buen rendimiento en tareas de razonamiento y generacion multilingue en formatos compactos.
+El resultado es un modelo de 751.632.384 parámetros (aproximadamente 0,75 mil millones), con licencia Apache 2.0 y pesos en formato safetensors, pensado para experimentación en generación de texto y conversación. Su relevancia es acotada: se trata de un artefacto de investigación con 17 descargas y sin likes, no un modelo de producción, y su acceso está restringido en Hugging Face (requiere aceptar condiciones).
 
-No obstante, la informacion publica disponible es muy limitada: no se especifican idiomas soportados, longitud de contexto, datos de entrenamiento ni resultados de benchmarks. Esta ficha se limita a los datos verificables del repositorio y a las caracteristicas conocidas del modelo base Qwen3-0.6B-Base.
+La ficha se basa únicamente en los metadatos disponibles; la model card no aporta detalles sobre composición del dataset, número de tokens de entrenamiento ni resultados de evaluación, por lo que numerosos campos se marcan como "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B-Base); detalles especificos no disponibles |
-| Parametros totales | 751.632.384 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; se asume compatibilidad con cuantizacion estandar de transformers, pero no confirmado) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (familia Qwen3) |
+| Parámetros totales | 751.632.384 |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3-0.6B-Base |
+| Acceso | restringido (gated) |
+| Tamaño del repositorio | 1,5 GB |
+| Librería | transformers |
+| Pipeline | text-generation |
+| Descargas / likes | 17 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del checkpoint Qwen/Qwen3-0.6B-Base, un transformer decoder-only de la familia Qwen3. La arquitectura subyacente corresponde a la de Qwen3 en su variante de 0.6B parametros, aunque no se detallan en la informacion proporcionada aspectos como el numero de capas, dimensiones ocultas, mecanismo de atencion (estandar o con variantes como GQA) ni la funcion de activacion.
+La arquitectura subyacente es la de Qwen3-0.6B-Base: un transformer decoder-only denso con atención causal estándar, tokenizador multilingüe de Qwen y los componentes habituales de la familia Qwen3 (normalización RMSNorm, activaciones SwiGLU y embeddings rotatorios). El checkpoint conserva esa estructura y solo modifica los pesos mediante el ajuste fino descrito a continuación.
 
-Respecto al entrenamiento, el nombre del repositorio indica un barrido de hiperparametros con learning rate 1e-05 y un componente "ppcl" (posiblemente una tecnica de entrenamiento o perdida especifica), pero no se aporta informacion sobre el volumen de tokens, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El dataset referenciado en las etiquetas es prompt-agnostic-language-models/pal-results, lo que sugiere un conjunto de resultados de evaluacion mas que de entrenamiento, aunque esto no se confirma. Tampoco se dispone de detalles sobre el proceso de alineacion o instruccion.
+El entrenamiento consiste en un fine-tuning sobre el modelo base usando la técnica PPCL con tasa de aprendizaje 1e-05 y `js=1.0`, según la nomenclatura del repositorio. No se dispone de información sobre el número de tokens, la composición del dataset, el uso de RLHF/DPO ni detalles del objetivo PPCL en los metadatos proporcionados. Los tags del repositorio apuntan a dos artículos (arXiv:2610.37683 y arXiv:2505.09388) y a dos datasets del propio proyecto (`pal-results-emnlp2026` y `pal-results`), lo que sugiere que el checkpoint forma parte de un estudio empírico sobre modelos agnósticos al prompt presentado en EMNLP 2026.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es text-generation y la tarea conversacional, por lo que se espera capacidad de mantener dialogos multi-turno, aunque sin datos concretos de calidad.
-- Razonamiento y codigo: al derivar de Qwen3-0.6B-Base, se heredan las capacidades del modelo base en tareas de razonamiento, matematicas y generacion de codigo, si bien el fine-tuning especifico podria alterarlas y no se documenta su impacto.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se especifican idiomas).
-- Capacidades especiales (thinking mode, vision, audio): no disponibles; el modelo base Qwen3 incluye modo de razonamiento, pero no se confirma que este fine-tuning lo conserve.
+- Generación de texto autoregresiva y conversación multi-turno, heredadas de Qwen3-0.6B-Base.
+- Razonamiento básico y respuesta a instrucciones, aunque sin datos de evaluación que lo confirmen.
+- Capacidad multilingüe potencial (el tokenizador de Qwen3 cubre decenas de idiomas), si bien los idiomas exactos del ajuste no están documentados.
+- No hay evidencia de soporte de tool calling, function calling ni modo agente.
+- No hay evidencia de modo thinking, visión, audio ni otras modalidades.
+- No se documenta ningún mecanismo especial de decodificación especulativa ni atención lineal.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: con 751M de parametros, el modelo puede ejecutarse en una GPU de consumo y servir como base para experimentar con dialogos multi-turno antes de escalar a modelos mayores.
-- Generacion de texto en entornos con recursos limitados: su tamano permite desplegarlo en dispositivos con poca VRAM (por ejemplo, portatiles con GPU integrada o CPUs), adecuado para demos y pruebas de concepto.
-- Fine-tuning adicional sobre dominios especificos: al ser un checkpoint pequeno y con licencia Apache 2.0, es un punto de partida economico para ajustar tareas concretas (clasificacion, extraccion, resumen) con presupuesto reducido.
-- Investigacion en metodos de entrenamiento: el nombre del repositorio sugiere que forma parte de un barrido de hiperparametros, por lo que puede interesar a investigadores que estudien el efecto de learning rates y tecnicas como "ppcl" en modelos pequenos.
-- Generacion de contenido asistida en aplicaciones de bajo coste: integrable en pipelines de generacion de texto donde la latencia y el coste por inferencia sean criticos, aunque sin datos de throughput no se puede garantizar.
-- Educacion y experimentacion docente: su tamano y licencia permiten usarlo en cursos y talleres para ilustrar el ciclo completo de fine-tuning y despliegue de LLMs.
+- Investigación sobre robustez al prompt: el modelo sirve para reproducir los experimentos del barrido PPCL y comparar el efecto de `lr=1e-05` y `js=1.0` frente a otros checkpoints del mismo sweep.
+- Experimentos de ablación: al ser un punto concreto de un sweep, permite aislar la contribución de los hiperparámetros en tareas de generación controlada.
+- Prototipado rápido en local: con 0,75 mil millones de parámetros y pesos safetensors, cabe en GPUs de consumo para pruebas de inferencia sin requisitos de infraestructura.
+- Generación de texto de bajo coste: adecuado para tareas de completado o reescritura en entornos de desarrollo donde el coste computacional es prioritario.
+- Base para fine-tuning posterior: al estar bajo Apache 2.0 y derivar de Qwen3, puede reutilizarse como punto de partida en pipelines de ajuste con transformers.
+- Evaluación comparativa de checkpoints: útil como referencia en estudios que midan la sensibilidad de modelos pequeños a la formulación del prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 751M de parametros, en precision FP16 se requieren aproximadamente 1,5 GB solo para pesos; en cuantizacion de 8 bits, unos 0,8 GB; en 4 bits, alrededor de 0,4 GB. A esto hay que sumar la memoria para el contexto y el estado de atencion, que depende de la longitud de contexto (no disponible).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo en FP16 con contexto moderado; ejemplos: RTX 3050, RTX 4060, GTX 1660 Super. Para mayor throughput, A100 o H100 no son necesarias pero acelerarian la inferencia.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU consumer modernas, e incluso en CPU con llama.cpp u Ollama si se convierte a GGUF (aunque no se confirma que existan pesos GGUF publicados).
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta presente), y potencialmente vLLM, llama.cpp u Ollama si se generan los formatos correspondientes; no se confirma soporte oficial.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en fp16/bf16: aproximadamente 1,5 GB de pesos más overhead de activaciones y KV cache, en torno a 2-3 GB en la práctica.
+- VRAM estimada en cuantización de 8 bits: alrededor de 0,8-1 GB; en 4 bits, unos 0,5-0,7 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (RTX 3050, RTX 4060, RTX 4090); A100/H100 no son necesarias salvo para entrenamiento o lotes grandes.
+- Cabe en GPU de consumo: sí, incluidas GTX 1660, RTX 3060 y superiores.
+- Opciones de despliegue: transformers (librería nativa del checkpoint), text-generation-inference (el repo incluye el tag `text-generation-inference` y `endpoints_compatible`), y conversión a GGUF para llama.cpp u Ollama si se generan los ficheros correspondientes (no publicados por el autor).
+- Latencia y throughput: no disponibles; para un modelo de este tamaño se esperan decenas de tokens por segundo en GPU de consumo, pero no hay mediciones oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sweep_Qwen-1B_ppcl_lr1e-05_js1.0 | 751.632.384 | No disponible | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen3-0.6B-Base | ~0,6B | No disponible en esta ficha (segun Qwen3, 32K nativo) | Apache 2.0 | Publico en Hugging Face |
-| Qwen/Qwen3-0.6B | ~0,6B | No disponible en esta ficha (segun Qwen3, 32K nativo) | Apache 2.0 | Publico en Hugging Face |
-| TinyLlama-1.1B | ~1,1B | 2048 tokens | Apache 2.0 | Publico en Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| sweep_Qwen-1B_ppcl_lr1e-05_js1.0 | 751.632.384 | no disponible | Apache 2.0 | Restringido (gated) | Checkpoint de investigación de un sweep PPCL |
+| Qwen/Qwen3-0.6B-Base | ~0,6 mil millones | 32 768 (según la familia Qwen3) | Apache 2.0 | Abierto | Modelo base del que deriva; referencia directa |
+| Qwen/Qwen3-0.6B | ~0,6 mil millones | 32 768 (según la familia Qwen3) | Apache 2.0 | Abierto | Versión instruct/chat de la misma familia |
+| SmolLM2-360M / 1.7B (Hugging Face) | 0,36 / 1,7 mil millones | 8 192 (SmolLM2) | Apache 2.0 | Abierto | Alternativas pequeñas para despliegue en dispositivo |
 
-La comparativa se limita a parametros, licencia y disponibilidad, ya que no hay datos de rendimiento para el modelo evaluado. El modelo base Qwen3-0.6B-Base y su version instruida Qwen3-0.6B son las alternativas mas directas; TinyLlama-1.1B es un modelo similar en escala pero de otra familia. No se dispone de informacion sobre contexto ni benchmarks del modelo evaluado, por lo que la comparacion cuantitativa no es posible.
+La comparación con Qwen3-0.6B-Base es la más pertinente: comparten arquitectura y tokenizador, y las diferencias se limitan al ajuste fino PPCL. No hay datos de rendimiento que permitan afirmar que el checkpoint supere a su base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de Qwen3, puede heredar sesgos presentes en los datos de entrenamiento del modelo base, pero no se especifica.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; sin datos de evaluacion no se puede cuantificar.
-- Limitaciones de contexto o idioma: no se especifican ni la longitud de contexto ni los idiomas soportados, lo que impide garantizar su uso en escenarios multilingues o con contextos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de su uso; conviene revisar los terminos adicionales del repositorio.
-- Caveats para produccion: la falta de benchmarks, de documentacion sobre entrenamiento y de especificaciones de contexto hace arriesgado su uso en produccion sin una evaluacion previa propia; se recomienda validar en el dominio objetivo.
-- El modelo tiene solo 41 descargas y 0 likes, lo que sugiere poca validacion por parte de la comunidad.
+- Modelo de investigación con 17 descargas y sin evaluaciones publicadas: no hay garantías de calidad ni de comportamiento en producción.
+- Riesgo elevado de alucinación y de respuestas incoherentes, propio de un modelo de 0,75 mil millones de parámetros y de un ajuste no validado.
+- Idiomas soportados no documentados; no se puede asumir un rendimiento multilingüe fiable.
+- Longitud de contexto no especificada en la información disponible; conviene no superar los valores típicos de la familia Qwen3 sin verificación empírica.
+- Acceso restringido en Hugging Face: es necesario aceptar las condiciones del repositorio antes de descargar los pesos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets asociados pueden imponer condiciones adicionales que deben revisarse.
+- Sin soporte documentado de tool calling ni de modo agente: no debe usarse en pipelines que dependan de estas capacidades.
+- El nombre del checkpoint sugiere que forma parte de un barrido; puede quedar obsoleto o eliminado sin aviso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/prompt-agnostic-language-models/sweep_Qwen-1B_ppcl_lr1e-05_js1.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Paper referenciado (arxiv:2610.37683): https://arxiv.org/abs/2610.37683
-- Paper referenciado (arxiv:2505.09388): https://arxiv.org/abs/2505.09388
-- Dataset referenciado: https://huggingface.co/datasets/prompt-agnostic-language-models/pal-results
+- Paper referenciado (arXiv:2610.37683): https://arxiv.org/abs/2610.37683
+- Paper referenciado (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
+- Dataset del proyecto: https://huggingface.co/datasets/prompt-agnostic-language-models/pal-results-emnlp2026
+- Dataset del proyecto: https://huggingface.co/datasets/prompt-agnostic-language-models/pal-results

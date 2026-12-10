@@ -2,106 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-abliterated-dealignai-lecore-vq11cal-GGUF es una cuantización GGUF de un solo archivo del modelo dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8, que a su vez es una versión "abliterated" (sin rechazos de seguridad) del DeepSeek-V4.1-Flash-1017 original de DeepSeek. El autor de esta ficha, staccs, se limita a recuantizar los pesos del modelo base utilizando una cuantización vectorial de 11 bits (VQ11) calibrada por activación sobre los expertos enrutados, junto con una mezcla de q4_K y fp8 para el esqueleto denso y las tablas Engram.
+DeepSeek-V4.1-Flash-1017-abliterated-dealignai-lecore-vq11cal-GGUF es una cuantizacion GGUF del modelo abliterado dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8, que a su vez deriva del DeepSeek-V4.1-Flash-1017 de DeepSeek. El autor de esta ficha es staccs, que lo publica dentro de su flota QwenCoin usando el motor TensorFold. El modelo base es un transformer de tipo MoE (mezcla de expertos) con 106.804.403.562 parametros totales; de ellos, 557.000 millones corresponden a los expertos enrutados segun la model card, lo que indica que el conteo de safetensors corresponde al esqueleto denso mas los expertos cuantizados.
 
-El modelo resultante ocupa 103,43 GB en un único archivo GGUF y conserva los 106.804.403.562 parámetros del modelo original, con una arquitectura MoE (mezcla de expertos) que incluye 557B parámetros en expertos enrutados. La innovación principal de esta versión es el uso de codebooks VQ de 11 bits (2048 entradas) con k-means ponderado por activación sobre 65.536 tokens de calibración, logrando 1,39 bits por peso en los expertos y una similitud coseno ponderada de 0,909 respecto al modelo fuente.
+La relevancia de esta publicacion es doble. Por un lado, aplica una cuantizacion de vector quantization (VQ) de 11 bits calibrada por activacion sobre los expertos enrutados (1,39 bpw, coseno ponderado 0,909), lo que reduce un modelo de gran tamano a un unico archivo GGUF de 103,43 GB (96,3 GiB). Por otro, incorpora la abliteration de dealignai, que elimina los rechazos del modelo original, y anade soporte para vision, decodificacion especulativa DSpark y tablas Engram.
 
-Este modelo es relevante para desarrolladores e investigadores que necesitan ejecutar localmente un modelo de gran tamaño con capacidades de razonamiento y generación de texto, pero con la particularidad de estar "abliterated" (sin mecanismos de rechazo), lo que lo hace adecuado para investigación sobre alineación, generación creativa sin restricciones y estudios de comportamiento de modelos. Sin embargo, su enorme tamaño (más de 100 GB) y la necesidad de archivos complementarios (torre de visión, drafter especulativo, tablas Engram) lo hacen inviable para hardware de consumo típico.
+El contexto de uso es limitado: el modelo no funciona en llama.cpp estandar, sino en el servidor propietario ds4-server de staccs, y requiere sidecars adicionales (torre de vision, drafter especulativo, esqueleto denso y aproximadamente 203 GB de shards Engram) para servir el runtime completo. La licencia es MIT, pero las dependencias de ejecucion y los datos de evaluacion son escasos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) transformer, basada en DeepSeek-V4.1-Flash-1017 |
-| Parámetros totales | 106.804.403.562 (106,8B) |
-| Parámetros activos | 557B en expertos enrutados (dato de la model card; el total activo por token no está especificado) |
-| Longitud de contexto | Hasta 65.536 tokens (según el comando de ejemplo con `-c 65536`); no se especifica el máximo oficial |
-| Tipos de cuantización | VQ11 (11 bits) para expertos enrutados y compartidos; q4_K para esqueleto denso, embeddings y cabeza de salida; fp8 para engram_wkv |
-| Idiomas soportados | Inglés (según el campo `language: en` de la model card); no se detallan otros |
+| Arquitectura | Transformer MoE (mezcla de expertos) con atencion lineal y mecanismo Engram; abliterado |
+| Parametros totales | 106.804.403.562 |
+| Parametros activos | no disponible (557B en expertos enrutados segun la model card) |
+| Longitud de contexto | no disponible (evaluado a 2k y 16k en la model card) |
+| Tipos de cuantizacion | lecore-vq11cal (VQ 11 bits, 2048 entradas de codebook, 1,39 bpw en expertos enrutados); q4_K en esqueleto denso, token embedding y capa de salida; fp8 en engram_wkv |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (archivo único de 103,43 GB) |
+| Formato de pesos | GGUF (un unico archivo de 103,43 GB / 96,3 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1017, un transformer con arquitectura de mezcla de expertos (MoE) que cuenta con 106,8B parámetros totales, de los cuales 557B corresponden a expertos enrutados (la cifra parece indicar el total de parámetros en los expertos, no los activos por token). La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se utilizó RLHF o DPO en el modelo original. La versión "abliterated" de dealignai elimina los mecanismos de rechazo mediante técnicas de abliteración, que típicamente consisten en identificar y suprimir direcciones de activación asociadas a comportamientos de rechazo.
+La arquitectura es un transformer de mezcla de expertos (MoE) con atencion lineal en parte de las capas y un mecanismo Engram de tablas n-gram. El modelo original es DeepSeek-V4.1-Flash-1017; dealignai aplico la abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) para producir la variante UNCENSORED en FP8, y staccs re-cuantizo esa variante. La cuantizacion lecore-vq11cal usa k-means ponderado por activacion sobre 65.536 tokens de calibracion, con codebooks de 2048 entradas y 11 bits para los expertos enrutados (1,39 bits por peso, coseno ponderado 0,909) y VQ11 para los expertos compartidos (coseno 0,910). El esqueleto denso (atencion q_a/q_b/kv/output_a/output_b, FFN de expertos compartidos, indexer, MTP main_proj y cabeza de salida) se reemite en q4_K para la ruta GEMV soportada por AMD.
 
-La innovación técnica de esta ficha concreta reside en la cuantización: los expertos enrutados se comprimen con cuantización vectorial (VQ) de 11 bits con codebooks de 2048 entradas, calibrada mediante k-means ponderado por activación sobre 65.536 tokens, alcanzando 1,39 bits por peso y una similitud coseno ponderada de 0,909. Los expertos compartidos usan lecore VQ11 con coseno 0,910. El esqueleto denso (atención, FFN de expertos compartidos, indexador, proyección MTP y cabeza de salida) se cuantiza a q4_K, mientras que el token embedding también usa q4_K y engram_wkv se mantiene en fp8. Las tablas Engram n-gram se usan sin modificar desde los shards originales de DeepSeek. El modelo incluye un drafter especulativo DSpark (5,05 MiB) para decodificación especulativa, aunque este drafter fue entrenado para otra abliteración (pqhaz) y puede tener una tasa de aceptación menor con estos pesos.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento del modelo original, la composicion del dataset ni si hubo RLHF o DPO. La model card menciona un "decode-parity check" contra los pesos fuente y una comprobacion de tipos de archivo superada, pero no aporta detalles sobre el proceso de entrenamiento original. La innovacion tecnica destacable de esta ficha es la propia cuantizacion VQ calibrada por activacion, junto con el uso de decodificacion especulativa DSpark y las tablas Engram de DeepSeek usadas sin modificar.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredadas del modelo base DeepSeek-V4.1-Flash-1017.
-- Capacidad de procesamiento de imágenes mediante la torre de visión complementaria (DeepSeek-V4.1-Flash.vision.gguf, 0,90 GiB), que debe descargarse por separado.
-- Decodificación especulativa mediante el drafter DSpark, que acelera la inferencia aunque con posible menor tasa de aceptación al estar entrenado para otros pesos.
-- Soporte de tool calling y function calling: no se menciona explícitamente en la model card, pero es una capacidad esperable en modelos DeepSeek de esta generación; no disponible como dato confirmado.
-- Capacidades de agente y razonamiento multi-paso: no se detallan en la información proporcionada.
-- Multilingüismo: la model card solo declara inglés (`language: en`); no se confirman otros idiomas.
-- Modo "uncensored": el modelo ha sido abliterated, por lo que no aplica rechazos de seguridad típicos, lo que permite generar contenido que otros modelos bloquearían.
-- Soporte de contexto largo: hasta 65.536 tokens según el ejemplo de despliegue, aunque no se especifica el máximo oficial.
+- Generacion de texto en ingles (unico idioma declarado en la model card).
+- Razonamiento y respuesta sin rechazos gracias a la abliteration de dealignai.
+- Procesamiento de imagenes mediante la torre de vision sidecar DeepSeek-V4.1-Flash.vision.gguf (0,90 GiB).
+- Decodificacion especulativa con el drafter DSpark (5,05 MiB) para acelerar la generacion.
+- Soporte de tablas Engram n-gram para recuperacion de contexto y conocimiento factual.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes o modo thinking.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando sus respuestas con las del modelo original para analizar qué direcciones de activación se suprimieron durante la abliteración.
-- Generación creativa sin restricciones: escritura de ficción, guiones o poesía que requieran temáticas sensibles o explícitas, donde los modelos convencionales aplican filtros; el contexto de 65k tokens permite mantener coherencia en textos largos.
-- Análisis de documentos extensos con imágenes: gracias a la torre de visión y al contexto largo, puede procesar informes técnicos, papers o contratos con figuras y tablas, extrayendo información y resumiendo secciones.
-- Evaluación de cuantizaciones: investigadores que estudien técnicas de compresión pueden usar este modelo como referencia para medir el impacto de VQ11 calibrada frente a otras cuantizaciones (q4_K, fp8) en tareas de generación y razonamiento.
-- Desarrollo de pipelines de generación aumentada por recuperación (RAG) a gran escala: con 65k tokens de contexto y capacidad de procesar múltiples documentos, puede integrarse en sistemas que requieran responder preguntas sobre corpus extensos, aunque el despliegue requiere hardware de gama alta.
-- Experimentación con decodificación especulativa: el drafter DSpark incluido permite probar técnicas de aceleración de inferencia en modelos MoE de gran tamaño, midiendo la tasa de aceptación y el speedup en distintos hardware.
-- Fine-tuning y destilación: aunque el modelo es enorme, investigadores con acceso a clústeres pueden usarlo como profesor para destilar conocimiento en modelos más pequeños, aprovechando su licencia MIT para uso comercial.
+- Generacion de texto sin restricciones de contenido: el modelo esta abliterado, por lo que puede producir respuestas que el modelo original rechazaria; util para investigacion sobre alineacion y estudios de sesgo.
+- Procesamiento de imagenes con texto: la torre de vision sidecar permite entrada multimodal (imagen mas prompt) en tareas de descripcion o extraccion de informacion.
+- Investigacion sobre cuantizacion extrema: el checkpoint sirve para estudiar el impacto de VQ de 11 bits en un MoE de gran tamano, con metricas de perplejidad y KL frente al modelo fuente.
+- Despliegue en hardware de gran memoria: con 96,95 GiB totales (pesos mas KV fp16 a 8.192 tokens), encaja en un sistema con 128 GB de memoria unificada como Strix Halo, lo que permite servir el modelo en una estacion de trabajo.
+- Generacion acelerada con decodificacion especulativa: el drafter DSpark permite reducir la latencia en cargas de generacion larga, adecuado para prototipos de chat.
+- Recuperacion factual mediante Engram: las tablas n-gram de DeepSeek permiten mejorar la coherencia en dominios con vocabulario especifico, util para asistentes tecnicos.
+- Evaluacion comparativa de abliteraciones: al existir otras variantes abliteradas del mismo modelo base, este checkpoint sirve para comparar tasas de aceptacion del drafter y calidad de cuantizacion entre builds.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de evaluación comparando la cuantización con el modelo fuente (dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8) sobre el conjunto de test WikiText-2:
+La model card incluye una tabla de evaluacion frente al modelo fuente (teacher) sobre WikiText-2, con contexto de 2k y 16k:
 
-| Métrica | Contexto 2k | Contexto 16k |
+| Metrica | 2k contexto | 16k contexto |
 |---|---:|---:|
 | Perplejidad | 2,817 | 2,936 |
-| KL media vs fuente | 0,587 | 0,584 |
-| KL mediana vs fuente | 0,047 | 0,093 |
+| KL medio vs fuente | 0,587 | 0,584 |
+| KL mediano vs fuente | 0,047 | 0,093 |
 | Acuerdo top-1 con fuente | 80,2% | 78,6% |
-| Masa "junk" en ids reservados (media) | 2,10e-07 | 2,44e-07 |
-| Masa "junk" en ids reservados (máx) | 7,66e-05 | 8,23e-05 |
-| Masa de escape fuera del top-50 fuente | 0,0359 | 0,0316 |
-| Jaccard del conjunto top-p 0,95 vs fuente | 0,681 | 0,627 |
+| Masa basura en ids reservados (media) | 2,10e-07 | 2,44e-07 |
+| Masa basura en ids reservados (max) | 7,66e-05 | 8,23e-05 |
+| Masa de escape fuera del top-50 de la fuente | 0,0359 | 0,0316 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas anteriores miden la fidelidad de la cuantización respecto al modelo fuente, no la calidad absoluta del modelo en tareas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: mínimo 115 GiB para el archivo de pesos principal (96,32 GiB) según la model card; se necesita espacio adicional para las tablas Engram (~203 GB) y los sidecars (torre de visión 0,90 GiB, drafter 5,05 MiB, esqueleto denso 605,8 MiB), por lo que el requisito total supera los 300 GB de almacenamiento.
-- GPU recomendadas: no se especifican en la información proporcionada; por el tamaño, se requieren GPUs de centro de datos con gran cantidad de VRAM (A100 80GB, H100 80GB) o configuraciones multi-GPU. No cabe en GPUs de consumo (RTX 4090 24GB, etc.) en su totalidad; sería necesario offloading a RAM del sistema o uso de memoria unificada en Apple Silicon de gama alta.
-- Opciones de despliegue: llama.cpp (`llama-server` con `-hf`), y el launcher propietario `qwencoin` (uvx qwencoin run) que autoajusta RAM/VRAM y expone una API compatible con OpenAI `/v1`. También se menciona un plugin de chat en aichat.fyi.
-- Latencia y throughput: no se proporcionan datos concretos. La decodificación especulativa con DSpark puede mejorar el throughput, pero no se cuantifica.
+- VRAM estimada: 96,95 GiB para pesos mas KV fp16 a 8.192 tokens (sin contar el estado de atencion lineal); el archivo de pesos solo ocupa 96,3 GiB.
+- No cabe en GPU consumer de 24 GB ni de 36 GB (segun la tabla de compatibilidad de la model card).
+- Cabe en un sistema con 128 GB de memoria unificada, como el Strix Halo (pool HIP medido de 107,87 GiB).
+- Requiere aproximadamente 203 GB adicionales de shards Engram, mas los sidecars de vision (0,90 GiB), drafter (5,05 MiB) y esqueleto denso (605,8 MiB).
+- Opciones de despliegue: exclusivamente ds4-server (staccs/ds4-winhip); no funciona en llama.cpp estandar. Los loaders para TensorFold (ROCm, MLX, MPS) estan en PRs abiertos y aun no han generado tokens desde ningun checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (DeepSeek-V4.1-Flash-1017 abliterated VQ11) | 106,8B totales (557B en expertos) | Hasta 65k | MIT | GGUF (103,43 GB) | Cuantización VQ11 calibrada, abliterated, requiere sidecars |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (original) | 106,8B totales | No disponible | No disponible | No disponible | Modelo base sin abliterar; licencia y formato no confirmados |
-| dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8 | 106,8B totales | No disponible | No disponible | FP8 | Versión abliterated en FP8, fuente de esta cuantización |
-| Otras cuantizaciones del mismo modelo base (p. ej., lecore-vq10sh12) | 106,8B totales | No disponible | MIT (presumible) | GGUF | Cuantización anterior sin calibrar, mencionada en la model card |
+| Este modelo (staccs) | 106,8B (557B en expertos) | no disponible | MIT | GGUF | ds4-server |
+| dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8 | no disponible | no disponible | no disponible | FP8 | Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | no disponible | safetensors | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (MoE de ~100B parámetros) en la documentación proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es "abliterated" y "uncensored": no aplica rechazos de seguridad, por lo que puede generar contenido dañino, ilegal o éticamente cuestionable. No es adecuado para aplicaciones de producción orientadas al público sin moderación externa.
-- Riesgo de alucinación: como todo LLM, puede inventar información; la cuantización VQ11 introduce una pérdida adicional (perplejidad 2,817 frente al fuente, acuerdo top-1 del 80,2%) que puede aumentar ligeramente las alucinaciones.
-- Limitaciones de idioma: solo se declara inglés; el rendimiento en castellano y otros idiomas no está garantizado y probablemente sea inferior.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero el modelo base original de DeepSeek puede tener su propia licencia (no confirmada aquí); el autor de esta cuantización no otorga derechos sobre el modelo base más allá de lo que permita su licencia.
-- Requisitos de hardware extremos: más de 300 GB de almacenamiento y al menos 115 GiB de RAM/VRAM para el archivo principal, más las tablas Engram (~203 GB), lo que limita su uso a clústeres o estaciones de trabajo de gama muy alta.
-- Dependencia de archivos complementarios: sin la torre de visión, el drafter y las tablas Engram, el modelo no funciona completamente; las tablas Engram deben descargarse por separado desde el repositorio de DeepSeek.
-- El drafter DSpark incluido fue entrenado para otra abliteración (pqhaz), por lo que la tasa de aceptación en decodificación especulativa puede ser menor con estos pesos.
-- La model card no proporciona información sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad; se desconoce el comportamiento del modelo en dominios sensibles.
-- El uso de `qwencoin` como launcher propietario para autoajustar RAM/VRAM y exponer API puede introducir dependencias no auditadas; se recomienda usar llama.cpp directamente para mayor control.
+- El modelo esta abliterado: elimina los rechazos de seguridad, lo que implica riesgo de generar contenido danino, ilegal o sesgado sin filtros.
+- Riesgo de alucinacion: la perplejidad de 2,817 y el acuerdo top-1 del 80,2% frente a la fuente indican divergencia respecto al modelo original, que puede traducirse en errores factuales adicionales.
+- Solo soporta ingles segun la model card; no se declaran otros idiomas.
+- La licencia MIT cubre los pesos, pero el uso comercial requiere revisar las licencias del modelo base y de los sidecars.
+- No funciona en llama.cpp estandar ni en GPUs consumer; el despliegue depende de un servidor propietario (ds4-server) y de aproximadamente 203 GB de shards Engram adicionales.
+- Los loaders TensorFold para ROCm, MLX y MPS no estan terminados; no se ha generado ningun token desde esos backends.
+- La evaluacion se limita a WikiText-2 con contexto de 2k y 16k; no hay benchmarks estandar ni datos de contexto maximo.
+- El estado de atencion lineal no se cuenta en el calculo de memoria, por lo que el consumo real puede ser superior al estimado.
 
 ## Enlaces
 
-- [Hugging Face: staccs/DeepSeek-V4.1-Flash-1017-abliterated-dealignai-lecore-vq11cal-GGUF](https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-abliterated-dealignai-lecore-vq11cal-GGUF)
-- [Modelo base (dealignai): DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8](https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8)
-- [Modelo original: deepseek-ai/DeepSeek-V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017)
-- [Sidecars: staccs/ds41-sidecars](https://huggingface.co/staccs/ds41-sidecars)
-- [Chat en navegador (aichat.fyi)](https://aichat.fyi/?model=staccs/DeepSeek-V4.1-Flash-1017-abliterated-dealignai-lecore-vq11cal-GGUF)
-- [Plugin de chat (aichat.fyi/buzz)](https://aichat.fyi/buzz?model=staccs/DeepSeek-V4.1-Flash-1017-abliterated-dealignai-lecore-vq11cal-GGUF)
-- [Script de ejecución (aichat.fyi/run.sh)](https://aichat.fyi/run.sh)
-- [Cuantización anterior mencionada: lecore-vq10sh12](https://huggingface.co/staccs/DeepSeek-V4.1-Flash-101) (enlace incompleto en la model card)
+- Repositorio Hugging Face: https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-abliterated-dealignai-lecore-vq11cal-GGUF
+- Modelo base (dealignai): https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8
+- Modelo original (DeepSeek): https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Sidecars (vision, drafter, esqueleto denso): https://huggingface.co/staccs/ds41-sidecars
+- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
+- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6

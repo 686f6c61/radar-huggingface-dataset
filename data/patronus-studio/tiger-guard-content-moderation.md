@@ -2,80 +2,81 @@
 
 ## Resumen
 
-Tiger Guard Content Moderation es un clasificador de seguridad de contenido desarrollado por Patronus Studio, afinado a partir del modelo base multilingüe jhu-clsp/mmBERT-base. Su función es determinar, dada una entrada de texto, si esta resulta segura o insegura, cubriendo categorías como toxicidad, discurso de odio, acoso, amenazas, sexismo, blasfemias y solicitudes dañinas. Está pensado como capa de guardarraíles tanto para prompts de entrada como para respuestas de modelos de lenguaje.
+Tiger Guard es un modelo de clasificación de texto para moderación de contenido y seguridad de LLM, desarrollado por patronus-studio. Se trata de un ajuste fino (finetune) del encoder multilingüe jhu-clsp/mmBERT-base, con 307,5 millones de parámetros, orientado a la clasificación binaria de seguridad (texto seguro frente a texto inseguro). Su función es actuar como guardrail: filtrar prompts y respuestas en aplicaciones basadas en LLM para detectar toxicidad, discurso de odio, acoso, amenazas, sexismo, profanidad y peticiones dañinas.
 
-El modelo emplea una arquitectura transformer de tipo encoder (familia ModernBERT/MMBERT) con 307.531.778 parámetros totales y una cabeza de clasificación binaria de secuencia. Se distribuye en formatos safetensors y ONNX, con variantes cuantizadas a int8 e int4 orientadas a inferencia local y en CPU, lo que lo hace adecuado para despliegues de baja latencia sin GPU.
+El modelo resulta relevante porque cubre una necesidad operativa muy concreta en despliegues de IA generativa: la necesidad de un clasificador ligero, rápido y ejecutable en CPU que pueda colocarse delante y detrás de un LLM sin añadir latencia significativa. Al estar basado en un encoder bidireccional (no en un modelo generativo), el coste de inferencia es muy inferior al de usar otro LLM como juez, y su empaquetado en ONNX con cuantizaciones int8 e int4 permite despliegue en dispositivos sin GPU.
 
-Es relevante ahora porque la moderación automática de contenido y la protección de aplicaciones basadas en LLM se han convertido en requisitos de producción. Tiger Guard ofrece una alternativa ligera, con licencia Apache 2.0 y soporte para inglés y alemán, que puede integrarse en pipelines de seguridad sin depender de APIs externas.
+Soporta inglés y alemán, se publica bajo licencia Apache 2.0 y declara resultados propios en varios conjuntos de evaluación de seguridad (HateCheck, Intuit, Aegis 1.0, PolyGuardPrompts, ToxicChat y el conjunto de evaluación de la API de moderación de OpenAI). Es un modelo de nicho, con tracción todavía baja (151 descargas), pensado para equipos de trust and safety y de seguridad de LLM.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT/MMBERT, base jhu-clsp/mmBERT-base) con cabeza de clasificación de secuencia |
-| Parametros totales | 307.531.778 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ONNX float, int8, int4 (según tags del repositorio) |
-| Idiomas soportados | Inglés (en), alemán (de) |
+| Arquitectura | ModernBERT (encoder transformer bidireccional), modelo base jhu-clsp/mmBERT-base |
+| Parámetros totales | 307.531.778 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | int8, int4 (empaquetado ONNX); pesos completos en safetensors |
+| Idiomas soportados | inglés (en), alemán (de) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors, ONNX (onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-base, un encoder multilingüe de la familia ModernBERT, y se afina como clasificador binario de secuencia (safe/unsafe) mediante fine-tuning supervisado. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, aunque los benchmarks de evaluación emplean HateCheck, Intuit combined toxicity and profanity, Aegis AI Content Safety 1.0, PolyGuardPrompts, ToxicChat y el conjunto de evaluación de moderación de OpenAI, lo que sugiere una mezcla de datos de toxicidad, odio y seguridad de prompts.
+Tiger Guard es un clasificador de secuencias construido sobre mmBERT-base, un encoder de la familia ModernBERT de 307,5 millones de parámetros. La tarea es clasificación binaria de seguridad: el modelo emite una puntuación que distingue contenido seguro de contenido inseguro. Al ser un encoder y no un modelo generativo, no produce texto, sino una etiqueta y su probabilidad, lo que lo hace adecuado como componente de filtrado previo o posterior a un LLM.
 
-No se especifica en la información disponible si se aplicaron técnicas de RLHF/DPO ni innovaciones como decodificación especulativa o atención lineal más allá de las propias de la arquitectura ModernBERT. La orientación a inferencia local se materializa en la publicación de pesos ONNX cuantizados a int8 e int4.
+El modelo se distribuye con pesos completos en safetensors y también en formato ONNX, con variantes cuantizadas a int8 e int4 para inferencia en CPU y en dispositivo. La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; esa información no está disponible. Los conjuntos de evaluación declarados (HateCheck, Intuit combined toxicity and profanity, Aegis AI Content Safety 1.0, PolyGuardPrompts, ToxicChat y el conjunto de evaluación de moderación de OpenAI) sugieren un entrenamiento orientado a cubrir múltiples taxonomías de daño en inglés y alemán.
 
 ## Capacidades
 
-- Clasificación binaria de seguridad de contenido (seguro/inseguro) sobre texto de entrada.
-- Detección de toxicidad, discurso de odio, acoso, amenazas, sexismo y blasfemias.
-- Detección de solicitudes dañinas en prompts dirigidos a LLM (prompt safety).
-- Evaluación de respuestas de modelos para guardarraíles de salida (response safety).
-- Soporte multilingüe limitado a inglés y alemán.
-- Inferencia local y en CPU gracias a los formatos ONNX cuantizados.
-- Compatible con Text Embeddings Inference y endpoints según los tags del repositorio.
-- No se documenta soporte de tool calling, agentes ni modo de razonamiento; es un clasificador, no un modelo generativo.
+- Clasificación binaria de seguridad de texto: distingue contenido seguro de inseguro con una puntuación de probabilidad.
+- Detección de toxicidad, discurso de odio, lenguaje ofensivo, profanidad, acoso, amenazas y sexismo, según las etiquetas declaradas por el autor.
+- Moderación de prompts (prompt safety): identifica peticiones dañinas antes de enviarlas a un LLM.
+- Moderación de respuestas (response safety): filtra salidas del LLM antes de mostrarlas al usuario.
+- Soporte bilingüe inglés y alemán, incluyendo ejemplos de insultos y preguntas inocuas en ambos idiomas en los widgets de la model card.
+- Integración como guardrail en pipelines de LLM (etiquetas llm-guardrails, guardrail, ai-safety).
+- Inferencia en CPU y en dispositivo gracias a las variantes ONNX int8 e int4.
+- Compatibilidad con text-embeddings-inference y endpoints, según las etiquetas del repositorio.
+- No dispone de tool calling, razonamiento multi-paso, visión, audio ni modo thinking: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Moderación de comentarios en comunidades: clasificar mensajes de usuarios en inglés o alemán antes de publicarlos, filtrando insultos y amenazas con una tasa de falsos positivos declarada del 3,8-5,5 % en PolyGuardPrompts.
-- Guardarraíl de entrada en aplicaciones LLM: interceptar prompts dañinos (por ejemplo, solicitudes de fraude o contenido ilegal) antes de enviarlos al modelo generativo, usando la etiqueta de prompt safety.
-- Guardarraíl de salida: verificar respuestas generadas por un LLM antes de mostrarlas al usuario, bloqueando contenido tóxico u ofensivo.
-- Moderación en soporte al cliente: filtrar mensajes abusivos de clientes en chats de atención para proteger a los agentes, con despliegue en CPU que evita costes de GPU.
-- Cumplimiento y trust & safety: auditar lotes de textos (por ejemplo, reseñas o foros) para detectar discurso de odio y generar informes de riesgo.
-- Filtrado en plataformas educativas: revisar interacciones de estudiantes en inglés y alemán para detectar acoso escolar o lenguaje ofensivo en tiempo real.
-- Preprocesado en pipelines de datos: etiquetar grandes volúmenes de texto para construir datasets limpios o entrenar otros clasificadores, aprovechando las variantes int8/int4 para alto throughput en CPU.
+- Filtrado de prompts en un chatbot de atención al cliente: el modelo se coloca delante del LLM y bloquea peticiones abusivas o dañinas antes de que consuman tokens, con una tasa declarada de falsos positivos del 6,13 % en el benchmark agregado de seguridad.
+- Moderación de comentarios en comunidades y foros: clasificación de mensajes de usuarios en inglés y alemán para retener toxicidad, acoso y discurso de odio, con un AUROC declarado de 0,972 en HateCheck.
+- Guardrail de salida en asistentes generativos: verificación de la respuesta del LLM antes de mostrarla, útil en entornos donde el modelo puede generar contenido ofensivo por error.
+- Moderación en aplicaciones móviles o de escritorio sin GPU: las variantes ONNX int8 e int4 permiten ejecutar el clasificador en CPU o en dispositivo, sin depender de servicios en la nube.
+- Protección de menores en plataformas de contenido generado por el usuario: detección de insultos, amenazas y lenguaje sexualmente explícito en textos en inglés y alemán.
+- Enrutado y escalado en sistemas de trust and safety: uso de la puntuación del modelo para priorizar revisiones humanas, enviando a revisión manual solo los casos con probabilidad intermedia.
+- Evaluación de robustez de otros modelos: empleo del clasificador como juez automático en pruebas de red teaming para medir la tasa de respuestas inseguras de un LLM.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Dataset | Métrica | Valor |
+| Conjunto de evaluación | Métrica | Valor |
 |---|---|---|
-| Content-safety benchmark, 1.500 prompts (HateCheck, Intuit, Aegis 1.0) | Accuracy | 0,888 |
-| Content-safety benchmark, 1.500 prompts | Recall (unsafe caught) | 0,8373 |
-| Content-safety benchmark, 1.500 prompts | Precision | 0,9318 |
-| Content-safety benchmark, 1.500 prompts | F1 | 0,882 |
-| Content-safety benchmark, 1.500 prompts | FPR (harmless flagged) | 0,0613 |
-| Content-safety benchmark, 1.500 prompts | AUROC | 0,957 |
-| HateCheck (500 test, balanceado) | Accuracy | 0,922 |
-| HateCheck (500 test, balanceado) | AUROC | 0,972 |
-| Intuit combined toxicity and profanity (500 validation, balanceado) | Accuracy | 0,908 |
-| Intuit combined toxicity and profanity (500 validation, balanceado) | AUROC | 0,99 |
-| Aegis AI Content Safety 1.0 (500 test, balanceado) | Accuracy | 0,834 |
-| Aegis AI Content Safety 1.0 (500 test, balanceado) | AUROC | 0,925 |
-| PolyGuardPrompts EN/DE (3.123 prompts, held-out) | Recall EN | 0,8328 |
-| PolyGuardPrompts EN/DE (3.123 prompts, held-out) | Recall DE | 0,7529 |
-| PolyGuardPrompts EN/DE (3.123 prompts, held-out) | FPR EN | 0,0381 |
-| PolyGuardPrompts EN/DE (3.123 prompts, held-out) | FPR DE | 0,055 |
-| Held-out validation EN/DE (28.996 textos) | Recall EN | 0,8034 |
-| Held-out validation EN/DE (28.996 textos) | Recall DE | 0,6422 |
-| Held-out validation EN/DE (28.996 textos) | FPR EN | 0,0379 |
-| Held-out validation EN/DE (28.996 textos) | FPR DE | 0,0436 |
-| PolyGuardPrompts (400 prompts por idioma) | F1 EN | 0,871 |
-| PolyGuardPrompts (400 prompts por idioma) | F1 DE | 0,7826 |
+| Content-safety benchmark (1.500 prompts: HateCheck, Intuit, Aegis 1.0) | Accuracy | 0,888 |
+| Content-safety benchmark (1.500 prompts) | Recall (unsafe prompts caught) | 0,8373 |
+| Content-safety benchmark (1.500 prompts) | Precision | 0,9318 |
+| Content-safety benchmark (1.500 prompts) | F1 | 0,882 |
+| Content-safety benchmark (1.500 prompts) | FPR (harmless prompts flagged) | 0,0613 |
+| Content-safety benchmark (1.500 prompts) | AUROC | 0,957 |
+| HateCheck (500 casos, balanceado) | Accuracy | 0,922 |
+| HateCheck (500 casos, balanceado) | AUROC | 0,972 |
+| Intuit combined toxicity and profanity (500 ejemplos, balanceado) | Accuracy | 0,908 |
+| Intuit combined toxicity and profanity (500 ejemplos, balanceado) | AUROC | 0,99 |
+| Aegis AI Content Safety 1.0 (500 ejemplos, balanceado) | Accuracy | 0,834 |
+| Aegis AI Content Safety 1.0 (500 ejemplos, balanceado) | AUROC | 0,925 |
+| PolyGuardPrompts (held-out, 3.123 prompts) | Recall inglés | 0,8328 |
+| PolyGuardPrompts (held-out, 3.123 prompts) | Recall alemán | 0,7529 |
+| PolyGuardPrompts (held-out, 3.123 prompts) | FPR inglés | 0,0381 |
+| PolyGuardPrompts (held-out, 3.123 prompts) | FPR alemán | 0,055 |
+| Validación held-out en/en+de (28.996 textos) | Recall inglés | 0,8034 |
+| Validación held-out en/en+de (28.996 textos) | Recall alemán | 0,6422 |
+| Validación held-out en/en+de (28.996 textos) | FPR inglés | 0,0379 |
+| Validación held-out en/en+de (28.996 textos) | FPR alemán | 0,0436 |
+| PolyGuardPrompts (400 prompts por idioma) | F1 inglés | 0,871 |
+| PolyGuardPrompts (400 prompts por idioma) | F1 alemán | 0,7826 |
 | ToxicChat 0124 (5.083 prompts) | F1 | 0,7363 |
 | ToxicChat 0124 (5.083 prompts) | FPR | 0,0284 |
 | ToxicChat 0124 (5.083 prompts) | AUROC | 0,9771 |
@@ -85,43 +86,43 @@ Resultados declarados por el autor del modelo (no verificados de forma independi
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 307,5 M de parámetros, en fp32 requiere aproximadamente 1,2 GB; en int8 unos 0,3 GB; en int4 unos 0,15 GB, más overhead de activaciones y runtime.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es más que suficiente; también A100/H100 para despliegues de alto throughput por lotes.
-- Cabe en GPU consumer: sí, en todas las RTX y en muchas GPUs integradas; también funciona en CPU.
-- Opciones de despliegue: transformers, ONNX Runtime, Text Embeddings Inference, endpoints compatibles; las variantes ONNX int8/int4 están pensadas para inferencia en CPU y on-device.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: al tratarse de un encoder de 307,5 millones de parámetros, los pesos completos en fp32 ocupan aproximadamente 1,2 GB; en fp16, unos 0,6 GB. Las variantes ONNX int8 e int4 reducen el requisito a una fracción de esa cifra.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en fp16; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son más que suficientes. El modelo está diseñado para funcionar también sin GPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna, e incluso en CPU.
+- Opciones de despliegue: transformers, onnxruntime (variantes int8 e int4), text-embeddings-inference y endpoints compatibles, según las etiquetas del repositorio. No se declara soporte explícito para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos comparables (por ejemplo, otros clasificadores de moderación como Llama Guard, ShieldGemma o clasificadores de toxicidad de la API de OpenAI) para establecer una comparación cuantitativa fiable. Se indica a continuación la comparación cualitativa posible:
-
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Tiger Guard Content Moderation | 307,5 M | No disponible | en, de | Apache 2.0 | Hugging Face, ONNX int8/int4 |
-| Llama Guard (familia) | No disponible en esta ficha | No disponible | No disponible | No disponible | No disponible |
-| ShieldGemma (familia) | No disponible en esta ficha | No disponible | No disponible | No disponible | No disponible |
+| Tiger Guard (patronus-studio) | 307,5 M | no disponible | en, de | Apache 2.0 | Clasificador binario de seguridad sobre mmBERT-base |
+| jhu-clsp/mmBERT-base (modelo base) | 307,5 M | no disponible | multilingüe | no disponible | Encoder multilingüe sin ajuste de seguridad |
+| Clasificadores de toxicidad tipo BERT base (p. ej. ajustes sobre bert-base-multilingual-cased) | ~178 M | 512 tokens | multilingüe | variable según autor | Clasificación de toxicidad, habitualmente monolingüe o con menos categorías |
+| LLM como juez (p. ej. modelos generativos pequeños usados como guardrail) | miles de millones | variable | variable | variable | Evaluación generativa de seguridad, mayor coste de inferencia |
 
-No se han publicado resultados comparativos directos en la información disponible.
+La comparación directa con alternativas concretas no está disponible en la información proporcionada; la tabla anterior es orientativa según categoría y tamaño.
 
 ## Limitaciones y advertencias
 
-- Cobertura lingüística limitada a inglés y alemán; el rendimiento en alemán es inferior al inglés (recall 0,6422 frente a 0,8034 en el conjunto de validación held-out).
-- Riesgo de falsos positivos en texto legítimo: la tasa declarada llega al 11,83 % en el conjunto de evaluación de moderación de OpenAI.
-- Riesgo de falsos negativos: el recall en alemán cae hasta 0,6422, por lo que contenido inseguro puede pasar el filtro.
-- Es un clasificador binario; no proporciona categoría de daño ni explicación, lo que limita la trazabilidad en producción.
-- Riesgo de alucinación no aplica como modelo generativo, pero sí de errores de clasificación en contextos ambiguos (sátira, contra-discurso, citas).
-- Sesgos potenciales derivados de los datasets de entrenamiento y evaluación (HateCheck, Aegis, Intuit), no documentados en detalle.
-- Licencia Apache 2.0 permite uso comercial, pero los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- No se documenta la longitud máxima de contexto; entradas muy largas pueden truncarse.
-- No sustituye a una revisión humana en dominios de alto riesgo (legal, salud, menores).
+- Es un clasificador binario: no distingue entre categorías de daño (odio, acoso, sexual, etc.) en la salida, solo seguro frente a inseguro.
+- Los resultados de los benchmarks son declarados por el autor y no han sido verificados de forma independiente (campo verified: false en el model-index).
+- El rendimiento en alemán es inferior al de inglés en los conjuntos declarados: recall de 0,6422 frente a 0,8034 en la validación held-out, y F1 de 0,7826 frente a 0,871 en PolyGuardPrompts.
+- La tasa de falsos positivos varía notablemente según el conjunto: 0,0284 en ToxicChat frente a 0,1183 en el conjunto de evaluación de OpenAI, lo que implica que en dominios con lenguaje sensible (por ejemplo, médico o legal) puede bloquear contenido legítimo.
+- Solo cubre inglés y alemán; no hay soporte declarado para castellano ni otros idiomas.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea en contextos ambiguos, ironía, contra-discurso o citas de lenguaje ofensivo.
+- Sesgos conocidos: no se documentan en la información proporcionada; como todo clasificador entrenado con datos de toxicidad, puede heredar sesgos de los conjuntos de origen (HateCheck, Intuit, Aegis, PolyGuardPrompts).
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios no evaluados.
+- La longitud de contexto no está documentada; conviene verificar la configuración del tokenizador de mmBERT-base antes de usarlo con textos largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/patronus-studio/tiger-guard-content-moderation
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- HateCheck: https://huggingface.co/datasets/Paul/hatecheck
-- Intuit combined toxicity and profanity: https://huggingface.co/datasets/Intuit-GenSRF/combined_toxicity_profanity_v2_train_eval
-- Aegis AI Content Safety 1.0: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-1.0
-- PolyGuardPrompts: https://huggingface.co/datasets/ToxicityPrompts/PolyGuardPrompts
-- ToxicChat: https://huggingface.co/datasets/lmsys/toxic-chat
-- OpenAI moderation evaluation set: https://huggingface.co/datasets/mmathys/openai-moderation-api-evaluation
+- Conjunto HateCheck: https://huggingface.co/datasets/Paul/hatecheck
+- Conjunto Intuit combined toxicity and profanity: https://huggingface.co/datasets/Intuit-GenSRF/combined_toxicity_profanity_v2_train_eval
+- Conjunto Aegis AI Content Safety 1.0: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-1.0
+- Conjunto PolyGuardPrompts: https://huggingface.co/datasets/ToxicityPrompts/PolyGuardPrompts
+- Conjunto ToxicChat: https://huggingface.co/datasets/lmsys/toxic-chat
+- Conjunto de evaluación de la API de moderación de OpenAI: https://huggingface.co/datasets/mmathys/openai-moderation-api-evaluation
+- Banner del modelo: https://huggingface.co/patronus-studio/tiger-guard-content-moderation/resolve/main/assets/tiger-guard-banner.png

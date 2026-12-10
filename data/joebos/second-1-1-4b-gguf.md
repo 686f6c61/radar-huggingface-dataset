@@ -2,103 +2,105 @@
 
 ## Resumen
 
-Second-1.1-4B-GGUF es la distribucion cuantizada en formato GGUF del modelo Second-1.1-4B, un modelo de lenguaje de 4.205.751.296 parametros (aproximadamente 4,2 B) especializado en ajedrez. Lo desarrolla el autor independiente joebos y esta pensado para el analisis posterior a partidas (post-game review) y el estudio, no para jugar en tiempo real. El modelo resuelve la necesidad de disponer de un asistente de ajedrez que funcione en local, sin depender de servicios en la nube, mediante una cuantizacion Q4_K_M de unos 2,5 GB que cabe en equipos de sobremesa convencionales.
+Second-1.1-4B-GGUF es la distribucion cuantizada en formato GGUF del modelo Second-1.1-4B, un modelo de lenguaje de 4.205.751.296 parametros desarrollado por joebos y especializado en el analisis de partidas de ajedrez. El modelo esta disenado especificamente para revision post-partida y estudio, tomando como referencia el motor Stockfish y partidas de Lichess, y esta empaquetado para inferencia local en escritorio mediante llama.cpp asi como para su ejecucion en navegador a traves de wllama con shards de menos de 500 MB.
 
-La relevancia de esta publicacion radica en su enfoque de despliegue: se distribuye como GGUF compatible con llama.cpp, Ollama y LM Studio, ademas de entornos de navegador con RAM alta, e incluye shards de menos de 500 MB. El modelo base en safetensors y LoRA esta disponible por separado, y el autor publica una demo estatica en un Space de Hugging Face y una extension de Chrome con codigo fuente en GitHub.
+La relevancia de esta ficha radica en que se trata de un modelo de nicho (ajedrez) con un pipeline de evaluacion propio y congelado (testset-1.1, 320 items, reward v3) que reporta metricas concretas de tasa de fallo duro, recompensa media y precision de veredicto. El repositorio incluye tanto el GGUF monolitico Q4_K_M (~2.5 GB) como siete shards para cache OPFS en navegador, lo que facilita el despliegue en entornos con recursos limitados.
 
-La licencia es Apache 2.0 y el unico idioma declarado es el ingles. Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, orientado a una comunidad reducida de ajedrecistas y desarrolladores interesados en motores de revision de partidas basados en lenguaje natural.
+La licencia es Apache 2.0 y el unico idioma declarado es el ingles. La model card restringe explicitamente el uso a revision y estudio post-partida, con un mecanismo de bloqueo en la extension de navegador que impide su uso durante partidas en vivo y puzles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, no confirmado en la informacion) |
-| Parametros totales | 4.205.751.296 (aproximadamente 4,2 B) |
+| Arquitectura | no disponible (modelo base Second-1.1-4B; no se detalla en la informacion proporcionada) |
+| Parametros totales | 4.205.751.296 |
 | Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el repositorio incluye shards de menos de 500 MB |
+| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 1024`, pero no se declara contexto maximo) |
+| Tipos de cuantizacion | Q4_K_M (GGUF monolitico y shards para navegador) |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye en safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (monolitico `Second-1.1-4B-Q4_K_M.gguf` y 7 shards `00001-of-00007` a `00007-of-00007`); safetensors disponible en el modelo base `joebos/Second-1.1-4B` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Second-1.1-4B: no se especifica si emplea atencion completa, atencion lineal, mezcla de expertos ni variantes hibridas. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Lo unico confirmado es el tamano de 4.205.751.296 parametros y la existencia de una version base en safetensors junto con adaptadores LoRA.
+La informacion proporcionada no detalla la arquitectura interna del modelo base Second-1.1-4B (no se especifica si es un transformer denso, MoE, SSM o hibrido). Se conoce el numero exacto de parametros (4.205.751.296) a partir de los pesos en safetensors del modelo base, y que la version distribuida aqui es una cuantizacion Q4_K_M en GGUF derivada de ese modelo base mediante `base_model_relation: quantized`.
 
-El aspecto tecnico mejor documentado es el proceso de evaluacion: el autor publica los resultados sobre un conjunto congelado denominado testset-1.1, compuesto por 320 elementos y evaluado con una recompensa de version 3 (Reward v3), ademas de una rubrica "debiased" puntuada por gemini-3.8-flash. Esta combinacion sugiere un entrenamiento orientado a producir respuestas de revision de partidas con formato controlado (longitud dentro de una banda objetivo y veredictos de jugadas), aunque los detalles del pipeline de entrenamiento no se hacen publicos en la model card.
+Tampoco se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona un "non-thinking template" y un formato de prompt estructurado documentado en `docs/prompt_format.md`, lo que sugiere un template de conversacion especifico orientado a la tarea de analisis de ajedrez. El sistema de evaluacion asociado (reward v3, testset-1.1 con 320 items) y la comparacion head-to-head contra Second-1.1-2B indican un proceso de iteracion y evaluacion propio del autor, aunque los detalles del pipeline de entrenamiento no se han publicado en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto orientada al analisis de partidas de ajedrez: revision posterior, comentario de jugadas y veredictos sobre la calidad de las mismas.
-- Emision de veredictos con alta precision declarada (99,44 % de verdict accuracy en el testset del autor).
-- Control de longitud de respuesta: el 100 % de las salidas evaluadas caen dentro de la banda de longitud objetivo.
-- Capacidad conversacional (tag conversational en el repositorio).
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que permite servirlo mediante APIs compatibles.
-- Despliegue local en llama.cpp, Ollama y LM Studio gracias al formato GGUF.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion.
+- Generacion de texto orientada al analisis de partidas de ajedrez (revision post-partida y estudio).
+- Evaluacion de posiciones y veredictos sobre jugadas, con una precision de veredicto reportada del 99,44% en el testset congelado testset-1.1.
+- Generacion de texto estructurado con longitud controlada: la model card reporta un 100,0% de respuestas dentro de la banda de longitud objetivo.
+- Formato conversacional (tag `conversational`) con template de prompt estructurado y modo no-thinking documentado.
+- Soporte de ejecucion local en escritorio mediante llama.cpp y en navegador mediante wllama con cache OPFS.
+- Integracion como extension de navegador (Chrome / Edge) con bloqueo durante partidas en vivo y puzles.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Revision de partidas propias tras una partida online: el modelo recibe la secuencia de jugadas y genera comentarios y veredictos sobre los errores, aprovechando su entrenamiento especifico en evaluacion de posiciones y su alta verdict accuracy declarada.
-- Estudio guiado de aperturas y finales: el usuario plantea posiciones concretas y el modelo explica las ideas estrategicas en ingles, con respuestas de longitud acotada que facilitan la lectura.
-- Extension de navegador para analisis en webs de ajedrez: el autor publica una extension de Chrome en su repositorio de GitHub que puede conectarse al modelo servido localmente mediante una API compatible con endpoints.
-- Demo interactiva sin instalacion: el Space estatico joebos/second-chess-demo permite probar el modelo en el navegador, util para evaluar su comportamiento antes de descargar los pesos.
-- Asistente de entrenamiento para jugadores de club: integrado en Ollama o LM Studio, el modelo funciona sin conexion y sin coste por token, adecuado para sesiones de estudio diarias en un portatil con 8-16 GB de RAM.
-- Generacion de material didactico de ajedrez: el modelo puede producir comentarios estructurados y veredictos que sirvan como borrador para articulos, newsletters o guiones de clases, con posterior revision humana.
-- Evaluacion comparativa de modelos de ajedrez: el conjunto testset-1.1 y la rubrica Reward v3 publicados permiten reproducir la evaluacion y comparar variantes del propio modelo (por ejemplo, frente a Second-1.1-2B).
+- Revision post-partida de ajedrez: el modelo analiza una partida ya finalizada y emite veredictos sobre las jugadas, apoyandose en su entrenamiento con referencias de Stockfish y Lichess; es adecuado porque su evaluacion congelada mide precisamente precision de veredicto y recompensa sobre posiciones de ajedrez.
+- Estudio de posiciones y errores: el usuario introduce una posicion o secuencia y el modelo genera explicaciones dentro de una banda de longitud controlada (100% en target band), lo que facilita la lectura de analisis homogeneos.
+- Extension de navegador para coaching local: la version con shards de menos de 500 MB permite cargar el modelo en Chrome o Edge mediante wllama y OPFS, ofreciendo analisis sin enviar datos a un servidor; el bloqueo `lock.ts` garantiza que no se use en partidas vivas.
+- Despliegue en escritorio con llama.cpp: con el GGUF monolitico Q4_K_M (~2.5 GB) y el comando documentado (`llama-cli -hf ... --hf-file ... -c 1024 --temp 0.0`), se puede integrar en herramientas locales de analisis de partidas.
+- Evaluacion comparativa de modelos de ajedrez: el repositorio incluye informes de evaluacion y comparaciones head-to-head (155W-88L-77T frente a Second-1.1-2B), utiles para investigadores que quieran reproducir o ampliar la evaluacion.
+- Demostracion web sin instalacion: el Space `joebos/second-chess-demo` permite probar el modelo en el navegador, adecuado para validacion rapida antes de descargar los pesos.
+- Integracion en pipelines de estudio automatizado: dado que el modelo emite veredictos estructurados y controla la longitud, puede encadenarse en scripts que procesen lotes de partidas y generen informes de revision.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el testset-1.1 congelado (320 elementos, Reward v3):
+Resultados publicados en la model card sobre el testset congelado testset-1.1 (320 items, reward v3):
 
 | Metrica | Resultado |
 |---|---|
-| Hard-Fail Rate | 3,75 % (12 / 320) |
+| Hard-Fail Rate | 3,75% (12 / 320) |
 | Mean Reward | 0,9418 |
-| Verdict Accuracy | 99,44 % |
-| Length in Target Band | 100,0 % |
+| Verdict Accuracy | 99,44% |
+| Length in Target Band | 100,0% |
 | Debiased Rubric (gemini-3.8-flash) | 3,75 / 5,0 |
-| Head-to-head vs Second-1.1-2B | 155W-88L-77T (60,49 % LC-WR) |
+| Head-to-head vs Second-1.1-2B | 155W-88L-77T (60,49% LC-WR) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 2,5 GB para la cuantizacion Q4_K_M; el repositorio completo ocupa 5,5 GB, por lo que conviene disponer de al menos 4-6 GB libres durante la carga.
-- El autor indica shards de menos de 500 MB, pensados para entornos de navegador con RAM alta y para runners de escritorio.
-- GPU recomendadas: no disponible. Por tamano, el modelo cabe en GPUs de consumo con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060), aunque el autor no publica requisitos oficiales.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM en Q4_K_M, y en CPU con 8 GB de RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y entornos de navegador; el tag endpoints_compatible sugiere servidores de inferencia con API compatible con OpenAI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,5 GB para el GGUF Q4_K_M monolitico, mas overhead de contexto y runtime de llama.cpp.
+- GPU recomendadas: no se especifican en la informacion proporcionada; por tamano, cualquier GPU consumer con al menos 4 GB de VRAM deberia poder ejecutar la cuantizacion Q4_K_M.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 4 GB o mas de VRAM; no se confirma en la informacion disponible.
+- Opciones de despliegue: llama.cpp (documentado con `llama-cli`), wllama para navegador con shards de menos de 500 MB y cache OPFS; vLLM, Ollama o TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El ejemplo de ejecucion usa `-c 1024` y `--temp 0.0`, lo que sugiere inferencia determinista con contexto corto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Second-1.1-4B-GGUF | 4,2 B | no disponible | Ajedrez (revision post-partida) | Apache 2.0 | GGUF en HF; base en safetensors |
-| Second-1.1-2B | no disponible | no disponible | Ajedrez (revision post-partida) | no disponible | Referenciado en la model card; comparado head-to-head con el 4B |
-| Modelos generalistas de ~4 B (por ejemplo, variantes pequenas de Llama o Qwen) | ~3-4 B | variable | Proposito general | variable | Amplia |
+| Second-1.1-4B-GGUF | 4.205.751.296 | no disponible | Mean Reward 0,9418; Verdict Accuracy 99,44% en testset-1.1 | apache-2.0 | GGUF en HF, shards para navegador, demo web |
+| Second-1.1-2B | no disponible en la informacion proporcionada | no disponible | Pierde 155W-88L-77T frente a Second-1.1-4B (60,49% LC-WR) | no disponible | modelo base referenciado en la comparacion |
+| Otros modelos de ajedrez de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos generalistas no puede cuantificarse porque no hay benchmarks estandar publicados para Second-1.1-4B. El unico contraste directo documentado es frente a Second-1.1-2B, con un resultado de 155 victorias, 88 derrotas y 77 tablas (60,49 % de win rate ajustado por longitud) a favor del 4B.
+No se dispone en la informacion proporcionada de datos suficientes para comparar con alternativas de la misma categoria mas alla de Second-1.1-2B.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo esta disenado exclusivamente para revision y estudio de ajedrez; su uso como asistente general no esta respaldado por ninguna evaluacion.
-- Idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta documentado y previsiblemente sera deficiente.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual fuera del testset propio; en posiciones de ajedrez poco comunes o ilegales el modelo podria generar veredictos incorrectos.
-- Sesgos: no disponible; el autor no documenta analisis de sesgos.
-- Longitud de contexto: no disponible, lo que impide garantizar el analisis de partidas completas en una sola pasada.
-- Benchmarks autoevaluados: las metricas del testset-1.1 y la rubrica con gemini-3.8-flash proceden del propio autor y no han sido verificadas de forma independiente.
-- Licencia Apache 2.0: permite uso comercial, pero el autor restringe explicitamente el proposito a revision y estudio post-partida; conviene revisar las condiciones del repositorio antes de integrarlo en un producto.
-- Madurez: cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Formato: al ser una cuantizacion Q4_K_M, existe una perdida de precision respecto al modelo base en safetensors; para maxima calidad conviene usar la version sin cuantizar.
+- Uso restringido por diseno: la model card indica que Second es estrictamente para revision y estudio post-partida; la extension de navegador falla cerrada durante partidas en vivo y puzles (`extension/src/lock.ts`). El uso durante partidas en curso puede considerarse fuera de las condiciones previstas por el autor.
+- Idioma: solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- Sesgos conocidos: no se documentan en la informacion proporcionada.
+- Riesgo de alucinacion: no se cuantifica en la informacion disponible; la tasa de fallo duro del 3,75% en el testset congelado da una indicacion parcial del comportamiento en esa distribucion concreta, no en dominios generales.
+- Contexto: no se declara la longitud maxima de contexto; el ejemplo de ejecucion usa 1024 tokens, lo que limita el analisis de partidas largas si ese es el limite practico.
+- Licencia: Apache 2.0 permite uso comercial, pero la restriccion funcional de uso solo post-partida debe respetarse en productos derivados.
+- Especializacion: el modelo esta orientado al dominio del ajedrez; su utilidad fuera de ese dominio no esta documentada.
+- Fecha de creacion del repositorio: 2026-12-03, con actualizacion el 2026-12-10; el ecosistema y las evaluaciones son recientes y pueden cambiar.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/joebos/Second-1.1-4B-GGUF
-- Modelo base en safetensors y LoRA: https://huggingface.co/joebos/Second-1.1-4B
-- Demo estatica en Spaces: https://huggingface.co/spaces/joebos/second-chess-demo
-- Codigo fuente y extension de Chrome: https://github.com/kleinebossie/second
+- Modelo en Hugging Face: https://huggingface.co/joebos/Second-1.1-4B-GGUF
+- Modelo base en safetensors: https://huggingface.co/joebos/Second-1.1-4B
+- Demo web: https://huggingface.co/spaces/joebos/second-chess-demo
+- Extension Chrome / Edge: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
+- Landing page: https://kleinebossie.github.io/second
+- Codigo fuente e informes de evaluacion: https://github.com/kleinebossie/second
+- Formato de prompt: https://github.com/kleinebossie/second/blob/main/docs/prompt_format.md
+- Informe de evaluacion Second-1.1-4B: https://github.com/kleinebossie/second/blob/main/eval/reports/Second-1.1-4B.md

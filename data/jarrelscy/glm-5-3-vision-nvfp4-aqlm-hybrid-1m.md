@@ -2,85 +2,117 @@
 
 ## Resumen
 
-GLM-5.3-Vision-NVFP4-AQLM-hybrid-1m es un modelo de lenguaje multimodal (texto e imagen) de la familia GLM, cuantizado con una estrategia híbrida por experto que combina NVFP4 y AQLM. Desarrollado por el usuario jarrelscy sobre el checkpoint base RadixArk/GLM-5.3-NVFP4, esta variante está optimizada para servir una ventana de contexto completa de 1 millón de tokens en hardware de 4× B200, reduciendo el peso del checkpoint en 14,8 GiB respecto a la variante de 7100 expertos calientes. El modelo integra la torre de visión de GLM-5.2V (byte-idéntica) y un proyector, lo que le permite procesar imágenes junto con texto.
+GLM-5.3-Vision-NVFP4-AQLM-hybrid-1m es una cuantizacion mixta del checkpoint RadixArk/GLM-5.3-NVFP4, publicada por el usuario jarrelscy. Se trata de una variante de contexto extendido (1M tokens) de su propio hibrido anterior, en la que se reajusta la receta de cuantizacion por experto para liberar VRAM suficiente y poder servir la ventana completa en 4x B200 con tensor parallelism 4, MTP y DCP4. El modelo conserva la torre de vision de GLM-5.2V injertada sobre el backbone de texto GLM-5.3.
 
-Con 210.042 millones de parámetros y una arquitectura de mezcla de expertos (MoE) con 19.200 expertos, el modelo emplea una partición en dos niveles: un 30% de expertos "calientes" (seleccionados por relevancia de routing) se mantienen en NVFP4 con 4,5 bits efectivos, mientras que el 70% restante se comprime a 2 bits con AQLM. Esta configuración permite servir el contexto de 1M tokens con una calidad en dominio (código, tareas técnicas y agénticas) dentro del 2-4% del donante sin cuantizar, a costa de una degradación mayor en texto general (wikitext +26,5% de perplexity). El modelo se distribuye bajo licencia MIT y está disponible en formato safetensors.
+La innovacion principal es una receta de dos niveles por experto: un conjunto "hot" (5750 de 19.200 expertos, 30%) conserva los pesos NVFP4 del donante (4,5 bpw efectivos) y el resto ("cold") se recuantiza a 2 bpw mediante AQLM con codebook 1x16 y grupo 8, seguido de un ajuste PV (codebooks y escalas entrenados por descenso de gradiente contra la salida del profesor). La seleccion de expertos hot se hace con una puntuacion multimodal (0,75 texto REAP + 0,25 saliencia de tokens de vision) para no degradar el enrutamiento de imagenes.
+
+El checkpoint ocupa 272,7 GiB y declara 210.042.476.626 parametros en safetensors. Es relevante para quienes necesitan desplegar un MoE multimodal de gran tamano con contexto de un millon de tokens en hardware de 4 GPU, aceptando una perdida de calidad medible pero acotada (1-4% de perplejidad en dominio tecnico/codigo, hasta 25,8% en wikitext-2). La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con 19.200 expertos, 75 capas + capa MTP (78), torre de vision MoonViT + proyector PatchMerger, backbone GlmMoeDsa |
-| Parametros totales | 210.042.476.626 (~210B) |
+| Arquitectura | MoE multimodal (GlmMoeDsa) con torre de vision MoonViT + proyector PatchMerger; capa MTP (multitoken prediction) en la capa 78 |
+| Parametros totales | 210.042.476.626 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | NVFP4 (4,5 bpw efectivo) para expertos calientes, AQLM 2 bpw (1×16 codebook, group 8) para expertos frios, NVFP4 para capa MTP y pesos no experto |
+| Longitud de contexto | 1.000.000 tokens (configuracion de servicio; 950K en el despliegue de referencia sobre RTX PRO 6000) |
+| Tipos de cuantizacion | Hibrida por experto: NVFP4 (4,5 bpw efectivos) en expertos hot; AQLM 2 bpw (1x16 codebook, grupo 8) en expertos cold; pesos no-expertos en NVFP4/BF16 del donante; MTP en NVFP4 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (vision_tower.safetensors, mm_projector.safetensors y pesos del backbone) |
+| Tamano del checkpoint | 272,7 GiB (repo de 552,8 GB) |
+| Expertos totales | 19.200 (5750 hot, 30%; suelo 8 / techo 176 por capa) |
+| Metodo de cuantizacion | nvfp4_aqlm_hybrid (campo hyb_kind por capa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos con 19.200 expertos distribuidos en 75 capas, más una capa adicional de predicción multi-token (MTP) en la posición 78 con 256 expertos. La cuantización híbrida sigue un esquema de dos niveles: los expertos calientes (5.750 de 19.200, un 30%) se mantienen en NVFP4 con 4,5 bits efectivos, seleccionados por capa mediante la puntuación REAP (saliencia ponderada por routing multiplicada por el error de cuantización de 2 bits) sobre un conjunto de calibración de 15 millones de tokens. Los expertos fríos se comprimen a 2 bits con AQLM (codebook 1×16, grupo 8) y se re-entrenan mediante PV-tuning: los codebooks y escalas se optimizan por gradiente descendente contra la salida del donante, manteniendo los códigos congelados. La capa MTP se requantiza de BF16 a NVFP4 con un error relativo de Frobenius de aproximadamente 0,095.
+El backbone es un transformer MoE disperso de la familia GLM-5.3 (denominacion GlmMoeDsa en el wrapper de servicio), con 19.200 expertos distribuidos en capas y una capa MTP en la posicion 78 para decodificacion especulativa. Sobre el se injerta la torre de vision GLM-5.2V (MoonViT) y el proyector PatchMerger, tomados byte a byte de baseten/GLM-5.2-Vision-NVFP4, junto con el procesador estilo Kimi-K2.5. El encoder de vision se entreno contra la torre de texto 5.2 congelada; la deriva 5.2 a 5.3 es pequena (coseno de fila de embedding medio 0,992).
 
-La parte de visión se injerta desde GLM-5.2V: la torre de visión y el proyector son byte-idénticos a los de baseten/GLM-5.2-Vision-NVFP4, con un procesador estilo Kimi-K2.5. El encoder fue entrenado contra el backbone de texto congelado de 5.2, y la deriva entre 5.2 y 5.3 es pequeña (similitud coseno media de embeddings de fila 0,992). No se ha realizado un benchmark fino de VQA/OCR de esta variante híbrida. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO).
+La cuantizacion no es un entrenamiento desde cero, sino una compresion calibrada. Los expertos hot se eligen por capa con una puntuacion compuesta: REAP de texto (suma de gate por norma de salida del experto, ponderada por el error de cuantizacion a 2 bits) sobre un conjunto de calibracion de 15M tokens, mezclada al 75/25 con saliencia de tokens de vision extraida de 1200 muestras imagen+caption (imagen medica, imagenes naturales, OCR/documentos y capturas de pantalla). Los expertos cold se recodifican con AQLM usando inicializacion k-means y re-codificacion CD consciente de activaciones contra el profesor donante (Hessiano diagonal sobre la mezcla 75/25 texto/vision), y despues se ajustan por descenso de gradiente los codebooks y escalas minimizando el MSE de salida MoE en frio, con codes congelados y split de validacion retenido. La capa MTP se recuantiza integra de BF16 a NVFP4 (rel-frob aproximado 0,095).
 
 ## Capacidades
 
-- Generación de texto y razonamiento: modelo de propósito general de ~210B parámetros, capaz de tareas de lenguaje natural, razonamiento lógico y matemático (no se han publicado benchmarks específicos).
-- Procesamiento de imágenes: integra torre de visión y proyector, permitiendo entrada multimodal (imagen + texto) para tareas de descripción, VQA y OCR, aunque la calidad fina no ha sido evaluada en esta variante.
-- Contexto ultralargo: ventana de 1 millón de tokens, adecuada para documentos extensos, repositorios de código completos o conversaciones de muchas vueltas.
-- Predicción multi-token (MTP): capa adicional que acelera la generación al predecir varios tokens a la vez.
-- Soporte de tool calling / function calling: no se especifica en la información disponible.
-- Soporte de agentes y multi-step reasoning: no se especifica explícitamente, aunque la arquitectura y el entrenamiento orientado a código sugieren capacidad para tareas agénticas.
-- Capacidades multilingües: no se indica qué idiomas soporta.
+- Generacion de texto y razonamiento de proposito general sobre un backbone MoE de 210B parametros.
+- Comprension de imagenes: la torre MoonViT mas el proyector permiten entrada multimodal con tokens de imagen insertados en la posicion del token de imagen.
+- OCR y lectura de documentos: el ajuste multimodal mejora la perplejidad de caption en OCR un 6,5% frente a la variante calibrada solo con texto.
+- Interpretacion de capturas de pantalla: mejora del 2,3% en perplejidad de caption, quedando por debajo del donante NVFP4 original.
+- Generacion de codigo y tareas agenticas de terminal: 90,7% de exito en Terminal-Bench 2.1 excluyendo timeouts.
+- Soporte de contexto largo: ventana de hasta 1M tokens en la configuracion de referencia.
+- Decodificacion especulativa mediante capa MTP, con tasa de aceptacion pendiente de validar segun la model card.
+- Tool calling y function calling: no disponible como capacidad declarada explicitamente; el uso agentico se evidencia en los resultados de Terminal-Bench con el agente terminus-2.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el contexto de 1M tokens permite procesar informes anuales, expedientes clinicos o contratos legales de cientos de paginas, incluyendo graficos y tablas escaneadas, en una sola pasada. El modelo puede resumir, extraer datos y responder preguntas sobre el contenido mixto.
-- Asistente de codigo con repositorio completo: al caber un repositorio entero en la ventana de contexto, el modelo puede sugerir refactorizaciones, explicar funciones, detectar bugs y generar tests sin necesidad de dividir el codigo en fragmentos. Su calibracion esta sesgada hacia contenido tecnico, lo que favorece este escenario.
-- Agente multimodal de soporte tecnico: combinando capturas de pantalla, logs y descripciones textuales, el modelo puede diagnosticar problemas de software o infraestructura, proponer soluciones y redactar documentacion de incidencias.
-- Generacion de documentacion a partir de diagramas y texto: dado un diagrama de arquitectura (imagen) y notas dispersas, el modelo puede producir documentacion tecnica coherente y detallada.
-- Busqueda y sintesis de grandes corpus tecnicos: con 1M de contexto, se pueden cargar manuales, especificaciones y articulos cientificos para generar resumenes comparativos o extraer conclusiones transversales.
-- Chat conversacional con memoria persistente larga: el contexto amplio permite mantener historiales de conversacion muy extensos sin perder informacion, util para asistentes virtuales de atencion al cliente o tutoria personalizada.
+- Analisis de repositorios completos: con 1M tokens de contexto se puede cargar un arbol de codigo extenso y hacer preguntas transversales sobre arquitectura, dependencias y deuda tecnica sin trocear el repositorio.
+- Agentes de terminal y automatizacion de DevOps: el modelo resuelve tareas de construccion, extraccion y depuracion en entornos tipo Harbor con el agente terminus-2, adecuado para pipelines de validacion automatizada.
+- Procesamiento de documentacion tecnica y OCR a escala: la mezcla multimodal mantiene la perplejidad de OCR en 2,60 frente a 2,50 del donante, suficiente para digitalizar documentos y extraer campos estructurados.
+- Revision de capturas de pantalla en control de calidad de interfaces: la perplejidad en screenshots (8,52) es incluso mejor que la del donante NVFP4 (8,63), lo que lo hace util para describir y verificar estados de UI.
+- Asistencia sobre imagenes medicas con contexto largo: la perplejidad en imagen medica se mantiene en niveles de ruido frente al donante (13,01 frente a 12,89), apto para tareas de captioning y triaje preliminar, no para diagnostico.
+- Servicio de chat con historial muy extenso: la ventana de 1M tokens permite conservar conversaciones y documentos de referencia completos sin resumen intermedio, con un coste de VRAM de 12,11 GiB por GPU solo en KV cache en la configuracion de 4x B200.
+- Generacion de codigo en produccion con contexto de monorepo: el rendimiento en github post-2026-06 se degrada solo un 1,4% frente al donante, por lo que es viable para autocompletado y refactorizacion sobre codebases grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye una tabla de perplexity teacher-forced (ventanas de 2048 tokens no solapadas, con dequantizacion BF16 en A100) que compara el donante sin cuantizar, la variante de 7100 expertos calientes y esta variante de 5750:
+Perplejidad con teacher forcing, ventanas no solapadas de 2048 tokens, dequantizado en bf16 sobre A100:
 
-| Conjunto | Donante BF16-dequant | Variante 7100-hot | Esta variante (5750-hot, 1M) |
+| Conjunto | Donante BF16-dequant | v2.1 (calibracion solo texto) | Este modelo (v3, mezcla multimodal) |
 |---|---|---|---|
-| heldout | 2,9002 | 2,9331 (+1,1%) | 2,9482 (+1,7%) |
-| heldout-xl | 2,6047 | 2,6721 (+2,6%) | 2,6964 (+3,5%) |
-| wikitext-2 | 3,0150 | 3,6952 (+22,6%) | 3,8132 (+26,5%) |
-| github (post-2026-06) | 2,7469 | 2,7654 (+0,7%) | 2,7668 (+0,7%) |
+| heldout | 2,9002 | 2,9482 | 2,9615 (+2,1%) |
+| heldout-xl | 2,6047 | 2,6964 | 2,7140 (+4,2%) |
+| wikitext-2 | 3,0150 | 3,8132 | 3,7915 (+25,8%) |
+| github (post-2026-06) | 2,7469 | 2,7668 | 2,7859 (+1,4%) |
 
-La degradacion en wikitext refleja un sesgo del conjunto de calibracion hacia codigo y contenido tecnico, tanto en la masa de routing como en las estadisticas de saliencia. En dominios dentro del ambito de calibracion, la calidad esta dentro del 2-4% del donante.
+Perplejidad de caption multimodal (1200 muestras de calibracion incluidas):
+
+| Dominio | Donante | v2.1 | Este modelo (v3) |
+|---|---|---|---|
+| Imagen medica | 12,89 | 12,99 | 13,01 |
+| Imagenes naturales | 11,40 | 11,45 | 11,52 |
+| OCR/documentos | 2,50 | 2,79 | 2,60 |
+| Capturas de pantalla | 8,63 | 8,72 | 8,52 |
+
+Terminal-Bench 2.1: 78 de 86 tareas completadas con exito excluyendo timeouts (90,7%; 89 tareas totales: 78 pass, 8 fail, 3 timeouts). Servido con Harbor 0.21.0, agente terminus-2, muestreo por defecto, vLLM en TP4 sobre 4x RTX PRO 6000. Fallos: build-pov-ray, extract-elf, gcode-to-text, mteb-leaderboard, protein-assembly, qemu-startup, raman-fitting, video-processing. Timeouts: extract-moves-from-video, filter-js-from-html, make-doom-for-mips.
 
 ## Requisitos de hardware
 
-- Para servir el contexto completo de 1M tokens se requieren 4× GPU B200 (Blackwell) con configuracion TP4, MTP activado y DCP4. El peso del checkpoint es de 272,7 GiB (el repositorio ocupa 293,8 GB), y los 12,11 GiB/GPU de requisito de KV para 1M tokens se cubren con el ahorro de pesos de esta variante (utilizacion 0,97).
-- No se proporcionan requisitos para GPUs de menor capacidad ni para contextos reducidos. Dado el tamano del modelo (~210B parametros), es improbable que quepa en una GPU consumer (p. ej., RTX 4090 con 24 GB) incluso con cuantizacion agresiva; se necesitarian multiples GPUs de alta gama o despliegue distribuido.
-- Opciones de despliegue: sglang/vLLM con el metodo de cuantizacion `nvfp4_aqlm_hybrid` (que enruta cada experto al camino de dequantizacion NVFP4 o AQLM segun `hyb_kind`) y el wrapper glm5v. No se mencionan alternativas como llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- Checkpoint de 272,7 GiB, unos 68 GiB por GPU en TP4, mas 12,11 GiB por GPU de KV cache para la configuracion de 1M tokens (util 0,97, MTP activo, DCP4).
+- Configuracion de referencia para 1M de contexto: 4x B200. El ahorro de 3,7 GiB por GPU respecto a la variante anterior es precisamente lo que permite cubrir el KV cache.
+- Configuracion validada para Terminal-Bench: 4x RTX PRO 6000 (SM120) en TP4 + DCP4 + MTP con ventana de 950K, aproximadamente 84 tok/s en decodificacion de codigo a un solo stream.
+- No cabe en GPU de consumo individual; requiere al menos 4 aceleradores de gama profesional o数据中心.
+- Despliegue: build de sglang o vLLM con el metodo de cuantizacion nvfp4_aqlm_hybrid y el wrapper glm5v. La imagen de referencia se construye desde Dockerfile.glm52-sm120 del repositorio jarrelscy/vllm-glm52-sm120.
+- Comprobaciones de dequant: expertos hot bit-exactos frente al donante NVFP4; codigos cold bit-exactos frente a la salida PV (SC-2 max|d| = 0).
+- Latencia y throughput solo documentados para el caso de 4x RTX PRO 6000 (unos 84 tok/s); para B200 no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para comparar este modelo con alternativas de la misma categoria (mismo tamano o misma tarea). La unica comparativa publicada es interna: frente al donante BF16-dequant y la variante de 7100 expertos calientes, cuyos resultados de perplexity se muestran en la seccion de benchmarks. No se han encontrado datos de otros modelos comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Calidad relativa |
+|---|---|---|---|---|---|
+| GLM-5.3-Vision-NVFP4-AQLM-hybrid-1m (este) | 210B | 1M | Hibrida NVFP4/AQLM 2 bpw | MIT | Referencia de la comparativa |
+| jarrelscy/GLM-5.3-Vision-NVFP4-AQLM-hybrid (v2.1) | 210B | menor (checkpoint 14,8 GiB mayor) | Hibrida NVFP4/AQLM con set hot mayor | MIT | Mejor en texto (+0,5-1,7% en dominio), peor en OCR y screenshots |
+| RadixArk/GLM-5.3-NVFP4 (donante) | 210B | no disponible | NVFP4 | no disponible | Mejor perplejidad global (referencia), mayor huella de VRAM |
+| baseten/GLM-5.2-Vision-NVFP4 | no disponible | no disponible | NVFP4 | no disponible | Torre de vision byte-identica; calidad VQA/OCR fina frente a 5.2V no medida |
 
 ## Limitaciones y advertencias
 
-- Sesgo de calibracion: el conjunto de calibracion de 15M tokens esta fuertemente orientado a codigo y contenido tecnico, lo que provoca una degradacion notable en texto general (wikitext +26,5% de perplexity). Para uso en dominios no tecnicos, la calidad puede ser significativamente inferior.
-- Calidad de vision no verificada: la integracion de la torre de vision se ha validado con una sonda en A100 (preferencia de caption correcta con margenes amplios), pero no se ha benchmarkeado VQA/OCR fino. El rendimiento real en tareas visuales complejas es incierto.
-- Riesgo de alucinacion: como todo modelo generativo grande, puede producir respuestas plausibles pero incorrectas, especialmente en tareas de razonamiento o con informacion no presente en el contexto.
-- Limitaciones de contexto: aunque la ventana es de 1M tokens, el rendimiento en los extremos de esa ventana no se ha evaluado; la calidad puede degradarse en segmentos muy largos.
-- Restricciones de licencia: el modelo se distribuye bajo MIT, lo que permite uso comercial, pero el modelo base (GLM-5.3) y sus componentes (torre de vision GLM-5.2V) pueden tener licencias o condiciones adicionales no detalladas en la model card.
-- Requisitos de hardware elevados: el despliegue practico exige infraestructura de multiples GPUs B200, lo que limita su uso a entornos con presupuesto de hardware alto.
-- Es una cuantizacion: aunque los checks de dequantizacion son bit-exactos para expertos calientes y codigos frios, la acumulacion de errores de redondeo puede afectar a tareas de precision numerica o logica estricta.
+- Perdida de calidad medible: +2,1% en heldout, +4,2% en heldout-xl y +25,8% en wikitext-2 frente al donante NVFP4. El sesgo hacia texto tecnico y de codigo del conjunto de calibracion penaliza el texto generalista.
+- La calidad fina de VQA y OCR frente a GLM-5.2V no se ha medido con benchmarks; solo hay una prueba con A100 sobre preferencia de caption y perplejidades.
+- La capa MTP se recuantizo de BF16 a NVFP4 con escalas de entrada sintetizadas a partir de la ratio L77 a L78; la tasa de aceptacion de la decodificacion especulativa debe validarse en servicio.
+- Los scripts de tiering con mezcla de vision y de ajuste PV no se recuperaron; el README de code/ documenta que falta material de reproduccion.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplica el riesgo habitual de un modelo de 210B en tareas de recuperacion factual.
+- Idiomas soportados no declarados; no hay evaluacion multilingue.
+- El contexto de 1M depende de una configuracion de hardware muy concreta (4x B200 con util 0,97); reducir GPU o precision obliga a recortar la ventana.
+- La licencia MIT permite uso comercial, pero el modelo base RadixArk/GLM-5.3-NVFP4 no declara licencia en la informacion disponible, por lo que conviene verificar la cadena de derechos antes de explotacion comercial.
+- El checkpoint ocupa 272,7 GiB y el repo 552,8 GB; el almacenamiento y la transferencia son costosos.
+- Solo 22 descargas y 1 like en el momento de la consulta: ecosistema de validacion muy reducido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jarrelscy/GLM-5.3-Vision-NVFP4-AQLM-hybrid-1m
-- Variante de 7100 expertos calientes: https://huggingface.co/jarrelscy/GLM-5.3-Vision-NVFP4-AQLM-hybrid
-- Modelo base cuantizado: https://huggingface.co/RadixArk/GLM-5.3-NVFP4
-- Torre de vision de referencia: https://huggingface.co/baseten/GLM-5.2-Vision-NVFP4
+- Variante anterior (hibrido sin contexto 1M): https://huggingface.co/jarrelscy/GLM-5.3-Vision-NVFP4-AQLM-hybrid
+- Modelo base: https://huggingface.co/RadixArk/GLM-5.3-NVFP4
+- Torre de vision de origen: https://huggingface.co/baseten/GLM-5.2-Vision-NVFP4
+- Benchmarks Terminal-Bench 2.1: https://huggingface.co/jarrelscy/GLM-5.3-Vision-NVFP4-AQLM-hybrid-1m/tree/main/benchmarks/tb2.1
+- Codigo de construccion y plan de ejecucion: https://huggingface.co/jarrelscy/GLM-5.3-Vision-NVFP4-AQLM-hybrid-1m/tree/main/code
+- Fork de vLLM para SM120: https://github.com/jarrelscy/vllm-glm52-sm120
+- Guia de servicio GLM-5.3: https://github.com/jarrelscy/vllm-glm52-sm120/blob/main/docs/GLM53_HYBRID_SERVING.md

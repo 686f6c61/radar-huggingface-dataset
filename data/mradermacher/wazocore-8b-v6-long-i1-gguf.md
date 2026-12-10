@@ -2,51 +2,52 @@
 
 ## Resumen
 
-WazoCore-8B-v6-long-i1-GGUF es la versión cuantizada en formato GGUF del modelo WazoCore-8B-v6-long, desarrollado originalmente por mkbadeniyi y empaquetado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 8.150 millones de parámetros orientado a la traducción y el procesamiento de lenguas nigerianas de bajos recursos (yoruba, hausa, igbo) junto con inglés. Su rasgo diferencial es una expansión de vocabulario y un tokenizador BPE adaptados a estas lenguas, partiendo de una base tipo Llama-3.
+WazoCore-8B-v6-long-i1-GGUF es una cuantización en formato GGUF del modelo WazoCore-8B-v6-long, desarrollado originalmente por mkbadeniyi y empaquetado por mradermacher. Se trata de un modelo de lenguaje de 8.153.141.312 parámetros (aproximadamente 8,15 mil millones) orientado a tareas de traducción y procesamiento de lenguas africanas de bajos recursos: yoruba (yo), hausa (ha) e igbo (ig), además del inglés (en). Su rasgo diferencial es la expansión de vocabulario y un tokenizador BPE adaptado específicamente a estos idiomas, lo que mejora la eficiencia de tokenización frente a modelos genéricos.
 
-El modelo aborda un problema concreto: la escasez de herramientas de PLN de calidad para lenguas africanas de bajos recursos. Frente a los tokenizadores genéricos, que fragmentan en exceso el yoruba, el hausa o el igbo, WazoCore incorpora un vocabulario ampliado que reduce el número de tokens por palabra y, en teoría, mejora la eficiencia y la calidad de la traducción en estos idiomas.
+El modelo parte de una base tipo Llama-3 y se distribuye principalmente como pesos cuantizados GGUF para su uso con llama.cpp y herramientas compatibles, lo que facilita el despliegue en hardware de consumo. Esta versión concreta (i1) emplea cuantización con matriz de importancia (imatrix) y ofrece un amplio abanico de niveles de cuantización, desde IQ1_S (2,2 GB) hasta Q6_K (6,8 GB), permitiendo ajustar el equilibrio entre calidad y requisitos de memoria.
 
-Esta ficha corresponde específicamente a la variante cuantizada i1 (imatrix) publicada por mradermacher, que ofrece un abanico de cuantizaciones desde IQ1_S (2,2 GB) hasta Q6_K (6,8 GB), pensadas para despliegue local con llama.cpp y herramientas compatibles. La licencia es la N-Atlas Open Source Research and Innovation License, de tipo "other", lo que exige revisión antes de un uso comercial.
+Su relevancia actual radica en la escasez de modelos abiertos con cobertura real de lenguas africanas de bajos recursos y en la posibilidad de ejecutarlos localmente gracias a las cuantizaciones ligeras. La licencia es la N-Atlas Open Source Research and Innovation License, que conviene revisar con detalle antes de un uso comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (base tipo Llama-3, según tags del autor); detalles exactos no disponibles |
-| Parámetros totales | 8.153.141.312 (~8,15 B) |
-| Parámetros activos | no disponible (no es MoE según la información proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; disponibles también cuantizaciones estáticas en el repo WazoCore-8B-v6-long-GGUF |
+| Arquitectura | Transformer tipo Llama-3 (según etiquetas del modelo); detalles internos no disponibles |
+| Parámetros totales | 8.153.141.312 (8,15 B) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (la variante se denomina "long", sin cifra publicada) |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; también existe un fichero imatrix |
 | Idiomas soportados | Yoruba (yo), hausa (ha), igbo (ig), inglés (en) |
-| Licencia | N-Atlas Open Source Research and Innovation License (license: other) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | n-atlas-open-source-research-and-innovation-license |
+| Formato de pesos | GGUF (cuantizaciones); modelo base original presumiblemente en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo base es de tipo Llama-3, con 8.153.141.312 parámetros y una arquitectura transformer estándar. El autor etiqueta el modelo con vocabulario expandido, tokenizador BPE y "vocabulary-expansion", lo que sugiere que se partió de un modelo preentrenado tipo Llama-3 y se amplió el vocabulario para cubrir mejor yoruba, hausa e igbo, seguido de un reentrenamiento o ajuste con datos multilingües.
+La información disponible indica que el modelo se basa en una arquitectura tipo Llama-3, con 8,15 mil millones de parámetros. El elemento técnico más destacado es la expansión de vocabulario y el uso de un tokenizador BPE adaptado a yoruba, hausa e igbo, lo que reduce el número de tokens necesarios para representar texto en estas lenguas y mejora la eficiencia y calidad de la traducción. El dataset declarado en la model card es google/smol.
 
-El conjunto de datos declarado es google/smol. No se especifica en la información proporcionada el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por instrucciones. Tampoco hay detalles sobre innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). Esta variante concreta es una cuantización i1 (imatrix) generada por mradermacher a partir del modelo base, sin cambios arquitectónicos respecto a este.
+No se dispone de datos sobre el número total de tokens de entrenamiento, la composición detallada del dataset, ni sobre si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal. Esta ficha corresponde a la cuantización GGUF realizada por mradermacher con cuantización ponderada basada en imatrix, no al modelo original.
 
 ## Capacidades
 
-- Traducción entre inglés y yoruba, hausa e igbo (pipeline declarado: translation).
-- Generación de texto conversacional en los cuatro idiomas soportados.
-- Procesamiento de lenguas africanas de bajos recursos gracias a la expansión de vocabulario y tokenizador BPE adaptado.
-- Tokenización más eficiente de yoruba, hausa e igbo que los tokenizadores genéricos (reducción de fragmentación, según la motivación declarada).
-- Compatibilidad con llama.cpp y ecosistema GGUF (endpoints_compatible).
+- Traducción entre inglés y las lenguas yoruba, hausa e igbo, así como entre ellas.
+- Generación de texto conversacional en los cuatro idiomas soportados (etiqueta "conversational").
+- Procesamiento de lenguas africanas de bajos recursos gracias a la expansión de vocabulario y al tokenizador BPE especializado.
+- Tokenización eficiente de texto en yoruba, hausa e igbo, con menor fragmentación que tokenizadores genéricos.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible") para despliegue como servicio.
+- Ejecución local mediante llama.cpp y ecosistema GGUF.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Traducción automática inglés-yoruba/hausa/igbo: el modelo está etiquetado con el pipeline de traducción y un vocabulario adaptado, por lo que puede emplearse para traducir documentación, noticias o contenido web a estas lenguas con menor fragmentación de tokens que un modelo genérico.
-- Localización de interfaces y contenidos: para equipos que adaptan productos digitales al mercado nigeriano, el modelo puede generar y traducir cadenas de texto en yoruba, hausa e igbo manteniendo coherencia terminológica.
-- Atención al cliente en lenguas locales: despliegue de un chatbot conversacional que responda en yoruba, hausa o igbo a usuarios de Nigeria, ejecutándose localmente con cuantizaciones Q4_K_M (5,1 GB) en hardware modesto.
-- Procesamiento de corpus de bajos recursos: investigadores pueden usar el modelo para normalizar, traducir o aumentar datasets en estas lenguas, aprovechando el tokenizador expandido para reducir costes de cómputo.
-- Despliegue en entornos con recursos limitados: las cuantizaciones IQ2/IQ3 (2,6-4,5 GB) permiten ejecutar el modelo en portátiles o GPUs de consumo, útil para organizaciones con infraestructura reducida.
-- Educación y preservación lingüística: generación de materiales didácticos o traducción de textos educativos al yoruba, hausa e igbo, contribuyendo a la disponibilidad de contenido digital en estas lenguas.
-- Investigación en tokenización multilingüe: el modelo sirve como referencia para estudiar el impacto de la expansión de vocabulario en lenguas de bajos recursos, comparando su comportamiento con modelos base sin adaptación.
+- Traducción automática inglés-yoruba/hausa/igbo: el modelo está entrenado y tokenizado específicamente para estas lenguas, lo que permite traducir documentación, noticias o contenido web con mayor fidelidad que modelos genéricos que fragmentan en exceso estos idiomas.
+- Localización de productos digitales: traducción de interfaces, mensajes de error y textos de ayuda al yoruba, hausa o igbo, ejecutando el modelo en local con cuantizaciones Q4 o Q5 para reducir costes de infraestructura.
+- Atención al cliente en lenguas locales: despliegue de un asistente conversacional que responda en hausa o yoruba, aprovechando la etiqueta "conversational" y la posibilidad de ejecución en servidores modestos con GGUF.
+- Investigación en lingüística computacional: evaluación de tokenizadores BPE y de expansión de vocabulario para lenguas de bajos recursos, usando el fichero imatrix y las distintas cuantizaciones para estudiar el impacto en calidad.
+- Procesamiento de corpus multilingües: normalización y traducción de datasets con contenido en yoruba, hausa e igbo dentro de pipelines de datos, gracias a la eficiencia de tokenización en estos idiomas.
+- Despliegue en entornos con hardware limitado: uso de cuantizaciones IQ2 o Q3 (2,2-4,5 GB) en portátiles o GPUs de consumo para tareas de traducción por lotes sin conexión a la nube.
+- Generación de contenido educativo: creación de materiales de aprendizaje bilingües inglés-yoruba/hausa/igbo para escuelas o plataformas de formación.
 
 ## Benchmarks y rendimiento
 
@@ -54,45 +55,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
-  - i1-IQ1_S: ~2,2 GB
-  - i1-IQ2_M: ~3,1 GB
-  - i1-IQ3_M: ~4,0 GB
-  - i1-Q4_K_M: ~5,1 GB (recomendado por el autor como "fast, recommended")
-  - i1-Q5_K_M: ~5,9 GB
-  - i1-Q6_K: ~6,8 GB
-- GPU recomendadas: no especificadas por el autor. Por tamaño, una RTX 3060 de 12 GB o superior puede alojar las cuantizaciones Q4-Q6 con margen para contexto; GPUs profesionales (A100, H100) no son necesarias para un modelo de 8B.
-- Cabe en GPU de consumo: sí, en tarjetas con 6-12 GB de VRAM según la cuantización (por ejemplo, RTX 3060, RTX 4060 Ti, RTX 4070). Las cuantizaciones IQ2/IQ3 pueden ejecutarse incluso en GPUs de 4-6 GB o en CPU.
-- Opciones de despliegue: llama.cpp, servidores compatibles con GGUF (endpoints_compatible), Ollama y otras herramientas que acepten formato GGUF. El modelo base también puede usarse con transformers.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (según cuantización): aproximadamente 2,2 GB (IQ1_S) hasta 6,8 GB (Q6_K) solo para los pesos; añadir overhead de contexto y caché KV.
+- Cuantizaciones recomendadas para equilibrio calidad/tamaño: i1-Q4_K_M (5,1 GB) o i1-Q5_K_M (5,9 GB).
+- GPU recomendadas: tarjetas con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070) para cuantizaciones Q4-Q6; A100/H100 no son necesarias para un modelo de 8 B.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs con 6 GB o más de VRAM usando cuantizaciones IQ2-Q4; las cuantizaciones IQ1/IQ2 permiten incluso GPUs de 4 GB con calidad reducida.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; también es posible usar el modelo base original con transformers.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Idiomas foco | Licencia | Formato |
 |---|---|---|---|---|---|
-| WazoCore-8B-v6-long-i1-GGUF | ~8,15 B | no disponible | yo, ha, ig, en | N-Atlas Open Source Research and Innovation License | GGUF |
-| WazoCore-8B-v6-long (base) | ~8,15 B | no disponible | yo, ha, ig, en | N-Atlas Open Source Research and Innovation License | safetensors |
-| WazoCore-8B-v6-long-GGUF (cuantizaciones estáticas) | ~8,15 B | no disponible | yo, ha, ig, en | N-Atlas Open Source Research and Innovation License | GGUF |
-| Llama-3-8B (referencia genérica) | ~8 B | 8.192 tokens (referencia estándar de la familia) | multilingüe general | Llama 3 Community License | safetensors, GGUF |
+| WazoCore-8B-v6-long-i1-GGUF | 8,15 B | no disponible | yo, ha, ig, en | N-Atlas Open Source Research and Innovation License | GGUF |
+| Modelos Llama-3 de 8 B genéricos | ~8 B | 8 K (típico en Llama-3 8B) | multilingüe general, cobertura limitada de lenguas africanas | Llama 3 Community License | safetensors, GGUF |
+| Otros modelos especializados en lenguas africanas | no disponible | no disponible | variable | variable | variable |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de WazoCore-8B-v6-long con alternativas. La comparación se limita a parámetros, licencia y formato.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de WazoCore-8B-v6-long con alternativas de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; al entrenarse con google/smol y datos de lenguas de bajos recursos, puede heredar sesgos de esas fuentes.
-- Riesgo de alucinación: no evaluado; como todo modelo generativo de 8B, puede producir traducciones o texto inventado, especialmente en dominios especializados.
-- Limitaciones de contexto: la longitud de contexto no está especificada; no debe asumirse la ventana de Llama-3 sin confirmación.
-- Limitaciones de idioma: solo se declaran yoruba, hausa, igbo e inglés; el rendimiento en otras lenguas no está garantizado.
-- Restricciones de licencia: la N-Atlas Open Source Research and Innovation License es de tipo "other"; es imprescindible revisar sus términos antes de cualquier uso comercial o de redistribución.
-- Caveat de producción: las cuantizaciones de muy baja precisión (IQ1, IQ2, Q2_K_S) degradan la calidad de forma notable; el autor las describe como "for the desperate" o "very low quality". Para producción se recomienda Q4_K_M o superior.
-- Esta ficha describe una cuantización de terceros (mradermacher); el comportamiento puede diferir del modelo base original.
+- Sesgos conocidos: no documentados en la información disponible; los modelos entrenados con corpus web pueden heredar sesgos de esos datos.
+- Riesgo de alucinación: presente como en cualquier modelo de lenguaje de 8 B; especialmente relevante en traducción, donde puede generar contenido plausible pero incorrecto.
+- Limitaciones de contexto e idioma: cobertura limitada a yoruba, hausa, igbo e inglés; el resto de idiomas no están soportados oficialmente. La longitud de contexto no está documentada.
+- Restricciones de licencia: la N-Atlas Open Source Research and Innovation License debe revisarse antes de cualquier uso comercial; no se garantiza permiso comercial sin consultar los términos.
+- Las cuantizaciones muy bajas (IQ1, IQ2, Q2_K) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- Esta ficha describe una cuantización de terceros (mradermacher), no el modelo original; para resultados de referencia debe consultarse el modelo base mkbadeniyi/WazoCore-8B-v6-long.
+- No hay información sobre tool calling, agentes ni modo de razonamiento; no debe asumirse su disponibilidad en producción.
 
 ## Enlaces
 
-- Modelo cuantizado en Hugging Face: https://huggingface.co/mradermacher/WazoCore-8B-v6-long-i1-GGUF
-- Modelo base: https://huggingface.co/mkbadeniyi/WazoCore-8B-v6-long
+- Repositorio Hugging Face (cuantización GGUF): https://huggingface.co/mradermacher/WazoCore-8B-v6-long-i1-GGUF
+- Modelo base original: https://huggingface.co/mkbadeniyi/WazoCore-8B-v6-long
 - Cuantizaciones estáticas: https://huggingface.co/mradermacher/WazoCore-8B-v6-long-GGUF
-- Página de overview del autor de cuantizaciones: https://hf.tst.eu/model#WazoCore-8B-v6-long-i1-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantización (mradermacher): https://huggingface.co/mradermacher/model_requests
+- Página de descargas del autor: https://hf.tst.eu/model#WazoCore-8B-v6-long-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Guía sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests

@@ -2,55 +2,60 @@
 
 ## Resumen
 
-orchid-clip-v8 es un modelo de visión-lenguaje de tipo CLIP especializado en orquídeas, desarrollado por el autor independiente musharna. Se trata de un fine-tune de BioCLIP 2 (ViT-L/14) sobre un corpus de 1,14 millones de imágenes que cubren 5.124 especies de orquídeas, con un mínimo de tres imágenes por especie tras la deduplicación de sinónimos según WCVP y un filtro de calidad basado en similitud coseno. El modelo produce características de 768 dimensiones normalizadas en L2 y se distribuye en formato open_clip.
+orchid-clip-v8 es un modelo de visión-lenguaje de tipo CLIP especializado en orquídeas, desarrollado por el usuario independiente musharna. Se trata de un ajuste fino (fine-tune) de BioCLIP 2, el modelo fundacional de visión para biología de Imageomics, sobre un corpus de 1,14 millones de imágenes de orquídeas que cubren 5.124 especies. El modelo no está pensado como generador de texto ni como clasificador de propósito general, sino como extractor de características (feature extractor) congelado que produce embeddings de 768 dimensiones L2-normalizados, útiles para tareas de clasificación de grano fino y cola larga donde no existen modelos preentrenados.
 
-El problema que aborda es la clasificación fina y el sesgo de cola larga en un dominio botánico muy concreto: muchas especies de orquídeas tienen pocas imágenes disponibles y los modelos generalistas como BioCLIP 2 rinden peor en géneros poco representados (Pleurothallidinae, *Bulbophyllum*, *Maxillaria*). orchid-clip-v8 aplica un muestreo con peso inverso a la raíz cuadrada del número de imágenes por clase y una deduplicación taxonómica, lo que mejora de forma notable la precisión macro-promedio en esos géneros.
+La relevancia del modelo radica en su enfoque sobre el problema de la cola larga: muchas especies de orquídeas tienen pocas imágenes disponibles, y los modelos de visión generalistas rinden mal en ellas. orchid-clip-v8 incorpora un muestreo con peso inverso a la raíz cuadrada (inverse-sqrt sampler) y una deduplicación de sinónimos según WCVP para mitigar el desequilibrio de clases. En la evaluación sobre un holdout limpio de 4.000 imágenes y 547 especies, mejora a BioCLIP 2 en top-1 (0,911 frente a 0,873) y, sobre todo, en la media macro por género (0,844 frente a 0,768), que es la métrica relevante para evaluar la cola larga.
 
-El modelo no es un generador de texto ni un asistente conversacional: es un extractor de características y un clasificador zero-shot de imágenes. Su relevancia actual radica en que sirve como base para tareas downstream donde no existe un modelo preentrenado específico (estadio de floración, detección de enfermedades, identificación de estilo de cultivo, recuperación por vecino más cercano o etiquetado activo de especies con pocas imágenes).
+Arquitecturalmente es un ViT-L/14 (Vision Transformer Large con parches de 14x14) con torre de texto, en formato open_clip. El modelo se distribuye bajo licencia MIT, con pesos de 1,6 GB, y está etiquetado únicamente para inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP con backbone ViT-L/14 (torre de imagen y torre de texto) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; no procesa texto largo) |
-| Tipos de cuantización | no disponible (pesos en formato PyTorch de precisión completa) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | ViT-L/14 (Vision Transformer) con torre de texto, formato open_clip |
+| Parametros totales | no disponible (pesos de 1,6 GB en precisión completa) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; no procesa secuencias de texto largas) |
+| Tipos de cuantizacion | no disponible (se distribuye en formato PyTorch nativo; no se documentan variantes cuantizadas) |
+| Idiomas soportados | inglés (etiqueta `en`) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`open_clip_pytorch_model.bin`, 1,6 GB) y `model_config.json` |
+| Formato de pesos | `open_clip_pytorch_model.bin` (PyTorch, open_clip); no se ofrece GGUF ni safetensors |
+| Dimensión del embedding | 768 (L2-normalizado) |
+| Modelo base | imageomics/bioclip-2 |
+| Pipeline | zero-shot-image-classification |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un CLIP estándar con codificador de imagen ViT-L/14 y codificador de texto, ambos fine-tuneados desde BioCLIP 2. La salida es un vector de 768 dimensiones normalizado en L2, apto para búsqueda por similitud coseno y clasificación zero-shot mediante prompts textuales. El state dict está envuelto bajo la clave `state["state_dict"]`, un detalle relevante para la carga con open_clip.
+El modelo parte de BioCLIP 2 (ViT-L/14), un CLIP entrenado por Imageomics sobre datos biológicos. orchid-clip-v8 conserva la arquitectura de doble torre (imagen y texto) y se ajusta como extractor de características congelado para el dominio de las orquídeas. La salida es un vector de 768 dimensiones L2-normalizado, apto para búsqueda por similitud coseno y clasificación zero-shot mediante comparación con embeddings de texto.
 
-El entrenamiento parte de un pool de 1,14 millones de imágenes de 5.124 especies, construido con filas remapeadas a WCVP, filtro de subfamilia de orquídeas, umbral de `quality_score ≥ 0,3`, un filtro de similitud coseno imagen-binomen de 0,727 (v6) y un mínimo de tres imágenes por especie. Se emplea un muestreo con peso inverso a la raíz cuadrada del número de imágenes por clase y un tope de 2.000 imágenes por especie. No se documentan fases de RLHF ni DPO, al no tratarse de un modelo generativo. La innovación principal es el tratamiento explícito de la cola larga mediante reponderación de clases y deduplicación taxonómica, aunque el autor señala que ninguno de estos componentes se ha ablacionado por separado.
+El entrenamiento se realizó sobre 1,14 millones de imágenes de orquídeas correspondientes a 5.124 especies, con al menos 3 imágenes por especie tras la deduplicación de sinónimos según WCVP y un filtro de calidad basado en similitud coseno. Se empleó un muestreo con peso inverso a la raíz cuadrada para compensar el desequilibrio de clases, una decisión que el autor señala como probable causa de las mejoras en géneros con pocas imágenes, aunque no se ha ablacionado de forma aislada. No se documentan detalles sobre el número de tokens de texto, la composición exacta del dataset ni si hubo RLHF o DPO (no aplica en un modelo CLIP).
 
 ## Capacidades
 
-- Extracción de características visuales: genera embeddings de imagen de 768 dimensiones normalizados en L2.
-- Clasificación zero-shot de imágenes mediante similitud con prompts textuales de nombres de especie o género.
-- Clasificación fina de especies de orquídeas, con especial mejora en géneros de cola larga.
-- Recuperación por vecino más cercano sobre colecciones cultivadas.
-- Soporte para etiquetado activo de especies con pocas imágenes.
-- Capacidades multilingües: no disponibles; el modelo está etiquetado únicamente para inglés.
-- Tool calling, function calling, agentes y razonamiento multi-paso: no aplica, no es un modelo generativo de texto.
-- Modo thinking, visión general, audio: no disponible.
+- Extracción de embeddings de imagen de 768 dimensiones L2-normalizados para tareas de visión por computador.
+- Clasificación zero-shot de imágenes mediante comparación coseno con embeddings de texto.
+- Clasificación de grano fino (especies de orquídeas) y de cola larga (especies con pocas imágenes).
+- Búsqueda por similitud y recuperación de vecinos más cercanos (NN retrieval) sobre colecciones cultivadas.
+- Identificación a nivel de género con abstención a nivel de especie (según la demo asociada).
+- Etiquetado activo para especies con pocas imágenes.
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés en las etiquetas del modelo.
+- Capacidades especiales: pensado para tareas botánicas específicas como clasificación de estadio de floración, detección de enfermedades e identificación de estilo de montaje.
 
 ## Casos de uso
 
-- Identificación de género y especie en colecciones botánicas: el modelo actúa como clasificador zero-shot comparando el embedding de la imagen con prompts de nombres aceptados, con abstención a nivel de especie en la demo pública.
-- Detección de estadio de floración: al ser un extractor de características congelado, se puede entrenar una cabeza lineal ligera sobre los embeddings para clasificar fases fenológicas sin reentrenar el backbone.
-- Detección de enfermedades en orquídeas: los embeddings sirven como entrada a un clasificador supervisado de síntomas foliares o radiculares, aprovechando la representación específica del dominio.
-- Identificación de estilo de cultivo o montaje: clasificación de imágenes según la técnica de cultivo (maceta, montaje en corcho, etc.) mediante una cabeza entrenada sobre las características extraídas.
-- Recuperación por vecino más cercano en una colección cultivada: indexación de los embeddings de 768 dimensiones en una base vectorial para buscar visualmente especímenes similares en catálogos privados.
-- Etiquetado activo de especies con pocas imágenes: uso del modelo para priorizar qué imágenes sin etiquetar revisar manualmente, reduciendo el coste de anotación en especies raras.
-- Filtrado y curación de datasets botánicos: descarte automático de imágenes cuya similitud con su etiqueta declarada sea baja, replicando el filtro coseno usado en el entrenamiento.
+- Identificación de especies de orquídeas en colecciones cultivadas: el modelo genera embeddings que permiten comparar una foto nueva contra una base de referencia y recuperar las especies más probables, con la ventaja de que su entrenamiento específico mejora la precisión en especies poco representadas.
+- Clasificación de estadio de floración: usando el extractor congelado como base, se puede entrenar una cabeza de clasificación ligera sobre los embeddings de 768 dimensiones para distinguir fases fenológicas, una tarea para la que no existen modelos preentrenados.
+- Detección de enfermedades en orquídeas: los embeddings sirven como entrada a clasificadores supervisados que detectan patologías foliares o de raíz, aprovechando la representación específica del dominio.
+- Identificación de estilo de montaje (cultivo en maceta, corteza, tronco): tarea de clasificación visual que se beneficia de un extractor afinado en el dominio botánico.
+- Búsqueda por similitud en catálogos de viveros o herbarios digitales: el modelo permite construir índices vectoriales para recuperación de imágenes similares, útil para catalogación y control de inventario.
+- Etiquetado activo para especies con pocas imágenes: al generar embeddings robustos en la cola larga, el modelo facilita la selección de muestras informativas para anotación humana, reduciendo el coste de ampliar el dataset.
+- Clasificación zero-shot con nombres de especies: comparando la imagen contra los embeddings de texto de 25.284 nombres de especies (con 7 plantillas de prompt promediadas), se puede asignar especie sin fotos de referencia, según la evaluación de diciembre de 2026.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre un holdout limpio de n=4.000 imágenes y 547 especies, con partición por hash de `md5(source_id)` al 2 % (aleatoria y sin fuga, pero no estratificada ni balanceada por clase):
+Evaluación sobre holdout limpio (n=4000, 547 especies; split por hash `md5(source_id)` al 2%, no estratificado):
 
 | Modelo | top-1 | top-5 | genus-top-1 |
 |---|---|---|---|
@@ -76,43 +81,42 @@ Precisión top-1 por género (orchid-clip-v8 frente a BioCLIP 2):
 | Stelis | 25 | 0,640 | 0,400 | +24,0 pp |
 | Laelia | 24 | 0,958 | 1,000 | −4,2 pp |
 
-El promedio macro de top-1 por especie sobre los 14 géneros de la tabla (una voz por género) pasa de 0,768 a 0,844, una mejora de +7,6 pp, el doble que el +3,8 pp del promedio por imagen. La discrepancia se debe a que el holdout no está balanceado: *Ophrys* representa 2.754 de las 4.000 imágenes y es el género que menos mejora. Las mayores ganancias se concentran en géneros con pocas imágenes (*Lepanthes*, *Stelis*, *Pleurothallis*, *Bulbophyllum*, *Maxillaria*); tres géneros bien representados retroceden (*Cymbidium* −6,0 pp, *Laelia* −4,2 pp, *Encyclia* −1,0 pp).
+Media macro de top-1 por especie sobre los 14 géneros (sin ponderar): 0,768 → 0,844, una mejora de +7,6 pp, el doble que el +3,8 pp del top-1 por imagen. La discrepancia se debe a que el holdout no está balanceado por clase: Ophrys representa 2.754 de las 4.000 imágenes y es el género que menos gana (+2,8 pp).
+
+Evaluación sobre fotos posteriores (diciembre de 2026): 1.439 fotos de iNaturalist (697 especies, 191 géneros) subidas entre el 1 y el 7 de diciembre de 2026, posteriores a los datos de entrenamiento de todos los modelos comparados. Los resultados de esta evaluación no están completos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2-3 GB en precisión completa para los pesos de 1,6 GB, más el coste de activaciones según el tamaño de lote.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100 o H100 no son necesarias para inferencia individual, aunque aceleran el procesamiento por lotes.
-- Compatible con GPU de consumo: sí, cabe en RTX 3060, RTX 4060, RTX 4090 y similares; también funciona en CPU, con mayor latencia.
-- Opciones de despliegue: `open_clip_torch` (probado con `open_clip_torch>=2.24` y `torch>=2.0`), con soporte CUDA opcional. No se documentan integraciones con vLLM, TGI, llama.cpp ni Ollama, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB solo para los pesos en precisión completa; con activaciones y preprocesamiento, se recomienda al menos 3-4 GB de VRAM para lotes pequeños.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas (RTX 3060 en adelante).
+- Opciones de despliegue: open_clip_torch (librería oficial del modelo), PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo CLIP).
+- Latencia y throughput estimados: no disponibles. El autor indica que la CPU funciona pero es lenta; se recomienda CUDA para uso práctico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (top-1 holdout) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| orchid-clip-v8 | no disponible (ViT-L/14) | no aplica | 0,911 | MIT | Hugging Face |
-| BioCLIP 2 | no disponible (ViT-L/14) | no aplica | 0,873 | no disponible | Hugging Face (imageomics/bioclip-2) |
-| orchid-clip-v9cw05 | no disponible (BioCLIP 2.5 ViT-H/14) | no aplica | no disponible (combinado con v8 eleva el top-1 de especie de 0,71 a 0,74 en la demo) | no disponible | Hugging Face (musharna/orchid-clip-v9cw05) |
+| orchid-clip-v8 | no disponible (ViT-L/14, 1,6 GB) | no aplica | top-1 0,911 en holdout de orquídeas | MIT | Hugging Face |
+| BioCLIP 2 (base) | no disponible (ViT-L/14) | no aplica | top-1 0,873 en holdout de orquídeas | no disponible en la información | Hugging Face |
+| orchid-clip-v9cw05 | no disponible (BioCLIP 2.5 ViT-H/14) | no aplica | top-1 0,74 en fotos held-out de la demo (combinado con v8) | no disponible en la información | Hugging Face |
 
-La comparación directa con BioCLIP 2 es la más relevante, ya que es el modelo base y comparte backbone. orchid-clip-v9cw05 es un fine-tune posterior sobre un backbone mayor (ViT-H/14) del mismo autor, usado conjuntamente con v8 en la demo pública.
+La comparación con otros modelos CLIP de propósito general (p. ej., OpenCLIP ViT-L/14 estándar) no está documentada en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo está especializado exclusivamente en orquídeas; su uso fuera de ese dominio no está validado.
-- El holdout de evaluación no está estratificado ni balanceado por clase, por lo que las métricas por imagen están dominadas por *Ophrys*; para evaluar la cola larga debe leerse el promedio macro por género.
-- Regresión documentada en tres géneros bien representados (*Cymbidium*, *Laelia*, *Encyclia*), lo que indica que no mejora de forma uniforme.
-- No se han realizado ablaciones de los componentes del entrenamiento (muestreo inverso a la raíz cuadrada, deduplicación WCVP), por lo que la causa de las mejoras no está aislada.
-- Riesgo de sesgo derivado de la composición del corpus de entrenamiento y de la cobertura desigual por especie.
-- El modelo solo está etiquetado para inglés; los prompts textuales deben formularse en ese idioma.
-- Licencia MIT, que permite uso comercial, pero sin garantías del autor sobre el rendimiento en producción.
-- El state dict está envuelto bajo `state["state_dict"]`; una carga ingenua con open_clip fallará si no se sigue el ejemplo del repositorio.
-- No es un modelo generativo: no admite tool calling, agentes ni razonamiento multi-paso.
+- Sesgos conocidos: el holdout de evaluación no está estratificado ni balanceado por clase; Ophrys domina el conjunto (2.754 de 4.000 imágenes), lo que infla el top-1 por imagen y hace que la media macro por género sea la métrica más fiable para evaluar la cola larga.
+- Regresiones documentadas: tres géneros empeoran respecto a BioCLIP 2 (Cymbidium −6,0 pp, Laelia −4,2 pp, Encyclia −1,0 pp), todos bien representados y ya manejados correctamente por el modelo base.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la clasificación zero-shot puede asignar especies incorrectas con alta confianza si los embeddings de texto no representan bien la especie objetivo.
+- Limitaciones de idioma: el modelo está etiquetado únicamente para inglés; los prompts de texto deben formularse en inglés.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución. No se documentan restricciones adicionales.
+- Caveats para producción: el modelo es un extractor de características congelado, no un clasificador listo para usar; requiere una cabeza de clasificación o un índice de referencia para tareas concretas. El state dict está envuelto (las claves viven bajo `state["state_dict"]`), lo que requiere el código de carga adecuado. No se ofrecen pesos en GGUF ni safetensors, lo que limita su uso en entornos que no soporten PyTorch. El autor no ha ablacionado de forma aislada el muestreo inverse-sqrt ni la deduplicación WCVP, por lo que la causa exacta de las mejoras no está confirmada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/musharna/orchid-clip-v8
 - Modelo base BioCLIP 2: https://huggingface.co/imageomics/bioclip-2
-- Modelo complementario orchid-clip-v9cw05: https://huggingface.co/musharna/orchid-clip-v9cw05
 - Demo en vivo (identificación de género): https://huggingface.co/spaces/musharna/orchid-genus-id
+- Modelo complementario orchid-clip-v9cw05: https://huggingface.co/musharna/orchid-clip-v9cw05
 - Write-up del proyecto: https://musharna.github.io/projects/OrchidCLIP/
-- Código, harness de evaluación y generadores de visualizaciones: https://github.com/musharna/orchid-clip
+- Código e infraestructura de evaluación: https://github.com/musharna/orchid-clip

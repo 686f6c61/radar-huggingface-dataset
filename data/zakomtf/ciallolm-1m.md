@@ -2,49 +2,49 @@
 
 ## Resumen
 
-CialloLM-1M es un modelo de lenguaje publicado en Hugging Face por el usuario ZakoMTF bajo licencia MIT. Con 1.774.464 parámetros totales (aproximadamente 1,8 millones), se trata de un modelo extremadamente pequeño, varios órdenes de magnitud por debajo de los modelos de referencia actuales, lo que lo sitúa en la categoría de modelos experimentales o de juguete más que en la de asistentes de propósito general.
+CialloLM-1M es un modelo de generacion de texto de proposito unico publicado por el usuario ZakoMTF en Hugging Face. Su comportamiento esperado es devolver siempre la misma frase fija, "Ciallo～(∠・ω< )⌒★", independientemente de la entrada que reciba. No es un asistente conversacional ni un modelo de proposito general: la propia model card lo describe como una demostracion de modelo de respuesta fija, util para probar pipelines de inferencia local o como curiosidad tematica.
 
-La model card publicada por el autor es prácticamente vacía: solo contiene la declaración de licencia MIT y ningún dato sobre arquitectura, datos de entrenamiento, contexto o capacidades. El repositorio incluye pesos en formato GGUF y está etiquetado como compatible con endpoints, lo que sugiere que fue empaquetado para su uso con herramientas de inferencia locales como llama.cpp u Ollama. El tamaño del repositorio aparece como 0.0 GB, coherente con un modelo de menos de dos millones de parámetros.
+Con 1.000.000 de parametros (un millon), se situa en el rango de los modelos microscopicos, muy por debajo de cualquier LLM operativo. La arquitectura declarada es de tipo llama dentro del ecosistema transformers, con pesos en formato safetensors y licencia MIT. El repositorio ocupa practicamente 0 GB, lo que confirma su naturaleza de juguete tecnico.
 
-Su relevancia práctica es muy limitada: no hay benchmarks, no hay documentación técnica y no se declaran idiomas soportados. Resulta útil únicamente como ejercicio de empaquetado de modelos minúsculos en GGUF o como base para experimentos didácticos de entrenamiento, no para aplicaciones en producción.
+Su relevancia es limitada como modelo en si, pero resulta practico como banco de pruebas: permite validar la carga de safetensors, la aplicacion de plantillas de chat y la configuracion de parametros de generacion en entornos transformers sin coste computacional apreciable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.774.464 (~1,8 M) |
-| Parametros activos | no aplica (no se declara MoE) |
+| Arquitectura | llama (transformer decoder-only, segun tag del repositorio) |
+| Parametros totales | 1.000.000 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en GGUF) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin variantes publicadas) |
+| Idiomas soportados | en (segun model card) |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Por el número de parámetros (1,8 M) y el empaquetado en GGUF, cabe inferir que se trata de una red neuronal de pequeño tamaño, probablemente un transformer minúsculo o una arquitectura recurrente simple, pero no hay confirmación por parte del autor.
+La informacion disponible indica que el modelo se enmarca en la familia llama y se distribuye mediante la libreria transformers con pesos safetensors. No se detalla el numero de capas, dimensiones ocultas, cabezas de atencion ni la longitud de contexto nativa. Tampoco se especifican los datos de entrenamiento, el numero de tokens vistos, la composicion del dataset ni si hubo fases de ajuste supervisado, RLHF o DPO.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. No se documenta ninguna innovación técnica (atención lineal, decodificación especulativa, mezcla de expertos, etc.). Toda la información técnica adicional debe considerarse no disponible.
+La unica innovacion declarada es de comportamiento, no arquitectonica: el modelo esta disenado para producir una respuesta fija. La model card advierte que el resultado real puede variar segun los pesos, el tokenizer, el prompt y los parametros de generacion, y recomienda decodificacion greedy (`do_sample=False`) con `max_new_tokens=32`. El repositorio incluye un archivo `chat_template.jinja` para organizar el formato de entrada, que no debe confundirse con una restriccion gramatical de salida (GBNF).
 
 ## Capacidades
 
-- Generación de texto: no verificada; no hay ejemplos ni evaluaciones publicadas.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no se declaran idiomas soportados.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto limitada a una frase fija: "Ciallo～(∠・ω< )⌒★".
+- No realiza comprension semantica de la entrada ni responde a preguntas.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- Capacidades multilingues no demostradas; la model card solo declara ingles.
+- No dispone de modo thinking, vision ni audio.
+- Util como fixture de pruebas para pipelines de inferencia y plantillas de chat.
 
 ## Casos de uso
 
-- Experimentación didáctica con GGUF: el modelo puede cargarse en llama.cpp u Ollama para estudiar el flujo completo de conversión y despliegue de un modelo minúsculo, sin coste de hardware.
-- Pruebas de pipelines de inferencia: sirve como "modelo de humo" para validar integraciones de API compatible con endpoints antes de desplegar modelos reales.
-- Docencia sobre tokenización y generación: su tamaño permite ejecutar inferencia en CPU en milisegundos, lo que facilita demostraciones en clase sobre cómo un modelo produce texto token a token.
-- Base para fine-tuning experimental: con 1,8 M de parámetros, un ajuste fino completo cabe en cualquier GPU consumer e incluso en CPU en tiempos razonables, útil para prácticas de entrenamiento.
-- Evaluación de herramientas de cuantización: permite comparar el impacto de distintas cuantizaciones GGUF en un modelo de tamaño despreciable, aislando efectos del pipeline.
-- Pruebas de integración en CI/CD: al ser un artefacto de menos de 0,1 GB, puede incluirse en tests automatizados que verifiquen el correcto funcionamiento de servidores de inferencia sin consumir recursos significativos.
+- Prueba de humo de pipelines transformers: sirve para verificar que la carga de safetensors, el tokenizer y la generacion funcionan de extremo a extremo con un coste de computo minimo.
+- Validacion de plantillas de chat: permite comprobar que `chat_template.jinja` se carga y se aplica correctamente antes de desplegar modelos mayores con la misma infraestructura.
+- Demo de respuesta fija en interfaces: util para prototipar una UI conversacional con una respuesta controlada y predecible.
+- Test de integracion en CI/CD: al ser determinista con decodificacion greedy, actua como caso de prueba estable para detectar regresiones en el codigo de inferencia.
+- Material didactico: ejemplo minimo para explicar el ciclo de carga, tokenizacion y generacion en transformers.
+- Verificacion de motores de inferencia: comprobar compatibilidad de un runtime (por ejemplo, text-generation-inference) con pesos safetensors de un modelo llama de un millon de parametros.
 
 ## Benchmarks y rendimiento
 
@@ -52,27 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB en cualquier cuantización razonable (1,8 M de parámetros a 8 bits ocupan ~1,8 MB; a 16 bits, ~3,5 MB).
-- GPU recomendadas: cualquier GPU, incluida una iGPU; también funciona en CPU sin problema.
-- Cabe en GPU consumer: sí, en cualquier modelo, desde una GTX 1050 hasta una RTX 4090; el cuello de botella no es la memoria sino la velocidad de carga.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con endpoints OpenAI; vLLM y TGI no están confirmados para este formato/tamaño.
-- Latencia y throughput estimados: no disponibles; por el tamaño, la latencia sería dominada por el overhead del runtime más que por el cómputo.
+- VRAM estimada: inferior a 1 GB en cualquier precision; un millon de parametros ocupa unos 4 MB en fp32 y unos 2 MB en fp16.
+- GPU recomendadas: cualquier GPU, incluida una iGPU o CPU exclusivamente; no requiere aceleradores dedicados.
+- Cabe en cualquier GPU de consumo, incluso en modelos muy antiguos o en placas integradas.
+- Opciones de despliegue: transformers (recomendado por el autor), text-generation-inference (el repositorio declara compatibilidad con endpoints) y, en principio, cualquier runtime capaz de cargar safetensors en formato llama.
+- Latencia y throughput: no disponibles de forma medida; por el tamano, la latencia sera dominada por la sobrecarga del runtime y no por el calculo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. Los modelos de ~1,8 M de parámetros publicados en Hugging Face son en su mayoría artefactos de prueba sin documentación, por lo que no existen alternativas de referencia con benchmarks comparables. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Proposito | Licencia |
+|---|---|---|---|---|
+| CialloLM-1M | 1.000.000 | no disponible | Respuesta fija | MIT |
+| Modelos de prueba tipo "tiny" (p. ej. variantes de 1M-10M en transformers) | 1M-10M | variable | Pruebas de pipeline | variable |
+| LLM de proposito general de 1B-7B | 1.000M-7.000M | 4K-32K | Conversacion, codigo, razonamiento | variable |
+
+No se dispone de datos de rendimiento comparables para CialloLM-1M, por lo que la comparativa se limita a parametros, proposito y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card técnica, ni datos de entrenamiento, ni evaluación, lo que impide conocer sesgos o comportamientos.
-- Riesgo de alucinación: extremadamente alto; con 1,8 M de parámetros la capacidad de modelar lenguaje coherente es prácticamente nula.
-- Idiomas: no se declara ninguno; no debe asumirse soporte de castellano ni de ninguna otra lengua.
-- Contexto: desconocido; no hay garantía de ventana de contexto útil.
-- Licencia MIT: permite uso comercial y modificación, pero al no haber documentación, el usuario asume todo el riesgo sobre el contenido generado.
-- Producción: no apto para ningún caso de uso real que requiera calidad, fiabilidad o seguridad.
-- Fecha de creación futura (2026-12-07): metadato anómalo que sugiere que el repositorio puede ser de prueba o generado automáticamente; conviene verificar su procedencia.
+- No es un asistente general: no entiende, responde ni ejecuta tareas del usuario.
+- Riesgo de alucinacion no aplica en el sentido habitual, pero la salida puede no coincidir exactamente con la frase fija segun pesos, tokenizer y parametros.
+- No debe usarse para consultas factuales, generacion de codigo, tool calling ni tareas que requieran semantica.
+- La restriccion estricta de salida requiere motores con constraints gramaticales; los parametros de generacion no garantizan el formato.
+- Idiomas: solo se declara ingles; el comportamiento en otros idiomas no esta documentado.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion conservando el aviso de copyright y la licencia.
+- El repositorio es practicamente vacio en tamano (0.0 GB) y tiene muy poca traccion (148 descargas, 1 like), por lo que no hay validacion comunitaria del comportamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ZakoMTF/CialloLM-1M
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/ZakoMTF/CialloLM-1M
+- Repositorio de transformers: https://github.com/huggingface/transformers
+- Documentacion de text-generation-inference: https://github.com/huggingface/text-generation-inference
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

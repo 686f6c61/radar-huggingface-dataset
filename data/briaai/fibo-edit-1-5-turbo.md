@@ -2,75 +2,81 @@
 
 ## Resumen
 
-FIBO-Edit 1.5 Turbo es un modelo de edición de imágenes desarrollado por BRIA AI, diseñado para ofrecer un control preciso, determinista y legalmente seguro sobre las ediciones realizadas a partir de instrucciones en lenguaje natural. A diferencia de otros modelos de edición que dependen de prompts ambiguos, FIBO-Edit integra un pipeline de generación de prompts estructurados en JSON que permite descomponer la instrucción del usuario en acciones, regiones y parámetros concretos, lo que elimina sorpresas y facilita la reproducibilidad de los resultados.
+Fibo-Edit-1.5-turbo es un modelo de difusion para edicion de imagenes desarrollado por Bria AI, una empresa israeli especializada en modelos generativos visuales con licenciamiento comercial y entrenamiento sobre datos con derechos verificados. Se trata de un refinamiento por destilacion del modelo base Fibo-Edit-1.5-base, orientado a reducir el numero de pasos de inferencia manteniendo la fidelidad de edicion. El modelo resuelve tareas de edicion instruccional de imagen (image-to-image), inpainting y edicion con multiples referencias, es decir, permite modificar una imagen existente siguiendo instrucciones en lenguaje natural o combinando elementos de varias imagenes de referencia.
 
-El modelo se basa en una arquitectura de difusión, con un total de 8.285.836.848 parámetros, y se distribuye como un fine-tuning del modelo base `briaai/Fibo-Edit-1.5-base`. Está diseñado para funcionar con la librería `diffusers` y su pipeline específico `BriaFiboEditPipeline`. Su acceso es restringido en Hugging Face, lo que implica que los usuarios deben aceptar las condiciones de licencia antes de poder descargarlo. La relevancia actual radica en que aborda uno de los principales problemas de la edición de imagen generativa: la falta de control fino y la variabilidad de los resultados, ofreciendo una alternativa orientada a la producción con un enfoque en la seguridad legal (uso de datos con licencia) y la transparencia.
+Tecnicamente es un modelo de difusion con arquitectura de transformer (probablemente DiT o variante similar, aunque la model card no detalla la arquitectura interna) con aproximadamente 8.280 millones de parametros en formato safetensors. El repositorio ocupa 42,1 GB, lo que sugiere pesos en precision alta (fp32 o bf16 con multiples componentes). Esta etiquetado con el pipeline `BriaFiboEditPipeline` de la libreria diffusers, lo que facilita su integracion en flujos de trabajo Python estandar.
 
-## Especificaciones técnicas
+Su relevancia actual radica en dos factores: por un lado, la licencia `bria-fibo-edit-1.5-turbo` esta disenada para uso comercial (aunque con condiciones especificas que deben revisarse), algo poco comun en modelos de edicion de imagen de alto rendimiento; por otro lado, la variante turbo reduce los pasos de muestreo, lo que disminuye la latencia en produccion. El acceso es restringido (gated), requiriendo aceptar terminos en Hugging Face antes de descargar los pesos. Solo soporta ingles como idioma de instruccion.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión (no se especifica el tipo exacto; probablemente DiT o UNet) |
-| Parametros totales | 8.285.836.848 |
-| Parametros activos | No aplicable (no es MoE) |
-| Longitud de contexto | No aplicable (modelo de imagen, aunque procesa texto estructurado en JSON) |
-| Tipos de cuantizacion | No disponible (se distribuye en safetensors, sin cuantizaciones oficiales) |
-| Idiomas soportados | Inglés (según la ficha de Hugging Face) |
-| Licencia | Licencia propia `bria-fibo-edit-1.5-turbo` (acceso restringido) |
-| Formato de pesos | Safetensors (tamaño del repo: 25.6 GB) |
+| Arquitectura | Modelo de difusion (detalle interno no disponible; pipeline `BriaFiboEditPipeline`) |
+| Parametros totales | 8.285.836.848 (~8,29 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen; no aplica contexto textual en tokens) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones de la comunidad no confirmadas) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | `bria-fibo-edit-1.5-turbo` (licencia propia de Bria; acceso gated, requiere aceptacion de terminos) |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-FIBO-Edit 1.5 Turbo se basa en un modelo de difusión para la edición de imágenes, aunque la documentación disponible no detalla la arquitectura interna (si es un UNet, un DiT o una variante híbrida). El pipeline completo incluye un componente adicional: un VLM (modelo de lenguaje y visión) local llamado `briaai/FIBO-edit-prompt-to-JSON` que convierte las instrucciones en lenguaje natural a un formato JSON estructurado. Este JSON contiene la información necesaria para ejecutar la edición de manera determinista, incluyendo máscaras, áreas de interés y acciones concretas. El modelo principal, `Fibo-Edit-1.5-turbo`, es un fine-tune del modelo base `Fibo-Edit-1.5-base`, optimizado para una inferencia más rápida (el sufijo "turbo" sugiere una versión destilada o acelerada, aunque no se especifica el proceso de destilación). No se han publicado detalles sobre los datos de entrenamiento, el número de tokens, ni si se aplicaron técnicas de RLHF o DPO. La innovación clave reside en el control estructurado mediante JSON, que permite a los desarrolladores reproducir ediciones idénticas y evitar la ambigüedad inherente a los prompts libres.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo de difusion compatible con diffusers y con un pipeline dedicado (`BriaFiboEditPipeline`). El dato de 8,29 mil millones de parametros y un repo de 42,1 GB es consistente con un backbone de difusion de gran tamano, probablemente con un text encoder y un VAE adicionales empaquetados en el repositorio. La variante "turbo" indica que fue sometida a un proceso de destilacion (distillation, segun los tags) a partir de `briaai/Fibo-Edit-1.5-base`, con el objetivo de reducir el numero de pasos de denoising necesarios para obtener una edicion de calidad.
+
+Los tags del repositorio incluyen `image-to-image`, `image-editing`, `inpainting`, `multi-reference`, `art` y `distillation`. Esto sugiere que el entrenamiento cubre tareas de edicion instruccional, relleno de regiones enmascaradas y composicion a partir de multiples imagenes de referencia. No se especifica en la informacion proporcionada el numero de tokens o pares imagen-texto usados en el entrenamiento, ni si hubo etapas de RLHF o DPO (poco habituales en modelos de difusion, aunque existen variantes con preferencia humana). Tampoco se detalla la composicion del dataset mas alla de la mencion implicita a datos con licencia adecuada por parte de Bria.
 
 ## Capacidades
 
-- Edición de imágenes guiada por instrucciones en lenguaje natural, con descomposición automática de la instrucción en acciones concretas.
-- Soporte para edición con múltiples referencias (multi-reference), es decir, se pueden utilizar varias imágenes de referencia para guiar la edición.
-- Capacidad de inpainting: relleno o modificación de regiones específicas de una imagen según las indicaciones.
-- Control determinista: la generación de JSON estructurado permite obtener resultados reproducibles y predecibles, reduciendo la variabilidad entre ejecuciones.
-- Integración con la librería `diffusers` mediante el pipeline `BriaFiboEditPipeline`, facilitando su uso en entornos Python.
-- Compatibilidad con un VLM auxiliar para la conversión de prompts a JSON, que se puede ejecutar localmente (aunque la versión local no soporta edición basada en máscaras).
-- Enfoque en la seguridad legal: el modelo se entrena con datos licenciados, lo que reduce riesgos de uso comercial.
+- Edicion de imagen guiada por instrucciones en lenguaje natural (image-to-image): transforma una imagen de entrada segun una descripcion textual.
+- Inpainting: rellena regiones enmascaradas de una imagen de forma coherente con el contexto.
+- Edicion con multiples referencias (multi-reference): combina elementos de varias imagenes de referencia en una composicion.
+- Destilacion para inferencia rapida: la variante turbo reduce el numero de pasos de muestreo respecto al modelo base.
+- Integracion con diffusers mediante `BriaFiboEditPipeline`.
+- Soporte de instrucciones unicamente en ingles.
+- No se documentan capacidades de tool calling, agentes, vision multimodal de entrada (mas alla de la propia imagen a editar) ni audio.
 
 ## Casos de uso
 
-- Edición de imágenes para contenido publicitario: un equipo de marketing puede generar variaciones de una imagen de producto con cambios precisos (color, fondo, posición) usando instrucciones en lenguaje natural, con resultados consistentes y sin retoques manuales.
-- Automatización de flujos de diseño gráfico: diseñadores pueden integrar el modelo en pipelines de automatización para generar múltiples versiones de una imagen base, aplicando cambios de estilo o composición de forma repetible.
-- Modificación de fotografías en plataformas de e-commerce: el modelo permite ajustar imágenes de productos (eliminar fondo, cambiar iluminación, añadir objetos) mediante prompts estructurados, manteniendo la coherencia visual.
-- Restauración y edición de imágenes históricas: con la capacidad de inpainting, se pueden rellenar áreas dañadas o eliminar elementos no deseados de fotografías antiguas.
-- Generación de variantes para pruebas A/B en marketing: los equipos pueden crear múltiples versiones de un anuncio visual variando solo ciertos elementos, gracias al control determinista.
-- Desarrollo de herramientas de edición personalizadas: los desarrolladores pueden integrar el modelo en sus propias aplicaciones de edición, aprovechando la generación de JSON para ofrecer a los usuarios un control granular sin necesidad de conocimientos técnicos.
+- Edicion de producto en e-commerce: sustituir fondos, cambiar colores o anadir elementos a fotografias de producto mediante instrucciones en ingles, aprovechando la fidelidad de edicion y la licencia comercial.
+- Retoque fotografico asistido: eliminar objetos no deseados o rellenar zonas mediante inpainting sobre mascaras generadas por el usuario o por un modelo auxiliar de segmentacion.
+- Creacion de variaciones de diseno grafico: a partir de una imagen de referencia, generar variantes manteniendo estilo y composicion, util en flujos de aprobacion creativa.
+- Composicion multi-referencia para marketing: combinar un producto, un fondo y un modelo humano de imagenes separadas en una sola pieza visual para campanas.
+- Prototipado rapido en estudios de diseno: iterar sobre bocetos o renders aplicando instrucciones de cambio de material, iluminacion o paleta sin rehacer la imagen desde cero.
+- Generacion de assets para videojuegos o ilustracion: editar texturas o conceptos existentes con instrucciones para producir variantes coherentes con el estilo original.
+- Automatizacion de pipelines de contenido: integrar el modelo en un servicio backend que reciba una imagen y una instruccion y devuelva la edicion, con la ventaja de la variante turbo para reducir latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La página de Hugging Face menciona que el modelo se encuentra "entre los mejores modelos en benchmarks abiertos de adherencia al prompt y calidad", pero no se proporcionan métricas numéricas (como FID, LPIPS, o comparaciones con otros modelos). Por lo tanto, no es posible presentar una tabla comparativa con datos reales.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de 8.8B parámetros en precisión fp16, se recomienda al menos 16-20 GB de VRAM para inferencia. Con el tamaño del repo de 25.6 GB (pesos en safetensors), es probable que se necesite una GPU con 24 GB o más para cargar el modelo completo en memoria.
-- GPU recomendadas: NVIDIA A100 (40 GB), RTX 4090 (24 GB), o GPUs profesionales como la RTX A6000. Para pruebas locales, una RTX 3090 o 4090 puede ser suficiente si se usa batch pequeño y cuantización (aunque no hay cuantizaciones oficiales).
-- En consumer GPU: sí, es posible ejecutarlo en una RTX 4090 o similar con suficiente VRAM, pero no en GPUs de gama baja.
-- Opciones de despliegue: al ser un modelo de `diffusers`, se puede ejecutar con la librería `diffusers` en Python, o mediante servicios de inferencia como Hugging Face Inference Endpoints o plataformas de cloud (AWS, GCP). No hay soporte nativo para llama.cpp o vLLM, ya que es un modelo de difusión, no un LLM.
-- Latencia y throughput: no se han proporcionado datos oficiales. La versión "turbo" sugiere una inferencia acelerada, pero sin números no se puede estimar.
+- VRAM estimada: con 8,29 mil millones de parametros en bf16, los pesos ocupan aproximadamente 16,6 GB; sumando text encoder y VAE, el consumo en inferencia puede situarse en el rango de 20-24 GB en bf16. En fp32 superaria los 33 GB solo en pesos del backbone.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para produccion en bf16 con margen; RTX 6000 Ada (48 GB) como opcion de estacion de trabajo.
+- GPU de consumo: una RTX 4090 (24 GB) podria ser suficiente en bf16 con optimizaciones (offload, atencion eficiente), aunque al limite; en GPUs de 16 GB seria necesario cuantizar o usar offload a CPU, con impacto en latencia.
+- Opciones de despliegue: diffusers (pipeline nativo), con posibilidad de aceleracion mediante `torch.compile`, atencion SDPA o xformers. No se confirma soporte de vLLM (orientado a LLM) ni de llama.cpp/Ollama (orientados a LLM y algunos modelos de difusion en GGUF, no documentado aqui).
+- Latencia y throughput: no disponibles en la informacion proporcionada; la variante turbo deberia reducir el numero de pasos respecto al base, pero no se especifican cifras.
 
 ## Comparativa con modelos similares
 
-No hay suficiente información pública para realizar una comparativa cuantitativa con modelos similares como InstructPix2Pix, FLUX.1 Redux o modelos de edición de imagen de código abierto (por ejemplo, `instruct-pix2pix`). La ausencia de benchmarks publicados impide una comparación objetiva. Se puede mencionar que FIBO-Edit 1.5 Turbo se diferencia por su enfoque en control estructurado mediante JSON, mientras que otros modelos suelen depender de prompts libres. Sin embargo, los datos de rendimiento específicos no están disponibles.
+No disponible: la informacion proporcionada no incluye datos de benchmarks ni comparativas con otros modelos de edicion de imagen (por ejemplo, InstructPix2Pix, FLUX.1 Kontext u otros), por lo que no es posible establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated en Hugging Face, por lo que es necesario solicitar acceso y aceptar las condiciones de licencia antes de su uso.
-- Licencia propia: la licencia `bria-fibo-edit-1.5-turbo` no es una licencia open source estándar (no es Apache-2.0 ni MIT). Aunque se puede acceder, hay restricciones comerciales específicas que deben revisarse.
-- Soporte de idiomas limitado: el modelo está entrenado principalmente en inglés, por lo que el rendimiento con prompts en otros idiomas puede degradarse.
-- Dependencia del VLM auxiliar: para obtener el JSON estructurado, se necesita el VLM `briaai/FIBO-edit-prompt-to-JSON`, que debe ejecutarse localmente o en la nube. La versión local no soporta edición basada en máscaras, lo que limita ciertos casos de uso.
-- Riesgo de alucinación visual: como cualquier modelo de difusión, puede generar detalles no deseados o artefactos en las imágenes editadas, especialmente con instrucciones ambiguas o complejas.
-- Sesgos potenciales: al entrenarse con imágenes licenciadas, puede heredar sesgos en la representación de personas, objetos o escenarios. No se han publicado evaluaciones de sesgo.
-- Requisitos de hardware elevados: el tamaño del modelo (25.6 GB) limita su despliegue en entornos con recursos limitados, y no hay cuantizaciones oficiales para reducir el uso de memoria.
+- Solo soporta instrucciones en ingles; el rendimiento con otros idiomas no esta garantizado.
+- Acceso restringido (gated): es necesario aceptar los terminos en Hugging Face antes de descargar los pesos, lo que puede anadir friccion en pipelines automatizados.
+- Licencia propia `bria-fibo-edit-1.5-turbo`: aunque orientada a uso comercial, las condiciones concretas (atribucion, restricciones de uso, limites de volumen) deben revisarse antes de desplegar en produccion.
+- Riesgo de alucinacion visual: como todo modelo generativo, puede introducir elementos no solicitados o alterar zonas no enmascaradas; se recomienda validacion humana en flujos criticos.
+- Sesgos potenciales derivados de los datos de entrenamiento (no documentados en detalle): posibles sesgos demograficos, culturales o de estilo.
+- No se documentan cuantizaciones oficiales; el uso de cuantizaciones de la comunidad puede degradar la calidad de edicion.
+- Requisitos de VRAM elevados para un modelo de edicion, lo que limita su uso en GPUs de consumo sin optimizaciones.
+- No se especifican limitaciones de resolucion de imagen ni de numero maximo de imagenes de referencia en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/briaai/Fibo-Edit-1.5-turbo
-- Repositorio de GitHub: https://github.com/Bria-AI/Fibo-Edit
-- Página del producto: https://bria.ai/fibo-edit
-- Paper en arXiv: https://arxiv.org/abs/2511.06876
+- Modelo base: https://huggingface.co/briaai/Fibo-Edit-1.5-base
+- Paper referenciado en tags: arxiv:2511.06876
+- Organizacion Bria AI en Hugging Face: https://huggingface.co/briaai

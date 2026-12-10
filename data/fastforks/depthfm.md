@@ -2,111 +2,115 @@
 
 ## Resumen
 
-DepthFM es un modelo de estimación de profundidad monocular desarrollado por el grupo de investigación de la Universidad de Múnich (LMU) liderado por Gui et al., publicado en 2024. El repositorio `fastforks/depthfm` es una model card de integración que no aloja pesos: actúa como manifiesto para que la librería `fastforks` descargue los pesos originales del autor y los verifique mediante SHA-256. El modelo resuelve la predicción de mapas de profundidad a partir de una única imagen RGB, con invariancia afín (la escala y el desplazamiento son relativos, no métricos).
+DepthFM es un modelo de estimación de profundidad monocular desarrollado por Gui et al. (CompVis / LMU Munich) y publicado en 2024. Aborda la predicción de mapas de profundidad a partir de una única imagen RGB mediante flow matching, un paradigma generativo que transporta el latente de la imagen al latente de profundidad en pocos pasos de integración. La arquitectura reutiliza un UNet de Stable Diffusion 2.1 afinado para esta tarea, junto con el VAE de Stable Diffusion 1.5.
 
-Técnicamente, DepthFM emplea flow matching para transformar un latente de imagen en un latente de profundidad, usando un UNet de Stable Diffusion 2.1 afinado para ese flujo. La inferencia requiere pocos pasos de Euler y un ensemble de muestras de ruido (variante v1). El modelo se entrenó sobre los conjuntos sintéticos Hypersim y Virtual KITTI 2, partiendo de los pesos de SD 2.1.
+El repositorio `fastforks/depthfm` no aloja pesos: es una model card de integración que documenta cómo el framework fastforks descarga los pesos originales de los autores y los verifica mediante SHA-256. Está pensado para su uso dentro de dicho framework, con backends `portable` y `kernels`, y ofrece benchmarks de latencia y memoria en una RTX 5060 Ti de 16 GB.
 
-Es relevante para desarrolladores que necesitan estimación de profundidad relativa de alta calidad con un pipeline basado en difusión, y que quieran reproducibilidad verificable mediante hashes. Su licencia OpenRAIL++-M permite uso comercial con restricciones que deben propagarse.
+Su relevancia radica en que combina un enfoque generativo (flow matching) con un modelo base ampliamente conocido (SD 2.1), lo que permite obtener profundidad afín-invariante de alta calidad con pocos pasos de muestreo y con soporte para resolución arbitraria de entrada. La licencia es OpenRAIL++-M heredada de SD 2.1, con restricciones de uso que deben propagarse.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de Stable Diffusion 2.1 adaptado con flow matching (latente imagen → latente profundidad) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada una imagen RGB de cualquier H×W ≥ 1) |
-| Tipos de cuantización | fp16 (por defecto en GPU), fp32 (CPU y referencia); no se documentan otros formatos |
-| Idiomas soportados | no aplica (modelo de profundidad, sin entrada de texto) |
-| Licencia | Código MIT; pesos bajo LicenseRef-CreativeML-OpenRAIL++-M (UNet) y LicenseRef-CreativeML-OpenRAIL-M (VAE SD 1.5) |
-| Formato de pesos | `.ckpt` (depthfm-v1.ckpt) y `.safetensors` (VAE de SD 1.5) |
-| Pipeline | depth-estimation |
-| Tipo de salida | Mapa de profundidad o profundidad inversa; `kind` = `affine_invariant` (relativa, no métrica) |
-| Entrada | Una imagen RGB; cualquier H×W ≥ 1, redimensionada o con padding interno |
+| Arquitectura | UNet de Stable Diffusion 2.1 adaptado a flow matching (imagen latente a profundidad latente); VAE de SD 1.5 |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen arbitraria H x W >= 1) |
+| Tipos de cuantizacion | fp16 (probado); fp32 en el código original; no se documentan GGUF ni int8 |
+| Idiomas soportados | no disponible (modelo de visión, sin componente textual) |
+| Licencia | Código MIT; pesos bajo CreativeML OpenRAIL++-M (UNet) y OpenRAIL-M (VAE); uso comercial permitido con restricciones heredadas |
+| Formato de pesos | `.ckpt` (depthfm-v1) y `.safetensors` (VAE de SD 1.5) |
+| Entrada | una imagen RGB |
+| Salida | mapa de profundidad o profundidad inversa; `kind` = `affine_invariant` (escala y desplazamiento desconocidos, no metros) |
 | Backends | `portable`, `kernels` |
-| Tier | experimental |
+| Nivel | experimental |
 
 ## Arquitectura y entrenamiento
 
-DepthFM es un modelo de difusión basado en flow matching que aprende una transformación directa del latente de una imagen al latente de su mapa de profundidad. El backbone es un UNet de Stable Diffusion 2.1 que se afina para seguir ese flujo, en lugar de generar imágenes. La inferencia utiliza unos pocos pasos de integración de Euler y un ensemble de muestras de ruido para promediar la predicción (variante v1). El modelo es afín-invariante: la salida es profundidad relativa, sin escala ni desplazamiento absolutos en metros.
+DepthFM formula la estimación de profundidad como un problema de flow matching entre el espacio latente de la imagen y el espacio latente de la profundidad. El modelo parte de un UNet de Stable Diffusion 2.1 y lo afina para aprender el campo de flujo que transforma el latente de la imagen en el latente de profundidad, con un VAE de SD 1.5 para codificar y decodificar. La inferencia requiere pocos pasos de Euler y emplea un ensemble de muestras de ruido (variante v1) para estabilizar la predicción.
 
-El entrenamiento parte de los pesos de Stable Diffusion 2.1 (entrenado sobre subconjuntos de LAION-5B) y se afina sobre los datasets sintéticos Hypersim y Virtual KITTI 2, según el paper de DepthFM (arXiv 2403.13788). No se documentan en la información disponible detalles sobre número de tokens, composición exacta del dataset ni si hubo RLHF o DPO (no aplica habitualmente a modelos de profundidad). La innovación principal es el uso de flow matching sobre latentes de difusión para profundidad monocular, con pocos pasos de muestreo.
+El entrenamiento se realizó, según el paper (arXiv 2403.13788), partiendo de Stable Diffusion 2.1 (subconjuntos de LAION-5B) y afinando sobre los datasets sintéticos Hypersim y Virtual KITTI 2. La salida es afín-invariante: la escala y el desplazamiento de la profundidad no son métricos, por lo que el modelo no produce distancias en metros sin calibración posterior. No se documentan en la información disponible detalles sobre RLHF/DPO ni sobre el número exacto de tokens o muestras de entrenamiento.
 
 ## Capacidades
 
 - Estimación de profundidad monocular a partir de una única imagen RGB.
-- Salida de mapa de profundidad relativa con invariancia afín (`kind` = `affine_invariant`).
-- Soporte de profundidad inversa (`affine_invariant_inverse`) y profundidad logarítmica (`affine_invariant_log`) según el campo `kind` de la card.
-- Procesamiento de imágenes de cualquier resolución H×W ≥ 1 (redimensionado o padding interno).
-- Verificación de integridad de pesos mediante SHA-256.
-- Dos backends de ejecución: `portable` y `kernels`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No soporta visión general más allá de la estimación de profundidad; no hay modo thinking, audio ni otras modalidades.
+- Salida de profundidad afín-invariante (relativa, sin escala métrica) con `kind` = `affine_invariant`.
+- Soporte de profundidad inversa y profundidad logarítmica según la variante de modelo (el repo documenta `affine_invariant_inverse` y `affine_invariant_log` para otros modelos del framework; para `depthfm-v1` la salida es afín-invariante).
+- Entrada de resolución arbitraria (H x W >= 1), redimensionada o rellenada internamente.
+- Muestreo con pocos pasos de Euler y ensemble de ruido.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo de visión.
+- No soporta texto ni capacidades multilingües.
+- No dispone de modo thinking ni de visión más allá de la tarea de profundidad.
 
 ## Casos de uso
 
-- Reconstrucción 3D y fotogrametría: a partir de una sola imagen se obtiene un mapa de profundidad relativa que puede usarse para generar mallas o nubes de puntos en pipelines de reconstrucción, con la ventaja de requerir una única vista.
-- Realidad aumentada y virtual: inserción de objetos virtuales con oclusión aproximada usando la profundidad estimada por fotograma, aprovechando la invariancia afín para no necesitar calibración métrica.
-- Edición fotográfica con desenfoque de profundidad (bokeh sintético): el mapa de profundidad permite aplicar desenfoque selectivo por distancia simulada en postproducción.
-- Segmentación asistida por profundidad: usar el mapa como característica adicional en pipelines de segmentación semántica o instancias, mejorando la separación de objetos a distintas distancias.
-- Navegación de robots y drones en entornos controlados: estimación de profundidad relativa en tiempo de inferencia (≈5,6 s por imagen a 994×1482 en RTX 5060 Ti) para planificación de trayectorias en investigación, con la advertencia de que no es métrico.
-- Generación de datos sintéticos para entrenamiento: producir mapas de profundidad pseudo-etiquetados sobre imágenes reales para aumentar datasets de depth estimation supervisado.
-- Previsualización de escenas en motores gráficos: estimar profundidad de referencias fotográficas para guiar la composición de escenas 3D o el layout de cámaras.
+- Reconstrucción 3D y fotogrametría: el mapa de profundidad afín-invariante sirve como entrada para pipelines de estructura-from-motion o para generar nubes de puntos tras un ajuste de escala con datos de calibración.
+- Realidad aumentada y sustitución de fondo: la profundidad relativa permite segmentar primer plano y fondo en tiempo real en aplicaciones móviles o web, con la ventaja de que el modelo acepta resoluciones arbitrarias.
+- Generación de contenido 3D y assets: la profundidad estimada alimenta técnicas de depth-to-image, inpainting condicionado y generación de escenas 3D a partir de una sola fotografía.
+- Robótica y navegación asistida: como señal de profundidad relativa para evitar obstáculos en robots de bajo coste que no disponen de LiDAR, combinada con una calibración métrica posterior.
+- Preprocesado para modelos de difusión: la profundidad de DepthFM puede usarse como ControlNet o como condición en pipelines de Stable Diffusion para generación de imágenes con estructura geométrica coherente.
+- Automoción y análisis de escenas: dado que se afinó sobre Virtual KITTI 2, es adecuado para experimentos de percepción en entornos de conducción, siempre que se tenga en cuenta la naturaleza afín-invariante de la salida.
+- Edición fotográfica y efectos de desenfoque: la profundidad permite aplicar desenfoque de profundidad de campo sintético o efectos de bokeh en postproducción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que no es un modelo de lenguaje. Los datos de rendimiento disponibles son de velocidad y memoria:
+Los datos disponibles son de latencia y memoria en una RTX 5060 Ti de 16 GB (sm_120), no de precisión en datasets públicos (la tabla de accuracy aparece truncada en la información proporcionada).
 
-| Modelo | Entrada | Tiempo (ms) portable | Memoria pico (MiB, alloc/reserved) portable |
-|---|---|---|---|
-| `depthfm-v1` | 994×1482 | 5662 | 13651 / 15150 |
+| Modelo | Entrada | Tiempo original fp32 | Portable | Kernels | Aceleración kernels vs portable | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
+|---|---|---|---|---|---|---|---|
+| depthfm-v1 | 994x1482 | OOM | 4854 ms | 3555 ms | 1.4x | 5422 / 7404 | 3768 / 5942 |
+| depthfm-v1 | 480x640 | no disponible | 907 ms | no disponible | no disponible | 4430 / 7296 | no disponible |
 
-| Modelo | Carga (s) portable | Primera llamada (s) portable |
-|---|---|---|
-| `depthfm-v1` | 3,58 | 6,00 |
+| Modelo | Carga (s) portable | Carga (s) kernels | Primera llamada (s) portable | Primera llamada (s) kernels |
+|---|---|---|---|---|
+| depthfm-v1 | 3.58 | 4.59 | 6.00 | 3.73 |
 
-Paridad con el código original: en CPU float32, max |diff| ≤ 0,0001; en GPU float16, mean |diff| ≤ 1 % y p99 ≤ 3 % del valor mediano de referencia. `torch.compile` y TensorRT fp16 se marcaron como diferidos (build > 5 min).
+| Modelo | Entrada | Portable | torch.compile | TensorRT fp16 | Kernels |
+|---|---|---|---|---|---|
+| depthfm-v1 | 994x1482 | 4854 ms | 3947 ms | 2235 ms | 3555 ms |
+| depthfm-v1 | 480x640 | 907 ms | no disponible | 353 ms | no disponible |
+
+No se han publicado resultados de benchmarks de precisión (AbsRel, RMSE, delta) en la información disponible; la tabla de accuracy del repositorio aparece truncada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ≈13,6 GiB asignados y ≈15,0 GiB reservados en fp16 para 994×1482 (RTX 5060 Ti 16 GB).
-- GPU recomendadas: RTX 5060 Ti 16 GB (probada), RTX 4090, A100, H100 por su VRAM ≥ 16 GB.
-- Cabe en GPU de consumo con ≥ 16 GB de VRAM; en GPUs de 8-12 GB requeriría reducir resolución o usar fp16 con cuidado (no documentado).
-- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia: ≈5,66 s por imagen 994×1482 en portable fp16; primera llamada ≈6,00 s.
-- `torch.compile` y TensorRT fp16 no se pudieron evaluar (build > 5 min).
+- VRAM estimada: con fp16 y 1024x1024, el modelo alcanza 9.8 GiB pico asignado y 15.0 GiB reservado en el backend portable; con kernels, 3768 MiB asignados y 5942 MiB reservados a 994x1482.
+- GPU recomendadas: RTX 5060 Ti 16 GB (probada), RTX 4090, A100, H100; cualquier GPU con al menos 12-16 GB de VRAM para resoluciones altas.
+- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más para resoluciones de hasta 1024x1024; a 480x640 requiere aproximadamente 4.4 GiB asignados.
+- Opciones de despliegue: backends `portable` y `kernels` del framework fastforks; soporte de `torch.compile` y TensorRT (fp16) para aceleración. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
+- Latencia y throughput: 4854 ms (portable) y 3555 ms (kernels) a 994x1482; 907 ms a 480x640 en portable; 353 ms con TensorRT a 480x640. La compilación con torch.compile tarda 102 s en frío y la construcción de ONNX + engine TensorRT, 608 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DepthFM (este) | Flow matching sobre UNet SD 2.1 | Profundidad afín-invariante | OpenRAIL++-M / OpenRAIL-M | Pesos en ommer-lab.com; card en HF |
-| `metric3d-vit-large` | Métrico con intrínsecos | Profundidad métrica (metros) | no disponible | Mencionado en la card fastforks |
-| `da3metric-large` | Métrico con intrínsecos | Profundidad métrica (metros = salida × focal / 300) | no disponible | Mencionado en la card fastforks |
-| `unidepth-v2-vitl14` | Estima cámara propia | Profundidad relativa/métrica | no disponible | Mencionado en la card fastforks |
+| Modelo | Enfoque | Salida | Resolución | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DepthFM (depthfm-v1) | Flow matching sobre UNet de SD 2.1 | Profundidad afín-invariante | Arbitraria (probado 1024x1024) | OpenRAIL++-M / OpenRAIL-M | Pesos en ommer-lab.com; card en HF |
+| Metric3D v2 (ViT-Large) | Regresión métrica con intrínsecos | Profundidad métrica (requiere K) | Fija | no disponible en esta información | HF |
+| Depth Pro (Apple) | Modelo fundacional de profundidad | Profundidad métrica con estimación de cámara | Alta resolución | no disponible en esta información | HF |
+| UniDepth v2 (ViT-L14) | Estimación conjunta de cámara y profundidad | Profundidad métrica | Fija | no disponible en esta información | HF |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada; la comparación se limita a tipo de salida y requisitos de intrínsecos.
+La comparación se limita a los modelos mencionados en la model card del framework; no se dispone de datos de precisión comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La salida es afín-invariante: no proporciona metros absolutos; no apta para aplicaciones que requieran escala métrica sin calibración externa.
-- Modelo de flujo sobre latente con ruido: el ruido sembrado proviene de un generador de CPU y difiere del generador de dispositivo del código original, lo que puede introducir variaciones en la reproducibilidad exacta.
-- Tier experimental: no recomendado para producción crítica sin validación adicional.
-- Licencia OpenRAIL++-M / OpenRAIL-M: permite uso comercial pero con restricciones de uso que deben propagarse; los términos de los datos de entrenamiento no se han verificado.
-- Riesgo de alucinación en regiones ambiguas o texturas repetitivas, inherente a modelos de profundidad monocular.
-- No soporta entrada de texto ni otros idiomas; cualquier limitación multilingüe no aplica.
-- Rendimiento dependiente de la resolución: resoluciones altas incrementan linealmente (o más) el tiempo de inferencia y la VRAM.
-- `torch.compile` y TensorRT no validados (build > 5 min), por lo que el despliegue optimizado no está garantizado.
+- La salida es afín-invariante: no produce distancias en metros sin calibración externa; no debe usarse directamente en aplicaciones que requieran escala métrica.
+- Riesgo de alucinación geométrica en regiones oclusivas, texturas repetitivas o superficies reflectantes, inherente a los modelos generativos de profundidad.
+- Licencia heredada de SD 2.1 (OpenRAIL++-M) y SD 1.5 VAE (OpenRAIL-M): el uso comercial está permitido pero con restricciones de uso que deben propagarse a los productos derivados; los términos de los datos de entrenamiento no se han verificado.
+- El repositorio es solo una model card: no contiene pesos; requiere descargar los ficheros originales y verificar su SHA-256.
+- Nivel "experimental" según el propio framework; no se garantiza estabilidad de API ni de resultados en producción.
+- No soporta texto, tool calling ni agentes; su uso está acotado a la estimación de profundidad.
+- No se documentan sesgos específicos del modelo más allá de los heredados de los datos de entrenamiento (LAION-5B, Hypersim, Virtual KITTI 2).
+- El rendimiento medido corresponde a una única GPU (RTX 5060 Ti); la latencia en otros hardware puede variar.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/depthfm
-- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
-- Kernels para backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original DepthFM: https://github.com/CompVis/depth-fm (commit `da632c8`)
-- Paper DepthFM: https://arxiv.org/abs/2403.13788
+- Repositorio del framework fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernels
+- Código original de DepthFM (CompVis): https://github.com/CompVis/depth-fm
+- Paper de DepthFM: https://arxiv.org/abs/2403.13788
 - Pesos originales: https://ommer-lab.com/files/depthfm/depthfm-v1.ckpt
-- VAE SD 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Licencia del modelo original: https://github.com/CompVis/depth-fm/blob/da632c8118e41cc64ca191a13314e2db1a7722d9/README.md
-- Benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/depthfm/card.toml
+- VAE de Stable Diffusion 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+- Licencia del modelo base SD 2.1: https://huggingface.co/sd2-community/stable-diffusion-2/blob/2511124fabf8bf30c0ca9dccd9729e7f0f2fa669/LICENSE-MODEL
+- Licencia del VAE SD 1.5: https://github.com/CompVis/stable-diffusion/blob/21f890f9da3cfbeaba8e2ac3c425ee9e998d5229/LICENSE
+- Benchmarks del framework: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md

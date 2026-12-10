@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una cuantización de precisión reducida del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario Jimbojim2179. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba, con capacidad de entrada imagen-texto (pipeline image-text-to-text) y orientado a razonamiento, código y extracción de información de documentos. Esta versión aplica la receta de cuantización NVFP4 por capas que NVIDIA publicó para su propio Qwen3.6-35B-A3B-NVFP4, trasladándola capa por capa a la arquitectura de Qwen4.
+Qwen4-35B-A3B-NVFP4 es una cuantizacion de precision reducida del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario Jimbojim2179. El modelo base es un transformer de tipo mixture-of-experts (MoE) con capacidad image-text-to-text, desarrollado por el equipo Qwen de Alibaba. Esta version aplica la receta de cuantizacion NVFP4 de NVIDIA Model Optimizer, replicando capa por capa el esquema que NVIDIA publico para su propio Qwen3.6-35B-A3B-NVFP4, y esta pensada para servir el modelo en vLLM sobre hardware Blackwell (GB10 / DGX Spark).
 
-El resultado es un checkpoint de 43 GB en disco (frente a unos 114 GB del BF16 original) que mantiene los expertos en NVFP4 con activaciones de 16 bits (W4A16), la atención en FP8 con escalas estáticas por tensor y el codificador visual en BF16 completo, de modo que la entrada de imágenes sigue funcionando. El repositorio declara 56.823.261.843 parámetros totales en los safetensors, un dato que no coincide con la nomenclatura "35B-A3B" del nombre y que conviene tratar con cautela.
+El resultado es un artefacto de 43 GB en disco (frente a los aproximadamente 114 GB del base en BF16) que mantiene el encoder de vision en BF16 completo, de modo que sigue aceptando imagenes. La cuantizacion combina pesos NVFP4 con activaciones de 16 bits en los expertos (W4A16), atencion en FP8 con escalas estaticas por tensor, KV cache en FP8 y cabezas criticas (lm_head, router, embeddings, encoder de vision, cabeza MTP) en BF16.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de cuantización concreta (ModelOpt con receta de NVIDIA) aplicada a un modelo MoE multimodal; por otro, advierte de que se trata de una publicación de terceros con cero descargas, un único like y validación limitada a una máquina GB10 con vLLM. No es un lanzamiento oficial de Qwen ni de NVIDIA.
+Es relevante porque demuestra una via practica para desplegar un MoE multimodal de 56.800 millones de parametros totales en una unica maquina de memoria unificada de 128 GB, con decodificacion especulativa MTP activa y un rendimiento declarado de 55-57 tok/s en decodificacion, frente a los 35-40 tok/s de la version FP8 oficial de Qwen.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), con atención lineal y atención dispersa, hyper-connections y cabecera MTP; tag de arquitectura `qwen4_moe` |
-| Parámetros totales | 56.823.261.843 (según safetensors); el nombre del modelo indica 35B-A3B |
-| Parámetros activos | No disponible con cifra verificada; el sufijo A3B del nombre sugiere del orden de 3B activos |
-| Longitud de contexto | Hasta 65.536 tokens en la configuración de ejemplo de vLLM (`--max-model-len 65536`); contexto nativo del modelo base no disponible |
-| Tipos de cuantización | NVFP4 W4A16 en expertos enrutados (256 por capa), experto compartido y `lm_head`; FP8 por tensor estático en proyecciones de atención lineal y dispersa; FP8 en tabla de embeddings n-gram; KV cache FP8; BF16 en router, gates, convoluciones, normas, embeddings, indexador de atención dispersa, hyper-connections, proyecciones PLE, codificador visual y cabecera MTP |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text), con atencion lineal y atencion dispersa, hyper-connections y proyecciones PLE |
+| Parametros totales | 56.823.261.843 |
+| Parametros activos | no disponible (el nombre del modelo indica 35B-A3B, pero la cifra exacta de parametros activos no se detalla en la informacion) |
+| Longitud de contexto | 65.536 tokens en la configuracion de servicio documentada (max-model-len) |
+| Tipos de cuantizacion | NVFP4 W4A16 en expertos (group size 16), FP8 por tensor estatico en atencion y tabla n-gram, KV cache FP8, BF16 en lm_head, router, gates, convs, norms, embeddings, encoder de vision y cabeza MTP |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, cuantización ModelOpt, compatible con `--quantization modelopt` en vLLM; también declarado como 8-bit en los tags |
+| Formato de pesos | safetensors (via transformers), compatible con vLLM con `--quantization modelopt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos enrutados por capa, un experto compartido y mecanismos propios de la generación Qwen4: atención lineal combinada con atención dispersa (con un indexador dedicado), hyper-connections, proyecciones PLE con tabla de embeddings n-gram y una cabecera MTP (multi-token prediction) que habilita decodificación especulativa. El pipeline es image-text-to-text, con un codificador visual que en esta cuantización se conserva íntegro en BF16.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 256 expertos enrutados por capa mas un experto compartido, e incorpora mecanismos nuevos respecto a generaciones anteriores: atencion lineal, atencion dispersa con indexador, hyper-connections y proyecciones PLE (con una tabla de embeddings n-gram). El pipeline es image-text-to-text, con un encoder de vision dedicado y una cabeza MTP (multi-token prediction) para decodificacion especulativa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. Respecto a esta cuantización concreta, la model card detalla el proceso: se usó NVIDIA Model Optimizer 0.48.0 con transformers 5.26.0 sobre la revisión `849378c8db0d4537b7c6731738147378729d8920` del modelo base; la calibración empleó 512 muestras de `abisee/cnn_dailymail` (no se usó Nemotron-Post-Training-Dataset-v2 por estar restringido); los 160 niveles MLP se reetiquetaron como W4A16_NVFP4 para replicar las etiquetas por capa de NVIDIA, y la tabla n-gram se convirtió a FP8 en un paso final. La innovación técnica destacable es la combinación de activaciones de 16 bits en los expertos (para preservar precisión) con atención en FP8 (para reducir tamaño y latencia), además del mantenimiento de la cabecera MTP para decodificación especulativa.
+Esta ficha describe la cuantizacion, no el entrenamiento del base. La conversion se realizo con NVIDIA Model Optimizer 0.48.0 sobre transformers 5.26.0, partiendo de la revision `849378c8db0d4537b7c6731738147378729d8920` de Qwen/Qwen4-35B-A3B. La calibracion uso 512 muestras de `abisee/cnn_dailymail`; el autor senala que la receta original de NVIDIA tambien emplea Nemotron-Post-Training-Dataset-v2, que no se uso por estar restringido. Los 160 layers MLP se cuantizaron como nvfp4 y luego se reetiquetaron como W4A16_NVFP4 para coincidir con las etiquetas por capa de NVIDIA. La tabla n-gram se convirtio a FP8 en un paso final. Una diferencia deliberada respecto a la receta de NVIDIA: el lm_head se mantiene en BF16 porque el cargador de Qwen4 en vLLM no puede cargar un lm_head de 4 bits a fecha de diciembre de 2026.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con modo de razonamiento configurable mediante `--reasoning-parser qwen4`.
-- Generación de código: la model card reporta 37/37 en una suite privada de tareas de programación.
-- Entrada de imágenes: el codificador visual en BF16 permite procesar fotos, capturas de pantalla, recibos y facturas.
-- Extracción estructurada de documentos: la model card reporta 117/173 campos correctos en su prueba privada de extracción de documentos.
-- Tool calling / function calling: soportado mediante `--tool-call-parser qwen4 --enable-auto-tool-choice`.
-- Decodificación especulativa con MTP: la cabecera MTP se conserva en BF16 y se activa con `--speculative-config '{"method":"mtp",...}'`.
-- Capacidades multilingües: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no documentadas de forma explícita más allá del soporte de tool calling.
+- Generacion de texto y razonamiento general, con modo de razonamiento configurable mediante `--reasoning-parser qwen4`.
+- Generacion de codigo, evaluada por el autor en una suite privada de 37 tareas con 37/37 aciertos.
+- Capacidades matematicas: no se aportan resultados especificos en la informacion disponible.
+- Vision: el encoder se mantiene en BF16, por lo que acepta imagenes; probado en fotos y capturas de recibos y facturas.
+- Tool calling / function calling: soportado via `--tool-call-parser qwen4` y `--enable-auto-tool-choice`.
+- Agentes y razonamiento multi-paso: compatible con tool calling y decodificacion especulativa MTP.
+- Capacidades multilingues: no disponible.
+- Decodificacion especulativa MTP (multi-token prediction) con `num_speculative_tokens: 1`.
+- Extraccion estructurada de documentos a partir de imagenes (recibos, facturas).
 
 ## Casos de uso
 
-- Extracción de datos de recibos y facturas: el modelo acepta imágenes y devuelve campos estructurados; la model card lo valida con 173 campos sobre documentos reales, lo que lo hace adecuado para digitalización de gastos y contabilidad.
-- Asistencia de programación en pipelines de CI/CD: con tool calling y un rendimiento de 37/37 en la suite privada de código, puede integrarse como revisor o generador de parches dentro de flujos automatizados.
-- Despliegue en estaciones de trabajo con memoria unificada: al ocupar 43 GB en disco y cargar en unos 130 s en una GB10 de 128 GB, encaja en entornos de desarrollo locales con GPU Blackwell sin necesidad de clúster.
-- Procesamiento de documentos largos: con 65.536 tokens de contexto configurados y KV cache en FP8, puede resumir o consultar contratos e informes extensos; la model card reporta recuperación fiable de hechos en un documento realista de 48k tokens.
-- Agentes con llamadas a herramientas: el parser de tool calling de Qwen4 y la latencia reducida (1,9 s de media en 10 llamadas) permiten construir asistentes que consulten APIs externas en varios pasos.
-- Servicio de chat multimodal de baja concurrencia: con `--max-num-seqs 4` y decodificación especulativa a 55-57 tok/s en batch 1, es viable para prototipos y equipos pequeños, no para alta concurrencia.
-- Investigación sobre cuantización: sirve como referencia reproducible de la receta NVFP4 de NVIDIA aplicada a una arquitectura Qwen4, útil para comparar W4A16 frente a W4A4 en calidad y velocidad.
+- Extraccion de datos de recibos y facturas: el modelo acepta la imagen directamente y devuelve campos estructurados; el autor reporta 117/173 campos correctos en su suite privada, lo que lo hace util para digitalizacion contable con revision humana.
+- Atencion al cliente automatizada: con 65.536 tokens de contexto y soporte de tool calling, puede gestionar conversaciones multi-turno largas e invocar APIs de consulta de pedidos o estado de cuenta.
+- Asistente de codigo en produccion: integrable en pipelines de CI/CD mediante vLLM y su API compatible con OpenAI, con parser de tool calls para ejecutar comandos o consultar repositorios.
+- Procesamiento de documentos largos: el autor verifico recuperacion de hechos plantados al inicio, medio y final en un documento realista de 48.000 tokens, adecuado para analisis de contratos o informes extensos.
+- Despliegue en estacion de trabajo unica: al caber en 128 GB de memoria unificada (GB10), permite servir un MoE multimodal en local sin cluster, util para prototipado y entornos con requisitos de privacidad.
+- Generacion de contenido escrito con restricciones de formato y longitud: evaluado en 12 tareas de escritura con 11/12 aciertos y sin alucinaciones declaradas.
+- Razonamiento general y respuesta a preguntas: 26-28 de 28 tareas en la suite general del autor a lo largo de tres ejecuciones.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de suites privadas del autor (no son benchmarks estándar) ejecutadas en una única GB10 con vLLM y batch 1. Se comparan con la versión FP8 oficial de Qwen.
+Los datos siguientes proceden de la suite privada del autor (no son benchmarks estandar) sobre una unica GB10 con vLLM y batch 1:
 
-| Suite | Qwen4 FP8 (release de Qwen) | Este modelo |
+| Suite | Qwen 4 FP8 (release oficial) | Este modelo |
 |---|---|---|
 | General (28 tareas) | 27/28 | 26-28/28 en 3 ejecuciones |
-| Código (37 tareas) | 37/37 | 37/37 |
-| Redacción (12 tareas con límites de longitud/formato) | 12/12 | 11/12, sin alucinaciones |
+| Codigo (37 tareas) | 37/37 | 37/37 |
+| Escritura (12 tareas, limites de longitud/formato) | 12/12 | 11/12, sin alucinaciones |
 | Tool calls (10) | 10/10, 3,8 s de media | 10/10, 1,9 s de media |
-| Extracción de documentos desde imagen (173 campos) | 119/173 | 117/173 |
-| Velocidad de decodificación, 500 tokens | 35-40 tok/s | 55-57 tok/s |
+| Extraccion de documentos en imagen (173 campos) | 119/173 | 117/173 |
+| Velocidad de decodificacion, 500 tokens | 35-40 tok/s | 55-57 tok/s |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 43 GB en disco; con KV cache FP8 y contexto de 65.536 tokens, la model card usa `--gpu-memory-utilization 0.62` sobre 128 GB de memoria unificada, lo que sugiere un consumo efectivo en torno a 75-80 GB en esa configuración.
-- GPU recomendadas: NVIDIA GB10 (DGX Spark) es la única plataforma probada. Por tamaño, requiere GPUs con 80 GB o más de memoria (H100, H200, A100 80GB, B200) o configuraciones multi-GPU.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 5090 (32 GB) en esta cuantización; no se han probado variantes GGUF ni llama.cpp.
-- Opciones de despliegue: vLLM con `--quantization modelopt` (probado con la imagen `vllm/vllm-openai:qwen4` de diciembre de 2026). SGLang y TensorRT-LLM no están probados según la model card.
-- Latencia y throughput: 55-57 tok/s de decodificación en batch 1 sobre GB10; carga en unos 130 s. No hay datos de throughput con concurrencia.
+- VRAM / memoria estimada: el repo ocupa 43 GB en disco; el autor sirve con `--gpu-memory-utilization 0.62` sobre 128 GB de memoria unificada, lo que deja margen para otras cargas.
+- GPU recomendadas: NVIDIA GB10 (DGX Spark class) es el unico hardware probado. Al ser un formato NVFP4, requiere arquitectura Blackwell para aprovechar la cuantizacion nativa.
+- Cabe en GPU de consumo: no hay datos que lo confirmen; el unico entorno validado es GB10 con 128 GB. Otras GPU y motores (SGLang, TensorRT-LLM) no estan probados.
+- Opciones de despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (diciembre de 2026) y `--quantization modelopt`. No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 55-57 tok/s en decodificacion de 500 tokens; tool calls con latencia media de 1,9 s; tiempo de carga aproximado de 130 s en GB10.
+- Configuracion de servicio recomendada: `--max-model-len 65536 --max-num-seqs 4 --max-num-batched-tokens 4096`, KV cache FP8, chunked prefill, prefix caching y async scheduling.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jimbojim2179/Qwen4-35B-A3B-NVFP4 | 56,8B totales (según safetensors) | 65.536 configurados | NVFP4 W4A16 + atención FP8 | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (FP8 oficial) | 35B-A3B según nombre | No disponible | FP8 | Apache 2.0 | Hugging Face, release oficial |
-| Otras builds NVFP4 de Qwen4-35B-A3B (RadixArk, local-inference-lab, cfkydev) | 35B-A3B | No disponible | W4A4 NVFP4 con atención FP8/MXFP8/BF16 | Apache 2.0 | Hugging Face |
-| Builds NVFP4A16 (primitive-ai, philbert440, kadiraltan) | 35B-A3B | No disponible | W4A16 con atención BF16, vía compressed-tensors | Apache 2.0 | Hugging Face |
+| Este modelo (Qwen4-35B-A3B-NVFP4) | 56,8B totales | 65.536 | W4A16 NVFP4 + atencion FP8 | Apache 2.0 | Hugging Face, 78 descargas |
+| Qwen 4 FP8 (release oficial de Qwen) | 56,8B totales | no disponible | FP8 | Apache 2.0 | Hugging Face |
+| Repos NVFP4 W4A4 (RadixArk, local-inference-lab, cfkydev) | 56,8B totales | no disponible | W4A4 NVFP4, atencion FP8/MXFP8/BF16 | Apache 2.0 | Hugging Face |
+| Repos NVFP4A16 con compressed-tensors (primitive-ai, philbert440, kadiraltan) | 56,8B totales | no disponible | W4A16 NVFP4, atencion BF16 | Apache 2.0 | Hugging Face |
 
-La diferencia de esta build frente a las demás es la combinación W4A16 en expertos con atención FP8 por tensor estático, siguiendo la receta de NVIDIA, y la conservación del codificador visual y la cabecera MTP en BF16.
+La diferencia de este repo frente a las alternativas es la combinacion de W4A16 en expertos con atencion FP8 por tensor estatico, siguiendo la receta publicada por NVIDIA para Qwen3.6-35B-A3B-NVFP4. Frente al FP8 oficial, ofrece un archivo mas pequeno y mayor velocidad de decodificacion declarada, con una calidad comparable en las suites privadas del autor.
 
 ## Limitaciones y advertencias
 
-- Solo se ha probado en una GB10 con vLLM; otras GPUs y motores (SGLang, TensorRT-LLM) no están validados.
-- Model Optimizer 0.48.0 soporta oficialmente transformers < 5.19 y se ejecutó con 5.26.0, lo que genera un aviso de "no probado".
-- La calibración usó únicamente texto de noticias (cnn_dailymail), por lo que dominios distintos pueden perder algo más de precisión.
-- Los benchmarks presentados son suites privadas pequeñas del autor, no leaderboards; no deben citarse como rendimiento estándar.
-- Existe una discrepancia entre el nombre del modelo (35B-A3B) y los parámetros totales de los safetensors (56,8B) que no se aclara en la model card.
-- Riesgo de alucinación: la model card reporta una tarea de redacción fallida de 12 y fallos en una prueba sintética de tipo "needle" con 50k tokens; la recuperación en documentos realistas fue correcta, pero el comportamiento en contextos sintéticos extremos es frágil.
-- Sesgos conocidos: no documentados; se heredan los del modelo base, sobre los que no hay información.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se aplican los términos del modelo base y el repositorio solo contiene pesos modificados (cuantizados).
-- Repositorio de terceros con 0 descargas y 1 like: no hay garantía de mantenimiento, soporte ni reproducibilidad más allá de lo descrito.
-- El uso de `--trust-remote-code` es necesario según la configuración de ejemplo, lo que implica ejecutar código del repositorio.
+- Solo probado en GB10 con vLLM; otros GPUs y motores (SGLang, TensorRT-LLM) no estan validados.
+- Model Optimizer 0.48.0 soporta oficialmente transformers < 5.19; se ejecuto con 5.26.0 y emite un aviso de "no testeado".
+- La calibracion uso solo texto de noticias (cnn_dailymail), por lo que otros dominios pueden perder algo mas de precision.
+- El lm_head se mantiene en BF16 por una limitacion del cargador de Qwen4 en vLLM (diciembre de 2026); un lm_head de 4 bits no es cargable.
+- Los resultados presentados son suites privadas pequenas, no benchmarks estandar; deben interpretarse como comprobacion de que la cuantizacion no degrada la calidad de forma apreciable.
+- Se aplican todas las limitaciones y terminos de uso del modelo base.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones especificas en la informacion disponible; aplican los del modelo base.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingue mas alla de la del base.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base Qwen4-35B-A3B.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Jimbojim2179/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de calibración: https://huggingface.co/datasets/abisee/cnn_dailymail
-- NVIDIA Model Optimizer: no disponible en la información proporcionada
-- Paper o blog de Qwen4: no disponible en la información proporcionada
-- Repositorios NVFP4 comparados (RadixArk, local-inference-lab, cfkydev, primitive-ai, philbert440, kadiraltan): no disponibles como enlaces en la información proporcionada
+- Dataset de calibracion: https://huggingface.co/datasets/abisee/cnn_dailymail
+- NVIDIA Model Optimizer: no disponible enlace directo en la informacion proporcionada
+- vLLM: no disponible enlace directo en la informacion proporcionada

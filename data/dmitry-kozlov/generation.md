@@ -2,82 +2,86 @@
 
 ## Resumen
 
-`Dmitry-kozlov/generation` es un repositorio de Hugging Face publicado bajo licencia MIT que contiene una implementación propia de la arquitectura Blip orientada a tareas de generación, acompañada de un `config.json`, un `training_args.json` y un checkpoint de inicialización en formato safetensors. El autor lo describe explícitamente como un punto de partida experimental: el propio README indica que el checkpoint no ha sido entrenado ni auditado y que no se reclama ninguna métrica de benchmark.
+`Dmitry-kozlov/generation` es un prototipo de investigacion publicado en Hugging Face que implementa una arquitectura Perceiver orientada a tareas de generacion. Lo desarrolla el usuario Dmitry-kozlov y se distribuye bajo licencia MIT. No se trata de un modelo entrenado ni evaluado, sino de un punto de partida experimental: el checkpoint incluido (`model.safetensors`) es una inicializacion valida para pruebas de humo, no un modelo con pesos entrenados.
 
-El dato más relevante para cualquier evaluador es su tamaño real: el fichero safetensors declara 49.600 parámetros totales, una cifra incompatible con un modelo Blip funcional de escala xlarge (la configuración que el README dice usar). El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta. Se trata, por tanto, de un artefacto de "smoke test": sirve para verificar que el código de construcción del modelo compila y ejecuta un forward pass, no para inferencia real.
+La relevancia de esta ficha es acotada y debe interpretarse en su justa medida. El repositorio documenta una configuracion "tiny" con atencion estandar, fusion de bajo rango, activacion GELU y normalizacion por batchnorm, junto con una receta de entrenamiento por defecto basada en el optimizador Lion y un schedule de warmup constante. El autor no reclama ninguna puntuacion de benchmark y advierte explicitamente de que la implementacion debe tratarse como un punto de partida experimental.
 
-En consecuencia, este repositorio es relevante únicamente como material de referencia de implementación (estructura de código, receta de entrenamiento por defecto con Novograd y warmup constante, y organización de ficheros), no como modelo desplegable. Cualquier evaluación de capacidades, calidad o sesgos queda fuera de su alcance actual.
+El dato de parametros reportado por safetensors es de 24.832 parametros totales, un orden de magnitud propio de un modelo de juguete pensado para validar el codigo y los formatos de fichero, no para producir resultados competitivos. No hay informacion sobre idiomas soportados, pipeline declarado ni volumen de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Blip (atención dilatada, fusión por cross attention, activación swish, normalización layernorm), según el README del autor |
-| Parametros totales | 49.600 (según el fichero safetensors publicado) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Perceiver |
+| Parametros totales | 24.832 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (implementación en PyTorch) |
+| Formato de pesos | safetensors (checkpoint de inicializacion) |
+
+Otros datos de la configuracion declarada por el autor: escala "tiny", atencion estandar, fusion de bajo rango, activacion GELU y normalizacion batchnorm.
 
 ## Arquitectura y entrenamiento
 
-El README declara una arquitectura Blip con atención dilatada, fusión mediante cross attention, activación swish y normalización layernorm, en una configuración etiquetada como "xlarge". No se especifica el número de capas, dimensión de los embeddings, número de cabezas de atención ni el mecanismo exacto de atención dilatada empleado; el `config.json` del repositorio es la única fuente detallada de esos valores y no se reproduce en la información disponible. El checkpoint safetensors contiene 49.600 parámetros, un orden de magnitud muy inferior al que implicaría cualquier variante Blip entrenada, por lo que la configuración declarada y el peso publicado no son coherentes entre sí.
+La arquitectura es un Perceiver, es decir, un transformer con un mecanismo de atencion cruzada que proyecta entradas de distinta modalidad sobre un conjunto reducido de latentes. En esta implementacion concreta se emplea atencion estandar, fusion de bajo rango, activacion GELU y normalizacion por batchnorm, una combinacion poco habitual en transformers modernos (que suelen usar LayerNorm o RMSNorm) y que conviene revisar antes de reutilizar el codigo.
 
-No hay evidencia de entrenamiento completado. La receta por defecto incluida en `training_args.json` usa el optimizador Novograd con un esquema de warmup constante, pero el propio autor aclara que son valores de arranque del script y no prueba de una ejecución finalizada. No se documentan datos de entrenamiento, número de tokens, composición del dataset, ni fases de RLHF, DPO o ajuste por instrucciones. Tampoco se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.) más allá de la elección de atención dilatada.
+No hay evidencia de entrenamiento completado. El autor indica que el checkpoint `model.safetensors` sirve para pruebas de humo y que no se presenta como un checkpoint evaluado. La receta por defecto usa el optimizador Lion con un schedule de warmup constante, valores de arranque del script y no resultados de una ejecucion terminada. No se documentan numero de tokens, composicion del dataset, ni fases de RLHF o DPO. Tampoco se describe ninguna innovacion tecnica adicional como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto: no verificable. El checkpoint publicado es una inicialización sin entrenar, por lo que no produce salidas coherentes.
-- Razonamiento, matemáticas y código: no disponibles; no hay ajuste ni evaluación que los respalde.
-- Visión: la arquitectura Blip es multimodal por diseño (fusión por cross attention), pero el repositorio no incluye código de preprocesado de imagen, procesador ni demostración funcional con imágenes.
-- Tool calling / function calling: no soportado ni documentado.
-- Soporte de agentes y razonamiento multi-paso: no soportado ni documentado.
-- Capacidades multilingües: no disponibles; no se declara ningún idioma.
-- Capacidades especiales (thinking mode, audio, etc.): no disponibles.
-- Capacidad real y verificable: ejecutar el entry point de smoke test (`python train.py --help`) y validar que la construcción del modelo y las formas tensoriales son correctas.
+- El objetivo declarado del repositorio es la generacion, pero no hay evidencia de que el modelo produzca texto coherente al no estar entrenado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- No se documentan modos especiales (thinking, vision, audio).
+- El repositorio incluye un `eval.py` con bloque `__main__` para pruebas de humo y un `training_args.json` con la receta por defecto, que son los artefactos utiles para experimentar.
 
 ## Casos de uso
 
-- Smoke test en CI/CD: el repositorio puede integrarse en un pipeline de integración continua como comprobación de que la clase del modelo instancia correctamente y que el forward pass no lanza excepciones de formas. Es el uso para el que el propio autor lo concibe.
-- Validación de formas tensoriales antes de un entrenamiento real: cargar `model.safetensors` para comprobar que las dimensiones del checkpoint coinciden con las que espera el script y detectar desajustes de configuración antes de gastar GPU.
-- Desarrollo de adaptadores de carga: el README advierte de que, al ser una implementación propia, las APIs genéricas de carga automática (AutoModel, pipelines de Hugging Face) necesitan un adaptador explícito; este repositorio sirve como banco de pruebas para escribir ese adaptador.
-- Prototipado de arquitecturas multimodales: sirve como plantilla de código para experimentar con atención dilatada y fusión por cross attention en una base Blip, reutilizando la estructura de `train.py` y `config.json`.
-- Reproducción de recetas de optimización: permite probar la combinación Novograd con warmup constante sobre un modelo mínimo para verificar el bucle de entrenamiento antes de escalarlo.
-- Formación y docencia: útil para mostrar la anatomía de un proyecto Blip (config, argumentos de entrenamiento, script y pesos separados) sin el coste computacional de un modelo real.
-- Auditoría de licencias y trazabilidad: al ser MIT, puede servir de base para estudiar cómo documentar procedencia de pesos y términos de datos externos, tal como pide el propio README.
+- Prototipado de arquitecturas Perceiver: el repositorio sirve como esqueleto ejecutable para experimentar con atencion cruzada sobre latentes y fusion de bajo rango, partiendo de una configuracion tiny que se ejecuta en cualquier equipo.
+- Pruebas de humo de pipelines de entrenamiento: `eval.py` y `training_args.json` permiten validar el flujo de carga de datos, inicializacion y un paso de entrenamiento antes de escalar a configuraciones mayores.
+- Base para experimentos academicos comparativos: el autor sugiere evaluar con un conjunto de validacion especifico de la tarea, al menos tres semillas y una linea base de capacidad equivalente, lo que encaja en un trabajo de reproducibilidad.
+- Estudio de optimizadores alternativos: la receta con Lion y warmup constante puede reutilizarse para comparar el comportamiento del optimizador frente a AdamW en modelos pequenos.
+- Docencia y formacion: un modelo de 24.832 parametros es adecuado para explicar el funcionamiento interno de un Perceiver y el formato safetensors sin requerir hardware especializado.
+- Integracion en herramientas de analisis de repositorios: util para probar cargadores personalizados, ya que el autor advierte de que las APIs genericas de carga automatica requieren un adaptador explicito.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El README del autor indica de forma explícita que no se reclama ninguna puntuación de benchmark y que el checkpoint no debe presentarse como un modelo entrenado. Cualquier cifra de MMLU, HumanEval, GSM8K, VQA o COCO que se atribuyera a este repositorio sería inventada.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no se reclama ninguna puntuacion en el repositorio y que el checkpoint no ha sido entrenado ni auditado.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el checkpoint publicado (49.600 parámetros) ocupa un espacio despreciable en memoria; se ejecuta en CPU sin problema y cabe en cualquier GPU, incluida una iGPU.
-- GPU recomendadas: no aplica para el checkpoint actual. Si se entrenara una configuración Blip de escala real, las necesidades serían las habituales de un modelo multimodal de ese tamaño, pero el repositorio no proporciona cifras y no deben suponerse.
-- GPU de consumo: sí, el artefacto publicado cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU, precisamente porque no es un modelo funcional.
-- Opciones de despliegue: PyTorch con adaptador propio. No hay soporte confirmado para vLLM, llama.cpp, Ollama ni TGI, y no se publican pesos en GGUF.
-- Latencia y throughput: no disponibles, y no tendrían sentido para un checkpoint sin entrenar.
+- VRAM estimada para inferencia: inferior a 1 GB con cualquier cuantizacion; con 24.832 parametros el modelo cabe holgadamente en CPU.
+- GPU recomendadas: no se requiere GPU; cualquier GPU consumer (incluso integradas) es suficiente para pruebas de humo.
+- Cabe en cualquier GPU consumer y en CPU sin problemas.
+- Opciones de despliegue: al ser una implementacion personalizada, las APIs genericas de carga automatica (por ejemplo, `AutoModel`) requieren un adaptador explicito. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; sin entrenamiento no tiene sentido medir rendimiento de generacion.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque el artefacto publicado no es un modelo entrenado: no compite en la categoría de modelos de visión-lenguaje ni en la de modelos de generación de texto. La comparación pertinente sería con una implementación Blip completa y evaluada (por ejemplo, las variantes descritas en el artículo original de BLIP, "Bootstrapping Language-Image Pre-training", Li et al., 2022), pero no se dispone en la información proporcionada de los datos de parámetros, contexto, licencia ni rendimiento de esas alternativas como para elaborar una tabla rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dmitry-kozlov/generation | 24.832 | no disponible | sin benchmarks | MIT | Hugging Face |
+| Perceiver IO (referencia DeepMind) | no disponible en esta ficha | no disponible | publicado en paper | no disponible | implementaciones de referencia |
+| Modelos tiny de generacion de texto | variable | variable | variable | variable | Hugging Face |
+
+No se dispone de datos suficientes para una comparativa cuantitativa rigurosa con alternativas de la misma categoria. La comparacion con Perceiver IO es conceptual (misma familia arquitectonica), no de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no ha sido entrenado. Las salidas no son utilizables para ninguna tarea real de generación o visión.
-- Incoherencia entre lo declarado y lo publicado: el README habla de escala "xlarge", pero el safetensors contiene 49.600 parámetros. Cualquier uso que asuma un modelo Blip grande fallará.
-- Sin auditoría de robustez, equidad o transferencia de dominio, tal como reconoce el propio autor.
-- Sin idiomas declarados, sin contexto declarado y sin datos de entrenamiento documentados: no hay base para evaluar sesgos.
-- Riesgo de alucinación: no evaluable en un modelo sin entrenar; en cualquier caso, no debe desplegarse en producción.
-- Licencia MIT, permisiva y apta para uso comercial del código y los pesos. El README advierte de que los términos de los datos de origen deben revisarse por separado si se usan datasets externos.
-- Fecha de creación del repositorio anómala (2026-09-14), posterior a la fecha habitual de consulta; conviene verificarla antes de citar el artefacto.
-- Fichero de pesos de 0,0 GB de repositorio: descargarlo y cargarlo con APIs genéricas fallará sin un adaptador explícito.
+- El checkpoint no ha sido entrenado: no produce salidas utiles para generacion real.
+- No ha sido auditado en robustez, equidad ni transferencia de dominio, segun el propio autor.
+- Riesgo de alucinacion: no aplica en sentido estricto al no estar entrenado, pero cualquier uso tras un entrenamiento parcial heredaria los sesgos del dataset empleado.
+- No hay informacion sobre idiomas soportados ni sobre el dataset de entrenamiento.
+- La licencia MIT permite uso comercial del codigo, pero el autor recomienda revisar por separado los terminos de las fuentes de datos externas que se utilicen.
+- La implementacion es personalizada: las APIs genericas de carga automatica requieren un adaptador explicito antes de funcionar.
+- Uso de batchnorm en lugar de LayerNorm o RMSNorm: conviene validar su estabilidad en secuencias largas antes de reutilizar el codigo en produccion.
+- Cualquier resultado de un futuro checkpoint entrenado debe documentarse por separado de los valores por defecto aqui incluidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Dmitry-kozlov/generation
-- Los resultados de la búsqueda web proporcionada no contienen enlaces relacionados con el modelo: corresponden a la entrada "Dmitry" de Wikipedia, a la herramienta de reconocimiento DMitry de Kali Linux y su repositorio en GitHub, y a la biografía de Dmitri Medvedev. No se han encontrado papers, blogs, repositorios ni demos asociados a este modelo.
+- Repositorio en Hugging Face: https://huggingface.co/Dmitry-kozlov/generation
+- Perceiver IO (paper de referencia de la familia arquitectonica): https://arxiv.org/abs/2107.14795
+- Perceiver original (paper): https://arxiv.org/abs/2103.03206

@@ -2,111 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W4A16-RTN es una cuantizacion no oficial en int4 del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario ldd19. Se trata de una cuantizacion de solo pesos (W4A16: pesos int4, activaciones en BF16) aplicada exclusivamente a los expertos enrutados de las 40 capas del decodificador, manteniendo el resto del checkpoint original intacto bit a bit. El objetivo declarado es ejecutar un modelo MoE de gran tamano en dos tarjetas consumer Ampere de 20 GB (RTX 3080 de 20 GB) mediante los kernels Marlin int4 para MoE de vLLM y SGLang.
+Qwen4-35B-A3B-W4A16-RTN es una cuantización no oficial en int4 del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario ldd19. El objetivo declarado es permitir ejecutar un modelo MoE de gran tamaño en dos GPU Ampere de 20 GB (por ejemplo, 2x RTX 3080) usando los kernels Marlin int4 para MoE de vLLM y SGLang. No está hecha ni respaldada por Qwen; es un trabajo de terceros derivado del checkpoint BF16 original.
 
-El modelo base es un Mixture-of-Experts con 56.823.261.843 parametros totales segun los safetensors del repositorio (el nombre comercial "35B-A3B" hace referencia a los parametros activos por token, no al total). Integra ademas componentes poco habituales: tabla n-gram (PLE), expertos compartidos, hiperconexiones, atencion dispersa con indexer, capas Gated DeltaNet y una torre de vision, lo que lo situa como un modelo multimodal image-text-to-text con contexto de hasta 256K tokens.
+La cuantización afecta únicamente a los expertos enrutados de las 40 capas del decodificador (proyecciones gate, up y down de cada experto), en esquema int4 simétrico con grupo de tamaño 128 y sin punto cero, mientras que las activaciones permanecen en BF16. El resto de componentes (embeddings, lm_head, router, expertos compartidos, atención, Gated DeltaNet, torre de visión y capa MTP) se mantiene bit a bit igual que en el checkpoint BF16.
 
-La relevancia de esta ficha es practica: demuestra que es posible servir un MoE multimodal de esta escala en hardware consumer con perdida de calidad medida y acotada (GSM8K estricto 0.869 frente a 0.886 del NVFP4 de referencia en vLLM, diferencia dentro del ruido estadistico), y ofrece datos de rendimiento reales en 2x RTX 3080 20 GB con tensor parallel 2. La licencia Apache 2.0 facilita su adopcion comercial, aunque al ser una cuantizacion de terceros no cuenta con el respaldo del equipo original de Qwen.
+El modelo base es un MoE multimodal con pipeline image-text-to-text, licencia Apache 2.0 y 56.823.261.843 parámetros totales según los safetensors. El repo ocupa 65,8 GB, de los cuales 38 GB corresponden a una tabla n-gram (PLE) en BF16 que ambos motores de inferencia mantienen en memoria de host fijada, no en la GPU. Su relevancia práctica es que permite servir un MoE multimodal de este tamaño en hardware consumer de gama alta con dos GPU de 20 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa, Gated DeltaNet, hiperconexiones y torre de vision (qwen4_moe) |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | aproximadamente 3B por token (denominacion A3B del modelo base) |
-| Longitud de contexto | hasta 256K tokens (evaluado con needles de 8K a 250K; 32K en las pruebas de rendimiento) |
-| Tipos de cuantizacion | int4 simetrico, group size 128, sin zero point, solo pesos (W4A16); formato compressed-tensors pack-quantized |
+| Arquitectura | MoE transformer con Gated DeltaNet, torre de vision y capa MTP (qwen4_moe) |
+| Parametros totales | 56.823.261.843 (segun safetensors) |
+| Parametros activos | no disponible (el nombre del modelo sugiere 3B activos, no confirmado en la informacion) |
+| Longitud de contexto | 32K en la configuracion de referencia; hasta 262.144 tokens con `--max-model-len 262144` en vLLM |
+| Tipos de cuantizacion | int4 W4A16 (pesos int4 simetricos, grupo 128, sin punto cero; activaciones BF16); formato compressed-tensors pack-quantized |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion del Qwen4-35B-A3B original. La arquitectura del modelo base combina un backbone MoE de 40 capas de decodificador con mecanismos adicionales: atencion dispersa con un indexer dedicado, capas Gated DeltaNet (modelo de estado recurrente hibrido), hiperconexiones, expertos compartidos ademas de los enrutados, una tabla n-gram (PLE) de gran tamano y una torre de vision para entrada image-text-to-text. Incluye tambien una capa MTP (multi-token prediction) para decodificacion especulativa.
+El modelo base es un transformer MoE con 40 capas de decodificador, atención con componente Gated DeltaNet, expertos compartidos y una torre de visión que habilita el pipeline image-text-to-text. Incluye además una capa MTP (multi-token prediction) usada para decodificación especulativa. La cuantización de esta ficha no modifica la arquitectura: solo sustituye los pesos de los expertos enrutados por versiones int4.
 
-En cuanto al proceso de cuantizacion, solo se modificaron los expertos enrutados (`mlp.experts.*.{gate_proj, up_proj, down_proj}`), dividiendo el `gate_up_proj` fusionado en proyecciones separadas por experto. El metodo es round-to-nearest con busqueda de clipping por grupo (ratio de escala entre 1.0 y 0.8, minimizando el error cuadratico del grupo), sin datos de calibracion ni GPTQ/AWQ. El error relativo cuadratico medio sobre todos los tensores de expertos es 1.17e-2, con coseno respecto a los pesos BF16 de aproximadamente 0.993. Permanecen sin tocar, copiados bit a bit de la revision c06f0c19 del checkpoint BF16: tabla n-gram, embeddings, lm_head, router, expertos compartidos, pesos de hiperconexion, atencion, atencion dispersa, indexer, Gated DeltaNet, normas, torre de vision y capa MTP con sus expertos. El repositorio ocupa 62 GB, de los cuales 38 GB corresponden a la tabla n-gram en BF16, que vLLM mantiene por defecto en memoria de host fijada y por tanto no consume VRAM.
+El proceso de cuantización es round-to-nearest (RTN) con búsqueda de recorte por grupo (ratios de escala de 1,0 a 0,8), sin datos de calibración y sin GPTQ ni AWQ. El error cuadrático relativo medio sobre los pesos de los expertos es de 1,17e-2. Todo lo demás se copia bit a bit del checkpoint BF16 en la revisión `c06f0c19`, incluida la tabla n-gram (PLE) de 38 GB, embeddings, lm_head, router, expertos compartidos, atención, Gated DeltaNet, torre de visión y capa MTP. No se dispone de información sobre el dataset de entrenamiento original ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con contexto largo (hasta 256K tokens verificados con needles).
-- Razonamiento matematico: GSM8K 5-shot con 0.869 de coincidencia estricta en esta cuantizacion.
-- Comprension de imagenes (image-text-to-text): ChartQA con 0.825 de precision relajada en vLLM.
-- Comprension de video: MVBench con 0.713 de media en dos ejecuciones.
-- Decodificacion especulativa mediante capa MTP integrada (BF16, sin cuantizar), con longitud de aceptacion de 1.69 a 1.76 tokens por paso.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: la model card remite a la del modelo original para los ajustes de chat y thinking; no se detalla aqui.
+- Generación de texto y razonamiento, heredados del modelo base Qwen4-35B-A3B.
+- Procesamiento de imagen y vídeo (pipeline image-text-to-text; evaluación con ChartQA y MVBench en la model card).
+- Razonamiento matemático: evaluado en GSM8K con 5-shot.
+- Decodificación especulativa mediante la capa MTP incluida (un token draft, longitud de aceptación de 1,69 a 1,76).
+- Contexto largo: recuperación de agujas en prompts de 8K a 250K y preguntas sobre documentos reales de 52K y 93K tokens.
+- Modo thinking: la model card menciona evaluación con thinking off, lo que implica que el modelo base soporta etiquetas think.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Despliegue de un MoE multimodal en hardware consumer: el caso central de esta cuantizacion es servir el modelo en 2x RTX 3080 de 20 GB con tensor parallel 2, ocupando 10.9 GiB de pesos por GPU en vLLM y dejando espacio para KV cache de hasta 268.101 tokens con 64 slots y contexto de 32K.
-- Analisis de documentos extensos con imagenes: gracias a la ventana de 256K tokens y a la torre de vision, se pueden procesar informes con graficos y tablas (ChartQA 0.825) junto con texto largo en una sola peticion, util para auditoria documental o extraccion de datos de informes financieros.
-- Procesamiento de video para monitorizacion: con MVBench en 0.713, el modelo puede clasificar y describir eventos en clips de video, por ejemplo para moderacion de contenido o analisis de grabaciones de vigilancia.
-- Razonamiento matematico asistido: con GSM8K estricto de 0.869, es adecuado para tutoria automatizada de problemas aritmeticos de varios pasos o para verificacion de calculos en pipelines de datos.
-- Servicio de chat con concurrencia moderada: los datos muestran 911 tok/s de salida a 64 usuarios en vLLM y 704-747 tok/s a 16 usuarios, lo que permite montar un endpoint de chat interno para equipos de decenas de usuarios sobre dos GPUs consumer.
-- Evaluacion e investigacion de cuantizacion: el repositorio incluye comparativas detalladas frente a NVFP4 en vLLM y SGLang, por lo que sirve como referencia reproducible para estudiar el impacto de W4A16 RTN en modelos MoE multimodales.
-- Prototipado de agentes con contexto largo: la capacidad de recuperar needles en prompts de hasta 250K tokens (45/45 encontrados) permite construir asistentes que razonen sobre repositorios completos o historiales extensos antes de escalar a hardware de datacenter.
+- Despliegue en hardware consumer de gama alta: servir el modelo en 2x RTX 3080 de 20 GB con tensor parallel 2 y los kernels Marlin int4 de vLLM o SGLang, evitando el coste de GPU de datacenter.
+- Procesamiento de documentos largos: con `--max-model-len 262144` en vLLM, el modelo recupera información en prompts de hasta 250K tokens y responde preguntas sobre documentos reales de 52K y 93K, adecuado para análisis de contratos, informes o expedientes.
+- Análisis de gráficos e imágenes: la torre de visión y los resultados en ChartQA (0,798-0,825 de precisión relajada) lo hacen útil para extracción de datos de gráficos y tablas en pipelines de documentación técnica.
+- Comprensión de vídeo: los resultados en MVBench (0,710-0,713 en esta cuantización) permiten tareas de descripción y respuesta a preguntas sobre clips de hasta 20 s a 2 fps.
+- Razonamiento matemático en producción: GSM8K con 0,869-0,875 en modo estricto 5-shot lo sitúa como opción para resolución de problemas aritméticos y verificación de cálculos en flujos automatizados.
+- Servicio multi-usuario con throughput moderado: 704-747 tok/s de salida con 16 usuarios concurrentes en vLLM y 911 tok/s con 64 usuarios, suficiente para un asistente interno o una API de equipo pequeño.
+- Prototipado de agentes con contexto largo: la ventana de 32K por defecto y el soporte de decodificación especulativa MTP (154,4 tok/s con un usuario en vLLM) facilitan iteraciones rápidas en entornos de investigación con presupuesto de hardware limitado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en 2x RTX 3080 20 GB (SM86), tensor parallel 2, sin P2P, contexto de 32K. Comparacion con RadixArk/Qwen4-35B-A3B-NVFP4:
+Resultados publicados en la model card, comparando esta cuantización W4A16 con RadixArk/Qwen4-35B-A3B-NVFP4 en 2x RTX 3080 20 GB, tensor parallel 2, contexto 32K:
 
-| Metrica | vLLM NVFP4 | vLLM W4A16 (este) | SGLang NVFP4 | SGLang W4A16 (este) |
+| Metrica | vLLM NVFP4 | vLLM W4A16 | SGLang NVFP4 | SGLang W4A16 |
 |---|---|---|---|---|
-| Pesos por GPU | 11.6 GiB | 10.9 GiB | 12.2 GiB | 11.8 GiB |
-| KV cache, 64 slots, 32K (tokens) | 214.481 | 268.101 | 200.704 | 246.528 |
-| tok/s salida, 1 usuario | 108 | 110 | 93.9 | 95.3 |
-| ms por token de salida, 1 usuario | 8.98 | 8.74 | 10.32 | 10.16 |
-| tok/s salida, 4 usuarios | 321 | 332 | 284.4 | 287.7 |
-| tok/s salida, 16 usuarios | 678 | 704-747 | 633.6 | 640.3 |
+| Pesos por GPU | 11,6 GiB | 10,9 GiB | 12,2 GiB | 11,8 GiB |
+| KV cache (tokens) | 214.481 | 268.101 | 200.704 | 246.528 |
+| tok/s salida, 1 usuario | 108 | 110 | 93,9 | 95,3 |
+| tok/s salida, 4 usuarios | 321 | 332 | 284,4 | 287,7 |
+| tok/s salida, 16 usuarios | 678 | 704-747 | 633,6 | 640,3 |
 | tok/s salida, 64 usuarios | 812 | 911 | 1.019,1 | 1.037,8 |
-| TTFT, prompt de 8K | 1.94 s | 1.92 s | 1.97 s | 1.97 s |
-| tok/s con MTP (1 draft), 1 usuario | 152.7 | 154.4 | 128.3 | 128.0 |
-| tok/s con MTP (1 draft), 16 usuarios | 719.8 | 734.3 | 645.3 | 655.2 |
-| GSM8K estricto (1.319 preguntas, 5-shot) | 0.886 | 0.869 | 0.863 | 0.875 |
-| ChartQA (imagen, 200 items, relajado) | 0.825 | 0.825 | 0.830 | 0.798 |
-| MVBench (video, 200 items, media de 2) | 0.662 | 0.713 | 0.680 | 0.710 |
-| Needles encontrados (8K-250K, 256K ctx) | - | 45/45 | - | - |
-| TTFT, prompt de 127K / 250K | - | 28.6 s / 58.4 s | - | - |
+| TTFT, prompt 8K | 1,94 s | 1,92 s | 1,97 s | 1,97 s |
+| tok/s con MTP, 1 usuario | 152,7 | 154,4 | 128,3 | 128,0 |
+| tok/s con MTP, 16 usuarios | 719,8 | 734,3 | 645,3 | 655,2 |
+| GSM8K (1.319 preguntas, 5-shot, estricto) | 0,886 | 0,869 | 0,863 | 0,875 |
+| ChartQA (200 items) | 0,825 | 0,825 | 0,830 | 0,798 |
+| MVBench (200 items, media de 2 ejecuciones) | 0,662 | 0,713 | 0,680 | 0,710 |
 
-Notas: el error estandar de GSM8K es aproximadamente ±0.009; la diferencia por pregunta frente a NVFP4 es -0.017 ± 0.010 en vLLM y +0.012 ± 0.010 en SGLang, sin significacion estadistica. SGLang resulta entre un 9 y un 13% mas lento que vLLM de 1 a 16 usuarios y aproximadamente un 14% mas rapido a 64 usuarios. MTP anade un 37%, 23% y 7% de throughput a 1, 4 y 16 usuarios en vLLM, y un 34%, 20% y 2% en SGLang. Con MTP, GSM8K a 200 preguntas da 0.880 en vLLM (0.895 sin MTP con los mismos flags).
+Notas de la model card: la diferencia frente a NVFP4 está dentro del ruido en GSM8K (-0,017 ± 0,010 en vLLM, +0,012 ± 0,010 en SGLang), es superior en MVBench (+0,05 ± 0,022 en vLLM, +0,030 ± 0,022 en SGLang) e inferior en ChartQA con SGLang (-0,033 ± 0,018). No hay referencia BF16 que quepa en estas GPU, por lo que no se puede medir la cercanía al modelo original. En contexto largo con vLLM, se encontraron las 45 agujas en prompts de 8K a 250K, con TTFT de 28,6 s a 127K y 58,4 s a 250K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 10.9 GiB de pesos por GPU en vLLM con tensor parallel 2 (11.8 GiB en SGLang), mas KV cache y estado de Gated DeltaNet. La tabla n-gram de 38 GB se mantiene en memoria de host fijada en vLLM y no ocupa VRAM.
-- GPU recomendadas para el escenario validado: 2x RTX 3080 de 20 GB (SM86). Los kernels Marlin int4 MoE requieren GPU Ampere o superior.
-- Cabe en GPU consumer: si, en 2x RTX 3080 20 GB; no esta validado en una sola GPU consumer en la informacion disponible.
-- Opciones de despliegue: vLLM y SGLang con kernels Marlin int4 para MoE. SGLang requiere una build de desarrollo con `--enable-linear-replayssm-spec --max-running-requests 32` para MTP. Otros motores (llama.cpp, Ollama, TGI) no estan documentados para este checkpoint.
-- Latencia y throughput medidos: 110 tok/s de salida a 1 usuario en vLLM (8.74 ms por token), 911 tok/s a 64 usuarios, TTFT de 1.92 s con prompt de 8K y 58.4 s con prompt de 250K. Con MTP: 154.4 tok/s a 1 usuario y 734.3 tok/s a 16 usuarios.
-- Memoria adicional con MTP: 0.85 GiB por GPU en vLLM y 1.72 GB en SGLang (incluye copia de embeddings y capas de salida).
+- VRAM estimada: 10,9 GiB de pesos por GPU en vLLM y 11,8 GiB en SGLang con tensor parallel 2; la tabla n-gram de 38 GB se mantiene en memoria de host fijada, no en VRAM.
+- GPU recomendadas: 2x RTX 3080 de 20 GB (SM86) es la configuración de referencia; cualquier par de GPU Ampere de 20 GB con soporte de kernels Marlin int4 para MoE.
+- GPU consumer: sí, cabe en 2x RTX 3080 20 GB; no se documenta funcionamiento en una sola GPU consumer.
+- Opciones de despliegue: vLLM (PR #71659, aún no en release; probado con el commit `dae9b505`) y SGLang (build de desarrollo con PRs #55182, #54686, #54445 y #46336).
+- Latencia y throughput: TTFT de 1,92 s con prompt de 8K en vLLM; 110 tok/s de salida con un usuario y 911 tok/s con 64 usuarios en vLLM; 154,4 tok/s con MTP y un usuario. Con MTP la concurrencia se limita a 32; para 64 usuarios hay que servir sin MTP. La capa MTP añade 0,85 GiB por GPU en vLLM y 1,72 GB en SGLang.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | GSM8K (vLLM) | MVBench | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| ldd19/Qwen4-35B-A3B-W4A16-RTN | 56.8B totales, ~3B activos | 256K | int4 W4A16 RTN | 0.869 | 0.713 | Apache 2.0 | Hugging Face, 174 descargas |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 56.8B totales, ~3B activos | 256K | NVFP4 | 0.886 | 0.662 | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B (BF16) | 56.8B totales, ~3B activos | 256K | BF16 | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | GSM8K | MVBench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ldd19/Qwen4-35B-A3B-W4A16-RTN (esta ficha) | 56,8B totales | 32K (hasta 262K en vLLM) | 0,869-0,875 | 0,710-0,713 | Apache 2.0 | Hugging Face, 265 descargas |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | mismo modelo base | 32K en la comparativa | 0,863-0,886 | 0,662-0,680 | no disponible en la informacion | Hugging Face |
+| Qwen/Qwen4-35B-A3B (BF16 original) | 56,8B totales | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a las variantes del mismo modelo base porque la informacion proporcionada no incluye datos de modelos de otros fabricantes con caracteristicas equivalentes. Frente al NVFP4, este checkpoint ocupa menos VRAM (10.9 frente a 11.6 GiB), deja mas KV cache (268.101 frente a 214.481 tokens) y rinde mejor en MVBench, con GSM8K dentro del ruido. El BF16 original es la referencia de calidad, pero no se publican sus resultados en esta informacion.
+La comparativa directa con NVFP4 muestra un rendimiento en precisión equivalente dentro del ruido en GSM8K, superior en MVBench e inferior en ChartQA con SGLang, con mayor KV cache disponible (268.101 frente a 214.481 tokens en vLLM) y throughput ligeramente superior en la mayoría de regímenes de concurrencia. No se dispone de datos de benchmarks del checkpoint BF16 original en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion no oficial: no esta hecha ni respaldada por Qwen; para capacidades, entrenamiento y limitaciones reales debe consultarse la model card del modelo base.
-- Perdida de calidad medible aunque pequena: error relativo cuadratico medio de 1.17e-2 en los tensores de expertos y coseno de 0.993 frente a BF16; GSM8K estricto baja de 0.886 a 0.869 en vLLM respecto al NVFP4 de referencia, aunque la diferencia por pregunta queda dentro del ruido.
-- Metodo sin calibracion: al usar RTN con busqueda de clipping y no GPTQ/AWQ, la degradacion puede ser mayor en tareas no evaluadas (codigo, matematicas complejas, idiomas distintos del ingles).
-- Resultados sensibles al hardware y al arranque: la propia model card indica que las salidas greedy varian entre arranques del servidor en este hardware y que ejecuciones previas de 200 preguntas dieron entre 0.875 y 0.920.
-- Requiere kernels especificos: depende de los kernels Marlin int4 MoE de vLLM y SGLang; SGLang necesita una build de desarrollo para MTP. No hay soporte documentado en llama.cpp, Ollama o TGI.
-- Memoria de host: la tabla n-gram de 38 GB debe residir en RAM del sistema en vLLM, lo que exige un servidor con suficiente memoria de host aunque no consuma VRAM.
-- Idiomas soportados: no disponible; no se puede confirmar el comportamiento multilingue de esta cuantizacion.
-- Sesgos y alucinacion: no disponible en la informacion proporcionada; se remite a la model card del modelo base.
-- Tool calling y uso como agente: no disponible en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una cuantizacion de terceros conviene validar la procedencia y la revision del checkpoint base (c06f0c19) antes de desplegar en produccion.
+- Cuantización no oficial: no está hecha ni respaldada por Qwen; para producción conviene validar el comportamiento frente al modelo original.
+- Sin referencia BF16 en el hardware de prueba: no se puede cuantificar la degradación real respecto al checkpoint original.
+- Solo se cuantizan los expertos enrutados; el resto de pesos permanece en BF16, lo que mantiene el consumo de VRAM y el tamaño del repo elevados (65,8 GB, con 38 GB de tabla n-gram en memoria de host).
+- Requiere versiones de desarrollo de vLLM y SGLang con PRs no fusionadas; la estabilidad y el soporte a largo plazo no están garantizados.
+- Con MTP la concurrencia se limita a 32 usuarios; además, la actualización de pesos MTP de Qwen del 2026-12-07 (commit e45bb95) no está incluida en este checkpoint.
+- El rendimiento en ChartQA con SGLang es inferior al de NVFP4 (-0,033 ± 0,018); conviene evaluar la tarea concreta antes de elegir motor.
+- Sesgos conocidos y riesgo de alucinación: no disponible en la información proporcionada; se heredan los del modelo base.
+- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero al ser una cuantización de terceros conviene revisar los términos del modelo base y citar adecuadamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ldd19/Qwen4-35B-A3B-W4A16-RTN
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion NVFP4 de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Checkpoint de comparación NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- PR de soporte Qwen4 en vLLM: https://github.com/vllm-project/vllm/pull/71659
+- PR de soporte Qwen4 en SGLang: https://github.com/sgl-project/sglang/pull/55182
+- PR de atención sparse en decode para SM8x en SGLang: https://github.com/sgl-project/sglang/pull/54686
+- PR de imagen y vídeo en GPU de 20 GB en SGLang: https://github.com/sgl-project/sglang/pull/54445
+- PR de capas compressed-tensors en SGLang: https://github.com/sgl-project/sglang/pull/46336

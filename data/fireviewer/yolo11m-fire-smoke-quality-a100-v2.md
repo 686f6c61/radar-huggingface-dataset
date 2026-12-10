@@ -2,103 +2,104 @@
 
 ## Resumen
 
-YOLO11M Fire & Smoke es un detector de objetos especializado en la identificación de fuego y humo, desarrollado por el usuario fireviewer y publicado en Hugging Face bajo el identificador `fireviewer/yolo11m-fire-smoke-quality-a100-v2`. Se construye sobre la arquitectura YOLO11 en su variante M (medium) de Ultralytics, inicializada desde pesos preentrenados en COCO y ajustada sobre un conjunto de datos propio de imágenes de incendios. Resuelve el problema de la detección temprana de fuego y humo en imágenes RGB, una tarea crítica en sistemas de vigilancia y alerta temprana.
+YOLO11m Fire & Smoke es un detector de objetos basado en la arquitectura YOLO11 en su variante "m" (medium) de Ultralytics, especializado en la deteccion de llama visible y humo en imagenes RGB. Lo publica el usuario `fireviewer` en Hugging Face como parte de una familia de checkpoints orientados a la deteccion temprana de incendios forestales. El modelo devuelve etiquetas de clase (`0 = fire`, `1 = smoke`), puntuaciones de confianza y cajas delimitadoras en coordenadas de pixel de la imagen de origen.
 
-El modelo se distribuye como un checkpoint histórico (`best.pt`) de la época 42 de entrenamiento, conservado principalmente como fuente de reproducibilidad de una conversión publicada denominada Cadryl. El autor indica explícitamente que no se trata del detector YOLO11M recomendado actualmente, sino de una instantánea histórica cuyos pesos difieren del checkpoint mejorado A100. La entrada es RGB a 928 píxeles con letterboxing de Ultralytics y las clases son `fire` (índice 0) y `smoke` (índice 1).
+Este repositorio concreto (`yolo11m-fire-smoke-quality-a100-v2`) se presenta en la model card como un checkpoint historico YOLO11m E42, conservado por motivos de reproducibilidad y como origen de una conversion documentada a formato Cadryl. Es relevante porque aporta una evaluacion externa sobre el subconjunto filtrado del test FASDD_CV (13.789 imagenes, 16.787 cajas de llama/humo y 4.863 imagenes negativas), con un mAP50-95 de 46,79 % medido con la evaluacion nativa de Ultralytics y verificado de forma cruzada con COCOeval (46,84 %).
 
-La relevancia del modelo reside en su especialización: frente a detectores genéricos, ofrece dos clases acotadas al dominio de incendios y un conjunto de validación de 11.266 imágenes con 10.925 cajas de referencia. Su licencia AGPL-3.0 condiciona su uso comercial, y sus métricas declaradas (mAP@0.50 de 65,07 % y mAP@0.50:0.95 de 38,63 %) deben interpretarse como evidencia de validación interna, no como garantía de funcionamiento en producción.
+El modelo no es un LLM ni un modelo multimodal generativo: es un detector visual puro, pensado para pipelines de vision por computador en vigilancia de incendios. Su tamano de repositorio es de 0,2 GB y se distribuye bajo licencia AGPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (variante M, Ultralytics), detector de objetos de una etapa |
+| Arquitectura | YOLO11m (Ultralytics, detector de objetos de una etapa) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye `best.pt` en precisión original) |
-| Idiomas soportados | no disponible (modelo de visión sin capacidades lingüísticas) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (se distribuye `best.pt` en FP32 para evaluacion) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`best.pt`), cargable con Ultralytics |
-| Resolucion de entrada | 928 px, letterboxing de Ultralytics |
-| Clases | 0 = fire, 1 = smoke |
-| Tamaño del repositorio | 0,2 GB |
-| Libreria | ultralytics |
-| Pipeline | object-detection |
+| Formato de pesos | PyTorch `.pt` (Ultralytics), con conversion documentada a Cadryl |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO11 en su variante M, un detector de objetos de una sola etapa basado en redes convolucionales con cuello de botella y cabecera de predicción densa, propio de la familia Ultralytics. La inicialización parte de `yolo11m.pt` preentrenado en COCO, lo que aporta características visuales genéricas antes del ajuste fino sobre el dominio de incendios. La entrada se procesa a 928 píxeles con letterboxing, una resolución superior a la estándar de 640 px que favorece la detección de objetos pequeños como conatos de fuego o columnas de humo lejanas.
+La arquitectura es YOLO11 en variante medium, un detector de objetos de una sola etapa con backbone y cabeza de deteccion propios de la familia Ultralytics. El checkpoint evaluado corresponde al entrenamiento E42 y se distribuye como `best.pt`. La entrada es una imagen RGB procesada con el letterbox de Ultralytics a `imgsz=928`. Las clases de salida son `0 = fire` y `1 = smoke`. La evaluacion se realizo con Ultralytics 8.4.210 sobre una NVIDIA L4 en FP32, con batch 16 y NMS consciente de clase con IoU 0,70.
 
-El entrenamiento se realizó sobre el dataset `fireviewer/fireviewer_fire_smoke_flame_v3_native` (revisión `8c8b197fa1c928217529a04bff434fb70a66614e`), con 78.450 imágenes de entrenamiento, 11.266 de validación y 13.523 de test. Se ejecutó en una NVIDIA A100-SXM4-80GB con batch físico de 55 y batch nominal de 64, optimizador AdamW con tasa de aprendizaje inicial de 0,0005, decaimiento coseno, 5 épocas de warmup, weight decay de 0,0005 y precisión AMP. Se desactivaron las aumentaciones Mosaic, MixUp y Copy-Paste, manteniendo un escalado de 0,3, lo que sugiere un ajuste conservador orientado a preservar la fidelidad de las anotaciones nativas. El entrenamiento se detuvo manualmente tras 42 épocas completas con paciencia configurada de 7.
+El dataset declarado en los metadatos es `fireviewer/fireviewer_fire_smoke_flame_v3_native`. La model card no detalla el numero de tokens ni la composicion exacta del conjunto de entrenamiento, pero si reporta la validacion original almacenada con el checkpoint: precision 67,51 %, recall 61,98 %, mAP50 65,07 % y mAP50-95 38,63 %. Estos valores corresponden a la validacion del entrenamiento, no al test FASDD_CV. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, ya que no aplican a un detector visual.
+
+La innovacion destacable es la evaluacion externa sobre FASDD_CV V9 filtrado, con exclusion de 2.095 IDs de test con solapamiento conocido, y la verificacion cruzada entre la metrica nativa de Ultralytics y COCOeval (maxDets=100), que arrojan resultados coherentes (46,79 % frente a 46,84 %).
 
 ## Capacidades
 
-- Detección de objetos en imágenes RGB con dos clases: fuego (`fire`) y humo (`smoke`).
-- Localización mediante cajas delimitadoras en coordenadas de píxel de la imagen original (`[x1, y1, x2, y2]`).
-- Puntuación de confianza por detección, ajustable mediante umbral (`conf`).
-- Procesamiento a resolución de 928 px con letterboxing, adecuado para objetos pequeños o distantes.
-- Integración con la librería Ultralytics para inferencia por lotes y guardado de predicciones anotadas.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de lenguaje.
-- No dispone de capacidades multilingües ni de modalidades distintas de la imagen RGB.
+- Deteccion de llama visible (`fire`) y humo (`smoke`) en imagenes RGB, con etiqueta de clase, confianza y cajas en coordenadas de pixel.
+- Salida compatible con el ecosistema Ultralytics (`result.boxes`, `result.names`).
+- Procesamiento de imagen a resolucion de inferencia configurable (evaluado a `imgsz=928`).
+- NMS consciente de clase con IoU configurable (0,70 en la evaluacion).
+- Capacidad de operar sobre imagenes negativas (sin fuego) con una tasa de falsos positivos medida del 5,98 % a confianza 0,25.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni vision generativa: es exclusivamente un detector.
 
 ## Casos de uso
 
-- Vigilancia forestal con cámaras fijas: el modelo puede procesar fotogramas RGB de torres de vigilancia a 928 px para detectar columnas de humo incipientes antes de que el fuego sea visible, aprovechando la clase `smoke` y la resolución elevada para objetos lejanos.
-- Monitorización de infraestructuras industriales: integrado en cámaras de planta, permite alertar sobre conatos en zonas de almacenamiento o procesos con riesgo térmico, con un umbral de confianza ajustado al dominio concreto para reducir falsos positivos por vapor o reflejos.
-- Apoyo a sistemas de extinción de incendios: análisis de imágenes aéreas o de dron para localizar focos activos y delimitar su extensión mediante cajas, sirviendo de entrada a herramientas de coordinación de brigadas.
-- Filtrado previo en plataformas de vídeo ciudadano: procesamiento de imágenes enviadas por usuarios para priorizar aquellas con detección de fuego o humo antes de la revisión humana.
-- Investigación y reproducción de experimentos: al ser un checkpoint histórico conservado, permite reproducir la conversión Cadryl y comparar resultados con versiones posteriores del mismo autor.
-- Generación de datasets aumentados: las detecciones sobre imágenes no etiquetadas pueden servir como preetiquetado para revisión humana y ampliación del conjunto de entrenamiento.
-- Evaluación comparativa de detectores: su conjunto de validación fijo de 11.266 imágenes permite contrastar variantes de YOLO u otros detectores bajo las mismas condiciones.
+- Vigilancia forestal con camaras fijas: el detector procesa fotogramas RGB y devuelve cajas de llama/humo para activar alertas tempranas; su evaluacion a 928 px y su recall de 69,05 % en el punto de mejor F1 medio lo hacen adecuado para triaje preliminar, no para decision automatica.
+- Revision offline de imagenes autorizadas: la model card indica explicitamente su uso para investigacion y revision offline, por lo que encaja en flujos de auditoria de grabaciones o imagenes historicas.
+- Evaluacion comparativa de detectores: sirve como checkpoint de referencia historico (E42) para comparar contra el reentrenamiento A100 y otras variantes de la familia fireviewer.
+- Filtrado previo en pipelines de anotacion: puede preetiquetar candidatos de llama/humo para que anotadores humanos revisen, reduciendo el coste de etiquetado en datasets de incendios.
+- Monitorizacion de infraestructuras criticas: aplicable a camaras de vigilancia de plantas industriales o tendidos electricos donde el humo es un indicador temprano, con la salvedad de que la model card advierte de falsos positivos por vapor, niebla o nubes.
+- Integracion en sistemas de alerta con supervision humana: el modelo puede alimentar un panel de operador que valide las detecciones antes de escalar, dado que la model card prohibe depender de el en solitario para decisiones de emergencia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card sobre el split de validación de `fireviewer/fireviewer_fire_smoke_flame_v3_native` (11.266 imágenes, 10.925 cajas de referencia), época 42. Métricas no verificadas de forma independiente.
+Resultados publicados en la model card sobre el test FASDD_CV V9 filtrado (13.789 imagenes, 16.787 cajas, 4.863 negativas, 2.095 IDs solapados excluidos):
 
-| Clase | Precision | Recall | F1 | AP50 | AP75 | AP50-95 | Cajas de referencia |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Global | 67,51 % | 61,98 % | 64,63 % | 65,07 % | 38,89 % | 38,63 % | 10.925 |
-| fire | 65,26 % | 59,98 % | 62,51 % | 62,56 % | 37,53 % | 36,83 % | 5.727 |
-| smoke | 69,77 % | 63,98 % | 66,75 % | 67,58 % | 40,26 % | 40,44 % | 5.198 |
+| Metrica | Valor |
+|---|---:|
+| mAP50-95, evaluacion nativa Ultralytics | 46,79 % |
+| mAP50-95, COCOeval (maxDets=100) | 46,84 % |
+| Recall nativo en el mejor F1 medio del test | 69,05 % |
+| Recall nativo menos recall de validacion del checkpoint | +7,07 pp |
+| Recall de cajas a confianza 0,25, IoU 0,50 | 69,15 % |
+| Imagenes negativas con al menos una deteccion a confianza 0,25 | 291 / 4.863 (5,98 %) |
 
-La model card menciona además una prueba externa común denominada FireAndSmoke sobre cinco checkpoints, pero no se proporcionan los valores numéricos en la información disponible.
+Validacion original del entrenamiento (no es test FASDD_CV):
+
+| Precision | Recall | mAP50 | mAP50-95 |
+|---:|---:|---:|---:|
+| 67,51 % | 61,98 % | 65,07 % | 38,63 % |
+
+No se han publicado comparaciones directas con otros detectores en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,2 GB) y la variante M de YOLO11, el checkpoint cabe holgadamente en GPUs de consumo, aunque el autor no publica cifras.
-- GPU de entrenamiento documentada: NVIDIA A100-SXM4-80GB con batch físico de 55 a 928 px y precisión AMP.
-- GPU recomendadas para inferencia: cualquier GPU con al menos unos pocos GB de VRAM; una RTX 4090, RTX 3090 o superior permite procesar lotes a 928 px con holgura. Para despliegues en CPU, la variante M es viable con latencia mayor.
-- Cabe en GPU de consumo: sí, previsiblemente en modelos como RTX 3060, RTX 4060 o superiores, aunque no se publican mediciones de VRAM ni latencia.
-- Opciones de despliegue: Ultralytics (Python), exportación a ONNX, TensorRT o TFLite mediante las utilidades de Ultralytics, y servicio mediante FastAPI o similar envolviendo el pipeline de inferencia.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 0,2 GB y la evaluacion se realizo en FP32 sobre una NVIDIA L4, lo que sugiere un consumo moderado propio de un YOLO11m.
+- GPU recomendadas: NVIDIA L4 (usada en la evaluacion oficial), A100 (variante de reentrenamiento del mismo autor) y GPUs consumer de gama media-alta.
+- Cabe en GPU consumer: si, por el tamano del checkpoint (0,2 GB) y la naturaleza de YOLO11m; no se especifica el modelo concreto.
+- Opciones de despliegue: Ultralytics 8.4.210 (requerido por la model card), con `huggingface_hub` para descarga; exportacion a otros formatos no documentada en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion | Clases | mAP@0.50 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| YOLO11M Fire & Smoke (este) | no disponible (variante M) | 928 px | fire, smoke | 65,07 % | AGPL-3.0 | Hugging Face |
-| YOLO11M COCO (Ultralytics) | no disponible (variante M) | 640 px por defecto | 80 clases COCO | no comparable (dominio distinto) | AGPL-3.0 | Ultralytics |
-| YOLOv8M COCO (Ultralytics) | no disponible (variante M) | 640 px por defecto | 80 clases COCO | no comparable (dominio distinto) | AGPL-3.0 | Ultralytics |
+| Modelo | Parametros | Contexto / entrada | mAP50-95 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fireviewer/yolo11m-fire-smoke-quality-a100-v2 | no disponible | imagen RGB, imgsz=928 | 46,79 % (FASDD_CV filtrado) | AGPL-3.0 | Hugging Face |
+| fireviewer/yolo11m-fire-smoke-histrical-first | no disponible | imagen RGB, imgsz=928 | no disponible | AGPL-3.0 | Hugging Face |
+| Reentrenamiento A100 del mismo autor | no disponible | no disponible | no disponible | AGPL-3.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de otros detectores especializados en fuego y humo en la información proporcionada, por lo que la comparación numérica con alternativas del mismo dominio queda como no disponible.
+La model card menciona explicitamente que este checkpoint es distinto del reentrenamiento A100 y del repositorio `histrical-first`, pero no aporta metricas comparativas entre ellos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El autor advierte de omisiones y falsos positivos ante humo tenue o lejano, fuegos pequeños, reflejos, vapor, oclusiones y cambios de dominio de cámara.
-- El modelo no determina la causa, el origen geográfico ni la peligrosidad real de un incendio; las puntuaciones de validación no cualifican una alarma autónoma de emergencia.
-- Es un checkpoint histórico (época 42) conservado para reproducibilidad; el autor indica que no es el detector YOLO11M recomendado actualmente y que sus pesos difieren del checkpoint mejorado A100.
-- Las métricas declaradas no están verificadas de forma independiente (`verified: false` en el model-index).
-- Licencia AGPL-3.0: impone obligaciones de liberación del código derivado en servicios en red, lo que puede resultar incompatible con productos comerciales cerrados.
-- Las condiciones de las imágenes de origen son independientes y permanecen ligadas al dataset; deben conservarse el modelo, las etiquetas, el preprocesamiento y las revisiones del dataset de forma conjunta.
-- No se proporcionan datos sobre sesgos demográficos o geográficos del conjunto de entrenamiento.
-- El umbral de confianza de 0,25 del ejemplo es ilustrativo y debe ajustarse al dominio objetivo.
+- Falsos negativos ante humo tenue o lejano, incendios pequenos, deslumbramientos, nubes, niebla y vapor, segun advierte la model card.
+- Tasa de falsos positivos medida del 5,98 % sobre imagenes negativas a confianza 0,25; no se establece una tasa de falsa alarma en eventos reales.
+- El benchmark no garantiza la fiabilidad de alertas en vivo ni el origen geografico de las imagenes; pueden persistir escenas duplicadas o de linaje desconocido.
+- No debe usarse como unico sistema para decisiones de emergencia.
+- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red y distribucion; revisar compatibilidad antes de uso comercial.
+- Las imagenes de entrenamiento y evaluacion conservan sus propios terminos de uso.
+- El modelo es un checkpoint historico E42, no una copia byte a byte del reentrenamiento A100; usar sus etiquetas originales en integraciones.
+- No procesa texto, audio ni otros idiomas; no aplica a tareas generativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fireviewer/yolo11m-fire-smoke-quality-a100-v2
-- Checkpoint referenciado en el ejemplo de la model card: https://huggingface.co/fireviewer/yolo11m-fire-smoke
-- Dataset de entrenamiento: https://huggingface.co/datasets/fireviewer/fireviewer_fire_smoke_flame_v3_native
-- Documentación pública del proyecto: https://github.com/fireviewer/Fireviewer_doc/blob/main/docs/public/HUGGINGFACE.md
-- Space de referencia con resultados de test externo: https://huggingface.co/spaces/fireviewer/README
-- Ultralytics (librería): https://github.com/ultralytics/ultralytics
+- Hugging Face: https://huggingface.co/fireviewer/yolo11m-fire-smoke-quality-a100-v2
+- Checkpoint evaluado: https://huggingface.co/fireviewer/yolo11m-fire-smoke-histrical-first
+- Dataset declarado: https://huggingface.co/datasets/fireviewer/fireviewer_fire_smoke_flame_v3_native
+- Fuente oficial FASDD_CV: https://doi.org/10.57760/sciencedb.j00104.00103

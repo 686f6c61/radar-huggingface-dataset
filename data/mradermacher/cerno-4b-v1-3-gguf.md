@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Cerno-4b-v1.3-GGUF es la version cuantizada del modelo Cerno-4b-v1.3, publicado en Hugging Face por el usuario mradermacher como repositorio de conversiones estaticas a formato GGUF. El modelo base, alojado en el repositorio apertixai/cerno-4b-v1.3, es un modelo de lenguaje de aproximadamente 4.000 millones de parametros, segun se deduce de su nombre. Esta version GGUF esta pensada para su uso con herramientas de inferencia local como llama.cpp u Ollama, que consumen este formato.
+Cerno-4b-v1.3 es un modelo de lenguaje de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) desarrollado por ApertixAI. Esta ficha corresponde a la version cuantizada en formato GGUF publicada por mradermacher, que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles. El modelo se presenta bajo las etiquetas "system-one", "typed-decisions" y "decision-index", lo que sugiere un enfoque en la toma de decisiones estructuradas y tipadas, si bien la model card del repositorio cuantizado no desarrolla estos conceptos en detalle.
 
-El repositorio contiene un conjunto de cuantizaciones estaticas generadas con una version 2 del pipeline de cuantizacion, con el tensor de salida cuantizado y conversion de tipo Hugging Face. Entre las variantes disponibles figuran F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K e IQ4_XS, lo que cubre desde precision casi completa hasta compresiones agresivas para hardware limitado.
+La relevancia de esta publicacion radica en su licencia Apache 2.0, que permite uso comercial sin restricciones adicionales, y en la disponibilidad de hasta once variantes de cuantizacion que cubren desde 2,1 GB (Q2_K) hasta 8,5 GB (f16). Esto lo hace accesible para GPUs de consumo y para despliegues en CPU. El modelo base es apertixai/cerno-4b-v1.3 y la unica lengua declarada es el ingles.
 
-La relevancia de esta ficha es limitada pero practica: permite desplegar el modelo base en GPUs de consumo y CPUs mediante llama.cpp, sin necesidad de infraestructura de servidor. No obstante, la informacion publica disponible sobre el modelo base es muy escasa: no se detallan arquitectura, datos de entrenamiento, licencia ni idiomas soportados en la informacion proporcionada.
+No se dispone de informacion sobre arquitectura interna, longitud de contexto, composicion del dataset de entrenamiento ni resultados de benchmarks en la informacion proporcionada. La model card del repositorio cuantizado se limita a describir el proceso de cuantizacion y los ficheros disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | aproximadamente 4.000 millones (inferido del nombre del modelo) |
-| Parametros activos | no disponible |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. El nombre "cerno-4b" sugiere un modelo de aproximadamente 4.000 millones de parametros, pero no se confirma si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion.
+No se ha publicado informacion sobre la arquitectura del modelo base en la documentacion disponible. Las etiquetas "system-one", "typed-decisions" y "decision-index" sugieren un diseno orientado a la produccion de decisiones estructuradas y posiblemente a un modo de razonamiento rapido (system one, en contraposicion a system two), pero no se detalla el mecanismo tecnico. Tampoco se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La unica informacion tecnica disponible se refiere al proceso de cuantizacion: se ha utilizado quantize_version 2, con output_tensor_quantised activado y convert_type hf, lo que indica que la conversion se realizo desde pesos en formato Hugging Face. Se ofrecen cuantizaciones estaticas en el rango de F16 a Q2_K, incluyendo la variante IQ4_XS de la familia i-quant, que suele ofrecer mejor relacion calidad/tamano que las Q4 clasicas en modelos pequenos.
+El repositorio cuantizado documenta el proceso de conversion a GGUF mediante la herramienta de mradermacher, con quantize_version 2 y output_tensor_quantised 1. No se han generado cuantizaciones ponderadas (imatrix) para este modelo, segun indica el autor. La unica innovacion tecnica documentada es, por tanto, la disponibilidad de cuantizaciones estaticas en multiples niveles de compresion.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no se documentan detalles especificos.
-- Razonamiento y codigo: no disponible en la informacion proporcionada.
-- Matematicas: no disponible en la informacion proporcionada.
-- Vision: no disponible; no se menciona soporte multimodal.
-- Tool calling / function calling: no disponible.
+- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del repositorio.
+- Toma de decisiones tipadas ("typed-decisions") y posible indexacion de decisiones ("decision-index"), segun las etiquetas del modelo; no se detalla el mecanismo.
+- Modo de razonamiento "system-one" segun la etiqueta, sin especificacion tecnica adicional.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere integracion con infraestructuras de inferencia estandar.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se listan idiomas.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de aproximadamente 4.000 millones de parametros en GPUs con 6-8 GB de VRAM, como una RTX 3060 o RTX 4060, mediante llama.cpp u Ollama.
-- Despliegue en CPU: las variantes Q4_K_S y Q3_K_M permiten ejecutar el modelo en equipos sin GPU dedicada, con latencias mayores pero viables para tareas por lotes o prototipado.
-- Prototipado rapido de aplicaciones de chat: al ser un modelo pequeno, sirve para validar pipelines de generacion de texto antes de migrar a modelos mayores.
-- Entornos con recursos limitados: la variante Q2_K reduce el peso a un rango manejable en dispositivos con poca memoria, a costa de una perdida de calidad adicional.
-- Experimentacion con cuantizacion: el repositorio ofrece un abanico amplio de variantes que permite comparar el impacto de la cuantizacion en la calidad de salida para un mismo modelo base.
-- Integracion en herramientas de escritorio: al estar en GGUF, puede integrarse en aplicaciones que usan llama.cpp como backend (por ejemplo, interfaces de chat locales) sin depender de servicios en la nube.
+- Clasificacion y enrutamiento de decisiones estructuradas: dado el etiquetado "typed-decisions", el modelo podria emplearse para emitir salidas con un esquema tipado predefinido en flujos de automatizacion, aunque la falta de documentacion sobre el formato exacto exige validacion previa.
+- Asistentes conversacionales en ingles sobre CPU: con cuantizaciones Q4_K_M de 2,8 GB, el modelo puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp, adecuado para prototipos y herramientas internas.
+- Despliegue en GPUs de consumo: las variantes Q4_K_S y Q4_K_M (2,7-2,8 GB) caben en GPUs con 4-6 GB de VRAM, permitiendo inferencia local en equipos como RTX 3050 o superiores.
+- Generacion de texto en entornos con licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales sin obligacion de liberar el codigo, siempre que se respeten las condiciones de la licencia.
+- Experimentacion academica con modelos pequenos: su tamano de 4,2 mil millones de parametros y su disponibilidad en GGUF lo hacen util para estudiar el comportamiento de modelos compactos en tareas de decision.
+- Servicio de inferencia ligero con endpoints compatibles: la etiqueta "endpoints_compatible" sugiere su uso detras de APIs estandar, util para microservicios de bajo coste en ingles.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y 4.000 millones de parametros):
-  - F16: en torno a 8 GB.
-  - Q8_0: en torno a 4,5-5 GB.
-  - Q6_K: en torno a 3,5-4 GB.
-  - Q5_K_M: en torno a 3-3,5 GB.
-  - Q4_K_M: en torno a 2,5-3 GB.
-  - Q3_K_M: en torno a 2-2,5 GB.
-  - Q2_K: en torno a 1,5-2 GB.
-- GPU recomendadas: RTX 3060, RTX 4060, RTX 4070 para cuantizaciones Q4-Q8; A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU con 6 GB o mas de VRAM para las cuantizaciones Q4 y superiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros backends compatibles con GGUF. vLLM y TGI no son la via natural para este formato, aunque existen conversiones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,1 GB (Q2_K), 2,7-2,8 GB (Q4_K_S, IQ4_XS, Q4_K_M), 3,6 GB (Q6_K), 4,6 GB (Q8_0) y 8,5 GB (f16), sin contar el espacio adicional para el contexto KV.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; para f16 se recomienda 10 GB o mas (por ejemplo, RTX 3080, RTX 4090, A100).
+- Cabe en GPU de consumo: si, en modelos como RTX 3050, RTX 3060, RTX 4060 y superiores con cuantizaciones Q4 o Q5.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con transformers, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni caracteristicas del modelo base que permitan una comparacion rigurosa con alternativas de tamano similar.
+No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- La licencia no esta especificada en la informacion disponible; no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar el repositorio del modelo base (apertixai/cerno-4b-v1.3) antes de cualquier uso en produccion.
-- No se documentan sesgos conocidos, pero todo modelo de lenguaje presenta sesgos derivados de sus datos de entrenamiento, que aqui se desconocen.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin benchmarks ni documentacion, no es posible estimar su magnitud.
-- Limitaciones de contexto e idioma: no disponibles; se desconoce la ventana de contexto y los idiomas soportados.
-- Las cuantizaciones agresivas (Q2_K, Q3_K_S) pueden degradar notablemente la calidad de salida en modelos de este tamano; se recomienda Q4_K_M o superior para uso real.
-- Este repositorio es una conversion de terceros; la responsabilidad sobre el modelo original recae en apertixai, no en mradermacher.
-- El repositorio muestra cero descargas y cero likes en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
+- Solo soporta ingles segun la model card; no se declaran otros idiomas.
+- No se ha documentado la longitud de contexto, lo que impide garantizar el comportamiento en conversaciones o documentos largos.
+- No hay informacion sobre sesgos, alucinacion ni evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de las condiciones de atribucion.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar notablemente la coherencia; el autor recomienda Q4_K_S o Q4_K_M para un equilibrio entre tamano y calidad.
+- No se han generado cuantizaciones imatrix para este modelo, lo que puede reducir la calidad respecto a alternativas ponderadas.
+- La model card no detalla el formato exacto de las "typed-decisions", por lo que su uso en produccion requiere validacion empirica.
+- El repositorio cuantizado no incluye informacion sobre el pipeline ni sobre el tokenizador mas alla de la libreria transformers.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/cerno-4b-v1.3-GGUF
 - Modelo base: https://huggingface.co/apertixai/cerno-4b-v1.3
+- Pagina de descargas del autor: https://hf.tst.eu/model#cerno-4b-v1.3-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor de las cuantizaciones: https://www.nethype.de/

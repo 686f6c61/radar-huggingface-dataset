@@ -2,95 +2,115 @@
 
 ## Resumen
 
-GLM-5.3-Vision-NVFP4-ARVQ-v2-hybrid es un checkpoint experimental publicado por el usuario jarrelscy en Hugging Face. Se trata de una variante cuantizada y modificada del modelo multimodal GLM-5.3-Vision, en la que se han sustituido las 75 capas MoE del modelo original mediante una campana secuencial de cuantizacion. La propuesta tecnica combina dos esquemas de compresion distintos: NVFP4 para los "expertos calientes" (hot experts) y ARVQ v3 para los "expertos frios" (cold experts), con una asignacion de expertos guiada por puntuacion ARVQ (REAP).
+GLM-5.3-Vision-NVFP4-ARVQ-v2-hybrid es un checkpoint experimental de cuantizacion publicado por el usuario jarrelscy sobre el modelo base GLM-5.3-Vision. No es un modelo entrenado desde cero, sino una recompresion agresiva de los expertos de mezcla (MoE) mediante una combinacion de dos tecnicas: ARVQ (residual vector quantization por experto) para los expertos "frios" y NVFP4 para los expertos "calientes". El objetivo es reducir el espacio en disco y los requisitos de memoria de un modelo de 186.827.108.584 parametros manteniendo la fidelidad respecto al donante NVFP4 original.
 
-El modelo tiene 186.827.108.584 parametros totales (~186,8 mil millones) y un repositorio de 311,1 GB, lo que refleja que conserva en precision original componentes como el backbone, el modulo BF16 MTP (multi-token prediction) y los componentes de vision. No se trata por tanto de una cuantizacion homogenea, sino de una mezcla: solo las capas MoE han sido recuantizadas, mientras que el resto de pesos mantiene la version previamente publicada.
+El checkpoint pesa 699,1 GB en el repositorio y esta pensado para servirse con una bifurcacion especifica de vLLM (fork SM120 del autor, rama `serving/arvq-v4-v5`). La receta de produccion sustituye las 75 capas MoE completas mediante una campana secuencial de "PV" (propagacion de variables) sobre el corpus completo, con objetivos de misma entrada, escalas de bloque en FP16 y un peso de perdida de frontera de 50x. La tasa del indice frio es de 2 bpw (2,125 bpw incluyendo escalas de bloque), mas sobrecarga de codebook y global.
 
-Es relevante ahora como ejemplo de investigacion en cuantizacion selectiva por experto dentro de arquitecturas MoE multimodales, un area activa para reducir costes de despliegue de modelos de gran tamano. No obstante, el propio autor advierte de que la paridad nativa SM120 y la calidad a nivel de modelo completo "permanecen sin verificar", y que no se han publicado resultados de benchmarks. Es, por tanto, un artefacto de investigacion mas que un modelo listo para produccion.
+Es relevante ahora porque documenta un enfoque poco habitual de compresion post-entrenamiento para modelos MoE multimodales de gran tamano, con evaluacion de perplejidad y divergencia KL frente al donante, y porque expone los limites practicos de estas tecnicas: la degradacion en dominio es pequena, pero en Wikitext la perplejidad empeora un 78% respecto al donante, lo que sugiere un desajuste entre el dominio de calibracion y el ingles general. El estado del proyecto es claramente experimental (17 descargas, 1 like, benchmarks de Terminal-Bench aun en curso).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture of Experts (MoE), multimodal (vision) |
-| Parametros totales | 186.827.108.584 (~186,8 mil millones) |
+| Arquitectura | Transformer MoE multimodal (base GLM-5.3-Vision); expertos frios cuantizados con ARVQ v4, expertos calientes en NVFP4 |
+| Parametros totales | 186.827.108.584 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la campana de cuantizacion usa contexto 1024, no la ventana del modelo) |
-| Tipos de cuantizacion | NVFP4 (hot experts), ARVQ v3 (cold experts), libros por experto restringidos a FP4 y escalas por bloque restringidas a FP8 |
+| Longitud de contexto | no disponible (la evaluacion se hizo con contexto 2048; el entrenamiento de la receta usa contexto 1024) |
+| Tipos de cuantizacion | ARVQ v4 (2 bpw indice frio, 2,125 bpw con escalas de bloque), NVFP4 para expertos calientes, escalas de bloque FP16 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria de inferencia | vllm |
-| Tamano del repositorio | 311,1 GB |
-| Estado | experimental |
+| Formato de pesos | safetensors (formato de expertos frios `rvq256_256x8_expert_fp16block`) |
+| Libreria de despliegue | vLLM (fork SM120 del autor) |
+| Tamano del repositorio | 699,1 GB |
+| Fecha de creacion | 2026-09-20 |
+| Ultima actualizacion | 2026-09-26 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas de Mixture of Experts, heredada de GLM-5.3-Vision, e incluye componentes de vision y un modulo BF16 MTP (multi-token prediction). El checkpoint sustituye las 75 capas MoE del modelo original ("75/75 MoE layers replaced by the full-corpus sequential PV campaign"), mientras que el backbone, los componentes de vision, la asignacion de expertos y los hot experts permanecen sin cambios respecto a la version publicada anteriormente. Cada capa se reemplaza mediante dos ficheros de tensores y sus informes, en un unico commit.
+El modelo hereda la arquitectura del GLM-5.3-Vision original: un transformer MoE con componentes de vision. La intervencion de este repositorio se limita a las capas MoE, donde los expertos se dividen en dos niveles. Los expertos "calientes" y el backbone y los componentes de vision se heredan sin cambios del checkpoint previo. Los expertos "frios" se recodifican con ARVQ v4: cuantizacion vectorial residual con codebooks de 256 entradas y 8 etapas (`rvq256_256x8`), con escalas de bloque en FP16 serializadas directamente y aplicadas en FP32 tras la multiplicacion de matrices FP4. La asignacion de expertos a cada nivel usa una puntuacion REAP.
 
-El proceso de cuantizacion entrena libros (books) por experto restringidos a FP4 y escalas por bloque restringidas a FP8 con Adam. Los datos de calibracion son 18.001.846 tokens de texto con contexto 1024, con conjuntos fijos de validacion y auditoria de desarrollo de 16.384 tokens cada uno. El lote efectivo es de 262.144 tokens, acumulado en cuatro pasadas de 65.536. Las capas 4 a 26 usan 69 actualizaciones con tasas de aprendizaje .048/.032 hasta la actualizacion 45 y despues .012/.008; a partir de la capa 27 se aplican criterios de parada temprana (tres comprobaciones de validacion mas de un 0,1 % peores que el mejor resultado disparan una reduccion de LR; 15 actualizaciones sin mejora permiten detener). Cada 20 actualizaciones se reasigna el indice de gradiente de salida y cada cinco se conserva el mejor checkpoint de validacion. La publicacion queda condicionada a la no regresion en auditoria y a la reproducibilidad en exportacion.
-
-Como innovacion destacable, la reasignacion de expertos se basa en puntuacion ARVQ (REAP) para decidir la asignacion de presupuesto de cuantizacion entre expertos. El autor indica que la aritmetica "fria" emula planos de activacion FP4 y fronteras FP16, pero que la paridad nativa SM120 y la calidad a nivel de modelo completo no han sido verificadas.
+La receta de entrenamiento de la campana PV usa objetivos de misma entrada: las entradas del estudiante se propagan a traves de las capas hibridas superiores seleccionadas, y el objetivo son los expertos enrutados originales de la fuente FP8 evaluados sobre esas mismas entradas del estudiante, restando la contribucion caliente congelada. El flujo de entrenamiento limpio v3.2 contiene 15.007.754 tokens con contexto 1024, lote efectivo 262.144 y microbatch 65.536; elimina bloques think vacios y enmarca documentos con delimitadores canonicos de GLM. El presupuesto maximo es de 58 actualizaciones con parada temprana adaptativa (LR 0,048/0,032, decaimiento 4x en la actualizacion 25 o antes, paciencia 10), reasignacion cada 10 actualizaciones y validacion cada 5. Los recibos publicados muestran que 67 de 75 capas seleccionan la actualizacion 5, es decir, la mayoria no consume una pasada completa. El peso de frontera es 50 sobre la posicion anterior al token 154842 (etiqueta de cierre think) o 154820 (fin de texto), y 1 en el resto; multiplica una vez los residuos de salida al cuadrado y normaliza por la suma de pesos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del modelo base GLM-5.3-Vision, aunque su calidad no ha sido validada tras la cuantizacion.
-- Vision: el checkpoint conserva los componentes de vision del modelo original, por lo que se espera soporte de entrada multimodal.
-- Multi-token prediction: incluye el modulo BF16 MTP sin cambios.
-- Razonamiento multi-paso y agentes: presumiblemente heredado del modelo base, aunque no documentado en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Capacidades multilingues: no disponible.
-- Modos especiales (thinking mode, audio): no disponible.
-- No se documentan capacidades adicionales especificas de este checkpoint mas alla de la recuantizacion de las capas MoE.
+- Generacion de texto y razonamiento: hereda las capacidades del GLM-5.3-Vision subyacente, aunque no se documentan evaluaciones especificas en esta model card.
+- Vision: el checkpoint conserva los componentes de vision del modelo base.
+- Codigo: la evaluacion incluye un corpus de codigo de GitHub con KLD de 0,097 nats y 90,8% de acuerdo top-1 respecto al donante.
+- Razonamiento multi-paso y uso de herramientas: la model card menciona ejecuciones de Terminal-Bench con agentes, lo que implica soporte de razonamiento agentico y llamadas a herramientas, aunque los resultados son parciales.
+- Capacidades multilingues: no disponibles.
+- Modo de razonamiento: el flujo de entrenamiento usa delimitadores canonicos de GLM y elimina bloques think vacios, lo que indica soporte de etiquetas think.
+- No se documentan capacidades de audio ni otras modalidades.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion de MoE: el checkpoint sirve para estudiar el impacto de mezclar NVFP4 y ARVQ v3 por experto sobre la calidad final, comparando contra el modelo original sin cuantizar.
-- Validacion de pipelines de exportacion y despliegue en vLLM: util para probar la carga de pesos cuantizados heterogeneos y la reasignacion de indices de expertos en entornos de servido.
-- Experimentacion con hardware SM120: pensado para evaluar la paridad nativa en arquitecturas SM120 (por ejemplo, generaciones recientes de GPU con soporte FP4 nativo), aunque el autor advierte de que no esta verificada.
-- Estudio de estrategias REAP de asignacion de presupuesto: permite analizar como la puntuacion ARVQ distribuye bits entre expertos calientes y frios dentro de una misma capa.
-- Reproduccion de protocolos de calibracion con corpus secuencial: la campana usa 18 M de tokens de texto y un esquema de actualizaciones por capa, replicable en otros modelos MoE.
-- Benchmarking interno de calidad frente al modelo base: util para medir regresiones introducidas por la cuantizacion antes de decidir si un checkpoint cuantizado es apto para tareas de vision-lenguaje.
-- Pruebas de integracion en pipelines multimodales con contexto corto: dado que la calibracion se hizo a contexto 1024, sirve para escenarios de inferencia con secuencias cortas y validacion de latencia.
+- Investigacion en cuantizacion post-entrenamiento: el repositorio incluye una guia de reproducibilidad, un runbook por etapas, la receta en JSON, hashes de artefactos de datos y 202 archivos fuente recuperados, lo que permite replicar el proceso de compresion de expertos MoE y comparar variantes de formato.
+- Servicio de inferencia de bajo coste de memoria para modelos de 186B: con expertos frios a 2 bpw, el checkpoint reduce el espacio de pesos respecto al donante NVFP4, lo que resulta util en entornos con VRAM limitada que aun necesitan un modelo multimodal grande.
+- Evaluacion comparativa de fidelidad de cuantizacion: los datos de perplejidad y KLD frente al donante permiten medir el coste de la compresion en distintos dominios (calibracion, codigo, ingles general) antes de adoptar el checkpoint en produccion.
+- Tareas de codigo y agentes en dominio tecnico: el bajo KLD en el corpus de GitHub (0,097 nats) sugiere un uso razonable en generacion y analisis de codigo, siempre que se valide en el pipeline propio.
+- Pruebas de agentes en terminal: los experimentos de Terminal-Bench 2.1 y 4.0 documentan el comportamiento del modelo en tareas de linea de comandos, util para quien investigue agentes autonomos sobre modelos cuantizados.
+- Desarrollo de kernels y librerias de inferencia: el formato experimental `rvq256_256x8_expert_fp16block` y las instrucciones de compilacion de las librerias ARVQ sirven como referencia para implementar decodificacion de expertos cuantizados en vLLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion completa del modelo (2026-09-22): perplejidad con teacher forcing y divergencia KL por token frente al donante NVFP4, con las 75 capas frias decodificadas y sustituidas, contexto 2048 y reparto en 8 shards sobre cuatro corpus retenidos.
+
+| Corpus | PPL donante | PPL este repo | KLD (nats) | Acuerdo top-1 |
+|---|---|---|---|---|
+| calib-domain heldout | 2,9005 | 2,9954 | 0,114 | 89,7% |
+| calib-domain heldout-xl | 2,6050 | 2,8028 | 0,150 | 88,7% |
+| wikitext | 3,0160 | 5,3726 | 0,735 | 70,4% |
+| github code | 2,7471 | 2,7950 | 0,097 | 90,8% |
+
+Comparacion con el repositorio v1 ARVQ: los KLD correspondientes del v1 son 0,191/0,237/0,733/0,154, es decir, esta version reduce la degradacion en dominio entre un 35% y un 40%. En Wikitext la brecha es grande (+78% de perplejidad frente al donante) tanto en este repositorio como en el v1, lo que apunta a un posible desajuste del dominio de calibracion.
+
+Terminal-Bench (en curso):
+
+| Suite | Estado | Resultados |
+|---|---|---|
+| Terminal-Bench 2.1 | Parcial | 9 de las 13 tareas que fallo el v1 reejecutadas: 3 pasan (caffe-cifar-10, extract-elf, dna-insert), 3 agotan tiempo, 3 interrumpidas |
+| Terminal-Bench 4.0 | En ejecucion | 6 de 64 tareas completadas: 1 pasa, 4 fallan, 1 agota tiempo (1/5 excluyendo timeouts) |
+
+No hay resultados completos de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio de pesos ocupa 311,1 GB. Es necesario un despliegue multi-GPU; no cabe en una sola GPU de 80 GB.
-- Configuracion minima orientativa: a partir de 4x H100 80 GB (320 GB) solo para pesos, lo que deja un margen muy ajustado para cache KV y activaciones; en la practica se recomienda 8x H100 80 GB o 8x A100 80 GB con paralelismo tensorial.
-- GPU recomendadas: H100, H200, A100 80 GB. El uso de FP4 nativo apunta a GPUs con soporte SM120; en otras arquitecturas puede requerir emulacion, con la consiguiente perdida de rendimiento.
-- GPU de consumo: no cabe en ninguna GPU de consumo (RTX 4090, 5090, etc.) por tamano de pesos.
-- Opciones de despliegue: vLLM es la libreria declarada por el autor. No se documenta soporte para llama.cpp, Ollama o TGI en la informacion disponible.
+- VRAM estimada: no disponible de forma explicita. Con 186.827 millones de parametros y expertos frios a 2,125 bpw mas expertos calientes NVFP4, el checkpoint completo en disco ocupa 699,1 GB; la VRAM necesaria depende de como se reparta el modelo entre GPUs y de la implementacion del fork de vLLM.
+- GPU recomendadas: el fork de servicio se denomina SM120, lo que asocia el despliegue a GPUs con esa arquitectura de computo; no se detallan modelos concretos. Para un modelo de este tamano se requieren configuraciones multi-GPU de centro de datos (A100, H100 y equivalentes), aunque no se confirma en la informacion disponible.
+- GPU de consumo: no disponible. El tamano del modelo hace improbable su ejecucion en una sola GPU de consumo, pero no se aportan datos.
+- Despliegue: exclusivamente vLLM, usando el fork `github.com/jarrelscy/vllm-glm52-sm120`, rama `serving/arvq-v4-v5`, commit `d7ada6d` o posterior. Las ramas anteriores no pueden cargar este repositorio. Es necesario recompilar las librerias ARVQ junto con el loader mediante `arvq/build.sh`.
 - Latencia y throughput: no disponibles.
+- Otros frameworks (llama.cpp, Ollama, TGI): no soportados segun la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| GLM-5.3-Vision-NVFP4-ARVQ-v2-hybrid | 186,8 B | no disponible | NVFP4 + ARVQ v3 (mixta) | no disponible | Hugging Face (jarrelscy) |
-| GLM-5.3-Vision (modelo base) | no disponible | no disponible | original del autor | no disponible | no disponible |
-| Otros MoE multimodales de ~180 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLM-5.3-Vision-NVFP4-ARVQ-v2-hybrid (este) | 186,8B | no disponible | ARVQ v4 + NVFP4, 2,125 bpw expertos frios | no disponible | Experimental, 17 descargas |
+| GLM-5.3-Vision-NVFP4-ARVQ-hybrid (v1) | no disponible | no disponible | ARVQ v1 | no disponible | Version previa, peor KLD en dominio |
+| GLM-5.3-Vision (base) | no disponible | no disponible | FP8 (fuente citada) | no disponible | Modelo original |
 
-No se dispone de datos comparativos publicados en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks comparativos con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como tal y advierte de que la paridad nativa SM120 y la calidad a nivel de modelo completo permanecen sin verificar.
-- Sin benchmarks: no hay metricas publicadas que respalden el rendimiento tras la cuantizacion.
-- Riesgo de regresion de calidad: solo las capas MoE han sido recuantizadas; la mezcla NVFP4/ARVQ puede degradar la coherencia en tareas de razonamiento y generacion larga.
-- Conjunto de auditoria no ciego: el autor indica que el conjunto de auditoria es "historical development data, not an untouched final test", por lo que sus resultados no equivalen a una validacion independiente.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no documentado especificamente para este checkpoint.
-- Limitaciones de contexto o idioma: no disponible; la calibracion se realizo a contexto 1024, lo que no garantiza buen comportamiento en ventanas largas.
-- Restricciones de licencia: la licencia no esta declarada, lo que impide confirmar si se permite uso comercial.
-- Requisitos de despliegue exigentes: 311,1 GB de pesos implican infraestructura multi-GPU, lo que limita su uso a entornos con recursos dedicados.
-- Sin fecha de actualizacion posterior: el repositorio fue creado y actualizado el 20 de septiembre de 2026, sin actividad posterior registrada (0 descargas, 0 likes en el momento de la consulta).
+- Checkpoint experimental: la propia model card lo etiqueta como experimental y los benchmarks de Terminal-Bench no han terminado. No es apto para produccion sin validacion propia.
+- Degradacion en ingles general: la perplejidad en Wikitext empeora un 78% respecto al donante y el acuerdo top-1 cae al 70,4%, lo que indica una calidad reducida fuera del dominio de calibracion.
+- La evaluacion no aísla el sesgo de corpus de los efectos del formato de cuantizacion, la optimizacion o la trayectoria; la calidad en ingles general debe tratarse con cautela.
+- Dependencia de un fork no estandar de vLLM y de un ABI experimental: cualquier actualizacion del loader o de las librerias ARVQ requiere recompilar y puede romper la compatibilidad.
+- Instantaneas anteriores al commit f53a8dcc contienen un nivel caliente obsoleto de la asignacion bootstrap original y fallan las comprobaciones de consistencia del loader.
+- Licencia no disponible: no se puede confirmar el uso comercial del modelo base ni de este checkpoint.
+- Idiomas soportados no disponibles; no se documentan sesgos conocidos ni tasas de alucinacion.
+- Solo 6 de 64 tareas de Terminal-Bench 4.0 completadas, con 1 exito; el rendimiento agentico real esta por determinar.
+- El repositorio ocupa 699,1 GB, lo que impone requisitos logisticos importantes de almacenamiento y transferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jarrelscy/GLM-5.3-Vision-NVFP4-ARVQ-v2-hybrid
-- Paper, blog, repositorio o demo adicionales: no disponible
-- Nota: la busqueda web realizada no devolvio resultados relacionados con el modelo; los enlaces obtenidos correspondian a contenidos no pertinentes (fachadas de un fabricante de fibrocemento) y se han descartado.
+- Repositorio v1 ARVQ: https://huggingface.co/jarrelscy/GLM-5.3-Vision-NVFP4-ARVQ-hybrid
+- Fork de vLLM para servicio: https://github.com/jarrelscy/vllm-glm52-sm120 (rama `serving/arvq-v4-v5`, commit `d7ada6d`)
+- Guia de reproducibilidad: `reproduce/README.md` (dentro del repositorio)
+- Runbook por etapas: `reproduce/RUNBOOK.md` (dentro del repositorio)
+- Receta: `reproduce/recipe.json` (dentro del repositorio)
+- Hashes de artefactos de datos: `reproduce/data_artifacts.json` (dentro del repositorio)
+- Arbol de fuentes: `reproduce/source` (dentro del repositorio)
+- Progreso de la campana PV: `pv_progress.json` (dentro del repositorio)

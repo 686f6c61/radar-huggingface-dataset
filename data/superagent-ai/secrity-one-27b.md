@@ -2,60 +2,57 @@
 
 ## Resumen
 
-secrity-one-27b es un modelo de clasificación de texto publicado por superagent-ai en Hugging Face, orientado a tareas de seguridad de IA. Concretamente, sus etiquetas lo identifican como un modelo de decisión para detección de prompt injection, dentro de la categoría de clasificadores de seguridad. El repositorio declara el pipeline text-classification, lo que indica que su salida esperada es una etiqueta o puntuación de clasificación, no texto generativo libre, aunque el tag image-text-to-text sugiere que también acepta entradas de imagen junto a texto.
+secrity-one-27b es un modelo de clasificación de texto desarrollado por superagent-ai, orientado a la detección y enrutamiento de amenazas de seguridad en entradas de prompt. Se presenta como un "decision-model" dentro de la familia de modelos "system-one", especializado en tareas de seguridad como prompt injection, seguridad de código y seguridad de infraestructura. El modelo parte del checkpoint denis-pplx/autojev-27b mediante un fine-tuning, y se distribuye bajo licencia Apache 2.0 con acceso restringido en Hugging Face.
 
-El modelo cuenta con 27.356.728.560 parámetros totales (unos 27,36 mil millones), según los pesos en safetensors, y el repositorio ocupa 54,7 GB, lo que corresponde aproximadamente a pesos en precisión de 16 bits. Está construido como un fine-tuning del modelo denis-pplx/autojev-27b, del que no se dispone de documentación adicional en la información consultada. La etiqueta qwen3_5 apunta a una arquitectura de la familia Qwen 3.5, si bien no se confirma en la ficha del repositorio.
+Con 27.356.728.560 parámetros (aproximadamente 27,4 mil millones), se trata de un modelo de gran tamaño para una tarea de clasificación, lo que sugiere que reutiliza la arquitectura completa del modelo base en lugar de una cabeza ligera. Los tags indican compatibilidad con transformers y safetensors, arquitectura qwen3_5, y soporte para sglang, además de la etiqueta image-text-to-text heredada del modelo base, aunque la pipeline declarada es text-classification.
 
-Su relevancia potencial reside en el tamaño: la mayoría de clasificadores de prompt injection disponibles son modelos pequeños (entre 20 y 200 millones de parámetros), mientras que este parte de una base de 27.000 millones. No obstante, el repositorio no incluye tarjeta descriptiva, resultados de evaluación ni documentación de entrenamiento, y el acceso está restringido mediante gated access, por lo que cualquier evaluación rigurosa exige aceptar las condiciones en Hugging Face. En el momento de redactar esta ficha registra 0 descargas y 0 likes.
+Su relevancia actual radica en la creciente necesidad de capas de defensa frente a ataques de prompt injection y de enrutamiento de decisiones de seguridad en pipelines de agentes. La información pública disponible es limitada: no se detallan datos de entrenamiento, benchmarks ni composición del dataset, por lo que esta ficha se limita a lo verificable en la model card y en los metadatos de Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; la etiqueta qwen3_5 sugiere arquitectura transformer de la familia Qwen 3.5 |
-| Parametros totales | 27.356.728.560 (unos 27,36 mil millones) |
-| Parametros activos | No aplica; no se ha confirmado una arquitectura de mezcla de expertos (MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio publica safetensors; no se listan variantes cuantizadas) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
-| Pipeline declarado | text-classification |
+| Arquitectura | qwen3_5 (según tags); transformer decoder, no confirmado en detalle |
+| Parametros totales | 27.356.728.560 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo en safetensors; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
 | Modelo base | denis-pplx/autojev-27b (fine-tune) |
-| Modalidad de entrada | Texto; el tag image-text-to-text sugiere entrada de imagen y texto |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Tamaño del repositorio | 54,7 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Tamano del repo | 54,7 GB |
+| Libreria | transformers |
+| Despliegue compatible | sglang (según tags), endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-La información publicada no describe la arquitectura interna del modelo. Las etiquetas del repositorio incluyen qwen3_5, lo que apunta a que el backbone pertenece a la familia Qwen 3.5, y el modelo base declarado es denis-pplx/autojev-27b, un fine-tune previo del que tampoco se documentan detalles. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste por preferencias como RLHF o DPO.
+El modelo se construye como un fine-tune del checkpoint denis-pplx/autojev-27b, que a su vez se etiqueta con la arquitectura qwen3_5. Los tags incluyen "qwen3.8", "jev", "system-one" y "decision-model", lo que sugiere una variante orientada a decisiones de seguridad dentro de una familia más amplia. No se especifica si la arquitectura es densa o MoE, ni se detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO.
 
-La única información funcional disponible es la del dominio de aplicación: las etiquetas decision-model, prompt-injection y ai-security, junto con el pipeline text-classification, indican que el modelo se ha ajustado para emitir una decisión de clasificación sobre seguridad de entradas, presumiblemente para distinguir intentos de inyección de prompt de entradas legítimas. El tamaño del repositorio (54,7 GB) es coherente con pesos en 16 bits sobre 27,36 mil millones de parámetros, sin que se documenten innovaciones técnicas adicionales como decodificación especulativa, atención lineal o mecanismos híbridos.
+La model card no documenta innovaciones técnicas concretas como decodificación especulativa o atención lineal. La etiqueta image-text-to-text heredada del modelo base indica que la arquitectura subyacente podría aceptar entradas multimodales, pero la pipeline declarada para este fine-tune es text-classification, por lo que su uso previsto es la clasificación de texto. No hay información pública sobre el proceso de alineación ni sobre la metodología de evaluación.
 
 ## Capacidades
 
-- Clasificación de texto orientada a seguridad: el pipeline declarado es text-classification y las etiquetas apuntan a la detección de prompt injection.
-- Modelo de decisión (decision-model): se espera que produzca una etiqueta o puntuación binaria o multiclase sobre la entrada, no una respuesta generativa.
-- Entrada multimodal según etiquetas: el tag image-text-to-text sugiere que acepta imágenes junto a texto, aunque no se documenta el alcance ni el formato exacto.
-- Integración con infraestructura de servicio: las etiquetas incluyen sglang y endpoints_compatible, lo que indica compatibilidad con despliegue en SGLang y con endpoints gestionados.
-- Carga mediante transformers: el repositorio declara la librería transformers y pesos en safetensors.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el único idioma declarado es inglés.
-- Modo de razonamiento explícito (thinking mode): no disponible.
-- Capacidades de audio o visión documentadas: no disponible, más allá del tag image-text-to-text.
+- Clasificación de texto orientada a decisiones de seguridad: enrutamiento de entradas según categorías de riesgo (prompt injection, seguridad de código, seguridad de infraestructura).
+- Detección de prompt injection: el tag "prompt-injection" y la pipeline text-classification indican uso como clasificador binario o multiclase de intentos de inyección.
+- Enrutamiento de decisiones de seguridad ("security-routing"): selección de la política o el modelo adecuado según la naturaleza de la entrada.
+- Evaluación de seguridad de código y de infraestructura: tags "code-security" e "infrastructure-security".
+- Soporte multilingüe: limitado a inglés según el campo de idiomas.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible; el modelo se presenta como clasificador, no como generador de agentes.
+- Capacidades especiales (modo thinking, visión, audio): no confirmadas; la etiqueta image-text-to-text del modelo base no se traduce necesariamente en capacidades activas en este fine-tune.
 
 ## Casos de uso
 
-- Filtrado de entradas en aplicaciones de chat: el modelo se situaría como una capa previa al LLM principal para clasificar mensajes de usuario y bloquear intentos de prompt injection antes de que lleguen al modelo generativo.
-- Protección de agentes con acceso a herramientas: en un agente que ejecuta funciones externas, el clasificador puede inspeccionar instrucciones entrantes y evitar que contenido malicioso redirija llamadas a herramientas.
-- Moderación de contenido en plataformas de terceros: uso como servicio de clasificación sobre texto enviado por usuarios para detectar patrones de manipulación de instrucciones.
-- Auditoría de registros de conversación: procesamiento por lotes de históricos de chat para etiquetar qué interacciones contenían intentos de inyección y alimentar revisiones de seguridad.
-- Seguridad en pipelines RAG: clasificación de documentos recuperados antes de insertarlos en el contexto del modelo, para detectar texto envenenado que intente sobrescribir instrucciones del sistema.
-- Evaluación de modelos y red teaming: uso como clasificador de referencia al probar la robustez de otros sistemas frente a ataques de prompt injection.
-- Filtrado previo en pasarelas de API: integración en un gateway que recibe peticiones de múltiples aplicaciones y aplica una decisión de seguridad antes del enrutado al modelo de generación.
-
-En todos los casos, conviene tener en cuenta que no se han publicado métricas de precisión, recall o latencia, por lo que el modelo requiere una validación propia antes de cualquier despliegue en producción.
+- Filtrado de prompt injection en pasarelas de LLM: el modelo puede clasificar cada entrada de usuario antes de enviarla al modelo generativo, bloqueando intentos de manipulación. Su tamaño de 27B permite matices que un clasificador ligero no captura, a costa de mayor latencia.
+- Enrutamiento de peticiones en plataformas de agentes: clasificar la intención de seguridad de cada consulta y derivarla al pipeline correspondiente (código, infraestructura, contenido general).
+- Revisión de seguridad de código en CI/CD: integrado como paso de clasificación sobre diffs o fragmentos de código para marcar patrones sospechosos antes del merge.
+- Monitorización de infraestructura: clasificación de alertas y logs textuales para priorizar incidentes de seguridad de infraestructura.
+- Moderación de contenido en aplicaciones de atención al cliente: clasificación de mensajes entrantes para detectar intentos de manipulación del asistente.
+- Investigación en seguridad de IA: uso como baseline para estudiar la eficacia de clasificadores grandes frente a ataques de inyección, dado su origen como fine-tune de un modelo abierto.
+- Evaluación de políticas de seguridad: comparar las decisiones del modelo con reglas heurísticas para calibrar umbrales en producción.
 
 ## Benchmarks y rendimiento
 
@@ -63,46 +60,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones derivadas del recuento de parámetros (27,36 mil millones) y de la licencia y formato publicados, no datos confirmados por el autor.
-
-- VRAM para pesos en FP16/BF16: aproximadamente 54,7 GB solo para pesos, más la caché KV, que depende de la longitud de contexto y del tamaño de lote.
-- VRAM para pesos en INT8: del orden de 27-28 GB, más caché KV.
-- VRAM para pesos en INT4: del orden de 14-16 GB, más caché KV.
-- GPU recomendadas para FP16: una H100 de 80 GB o dos A100 de 80 GB; con una sola A100 de 40 GB no cabría en FP16.
-- GPU recomendadas para INT8: una A100 de 40 GB o una L40S de 48 GB.
-- GPU de consumo: en cuantización INT4 podría ajustarse a una RTX 4090 o RTX 3090 de 24 GB, siempre que existan pesos cuantizados publicados, algo que no se confirma en la información disponible. En FP16 no cabe en ninguna GPU de consumo actual.
-- Opciones de despliegue: la etiqueta sglang indica compatibilidad con SGLang; el repositorio declara compatibilidad con transformers y endpoints gestionados. No se confirma soporte de vLLM, TGI, llama.cpp u Ollama, ni la existencia de ficheros GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 55 GB solo para pesos (27,4B parámetros × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 80 GB para contexto moderado.
+- VRAM estimada en cuantización de 8 bits: en torno a 28-30 GB; en 4 bits, en torno a 15-18 GB, aunque no se distribuyen pesos cuantizados oficiales.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o múltiples GPU consumer con suficiente VRAM agregada.
+- GPU consumer: no cabe en una RTX 4090 (24 GB) en fp16; en 4 bits podría caber ajustadamente, pero no hay artefactos GGUF publicados.
+- Opciones de despliegue: transformers y sglang (según tags); endpoints_compatible. No se confirman vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de secrity-one-27b, por lo que la comparación se limita a parámetros, licencia y formato de publicación. Los datos de los modelos alternativos provienen de conocimiento general y no de la información proporcionada en esta búsqueda.
-
-| Modelo | Parametros | Tarea | Licencia | Disponibilidad | Datos de rendimiento |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Acceso |
 |---|---|---|---|---|---|
-| superagent-ai/secrity-one-27b | 27,36 mil millones | Clasificación de prompt injection | Apache 2.0 | Hugging Face, acceso restringido | No publicados |
-| meta-llama/Llama-Prompt-Guard-2-86M | 86 millones (aprox.) | Detección de prompt injection | Licencia comunitaria de Llama | Hugging Face, acceso restringido | No comparados aquí |
-| protectai/deberta-v3-base-prompt-injection-v2 | 184 millones (aprox.) | Detección de prompt injection | Apache 2.0 | Hugging Face, acceso abierto | No comparados aquí |
-| Llama-Guard-3-8B | 8 mil millones (aprox.) | Clasificación de seguridad de contenido | Licencia comunitaria de Llama | Hugging Face, acceso restringido | No comparados aquí |
+| superagent-ai/secrity-one-27b | 27,4B | no disponible | Clasificación de seguridad | Apache 2.0 | Restringido (gated) |
+| denis-pplx/autojev-27b (base) | 27B (según nombre) | no disponible | Modelo base | no disponible | no disponible |
+| Clasificadores ligeros de prompt injection (p. ej. modelos BERT pequeños) | <1B | 512-8k típicamente | Clasificación binaria | variable | abierto |
 
-La diferencia principal es de escala: secrity-one-27b es entre uno y dos órdenes de magnitud mayor que los clasificadores de prompt injection habituales, lo que encarece su despliegue y su latencia potencial sin que se haya demostrado una mejora proporcional en precisión.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: el repositorio no incluye tarjeta de modelo, descripción de datos de entrenamiento ni metodología de evaluación.
-- Sin resultados de benchmarks: no es posible verificar la calidad de la clasificación ni compararla con alternativas establecidas.
-- Sesgos conocidos: no disponibles; al no documentarse la composición del dataset, no se puede evaluar el sesgo.
-- Riesgo de alucinación: aunque la tarea declarada es de clasificación, un modelo de este tamaño puede generar texto si se usa fuera de su pipeline previsto; sin evaluación no puede descartarse un comportamiento errático.
-- Limitación de idioma: solo se declara inglés, por lo que su uso sobre entradas en castellano u otros idiomas no está validado y podría degradar la detección.
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face, lo que añade fricción a la reproducibilidad.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero el modelo deriva de denis-pplx/autojev-27b, cuya licencia y procedencia conviene verificar antes de un despliegue comercial.
-- Coste de despliegue: 27,36 mil millones de parámetros implican al menos una GPU de 40-80 GB en FP16 o INT8, muy por encima de lo habitual en clasificadores de seguridad.
-- Ausencia de adopción: 0 descargas y 0 likes en el momento de la consulta, sin comunidad que haya validado el modelo.
-- Fecha de publicación futura: el repositorio figura creado el 25 de septiembre de 2026, dato que debe verificarse directamente en Hugging Face.
-- Ausencia de cuantizaciones publicadas: no se confirman ficheros GGUF ni variantes INT4/INT8, lo que condiciona el despliegue en hardware de consumo.
+- Sesgos conocidos: no documentados; al entrenarse principalmente en inglés, el rendimiento en otros idiomas puede degradarse.
+- Riesgo de alucinación: menor que en modelos generativos al ser un clasificador, pero las etiquetas de decisión pueden ser erróneas en entradas ambiguas o adversariales.
+- Limitaciones de contexto e idioma: solo inglés declarado; longitud de contexto no especificada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene revisar los términos adicionales del autor.
+- Caveat para producción: no hay benchmarks publicados ni documentación de calibración; se recomienda evaluar sobre un conjunto propio antes de desplegar como única capa de defensa.
+- Tamaño elevado para una tarea de clasificación: 27B parámetros implican coste de inferencia y latencia considerablemente mayores que clasificadores dedicados.
+- Dependencia del modelo base: las limitaciones y sesgos de denis-pplx/autojev-27b se heredan en la medida en que el fine-tune no los corrija.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/superagent-ai/secrity-one-27b
+- Modelo en Hugging Face: https://huggingface.co/superagent-ai/secrity-one-27b
 - Modelo base: https://huggingface.co/denis-pplx/autojev-27b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- No se han encontrado en la información proporcionada papers, blogs, repositorios ni demos adicionales.

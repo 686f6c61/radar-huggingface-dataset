@@ -2,111 +2,117 @@
 
 ## Resumen
 
-Eikos-4B-FP8 es una compilación en FP8 del modelo Eikos-4B, publicada por el usuario caiovicentino1 en Hugging Face. Eikos es un modelo especializado en "decisiones tipadas": en lugar de generar texto libre, devuelve una decisión entre un conjunto cerrado de opciones (sí/no, una entre N alternativas, puntuaciones ordinales) sobre un estado dado, acompañada de una probabilidad calibrada para cada opción, y todo ello en un único forward pass. El dominio declarado es el financiero y de comercio internacional (trading, trade finance, lectura de contratos, sentimiento, FinQA), aunque el autor publica evaluación también en baterías generales y en reglas composicionales.
+Eikos-4B-FP8 es la versión cuantizada a FP8 de Eikos-4B, un modelo desarrollado por caiovicentino1 orientado a la toma de decisiones tipadas: respuestas de sí/no, selección entre N opciones y puntuaciones ordinales sobre un estado dado, devolviendo una probabilidad calibrada para cada opción en un único forward pass. El modelo parte de Qwen3.5-4B (Apache-2.0) y se especializa mediante entrenamiento adicional en dominios de finanzas, trading y reglas comerciales, con un formato de prompt específico y una lectura por letras de las opciones.
 
-El modelo base es Eikos-4B, construido sobre Qwen3.5-4B (licencia Apache-2.0). Los pesos totales declarados en safetensors son 4.539.265.536 parámetros (unos 4,54 mil millones), con un repositorio de 5,8 GB frente a los 9,3 GB de la versión bf16. La arquitectura es híbrida: la propia model card menciona Gated DeltaNet y advierte de que versiones de vLLM anteriores a la 0.30.0 devuelven respuestas incorrectas al agrupar en lote varias peticiones largas, lo que confirma un diseño de atención híbrida. Incluye torre de visión (etiqueta image-text-to-text) y pesos MTP (multi-token prediction), ambos mantenidos en mayor precisión que el cuerpo del modelo.
+La versión FP8 aplica cuantización de pesos por canal y activaciones FP8 dinámicas por token mediante llm-compressor en formato compressed-tensors (`FP8_DYNAMIC`), sin datos de calibración. La torre de visión, los pesos MTP, los embeddings y el LM head se mantienen en mayor precisión. El resultado reduce el tamaño de 9,3 GB a 5,8 GB con una degradación mínima: en la batería de validación de 7.371 ítems, la precisión se mantiene dentro de 1 punto respecto a bf16 y el ECE mejora ligeramente (0,031 frente a 0,033).
 
-La relevancia de esta publicación es doble. Por un lado, demuestra una cuantización FP8 con activaciones dinámicas por token sin datos de calibración, que reduce el peso a casi la mitad manteniendo precisión: la puerta de salida fijada antes de medir (exactitud dentro de 1 punto de bf16, ECE dentro de 0,01 y al menos 97% de respuestas idénticas) se cumple en las 7 suites evaluadas. Por otro, ataca un caso de uso poco cubierto por los LLM generativos: la emisión de decisiones discretas con incertidumbre calibrada, que es exactamente lo que necesita un sistema de enrutado o de escalado a revisión humana. El repositorio es muy reciente (creado el 23 de septiembre de 2026) y no registra descargas ni likes en el momento de redactar esta ficha.
+Es relevante porque ofrece un modelo de decisión calibrada con capacidades de visión y contexto largo en un tamaño de 4B parámetros, desplegable en una sola GPU, con licencia MIT para las contribuciones del autor y compatibilidad con vLLM para servir en producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida con Gated DeltaNet (derivada de Qwen3.5), con torre de visión y pesos MTP; cuantización en formato compressed-tensors |
-| Parámetros totales | 4.539.265.536 (≈4,54 mil millones) |
-| Parámetros activos | No aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (la model card menciona evaluación en contexto largo y caché de prefijo híbrida) |
-| Tipos de cuantización | FP8: pesos FP8 por canal y activaciones FP8 dinámicas por token (esquema FP8_DYNAMIC de llm-compressor, sin datos de calibración); torre de visión, pesos MTP, embeddings y LM head en mayor precisión; existe versión bf16 |
-| Idiomas soportados | No disponible en la información proporcionada |
-| Licencia | MIT para las contribuciones del autor; el modelo base Qwen3.5-4B es Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), compatible con transformers y vLLM |
-| Tamaño del repositorio | 5,8 GB (frente a 9,3 GB de la versión bf16) |
-| Pipeline declarado | text-classification |
-| Fecha de publicación | 23 de septiembre de 2026 (actualizado el 24 de septiembre de 2026) |
+| Arquitectura | Transformer híbrido con Gated DeltaNet (arquitectura Qwen3.5), con torre de visión y pesos MTP |
+| Parámetros totales | 4.539.265.536 (4,54B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (la model card menciona "long context" en las evaluaciones, sin cifra concreta) |
+| Tipos de cuantización | FP8 (pesos por canal, activaciones FP8 dinámicas por token, formato compressed-tensors `FP8_DYNAMIC`); visión, MTP, embeddings y LM head en mayor precisión |
+| Idiomas soportados | No disponible |
+| Licencia | MIT para las contribuciones del autor; modelo base Qwen3.5-4B bajo Apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM ≥ 0.30.0 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla el proceso de entrenamiento de Eikos-4B (número de tokens, composición del dataset, uso de RLHF o DPO), y remite a la model card del modelo base para esos detalles. Lo que sí se especifica es la arquitectura de inferencia: un modelo híbrido basado en Qwen3.5-4B con capas Gated DeltaNet, torre de visión para entradas de imagen y texto, y pesos MTP. Esa combinación es la que obliga a usar vLLM 0.30.0 o superior, porque las versiones anteriores gestionan mal el batching de peticiones largas en este tipo de atención híbrida.
+El modelo hereda la arquitectura Qwen3.5 de 4B parámetros, descrita en la model card como híbrida con Gated DeltaNet, e incorpora una torre de visión (mantenida en bf16 en esta build) y pesos MTP. La salida no es texto libre generado de forma autoregresiva convencional, sino una lectura por letras sobre las opciones del prompt, con una calibración asociada (`calib.json`, T = 1) idéntica a la del modelo bf16.
 
-La innovación concreta de esta compilación es la cuantización. Se aplicó llm-compressor con el esquema FP8_DYNAMIC: pesos en FP8 por canal y activaciones en FP8 dinámicas por token, sin conjunto de calibración. Los componentes sensibles a la precisión (torre de visión, pesos MTP, embeddings y LM head) se mantienen en precisión superior para no degradar la representación de entrada ni la lectura final. El formato de prompt, la "lectura por letras" de la respuesta y el fichero de calibración probabilística (calib.json, con temperatura T = 1) son idénticos a los del modelo bf16, de modo que la salida del modelo FP8 es intercambiable con la de la versión de referencia sin recalibrar.
+La cuantización se realizó con llm-compressor usando el esquema `FP8_DYNAMIC`, sin datos de calibración, aplicando FP8 por canal a los pesos y FP8 dinámico por token a las activaciones. El proceso de entrenamiento del modelo base (composición del dataset, número de tokens, uso de RLHF o DPO) no está detallado en la información disponible; la model card remite a la ficha de Eikos-4B para esos detalles.
 
 ## Capacidades
 
-- Emisión de decisiones tipadas en un único forward pass: preguntas de sí/no, elección entre N opciones y puntuaciones ordinales.
-- Probabilidad calibrada por opción, con un ECE de 0,031 en la evaluación publicada, lo que permite usar umbrales de confianza para automatizar o escalar a revisión humana.
-- Lectura de la respuesta en formato de letra ("letter readout"), integrada en el motor de vLLM mediante un script de servicio específico.
-- Procesamiento multimodal de entrada: la etiqueta image-text-to-text y la presencia de torre de visión indican soporte de imágenes junto a texto.
-- Sesiones de agente: la model card menciona "agent sessions" y una API HTTP con tipos de pregunta equivalentes a los del modelo base.
-- Razonamiento multi-paso implícito en las tareas de reglas composicionales (rulebooks), con 91,3 de exactitud en libros de reglas nuevos.
-- Dominio financiero y de comercio internacional: lectura de contratos (CUAD), análisis de sentimiento y evaluación tipo FinQA-judge.
-- Autoinforme de incertidumbre: el 34,8% de los ítems se responden con confianza ≥0,90 y, en esos casos, el error baja al 2,5%.
-- No se declaran capacidades de generación libre de texto, código, matemáticas generales, audio ni tool calling en la información proporcionada.
-- Idiomas soportados: no disponible.
+- Toma de decisiones tipadas: respuestas sí/no, elección entre N opciones y puntuaciones ordinales sobre un estado dado, con probabilidad calibrada por opción.
+- Calibración de confianza: ECE de 0,031 en la batería de validación, con umbral de confianza ≥0,90 operativo (34,8% de decisiones con un 2,5% de error).
+- Procesamiento de imágenes: la torre de visión en bf16 permite responder preguntas sobre imágenes enviadas en el campo `images` (multipart o dentro del `state`).
+- Razonamiento sobre reglas: evaluación en reglas comerciales vistas y no vistas, y en reglas composicionales (mismo tipo, nuevo dominio y rulebooks).
+- Dominio financiero: evaluación en CUAD, análisis de sentimiento y FinQA como juez.
+- Contexto largo: evaluado en la suite JevBench con ítems de contexto largo y alta confianza.
+- Integración con vLLM: motor de inferencia con lectura por letras y caché de prefijos híbrida.
+- API HTTP y sesiones de agente: la build incluye `serve.py` con API HTTP en el puerto 8000 y sesiones de agente equivalentes a las de Eikos-4B.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutado de decisiones con umbral de confianza: el modelo devuelve una opción y su probabilidad calibrada, de modo que el sistema puede autoaprobar las respuestas con confianza ≥0,90 (error del 2,5%) y derivar el resto a un operador humano. Es el escenario para el que está diseñado explícitamente.
-- Evaluación de reglas de comercio internacional: clasificar operaciones contra libros de reglas (trade rules), con 74,7 de exactitud en reglas vistas y 76,0 en no vistas. Sirve para preclasificar expedientes aduaneros o de trade finance antes de la validación manual.
-- Clasificación documental en banca: decidir la categoría de un contrato o cláusula usando el conjunto CUAD como referencia, con 75,2 en la batería financiera. Útil para triaje de documentación legal y de cumplimiento.
-- Análisis de sentimiento financiero accionable: convertir noticias o informes en una etiqueta ordinal calibrada (por ejemplo, de muy negativo a muy positivo) en lugar de una puntuación sin incertidumbre asociada.
-- Puntuaciones ordinales de riesgo: ordenar activos, contrapartes o expedientes en una escala discreta con probabilidad por nivel, y comparar directamente con umbrales de política interna.
-- Agentes de decisión multi-paso: las sesiones de agente y la caché de prefijo híbrida permiten encadenar consultas sobre el mismo estado sin recalcular el contexto, lo que encaja en pipelines de decisión iterativa.
-- Extracción estructurada de documentos escaneados: la torre de visión admite entrada de imagen y texto, de modo que una captura o un PDF renderizado puede alimentar directamente una decisión tipada.
-- Auditoría de incertidumbre en producción: al conservar ECE y calibración idénticos a la versión bf16, el modelo FP8 sirve para monitorizar desviaciones de calibración sin cambiar la lógica de negocio.
+- Clasificación de decisiones binarias en pipelines financieros: el modelo responde sí/no con probabilidad calibrada, lo que permite fijar umbrales de confianza y derivar los casos inciertos a revisión humana.
+- Selección entre alternativas en atención al cliente: dado un estado de conversación y N opciones de acción, el modelo elige la más probable con una confianza cuantificada, útil para enrutado de tickets.
+- Evaluación de reglas comerciales: comprobación de si una operación cumple un conjunto de reglas (vistas o no vistas durante el entrenamiento), con resultados de 74,7% y 76,0% respectivamente en la suite de trade rules.
+- Análisis de documentos financieros: uso como juez en tareas tipo FinQA y extracción sobre CUAD, con la ventaja de una salida tipada y calibrada en lugar de texto libre.
+- Automatización de interfaz gráfica: con ScreenSpot-v2 (56,3% sin marcas) y ScreenSpot-Pro (51,7%), el modelo puede localizar elementos en capturas de pantalla para agentes de automatización, aunque con precisión moderada que exige verificación.
+- Preguntas sobre imágenes en entornos de documentación: MME al 89,3% y MMStar al 67,3% permiten usar el modelo para clasificación visual con confianza explícita.
+- Despliegue en una sola GPU para servicios de decisión de baja latencia: los 5,8 GB de pesos FP8 permiten servir el modelo en GPUs de consumo alto o en instancias cloud pequeñas con vLLM.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a la validación del build FP8 contra el build bf16, sobre los mismos 7.371 ítems de 7 suites nunca usadas en entrenamiento, con vLLM 0.30, batching y caché de prefijo activados. No se incluyen comparaciones con modelos de terceros.
+Resultados de la validación contra bf16 sobre 7.371 ítems de 7 suites no usadas en entrenamiento, con vLLM 0.30, batching y caché de prefijos activados:
 
 | Suite | Eikos-4B (bf16) | Eikos-4B-FP8 |
 |---|---|---|
 | JevBench público — original / difícil | 91,7 / 73,9 | 90,3 / 73,0 |
 | DecisionBench — medio / difícil | 77,1 / 66,6 | 78,5 / 66,6 |
 | Batería general (9 tareas) | 75,7 | 75,8 |
-| Finanzas (CUAD, sentimiento, FinQA-judge) | 74,7 | 75,2 |
-| Reglas de comercio — vistas / no vistas | 74,5 / 76,0 | 74,7 / 76,0 |
-| Reglas composicionales — mismo tipo / dominio nuevo / libros de reglas | 96,0 / 91,5 / 91,7 | 95,6 / 91,8 / 91,3 |
+| Finanzas (CUAD, sentimiento, FinQA-juez) | 74,7 | 75,2 |
+| Reglas comerciales — vistas / no vistas | 74,5 / 76,0 | 74,7 / 76,0 |
+| Reglas composicionales — mismo tipo / nuevo dominio / rulebooks | 96,0 / 91,5 / 91,7 | 95,6 / 91,8 / 91,3 |
 | ECE (menor es mejor) | 0,033 | 0,031 |
 | Confianza ≥0,90: decide / error | 34,7% / 2,5% | 34,8% / 2,5% |
 | Misma respuesta que bf16 (todas / confiadas ≥0,9) | — | 97,3% / 100,0% |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otras baterías estándar en la información disponible.
+Resultados de visión zero-shot sobre 300 ítems por conjunto, mismos ítems públicos para ambas builds:
+
+| Conjunto | Eikos-4B (bf16) | Eikos-4B-FP8 |
+|---|---|---|
+| MME (sí/no) | 89,7% | 89,3% |
+| MMStar | 67,0% | 67,3% |
+| SEED-Bench-2-Plus | 73,7% | 74,0% |
+| ScreenSpot-v2, sin marcas | 55,7% | 56,3% |
+| ScreenSpot-v2, rejilla 4×4 dibujada | 53,3% | 54,3% |
+| ScreenSpot-Pro, sin marcas | 52,7% | 51,7% |
+| Misma respuesta que bf16: todas / confiadas (≥0,9) | — | 95,2% / 100,0% |
+
+En visión, el modelo bf16 alcanza al menos 0,90 de confianza solo en el 21% de los ítems; de las 87 respuestas (de 1.800) que difieren de bf16, el 99% corresponden a ítems donde bf16 tenía confianza inferior a 0,7.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: 5,8 GB en FP8 frente a 9,3 GB en bf16, según los tamaños de repositorio declarados.
-- VRAM estimada para inferencia: alrededor de 7-8 GB en FP8 para contextos cortos, sumando pesos y overhead del runtime; la caché KV crece con la longitud de contexto y con el número de secuencias en lote. Cifra orientativa, no publicada por el autor.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta con 12 GB o más, como una RTX 3060 de 12 GB, RTX 4070, RTX 4080 o RTX 4090. La versión bf16 requiere alrededor de 11-12 GB solo para pesos, por lo que en 12 GB queda muy justa.
-- FP8 nativo: requiere GPU con soporte de FP8 (arquitecturas Ada Lovelace, Hopper o posteriores) para aprovechar los kernels rápidos; en GPUs sin soporte el runtime aplicará una ruta alternativa más lenta.
-- Despliegue obligatorio con vLLM ≥ 0.30.0. Versiones anteriores devuelven respuestas incorrectas al agrupar varias peticiones largas sobre esta arquitectura híbrida Gated DeltaNet.
-- El repositorio incluye dos scripts de servicio: `serve_vllm.sh`, que levanta el motor vLLM con lectura por letras y caché de prefijo híbrida en el puerto 8001, y `serve.py`, que expone la API HTTP en el puerto 8000.
+- VRAM estimada para inferencia: aproximadamente 5,8 GB solo para pesos; con overhead de vLLM, caché KV y activaciones, se recomienda un mínimo de 12-16 GB para contexto moderado.
+- GPU recomendadas: A100, H100 y L40S para producción con batching; RTX 4090 (24 GB) y RTX 3090 para despliegue en una sola GPU de consumo.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y GPUs con 16 GB o más, siempre que se ajuste el tamaño de contexto y el número de secuencias concurrentes.
+- Opciones de despliegue: vLLM ≥ 0.30.0 (obligatorio; versiones anteriores devuelven respuestas erróneas al agrupar varias peticiones largas en esta arquitectura híbrida Gated DeltaNet), junto con el script `serve_vllm.sh` y la API HTTP `serve.py` incluidos en el repositorio. No se menciona soporte de llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos de terceros en la información proporcionada, por lo que no es posible comparar el rendimiento frente a alternativas de la misma categoría. La única comparación con cifras disponibles es entre el propio modelo y su build en bf16.
-
-| Modelo | Parámetros | Tamaño en disco | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Eikos-4B-FP8 | 4.539.265.536 | 5,8 GB | safetensors (FP8, compressed-tensors) | MIT (contribuciones) / Apache-2.0 (base) | Hugging Face, requiere vLLM ≥ 0.30.0 |
-| Eikos-4B (bf16) | 4.539.265.536 | 9,3 GB | safetensors (bf16) | MIT (contribuciones) / Apache-2.0 (base) | Hugging Face |
-| Qwen3.5-4B (modelo base) | No disponible en la información proporcionada | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| Eikos-4B-FP8 | 4,54B | No disponible | Decisión tipada calibrada + visión | MIT (base Apache-2.0) | Hugging Face, vLLM ≥ 0.30.0 |
+| Eikos-4B (bf16) | 4,54B | No disponible | Decisión tipada calibrada + visión | MIT (base Apache-2.0) | Hugging Face, vLLM ≥ 0.30.0 |
+| Qwen3.5-4B (modelo base) | 4B | No disponible | LLM generalista | Apache-2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks de Qwen3.5-4B ni de otras alternativas de decisión calibrada en la información proporcionada, por lo que la comparación de rendimiento entre modelos no está disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un asesor legal, fiscal ni de inversión; la propia model card incluye este aviso de forma explícita.
-- Está diseñado para decisiones tipadas sobre opciones cerradas, no para generación libre de texto. Usarlo como chat o como generador abierto queda fuera de su propósito declarado.
-- Riesgo de alucinación no cuantificado: aunque la calibración es buena (ECE 0,031), el modelo sigue decidiendo con confianza alta en aproximadamente un tercio de los ítems y equivocándose en el 2,5% de ellos. En un pipeline financiero real ese margen debe tratarse como tasa de error esperada.
-- Dependencia estricta de la versión de vLLM: por debajo de 0.30.0 las respuestas son incorrectas al batchear peticiones largas. Cualquier despliegue debe fijar la versión en el entorno.
-- La cuantización se hizo sin datos de calibración, y se mantienen en mayor precisión la torre de visión, los pesos MTP, los embeddings y el LM head. Si se recalibra o se modifica la temperatura de calibración, hay que replicar el ajuste (calib.json, T = 1) para no romper las probabilidades.
-- El repositorio no registra descargas ni likes en el momento de la consulta, y el autor es un particular, no un laboratorio con historial verificable. La validación publicada es interna al autor.
-- Idiomas soportados no disponibles: no se puede asumir cobertura multilingüe para castellano ni para otras lenguas.
-- Licencia MIT para las contribuciones del autor y Apache-2.0 para el modelo base Qwen3.5-4B: el uso comercial es posible, pero conviene revisar el fichero NOTICE y las atribuciones incluidas en el repositorio.
-- No se documentan sesgos conocidos ni dominios de exclusión en la información proporcionada.
+- La model card declara explícitamente que el modelo no constituye asesoramiento legal, fiscal ni de inversión.
+- Riesgo de alucinación y de calibración excesiva: aunque la confianza ≥0,90 tiene un error del 2,5% en la suite de validación, ese umbral solo se alcanza en el 34,8% de las decisiones, de modo que la mayoría de consultas quedan por debajo y requieren revisión.
+- Rendimiento moderado en tareas visuales de localización: ScreenSpot-Pro cae al 51,7% y ScreenSpot-v2 sin marcas al 56,3%, insuficiente para automatización sin verificación.
+- Dependencia estricta de vLLM ≥ 0.30.0: versiones anteriores producen respuestas incorrectas con batching de peticiones largas en la arquitectura híbrida.
+- Idiomas soportados no documentados; no se puede garantizar calidad fuera del inglés sin evaluación adicional.
+- Longitud de contexto no especificada en la información disponible, lo que impide dimensionar despliegues de contexto largo con precisión.
+- La licencia MIT cubre las contribuciones del autor, pero el modelo base Qwen3.5-4B está bajo Apache-2.0 y las atribuciones figuran en `NOTICE`; conviene revisarlas antes de uso comercial.
+- Modelo con pocas descargas (16) y sin likes, lo que sugiere una validación comunitaria limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/caiovicentino1/Eikos-4B-FP8
-- Modelo base: https://huggingface.co/caiovicentino1/Eikos-4B
-- Imagen de presentación de Eikos: https://huggingface.co/caiovicentino1/Eikos-4B/resolve/main/assets/eikos_launch.png
-- No se han encontrado en la búsqueda web enlaces relevantes al modelo; los resultados devueltos no guardan relación con Eikos-4B ni con el autor.
+- Hugging Face: https://huggingface.co/caiovicentino1/Eikos-4B-FP8
+- Modelo base en Hugging Face: https://huggingface.co/caiovicentino1/Eikos-4B
+- Imagen de portada: https://huggingface.co/caiovicentino1/Eikos-4B/resolve/main/assets/eikos_launch.png
+- Sección de imágenes de la model card: https://huggingface.co/caiovicentino1/Eikos-4B#images-serve-v13
+- Repositorio de llm-compressor (herramienta de cuantización): no disponible en la información proporcionada
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

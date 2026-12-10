@@ -49,29 +49,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Munich Tourist Board: Media relations | simply Munich",
-      "url": "https://www.munich.travel/en/topics/b2b/media-relations",
-      "snippet": "Media portal Looking for high-quality image and video material on Munich? The München Tourismus media portal provides you with …"
+      "title": "Wikipedia",
+      "url": "https://www.wikipedia.org/",
+      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
     },
     {
-      "title": "Image archive – film and photo service | simply Munich",
-      "url": "https://www.munich.travel/en/topics/b2b/news/film-and-photo-service",
-      "snippet": "We can currently provide you with over 3,700 photos and more than 100 films. All the material can be conveniently downloaded from …"
-    },
-    {
-      "title": "Simply Munich: The Official Travel Guide",
-      "url": "https://www.munich.travel/en",
-      "snippet": "Sights, art and culture, gastronomy, stores, fantastic surroundings, events The best tips for your visit to Munich"
-    },
-    {
-      "title": "Bildarchiv – Film- und Fotoservice | einfach München",
-      "url": "https://www.muenchen.travel/artikel/b2b/aktuelles/film-und-fotoservice",
-      "snippet": "Wir können Ihnen derzeit über 3.700 Fotos und über 100 Filme zur Verfügung stellen. Das gesamte Material lässt sich nach einer …"
-    },
-    {
-      "title": "München Tourismus: Media Relations | einfach München",
-      "url": "https://www.munich.travel/artikel/b2b/media-relations",
-      "snippet": "Im Medienportal von München Tourismus stehen Ihnen über 3.700 Fotos und mehr als 100 Filme zur Verfügung. Nach einer …"
+      "title": "Wikipedia, the free encyclopedia",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "snippet": "Wikipedia is written by volunteer editors and hosted by the Wikimedia Foundation, a non-profit organization that also hosts a range of …Read more"
     }
   ]
 }

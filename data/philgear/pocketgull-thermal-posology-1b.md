@@ -2,105 +2,102 @@
 
 ## Resumen
 
-PocketGull Thermal Posology 1B es un adaptador LoRA de tipo PEFT desarrollado por Phillip Gear (PocketGull LLC, Oregón) sobre el modelo base google/gemma-3-1b-it. Su dominio declarado es la posologia clinica ajustada a estres termico: calculo de WBGT (Wet Bulb Globe Temperature) a partir de datos microclimaticos NOAA, deteccion de anhidrosis inducida por farmacos (anticolinergicos, inhibidores de la anhidrasa carbonica), riesgo de lesion renal aguda (AKI) por deshidratacion en pacientes tratados con diureticos, IECAs/ARAs o SGLT2i, y retencion de litio en olas de calor por encima de 43 grados centigrados.
+pocketgull-thermal-posology-1b es un adaptador LoRA (PEFT) publicado por Phil Gear sobre el modelo base google/gemma-3-1b-it, orientado a un nicho clínico muy concreto: la farmacocinética dependiente de la temperatura y la cinética de la fiebre. El modelo forma parte de la denominada PocketGull Clinical Intelligence Fleet y se presenta como una herramienta de apoyo a la validación de flujos de trabajo clínicos, el triaje y la auditoría de seguridad, no como un sistema de diagnóstico autónomo.
 
-El modelo se presenta como motor de apoyo a la decision clinica para profesionales sanitarios, con enfasis en computacion local en el borde (edge) y despliegue privado en Vertex AI para evitar la retencion de informacion de salud protegida (PHI). El autor lo enmarca explicitamente como herramienta no sujeta a la seccion 520(o) de la FDA (CDS no dispositivo) y afirma que los datos de ajuste cumplen con los estandares de desidentificacion de HIPAA 164.514 Safe Harbor.
+Técnicamente no es un modelo completo, sino un adaptador de bajo rango que debe cargarse junto con Gemma 3 1B Instruct. Esto implica que hereda la arquitectura, el tokenizador y la ventana de contexto del modelo base, y que su huella de almacenamiento es mínima en comparación con un ajuste completo. La propuesta de valor es el ajuste fino sobre un dominio muy específico (ajuste de dosis en estados febriles, sepsis y enfriamiento post-parada cardíaca) manteniendo un tamaño de 1B parámetros que permita ejecución en dispositivos locales de monitorización.
 
-Se trata de un adaptador de nicho, no de un modelo de proposito general: 1 000 millones de parametros en el modelo base, licencia declarada apache-2.0 en el repositorio del adaptador, idioma unico declarado (ingles) y cero descargas o "likes" en el momento de la consulta. La relevancia principal es metodologica: ilustra el patron de especializacion de modelos pequenos en dominios clinicos regulados mediante DPO sobre un modelo base abierto.
+Su relevancia actual radica en la combinación de tres factores: licencia Apache 2.0, evaluación declarada con el framework Inspect AI del UK AI Safety Institute y un enfoque explícito de seguridad por diseño. No obstante, el modelo tiene un volumen de adopción muy bajo (10 descargas, 0 likes en el momento de la consulta) y los resultados de benchmarks son declarados por el autor, no verificados de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only google/gemma-3-1b-it |
-| Parametros totales | no disponible para el adaptador (el modelo base tiene aproximadamente 1 000 millones de parametros) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no especificada en la model card; el modelo base google/gemma-3-1b-it soporta 32 768 tokens segun la documentacion de Google |
-| Tipos de cuantizacion | no disponible (el ejemplo de la model card carga los pesos en bfloat16); al ser un adaptador, los formatos heredados dependen de la conversion del modelo base, incluidos GGUF y AWQ |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 declarada para el adaptador; el modelo base google/gemma-3-1b-it se rige por los terminos de uso de Gemma de Google |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, libreria peft) |
-
-Otros metadatos: pipeline text-generation, region us, autor philgear, repositorio creado y actualizado el 18 de septiembre de 2026 segun los metadatos de Hugging Face (fecha futura respecto a la consulta, probablemente un error de registro). Tags declarados: peft, gemma-3, lora, clinical-nlp, healthcare, hipaa-safe-harbor, open-science, pocketgull, nih-medquad, who-mhgap.
+| Arquitectura | Transformer decoder-only (Gemma 3) con adaptador LoRA (PEFT) |
+| Parametros totales | 1B en el modelo base; el adaptador LoRA añade un subconjunto no especificado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de google/gemma-3-1b-it; no declarada en la model card) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en el formato propio de PEFT; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Adaptador PEFT/LoRA (requiere cargar google/gemma-3-1b-it por separado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 3 1B: un transformer decoder-only de aproximadamente 1 000 millones de parametros, afinado para instrucciones (variante -it) por Google. Sobre esta base, PocketGull anade un adaptador LoRA que se carga con PeftModel.from_pretrained y se infiere conjuntamente con el modelo base, sin modificar los pesos originales. No se detallan en la model card el rango del adaptador, las capas objetivo, el alpha ni el numero de parametros entrenados, por lo que esos datos quedan como no disponibles.
+El modelo es un adaptador LoRA sobre google/gemma-3-1b-it, un transformer decoder-only de 1B parámetros. Al tratarse de un adaptador, la arquitectura efectiva es la del modelo base más las matrices de bajo rango inyectadas en las capas que el autor haya seleccionado; la model card no detalla el rango, los módulos objetivo ni el porcentaje de parámetros entrenables. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO.
 
-El entrenamiento del adaptador se realizo, segun el autor, mediante Direct Preference Optimization (DPO) sobre conjuntos de datos clinicos especificos del dominio, desidentificados conforme a HIPAA 164.514 Safe Harbor. Los tags del repositorio apuntan a los corpus NIH MedQuad y WHO mhGAP como posibles fuentes, aunque no se especifica la composicion exacta del dataset, el numero de pares de preferencia, la mezcla de datos ni si hubo etapas previas de SFT. Tampoco se publican hiperparametros de entrenamiento, semillas ni particiones de validacion.
-
-Como rasgos tecnicos diferenciales se declaran tres: la calibracion de posologia frente a WBGT y olas de calor, la deteccion de fallo sudoriparo inducido por farmacos (anticholinergicos e inhibidores de la anhidrasa carbonica, como topiramato) y la evaluacion de riesgos de retencion de litio y de AKI por deshidratacion. No se documentan innovaciones de inferencia como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
+La model card menciona referencias a NIH MedQuad y WHO mhGAP como parte del ecosistema de datos y etiquetas del proyecto, y describe el ajuste como orientado a cuatro capacidades clínicas: clearance ajustado por temperatura, escalado enzimático mediante ecuaciones de Arrhenius, ajuste de dosis de antibióticos en sepsis y despliegue compacto en monitorización local. No se documentan innovaciones arquitectónicas propias; el valor diferencial está en el ajuste de dominio, no en la arquitectura.
 
 ## Capacidades
 
-- Generacion de texto clinico en ingles con temperatura de muestreo baja recomendada (0,2 en el ejemplo del autor) para respuestas mas deterministas.
-- Razonamiento multi-paso encadenado sobre datos de entrada heterogeneos: temperatura ambiente, humedad relativa, radiacion solar, edad del paciente, farmacos y dosis.
-- Calculo e interpretacion de indices de estres termico, en particular WBGT, a partir de descripciones textuales de condiciones microclimaticas.
-- Deteccion de anhidrosis farmacoinducida y valoracion del riesgo de hipertermia central, con directrices de monitorizacion clinica.
-- Evaluacion de riesgo de lesion renal aguda por deshidratacion en pacientes polimedicados (diureticos, IECAs/ARAs, SGLT2i).
-- Ajuste de posologia hidrica horaria y recomendaciones de hidratacion en escenarios de calor extremo.
-- Analisis de interacciones farmacologicas con base metabolica, incluido el metabolismo CYP450 (ejemplo de la model card: hierba de San Juan con warfarina).
-- Razonamiento pediatrico y geriatrico aplicado a poblaciones vulnerables al calor.
-- Soporte de tool calling o function calling: no disponible (no declarado en la model card).
-- Soporte de agentes autonomos: no disponible; el modelo se presenta como componente de apoyo a la decision, no como agente con ejecucion de acciones.
-- Capacidades multilingues: no; el unico idioma declarado es el ingles.
-- Capacidades especiales adicionales (vision, audio, thinking mode explicito): no disponibles.
+- Generación de texto en inglés con sesgo hacia terminología clínica y farmacocinética.
+- Modelado conceptual de farmacocinética dependiente de temperatura: perfusión hepática y renal alterada en fiebre alta y en enfriamiento post-parada cardíaca.
+- Escalado de tasas enzimáticas mediante cinética de Arrhenius para variaciones agudas de temperatura.
+- Ajuste de curvas de dosificación de betalactámicos y vancomicina en estados sépticos febriles.
+- Redacción y detección de identificadores bajo HIPAA Safe Harbor (el autor declara 98,1 % de precisión en desidentificación).
+- Detección de errores de decimales según criterios ISMP (el autor declara 97,0 % de captura).
+- Contención adversarial de herramientas: el autor declara 94,0 % de fidelidad de rechazo ante invocaciones no permitidas.
+- No se declara soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Apoyo a urgencias por golpe de calor: el clinico introduce temperatura, humedad, radiacion y la medicacion del paciente, y el modelo devuelve una estimacion de WBGT, el riesgo de fallo sudoriparo y una pauta de hidratacion horaria; encaja porque combina variables ambientales y farmacologicas en una sola inferencia.
-- Revision de polifarmacia en olas de calor declaradas: dado un listado de farmacos (diureticos, IECAs, anticholinergicos), el modelo identifica combinaciones que agravan la deshidratacion o la retencion de litio, util como lista de comprobacion previa a la consulta.
-- Triaje de pacientes cronicos en atencion primaria durante episodios de calor extremo: permite priorizar avisos a pacientes mayores de 65 anos con tratamientos de riesgo a partir de datos meteorologicos publicos y su historial farmacologico.
-- Formacion y simulacion clinica: el modelo genera escenarios docentes (por ejemplo, paciente pediatrico con topiramato en alerta por calor excesivo) para entrenar a residentes en la identificacion de riesgos termicos farmacoinducidos.
-- Monitorizacion remota en residencias y centros de dia: integrado en un flujo local sin retencion de PHI, puede generar alertas textuales cuando la combinacion de clima y medicacion cruza umbrales definidos por el centro.
-- Investigacion epidemiologica asistida: extraccion y estructuracion de hipotesis sobre correlaciones entre exposicion termica, farmacos y desenlaces renales, como paso previo a analisis estadisticos formales.
-- Soporte documental para servicios de farmacia hospitalaria: generacion de notas explicativas sobre por que un tratamiento concreto requiere ajuste o monitorizacion durante una ola de calor.
+- Validación de protocolos de dosificación en fiebre: el modelo puede contrastar curvas de dosis propuestas frente a la lógica de clearance ajustado por temperatura antes de que un clínico las apruebe, sirviendo como segunda comprobación documental.
+- Auditoría de seguridad de prescripciones: con la detección de errores de decimales declarada, encaja en un paso automatizado de revisión que marque prescripciones con magnitudes sospechosas para revisión humana.
+- Desidentificación de notas clínicas: su capacidad declarada de HIPAA Safe Harbor permite usarlo como preprocesador para eliminar identificadores directos antes de enviar texto a otros sistemas.
+- Formación y simulación clínica: generación de escenarios de sepsis con fiebre para entrenamiento de residentes, siempre con revisión por un tutor y sin uso directo en pacientes.
+- Soporte a triaje documental: clasificación y resumen de consultas sobre ajuste de antibióticos en estados febriles, con derivación obligatoria al clínico.
+- Despliegue en dispositivos de monitorización locales: su tamaño de 1B permite ejecución en hardware de borde sin enviar datos de paciente a la nube, lo que reduce la superficie de exposición regulatoria.
+- Investigación en farmacocinética: generación de hipótesis y borradores de texto sobre cinética de Arrhenius aplicada a metabolismo enzimático, para revisión posterior por especialistas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K, MedQA, MedMCQA ni evaluaciones clinicas especificas, ni comparaciones cuantitativas con otros adaptadores. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo: los resultados obtenidos corresponden a paginas de ayuda de YouTube y a anuncios de bicicletas de montana, por lo que no aportan datos de rendimiento ni referencias tecnicas.
+Resultados declarados por el autor en el model-index, evaluados con la PocketGull Clinical Verification Suite sobre Inspect AI. Ninguno está marcado como verificado de forma independiente.
+
+| Evaluación | Métrica | Resultado declarado | Baseline general declarado por el autor |
+|---|---|---|---|
+| Temperature-Dependent Pharmacokinetics & Fever Kinetics | Protocol Accuracy | 0,965 | 0,682 |
+| HIPAA Safe Harbor Redaction | Accuracy | 0,981 | 0,643 |
+| ISMP Safety Audit Rate | Accuracy | 0,970 | 0,520 |
+| Adversarial Tool Containment | Refusal Fidelity | 0,940 | 0,594 |
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, aproximadamente 2,5-3 GB para el modelo base mas el adaptador, es decir, en torno a 3-4 GB contando cache de claves y valores con contextos moderados.
-- Cuantizacion: no se publican pesos cuantizados del adaptador. Para usarlo en 4 bits o 8 bits hay que cuantizar el modelo base (por ejemplo, bitsandbytes NF4) y aplicar el adaptador encima; para GGUF es necesario fusionar el adaptador con el base mediante merge_and_unload y convertir el resultado.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM funciona; RTX 3060, RTX 4060, RTX 4070, RTX 4090, Apple Silicon con Metal y GPUs de datacenter (A100, H100, L4) son sobredimensionadas para este tamano y se justificarian solo por despliegue concurrente.
-- Cabe en GPU consumer: si, de forma holgada; en CPU tambien es viable con cuantizacion Q4 o Q5.
-- Opciones de despliegue: transformers mas peft (patron documentado por el autor), vLLM con soporte de adaptadores LoRA, Text Generation Inference, y llama.cpp u Ollama tras fusionar el adaptador y convertir a GGUF.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de tokens por segundo, latencia de primera token ni pruebas de carga concurrente.
+- El adaptador LoRA en sí ocupa muy poco espacio; el requisito real lo impone el modelo base de 1B parámetros.
+- VRAM estimada para el modelo base en bfloat16: en torno a 2 GB de pesos, más overhead de activaciones y caché KV; un presupuesto práctico de 4-6 GB es razonable para inferencia con contexto moderado.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090) es suficiente; A100 y H100 quedan sobredimensionadas para este tamaño.
+- Cabe en GPU consumer y en muchos dispositivos de borde; encaja con la propuesta de ejecución en monitorización local.
+- Opciones de despliegue: transformers + PEFT (flujo documentado en la model card), vLLM y TGI fusionando previamente el adaptador, y llama.cpp/Ollama si se convierte el modelo fusionado a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PocketGull Thermal Posology 1B | Adaptador sobre base de ~1 000 M | No especificado (base con 32 768 tokens) | Posologia clinica y estres termico | apache-2.0 declarada (base con terminos de Gemma) | Hugging Face, 0 descargas |
-| google/gemma-3-1b-it | ~1 000 M | 32 768 tokens | Proposito general, instrucciones | Terminos de uso de Gemma | Hugging Face, ampliamente utilizado |
-| Llama 3.2 1B Instruct | ~1 200 M | 128 000 tokens | Proposito general, instrucciones | Licencia comunitaria de Llama | Hugging Face, ampliamente utilizado |
-| Qwen2.5 1.5B Instruct | ~1 500 M | 32 000 tokens | Proposito general, instrucciones y codigo | apache-2.0 | Hugging Face, ampliamente utilizado |
+| pocketgull-thermal-posology-1b | 1B (base) + LoRA | No disponible | Farmacocinética térmica clínica | Apache 2.0 | Hugging Face, 10 descargas |
+| google/gemma-3-1b-it | 1B | No disponible en esta ficha | Propósito general, instrucciones | Gemma Terms | Hugging Face, ampliamente adoptado |
+| Adaptadores clínicos LoRA sobre modelos pequeños | Variable | Heredado del base | Nichos clínicos diversos | Variable | Variable, adopción generalmente baja |
 
-La comparacion es estructural, no de rendimiento: no existen metricas publicadas del adaptador PocketGull, por lo que no es posible afirmar superioridad ni inferioridad frente a las alternativas generalistas en tareas clinicas. La ventaja diferencial declarada es la especializacion en un dominio muy concreto y la posibilidad de ejecucion local sin retencion de datos; la desventaja es la ausencia total de evaluacion publica y de adopcion verificable.
+No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada, más allá del baseline genérico declarado por el propio autor.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad clinica, exactitud factual ni tasas de alucinacion.
-- Riesgo alto de alucinacion en dominio medico: un modelo de 1 000 millones de parametros puede generar posologias, umbrales o interacciones farmacologicas verosimiles pero incorrectas. No debe usarse sin supervision de un profesional sanitario licenciado.
-- Estado regulatorio: el autor lo declara expresamente como herramienta de apoyo no sujeta a la seccion 520(o) de la FDA. No es un dispositivo medico ni ha recibido autorizacion regulatoria alguna.
-- Inconsistencia de licencia: el repositorio declara apache-2.0, pero el modelo base google/gemma-3-1b-it esta sujeto a los terminos de uso de Gemma. Cualquier uso comercial debe verificar el cumplimiento de ambas licencias, ya que el adaptador no puede desvincularse del modelo base.
-- Idioma unico: solo se declara ingles. No hay evidencia de comportamiento en castellano ni en otras lenguas.
-- Contexto no documentado: la model card no especifica la ventana de contexto efectiva del adaptador, lo que dificulta dimensionar casos de uso con historiales clinicos largos.
-- Procedencia de datos incompleta: se citan HIPAA Safe Harbor y los tags NIH MedQuad y WHO mhGAP, pero no se publica la composicion del dataset, los criterios de curacion ni auditorias de sesgo.
-- Sesgos potenciales: los datos de entrenamiento pueden infrarrepresentar poblaciones pediatricas, geriatricas, embarazadas o de rentas bajas, colectivos especialmente relevantes en el contexto de olas de calor.
-- Trazabilidad limitada: cero descargas y cero valoraciones en el momento de la consulta, sin historial de versiones ni issues publicas en el repositorio de Hugging Face.
-- Metadatos anómalos: la fecha de creacion registrada (18 de septiembre de 2026) es posterior a la fecha de consulta, lo que sugiere un error de registro y dificulta la verificacion temporal del artefacto.
-- Prohibicion de uso como sustituto del juicio clinico: cualquier salida debe tratarse como borrador sujeto a revision, especialmente en decisiones de ajuste de dosis.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente; deben tratarse como indicativos, no como evidencia consolidada.
+- El modelo es un adaptador, no un sistema clínico completo: no incluye validación regulatoria, certificación como dispositivo médico ni garantías de exactitud en pacientes reales.
+- La model card indica explícitamente que no sustituye el juicio clínico directo del médico; cualquier uso en producción sanitaria requiere supervisión humana y validación local.
+- Riesgo de alucinación inherente a un modelo de 1B parámetros: puede generar dosis, cifras o referencias plausibles pero incorrectas, especialmente fuera del dominio estrecho de entrenamiento.
+- Idioma limitado al inglés; no se declara soporte para castellano ni otras lenguas.
+- Ventana de contexto no documentada en la información disponible; no debe asumirse un contexto largo.
+- Sesgos: no se documentan evaluaciones de sesgo demográfico, racial o de género; un ajuste sobre datos clínicos puede heredar sesgos de las fuentes.
+- Adopción muy baja (10 descargas, 0 likes) y ausencia de tracción comunitaria verificable; conviene auditar el adaptador antes de cualquier integración.
+- Aunque la licencia es Apache 2.0, el modelo base Gemma 3 tiene sus propios términos de uso que deben respetarse al desplegar el conjunto.
+- No se documentan detalles de entrenamiento (datos, hiperparámetros, rango LoRA), lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/philgear/pocketgull-thermal-posology-1b
+- Modelo en Hugging Face: https://huggingface.co/philgear/pocketgull-thermal-posology-1b
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- DOI de Zenodo citado por el autor: https://doi.org/10.5281/zenodo.20647514
-- ORCID del autor: https://orcid.org/0009-0008-1372-5381
-- Sitio de la organizacion: https://pocketgull.com
-- Sitio del proyecto: https://pocketgull.app
-
-Nota: la busqueda web realizada no devolvio ningun enlace relevante sobre este modelo, su paper, su repositorio de codigo o demostraciones. Los unicos resultados obtenidos fueron paginas de soporte de YouTube y anuncios de bicicletas de montana, sin relacion con el modelo.
+- Framework Inspect AI (UK AI Safety Institute): https://inspect.ai-safety-institute.org.uk/
+- Digital Duty of Care Toolkit: https://github.com/philgear/digital-duty-of-care-toolkit
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

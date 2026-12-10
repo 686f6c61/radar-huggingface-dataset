@@ -69,7 +69,7 @@
     {
       "task": "Korean decision making",
       "dataset": "Korean Jev Decision Index v0.2",
-      "metric": "Korean Jev Decision Index (official score.py, self-measured)",
+      "metric": "Korean Jev Decision Index (official score.py)",
       "value": 72.02
     }
   ],

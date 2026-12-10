@@ -2,100 +2,99 @@
 
 ## Resumen
 
-CyberFly-01 es un checkpoint multimodal "baked" (fusionado) construido sobre MiniCPM-o 4.5 y publicado por el usuario wzsxb233. Consiste en la fusión del backbone de lenguaje del modelo base `openbmb/MiniCPM-o-4_5` (revisión fijada `503e754207c94da6bb26850b4469f367c9ea3582`) con una actualización LoRA/QLoRA ligera denominada CyberFly v3, orientada a una interfaz de IA encarnada (embodied AI). El artefacto público es exclusivamente el checkpoint fusionado: no se distribuye el adaptador LoRA, el estado del optimizador ni los ejemplos de entrenamiento.
+CyberFly-01 es un checkpoint fusionado (baked) del modelo multimodal MiniCPM-o 4.5 de OpenBMB, publicado por el usuario wzsxb233. Sobre la base congelada de MiniCPM-o 4.5 se aplicó un ajuste ligero de tipo QLoRA/LoRA de solo lenguaje (denominado CyberFly v3), tras lo cual los pesos resultantes se fusionaron en un único artefacto público. El objetivo declarado no es mejorar las capacidades generales del modelo, sino servir de interfaz auditable entre un modelo multimodal y un entorno de IA encarnada (un conector MaleCNS y un cuerpo de mosca simulado en MuJoCo).
 
-El modelo tiene 9.371.787.666 parámetros (~9,37 mil millones) y ocupa 18,8 GB en el repositorio, distribuido en formato safetensors junto al tokenizador, la configuración, la procedencia y las sumas de comprobación. La actualización CyberFly v3 fue muy corta (150 pasos supervisados, 420 ejemplos de entrenamiento y 20 de evaluación, con 1.916.928 parámetros entrenables) y su propósito declarado es validar la ruta de publicación y una comprobación fija de decisión textual, no establecer una competencia conductual amplia.
+El modelo conserva la arquitectura y los módulos multimodales del MiniCPM-o 4.5 original, que quedaron congelados durante el ajuste. El update consistió en 150 pasos supervisados sobre 420 ejemplos de entrenamiento y 20 de evaluación, con 1.916.928 parámetros entrenables. El checkpoint tiene 9.371.787.666 parámetros totales y un repositorio de 18,8 GB en formato safetensors con código personalizado.
 
-Su relevancia es de nicho: sirve como interfaz auditable entre un modelo multimodal y un runtime externo de conectoma y cuerpo (MaleCNS, MuJoCo, FlyBody, FlyGym) para experimentos reproducibles de IA encarnada. No es un modelo de propósito general ni un sustituto del modelo base.
+Su relevancia es acotada y experimental: se presenta como una pieza de investigación sobre interfaces de modelos multimodales auditables y sobre cómo enrutar estados ocultos de un modelo de lenguaje hacia puertos numéricos declarados. El autor advierte explícitamente que no debe interpretarse como un agente consciente, un cerebro biológico de mosca ni un sistema de vuelo autónomo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Multimodal, heredada de MiniCPM-o 4.5 (backbone de lenguaje MiniCPM-o 4.5); detalle interno no disponible |
-| Parámetros totales | 9.371.787.666 (~9,37 mil millones) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | No disponible (solo se publican pesos en safetensors; no se mencionan GGUF, AWQ, GPTQ ni otros) |
-| Idiomas soportados | No disponible; el ejemplo de uso de la model card incluye una instrucción en chino |
-| Licencia | No especificada en el repositorio; se indica que se aplican los términos de la licencia upstream de MiniCPM-o 4.5 y las condiciones de `NOTICE.md` |
-| Formato de pesos | safetensors (checkpoint fusionado, más tokenizador y configuración) |
+| Arquitectura | Transformer multimodal (MiniCPM-o 4.5, base congelada); ajuste LoRA/QLoRA fusionado |
+| Parámetros totales | 9.371.787.666 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; el ajuste se hizo en QLoRA) |
+| Idiomas soportados | no disponible (heredados del modelo base) |
+| Licencia | Gizzai Sense License v1.1 para el derivado; componentes upstream de MiniCPM bajo sus licencias originales |
+| Formato de pesos | safetensors (con código personalizado, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-CyberFly-01 hereda la arquitectura multimodal de MiniCPM-o 4.5. Durante la actualización CyberFly v3, el backbone de lenguaje y los módulos multimodales del modelo base se mantuvieron congelados, salvo los 1.916.928 parámetros entrenables de la actualización LoRA/QLoRA que después se fusionó en los pesos. La model card no detalla la composición del dataset de entrenamiento, el número de tokens empleados ni si hubo fases de RLHF o DPO; únicamente indica 420 ejemplos de entrenamiento y 20 de evaluación repartidos en 150 pasos supervisados.
+CyberFly-01 parte de `openbmb/MiniCPM-o-4_5` (revisión `503e754207c94da6bb26850b4469f367c9ea3582`), un modelo multimodal que conserva sus módulos de visión y audio congelados. El ajuste CyberFly v3 fue un update de solo lenguaje de 150 pasos supervisados, con 420 ejemplos de entrenamiento y 20 de evaluación, y 1.916.928 parámetros entrenables. No se libera el adaptador LoRA por separado ni el estado del optimizador: el artefacto público es únicamente el checkpoint fusionado junto con tokenizer, configuración, procedencia y sumas de verificación.
 
-La innovación declarada no está en el entrenamiento, sino en la forma de publicación y en la interfaz: el checkpoint se distribuye "baked" para cargarse como un modelo estándar (sin `adapter_model.safetensors` ni directorio PEFT), y se acopla a un runtime externo que enruta el estado oculto del modelo a través de puertos numéricos declarados. Tanto el conectoma como el cuerpo son componentes de runtime separados y no están integrados en los pesos de MiniCPM, por lo que el checkpoint por sí solo no simula un cerebro ni controla un cuerpo en MuJoCo.
+La innovación declarada no está en el entrenamiento sino en el empaquetado y la interfaz: el modelo se expone a través de un servicio compatible con MiniCPM (transporte OpenAI, URL local) y un runtime complementario que enruta la salida del modelo hacia un conector MaleCNS y un cuerpo MuJoCo. El connectome y el cuerpo son componentes de runtime separados y no están integrados en los pesos de MiniCPM. La validación del update se limitó a una comprobación fija de decisión textual, no a una competencia conductual amplia.
 
 ## Capacidades
 
-- Generación de texto y explicaciones: el checkpoint se carga como un modelo MiniCPM-o estándar y responde a prompts de lenguaje.
-- Codificación multimodal: los módulos multimodales del modelo base se conservan, aunque quedaron congelados durante la actualización. No se detalla qué modalidades concretas cubre la release.
-- Interfaz con conectoma y cuerpo: puede emitir propuestas o explicaciones que el runtime valida antes de aplicarlas a puertos numéricos (conector MaleCNS, cuerpo MuJoCo). La respuesta del modelo se trata como propuesta, no como acción.
-- Planificación textual acotada: el ejemplo de uso documentado incluye un comando `bridge plan` que produce un plan a partir de un estado numérico en JSON.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (thinking mode): no disponible en la información proporcionada.
-- Síntesis de voz: no disponible en este repositorio. El artefacto no incluye los ficheros opcionales `assets/token2wav/` (`flow.pt`, `hift.pt`, `campplus.onnx`, `speech_tokenizer_v2_25hz.onnx`) de la distribución upstream de MiniCPM.
-- Idiomas: no especificado. La model card no declara cobertura multilingüe propia.
+- Generación de texto y explicaciones en el marco del protocolo CyberFly (por ejemplo, explicar el estado de la mosca a partir de un JSON de estado).
+- Capacidades multimodales heredadas de MiniCPM-o 4.5 (visión y audio), aunque los módulos correspondientes quedaron congelados y no se validaron en este release.
+- Integración con un runtime externo que traduce las propuestas del modelo en acciones validadas sobre un cuerpo MuJoCo.
+- Soporte de tool calling / function calling: no disponible de forma explícita en la información proporcionada.
+- Razonamiento multi-paso y agentes: no se declara como capacidad validada; el modelo emite propuestas que el entorno debe validar.
+- Capacidades multilingües: no disponibles; el ejemplo de uso aparece en chino.
+- Modo thinking: no disponible en la información proporcionada.
+- Generación de voz: no incluida en este artefacto (faltan los assets `token2wav` de MiniCPM); requiere los ficheros del distribución upstream.
 
 ## Casos de uso
 
-- Investigación en interfaces multimodales auditables: emplear el checkpoint para estudiar cómo el estado oculto del modelo se enruta a través de puertos numéricos declarados, con validación explícita de esquemas y rangos en cada paso.
-- Experimentos de IA encarnada con MaleCNS y MuJoCo: alimentar la señal textual del modelo a un conector MaleCNS y a un cuerpo en MuJoCo, con episodios de duración limitada y trayectorias en bruto conservadas para su reanálisis.
-- Demostraciones reproducibles: ejecutar protocolos fijos con semilla y control conocidos, de modo que los resultados puedan repetirse y auditarse fuera del entorno de autor.
-- Evaluación de protocolos de decisión textual: reproducir el holdout textual v3 (40/40 decisiones exactas) como prueba de regresión de la interfaz de decisión.
-- Inspección educativa: examinar de forma didáctica cómo un modelo de lenguaje expone su estado hacia componentes externos mediante puertos numéricos y contratos de validación.
-- Punto de partida para adaptaciones de dominio: usar el checkpoint fusionado como base para nuevos LoRA con un runtime propio, respetando las obligaciones de la licencia upstream.
-- Pruebas de integración de servicios locales: exponer el modelo mediante un servicio compatible con MiniCPM en loopback (`MINICPM_TRANSPORT=openai`, `MINICPM_BASE_URL=http://127.0.0.1:8000/v1`) y validar el flujo completo de extremo a extremo.
+- Investigación sobre interfaces de modelos multimodales auditables: el checkpoint permite inspeccionar cómo un estado oculto del modelo de lenguaje se enruta a puertos numéricos declarados, con procedencia y checksums incluidos.
+- Experimentos controlados de IA encarnada: alimentar la señal del modelo a un conector MaleCNS y a un cuerpo MuJoCo, manteniendo el entorno responsable de las comprobaciones de rango y terminación.
+- Demostraciones reproducibles: el release incluye procedencia y sumas de verificación, lo que facilita repetir experimentos con semilla y protocolo fijos.
+- Evaluación de protocolos de decisión textual: el autor reporta 40/40 decisiones exactas en el holdout textual fijo v3, útil como banco de pruebas de un protocolo concreto.
+- Inspección educativa del enrutamiento de estados: estudiar cómo se mapean direcciones nativas del modelo a ejes del mundo, con la advertencia de que el autor no demuestra que el mapeo sea fiable.
+- Integración en pipelines de servicio compatibles con MiniCPM: exponer el modelo en un servicio local (loopback) con transporte OpenAI para prototipos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de evaluación son específicos de protocolo y se recogen en la model card:
-
-| Prueba | Resultado | Notas |
+| Evaluación | Resultado | Nota |
 |---|---|---|
-| Holdout textual v3 (protocolo fijo) | 40/40 decisiones exactas | Limitado al protocolo textual declarado |
-| Reja física de corriente aprendida | No superada | No cumplió el criterio de llegada a 3 mm ni la retención de 0,5 s |
-| Mapeo de ejes nativos | Las solicitudes ±Z recaen en plantillas ±Y existentes | Indica una limitación de mapeo |
-| Protocolo de memoria M4b (estado aleatorizado, corregido) | Diferencia de grupo −0,20; p exacto de permutación de etiquetas = 0,9326 | Sin efecto positivo específico de olor |
+| Holdout textual fijo v3 | 40/40 decisiones exactas | Limitado a ese protocolo textual |
+| Puerta física de corriente aprendida | No supera la llegada a 3 mm con retención de 0,5 s | Protocolo candidato declarado |
+| Solicitudes nativas ±Z | Caen en plantillas ±Y existentes | Limitación de mapeo de ejes |
+| Protocolo de memoria M4b (estado aleatorizado) | Diferencia de grupo −0,20; p exacto de permutación = 0,9326 | Sin efecto positivo específico de olor |
 
-Los resultados históricos M1–M6 son específicos de protocolo y permanecen en el informe técnico con sus controles y limitaciones; la model card advierte explícitamente que no deben agregarse en una afirmación general de capacidad de vuelo nativa del modelo de lenguaje.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los resultados M1–M6 son específicos de protocolo y no deben interpretarse como capacidad general de vuelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimación a partir del número de parámetros, no confirmada por el autor): aproximadamente 19 GB en fp16/bf16 para los pesos, más overhead de activaciones y caché KV; en torno a 10-12 GB en cuantización de 8 bits y 6-7 GB en 4 bits.
-- GPU recomendadas: A100 40 GB y H100 para fp16/bf16 sin restricciones; RTX 4090 o RTX 3090 (24 GB) para fp16 ajustado o cuantizado.
-- Cabe en GPU de consumo: sí, especialmente con cuantización de 8 o 4 bits; en fp16 requiere tarjetas de 24 GB o superiores.
-- Opciones de despliegue: la model card documenta un servicio local compatible con MiniCPM expuesto por OpenAI-compatible transport en loopback. El soporte concreto en vLLM, llama.cpp, Ollama o TGI no está confirmado en la información proporcionada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 9.371.787.666 parámetros, en FP16 se requerirían aproximadamente 18,7 GB solo para pesos, más overhead de activaciones y del multimodal.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría esperar A100 40/80 GB o H100 para FP16, y GPUs de consumo de gama alta (RTX 4090, 24 GB) solo con cuantización.
+- ¿Cabe en GPU de consumo? Probablemente con cuantización de 8 bits o inferior en GPUs de 24 GB o más; el autor no publica pesos cuantizados.
+- Opciones de despliegue: servicio local compatible con MiniCPM con transporte OpenAI (`MINICPM_TRANSPORT=openai`, `MINICPM_BASE_URL`, `MINICPM_MODEL`); vLLM, llama.cpp, Ollama o TGI no se mencionan en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La búsqueda web no ha devuelto modelos comparables: los resultados apuntan a recursos sobre generación de modelos 3D y activos con nombre similar, sin relación con este checkpoint. El único punto de referencia disponible es el modelo base.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CyberFly-01 | 9.371.787.666 | no disponible | Gizzai Sense License v1.1 (derivado) | Hugging Face, 15 descargas |
+| MiniCPM-o 4.5 (OpenBMB) | no disponible en la información | no disponible | licencia upstream de MiniCPM | Hugging Face (modelo base) |
+| Otros modelos de ~9B multimodales | no disponible | no disponible | variable | no disponible |
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CyberFly-01 | ~9,37 mil millones | No disponible | Específico de protocolo (ver benchmarks) | Términos upstream de MiniCPM-o 4.5 | Hugging Face |
-| MiniCPM-o 4.5 (base) | ~9,37 mil millones | No disponible | No disponible en la información proporcionada | Licencia MiniCPM-o 4.5 | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+La comparación con alternativas de la misma categoría no está disponible en la información proporcionada; el único comparable directo identificable es el propio MiniCPM-o 4.5 del que deriva.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el checkpoint hereda los datos, idiomas y limitaciones multimodales del modelo upstream; no se han documentado sesgos específicos de CyberFly.
-- Riesgo de alucinación: el modelo puede generar texto, planes o explicaciones incorrectas. La actualización CyberFly añade una interfaz de ingeniería, no elimina la alucinación ni el desplazamiento de distribución.
-- Limitación de mapeo de ejes: las solicitudes nativas ±Z recaen en plantillas ±Y existentes.
-- Protocolos no superados: la reja física de corriente aprendida no alcanzó el criterio de 3 mm de llegada y 0,5 s de retención, y el protocolo de memoria M4b corregido no mostró efecto positivo específico de olor.
-- Prohibición de uso indebido: no debe presentarse como un agente consciente o sintiente, como un cerebro biológico o controlador biológicamente equivalente, ni como sistema clínico, crítico para la seguridad o de vuelo autónomo.
-- Entorno de ejecución: debe ejecutarse solo en un entorno aislado (sandbox) y supervisado. El runtime ha de validar cada campo numérico, aplicar comprobaciones de rango, limitar la duración de los episodios y conservar las trayectorias en bruto.
-- Licencia: se aplican las obligaciones de la licencia upstream de MiniCPM-o 4.5. La documentación de CyberFly y las adiciones al runtime se distribuyen solo bajo los términos de `NOTICE.md`; no debe asumirse que una licencia posterior sustituya las obligaciones upstream. Es obligatorio citar MiniCPM-o 4.5 junto con la release CyberFly y, cuando se usen, MaleCNS/flybrain, FlyBody, FlyGym y MuJoCo.
-- Funciones ausentes: la generación de voz requiere los activos `token2wav` de la distribución upstream de MiniCPM y no está disponible en este repositorio.
-- Trazabilidad: todas las cifras reportadas están vinculadas a un checkpoint, protocolo, semilla y control concretos. El checkpoint público no sustituye a un paquete completo de reproducción.
-- Estado de adopción: el repositorio registra 0 descargas y 0 likes, por lo que no cuenta con validación externa de la comunidad.
+- El autor prohíbe presentar el checkpoint como agente consciente, cerebro biológico de mosca, controlador clínicamente equivalente o sistema de vuelo autónomo.
+- El modelo puede generar texto, planes o explicaciones incorrectas; el runtime debe validar cada campo numérico y el entorno debe aplicar comprobaciones de rango y terminación.
+- El update fue de solo 150 pasos y 420 ejemplos; no establece competencia conductual amplia.
+- Las solicitudes nativas ±Z caen en plantillas ±Y, y la puerta física de corriente no supera el criterio de llegada y retención declarado.
+- El protocolo de memoria M4b no muestra efecto positivo específico de olor (p = 0,9326).
+- Los resultados M1–M6 son específicos de protocolo y no deben generalizarse.
+- La licencia del derivado es la Gizzai Sense License v1.1; los componentes upstream conservan sus licencias, y no debe asumirse que una licencia downstream sustituya las obligaciones upstream. Revisar `NOTICE.md` antes de uso comercial.
+- Este artefacto no incluye los assets de síntesis de voz de MiniCPM; la generación de voz no está disponible desde el repositorio.
+- Hereda los sesgos, limitaciones de idioma y limitaciones multimodales del modelo base, no documentados en esta ficha.
+- Debe ejecutarse en entorno aislado y supervisado, preferiblemente offline o en loopback.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wzsxb233/CyberFly-01
 - Modelo base MiniCPM-o 4.5: https://huggingface.co/openbmb/MiniCPM-o-4_5
-- Referencia de licencia y atribución citada en la model card: fichero `NOTICE.md` del runtime CyberFly (sin URL pública en la información proporcionada)
-- Componentes citados para atribución: MaleCNS/flybrain, FlyBody, FlyGym y MuJoCo (sin URL específica en la información proporcionada)
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes. Las búsquedas devuelven recursos sobre generación de modelos 3D y activos con nombre similar, sin relación con este checkpoint.
+- Repositorio de MiniCPM (OpenBMB): no disponible en la información proporcionada
+- Informe técnico CyberFly (M1–M6): no disponible enlace directo en la información proporcionada
+- FlyBody / FlyGym / MuJoCo: no disponible enlace directo en la información proporcionada
+- Licencia Gizzai Sense License v1.1: referenciada en el repositorio (`LICENSE`)
+- NOTICE.md: referenciado en el repositorio

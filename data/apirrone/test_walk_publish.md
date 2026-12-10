@@ -2,77 +2,85 @@
 
 ## Resumen
 
-El modelo `test_walk_publish` es una política de control de locomoción para el robot cuadrúpedo microduck, desarrollada por Antoine Pirrone (apirrone) en el contexto del proyecto pollen-robotics. Se trata de un modelo de aprendizaje por refuerzo (reinforcement learning) que genera comandos de marcha a 50 Hz a partir de 61 observaciones del estado del robot y produce 14 acciones de control. El modelo se distribuye en formato ONNX y está diseñado para ejecutarse de forma perpetua, manteniendo la marcha hasta que se le indique lo contrario mediante el comando `command.idle` durante 0,5 segundos antes de devolver el control al sistema de marcha.
+`test_walk_publish` es una politica de control motriz (locomocion) entrenada mediante aprendizaje por refuerzo para el robot cuadrupedo de codigo abierto microduck, desarrollado por Pollen Robotics. No se trata de un modelo de lenguaje, sino de una red neuronal que mapea observaciones del robot (61 dimensiones) a acciones de control (14 dimensiones) a una frecuencia de 50 Hz, empaquetada en formato ONNX para su ejecucion en el propio robot. El autor del repositorio es `apirrone`.
 
-La relevancia de este modelo radica en que demuestra un flujo completo de entrenamiento y despliegue de políticas RL en robótica real, con el normalizador de observaciones integrado en el propio archivo ONNX, lo que simplifica su uso en el robot. Es un ejemplo de cómo se pueden publicar y compartir políticas de control a través de Hugging Face, con un esquema de manifiesto definido por el propio proyecto microduck. El modelo se entrenó en la rama `publish_policies` del repositorio `pollen-robotics/microduck_rl` (commit `8dc749c4d`), aunque no se especifican los detalles del entrenamiento en la información disponible.
+La politica se describe como "perpetua": una vez activada, mantiene la marcha de forma indefinida hasta que se le indique lo contrario, y el demonio de control del robot gestiona una transicion de 0,5 segundos en modo `command.idle` antes de devolver el control a la marcha base. El normalizador de observaciones esta integrado dentro del fichero `policy.onnx`, por lo que la politica consume observaciones en bruto sin preprocesado externo.
+
+El modelo es relevante en el ambito de la robotica de bajo coste y la investigacion en aprendizaje por refuerzo aplicado a sistemas embebidos: demuestra un flujo completo de publicacion de politicas entrenadas en simulacion y desplegadas en hardware real mediante la libreria `microduck` y la herramienta `robotctl`. Su alcance, no obstante, es muy limitado: es un artefacto de prueba con 11 descargas, sin licencia declarada ni documentacion tecnica detallada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal no especificada (formato ONNX) |
+| Arquitectura | Red neuronal de politica para control motriz (aprendizaje por refuerzo); topologia interna no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de control, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de control robotico) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje); observacion de 61 dimensiones por paso |
+| Tipos de cuantizacion | no disponible (pesos publicados en ONNX) |
+| Idiomas soportados | no aplica |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (policy.onnx) |
+| Formato de pesos | ONNX (`policy.onnx`) y `manifest.json` (esquema 2 del manifiesto de politicas de microduck) |
+| Frecuencia de control | 50 Hz |
+| Dimension de observacion | 61 |
+| Dimension de accion | 14 |
+| Libreria | microduck |
+| Tamano del repositorio | 0,0 GB (redondeado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta del modelo no se detalla en la informacion proporcionada. Se sabe que es un modelo de aprendizaje por refuerzo, probablemente basado en una red neuronal de tipo MLP o similar, dado el tamano reducido del repositorio (0.0 GB) y su uso en un robot con recursos limitados. El modelo recibe 61 observaciones (estado del robot, probablemente incluyendo posiciones de articulaciones, velocidades, orientacion, etc.) y produce 14 acciones (posiblemente torques o posiciones objetivo para las articulaciones). La frecuencia de control es de 50 Hz, lo que implica una inferencia rapida.
+La model card no detalla la arquitectura interna de la red (numero de capas, tipo de capas, funciones de activacion ni numero de parametros). Se sabe que es una politica de aprendizaje por refuerzo que opera como controlador reactivo: recibe un vector de observacion de 61 dimensiones y emite un vector de accion de 14 dimensiones a 50 Hz, lo que sugiere un bucle de control de 20 ms por paso, adecuado para locomocion de un cuadrupedo pequeno.
 
-El entrenamiento se realizo con el repositorio `pollen-robotics/microduck_rl`, en la rama `publish_policies` y el commit `8dc749c4d`. No se especifican los hiperparametros, el numero de timesteps, el algoritmo concreto (PPO, SAC, etc.) ni el entorno de simulacion utilizado. El normalizador de observaciones esta integrado en el archivo `policy.onnx`, lo que significa que el modelo espera observaciones crudas y realiza la normalizacion internamente. El manifiesto asociado (`manifest.json`) sigue el esquema 2 definido en la documentacion del daemon microduck.
+El entrenamiento se realizo en el repositorio `pollen-robotics/microduck_rl`, rama `publish_policies`, commit `8dc749c4d`. No se especifican el numero de pasos de entrenamiento, el simulador utilizado, la composicion de recompensas ni si hubo tecnicas de domain randomization para el transfer a hardware real. El normalizador de observaciones esta embebido en el grafo ONNX, lo que simplifica el despliegue pero impide inspeccionarlo sin abrir el fichero.
 
 ## Capacidades
 
-- Genera comandos de marcha para el robot cuadrupedo microduck a 50 Hz.
-- Mantiene una politica de marcha perpetua hasta que se le envia una senal de idle durante 0,5 segundos.
-- Integra el normalizador de observaciones dentro del propio modelo ONNX, aceptando observaciones crudas.
-- Se puede desplegar mediante la herramienta `robotctl` con comandos como `robotctl policy add` y `robotctl robot do`.
-- Especifico para el robot microduck, con dims de observacion (61) y accion (14) fijas.
-- No es un modelo de lenguaje, vision ni generacion de texto; sus capacidades se limitan al control de locomocion.
+- Locomocion cuadrupeda: genera comandos motores para mantener la marcha del microduck de forma continua.
+- Politica perpetua: mantiene la accion indefinidamente hasta recibir una orden de parada o cambio.
+- Transicion controlada: el demonio del robot ejecuta `command.idle` durante 0,5 s antes de devolver el control a la marcha base, evitando saltos bruscos en las articulaciones.
+- Inferencia en el robot: el formato ONNX permite ejecucion local sin dependencia de servidores externos.
+- Integracion con `robotctl`: instalacion y activacion mediante `robotctl policy add` y `robotctl robot do`.
+- Observaciones en bruto: no requiere pipeline de normalizacion externo.
+- No soporta tool calling, agentes, lenguaje natural, vision ni audio.
 
 ## Casos de uso
 
-- **Control de marcha en robot cuadrupedo microduck**: el modelo se ejecuta directamente en el robot mediante `robotctl`, proporcionando una politica de caminar estable y continua. Es util para pruebas de campo y experimentos de locomocion.
-- **Investigacion en aprendizaje por refuerzo aplicado a robotica**: sirve como punto de partida para comparar politicas entrenadas con diferentes algoritmos o recompensas, ya que se puede cargar y ejecutar en el robot real.
-- **Integracion en sistemas de navegacion**: al ser una politica perpetua, puede combinarse con un planificador de alto nivel que envie comandos de idle para detener la marcha cuando sea necesario, por ejemplo al alcanzar un objetivo o evitar un obstaculo.
-- **Validacion de modelos entrenados en simulacion**: el modelo puede utilizarse para transferir politicas de RL de simulacion al mundo real, evaluando la brecha entre ambos entornos.
-- **Desarrollo de comportamientos complejos**: al poder mantener la marcha indefinidamente, es posible superponer otros comportamientos (giros, paradas) mediante el daemon, creando rutinas completas.
-- **Educacion y demostraciones**: por su simplicidad de despliegue, es adecuado para ensenar conceptos de robotica y RL en laboratorios academicos, mostrando como una politica entrenada se ejecuta en hardware real.
+- Investigacion en locomocion con refuerzo: servir como politica de referencia para comparar algoritmos de RL en el microduck, gracias a su formato ONNX estandar y a la integracion con `robotctl`.
+- Demostraciones educativas: mostrar en talleres y cursos el ciclo completo de entrenamiento en simulacion, publicacion en Hugging Face y despliegue en un robot real de bajo coste.
+- Pruebas de integracion del demonio de control: validar el comportamiento de `command.idle` y las transiciones entre politicas en el firmware del microduck.
+- Benchmark de latencia embebida: medir el coste de inferencia ONNX a 50 Hz en la computadora del robot y evaluar si cumple el presupuesto de 20 ms por ciclo.
+- Base para fine-tuning: punto de partida para entrenar variantes de marcha (terrenos irregulares, velocidades distintas) reutilizando el esquema de manifiesto y el pipeline de publicacion.
+- Validacion de reproducibilidad: al fijar commit y rama del repositorio de entrenamiento, permite reproducir el experimento y verificar la cadena de herramientas de Pollen Robotics.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se proporcionan metricas de rendimiento como velocidad de marcha, consumo energetico, robustez ante perturbaciones o comparaciones con otras politicas de control. Tampoco se indican datos de latencia o throughput de la inferencia ONNX en el hardware del robot.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo es un archivo ONNX de tamano reducido (repositorio de 0.0 GB), por lo que es compatible con hardware embebido de bajo consumo.
-- Se espera que pueda ejecutarse en la computadora del robot microduck (posiblemente una Raspberry Pi u otro SBC con soporte para inferencia ONNX).
-- No se especifican requisitos de VRAM ni GPU; al ser un modelo pequeno, probablemente funcione en CPU.
-- Opciones de despliegue: la herramienta `robotctl` (parte del ecosistema microduck) es el metodo principal. Tambien podria integrarse en entornos ONNX Runtime en Python o C++.
-- No se dispone de datos de latencia o throughput estimados.
+- VRAM estimada: no disponible; al ser una politica de control de dimensiones reducidas (61 entradas, 14 salidas) y repositorio de 0,0 GB, es probable que quepa en memoria muy limitada, pero no hay datos confirmados.
+- GPU recomendadas: no disponibles; el caso de uso previsto es inferencia en la CPU embebida del microduck.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: ONNX Runtime en el robot mediante la libreria `microduck`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: el bucle de control opera a 50 Hz (20 ms por paso), pero no se publican mediciones reales de latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada modelos comparables de control de locomocion para microduck u otros robots cuadrupedos con especificaciones similares. El ecosistema microduck es relativamente nicho y no se dispone de una base de datos publica de politicas RL comparables.
+No disponible. No se han identificado en la informacion proporcionada otras politicas publicadas para el microduck ni modelos comparables de la misma categoria con datos verificables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo es una publicacion de prueba (el nombre `test_walk_publish` lo indica) y no se garantiza su robustez en entornos no controlados.
-- La licencia no esta especificada, lo que limita su uso comercial sin autorizacion explicita del autor.
-- No se proporcionan datos sobre sesgos o alucinaciones (no aplica a un modelo de control), pero si existe riesgo de comportamiento impredecible ante observaciones fuera del rango de entrenamiento.
-- El modelo esta disenado exclusivamente para el robot microduck; no es portable a otros robots sin reentrenamiento.
-- No se especifican limitaciones de contexto (no aplica) ni de idiomas (no aplica).
-- Para uso en produccion, se recomienda verificar el comportamiento en simulacion y realizar pruebas exhaustivas en el robot real antes de un despliegue prolongado.
+- Artefacto de prueba: el nombre `test_walk_publish` y las 11 descargas indican que es un experimento de publicacion, no una politica lista para produccion.
+- Licencia no declarada: no hay permiso explicito de uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
+- Documentacion insuficiente: se desconoce la arquitectura interna, el numero de parametros, el simulador de entrenamiento y las condiciones de transfer a hardware.
+- Comportamiento perpetuo: la politica mantiene la marcha indefinidamente, lo que exige mecanismos externos de parada segura y supervision.
+- Sin garantias de robustez: no se documentan pruebas en terrenos irregulares, pendientes, superficies resbaladizas ni condiciones de iluminacion o carga variables.
+- Acoplamiento al hardware: disenada especificamente para el microduck (61 observaciones, 14 acciones); no es reutilizable en otros robots sin reentrenamiento.
+- Sin capacidades de lenguaje ni vision: no debe evaluarse con criterios de modelos generativos.
+- Riesgo de alucinacion: no aplica en el sentido habitual, pero si existe riesgo de acciones erraticas ante observaciones fuera de distribucion.
 
 ## Enlaces
 
-- [Hugging Face - apirrone/test_walk_publish](https://huggingface.co/apirrone/test_walk_publish)
-- [Repositorio microduck (pollen-robotics)](https://github.com/pollen-robotics/microduck)
-- [Repositorio microduck_rl (pollen-robotics)](https://github.com/pollen-robotics/microduck_rl) (rama `publish_policies`, commit `8dc749c4d`)
-- [Perfil de apirrone en GitHub](https://github.com/apirrone)
-- [Documentacion de control de marcha (DeepWiki)](https://deepwiki.com/apirrone/Open_Duck_Mini/4-walking-control)
-- [Documentacion de modelos ONNX (DeepWiki)](https://deepwiki.com/apirrone/Open_Duck_Mini/6.1-onnx-models)
+- Repositorio en Hugging Face: https://huggingface.co/apirrone/test_walk_publish
+- Repositorio del robot microduck: https://github.com/pollen-robotics/microduck
+- Repositorio de entrenamiento: `pollen-robotics/microduck_rl`, rama `publish_policies`, commit `8dc749c4d`
+- Documentacion del manifiesto de politicas: `docs/policy-manifest.md` en el repositorio del demonio de microduck

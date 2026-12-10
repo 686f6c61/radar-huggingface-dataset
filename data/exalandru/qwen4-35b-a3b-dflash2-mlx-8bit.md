@@ -2,106 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Dflash2-MLX-8bit es un modelo borrador (*drafter*) de decodificación especulativa, cuantizado en 8 bits para el framework MLX de Apple, publicado por el usuario exalandru. No es un modelo generativo autónomo: es un acelerador que predice bloques de 8 tokens (un ancla más 7 propuestas) que el modelo objetivo Qwen4-35B-A3B verifica en una sola pasada, conservando únicamente los tokens aceptados. El resultado es idéntico al de ejecutar Qwen4 solo, pero con mayor velocidad de decodificación.
+Qwen4-35B-A3B-Dflash2-MLX-8bit es un modelo borrador (drafter) para decodificacion especulativa, no un modelo de lenguaje autonomo. Lo publica el usuario exalandru en Hugging Face y deriva del drafter original RadixArk/Qwen4-35B-A3B-Dflash2, un DFlash2 disenado para acelerar la inferencia de Qwen4-35B-A3B. Su funcion es proponer bloques de 8 tokens (un ancla mas 7 propuestas) que el modelo objetivo verifica en una sola pasada, manteniendo exactamente las mismas respuestas que la inferencia sin especulacion.
 
-El modelo deriva de RadixArk/Qwen4-35B-A3B-Dflash2, un drafter DFlash2 de 395 millones de parámetros construido con 5 capas GQA de ventana deslizante que leen las capas 19, 23, 27, 31 y 35 del modelo objetivo. Reutiliza los embeddings, la cabeza de salida y el tokenizador del target. Esta versión concreta aplica cuantización afín de 8 bits con grupo de tamaño 64 sobre las 47 capas lineales, manteniendo los codebooks del selector y las normas en BF16.
+El checkpoint esta cuantizado en MLX con cuantizacion afina de 8 bits y grupo de 64, lo que reduce el peso de 790 MB (BF16) a 539 MB. Segun el autor, el modelo esta pensado para usarse con oMLX 0.8.6 o superior junto a los modelos objetivo de la familia Qwen4-35B-A3B-Uncensored en sus variantes oQ8h, oQ6h, oQ5h y oQ4h, o sus equivalentes oQe. La aceleracion medida en Apple Silicon va de 1,3x en prosa a 2,9x en matematicas.
 
-Su relevancia es práctica: permite acelerar entre 1,8x y 2,2x la inferencia de Qwen4-35B-A3B en hardware Apple Silicon mediante oMLX 0.8.6 o superior, sin alterar la salida del modelo. Es una pieza de infraestructura para despliegues locales en Mac, no un modelo para evaluar por sus capacidades cognitivas.
+Es relevante porque la decodificacion especulativa es una de las tecnicas mas eficaces para reducir la latencia de inferencia sin degradar la calidad, y este checkpoint permite desplegarla en hardware Apple Silicon sin tener que cuantizar el drafter en tiempo de carga. El repositorio tiene 775 descargas y 3 likes, con licencia no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2 drafter (decodificacion especulativa): 5 capas GQA de ventana deslizante |
+| Arquitectura | DFlash2 drafter: 5 capas GQA con ventana deslizante |
 | Parametros totales | 395.158.784 (395M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (hereda el contexto del target Qwen4-35B-A3B) |
-| Tipos de cuantizacion | Afin 8-bit, group size 64 (pesos lineales); BF16 en codebooks del selector, normas y kernels base de convolucion |
-| Idiomas soportados | no disponible (hereda el tokenizador del target) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Afina 8 bits, grupo 64; codebooks y normas en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (libreria MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador DFlash2 para decodificación especulativa. Consta de 5 capas de atención GQA con ventana deslizante que consumen las activaciones de las capas 19, 23, 27, 31 y 35 del modelo objetivo Qwen4-35B-A3B. Propone bloques de 8 tokens: un token ancla más 7 propuestas. No dispone de embeddings ni cabeza de salida propios: toma prestados los del target, junto con su tokenizador. Cuenta con un mecanismo de selección de candidatos basado en dos codebooks (2 × 248.320 × 256) que se mantienen en BF16.
+El modelo es un drafter DFlash2 de 395M parametros compuesto por 5 capas GQA con ventana deslizante que leen las capas 19, 23, 27, 31 y 35 del modelo objetivo Qwen4-35B-A3B. Toma prestados los embeddings, la cabeza de salida y el tokenizador del modelo objetivo, de modo que no necesita vocabulario propio. Propone bloques de 8 tokens: un token ancla mas 7 propuestas que el modelo grande verifica en una unica pasada y acepta o rechaza.
 
-El entrenamiento se realizó sobre el Qwen4-35B-A3B original según RadixArk, autor del checkpoint base (revisión cb9d9b21). RadixArk reporta una longitud media de aceptación de 4,35 tokens por paso de verificación (4,66 en modo greedy) sobre GSM8K, MATH-500, AIME 2026, HumanEval, MBPP y MT-Bench, medido en SGLang. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica es la propia decodificación especulativa por bloques con verificación en una sola pasada del target, que garantiza salida idéntica a la del modelo grande.
+La cuantizacion afecta a las 47 capas lineales (fc, atencion q/k/v/o, gate/up/down del MLP, proyecciones del kernel de convolucion y proyeccion del selector) en afina 8 bits con grupo 64. Los dos codebooks del selector de candidatos (2 x 248.320 x 256) y las normas y kernels base de convolucion se mantienen en BF16; por eso el tamano apenas baja entre niveles de cuantizacion. El autor no detalla el dataset de entrenamiento ni si hubo RLHF o DPO. Segun el modelo original de RadixArk, la longitud media de aceptacion es de 4,35 tokens por paso de verificacion a T=1,0 y 4,66 en modo greedy, medida sobre GSM8K, MATH-500, AIME 2026, HumanEval, MBPP y MT-Bench en SGLang.
 
 ## Capacidades
 
-- Aceleración de decodificación especulativa: predice 8 tokens por bloque para que el target los verifique en una pasada.
-- Salida idéntica al modelo objetivo: no altera el contenido generado, solo reduce la latencia.
-- Compatibilidad con cuantizaciones del target oQ8h, oQ6h, oQ5h y oQ4h de Qwen4-35B-A3B.
-- Integración con oMLX 0.8.6 o superior en Apple Silicon.
-- Funcionamiento con fine-tunes del target (por ejemplo, variantes uncensored), aunque con posible menor tasa de aceptación.
-- No soporta tool calling, agentes, visión ni audio por sí mismo: esas capacidades dependen del modelo objetivo.
-- Capacidades multilingües: heredadas del tokenizador y del target, no documentadas de forma independiente.
+- Decodificacion especulativa: propone 8 tokens por paso (ancla mas 7) para que el modelo objetivo los verifique.
+- Aceleracion de inferencia sin cambios en la salida: el autor afirma que las respuestas son identicas a las de Qwen4 solo.
+- Compatibilidad con oMLX 0.8.6 o superior, con soporte DFlash2.
+- Integracion con los objetivos oQ8h, oQ6h, oQ5h, oQ4h y sus equivalentes oQe.
+- No es un modelo de generacion autonoma: no responde prompts por si mismo, solo asiste al modelo objetivo.
+- No dispone de tool calling, agentes, vision ni audio propios; esas capacidades dependen del modelo objetivo.
 
 ## Casos de uso
 
-- Inferencia local acelerada en Mac: desplegar Qwen4-35B-A3B en Apple Silicon con oMLX y usar este drafter para reducir el tiempo de generación entre 1,8x y 2,2x en modo greedy.
-- Asistentes de código en el escritorio: acelerar la generación de código donde la decodificación especulativa logra las mayores ganancias (hasta 2,9x en matemáticas y buen rendimiento en código).
-- Razonamiento matemático interactivo: aprovechar la mayor tasa de aceptación en tareas de matemáticas para reducir la latencia en sesiones de resolución de problemas.
-- Servicios de chat multi-turno: mantener respuestas idénticas al modelo grande con menor tiempo por token en conversaciones de contexto largo, siempre que el target soporte la ventana necesaria.
-- Sustitución de MTP integrado: en configuraciones donde oMLX solo permite un método de especulación a la vez, usar DFlash en lugar del MTP nativo para obtener mayor throughput.
-- Evaluación de pipelines de cuantización: comparar niveles de cuantización del drafter (4, 5, 6, 8 bits) para ajustar el equilibrio entre tamaño y velocidad en un despliegue concreto.
-- Prototipado de fine-tunes: emparejar el drafter con variantes afinadas del target para medir la tasa de aceptación antes de fijar una configuración de producción.
+- Aceleracion de chat en local con Apple Silicon: desplegar oMLX con Qwen4-35B-A3B-Uncensored-oQ8h-mtp como objetivo y este drafter para reducir la latencia de respuestas largas, con ganancias de hasta 2,1x en decode segun el autor.
+- Generacion de codigo interactiva: en prompts de programacion, el drafter mantiene la coherencia de las respuestas y acelera la salida de bloques de codigo, util en editores con autocompletado asistido.
+- Razonamiento matematico: es donde el autor reporta las mayores ganancias (hasta 2,9x), por lo que resulta adecuado para pipelines de resolucion de problemas paso a paso.
+- Servicio de inferencia con presupuesto de latencia ajustado: al reducir el tiempo por token sin cambiar la salida, permite cumplir objetivos de tiempo de respuesta en APIs internas.
+- Evaluacion comparativa de tecnicas de especulacion: sirve para medir DFlash2 frente a MTP integrado en el mismo objetivo, ya que oMLX solo ejecuta un metodo a la vez.
+- Prototipado en equipos con Mac: permite probar la aceleracion en estaciones de trabajo Apple antes de migrar a infraestructura con SGLang u otros motores.
 
 ## Benchmarks y rendimiento
 
-Datos de velocidad medidos en oMLX 0.8.6rc1 sobre Apple Silicon, petición única, greedy, 3 prompts (código, explicación, matemáticas), media de tok/s de decodificación sobre 448 tokens:
+El autor publica velocidades de decodificacion (tok/s, greedy, media sobre 448 tokens, 3 prompts de codigo, explicacion y matematicas) en oMLX 0.8.6rc1 sobre Apple Silicon:
 
-| Configuracion | Target oQ8h | Target oQ6h | Target oQ4h |
-|---|---:|---:|---:|
-| Sin especulacion | 64 (1.0x) | 81 (1.0x) | 85 (1.0x) |
-| MTP integrado | 99 (1.55x) | 112 (1.4x) | 129 (1.5x) |
-| DFlash, drafter BF16 | 117 (1.8x) | 140 (1.7x) | 156 (1.8x) |
-| DFlash, drafter 8-bit | 132 (2.1x) | 148 (1.8x) | 157 (1.85x) |
-| DFlash, drafter 6-bit | 139 (2.2x) | 139 (1.7x) | 154 (1.8x) |
-| DFlash, drafter 5-bit | 140 (2.2x) | 134 (1.65x) | 157 (1.85x) |
-| DFlash, drafter 4-bit | 143 (2.2x) | 135 (1.65x) | 158 (1.85x) |
+| Configuracion | oQ8e | oQ8h | oQ6e | oQ6h | oQ4e | oQ4h |
+|---|---:|---:|---:|---:|---:|---:|
+| Sin especulacion | 97 (1,0x) | 64 (1,0x) | 90 (1,0x) | 81 (1,0x) | 109 (1,0x) | 85 (1,0x) |
+| MTP integrado | 130 (1,35x) | 99 (1,55x) | 122 (1,35x) | 112 (1,4x) | 157 (1,45x) | 129 (1,5x) |
+| DFlash, drafter BF16 | 151 (1,55x) | 117 (1,8x) | 145 (1,6x) | 140 (1,7x) | 179 (1,65x) | 156 (1,8x) |
+| DFlash, drafter 8 bits | 155 (1,6x) | 132 (2,1x) | 154 (1,7x) | 148 (1,8x) | 177 (1,6x) | 157 (1,85x) |
+| DFlash, drafter 6 bits | 158 (1,6x) | 139 (2,2x) | 166 (1,85x) | 139 (1,7x) | 176 (1,6x) | 154 (1,8x) |
+| DFlash, drafter 5 bits | 163 (1,7x) | 140 (2,2x) | 165 (1,8x) | 134 (1,65x) | 178 (1,65x) | 157 (1,85x) |
+| DFlash, drafter 4 bits | 162 (1,65x) | 143 (2,2x) | 169 (1,85x) | 135 (1,65x) | 175 (1,6x) | 158 (1,85x) |
 
-Las ganancias varían según el prompt: aproximadamente 1,3x en prosa y hasta 2,9x en matemáticas. Las diferencias entre niveles de cuantización del drafter están dentro del ruido entre ejecuciones. RadixArk reporta una longitud media de aceptación de 4,35 tokens por paso (4,66 en greedy) sobre GSM8K, MATH-500, AIME 2026, HumanEval, MBPP y MT-Bench en SGLang. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval u otros) para este checkpoint cuantizado en la información disponible.
+Las diferencias entre niveles del drafter estan dentro del ruido entre ejecuciones. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) para este checkpoint cuantizado en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento del drafter: 539 MB en 8 bits (790 MB en BF16 original). El repo ocupa 0,5 GB.
-- Hardware objetivo: Apple Silicon (MLX). No está pensado para GPU NVIDIA ni CUDA.
-- Cabe en cualquier Mac con memoria unificada suficiente para el modelo objetivo Qwen4-35B-A3B más el drafter; el drafter añade menos de 1 GB.
-- Despliegue: exclusivamente mediante oMLX 0.8.6 o superior, con soporte DFlash2. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este checkpoint MLX.
-- Configuración requerida: MTP desactivado en el target, DFlash activado y cuantización del drafter desactivada (el checkpoint ya está cuantizado).
-- Latencia y throughput: ver tabla de benchmarks; 132 tok/s con target oQ8h y drafter 8-bit en el hardware de prueba.
+- VRAM o memoria unificada: el checkpoint ocupa 539 MB (0,5 GB de repositorio); el modelo objetivo Qwen4-35B-A3B necesita su propio presupuesto, no incluido en esta cifra.
+- Hardware objetivo: Apple Silicon con MLX; el autor mide en oMLX 0.8.6rc1 sobre Mac.
+- GPU dedicadas: no disponible; el formato MLX esta pensado para memoria unificada de Apple, no para CUDA.
+- Cabe en consumer GPU: no aplica en el sentido habitual; en Mac con memoria unificada suficiente para el objetivo de 35B (A3B) mas el drafter.
+- Despliegue: oMLX 0.8.6 o superior con soporte DFlash2; requiere desactivar MTP en el objetivo y activar DFlash apuntando a esta carpeta.
+- Latencia y throughput: 132 tok/s con oQ8h y drafter de 8 bits frente a 64 tok/s sin especulacion (2,1x); 157 tok/s con oQ4h (1,85x).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Cuantizacion | Aceleracion | Licencia |
-|---|---|---:|---|---|---|
-| Qwen4-35B-A3B-Dflash2-MLX-8bit (este) | 395M | MLX safetensors | 8-bit group 64 | 1,8x-2,2x | no disponible |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (base) | 395M | safetensors (SGLang) | BF16 | 4,35 tokens aceptados/paso | no disponible |
-| MTP integrado en Qwen4-35B-A3B | no disponible | nativo oMLX | no aplica | 1,4x-1,55x | no disponible |
-| Drafter 4/5/6-bit de la misma familia | 395M | MLX safetensors | 4/5/6-bit | 1,65x-2,2x | no disponible |
+| Modelo | Parametros | Tipo | Cuantizacion | Licencia | Uso |
+|---|---|---|---|---|---|
+| Este checkpoint | 395M | DFlash2 drafter | Afina 8 bits (MLX) | no disponible | oMLX en Apple Silicon |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 395M | DFlash2 drafter | BF16 | no disponible | SGLang y otros motores |
+| MTP integrado de Qwen4-35B-A3B | no disponible | Multi-token prediction | segun objetivo | no disponible | Integrado en el objetivo |
 
-El checkpoint base de RadixArk está orientado a SGLang; esta versión lo adapta a MLX con cuantización 8-bit. El MTP integrado del target es la alternativa nativa en oMLX, con menor aceleración pero sin necesidad de descargar un drafter adicional.
+No se dispone de datos de licencia ni de benchmarks de calidad comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no debe usarse de forma autónoma, solo como drafter junto a Qwen4-35B-A3B.
-- Dependencia estricta de oMLX 0.8.6 o superior; no funciona en otros runtimes.
-- Solo para Apple Silicon; sin soporte CUDA.
-- La tasa de aceptación puede ser menor al emparejarlo con fine-tunes del target (por ejemplo, variantes uncensored) frente a las cifras de RadixArk sobre el modelo original.
-- El drafter fue entrenado sobre Qwen4-35B-A3B original, no sobre los fine-tunes con los que se recomienda usar.
-- Licencia no disponible: verificar condiciones antes de cualquier uso comercial.
-- Idiomas soportados no documentados; dependen del tokenizador del target.
-- Las mediciones de velocidad son de una sola ejecución por configuración; las diferencias entre niveles de cuantización están dentro del ruido.
-- Riesgo de sesgos y alucinaciones heredado del modelo objetivo, no del drafter.
-- Repo con 0 descargas y 0 likes: sin validación comunitaria ni historial de uso en producción.
+- No es un modelo autonomo: sin un objetivo Qwen4-35B-A3B cargado en oMLX no genera respuestas utiles.
+- La aceptacion puede ser menor con fine-tunes del objetivo (por ejemplo, las variantes uncensored) que con el Qwen4-35B-A3B original sobre el que se entreno el drafter.
+- Requiere oMLX 0.8.6 o superior; versiones anteriores no soportan DFlash2.
+- Hay que desactivar MTP en el objetivo y la cuantizacion del drafter en carga, porque oMLX solo ejecuta un metodo de especulacion a la vez y este checkpoint ya viene cuantizado.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor y al modelo base.
+- Idiomas no declarados; el comportamiento multilingue depende del modelo objetivo.
+- Las cifras de velocidad son de una sola ejecucion por configuracion y dependen del prompt; el autor advierte que las diferencias entre niveles estan dentro del ruido.
+- No hay datos publicados de sesgos, alucinacion o calidad en benchmarks para este checkpoint.
 
 ## Enlaces
 
-- Hugging Face (este checkpoint): https://huggingface.co/exalandru/Qwen4-35B-A3B-Dflash2-MLX-8bit
+- Hugging Face: https://huggingface.co/exalandru/Qwen4-35B-A3B-Dflash2-MLX-8bit
 - Modelo base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Target recomendado oQ8h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ8h-mtp
-- Target oQ6h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ6h-mtp
-- Target oQ5h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ5h-mtp
-- Target oQ4h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ4h-mtp
-- oMLX (runtime): https://github.com/jundot/omlx
+- Objetivo oQ8h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ8h-mtp
+- Objetivo oQ6h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ6h-mtp
+- Objetivo oQ5h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ5h-mtp
+- Objetivo oQ4h: https://huggingface.co/exalandru/Qwen4-35B-A3B-Uncensored-oQ4h-mtp
+- Repositorio oMLX: https://github.com/jundot/omlx

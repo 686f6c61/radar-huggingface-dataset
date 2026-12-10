@@ -2,108 +2,101 @@
 
 ## Resumen
 
-Ornith-1.5-9B-MTPLX-Q8G32 es una variante cuantizada a 8 bits, publicada en formato MLX, del modelo `ornith-ai/ornith-1.5-9b`. El repositorio lo firma el usuario FlatFootInternational y ha sido generado con la herramienta MTPLX Forge, que anade cabezas de prediccion multi-token (multi-token prediction, MTP) sobre un modelo autorregresivo convencional. El objetivo declarado es acelerar la decodificacion en Apple Silicon: la model card reporta un multiplicador de 2,53x frente a la linea base autorregresiva con profundidad de borrador D3, verificado en un Apple M5.
+Ornith-1.5-9B-MTPLX-Q8G32 es una cuantización de 8 bits del modelo base Ornith-1.5-9B, publicada por FlatFootInternational y forjada con la herramienta MTPLX Forge a partir del checkpoint original de ornith-ai. No se trata de un modelo entrenado desde cero, sino de una conversión orientada a la inferencia en Apple Silicon mediante MLX, con decodificación multi-token (multi-token prediction, MTP) como principal valor añadido. El resultado son 9.409.812.208 parámetros almacenados en safetensors, con un repositorio de 11,5 GB.
 
-El modelo cuenta con 9.409.812.208 parametros (9,41 mil millones) y el repositorio ocupa 11,5 GB, coherente con pesos de 8 bits mas los ficheros auxiliares del runtime. La etiqueta de arquitectura del repositorio es `qwen3_5`, lo que apunta a la familia Qwen 3.5 como base estructural, aunque no hay documentacion publicada que lo confirme ni que detalle el dataset de entrenamiento, la longitud de contexto o los idiomas soportados.
+La relevancia de esta ficha radica en que ejemplifica una tendencia creciente: la distribución de pesos ya optimizados para hardware de consumo concreto, en este caso los chips de la serie M de Apple, en lugar de pesos genéricos que el usuario debe convertir por su cuenta. La model card reporta una aceleración de 2,53 veces frente a una línea base autorregresiva, medida en un Apple M5 con profundidad de decodificación D3 y cuantización de 8 bits con tamaño de grupo 32.
 
-Su relevancia es acotada pero clara: no es un modelo nuevo entrenado desde cero, sino un artefacto de optimizacion para inferencia local en Mac. Resulta interesante para desarrolladores que quieran ejecutar un modelo de ~9B en un equipo Apple Silicon con un incremento medible de velocidad de generacion, siempre que acepten la ausencia de benchmarks estandar y de informacion de licencia explicita en la ficha.
+La información pública disponible es muy limitada: el repositorio acumula 13 descargas y ninguna interacción social, la model card no documenta idiomas, pipeline ni detalles de entrenamiento, y no se han publicado resultados de benchmarks. Todo lo que sigue se basa en los metadatos del repositorio y en el contenido de la model card, sin extrapolaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible; la etiqueta del repositorio indica `qwen3_5` (familia Qwen 3.5). Transformer autorregresivo con cabezas de prediccion multi-token anadidas por MTPLX Forge |
-| Parametros totales | 9.409.812.208 (9,41B) |
-| Parametros activos | No aplica / no disponible (no hay evidencia de arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Esta variante: 8 bits, nomenclatura Q8G32 (sugiere grupo de 32). Otras cuantizaciones del modelo base: no disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible; la model card remite a un fichero `LICENSE` del repositorio sin especificar terminos |
-| Formato de pesos | safetensors, en formato MLX (8 bits) |
-
-Otros datos del repositorio: autor FlatFootInternational, 0 descargas y 0 likes en el momento de la consulta, creado el 19 de septiembre de 2026 y actualizado el mismo dia. Tamano del repositorio: 11,5 GB. Etiqueta de region: `us`.
+| Arquitectura | Transformer (tag `qwen3_5` en el repositorio; arquitectura exacta del modelo base no documentada) |
+| Parametros totales | 9.409.812.208 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8 bits, group size 32 (Q8G32); existen variantes del forjado con group size 64 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repositorio de 11,5 GB) |
+| Modelo base | ornith-ai/Ornith-1.5-9B |
+| Herramienta de conversion | MTPLX Forge (github.com/youssofal/MTPLX) |
+| Hardware verificado | Apple M5 |
+| Profundidad de decodificacion | D3 |
+| Aceleracion reportada | 2,53x frente a linea base autorregresiva |
+| Muestreo verificado | temperature 0.6, top_p 0.95, top_k 20 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre el proceso de entrenamiento de este artefacto: no se documentan volumen de tokens, composicion del dataset, ni fases de RLHF, DPO o ajuste por preferencias. Tampoco se especifica si el modelo base `ornith-ai/ornith-1.5-9b` es un ajuste fino de un modelo Qwen 3.5, pese a que la etiqueta `qwen3_5` del repositorio lo sugiere. Cualquier afirmacion sobre datos de entrenamiento seria especulativa.
+El modelo base es Ornith-1.5-9B, de ornith-ai, con aproximadamente 9.400 millones de parametros. El tag `qwen3_5` sugiere una arquitectura de la familia Qwen 3.5, aunque la model card no confirma oficialmente esta correspondencia ni detalla la configuración de capas, cabezas de atención o mecanismos de normalización. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF, DPO u otro ajuste por preferencias.
 
-La innovacion tecnica documentada es la prediccion multi-token anadida mediante MTPLX Forge sobre el modelo autorregresivo original. La model card declara una profundidad de borrador optima de D3 (tres tokens predichos por paso) y un multiplicador de 2,53x frente a la linea base autorregresiva, verificado en hardware Apple M5 con muestreo a temperatura 0,6, top_p 0,95 y top_k 20. El registro completo de verificacion se encuentra en el fichero `mtplx_runtime.json` del repositorio. No se documentan mecanicas adicionales como atencion lineal, decodificacion especulativa externa o arquitecturas hibridas SSM.
+La innovación técnica de esta publicación no está en el entrenamiento, sino en la inferencia. MTPLX Forge transforma el checkpoint original en un modelo con capacidad de predicción multi-token, de modo que el runtime puede proponer y verificar varios tokens por paso de decodificación. La verificación reportada fija la mejor profundidad en D3 y cuantifica la ganancia en 2,53x sobre la generación autorregresiva clásica en un Apple M5. La cuantización de 8 bits con group size 32 se presenta explícitamente como un compromiso de mayor calidad y menor velocidad que la variante con group size 64.
 
 ## Capacidades
 
-La model card no enumera capacidades funcionales. Lo unico verificable es el perfil de despliegue y aceleracion:
-
-- Generacion de texto con decodificacion multi-token: el modelo predice varios tokens por paso de avance, lo que reduce el numero de pasos necesarios frente a la generacion autorregresiva clasica.
-- Aceleracion medida de 2,53x sobre la linea base autorregresiva en Apple M5, con profundidad D3.
-- Integracion con el runtime MTPLX: el modelo se descarga y arranca con los comandos `mtplx pull` y `mtplx start chat`, y el runtime lo detecta automaticamente.
-- Capacidades heredadas del modelo base (`ornith-ai/ornith-1.5-9b`): razonamiento, codigo, matematicas, multilingueismo, tool calling o modo thinking no estan documentadas en esta ficha y, por tanto, se marcan como no disponibles.
-- Soporte de vision, audio o agentes: no disponible.
+- Generación de texto autoregresiva y con decodificación multi-token acelerada mediante el runtime MTPLX.
+- Integración declarada con Transformers y text-generation-inference, según los tags del repositorio.
+- Ejecución nativa en Apple Silicon a través de MLX, con descarga y arranque gestionados por el comando `mtplx pull` y `mtplx start chat`.
+- Capacidades concretas de razonamiento, código, matemáticas o visión: no disponibles en la información proporcionada.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles; el repositorio no declara idiomas.
+- Modo de razonamiento explícito (thinking mode): no disponible.
 
 ## Casos de uso
 
-Los siguientes escenarios se derivan del perfil de despliegue real del modelo (9,41B parametros, 8 bits, MLX, Apple Silicon, decodificacion acelerada). No implican capacidades especificas no documentadas:
-
-- Asistente conversacional local en Mac: el modelo puede ejecutarse integramente en un equipo Apple Silicon sin conexion a servicios externos, lo que resulta adecuado para entornos con requisitos de privacidad o sin acceso a red.
-- Generacion de texto asistida por teclado o editor: gracias al multiplicador de 2,53x en la decodificacion, la latencia percibida por token es menor que con el modelo autorregresivo equivalente, lo que mejora la experiencia en autocompletado interactivo.
-- Procesamiento por lotes en local: tareas de resumen, reescritura o clasificacion de documentos ejecutadas de forma desatendida en un Mac, aprovechando que no hay coste por token de API.
-- Prototipado rapido de aplicaciones LLM: permite validar prompts, flujos y formatos de salida en un entorno de desarrollo antes de migrar a infraestructura de servidor o a una API en la nube.
-- Evaluacion comparativa de tecnicas de decodificacion: el repositorio incluye un registro de verificacion (`mtplx_runtime.json`) que sirve como referencia reproducible para comparar prediccion multi-token frente a decodificacion autorregresiva.
-- Despliegue en entornos aislados o air-gapped: al distribuirse como pesos safetensors en un repositorio de 11,5 GB, puede instalarse en maquinas sin salida a internet y operarse con el runtime MTPLX ya presente.
-- Investigacion sobre prediccion multi-token: el artefacto permite estudiar como se comporta una profundidad de borrador D3 sobre un modelo de ~9B en condiciones reales de uso.
+- Prototipado local en Mac: un desarrollador con un Apple M5 puede descargar el modelo con `mtplx pull` y mantener una conversación en terminal con `mtplx start chat`, sin configurar entornos de GPU dedicada ni convertir pesos manualmente.
+- Evaluación de decodificación especulativa: el modelo sirve como banco de pruebas para medir el impacto real de la predicción multi-token con profundidad D3 frente a la generación autorregresiva, usando la configuración de muestreo verificada (temperature 0.6, top_p 0.95, top_k 20).
+- Comparación de cuantizaciones: al existir variantes con group size 32 y 64, permite contrastar en el mismo hardware la relación entre calidad y velocidad de decodificación antes de fijar una configuración de producción.
+- Generación de texto asistida en estaciones de trabajo macOS: útil para borradores, resúmenes y reescritura en flujos donde el coste de una GPU en la nube no está justificado y el volumen de peticiones es moderado.
+- Integración en pipelines de Transformers o TGI: los tags indican compatibilidad declarada con estas herramientas, lo que permite incorporar el checkpoint en servicios de generación de texto existentes, siempre que el backend soporte el formato de cuantización.
+- Base para ajuste fino o destilación: con licencia Apache 2.0 y pesos en safetensors, el modelo puede servir como punto de partida para experimentos de adaptación sobre el checkpoint base Ornith-1.5-9B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento documentado es la verificacion de velocidad del runtime MTPLX:
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la aceleración de inferencia reportada por el autor:
 
 | Metrica | Valor | Condiciones |
 |---|---|---|
-| Multiplicador frente a linea base autorregresiva | 2,53x | Apple M5, profundidad de borrador D3, temperatura 0,6, top_p 0,95, top_k 20 |
-| Profundidad de borrador optima | D3 | Segun model card |
-| Hardware de verificacion | Apple M5 | Segun model card |
+| Aceleracion vs. autorregresivo | 2,53x | Apple M5, profundidad D3, 8 bits, group size 32 |
+| Profundidad de decodificacion optima | D3 | Verificado por el autor |
+| Muestreo | temperature 0.6, top_p 0.95, top_k 20 | Configuracion de verificacion |
 
-No se dispone de datos de throughput en tokens por segundo, latencia por token ni comparaciones con otros modelos en tareas de calidad.
+No hay datos de MMLU, HumanEval, GSM8K ni de latencia absoluta o throughput en tokens por segundo.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada para inferencia: aproximadamente 9,4 GB solo para los pesos en 8 bits (9,41B parametros), a los que hay que sumar la cache KV y el overhead del runtime. El repositorio completo ocupa 11,5 GB, por lo que un presupuesto realista se situa en torno a 11-13 GB de memoria unificada para contextos cortos.
-- Equipos recomendados: Apple Silicon con 24 GB o 32 GB de memoria unificada (familias M Pro, Max o Ultra) para trabajar con margen. En equipos de 16 GB la ejecucion es posible en teoria, pero deja muy poco espacio para el sistema operativo y la cache de contexto.
-- Compatibilidad con GPU de consumo x86 (RTX 4090, etc.): no aplica. El artefacto esta publicado en formato MLX con nomenclatura Q8G32 y verificado en Apple M5, orientado al runtime MTPLX sobre Metal.
-- Aceleradores de datacenter (A100, H100): no aplica para esta variante concreta, ya que no se distribuye en safetensors estandar para vLLM o TGI.
-- Opciones de despliegue: runtime MTPLX (`mtplx pull`, `mtplx start chat`). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni LM Studio.
-- Latencia y throughput: solo disponible el multiplicador relativo de 2,53x frente a la linea base autorregresiva en Apple M5. No se publican tokens por segundo absolutos.
+- VRAM o memoria unificada: el repositorio ocupa 11,5 GB, por lo que se necesita al menos esa cantidad de memoria libre para cargar los pesos en 8 bits; conviene reservar margen adicional para el contexto y el runtime.
+- Hardware verificado: Apple M5 con MLX. No se documenta compatibilidad con otras plataformas.
+- GPU dedicadas (A100, H100, RTX 4090): no disponibles en la información proporcionada; el formato está orientado a Apple Silicon.
+- GPU de consumo: el modelo podría caber en GPUs con 16 GB o más de VRAM si el runtime lo soporta, pero no hay confirmación oficial de ello.
+- Opciones de despliegue: runtime MTPLX (comandos `mtplx pull` y `mtplx start chat`), además de los tags que declaran Transformers y text-generation-inference. No se mencionan llama.cpp, Ollama ni vLLM.
+- Latencia y throughput absolutos: no disponibles; solo se publica la ganancia relativa de 2,53x.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo evaluado, por lo que la comparativa se limita a parametros, contexto, licencia y disponibilidad. Los datos de los modelos de referencia son de conocimiento publico general y no se han verificado en la busqueda realizada; deben contrastarse antes de usarlos en produccion.
-
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B-MTPLX-Q8G32 | 9,41B | No disponible | MLX 8 bits, runtime MTPLX | No disponible | Hugging Face, autor FlatFootInternational |
-| Qwen3-8B (referencia de familia) | ~8,2B | 32.768 tokens nativos, ampliable a 131.072 con YaRN | safetensors, GGUF, MLX; vLLM, llama.cpp, TGI | Apache 2.0 | Hugging Face, ampliamente replicado |
-| Llama-3.1-8B-Instruct | ~8,03B | 128.000 tokens | safetensors, GGUF; vLLM, llama.cpp, TGI | Llama 3.1 Community License | Hugging Face |
-| Gemma-2-9B | ~9,24B | 8.192 tokens | safetensors, GGUF; vLLM, llama.cpp | Gemma Terms of Use | Hugging Face |
+| Ornith-1.5-9B-MTPLX-Q8G32 | 9,41 B | no disponible | 8 bits, GS32 | Apache 2.0 | Hugging Face, 13 descargas |
+| ornith-ai/Ornith-1.5-9B | no disponible | no disponible | pesos originales | no disponible | checkpoint base referenciado |
+| Variante MTPLX con GS64 | no disponible | no disponible | 8 bits, GS64 | Apache 2.0 | mencionada en la model card como mas rapida y de menor calidad |
 
-La diferencia practica mas relevante no esta en los parametros, sino en el ecosistema: las alternativas citadas disponen de soporte amplio en multiples runtimes y de documentacion completa, mientras que esta variante esta atada al runtime MTPLX y a hardware Apple Silicon, y carece de ficha de licencia y de benchmarks publicados.
+No se dispone de información suficiente para comparar con alternativas de otros autores en la misma categoría de tamaño o tarea.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks de calidad: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones equivalentes, por lo que no puede compararse su rendimiento cognitivo con el de otros modelos de ~9B.
-- Licencia no disponible: la model card remite a un fichero `LICENSE` sin especificar terminos. No debe asumirse uso comercial permitido sin verificar ese fichero y, en su caso, la licencia del modelo base `ornith-ai/ornith-1.5-9b`.
-- Idiomas no documentados: se desconoce el soporte multilingue real del modelo base y de esta variante.
-- Longitud de contexto no documentada: no puede planificarse su uso en tareas que requieran ventanas largas sin una prueba previa.
-- Riesgo de alucinacion: no evaluado ni documentado por el autor. Al ser un artefacto de optimizacion derivado de un modelo base no identificado publicamente, no hay estudios de sesgos ni de tasas de error.
-- Dependencia de hardware y runtime: requiere Apple Silicon y el runtime MTPLX. No hay soporte documentado para CUDA, ROCm, vLLM, llama.cpp, TGI u Ollama, lo que limita su portabilidad y su uso en servidores.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin historial de uso, incidencias resueltas ni comunidad que valide el artefacto.
-- Verificacion limitada a un unico equipo: el multiplicador de 2,53x se obtuvo en un Apple M5 con una configuracion de muestreo concreta (temperatura 0,6, top_p 0,95, top_k 20) y profundidad D3. Los resultados pueden variar en otros chips de la familia M y con otros parametros de decodificacion.
-- Fecha de publicacion en el futuro respecto a la mayoria de referencias: el repositorio figura creado el 19 de septiembre de 2026, dato a tener en cuenta al contrastar con fuentes externas.
-- La busqueda web realizada no devolvio resultados relevantes sobre el modelo: los unicos enlaces obtenidos corresponden a centros de ayuda de YouTube y a la comunidad Zhihu, sin relacion con el artefacto.
+- La model card no documenta sesgos conocidos, comportamiento multilingüe ni tasas de alucinación; no hay evaluación independiente publicada.
+- El rendimiento de 2,53x procede de una única verificación del autor en un Apple M5; no se ha replicado en otros equipos ni con otras profundidades de decodificación.
+- El group size 32 se describe como más lento que el 64, de modo que la elección de esta variante prioriza calidad sobre velocidad.
+- La cuantización de 8 bits puede introducir degradación respecto al checkpoint original, y no se publican métricas de calidad que la cuantifiquen.
+- El repositorio declara compatibilidad con Transformers y TGI, pero el flujo documentado y verificado es exclusivamente el runtime MTPLX sobre MLX; el soporte en otros backends no está confirmado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio y la licencia del modelo base ornith-ai/Ornith-1.5-9B antes de desplegar en producción.
+- Con solo 13 descargas y ninguna interacción, no existe comunidad que haya validado el modelo; trátese como un artefacto experimental.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/FlatFootInternational/Ornith-1.5-9B-MTPLX-Q8G32
-- Herramienta MTPLX (MTPLX Forge y runtime): https://github.com/youssofal/MTPLX
-- Modelo base citado en la model card: `ornith-ai/ornith-1.5-9b` (referencia textual; no se ha verificado su URL publica)
-- Fichero de verificacion del repositorio: `mtplx_runtime.json` (incluido en el repositorio de Hugging Face)
-- Fichero de licencia del repositorio: `LICENSE` (incluido en el repositorio de Hugging Face; no accesible en la informacion proporcionada)
-- Paper, blog o demo oficial: no disponible
-- Resultados de busqueda web relevantes: no disponible (los resultados obtenidos no guardan relacion con el modelo)
+- Repositorio Hugging Face: https://huggingface.co/FlatFootInternational/Ornith-1.5-9B-MTPLX-Q8G32
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- Herramienta MTPLX Forge: https://github.com/youssofal/MTPLX
+- Registro de verificación: archivo `mtplx_runtime.json` dentro del repositorio

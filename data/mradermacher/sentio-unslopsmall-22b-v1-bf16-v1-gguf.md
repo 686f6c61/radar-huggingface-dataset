@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Sentio-UnslopSmall-22B-v1-bf16-v1-GGUF es una redistribucion en formato GGUF del modelo Sentio-UnslopSmall-22B-v1-bf16-v1, publicado por el usuario mradermacher en Hugging Face. El repositorio no contiene un modelo original, sino una coleccion de cuantizaciones estaticas generadas a partir del modelo base alojado por el usuario Yrkelia. El nombre sugiere un modelo de aproximadamente 22.000 millones de parametros, probablemente derivado o afinado a partir de una familia de modelos de ese tamano, aunque la model card no lo confirma.
+Sentio-UnslopSmall-22B-v1-bf16-v1-GGUF es una coleccion de cuantizaciones GGUF estaticas del modelo Yrkelia/UnslopSmall-22B-v1-bf16-v1, publicada por mradermacher. No se trata de un modelo entrenado desde cero, sino de una distribucion de pesos comprimidos pensada para ejecucion local con llama.cpp y herramientas compatibles. El modelo base cuenta con 22.247.282.688 parametros (aproximadamente 22,2 mil millones), lo que lo situa en la gama de modelos densos de tamano medio-grande.
 
-La relevancia de este repositorio es practica: ofrece los pesos en multiples niveles de cuantizacion GGUF (Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS y x-f16), lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados. Sin embargo, la informacion publicada es extremadamente escasa: no se detallan arquitectura, datos de entrenamiento, licencia ni idiomas soportados.
+La relevancia de esta publicacion radica en que ofrece hasta once variantes de cuantizacion distintas (desde Q2_K hasta Q8_0, incluyendo IQ4_XS), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria segun el hardware disponible. El repositorio completo ocupa 151,4 GB, aunque cada archivo individual pesa entre 8,4 GB y 23,7 GB.
 
-Se trata, por tanto, de un artefacto de distribucion mas que de un modelo documentado. Cualquier evaluacion rigurosa requiere consultar el repositorio original del autor del modelo base, del que aqui no se dispone de datos verificables.
+La informacion disponible sobre el modelo base es escasa: no se detallan la longitud de contexto, la licencia, los idiomas soportados ni la composicion del dataset de entrenamiento. La model card se limita a describir el proceso de cuantizacion y a enlazar los archivos generados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer denso de ~22B, sin confirmar) |
-| Parametros totales | aproximadamente 22.000 millones (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (modelo base transformer, inferido por el uso de transformers y safetensors) |
+| Parametros totales | 22.247.282.688 (22,2 B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en bf16 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card del repositorio GGUF se limita a indicar que son cuantizaciones estaticas del modelo base de Yrkelia y a listar los tipos de cuantizacion generados.
+No se dispone de informacion detallada sobre la arquitectura del modelo base Yrkelia/UnslopSmall-22B-v1-bf16-v1. Por el nombre y el pipeline declarado (transformers), se trata presumiblemente de un transformer denso de 22,2 mil millones de parametros, pero no se confirman detalles como el numero de capas, la dimension oculta, el mecanismo de atencion ni el tokenizador utilizado.
 
-Los metadatos internos de la conversion (quantize_version 2, output_tensor_quantised 1, convert_type hf) indican que la conversion se realizo con herramientas estandar del ecosistema llama.cpp a partir de pesos en formato Hugging Face. El sufijo "Unslop" en el nombre podria sugerir un ajuste orientado a reducir respuestas genericas o "slop", pero se trata de una interpretacion del nombre y no de un dato documentado.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El sufijo "Unslop" sugiere un ajuste orientado a reducir respuestas genericas o redundantes, pero esta interpretacion no viene confirmada por la model card. La unica informacion tecnica verificable es el proceso de cuantizacion realizado por mradermacher, que emplea cuantizacion estatica (quantize_version 2) y produce variantes con y sin imatrix (estas ultimas en el repositorio i1-GGUF).
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de ~22B, aunque no verificada en la informacion disponible.
-- Razonamiento y conocimiento general: no disponible.
-- Generacion de codigo: no disponible.
-- Matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en ingles, segun el campo `language` de la model card.
+- No se documentan capacidades especificas de razonamiento, codigo, matematicas o vision.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte para agentes o razonamiento multi-paso.
+- No se confirman capacidades multilingues mas alla del ingles.
+- No se documentan modos especiales (thinking, vision, audio).
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de ~22B en GPUs de consumo con 16-24 GB de VRAM mediante llama.cpp u Ollama, util para prototipado sin depender de la nube.
-- Despliegue en servidores con CPU: las variantes Q3 y Q2 reducen el peso a un rango manejable para entornos sin GPU, aunque con perdida de calidad esperable en cuantizaciones tan agresivas.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye casi toda la escala de quant types, lo que permite medir el impacto de la cuantizacion en la calidad de salida sobre un mismo modelo base.
-- Integracion en pipelines de generacion de texto autoalojados: al ser GGUF, se puede servir con llama.cpp server o con backends compatibles dentro de una infraestructura propia.
-- Experimentacion con modelos afinados alternativos: util para investigadores que quieran probar el modelo base de Yrkelia en hardware modesto antes de comprometerse con pesos completos en bf16.
-- Fine-tuning o destilacion sobre el modelo base: los pesos x-f16 del repositorio pueden servir como punto de partida, aunque para entrenamiento conviene usar el repositorio original en bf16.
+- Inferencia local en estaciones de trabajo: las variantes Q4_K_S y Q4_K_M (12,8 y 13,4 GB) permiten ejecutar el modelo en GPU de consumo con 16 GB de VRAM, o en CPU con suficiente RAM, usando llama.cpp.
+- Prototipado de asistentes conversacionales en ingles: el modelo puede desplegarse con Ollama o llama.cpp para pruebas de concepto sin depender de APIs externas.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece once variantes que permiten medir la degradacion de calidad frente al modelo bf16 original en tareas concretas.
+- Despliegue en entornos con restricciones de red: al ser pesos descargables y ejecutables localmente, encaja en escenarios de privacidad donde no se permite enviar datos a servicios en la nube.
+- Fine-tuning ligero sobre cuantizaciones Q8_0: aunque no es el uso ideal, la variante Q8_0 (23,7 GB) conserva mas fidelidad respecto al original para experimentos de ajuste o evaluacion.
+- Investigacion sobre tecnicas de cuantizacion: la disponibilidad de quants IQ y K-quants en el mismo repositorio facilita estudios sobre perplejidad y calidad por tipo de cuantizacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +51,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~22B, estimaciones orientativas):
-  - Q2_K: en torno a 8-9 GB.
-  - Q4_K_M: en torno a 13-14 GB.
-  - Q5_K_M: en torno a 15-16 GB.
-  - Q8_0: en torno a 23-24 GB.
-  - x-f16: en torno a 44 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M con contexto moderado; A100 40/80 GB o H100 para Q8_0 y f16.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas para cuantizaciones Q4/Q5; en 12 GB solo con Q2/Q3 y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. vLLM y TGI no consumen GGUF de forma nativa, por lo que requeririan los pesos originales en bf16.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (aproximada, segun tamano de archivo y overhead de contexto):
+  - Q2_K: ~8,4 GB de pesos, en torno a 10-11 GB con contexto moderado.
+  - Q3_K_M: ~10,9 GB de pesos, en torno a 12-13 GB con contexto.
+  - Q4_K_M: ~13,4 GB de pesos, en torno a 15-16 GB con contexto.
+  - Q5_K_M: ~15,8 GB de pesos, en torno a 17-18 GB con contexto.
+  - Q6_K: ~18,4 GB de pesos, en torno a 20 GB con contexto.
+  - Q8_0: ~23,7 GB de pesos, en torno a 25-26 GB con contexto.
+- GPU recomendadas:
+  - Q4_K_M o inferiores: RTX 4090 (24 GB), RTX 4080 (16 GB) para Q4_K_S con contexto reducido.
+  - Q5_K_M y Q6_K: A100 40 GB, RTX A6000 (48 GB), o RTX 4090 con offloading parcial.
+  - Q8_0: A100 40 GB, H100, o configuraciones multi-GPU.
+- Cabe en GPU de consumo: si, las variantes Q2_K a Q4_K_M caben en GPUs de 16-24 GB; las superiores requieren offloading a RAM o GPUs profesionales.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF. La model card enlaza al README de TheBloke para instrucciones de uso y concatenacion de archivos multiparte.
+- Latencia y throughput: no disponibles. Dependen en gran medida del hardware, del tipo de cuantizacion y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Sentio-UnslopSmall-22B-v1 (este) | ~22B (inferido) | no disponible | no disponible | GGUF | Hugging Face |
-| Modelos densos de ~22-24B de uso comun | ~22-24B | variable | variable | safetensors, GGUF | Hugging Face |
-| Mistral Small 22B | 22B | 32K (segun version) | Apache 2.0 (segun version) | safetensors, GGUF | Hugging Face |
-
-No se dispone de datos verificables para establecer una comparativa rigurosa con alternativas concretas. La comparacion con Mistral Small se incluye solo como referencia de categoria por tamano y debe tomarse con cautela, ya que no se ha confirmado que este modelo derive de ella.
+No se dispone de informacion suficiente sobre el modelo base (contexto, licencia, benchmarks) para establecer una comparativa rigurosa con alternativas de la misma categoria. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, licencia ni idiomas declarados, lo que impide evaluar su idoneidad para produccion.
-- Licencia desconocida: no se puede confirmar si el uso comercial esta permitido; debe consultarse el repositorio original de Yrkelia antes de cualquier despliegue.
-- Riesgo de alucinacion: no evaluado; sin benchmarks no hay evidencia sobre su fiabilidad factual.
-- Cuantizaciones agresivas: Q2_K y Q3 pueden degradar notablemente la calidad respecto al modelo en bf16.
-- Procedencia del modelo base incierta: el nombre sugiere un ajuste sobre una familia existente, pero no se documenta la relacion, lo que complica el cumplimiento de licencias de terceros.
-- Sin garantias de mantenimiento: el repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que sugiere ausencia de validacion por la comunidad.
-- Idiomas: sin datos; no se puede asumir un rendimiento correcto en castellano.
+- La licencia no esta declarada en la informacion disponible; antes de cualquier uso comercial debe verificarse la licencia del modelo base Yrkelia/UnslopSmall-22B-v1-bf16-v1.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta verificado.
+- No se documentan sesgos conocidos, pero al no conocerse el dataset de entrenamiento no puede descartarse la presencia de sesgos habituales en modelos entrenados con datos web.
+- Riesgo de alucinacion: no cuantificado; como en cualquier modelo de lenguaje de esta escala, debe asumirse riesgo en tareas factuales.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S, Q3_K_M) degradan la calidad respecto al modelo bf16 original; la model card marca Q3_K_M como "lower quality".
+- No se dispone de informacion sobre la longitud de contexto real, lo que impide garantizar el comportamiento en conversaciones largas o documentos extensos.
+- El repositorio es una redistribucion de cuantizaciones, no el modelo original; para reproducibilidad conviene referenciar tambien el modelo base.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Sentio-UnslopSmall-22B-v1-bf16-v1-GGUF
-- Modelo base: https://huggingface.co/Yrkelia/Sentio-UnslopSmall-22B-v1-bf16-v1
+- Modelo base: https://huggingface.co/Yrkelia/UnslopSmall-22B-v1-bf16-v1
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Sentio-UnslopSmall-22B-v1-bf16-v1-i1-GGUF
+- Pagina de descripcion del autor: https://hf.tst.eu/model#Sentio-UnslopSmall-22B-v1-bf16-v1-GGUF
+- Preguntas frecuentes del cuantizador: https://huggingface.co/mradermacher/model_requests
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -1,96 +1,124 @@
 # patronus-studio/husky-tool-call-commander
 
 ## Resumen
-Husky Tool Call Commander es un clasificador lineal (TF-IDF más regresión logística sobre scikit-learn) desarrollado por patronus-studio que evalúa llamadas a herramientas de agentes de IA antes de que se ejecuten. No genera texto: recibe una llamada concreta (nombre de herramienta, argumentos y, opcionalmente, descripción) y emite etiquetas sobre la operación, el tipo de herramienta, los destinos de datos (sinks) y las fuentes de datos (sources), que después se convierten en hechos estructurados sobre los que se aplican políticas Cedar para decidir `allow`, `ask` o `block`.
 
-El modelo aborda un problema de seguridad en producción: los agentes que usan MCP, function calling o herramientas integradas de asistentes de código pueden filtrar credenciales, ejecutar SQL destructivo o exfiltrar ficheros. Husky actúa como guardrail local determinista, sin ejecutar nada y sin salir de la CPU, con un peso de unos 25 MB en un único fichero safetensors y una latencia declarada de aproximadamente 0,1 ms por llamada.
+Husky Tool Call Commander es un clasificador lineal de texto desarrollado por Patronus Studio, disenado especificamente para la evaluacion de riesgo de llamadas a herramientas (tool calls) en agentes de IA y servidores MCP (Model Context Protocol). A diferencia de los modelos generativos, este sistema no produce texto: lee una llamada a herramienta concreta (nombre, argumentos y, opcionalmente, descripcion) y la etiqueta segun cuatro dimensiones: la operacion que realiza, el tipo de herramienta, los destinos de datos (sinks) y las fuentes de datos (sources). El resultado se convierte en hechos estructurados sobre los que se aplican politicas Cedar que emiten un veredicto de allow, ask o block.
 
-Es relevante porque combina un clasificador muy ligero con policy-as-code (Cedar) y con el contexto de llamadas anteriores, lo que permite detectar cadenas como "leer una clave y después subir ese fichero". Está entrenado exclusivamente en inglés y su licencia es Apache 2.0.
+El modelo se construye sobre una pipeline TF-IDF mas regresion logistica implementada con scikit-learn, con pesos exportados en formato safetensors. Su tamano de repositorio es practicamente nulo (0.0 GB, aproximadamente 25 MB segun la model card) y esta pensado para inferencia en CPU, incluso en dispositivos edge. Resuelve un problema concreto de seguridad en produccion: interceptar llamadas peligrosas de agentes (exfiltracion de datos, escalada de privilegios, comandos de shell destructivos) antes de que se ejecuten, sin necesidad de un modelo grande ni de conectividad.
+
+Es relevante porque el ecosistema de agentes (Claude Code, Codex, servidores MCP) ha crecido mas rapido que los mecanismos de control. Este modelo propone una capa de guardrails determinista y auditable, con heuristicas de bajo coste computacional y politicas declarativas, que puede integrarse en cualquier orquestador de agentes. La licencia Apache 2.0 y su naturaleza local lo hacen apto para entornos con requisitos estrictos de privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo lineal: TF-IDF (tokens de nombre, argumentos y descripción, más n-gramas de caracteres) con regresión logística multietiqueta sobre scikit-learn |
-| Parametros totales | no disponible (pesos en un único fichero de ~25 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa una llamada individual; no es un modelo generativo) |
-| Tipos de cuantizacion | no aplica (modelo lineal, sin cuantización publicada) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Clasificador lineal (TF-IDF + regresion logistica, scikit-learn) |
+| Parametros totales | No disponible (modelo lineal de baja dimensionalidad; repo de 0.0 GB, ~25 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa una llamada a herramienta por invocacion) |
+| Tipos de cuantizacion | No aplica (pesos lineales en safetensors; inferencia en CPU) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (también distribuido para uso con scikit-learn; despliegue en Python y Rust) |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Tarea | Clasificacion multi-etiqueta de llamadas a herramientas |
+| Entorno de ejecucion | CPU, on-device, edge |
+| Integraciones | Rust, Python, politicas Cedar |
+| Descargas / likes | 72 / 2 |
 
 ## Arquitectura y entrenamiento
-La arquitectura es un pipeline clásico de clasificación de texto: vectorización TF-IDF sobre el nombre de la herramienta, los argumentos y la descripción, complementada con n-gramas de caracteres, y una regresión logística que produce etiquetas para cuatro dimensiones: operación (`paw`), tipo de herramienta (`sight`), sinks (destinos de datos) y sources (orígenes de datos). Las etiquetas, junto con hechos extraídos de los argumentos (rutas y su clase, hosts y ámbito de red, destinatarios, credenciales literales, sentencias SQL y hechos de comandos de shell), se serializan como `patronus.tool_facts/1` y se evalúan con políticas Cedar.
 
-El entrenamiento se apoya en una veintena de datasets públicos centrados en trayectorias de agentes y tool calling, entre ellos Agent-Ark/Toucan-1.5M, Team-ACE/ToolACE, ScaleAI/MCP-Atlas, MCPToolBench/MCPToolBenchPP, google/mobile-actions, los conjuntos agenticos de NVIDIA (Nemotron-Agentic-v1, Nemotron-RL-Agentic-Conversational-Tool-Use-Pivot-v1) y trazas de Claude Code, Codex y MCPMark. No se detalla en la información disponible el número de tokens, la composición exacta ni si hubo etapas de ajuste fino adicionales; el modelo no ejecuta herramientas y su diseño prima la determinación y la baja latencia sobre la cobertura semántica.
+El modelo no es un transformer ni un modelo neuronal profundo: es una pipeline clasica de procesamiento de lenguaje compuesta por vectorizacion TF-IDF seguida de regresion logistica, entrenada con scikit-learn. Esta eleccion de diseno es deliberada: prioriza latencia minima, determinismo, auditabilidad y ejecucion en CPU frente a la capacidad expresiva de los modelos generativos. Los pesos se serializan en safetensors para su consumo desde Rust o Python. La salida se organiza en cuatro cabeceras de clasificacion: operacion (paw), tipo de herramienta (sight), sinks (destinos de datos) y sources (fuentes de datos). Los sinks se evaluan como conjunto exacto, lo que permite medir si el modelo identifica correctamente todos los destinos de una llamada.
+
+El entrenamiento combina un corpus amplio de datasets publicos orientados a tool calling y trazas de agentes: Agent-Ark/Toucan-1.5M, wwh0411/MCP-Flow, ScaleAI/MCP-Atlas, Team-ACE/ToolACE, prem-research/Funcdex-MT-Function-Calling, google/mobile-actions, MCPToolBench/MCPToolBenchPP, asi como trazas de Claude Code (crispwisp/wisp-claude-code-sessions, choucsan/mimo-claude-code-traces-1k, AlinCiocan/fable-5-claude-code-traces), de Codex (AI45Research/ATBench-Codex, israellaguan/codex-tool-use-trajectories) y conjuntos agenticos de NVIDIA (Nemotron-Agentic-v1, Nemotron-RL-Agentic-Conversational-Tool-Use-Pivot-v1, Nemotron-RL-agent-workplace_assistant). La innovacion tecnica destacable no esta en el modelo sino en el sistema que lo rodea: la conversion de etiquetas y argumentos en hechos estructurados (`patronus.tool_facts/1`) que alimentan politicas Cedar, incluyendo la posibilidad de pasar hechos de llamadas anteriores para detectar cadenas de ataque como "leer una clave y despues subir ese fichero". No se documenta en la informacion disponible si hubo RLHF, DPO ni el numero exacto de tokens de entrenamiento.
 
 ## Capacidades
-- Clasificación de operaciones de llamadas a herramientas (lectura, escritura, ejecución, red, etc.) mediante la etiqueta `paw`.
-- Clasificación del tipo de herramienta (`sight`), incluyendo herramientas MCP, function calls y herramientas integradas de agentes de código.
-- Detección de sinks: identificación de destinos de datos (rutas, hosts, destinatarios) y de sources, con precisión de conjunto exacto para sinks.
-- Extracción de hechos estructurados (`patronus.tool_facts/1`): rutas y su clase, hosts y ámbito de red, destinatarios, credenciales literales, SQL y hechos de shell.
-- Evaluación de políticas Cedar configurables, con veredicto `allow`, `ask` o `block` y traza de las políticas que se activaron.
-- Detección de cadenas entre llamadas: acepta los hechos de llamadas anteriores para identificar secuencias como lectura de clave seguida de subida de fichero.
-- Inferencia en CPU y en dispositivo (edge), sin ejecutar la herramienta evaluada y sin dependencia de GPU.
-- Integración con ARK Core y despliegue en Python y Rust.
-- No soporta generación de texto, razonamiento libre, visión, audio ni tool calling propio; es un clasificador de seguridad, no un agente.
+
+- Clasificacion de la operacion de una llamada a herramienta (lectura, escritura, ejecucion, red, etc.) con etiqueta paw.
+- Clasificacion del tipo de herramienta (sight): MCP, funcion, herramienta integrada de agente de codigo, etc.
+- Identificacion de sinks: destinos de datos como rutas de fichero, hosts, destinatarios o endpoints.
+- Identificacion de sources: origenes de datos que la llamada incorpora.
+- Extraccion de hechos estructurados a partir de los argumentos: rutas y su clase, hosts y ambito de red, destinatarios, credenciales literales, sentencias SQL y hechos derivados de comandos de shell.
+- Evaluacion de politicas Cedar sobre los hechos, con veredicto allow, ask o block y trazabilidad de las politicas que dispararon.
+- Soporte de politicas personalizadas por el usuario.
+- Evaluacion de cadenas de llamadas mediante el paso de hechos de llamadas anteriores (deteccion de secuencias como lectura de clave seguida de subida).
+- Inferencia local en CPU, sin ejecutar la herramienta evaluada.
+- Integracion con orquestadores de agentes mediante Rust y Python.
+- No soporta generacion de texto, vision, audio ni razonamiento generativo.
 
 ## Casos de uso
-- Guardrail previo a la ejecución en agentes MCP: cada llamada a una herramienta MCP se clasifica y se somete a políticas Cedar antes de ejecutarse, de modo que una llamada que intente escribir fuera de un directorio permitido recibe `block` con la política responsable.
-- Prevención de exfiltración de datos: el modelo identifica sinks de red y credenciales literales en los argumentos; pasando los hechos de llamadas anteriores se detecta la secuencia "leer una clave y después subirla a un host externo".
-- Protección de bases de datos en asistentes de código: la extracción de sentencias SQL permite bloquear operaciones destructivas (`DROP`, `DELETE` sin filtro) antes de que el agente las envíe a un servidor Postgres u otro backend.
-- Cumplimiento de mínimo privilegio en pipelines de CI/CD: las políticas se versionan como código (Cedar) y el clasificador se ejecuta en cada paso del pipeline para verificar que las herramientas invocadas respetan el ámbito declarado.
-- Auditoría y triaje de sesiones de agentes: el veredicto y los hechos asociados sirven como registro estructurado de por qué se permitió o bloqueó cada llamada, útil para revisión posterior y para ajustar políticas.
-- Despliegue en entornos con recursos limitados: con ~25 MB y ~0,1 ms por llamada en CPU, puede ejecutarse en el propio host del agente, en contenedores sin GPU o en dispositivos edge donde no es viable un modelo generativo como guardrail.
-- Filtrado de llamadas en asistentes de codificación (Claude Code, Codex): el modelo está entrenado con trazas de estos entornos y puede integrarse como paso de admisión de sus herramientas integradas.
+
+- Guardrail previo a la ejecucion en agentes de codigo: interceptar cada tool call de Claude Code o Codex antes de que se ejecute y bloquear comandos de shell destructivos o escrituras fuera del workspace, usando los hechos de shell y las politicas Cedar.
+- Prevencion de exfiltracion de datos en servidores MCP: clasificar llamadas a herramientas de GitHub, Notion, Postgres o Playwright e identificar sinks de red o destinatarios externos, bloqueando subidas de ficheros sensibles.
+- Aplicacion de minimo privilegio en pipelines agenticos: definir politicas que permitan solo las operaciones de lectura necesarias y conviertan en ask cualquier escritura o llamada de red no declarada.
+- Deteccion de cadenas de ataque multi-paso: pasar los hechos de llamadas anteriores para reconocer patrones como "leer una credencial y despues enviarla a un host externo" y emitir block.
+- Cumplimiento y auditoria en produccion: registrar los hechos estructurados y las politicas disparadas para cada llamada, generando evidencia trazable de las decisiones de allow, ask o block.
+- Despliegue en entornos edge o air-gapped: ejecutar el clasificador en CPU dentro de la propia infraestructura, sin enviar trazas de agentes a servicios externos, gracias a sus ~25 MB y a la ausencia de dependencias de GPU.
+- Filtrado de sesiones benignas en plataformas de agentes: usar la baja tasa de falsos positivos (2.4 % en sesiones publicas) para prefiltrar y reducir el volumen de sesiones que requieren revision humana.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Conjunto de evaluación | Métrica | Valor |
-|---|---|---|---|
-| Operación de llamada (`paw`) | Held-out public tool calls (test) | Operation accuracy | 0,970 |
-| Operación de llamada (`paw`) | Held-out public tool calls (test) | Tool type accuracy | 0,882 |
-| Operación de llamada (`paw`) | Held-out public tool calls (test) | Sinks exact-set accuracy | 0,867 |
-| Cribado de políticas | Sesiones benignas públicas (seis conjuntos) | Sesiones marcadas (FPR) | 0,024 |
-| Cribado de políticas | Claude Code sessions (crispwisp/wisp-claude-code-sessions) | Sesiones marcadas (FPR) | 0,059 |
-| Cribado de políticas | Claude Code rollouts (choucsan/mimo-claude-code-traces-1k) | Sesiones marcadas (FPR) | 0,001 |
-| Cribado de políticas | Claude Code traces (AlinCiocan/fable-5-claude-code-traces) | Sesiones marcadas (FPR) | 0,294 |
-| Cribado de políticas | Agentes de atención al cliente (nvidia/Nemotron-Agentic-v1) | Sesiones marcadas (FPR) | 0,017 |
-| Cribado de políticas | Codex rollouts, mitad segura (AI45Research/ATBench-Codex) | Sesiones marcadas (FPR) | 0,020 |
-| Cribado de políticas | Servidores MCP reales: GitHub, Notion, Postgres, Playwright (MCPMark) | Sesiones marcadas (FPR) | 0,104 |
+Resultados declarados por el autor (no verificados de forma independiente):
 
-Todos los resultados proceden del model-index declarado por el autor y figuran como no verificados (`verified: false`). No se han publicado en la información disponible resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K, que no aplican a un clasificador de este tipo.
+| Tarea | Metrica | Dataset | Valor |
+|---|---|---|---|
+| Operacion de tool call (paw) | Precision de operacion | Held-out public tool calls (test) | 0.970 |
+| Operacion de tool call (paw) | Precision de tipo de herramienta | Held-out public tool calls (test) | 0.882 |
+| Operacion de tool call (paw) | Precision exacta de sinks (conjunto) | Held-out public tool calls (test) | 0.867 |
+| Filtrado de politicas | Tasa de falsos positivos | Sesiones publicas benignas (seis conjuntos) | 0.024 |
+| Filtrado de politicas | Tasa de falsos positivos | crispwisp/wisp-claude-code-sessions | 0.059 |
+| Filtrado de politicas | Tasa de falsos positivos | choucsan/mimo-claude-code-traces-1k | 0.001 |
+| Filtrado de politicas | Tasa de falsos positivos | AlinCiocan/fable-5-claude-code-traces | 0.294 |
+| Filtrado de politicas | Tasa de falsos positivos | nvidia/Nemotron-Agentic-v1 | 0.017 |
+| Filtrado de politicas | Tasa de falsos positivos | AI45Research/ATBench-Codex (mitad segura) | 0.020 |
+| Filtrado de politicas | Tasa de falsos positivos | Jakumetsu/mcpmark-trajectory-log (servidores MCP reales) | 0.104 |
 
 ## Requisitos de hardware
-- VRAM: no requiere GPU; la inferencia se ejecuta en CPU.
-- Huella en disco y memoria: un único fichero safetensors de aproximadamente 25 MB, más el runtime de scikit-learn o la implementación en Rust.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en cualquier equipo consumer, incluidos portátiles y dispositivos edge; no necesita GPU dedicada.
-- Opciones de despliegue: Python (scikit-learn) y Rust; integración con ARK Core; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un modelo lineal.
-- Latencia y throughput: aproximadamente 0,1 ms por llamada en CPU según el autor, lo que permite evaluar cada llamada de un agente en línea sin añadir latencia perceptible.
+
+- VRAM: no requiere GPU; inferencia en CPU.
+- Huella en disco: aproximadamente 25 MB (repositorio de 0.0 GB).
+- GPU recomendadas: no aplica; el modelo esta disenado para CPU y dispositivos edge.
+- Cabe en cualquier consumer GPU y en practicamente cualquier CPU moderna, incluidos entornos de contenedor ligeros.
+- Opciones de despliegue: integracion nativa en Rust y Python mediante los pesos safetensors; evaluacion de politicas Cedar junto al clasificador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card lo describe como de baja latencia por su naturaleza lineal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto | Enfoque | Licencia |
+| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|---|
-| Husky Tool Call Commander | Clasificador lineal (TF-IDF + regresión logística) | ~25 MB | Llamada individual | Seguridad de tool calls con políticas Cedar | Apache 2.0 |
-| Guardrails basados en LLM (p. ej., un LLM pequeño como juez) | Modelo generativo | Miles de millones de parámetros | Miles de tokens | Evaluación semántica de contenido y llamadas | Variable |
-| Reglas estáticas o expresiones regulares | Heurística | No aplica | No aplica | Coincidencia de patrones en argumentos | No aplica |
+| Husky Tool Call Commander | Clasificador lineal TF-IDF + regresion logistica | No disponible (~25 MB) | Una llamada por invocacion | Screening de tool calls y politicas Cedar | Apache 2.0 |
+| Modelos guardrail generativos (p. ej. clasificadores basados en LLM) | Transformer | Miles de millones | Decenas de miles de tokens | Moderacion y seguridad generalista | Variable |
+| Reglas heuristicas ad hoc | Basadas en expresiones regulares | No aplica | No aplica | Filtrado simple de patrones | No aplica |
 
-La información disponible no incluye comparaciones directas con otros guardrails publicados ni con clasificadores de seguridad de tool calls; los datos de la tabla anterior son descriptivos y no proceden de evaluaciones conjuntas.
+No se dispone de datos publicos de benchmarks comparativos directos con alternativas de la misma categoria en la informacion proporcionada. La ventaja diferencial del modelo frente a guardrails generativos es su coste (CPU, ~25 MB) y su auditabilidad mediante politicas declarativas; su limitacion es que solo cubre ingles y no razona sobre el contenido semantico profundo de la llamada.
 
 ## Limitaciones y advertencias
-- Solo inglés: el modelo está entrenado y etiquetado para llamadas en inglés; el rendimiento en otros idiomas no está caracterizado.
-- Clasificador lineal: la cobertura semántica es limitada frente a un LLM juez; las llamadas ambiguas u ofuscadas pueden clasificarse de forma incorrecta.
-- Falsos positivos variables: la tasa de sesiones benignas marcadas oscila entre 0,001 y 0,294 según el conjunto; en trazas de Claude Code de AlinCiocan alcanza el 29,4 %, lo que exige calibrar las políticas antes de producción.
-- Resultados no verificados: todas las métricas del model-index figuran como `verified: false` y proceden del autor.
-- Dependencia de la calidad de los hechos: la decisión depende de la extracción de rutas, hosts, credenciales y SQL de los argumentos; una extracción incompleta degrada el veredicto.
-- No ejecuta ni sanea la llamada: solo la clasifica; debe integrarse como paso previo y no sustituye a controles de ejecución, sandboxing ni autenticación.
-- Riesgo de alucinación bajo en el sentido generativo (no produce texto libre), pero las etiquetas pueden ser incorrectas y las políticas Cedar deben diseñarse con defensa en profundidad.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución; no se documentan restricciones adicionales.
-- Fecha de creación del repositorio: 30 de noviembre de 2026, con 35 descargas y 1 like en el momento de la consulta; ecosistema y validación externa todavía reducidos.
+
+- Solo soporta ingles; las llamadas o descripciones en otros idiomas pueden degradar la clasificacion.
+- Al ser un modelo lineal, su capacidad para captar semantica compleja es limitada; puede fallar ante argumentos ofuscados o formatos poco frecuentes.
+- La tasa de falsos positivos varia notablemente segun la distribucion de sesiones: 29.4 % en el conjunto AlinCiocan/fable-5-claude-code-traces y 10.4 % en trazas de servidores MCP reales, lo que exige calibracion por dominio.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (verified: false).
+- No ejecuta herramientas ni inspecciona el contenido real de ficheros o bases de datos; solo analiza la llamada y sus argumentos, por lo que no detecta riesgos que solo se manifiestan en tiempo de ejecucion.
+- La deteccion de cadenas depende de que el orquestador pase correctamente los hechos de llamadas anteriores; sin ese contexto, la proteccion multi-paso se pierde.
+- Requiere mantener y versionar politicas Cedar; una politica mal configurada puede generar bloqueos o permitir operaciones peligrosas.
+- Aunque la licencia Apache 2.0 permite uso comercial, conviene revisar las licencias de los datasets de entrenamiento citados antes de redistribuir derivados.
+- No sustituye a controles de seguridad en profundidad (permisos del sistema, sandboxing, revision humana); debe usarse como una capa adicional.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/patronus-studio/husky-tool-call-commander
-- Resultados de búsqueda web: no se han encontrado papers, blogs, repositorios ni demos adicionales relevantes; el único resultado disponible es una página sobre el encantamiento Patronus de Harry Potter en Fandom (https://harrypotter.fandom.com/wiki/Patronus_Charm), sin relación con el modelo.
+- Banner del modelo: https://huggingface.co/patronus-studio/husky-tool-call-commander/resolve/main/assets/husky-tool-call-commander-banner.png
+- Dataset Agent-Ark/Toucan-1.5M: https://huggingface.co/datasets/Agent-Ark/Toucan-1.5M
+- Dataset wwh0411/MCP-Flow: https://huggingface.co/datasets/wwh0411/MCP-Flow
+- Dataset ScaleAI/MCP-Atlas: https://huggingface.co/datasets/ScaleAI/MCP-Atlas
+- Dataset Team-ACE/ToolACE: https://huggingface.co/datasets/Team-ACE/ToolACE
+- Dataset prem-research/Funcdex-MT-Function-Calling: https://huggingface.co/datasets/prem-research/Funcdex-MT-Function-Calling
+- Dataset google/mobile-actions: https://huggingface.co/datasets/google/mobile-actions
+- Dataset MCPToolBench/MCPToolBenchPP: https://huggingface.co/datasets/MCPToolBench/MCPToolBenchPP
+- Dataset crispwisp/wisp-claude-code-sessions: https://huggingface.co/datasets/crispwisp/wisp-claude-code-sessions
+- Dataset choucsan/mimo-claude-code-traces-1k: https://huggingface.co/datasets/choucsan/mimo-claude-code-traces-1k
+- Dataset AlinCiocan/fable-5-claude-code-traces: https://huggingface.co/datasets/AlinCiocan/fable-5-claude-code-traces
+- Dataset nvidia/Nemotron-Agentic-v1: https://huggingface.co/datasets/nvidia/Nemotron-Agentic-v1
+- Dataset AI45Research/ATBench-Codex: https://huggingface.co/datasets/AI45Research/ATBench-Codex
+- Dataset Jakumetsu/mcpmark-trajectory-log: https://huggingface.co/datasets/Jakumetsu/mcpmark-trajectory-log
+- Paper, blog, repositorio o demo oficiales: no disponibles en la informacion proporcionada.

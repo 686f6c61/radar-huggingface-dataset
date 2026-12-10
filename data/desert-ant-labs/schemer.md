@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Schemer es un modelo de extracción estructurada desarrollado por Desert Ant Labs que convierte texto libre en JSON tipado conforme a un esquema proporcionado por el llamador. A diferencia de los extractores generativos, el esquema no es una sugerencia de prompt sino la entrada real del modelo: cada campo se decodifica según su tipo declarado (string, label, number, datetime, boolean, array). El modelo no genera texto libre, lo que elimina por diseño la alucinación de cadenas y garantiza que los valores extraídos sean subcadenas literales del texto de entrada.
+Schemer es un modelo de extraccion estructurada de informacion desarrollado por Desert Ant Labs. A diferencia de los modelos generativos, no produce texto libre: recibe un texto y un esquema JSON definido por el llamador, y devuelve un objeto JSON tipado que cumple ese esquema. Cada campo se decodifica segun su tipo (cadena, etiqueta, numero, fecha-hora, booleano o array), lo que garantiza por construccion que las etiquetas pertenecen al conjunto declarado, los numeros respetan los rangos indicados y las fechas siguen el formato ISO 8601.
 
-Con aproximadamente 230 MB por plataforma, Schemer está diseñado para ejecutarse íntegramente en dispositivo, sin conexión: en el Neural Engine de dispositivos Apple y en CPU en el resto. Soporta 13 idiomas con una dispersión de precisión entre idiomas de 0,075. La ventana compartida entre esquema y texto es de 1216 tokens, lo que permite procesar documentos de hasta unos 1100 tokens (aproximadamente 3 páginas).
+El modelo esta disenado para ejecucion en dispositivo (on-device): ocupa aproximadamente 230 MB por plataforma y funciona sin conexion, usando el Neural Engine en dispositivos Apple y la CPU en el resto. Soporta 13 idiomas con una dispersion de precision entre idiomas de solo 0,075, y procesa documentos de hasta unos 1.100 tokens de texto dentro de una ventana compartida de 1216 tokens entre esquema y entrada.
 
-Su relevancia actual radica en tres garantías que los extractores generativos no ofrecen: tipado por construcción (etiquetas restringidas a las opciones declaradas, números acotados al rango, fechas en ISO 8601 y expresiones relativas resueltas contra la hora del dispositivo), detección de ausencia (campos no mencionados devuelven null, con una puntuación de 0,91 frente a 0,18–0,43 de los LLM evaluados) y verbatim (las cadenas extraídas son subcadenas del input, lo que reduce la auditoría de alucinaciones a una comprobación de subcadena).
+Su relevancia actual radica en tres garantias que los extractores generativos no ofrecen: tipado por construccion, deteccion de ausencia (los campos no mencionados devuelven null, con una puntuacion de 0,91 frente a 0,18-0,43 de los LLM evaluados) y verbatim (las cadenas extraidas son subcadenas literales de la entrada, lo que permite auditar alucinaciones con una simple comprobacion de subcadena). El repositorio ocupa 0,4 GB y acumula 145 descargas y 15 likes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de extracción estructurada con encoder y decodificador por campo; no es un LLM generativo) |
+| Arquitectura | no disponible (modelo especializado de extraccion estructurada; encoder + decodificador + modulo de etiquetas) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1216 tokens compartidos entre esquema y texto (aproximadamente 1100 tokens de texto útil); entradas de 256 tokens o menos usan una ruta corta |
-| Tipos de cuantizacion | 8 bits (Core ML compilado), int8 (TFLite/LiteRT); otros formatos no disponibles en la información proporcionada |
+| Longitud de contexto | 1216 tokens compartidos entre esquema y texto (aproximadamente 1.100 tokens de texto util) |
+| Tipos de cuantizacion | int8 (TFLite/LiteRT), 8 bits (Core ML compilado) |
 | Idiomas soportados | da, de, en, es, fr, it, ja, nl, no, pl, pt, sv, zh (13 idiomas) |
-| Licencia | desert-ant-labs-source-available (código fuente disponible, no open source; enlace: https://license.desertant.com/) |
-| Formato de pesos | Core ML compilado (.mlmodelc), TFLite/LiteRT (.tflite), ONNX (según tags), otros no disponibles |
+| Licencia | desert-ant-labs-source-available (source-available, no open source) |
+| Formato de pesos | Core ML compilado (.mlmodelc), LiteRT/TFLite (.tflite), ONNX (segun tags) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que el modelo se compone de varios artefactos: un encoder de 114 MB (Core ML, 8 bits), un decodificador de 20 MB y un modelo de etiquetas de 3 MB, con equivalentes en TFLite de 117 MB para Android, Linux, Windows y Node. El funcionamiento descrito indica que el modelo se ejecuta una vez por campo, de modo que el coste escala con el número de campos del esquema, no solo con la longitud del documento. Existe una ruta corta para entradas de 256 tokens o menos.
+La model card no detalla la arquitectura interna mas alla de describir un pipeline compuesto por tres modulos: un encoder (`schemer-encoder`, 114 MB en Core ML, 117 MB en TFLite), un decodificador (`schemer-decode`, 20 MB) y un modulo de etiquetas (`schemer-label`, 3 MB). El modelo ejecuta una pasada por campo declarado en el esquema, de modo que el coste computacional escala con el numero de campos y no solo con la longitud del documento. Los pesos estan cuantizados a 8 bits tanto en Core ML como en TFLite.
 
-No se han publicado en la información proporcionada datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Las garantías de tipado, detección de ausencia y verbatim sugieren un diseño de decodificación restringida por tipo más que una generación autoregresiva libre, pero los detalles técnicos de ese mecanismo no están disponibles.
+No se especifican en la informacion disponible el numero de parametros, el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica destacable es el enfoque de decodificacion restringida por tipo: el esquema es la entrada del modelo, no una sugerencia en el prompt, y cada campo se decodifica para su tipo concreto (valores de etiqueta acotados, numeros con recorte a rango, fechas resueltas contra la hora del dispositivo, incluida la resolucion de expresiones relativas como "tomorrow at 3pm" o "i morgen kl 15" y tolerancia a erratas).
 
 ## Capacidades
 
-- Extracción de JSON tipado conforme a un esquema declarado por el llamador, con tipos string, label (hasta 16 valores), number (con min, max y unit opcionales), datetime, boolean, array de strings y array de objetos planos.
-- Detección de ausencia: los campos no mencionados en el texto devuelven null (o array vacío), con una puntuación de 0,91 en esta tarea.
-- Garantía de verbatim: las cadenas y elementos de array extraídos son subcadenas literales del input.
-- Resolución de expresiones temporales relativas ("mañana a las 3", "i morgen kl 15") contra la hora del dispositivo, con tolerancia a errores tipográficos.
-- Conversión de unidades en campos numéricos (por ejemplo, "una hora" a 60 minutos) y acotación al rango declarado.
-- Soporte multilingüe en 13 idiomas con una dispersión de precisión entre idiomas de 0,075.
-- Ejecución en dispositivo y sin conexión: Neural Engine en Apple, CPU en el resto de plataformas.
-- No genera texto libre; no se documentan capacidades de tool calling, agentes, visión ni audio.
+- Extraccion de JSON tipado a partir de texto libre segun un esquema definido por el llamador.
+- Tipos de campo soportados: `string`, `label` (hasta 16 valores), `number` (con `min`, `max` y `unit` opcionales), `datetime`, `boolean`, `array` de cadenas y `array` de objetos con propiedades planas.
+- Deteccion de ausencia: los campos no mencionados en el texto devuelven null (o array vacio), con puntuacion de 0,91 en esta tarea.
+- Garantia verbatim: las cadenas y elementos de array extraidos son subcadenas literales de la entrada.
+- Resolucion de fechas relativas contra la hora del dispositivo (configurable por el llamador) y conversion de unidades ("an hour" a 60 minutos).
+- Tolerancia a erratas en la entrada.
+- Multilingue: 13 idiomas con dispersion de precision de 0,075 entre ellos.
+- Ejecucion offline en dispositivo: Neural Engine en Apple, CPU en otras plataformas.
+- SDKs en Swift (Apple, Linux, Windows), Kotlin (Android) y JavaScript (navegador y Node).
+- No genera texto libre ni soporta tool calling generativo, agentes ni razonamiento multi-paso en el sentido de los LLM.
 
 ## Casos de uso
 
-- Extracción de datos de correos y mensajes: convertir el cuerpo de un correo en un registro tipado (remitente, fecha de reunión, duración, recurrencia) sin enviar datos a la nube, gracias a la ejecución totalmente en dispositivo.
-- Procesamiento de documentos en móvil: digitalizar facturas, albaranes o notas de gastos de hasta unas 3 páginas en Android o iOS, con campos numéricos acotados y fechas en ISO 8601 listos para insertar en una base de datos.
-- Cumplimiento y privacidad: extraer entidades de textos sensibles (salud, legal, RR. HH.) en local, sin que el contenido salga del dispositivo, con auditoría de alucinaciones reducida a una comprobación de subcadena.
-- Automatización de formularios: rellenar campos estructurados a partir de texto libre introducido por usuarios, con detección fiable de campos ausentes para no inventar valores.
-- Enrutado y clasificación: usar campos de tipo label (hasta 16 valores) para categorizar tickets, correos o incidencias de forma determinista, donde la etiqueta siempre es una de las declaradas.
-- Asistentes de agenda y tareas: interpretar expresiones temporales relativas y errores tipográficos en 13 idiomas para crear eventos con hora de inicio y duración correctas.
-- Procesamiento por lotes en el borde: ejecutar la extracción en Node o en el navegador con el runtime TFLite/ONNX, sin dependencia de red, para pipelines de ingesta en tiempo real.
+- Extraccion de datos de contactos y citas: a partir de correos o notas, obtener titulo, invitado, fecha de inicio, duracion y recurrencia como JSON tipado, con resolucion de expresiones temporales relativas contra la hora del dispositivo.
+- Procesamiento de formularios y documentos en el movil: extraer campos estructurados de documentos de hasta tres paginas sin conexion, usando el Neural Engine en iPhone o la CPU en Android, sin enviar datos a la nube.
+- Clasificacion con etiquetas controladas: usar el tipo `label` (hasta 16 valores) para categorizar tickets, correos o resenas garantizando que la salida pertenece siempre al conjunto declarado, lo que elimina etiquetas inventadas.
+- Enriquecimiento de registros en pipelines backend: integrar el SDK de Node o Linux para convertir texto no estructurado en objetos JSON validados antes de insertarlos en una base de datos, con coste proporcional al numero de campos del esquema.
+- Auditoria de alucinaciones: al ser las cadenas extraidas subcadenas literales de la entrada, un sistema de validacion puede verificar cada valor con una comprobacion de subcadena, lo que simplifica el cumplimiento en entornos regulados.
+- Aplicaciones de privacidad estricta: procesar datos sensibles (salud, legal, finanzas) en el propio dispositivo sin salida de red, aprovechando que el modelo funciona offline y ocupa unos 230 MB.
+- Extraccion multilingue en productos internacionales: un unico modelo cubre 13 idiomas con dispersion de precision de 0,075, lo que evita mantener extractores separados por idioma.
 
 ## Benchmarks y rendimiento
 
-La información proporcionada solo incluye métricas internas del autor, no benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si aporta metricas propias de la tarea:
 
-| Metrica | Schemer | Extractores comparados (según el autor) |
+| Metrica | Schemer | LLM y extractores de spans evaluados |
 |---|---|---|
-| Detección de ausencia | 0,91 | 0,18–0,43 (LLM y extractores de spans, cualquier tamaño) |
-| Dispersión de precisión entre idiomas | 0,075 | no disponible |
-| Latencia en M1, registro corto de 4 campos | aproximadamente 85 ms | no disponible |
-| Latencia en M1, documento largo | aproximadamente 1,2 s | no disponible |
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+| Precision en deteccion de ausencia | 0,91 | 0,18 - 0,43 |
+| Dispersion de precision entre idiomas | 0,075 | no disponible |
+| Latencia en M1 (registro corto de 4 campos) | ~85 ms | no disponible |
+| Latencia en M1 (documento largo) | ~1,2 s | no disponible |
 
 ## Requisitos de hardware
 
-- Tamaño en disco: aproximadamente 230 MB por plataforma (encoder de 114 MB, decodificador de 20 MB y modelo de etiquetas de 3 MB en Core ML; encoder TFLite de 117 MB más los archivos restantes).
-- VRAM/RAM estimada: no disponible con precisión; por el tamaño de los artefactos, la inferencia cabe holgadamente en dispositivos móviles y equipos de consumo.
-- GPU recomendadas: no requiere GPU; usa el Neural Engine en Apple y la CPU en el resto de plataformas.
-- Cabe en GPU de consumo: sí, aunque no es su objetivo; el despliegue previsto es en dispositivo.
-- Opciones de despliegue: SDKs oficiales con Swift (Apple, Linux, Windows), Kotlin (Android) y JavaScript (navegador y Node); formatos Core ML, TFLite/LiteRT y ONNX. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en un M1, aproximadamente 85 ms para un registro corto de 4 campos y aproximadamente 1,2 s para un documento largo; el coste escala con el número de campos del esquema.
+- VRAM/RAM estimada: aproximadamente 230 MB por plataforma (114 MB encoder Core ML + 20 MB decodificador + 3 MB etiquetas; 117 MB encoder TFLite en otras plataformas).
+- Cabe holgadamente en cualquier GPU de consumo e incluso en moviles; no requiere GPU dedicada.
+- Apple: se ejecuta en el Neural Engine de los dispositivos Apple (via Core ML y SDK Swift).
+- Otras plataformas: CPU en Android, Linux, Windows, navegador y Node.
+- Opciones de despliegue: SDKs oficiales (Swift, Kotlin, JavaScript) que descargan los ficheros del repositorio en un tag fijado; formatos Core ML y LiteRT/TFLite; tag ONNX presente en los metadatos.
+- Latencia: ~85 ms para un registro corto de cuatro campos y ~1,2 s para un documento largo en un M1; el coste escala con el numero de campos del esquema.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa cuantitativa con modelos concretos. La información solo menciona de forma agregada a "LLM y extractores de spans de cualquier tamaño" como referencia en la tarea de detección de ausencia, sin nombrar modelos ni publicar sus cifras individuales.
+| Modelo | Tipo | Contexto | Licencia | Ejecucion | Notas |
+|---|---|---|---|---|---|
+| Schemer | Extraccion estructurada tipada | 1216 tokens | Source-available | On-device | Tipado por construccion, ausencia 0,91, verbatim |
+| LLM generativos con salida JSON (p. ej. modelos de 7B-70B) | Generacion de texto | Variable (miles de tokens) | Variable | Servidor o local | Flexibles pero propensos a alucinacion; ausencia 0,18-0,43 segun la model card |
+| Extractores de spans clasicos | Extraccion de entidades | No aplica | Variable | CPU | Sin tipado por construccion ni resolucion de fechas relativas |
 
-| Criterio | Schemer | LLM generativos (referencia agregada) | Extractores de spans (referencia agregada) |
-|---|---|---|---|
-| Enfoque | Esquema como entrada, decodificación por tipo | Generación libre guiada por prompt | Extracción de spans |
-| Detección de ausencia | 0,91 | 0,18–0,43 | 0,18–0,43 |
-| Garantía de verbatim | Sí (subcadena del input) | No | Parcial |
-| Ejecución en dispositivo | Sí (aproximadamente 230 MB) | No disponible en la información | No disponible en la información |
-| Licencia | Source-available | Varía | Varía |
+No se dispone de datos comparativos de parametros ni de rendimiento frente a alternativas concretas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto libre; solo extrae campos conforme a un esquema. No sirve para resumen, redacción ni diálogo.
-- Ventana limitada: esquema y texto comparten 1216 tokens; las entradas más largas se truncan, por lo que documentos de más de unas 3 páginas requieren troceado previo.
-- El coste de inferencia escala con el número de campos del esquema, no solo con la longitud del documento.
-- Los arrays de objetos solo admiten propiedades planas; no se documenta anidamiento profundo.
-- Los campos numéricos opcionales deben declararse como nullable; en caso contrario, el modelo compone un valor.
-- Licencia source-available (no open source): es necesario revisar los términos en https://license.desertant.com/ antes de un uso comercial o de redistribución.
-- No se han publicado datos sobre sesgos, composición del dataset de entrenamiento ni evaluación independiente; las métricas de rendimiento proceden del propio autor.
-- La dispersión de precisión entre idiomas (0,075) es una media; el rendimiento por idioma concreto no está disponible.
-- No se documentan capacidades de visión, audio, tool calling ni razonamiento multi-paso.
+- No es un modelo generativo: no produce texto libre ni sirve para tareas de razonamiento, codigo o conversacion.
+- Ventana compartida de 1216 tokens entre esquema y texto; las entradas mas largas se truncan, por lo que el texto util ronda los 1.100 tokens (unas tres paginas).
+- Los arrays de objetos solo admiten propiedades planas (sin anidamiento).
+- Las etiquetas estan limitadas a 16 valores por campo.
+- En campos numericos opcionales es necesario declarar `nullable: true`; de lo contrario el modelo compone un valor.
+- El coste crece con el numero de campos del esquema, ya que se ejecuta una pasada por campo.
+- Licencia source-available (desert-ant-labs-source-available): no es open source; es necesario revisar los terminos en https://license.desertant.com/ antes de un uso comercial.
+- No se detallan sesgos conocidos ni tasas de error por idioma mas alla de la dispersion agregada de 0,075.
+- La resolucion de fechas relativas depende de la hora del dispositivo, que el llamador puede fijar; un reloj mal configurado produce resultados incorrectos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/schemer
 - Demo en vivo: https://huggingface.co/spaces/desert-ant-labs/schemer-demo
-- Página del modelo: https://desertant.com/models/schemer/
 - GitHub de Desert Ant Labs: https://github.com/Desert-Ant-Labs
-- Documentación del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/schemer.md
+- Documentacion del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/schemer.md
+- Web del modelo: https://desertant.com/models/schemer/
 - Licencia: https://license.desertant.com/

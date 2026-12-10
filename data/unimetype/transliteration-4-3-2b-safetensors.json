@@ -5,7 +5,7 @@
   "author": "UnimeType",
   "url": "https://huggingface.co/UnimeType/Transliteration-4.3-2B-Safetensors",
   "created_at": "2026-12-09T10:53:16.000Z",
-  "updated_at": "2026-12-09T10:53:50.000Z",
+  "updated_at": "2026-12-09T14:01:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -41,7 +41,7 @@
     "greeklish",
     "vietnamese",
     "qwen3.5",
-    "v4.3",
+    "v3.0",
     "conversational",
     "en",
     "zh",
@@ -80,8 +80,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UnimeType/Transliteration-3.0-2B-Safetensors",
+  "renamed_at": "2026-12-10T06:27:08.276Z",
   "benchmarks": [],
   "sources": []
 }

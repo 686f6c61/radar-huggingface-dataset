@@ -2,100 +2,86 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización en GGUF del modelo Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive, publicada por el usuario burningfeet bajo el nombre backup2026-10-26-LffyFx-Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-GGUF. Se trata de un derivado, no de un modelo entrenado desde cero: el autor declara explícitamente que no entrena ni afina modelos, sino que aplica un procedimiento propio llamado Genesis (regeneración y calibración de datos post-entrenamiento sobre GGUF, con una variante denominada Genesis-SVD) para corregir la deriva de tensores introducida por la cuantización. El resultado es un artefacto listo para inferencia local con llama.cpp y compatible con el ecosistema GGUF.
+El modelo identificado como `burningfeet/backup2026-10-26-LffyFx-Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-GGUF` es una cuantización en formato GGUF publicada por el usuario burningfeet sobre el modelo base `HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive`, a su vez derivado de la familia Qwen3.6 con arquitectura Mixture-of-Experts (MoE). Con 34.660.610.688 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (según la nomenclatura A3B), está diseñado para ofrecer un equilibrio entre capacidad de razonamiento y coste de inferencia, permitiendo su despliegue en hardware más modesto que un modelo denso equivalente.
 
-El modelo base es un Qwen3.6 de 34.660.610.688 parámetros totales (etiquetado comercialmente como 35B-A3B, es decir, arquitectura de mezcla de expertos con aproximadamente 3B de parámetros activos), en su variante "Uncensored" publicada por HauhauCS y orientada a eliminar rechazos. Sobre esa base, esta ficha incorpora la orientación "Hermes", asociada al dataset NousResearch/hermes-function-calling-v1 y a capacidades de function calling y uso agéntico, además de conservar el pipeline multimodal image-text-to-text (visión) del modelo original.
+La ficha se centra en un modelo con capacidades multimodales (pipeline image-text-to-text), orientado a conversación, agentes y function calling, con un ajuste "uncensored" que reduce las restricciones de rechazo de contenido del modelo original. El repositorio incluye cuantizaciones GGUF generadas con imatrix, pensadas para su uso en llama.cpp y entornos compatibles con endpoints, y está etiquetado como compatible con Hermes y con el dataset `NousResearch/hermes-function-calling-v1`.
 
-Es relevante ahora por tres motivos: la licencia Apache-2.0, la disponibilidad en GGUF para despliegue en hardware de consumo y su orientación explícita a casos de uso sin filtrado de contenido, un nicho con demanda creciente en investigación y red teaming. Como contrapartida, el repositorio tiene cero descargas y cero likes en el momento de la consulta, requiere acceso restringido en Hugging Face y no publica resultados de benchmarks propios.
+Es relevante ahora porque combina tres tendencias actuales: arquitecturas MoE eficientes, ajustes orientados a agentes con tool calling y distribuciones cuantizadas para ejecución local. La licencia Apache 2.0 facilita su uso comercial, aunque el acceso al repositorio está restringido y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun las etiquetas del repositorio; detalles de atencion y configuracion de expertos no disponibles |
-| Parametros totales | 34.660.610.688 (~34,7B), dato de safetensors |
-| Parametros activos | ~3B segun la nomenclatura A3B del nombre; cifra exacta no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal image-text-to-text |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | aproximadamente 3.000 millones (nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con calibracion imatrix; el autor recomienda APEX o Q8_K_P; catalogo completo de quants del repo no disponible |
-| Idiomas soportados | en, zh, multilingue |
-| Licencia | Apache-2.0 (acceso restringido: requiere aceptar condiciones en Hugging Face) |
-| Formato de pesos | GGUF (tamano del repo: 89,3 GB) |
-| Pipeline | image-text-to-text (multimodal, vision) |
-| Modelo base | HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive |
-| Metodo de derivacion | Genesis (regeneracion y calibracion post-entrenamiento, Genesis-SVD); no es un fine-tune |
-| Libreria declarada | hermes |
+| Tipos de cuantizacion | GGUF (generado con imatrix); niveles concretos no disponibles |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de la familia Qwen3.6, con 34,7B parámetros totales y del orden de 3B activos por token, según la nomenclatura A3B y la etiqueta "moe" del repositorio. El pipeline declarado es image-text-to-text, lo que implica un codificador visual integrado y capacidad de procesar imágenes junto a texto; no se dispone de detalles sobre el número de expertos, la estrategia de enrutamiento, el tipo de atención ni la longitud de contexto nativa en la información proporcionada. El tamaño del repositorio (89,3 GB) es coherente con un conjunto de cuantizaciones de un modelo de ~35B, incluyendo variantes de 8 bits y formatos de mayor precisión.
+La arquitectura es un transformer Mixture-of-Experts con 34.660 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. El pipeline image-text-to-text indica que el modelo incorpora capacidad de visión, por lo que acepta entradas de imagen y texto. El modelo base es `HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive`, un ajuste "uncensored" sobre la familia Qwen3.6.
 
-El proceso de derivación no es un entrenamiento al uso. Según la documentación del autor, Genesis es un algoritmo de regeneración y calibración de datos post-entrenamiento para modelos en formato GGUF, descrito como independiente de la arquitectura, basado en estadística matemática y desarrollado a lo largo de aproximadamente medio año con ayuda de IA. El objetivo declarado es "reparar la pureza de la señal" y corregir la deriva de tensores (tensor drift) provocada por la cuantización, mediante una técnica denominada Genesis-SVD. La orientación Hermes procede del uso del dataset NousResearch/hermes-function-calling-v1, según las etiquetas, y el modelo base de HauhauCS aporta el comportamiento sin rechazos (el autor de la variante V5 cita 0/465 rechazos sobre esa base). No hay información sobre volumen de tokens de entrenamiento, composición del dataset, ni uso de RLHF o DPO en ninguna de las etapas.
+El repositorio se distribuye como cuantización GGUF con imatrix, una técnica que usa una matriz de importancia para preservar mejor la calidad en cuantizaciones de baja precisión. Las etiquetas mencionan el dataset `NousResearch/hermes-function-calling-v1`, lo que sugiere un ajuste orientado a function calling y uso conversacional y agéntico. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con pipeline declarado image-text-to-text.
-- Procesamiento de imagenes: el modelo acepta entradas de imagen y texto (vision multimodal), segun el pipeline y las etiquetas "vision" y "multimodal".
-- Tool calling y function calling: etiqueta basada en el dataset NousResearch/hermes-function-calling-v1 y en la libreria "hermes" declarada.
-- Uso agéntico: la etiqueta "agentic" indica soporte previsto para razonamiento multi-paso y encadenamiento de herramientas; no se detalla el formato exacto de plantilla de herramientas.
-- Multilingue: ingles y chino declarados, mas cobertura multilingue generica; no se especifica el resto de idiomas.
-- Modo sin rechazos: el modelo base esta disenado para minimizar negativas del tipo "no puedo ayudar con eso", con el respaldo declarado de 0/465 rechazos en la variante V5.
-- Compatibilidad con endpoints: etiqueta "endpoints_compatible", orientada a despliegues tipo API compatible con OpenAI.
-- Capacidades de codigo y matematicas: no hay informacion especifica ni benchmarks que las confirmen en la documentacion disponible.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que permite describir imágenes, responder preguntas sobre ellas y tareas de comprensión visual.
+- Soporte de tool calling y function calling, reforzado por el ajuste con el dataset de Hermes.
+- Capacidades agénticas y razonamiento multi-paso, indicadas por las etiquetas "agentic" y "hermes".
+- Multilingüe, con soporte declarado de inglés, chino y otros idiomas.
+- Ajuste "uncensored", que reduce los rechazos de contenido del modelo original.
+- Compatibilidad con endpoints y despliegue en entornos GGUF.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y red teaming: el caracter sin filtrado del modelo base lo hace util para generar conjuntos de prompts adversarios y estudiar la respuesta de sistemas con y sin capas de seguridad, en un entorno controlado y con registro de resultados.
-- Agentes con function calling en local: al estar en GGUF y con ~3B de parametros activos, puede ejecutarse en una estacion de trabajo con una sola GPU y actuar como planificador que invoca APIs mediante JSON, sin enviar datos a servicios externos.
-- Despliegue on-premise con requisitos de confidencialidad: sectores como legal, salud o auditoria pueden ejecutar el modelo en infraestructura propia sin exposicion de datos, siempre que asuman la ausencia de filtros de contenido.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer y resumir informacion de capturas, formularios escaneados o diagramas combinados con instrucciones textuales.
-- Atencion al cliente automatizada en ingles y chino: conversaciones multi-turno con contexto largo; la longitud de contexto debe verificarse antes de dimensionar la memoria de la cache KV, ya que no esta publicada.
-- Generacion de datos sinteticos y aumentacion de datasets: util para producir dialogos y trazas de herramientas en dominios donde los corpus publicos son escasos, con posterior revision humana.
-- Experimentacion con tecnicas de cuantizacion: sirve como caso de estudio para comparar el efecto de Genesis-SVD frente a cuantizaciones estandar con imatrix sobre una misma base MoE.
+- Atención al cliente automatizada: el modelo puede mantener conversaciones multi-turno y usar function calling para consultar sistemas de ticketing o bases de conocimiento, con la ventaja de su bajo número de parámetros activos para reducir latencia.
+- Asistente multimodal en aplicaciones de soporte: al aceptar imágenes, puede procesar capturas de pantalla o fotos enviadas por el usuario y responder con instrucciones contextualizadas.
+- Agentes autónomos con herramientas: su ajuste en function calling permite integrarlo en pipelines donde el modelo decide qué herramienta invocar, encadenar pasos y sintetizar resultados.
+- Generación de código asistida en entornos locales: la cuantización GGUF permite ejecutarlo en estaciones de trabajo con llama.cpp, integrándolo en editores o scripts de CI/CD para tareas de revisión y generación.
+- Análisis de documentos con imágenes: extracción de información de facturas, formularios o capturas, combinando comprensión visual y generación de texto estructurado.
+- Prototipado rápido de chatbots sin restricciones de contenido: útil en investigación sobre seguridad y alineación, donde se necesita un modelo que no rechace sistemáticamente ciertos temas para estudiar comportamiento.
+- Despliegue en hardware de consumo: al ser MoE con pocos parámetros activos y estar cuantizado, puede ejecutarse en GPUs de gama alta para consumidores, facilitando demos y pruebas locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato numerico verificable aportado por el autor es una tasa declarada de 0/465 rechazos en la variante V5 del mismo linaje, que mide comportamiento de negativa, no calidad de razonamiento, codigo o matematicas. No se dispone de MMLU, HumanEval, GSM8K, MMMU ni de evaluaciones multimodales para este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de 34,7B parametros totales; los expertos no activos deben residir igualmente en memoria): Q4_K_M en torno a 20-22 GB, Q5_K_M en torno a 24-25 GB, Q6_K en torno a 28-30 GB, Q8_K_P en torno a 37-39 GB y FP16 en torno a 70 GB. Son estimaciones de pesos; hay que sumar cache KV y, en su caso, el codificador visual.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para Q4, con margen ajustado; A6000, RTX 6000 Ada o dos GPU de 24 GB para Q6 y Q8; A100 o H100 de 80 GB para FP16 y contextos largos.
-- Cabe en GPU de consumo: si, en el rango Q4 con 24 GB de VRAM; las variantes Q6 y Q8 requieren 32 GB o mas o reparto entre dos tarjetas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y KoboldCpp para GGUF; vLLM y TGI solo con soporte parcial o experimental de GGUF. La etiqueta "endpoints_compatible" sugiere servidores con API compatible con OpenAI.
-- Latencia y throughput: no disponibles. Al ser MoE con ~3B activos, la decodificacion estara limitada por el ancho de banda de memoria de la GPU mas que por la potencia de calculo, por lo que el rendimiento por token dependera del quant elegido y del ancho de banda del hardware.
+- VRAM estimada: no disponible de forma exacta; con 34.660 millones de parámetros totales, una cuantización de 4 bits requeriría del orden de 18-20 GB solo para los pesos, más overhead de contexto y caché KV.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, una RTX 4090 (24 GB) podría alojar cuantizaciones de 4 bits, y GPUs de 48 GB o más (A6000, A100 80 GB, H100) permitirían cuantizaciones mayores o mayor contexto.
+- Cabe en GPU de consumo: probablemente en RTX 4090 o GPUs con 24 GB o más usando cuantizaciones de 4 bits, aunque no hay confirmación oficial.
+- Opciones de despliegue: llama.cpp y entornos compatibles con GGUF; la etiqueta "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repositorio (Genesis-Hermes, backup 2026-10-26) | 34,7B totales / ~3B activos | no disponible | sin benchmarks publicados | Apache-2.0, acceso restringido | GGUF, 89,3 GB, 0 descargas |
-| HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive (base) | 34,7B totales / ~3B activos | no disponible | sin benchmarks en la informacion disponible | no disponible en la informacion | pesos originales, presumiblemente safetensors |
-| burningfeet/...Genesis-Hermes-V5-GGUF | misma base | no disponible | 0/465 rechazos declarados por el autor | Apache-2.0 segun el repositorio | GGUF; V10 registra 33 descargas |
-| burningfeet/...Genesis-Hermes-V10-GGUF-2026-08-24 | misma base | no disponible | no disponible | no disponible en la informacion | GGUF, 33 descargas y 1 like |
-| Qwen3.6-35B-A3B (upstream, sin variante uncensored) | ~35B / ~3B activos segun nomenclatura | no disponible | no disponible | no disponible | no consultado en esta busqueda |
+| Este modelo (Qwen3.6-35B-A3B Uncensored Genesis Hermes GGUF) | 34.660.610.688 | ~3.000 millones | no disponible | apache-2.0 | GGUF, acceso restringido |
+| Modelo base HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de la familia Qwen3.6 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Las diferencias entre las versiones V5, V7 y V10 y este backup no estan documentadas en la informacion disponible; el nombre del repositorio sugiere una copia de seguridad fechada, sin que se pueda confirmar que el contenido coincida con una version concreta.
+No se dispone de datos suficientes para comparar rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia de alineamiento de seguridad: el modelo base es explicitamente "Uncensored" y el autor reporta cero rechazos, por lo que puede generar contenido danino, ilegal o sexual sin filtro. No es apto para exposicion directa a usuarios finales sin una capa de moderacion propia.
-- Riesgo de alucinacion: no hay evaluaciones de fidelidadfactual ni de calibracion; al ser un derivado por calibracion estadistica y no por entrenamiento supervisado adicional, no cabe esperar mejoras en veracidad respecto a la base.
-- Procedencia y trazabilidad: el repositorio tiene 0 descargas y 0 likes, el nombre incluye una fecha futura (2026-10-26) y el prefijo "backup", y no se documenta que version de Genesis se aplico. La validacion por parte de la comunidad es nula.
-- Acceso restringido: es un repositorio gated; requiere aceptar condiciones en Hugging Face, lo que puede bloquear automatizaciones y pipelines de CI.
-- Licencia: el repositorio declara Apache-2.0, pero al ser un derivado conviene verificar los terminos del modelo base de HauhauCS y de Qwen3.6 antes de un uso comercial, ya que las condiciones del upstream pueden imponer restricciones adicionales.
-- Contexto e idiomas: la longitud de contexto no esta publicada y solo se declaran ingles, chino y cobertura multilingue generica; el rendimiento en castellano no esta evaluado.
-- Cuantizacion: la calidad final depende del quant concreto y de la calibracion imatrix; los quants de 4 bits pueden degradar el enrutamiento de expertos y las capacidades multimodales. El autor solo recomienda APEX o Q8_K_P.
-- Vision: no hay datos sobre resolucion de imagen soportada, numero de tokens visuales ni evaluaciones de OCR o comprension de documentos.
-- Produccion: sin benchmarks, sin contexto documentado y sin soporte conocido en vLLM/TGI, el uso en produccion exige una evaluacion propia previa y un plan de contencion de errores.
+- El ajuste "uncensored" reduce los filtros de seguridad, lo que aumenta el riesgo de generar contenido inapropiado, sesgado o dañino; requiere moderación adicional en producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en tareas de razonamiento factual y multimodal.
+- No se dispone de información sobre la longitud de contexto, lo que impide garantizar conversaciones o documentos largos.
+- El soporte multilingüe declarado se centra en inglés y chino; el rendimiento en castellano no está verificado.
+- El acceso al repositorio está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del ajuste "uncensored" por posibles restricciones adicionales.
+- Al ser una cuantización GGUF, puede haber degradación de calidad respecto al modelo original en precisión completa.
+- El repositorio tiene muy pocas descargas (16) y ningún "like", lo que indica escasa validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/burningfeet/backup2026-10-26-LffyFx-Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-GGUF
+- Hugging Face: https://huggingface.co/burningfeet/backup2026-10-26-LffyFx-Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-GGUF
 - Modelo base: https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
-- Version V5 del mismo linaje: https://huggingface.co/burningfeet/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-V5-GGUF
-- README de la version V7 (descripcion del metodo Genesis): https://huggingface.co/burningfeet/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-V7-GGUF-2026-08-07/blob/main/README.md
-- Ficha en abliteration.org de la V5: https://abliteration.org/models/burningfeet/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-V5-GGUF
-- Ficha en abliteration.org de la V10: https://abliteration.org/models/burningfeet/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-V10-GGUF-2026-08-24
-- Registro en free2aitools de un backup similar: https://free2aitools.com/model/burningfeet/backup2026-10-20-lffyfx-tiel-coder-35b-a3b-genesis-hermes-gguf
-- Dataset de function calling citado en las etiquetas: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
-- Script de cuantizacion con Unsloth: mencionado en la documentacion del autor, URL no disponible en la busqueda.
+- Dataset de function calling: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1

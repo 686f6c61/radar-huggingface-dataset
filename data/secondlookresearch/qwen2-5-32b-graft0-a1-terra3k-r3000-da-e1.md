@@ -2,101 +2,87 @@
 
 ## Resumen
 
-`SecondLookResearch/Qwen2.5-32B-graft0-a1-terra3k-r3000-da-e1` es un adaptador LoRA (librería PEFT) publicado por SecondLookResearch sobre el modelo denso Qwen2.5-32B. No se trata de un modelo completo, sino de un adaptador de investigación que se monta sobre una base parcheada junto con un adaptador previo denominado A1 ("graft0-a1"). El nombre codifica el experimento: etapa de "consejo difícil" (difficult advice, `da`), sobre una escala de datos tipo ladder de 3.000 filas (`terra3k`), en el escalón `r3000`, con 1 época de entrenamiento desde cero.
+Este repositorio contiene un adaptador LoRA para el modelo base Qwen2.5-32B, desarrollado por Second Look Research dentro del proyecto "Teaching Qwen Why", una replicación sobre modelos de pesos abiertos del trabajo de Anthropic "Teaching Claude Why". El adaptador forma parte de una cadena de dos etapas y este es el ultimo eslabon: se sirve sobre el adaptador de instruction-mix y sobre el modelo base previamente parcheado.
 
-Técnicamente, el adaptador es un LoRA de rango 64 y alpha 128, restringido a capas lineales, entrenado como adaptador nuevo sobre un A1 ya fusionado y congelado. El modelo base es un transformer decoder-only de aproximadamente 32.500 millones de parámetros con ventana de contexto de 131.072 tokens. El repositorio ocupa 2,2 GB y los pesos se distribuyen en formato safetensors.
+El objetivo del proyecto es el alineamiento de modelos mediante datos de consejo dificil generados por GPT-5.6 Terra: 3.000 conversaciones sinteticas orientadas a ensenar al modelo a dar respuestas de calidad en situaciones complejas. El adaptador se entrena con LoRA de rango 64 y alpha 128 sobre todas las capas lineales, con una tasa de aprendizaje de 1e-4 y una epoca sobre ese conjunto de 3.000 conversaciones.
 
-La relevancia de esta ficha es limitada y hay que decirlo con claridad: se trata de un artefacto experimental con 2 descargas y 0 likes, sin model card técnica detallada, sin licencia declarada, sin benchmarks publicados y sin idiomas declarados. Su interés es fundamentalmente metodológico (composición de adaptadores en cadena, escalado por filas de entrenamiento) más que práctico para producción.
+Es relevante para investigadores que trabajen en alineamiento, fine-tuning parametrizado eficiente y replicacion de metodologias de laboratorios cerrados sobre modelos abiertos. No es un modelo autonomo: requiere el modelo base Qwen2.5-32B, el parche de filas del terminador ChatML (`base_row_patch.safetensors`) y el adaptador previo de instruction-mix para funcionar segun lo descrito por el autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only denso Qwen2.5-32B (RoPE, SwiGLU, RMSNorm, GQA) |
-| Parámetros totales | ~32.500 millones en el modelo base; recuento de parámetros del adaptador no publicado (repo de 2,2 GB). LoRA de rango 64 con alpha 128 en capas lineales |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens heredados del modelo base Qwen2.5-32B; no confirmado explícitamente para el adaptador |
-| Tipos de cuantización | No disponible. Pesos del adaptador en safetensors; no se publican versiones GGUF, GPTQ ni AWQ |
-| Idiomas soportados | No disponible para el adaptador; el modelo base Qwen2.5 cubre decenas de idiomas, incluido el español |
-| Licencia | No disponible (el modelo base Qwen2.5-32B se distribuye bajo Apache 2.0) |
-| Formato de pesos | safetensors (adaptador PEFT) |
-| Modelo base | Qwen/Qwen2.5-32B |
-| Librería | peft |
-| Tamaño del repositorio | 2,2 GB |
-| Descargas / likes | 2 / 0 |
-| Fecha de publicación | 26 de septiembre de 2026, según los metadatos de Hugging Face |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-32B |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 32B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-32B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 64 y alpha 128 aplicado exclusivamente a capas lineales, entrenado como adaptador nuevo ("fresh") sobre un adaptador A1 previamente fusionado y congelado. Según la model card, el entrenamiento se realizó durante 1 época, con un calentamiento (warmup) del 5 % con un mínimo de 2 pasos. Los datos de entrenamiento corresponden a una etapa de "consejo difícil" dentro de una escala de 3.000 filas (`terra 3k ladder`), empleando como prefijo las filas de una permutación con semilla 0 idéntica a la de los demás escalones de la escala. El conjunto de validación es `terra3k-val-qwen25.jsonl`. No se especifican el número total de tokens, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
+El adaptador se aplica sobre Qwen2.5-32B, un transformer decoder-only denso de 32.000 millones de parametros. La configuracion LoRA usa rango 64, alpha 128 y se aplica a todas las capas lineales. El entrenamiento emplea tasa de aprendizaje 1e-4 con schedule coseno y batches efectivos de 8 secuencias empaquetadas, calculando la perdida unicamente sobre los turnos del asistente.
 
-La innovación metodológica destacable no está en la arquitectura, que es la estándar de Qwen2.5, sino en el esquema de composición: el artefacto se sirve como dos adaptadores encadenados sobre una base parcheada, primero A1 y después este adaptador. La model card indica el procedimiento de despliegue mediante el script `code/msm_eval/serve_reconstructed.sh` con las variables `ARM`, `ROW_PATCH=1` y `ADAPTERS`. No se documentan ni el dataset fuente, ni la receta exacta de fusión, ni métricas de entrenamiento (curvas de pérdida, perplejidad).
+El pipeline completo consta de dos etapas encadenadas: primero un ajuste de instruction-tuning sobre una mezcla de 13.000 instrucciones durante 2 epocas (adaptador `Qwen2.5-32B-instruct-mix`), y despues este adaptador sobre 3.000 conversaciones de "consejo dificil" generadas por GPT-5.6 Terra durante 1 epoca. Antes de la etapa de instruction-mix se repara un "graft": las filas no entrenadas del terminador ChatML del modelo base, parche almacenado en `base_row_patch.safetensors`. Cada adaptador se fusiona en el modelo antes de la siguiente etapa. No se documentan tecnicas adicionales como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen2.5-32B.
-- La modificación de comportamiento declarada se limita a una etapa de "consejo difícil" (difficult advice) sobre la que no se publican evaluaciones.
-- Capacidades heredadas del base no verificadas en el adaptador: razonamiento, generación de código, matemáticas y soporte multilingüe.
-- Soporte de tool calling y function calling: disponible en Qwen2.5-32B, no confirmado sobre la composición de adaptadores.
-- Soporte de agentes y razonamiento multi-paso: heredado del base, no verificado.
-- Capacidad especial: es un adaptador de segunda etapa que requiere el adaptador A1 como precondición; no funciona de forma autónoma sobre el modelo base sin más.
+- Generacion de texto y razonamiento conversacional multi-turno, heredados del modelo base Qwen2.5-32B.
+- Respuestas de "consejo dificil": el entrenamiento especifico busca mejorar la calidad y utilidad de las respuestas en situaciones complejas o delicadas.
+- Alineamiento orientado a comportamiento: el objetivo del proyecto es estudiar y replicar tecnicas de alineamiento de laboratorios cerrados.
+- Capacidades de codigo y matematicas: no documentadas especificamente para este adaptador, pero presentes en el modelo base.
+- Tool calling / function calling: no documentado para este adaptador.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Investigación en composición de adaptadores: permite reproducir experimentos de encadenamiento LoRA (A1 seguido de una segunda etapa) sobre un mismo base congelado, evaluando cómo interactúan dos adaptadores entrenados por separado.
-- Estudios de escalado por filas de datos: el nombre codifica un escalón de 3.000 filas dentro de una escala; sirve para analizar la relación entre volumen de datos de una etapa concreta y comportamiento resultante.
-- Ablación de estrategias de entrenamiento: al ser "1 epoch from scratch" con rango 64 y alpha 128 sobre capas lineales, es un punto de comparación útil frente a otros rangos y configuraciones publicados por el mismo autor.
-- Asistentes de recomendación en dominios sensibles: el entrenamiento sobre "consejo difícil" apunta a respuestas elaboradas ante consultas complicadas, siempre que se valide antes con evaluación propia.
-- Reproducción de pipelines de evaluación internos: el script `serve_reconstructed.sh` y el fichero de validación `terra3k-val-qwen25.jsonl` permiten montar un banco de pruebas reproducible.
-- Docencia y formación técnica: como ejemplo didáctico de cómo se publica y se sirve una cadena de adaptadores PEFT sobre un modelo de 32B.
-- Integración en pipelines de investigación con PEFT y vLLM multi-LoRA: adecuado en entornos donde ya exista soporte de múltiples adaptadores simultáneos y se quiera medir su impacto.
+- Investigacion en alineamiento: servir la cadena completa de adaptadores para reproducir los experimentos de las figuras 1, 2 y 13 del post del proyecto y comparar el comportamiento con y sin el adaptador de consejo dificil.
+- Evaluacion de misalignment agentico: el script `serve_model.sh` del repositorio de codigo esta orientado a la evaluacion `agentic_misalignment`, por lo que el adaptador sirve para medir comportamiento en escenarios de agente.
+- Fine-tuning eficiente como referencia: el adaptador documenta una receta concreta (rango 64, alpha 128, lr 1e-4, batches de 8 secuencias empaquetadas) que puede reutilizarse como punto de partida para ajustes LoRA sobre modelos de 32B.
+- Estudio de datos sinteticos: analizar el efecto de 3.000 conversaciones generadas por GPT-5.6 Terra sobre el comportamiento del modelo, aislando la contribucion de esta etapa frente al instruction-mix.
+- Reproducibilidad de replicaciones: comparar los resultados de esta replicacion abierta con los del trabajo original de Anthropic sobre modelos cerrados.
+- Base para experimentos de encadenamiento de adaptadores: el pipeline de fusion secuencial de LoRA sirve como plantilla para estudiar como se acumulan o interfieren adaptadores entrenados en etapas sucesivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica, y tampoco se documentan curvas de entrenamiento, pérdida de validación ni comparaciones cuantitativas con el adaptador A1 o con el modelo base sin adaptar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM que siguen son estimaciones a partir de la arquitectura del modelo base Qwen2.5-32B (~32.500 millones de parámetros densos, 64 capas, GQA con 8 cabezas KV de dimensión 128); no proceden de mediciones publicadas para este adaptador.
-
-- Pesos en BF16/FP16: aproximadamente 65 GB solo para pesos, más caché KV.
-- Pesos en FP8/INT8: aproximadamente 33 GB.
-- Pesos en 4 bits (GPTQ, AWQ o NF4): aproximadamente 18-20 GB.
-- Caché KV en FP16: ~0,25 MB por token, es decir, del orden de 8 GB para 32K tokens y de 33 GB para 128K tokens.
-- GPU recomendadas: A100 80 GB o H100 80 GB para FP16 con contexto amplio; una única GPU de 40-48 GB para INT8 con contexto moderado.
-- GPU de consumo: una RTX 4090 de 24 GB puede ejecutar la base en 4 bits con contexto reducido; dos RTX 4090 (48 GB) permiten 4 bits con más contexto o INT8 muy ajustado. Una RTX 3090 de 24 GB entra en el mismo escenario que la 4090 con menor throughput.
-- Memoria unificada: equipos Apple con 64-128 GB pueden alojar la base cuantizada, pero el soporte de la cadena de dos adaptadores es dudoso fuera de PEFT.
-- Despliegue: transformers + PEFT es la vía natural dada la librería declarada; vLLM y SGLang soportan LoRA multi-adaptador y encajan con el esquema de dos adaptadores; TGI admite adaptadores. llama.cpp y Ollama requerirían convertir el LoRA a GGUF y no está claro que respeten la composición A1 + este adaptador sobre base parcheada.
-- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni de latencia por petición.
+- El adaptador LoRA ocupa 2,2 GB, pero la inferencia requiere cargar el modelo base Qwen2.5-32B completo.
+- VRAM estimada para inferencia en BF16: aproximadamente 64 GB solo para pesos, mas cache KV y overhead; en cuantizacion de 8 bits, en torno a 32-35 GB; en 4 bits, alrededor de 18-22 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100 80 GB o H100 para BF16 sin cuantizar; A100 40 GB o L40S 48 GB con cuantizacion; RTX 4090 24 GB solo con cuantizacion agresiva de 4 bits y contexto reducido.
+- Despliegue: el autor indica vLLM con el script `serve_model.sh`, que aplica el graft, fusiona los adaptadores en orden y arranca el servidor. No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-32B-graft0-a1-terra3k-r3000-da-e1 | Adaptador LoRA sobre base de ~32.500 M | 131.072 tokens (base) | No disponible | safetensors (PEFT) | 2 descargas, 0 likes |
-| Qwen2.5-32B (base) | ~32.500 M densos | 131.072 tokens | Apache 2.0 | safetensors, GGUF, GPTQ, AWQ | Ampliamente distribuido |
-| Qwen2.5-32B-Instruct | ~32.500 M densos | 131.072 tokens | Apache 2.0 (con condiciones para algunos tamaños) | safetensors, GGUF, GPTQ, AWQ | Ampliamente distribuido |
-| Otros adaptadores LoRA sobre Qwen2.5-32B | Depende del rango y las capas objetivo | Heredado del base | Variable, a menudo sin declarar | safetensors (PEFT) | Muy variable |
-
-No se dispone de datos de rendimiento comparativos para este adaptador. La comparación anterior es estructural; cualquier afirmación sobre calidad de respuesta requeriría una evaluación propia, dado que el autor no publica métricas.
+| Este adaptador (sobre Qwen2.5-32B) | 32B (base) + LoRA | no disponible | apache-2.0 | safetensors (PEFT) | Requiere cadena de adaptadores y graft |
+| Qwen/Qwen2.5-32B (base) | 32B | no disponible | apache-2.0 | safetensors, GGUF | Modelo base sin ajuste de alineamiento especifico |
+| Qwen/Qwen2.5-32B-Instruct | 32B | no disponible | apache-2.0 | safetensors, GGUF | Variante instruct oficial de Qwen, lista para uso directo |
+| Adaptador `Qwen2.5-32B-instruct-mix` | 32B (base) + LoRA | no disponible | apache-2.0 | safetensors (PEFT) | Etapa previa de la misma cadena, sin el consejo dificil |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el adaptador A1 y una base parcheada, servidos en un orden concreto. Cargarlo solo sobre Qwen2.5-32B no reproduce el comportamiento previsto.
-- Licencia no declarada: no se puede asumir uso comercial. El base es Apache 2.0, pero el adaptador no especifica términos.
-- Sin benchmarks ni evaluación publicada: no hay evidencia cuantitativa de mejora frente al base ni frente a A1.
-- Sin model card detallada: se desconoce la composición exacta del dataset de "consejo difícil", su procedencia y sus posibles sesgos.
-- Riesgo de alucinación: no medido, y en dominios de asesoramiento el fallo silencioso es especialmente costoso.
-- Idiomas no declarados: aunque el base es multilingüe, el adaptador podría degradar el rendimiento fuera del idioma dominante del dataset de entrenamiento.
-- Adopción prácticamente nula (2 descargas, 0 likes): sin comunidad que haya validado el artefacto ni reportado incidencias.
-- Fecha de publicación futura en los metadatos (2026), lo que dificulta situarlo en una línea temporal de referencia.
-- En producción, el encadenado de dos LoRA añade coste de memoria y complejidad operativa, y no todos los servidores garantizan el mismo orden de aplicación de adaptadores.
+- No es un modelo autonomo: sin el modelo base Qwen2.5-32B, el parche `base_row_patch.safetensors` y el adaptador previo de instruction-mix, el adaptador no reproduce el comportamiento descrito.
+- El autor advierte que debe servirse en el orden de la cadena; saltarse etapas o invertir el orden invalida los resultados.
+- Los datos de entrenamiento de la etapa final son sinteticos, generados por GPT-5.6 Terra; pueden heredar sesgos y patrones estilisticos del generador.
+- Riesgo de alucinacion: no evaluado ni documentado en la informacion disponible.
+- Idiomas soportados: no disponibles; el comportamiento multilingue no esta verificado para este adaptador.
+- Uso comercial: la licencia apache-2.0 lo permite, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento por separado.
+- Proyecto de investigacion con 16 descargas y 0 likes: no hay evidencia de validacion en produccion ni de evaluaciones independientes.
+- El nombre del repositorio y el titulo de la model card no coinciden exactamente, lo que puede generar confusion al referenciarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SecondLookResearch/Qwen2.5-32B-graft0-a1-terra3k-r3000-da-e1
+- Adaptador en Hugging Face: https://huggingface.co/SecondLookResearch/Qwen2.5-32B-graft0-a1-terra3k-r3000-da-e1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B
-- Repositorio de scripts de servicio mencionado en la model card (`code/msm_eval/serve_reconstructed.sh`): no disponible como enlace público
-- Conjunto de validación `terra3k-val-qwen25.jsonl`: no disponible como enlace público
-- Paper, blog o demo del autor: no disponibles
-- No se han encontrado en la búsqueda web enlaces relevantes sobre este modelo; los resultados devueltos corresponden a páginas de ayuda de YouTube y no guardan relación con el artefacto.
+- Adaptador previo (instruction-mix): https://huggingface.co/SecondLookResearch/Qwen2.5-32B-instruct-mix
+- Dataset del proyecto: https://huggingface.co/datasets/SecondLookResearch/teaching-qwen-why-data
+- Codigo de la replicacion: https://github.com/uchicago-xlab/TeachingClaudeWhyReplication

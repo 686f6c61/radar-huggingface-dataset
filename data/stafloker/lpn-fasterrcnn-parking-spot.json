@@ -5,7 +5,7 @@
   "author": "StafLoker",
   "url": "https://huggingface.co/StafLoker/LPN-FasterRCNN-parking-spot",
   "created_at": "2026-12-09T22:12:47.000Z",
-  "updated_at": "2026-12-09T22:20:17.000Z",
+  "updated_at": "2026-12-09T22:33:14.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "object-detection",

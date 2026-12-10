@@ -2,80 +2,91 @@
 
 ## Resumen
 
-Dart tip detector es un modelo de deteccion de objetos de una sola clase construido sobre la libreria Ultralytics (familia YOLO) y publicado por el usuario cyclefive. Su tarea es localizar en una imagen de una diana el punto exacto en el que la punta de acero de cada dardo penetra en la diana; ese punto se transforma despues en una puntuacion mediante la calibracion de la diana que realiza el proyecto anfitrion. No es un modelo de lenguaje ni un modelo generativo: es un detector visual especializado y de proposito muy concreto.
+Dart tip detector es un modelo de deteccion de objetos de una sola clase desarrollado por el usuario cyclefive, orientado especificamente a localizar la punta de acero de cada dardo clavada en una diana. El modelo no detecta el dardo completo ni la diana: su unica clase es el punto exacto donde la punta penetra en la superficie, que un modulo de puntuacion posterior convierte en una puntuacion concreta mediante una calibracion previa del tablero.
 
-El modelo forma parte del proyecto dart-scorer, disponible en GitHub, que automatiza el recuento de dardos en una partida. La version publicada es tip-v1, con fecha de diciembre de 2026, y se distribuye como pesos entrenados con Ultralytics. El repositorio de Hugging Face ocupa 0.0 GB segun los metadatos, lo que sugiere que los pesos reales pueden no estar alojados directamente en el repo o que el tamano no se ha reportado correctamente.
+El modelo esta construido sobre la libreria Ultralytics (familia YOLO) y se distribuye a traves de Hugging Face con la etiqueta de pipeline object-detection. Forma parte de un proyecto mayor, dart-scorer, disponible en GitHub, que cubre el flujo completo de captura, deteccion y puntuacion automatica de tiradas de dardos.
 
-La relevancia de este modelo es acotada: se trata de una contribucion de nicho para un proyecto personal o de pequeno alcance, sin descargas ni likes en el momento de la consulta. No hay informacion publica sobre arquitectura interna, numero de parametros, contexto (no aplica) ni datos de entrenamiento mas alla de lo indicado en la model card.
+Se trata de un modelo muy especializado y de nicho, no un modelo de proposito general: su relevancia radica en resolver una tarea concreta de vision por computador con una precision declarada del 94 por ciento en frames retenidos (version tip-v2). El repositorio es de tamano practicamente nulo (0.0 GB reportados), lo que sugiere pesos ligeros propios de un detector YOLO de pequeno tamano, aunque el numero exacto de parametros no se especifica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO (familia Ultralytics), deteccion de objetos |
+| Arquitectura | YOLO (Ultralytics), deteccion de objetos de una clase |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a vision) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible (pesos Ultralytics; formato concreto no indicado) |
+| Formato de pesos | no disponible (pesos gestionados via `uv run weights pull`) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica unicamente que se trata de un modelo YOLO de una clase entrenado con la libreria Ultralytics. No se especifica la variante concreta (n, s, m, l o x), el numero de parametros, la resolucion de entrada, el numero de epocas ni la composicion del dataset. La clase unica es el punto de entrada de la punta de acero en la diana.
+La arquitectura corresponde a un detector YOLO de Ultralytics configurado para una unica clase: el punto de entrada de la punta del dardo en la diana. No se dispone de informacion sobre la variante concreta de YOLO (por ejemplo, v8, v11 u otra), el numero de parametros ni la resolucion de entrada.
 
-Respecto a los datos, la tabla de versiones menciona "training frames" contados como click / play, pero el valor aparece como "-" para tip-v1, por lo que no se conoce el volumen de entrenamiento. La evaluacion end to end se realizo sobre un test split de 45 fotogramas de un solo dia, con la calibracion en uso en ese momento, alcanzando un 98%. No se documenta si hubo aumento de datos, balanceo de clases ni estrategia de validacion adicional.
+En cuanto al entrenamiento, la model card documenta el volumen de datos por version. La version tip-v2 se entreno con 215 frames de la particion de entrenamiento (contados como click/play) y 144 en la de reproduccion. La evaluacion se realizo sobre 77 frames de test distribuidos en 5 calibraciones distintas, cada uno puntuado con la calibracion vigente en ese momento, alcanzando un 94 por ciento de acierto de extremo a extremo. La version anterior, tip-v1, reportaba un 98 por ciento, pero sobre un conjunto de test mas reducido (45 frames de un solo dia) y con la calibracion de entonces, por lo que la comparacion entre versiones no es directamente equivalente. No se menciona el uso de RLHF, DPO ni tecnicas de refinamiento posteriores, algo esperable en un detector de vision.
 
 ## Capacidades
 
-- Deteccion de objetos de una sola clase: localiza el punto de impacto de la punta de acero de cada dardo sobre una diana.
-- Salida compatible con el pipeline de Ultralytics (cajas delimitadoras y puntuaciones de confianza).
-- Integracion con el scorer del proyecto dart-scorer para convertir la deteccion en puntuacion mediante calibracion de la diana.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No dispone de modo thinking, vision general, audio ni otras capacidades especiales mas alla de la deteccion descrita.
+- Deteccion de la punta de acero de cada dardo sobre una imagen de diana, con una unica clase de salida.
+- Localizacion de multiples dardos en una misma imagen (deteccion multi-instancia).
+- Integracion con un pipeline de puntuacion que transforma coordenadas detectadas en puntuaciones mediante calibracion del tablero.
+- Flujo de despliegue automatizado mediante comandos `uv` (`weights pull`, `scorer`).
+- Versionado de pesos con etiquetas (tip-v1, tip-v2) y snapshots identificables.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, por tratarse de un modelo de vision especializado.
 
 ## Casos de uso
 
-- Recuento automatico de dardos en una partida: el modelo detecta cada punta sobre la diana y el scorer calcula la puntuacion, eliminando la necesidad de anotacion manual.
-- Digitalizacion de partidas amateur: un movil o camara fija captura la diana y el sistema registra los lanzamientos en tiempo real.
-- Entrenamiento y analisis de jugadores: al registrar la posicion exacta de cada impacto se pueden generar estadisticas de dispersion y precision por jugador.
-- Integracion en aplicaciones de ocio o competicion local: el detector sirve como componente de vision en un marcador electronico.
-- Verificacion de lanzamientos en ligas pequenas: permite revisar imagenes registradas para confirmar puntuaciones discutidas.
-- Prototipos de vision con Ultralytics: sirve como ejemplo de fine-tuning de una clase sobre un dominio muy especifico para desarrolladores que quieran replicar el flujo.
+- Puntuacion automatica de tiradas de dardos: el modelo detecta el punto de impacto de cada dardo y el modulo de calibracion lo traduce a la puntuacion de la diana; es su proposito principal y el escenario para el que fue entrenado.
+- Aplicaciones de entrenamiento deportivo: analisis de la dispersion de impactos de un jugador a lo largo de una sesion, agregando las coordenadas detectadas para medir precision y tendencia.
+- Sistemas de juego interactivos o recreativos: integracion en una camara montada sobre la diana que actualice el marcador en tiempo real sin intervencion manual.
+- Investigacion en vision deportiva: uso como componente de deteccion de referencia en estudios sobre seguimiento de proyectiles y calibracion de tableros.
+- Verificacion de resultados en competiciones amateur: captura de imagen tras cada turno y registro automatico de la puntuacion como apoyo al arbitraje.
+- Desarrollo de herramientas de analisis estadistico: exportacion de las posiciones detectadas para construir mapas de calor y estadisticas por zona de la diana.
+- Prototipado rapido de demos: al ser un modelo ligero y con un flujo de despliegue sencillo, sirve para montar una demo funcional de puntuacion de dardos en pocas horas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Precision end to end | 98% | Test split de 45 fotogramas de un solo dia, con la calibracion en uso entonces |
+Los unicos datos de rendimiento publicados en la model card son los de acierto de extremo a extremo sobre frames retenidos:
 
-No se han publicado resultados de benchmarks estandar (mAP, precision/recall por clase, latencia) en la informacion disponible. El dato del 98% corresponde a la metrica end to end definida por el autor (proporcion de dardos puntuados correctamente en fotogramas reservados), no a una metrica estandar de deteccion.
+| Version | Fecha | Frames de entrenamiento (click / play) | Acierto extremo a extremo | Conjunto de test | Verificado |
+|---|---|---|---|---|---|
+| tip-v2 | 2026-12-08 | 215 / 144 | 94% | 77 frames, 5 calibraciones | si |
+| tip-v1 | 2026-12-07 | no disponible | 98% | 45 frames, un solo dia | no (ver nota) |
+
+No se han publicado resultados de benchmarks estandar (mAP, precision/recall por clase, etc.) en la informacion disponible. La metrica reportada es de acierto de extremo a extremo del sistema completo, no del detector aislado, y la comparacion entre versiones no es homogenea por diferencias en el conjunto de test.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende de la variante YOLO concreta, que no se especifica.
-- GPU recomendadas: no disponible; al ser un modelo Ultralytics, cabe esperar que funcione en GPUs consumer, pero no se confirma.
-- Compatibilidad con GPU consumer: probable para variantes pequenas de YOLO, sin datos oficiales.
-- Opciones de despliegue: el autor indica el flujo `uv run weights pull tip-v1` y `uv run scorer`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tipo de modelo (detector YOLO ligero) es previsible que quepa en GPU de gama baja, pero no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponibles. Por la naturaleza del modelo, una GPU consumer moderna seria suficiente en la mayoria de casos, pero no hay datos oficiales.
+- Compatibilidad con GPU consumer: probable, sin confirmacion en la model card.
+- Opciones de despliegue: el flujo documentado usa la libreria Ultralytics y los comandos `uv run weights pull` y `uv run scorer`; no se detallan opciones como vLLM, llama.cpp, Ollama o TGI (no aplicables a un detector de vision).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de deteccion de puntas de dardo ni datos que permitan una comparacion rigurosa con otras variantes YOLO.
+| Modelo | Tipo | Clase | Licencia | Contexto / entrada | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| cyclefive/dart-tip | YOLO Ultralytics, 1 clase | Punta de dardo | AGPL-3.0 | Imagenes de diana | 94% extremo a extremo (tip-v2) | Hugging Face |
+| YOLOv8 / YOLO11 genericos (Ultralytics) | Detector multi-clase | Generico (80 clases COCO) | AGPL-3.0 | Imagenes generales | Benchmarks COCO publicos | Amplia |
+| Detectores de dardos de terceros | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen en la informacion disponible alternativas especificas para deteccion de puntas de dardo. La comparacion mas cercana es con los modelos YOLO genericos de Ultralytics, que requeririan reentrenamiento para esta tarea concreta.
 
 ## Limitaciones y advertencias
 
-- Entrenado y validado sobre un unico conjunto de 45 fotogramas de un solo dia; la generalizacion a otras dianas, iluminaciones, camaras o angulos no esta demostrada.
-- El 98% end to end depende de la calibracion de la diana en uso; cambios en la calibracion pueden degradar la puntuacion.
-- Modelo de una sola clase: no detecta otros elementos ni dardos que no hayan impactado en la diana.
-- No hay informacion sobre sesgos, tasa de falsos positivos o comportamiento en condiciones adversas.
-- Licencia AGPL-3.0: el uso comercial o la distribucion como servicio pueden quedar sujetos a obligaciones de copyleft; conviene revisar los terminos antes de integrarlo en un producto.
-- El repositorio no registra descargas ni likes, y el tamano reportado es 0.0 GB, lo que genera dudas sobre la disponibilidad efectiva de los pesos.
-- No hay garantia de mantenimiento ni soporte por parte del autor.
+- Modelo de nicho: solo detecta la punta del dardo; no reconoce el dardo completo, la diana ni las zonas de puntuacion, que dependen de un modulo de calibracion externo.
+- Dependencia de la calibracion: el acierto de extremo a extremo (94 por ciento) incluye el error del calibrador; un cambio de camara, iluminacion o angulo puede degradar el resultado.
+- Conjunto de test limitado: 77 frames y 5 calibraciones en tip-v2; 45 frames de un solo dia en tip-v1. La robustez frente a condiciones no vistas no esta demostrada.
+- La comparacion entre tip-v1 (98 por ciento) y tip-v2 (94 por ciento) no es valida por diferencias en el conjunto de evaluacion; no debe interpretarse como una regresion.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el codigo que distribuya el modelo o derive de el; conviene revisar implicaciones antes de un uso comercial cerrado.
+- Sin datos publicados sobre sesgos, alucinacion (no aplica), rendimiento por tipo de diana o condiciones de iluminacion.
+- Repositorio con muy poca actividad (95 descargas, 0 likes) y actualizacion reciente; la madurez del proyecto es baja.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cyclefive/dart-tip
-- Proyecto dart-scorer: https://github.com/cycle-five/dart-scorer
+- Proyecto dart-scorer en GitHub: https://github.com/cycle-five/dart-scorer

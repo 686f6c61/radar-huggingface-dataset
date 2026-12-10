@@ -2,51 +2,51 @@
 
 ## Resumen
 
-LFM3-Omni-2B-Abliterated-NVFP4-MLX es una distribucion cuantizada del modelo multimodal LFM3-Omni-2B, publicado por el usuario balllvin en Hugging Face. Se trata de una variante "abliterated" (es decir, con las direcciones de rechazo eliminadas mediante tecnicas de ablation de pesos) del modelo original de Liquid AI, convertida a formato MLX y cuantizada a 4 bits en NVFP4 para su ejecucion eficiente en hardware Apple Silicon. El pipeline declarado es `any-to-any`, lo que indica capacidades multimodales de entrada y salida.
+LFM3-Omni-2B-Abliterated-NVFP4-MLX es una cuantizacion en 4 bits NVFP4 del modelo multimodal LFM3-Omni-2B-abliterated, publicada por el usuario balllvin en Hugging Face. Se trata de un derivado de la familia LFM3 Omni de Liquid AI, un modelo any-to-any (entrada y salida multimodal) de aproximadamente 2.166 millones de parametros, adaptado con tecnicas de abliteration para eliminar los mecanismos de rechazo del modelo original y posteriormente cuantizado a 4 bits en formato NVFP4 para su ejecucion en el framework MLX de Apple.
 
-El modelo cuenta con 2.166.928.384 parametros totales (aproximadamente 2,17 mil millones) y un repositorio de 2,9 GB, coherente con una cuantizacion de 4 bits. La licencia declarada es lfm1.0, con acceso restringido que requiere aceptar condiciones en Hugging Face. El unico idioma declarado en los metadatos es el ingles.
+El modelo resuelve el problema de desplegar un modelo omni multimodal en hardware Apple Silicon con un consumo de memoria reducido (repo de 2,9 GB). La cuantizacion NVFP4 es un formato de coma flotante de 4 bits desarrollado por NVIDIA que, a diferencia de las cuantizaciones enteras, preserva un rango dinamico mayor, lo que resulta especialmente relevante en modelos multimodales donde las activaciones varian significativamente entre modalidades.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo omni multimodal de tamano compacto, una modificacion abliterated que altera el comportamiento de rechazo, y una cuantizacion NVFP4 especifica para MLX. Es un artefacto orientado a experimentacion local en Mac, no a despliegue en produccion estandar.
+Es relevante ahora porque combina tres tendencias simultaneas: la demanda de modelos omni (texto, vision y audio en un solo modelo), la popularizacion de tecnicas de abliteration para eliminar restricciones de seguridad, y la optimizacion para inferencia local en Apple Silicon mediante MLX. No obstante, su acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | lfm3_omni (arquitectura propietaria de Liquid AI, requiere `custom_code`); detalles internos no disponibles |
+| Arquitectura | lfm3_omni (arquitectura propietaria de Liquid AI, con codigo personalizado, custom_code) |
 | Parametros totales | 2.166.928.384 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits), formato MLX |
+| Tipos de cuantizacion | NVFP4 (4-bit float), safetensors |
 | Idiomas soportados | en (ingles) |
-| Licencia | lfm1.0 (acceso restringido, requiere aceptacion) |
-| Formato de pesos | safetensors (MLX), con `custom_code` |
+| Licencia | lfm1.0 (licencia propia de Liquid AI, etiquetada como "other") |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo original LFM3-Omni de Liquid AI. Los metadatos indican la etiqueta `lfm3_omni` y la presencia de `custom_code`, lo que implica que la implementacion requiere codigo personalizado para cargar y ejecutar el modelo, y que no es compatible con un transformer estandar sin ese codigo. El modelo es de tipo `any-to-any`, lo que sugiere entrada y salida multimodal (texto, imagen, audio u otras modalidades), aunque la composicion exacta no esta documentada en la informacion proporcionada.
+La arquitectura subyacente corresponde a lfm3_omni, la familia omni de Liquid AI, que integra procesamiento de texto, vision y audio en un unico modelo any-to-any. El modelo requiere codigo personalizado (custom_code) para su carga, lo que indica que no sigue una arquitectura estandar de transformers y depende de implementaciones especificas del autor original. El modelo base es balllvin/LFM3-Omni-2B-abliterated, a su vez un derivado abliterado del LFM3-Omni-2B de Liquid AI.
 
-Respecto al entrenamiento, no se dispone de datos sobre numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La variante "abliterated" implica que se ha aplicado una tecnica de ablation sobre los pesos del modelo base para eliminar direcciones de rechazo, un procedimiento que modifica el comportamiento del modelo sin reentrenamiento completo. La cuantizacion NVFP4 es un formato de 4 bits con escalado por bloques, orientado a acelerar la inferencia en el framework MLX de Apple. No se dispone de informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable de esta publicacion concreta es la cuantizacion NVFP4 para MLX: un formato de 4 bits en coma flotante que preserva mejor el rango dinamico que las cuantizaciones enteras, algo critico en modelos multimodales donde las activaciones de las torres de vision y audio difieren de las del decoder de texto. La abliteration del modelo base elimina direcciones de activacion asociadas a rechazos, lo que altera el comportamiento de seguridad del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles, segun los metadatos del modelo.
-- Capacidades multimodales de tipo `any-to-any`, lo que implica procesamiento de multiples modalidades de entrada y salida (la composicion exacta no esta documentada).
-- Comportamiento "abliterated": el modelo ha sido modificado para reducir o eliminar los rechazos ante ciertas solicitudes, lo que altera su comportamiento por defecto respecto al modelo original.
-- Ejecucion en Apple Silicon mediante MLX, con pesos cuantizados a 4 bits NVFP4.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en ingles.
+- Procesamiento multimodal any-to-any: entrada y salida de texto, vision y audio (segun la pipeline any-to-any declarada).
+- Capacidades de vision: interpretacion de imagenes integrada en la arquitectura omni.
+- Capacidades de audio: procesamiento de entrada y salida de audio segun la familia LFM3 Omni.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos declarados.
-- Modo thinking, vision o audio explicitos: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los tags del modelo.
+- Comportamiento sin restricciones de rechazo (abliterated): el modelo no aplica los mecanismos de negativa del modelo original.
 
 ## Casos de uso
 
-- Experimentacion local en Mac: el modelo esta disenado para ejecutarse en hardware Apple Silicon mediante MLX, lo que permite probar un modelo omni multimodal de 2B en un portatil o Mac mini sin GPU dedicada, gracias a la cuantizacion NVFP4 de 4 bits.
-- Investigacion sobre abliteration: util para estudiar como afecta la eliminacion de direcciones de rechazo al comportamiento de un modelo multimodal compacto, comparando respuestas con el modelo base original.
-- Prototipado de aplicaciones any-to-any: permite construir demos rapidas de pipelines que combinan texto e imagen (u otras modalidades) en un entorno local, sin depender de APIs externas.
-- Evaluacion de cuantizacion NVFP4: sirve como caso de estudio para medir la perdida de calidad y el ahorro de memoria de la cuantizacion de 4 bits en MLX frente a los pesos originales en precision completa.
-- Desarrollo de asistentes conversacionales en ingles: al ser un modelo de 2B, puede gestionar conversaciones multi-turno en ingles con un coste computacional bajo, adecuado para pruebas de concepto.
-- Analisis de sesgos y seguridad: la variante abliterated es util para auditar como cambia la tasa de rechazo y la calidad de las respuestas en escenarios sensibles, como parte de estudios de alineacion.
-- Inferencia en dispositivos con memoria unificada limitada: con un repositorio de 2,9 GB, el modelo cabe en equipos con 8-16 GB de memoria unificada, lo que facilita su integracion en flujos de trabajo locales.
+- Inferencia local en Apple Silicon: el modelo esta cuantizado en NVFP4 para MLX, lo que permite ejecutarlo en Macs con Apple Silicon con un consumo de memoria reducido (repo de 2,9 GB), ideal para desarrolladores que quieren probar un modelo omni sin GPU dedicada.
+- Prototipado de aplicaciones multimodales: al aceptar y generar texto, vision y audio, sirve para construir demos de asistentes que combinan modalidades en un unico modelo, reduciendo la complejidad de orquestar varios modelos especializados.
+- Investigacion sobre abliteration: el modelo permite estudiar el efecto de la eliminacion de direcciones de rechazo en un modelo multimodal, comparando su comportamiento con el LFM3-Omni-2B original en tareas de vision y audio.
+- Analisis de imagenes en local: para tareas de descripcion, extraccion de informacion o respuesta a preguntas sobre imagenes en entornos sin conectividad, aprovechando la torre de vision integrada.
+- Procesamiento de audio en local: transcripcion o interaccion por voz en aplicaciones de escritorio para macOS, gracias a la salida y entrada de audio del modelo omni.
+- Evaluacion de cuantizacion NVFP4: util como referencia para medir la perdida de calidad de NVFP4 frente a otras cuantizaciones (GGUF, int4) en modelos multimodales pequenos, comparando salidas en las tres modalidades.
+- Experimentacion con modelos sin censura: para investigadores que necesitan un modelo que no rechace peticiones en escenarios de red teaming o evaluacion de seguridad, siempre dentro de los limites legales y eticos.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: aproximadamente 2,9 GB de pesos en disco; en memoria, la cuantizacion NVFP4 de 4 bits requiere del orden de 1,1-1,5 GB para los pesos, mas overhead de activaciones y del runtime MLX (estimacion basada en el tamano del repositorio y el numero de parametros; no confirmada por el autor).
-- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4) con memoria unificada. No se ha documentado soporte para GPU NVIDIA o AMD con este formato.
-- Cabe en GPU consumer: si, en equipos Apple con 8 GB o mas de memoria unificada, segun la estimacion anterior.
-- Opciones de despliegue: MLX (framework nativo de Apple); no se ha documentado compatibilidad con vLLM, llama.cpp, Ollama o TGI para este formato NVFP4-MLX.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,9 GB de pesos en NVFP4, mas overhead de activaciones y cache; el consumo real en memoria unificada de Apple Silicon puede situarse en torno a 4-6 GB segun la longitud de contexto y las modalidades activas (estimacion, no dato oficial).
+- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (series M1, M2, M3, M4). No es compatible de forma nativa con GPUs NVIDIA o AMD sin conversion previa.
+- Cabe en consumer GPU: si, en cualquier Mac con Apple Silicon con al menos 8 GB de memoria unificada; para contexto largo o uso intensivo de vision y audio se recomienda 16 GB o mas.
+- Opciones de despliegue: MLX (libreria nativa del formato), mlx-lm y herramientas del ecosistema MLX. No es directamente compatible con vLLM, llama.cpp, Ollama o TGI sin conversion de formato.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-Omni-2B-Abliterated-NVFP4-MLX (este) | 2,17B | no disponible | MLX NVFP4 4-bit | lfm1.0 (gated) | Variante abliterated, solo MLX, solo ingles |
-| LFM3-Omni-2B (original, Liquid AI) | ~2B | no disponible | safetensors | lfm1.0 | Modelo base sin abliteration; comportamiento de rechazo intacto |
-| balllvin/LFM3-Omni-2B-abliterated | ~2B | no disponible | safetensors | lfm1.0 | Version abliterated sin cuantizar; mayor precision, mayor uso de memoria |
+| LFM3-Omni-2B-Abliterated-NVFP4-MLX (este) | 2,17 B | no disponible | Texto, vision, audio | lfm1.0 (gated) | Hugging Face, acceso restringido |
+| LFM3-Omni-2B (original, Liquid AI) | ~2 B | no disponible | Texto, vision, audio | lfm1.0 | Hugging Face |
+| balllvin/LFM3-Omni-2B-abliterated (base de este) | ~2 B | no disponible | Texto, vision, audio | lfm1.0 | Hugging Face |
+| Modelos omni pequenos de otras familias (p. ej. Qwen2-Audio, MiniCPM-o) | 2-8 B | variable | Texto, vision, audio | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparativa se limita a variantes de la misma familia porque no se dispone de datos de rendimiento del modelo en la informacion proporcionada. Frente a alternativas omni de otras familias, la diferencia clave es el formato MLX/NVFP4, orientado exclusivamente a Apple Silicon, y la abliteration, que lo hace inadecuado para despliegues que requieran filtros de seguridad nativos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones de la licencia lfm1.0 en Hugging Face antes de la descarga.
-- Licencia lfm1.0: es una licencia "other" con posibles restricciones para uso comercial; debe revisarse el texto completo antes de cualquier despliegue en produccion.
-- Solo ingles: los metadatos declaran unicamente el idioma `en`, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
-- Modelo abliterated: la eliminacion de direcciones de rechazo puede aumentar el riesgo de generar contenido inapropiado, danoso o no alineado con politicas de seguridad. No es recomendable para aplicaciones orientadas al usuario final sin filtros adicionales.
-- Riesgo de alucinacion: al ser un modelo de 2B, la tasa de alucinacion es previsiblemente mayor que en modelos de mayor tamano; no se han publicado evaluaciones al respecto.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que impide planificar su uso en tareas de contexto largo.
-- Dependencia de `custom_code`: la carga del modelo requiere codigo personalizado, lo que complica la integracion con herramientas estandar y aumenta el riesgo de incompatibilidades.
-- Formato especifico de Apple: la cuantizacion NVFP4-MLX no es portable a otros ecosistemas sin reconversion.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validacion externa del artefacto.
-- Fecha de creacion futura (2026-11-14): los metadatos indican una fecha posterior a la actual, lo que sugiere que el artefacto podria ser reciente o que los metadatos no son fiables.
+- Modelo abliterated: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido que el modelo original bloquearia. No es apto para aplicaciones de produccion orientadas al publico sin capas de moderacion adicionales.
+- Solo ingles: los tags declaran unicamente el idioma en, lo que limita su uso en castellano u otros idiomas.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face; no es de descarga libre inmediata.
+- Licencia lfm1.0: licencia propia de Liquid AI con posibles restricciones para uso comercial; es necesario revisar los terminos exactos antes de cualquier despliegue productivo.
+- Dependencia de codigo personalizado: requiere custom_code para cargar el modelo, lo que puede complicar la integracion en pipelines estandar y la reproducibilidad.
+- Compatibilidad limitada: el formato MLX/NVFP4 no es portable a ecosistemas CUDA o ROCm sin conversion, lo que restringe su uso a hardware Apple.
+- Riesgo de alucinacion: inherente a los modelos de 2 B de parametros, especialmente en tareas de razonamiento complejo o contexto largo.
+- Sin datos de benchmarks: no hay evidencia publicada sobre la degradacion de calidad introducida por la cuantizacion NVFP4 ni por la abliteration en este modelo concreto.
+- Contexto desconocido: se desconoce la longitud de contexto soportada, lo que impide garantizar su idoneidad para tareas de documento largo.
+- Baja adopcion: 16 descargas y 0 likes en el momento de la ficha, sin validacion comunitaria significativa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/balllvin/LFM3-Omni-2B-Abliterated-NVFP4-MLX
 - Modelo base (abliterated): https://huggingface.co/balllvin/LFM3-Omni-2B-abliterated
-- Paper referenciado en los tags (arXiv:2212.04089): https://arxiv.org/abs/2212.04089
+- Liquid AI (desarrollador de la familia LFM3): https://www.liquid.ai/
+- Framework MLX de Apple: https://github.com/ml-explore/mlx
+- Documentacion de MLX LM: https://github.com/ml-explore/mlx-lm

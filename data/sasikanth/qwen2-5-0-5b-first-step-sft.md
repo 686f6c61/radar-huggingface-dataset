@@ -2,98 +2,97 @@
 
 ## Resumen
 
-`Sasikanth/qwen2.5-0.5b-first-step-sft` es un ajuste fino supervisado (SFT) del modelo `Qwen/Qwen2.5-0.5B-Instruct`, publicado por el usuario Sasikanth. El modelo se ha entrenado sobre el entorno de RL `Sasikanth/first-step-memorization-harbor`, cuya tarea deriva del articulo "How Diffusion Models Memorize" (NeurIPS 2026, arXiv:2509.25705): dado un conjunto de constantes de schedule de un modelo de difusion y vectores latentes, calcular la prediccion limpia de primer paso segun la ecuacion 4 del paper, opcionalmente tras un ruido directo (ecuacion 2), y puntuar su distancia a un latente objetivo.
+`Sasikanth/qwen2.5-0.5b-first-step-sft` es un ajuste fino supervisado (SFT) del modelo `Qwen/Qwen2.5-0.5B-Instruct`, publicado por el usuario Sasikanth. El modelo está entrenado para resolver una tarea muy concreta derivada del artículo *How Diffusion Models Memorize* (NeurIPS 2026, arXiv:2509.25705): dado un conjunto de constantes de schedule de un modelo de difusión y vectores latentes, calcular la predicción limpia de primer paso `x̂ = (z − c·ε_c)/s` siguiendo la ecuación 4 del artículo, opcionalmente tras un proceso de ruido directo (ecuación 2), y evaluar la distancia al latente objetivo.
 
-Se trata de un experimento de investigacion de escala muy reducida: 494 millones de parametros, 1.500 instancias de entrenamiento de un solo turno, 3 epocas y unos 5 minutos de entrenamiento en una A10G. Su relevancia no reside en capacidades generales, sino en documentar de forma honesta si el SFT con trazas de un oraculo mejora una habilidad aritmetica de multiples digitos en un modelo de 0,5B. El resultado es una mejora pequena pero real en la subtarea componente a componente (recompensa 0,013 a 0,039) y nula en la tarea completa de distancia.
+Se trata de un experimento de investigación centrado en entornos de refuerzo (RL environments) y en la reproducibilidad de habilidades concretas mediante SFT con trazas oracle, no de un modelo de propósito general. Con 494 millones de parámetros, el modelo hereda la arquitectura transformer densa y el tokenizador de la familia Qwen2.5, pero su comportamiento está especializado en una tarea de aritmética de números en coma flotante de varios dígitos.
 
-El modelo no esta pensado para uso en produccion ni para tareas generales de generacion de texto; es un artefacto de investigacion sobre entornos de RL, verificacion de recompensas y deteccion de reward hacking. Su licencia es Apache 2.0 y los pesos estan en safetensors.
+Su relevancia actual es metodológica: documenta con honestidad un caso de lift pequeño pero real (recompensa de 0,013 a 0,039 en la tarea componente a componente) y resultados negativos con GRPO, lo que lo convierte en una referencia útil para quienes diseñan entornos de RL y evalúan el techo que impone la precisión aritmética en modelos pequeños.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino completo del modelo base |
-| Parametros totales | 494.032.768 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-0.5B-Instruct) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en bf16; el base admite cuantizacion GGUF/AWQ por herramientas externas) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso (familia Qwen2) |
+| Parámetros totales | 494.032.768 |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos en safetensors; cuantización GGUF/AWQ no publicada por el autor) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo (full fine-tune) del transformer decoder-only Qwen2.5-0.5B-Instruct. No se modifica la arquitectura; se conservan 494 millones de parametros. El entrenamiento se realizo con TRL `SFTTrainer` v1.19.0 durante 3 epocas (282 pasos, aproximadamente 5 minutos en una GPU A10G), con learning rate 1e-5 y precision bf16. El job se identifico como `ml-intern-qwen05b-firststep-sft` dentro de la sesion de ML Intern 6b6897e6e925f85c. La loss paso de 0,19 a 0,16 y la precision por token se mantuvo entre 0,92 y 0,94.
+El modelo parte de `Qwen/Qwen2.5-0.5B-Instruct`, un transformer denso de 0,5 mil millones de parámetros con atención causal estándar y tokenizador BPE de la familia Qwen2.5. El ajuste fino se realizó con TRL `SFTTrainer` v1.19.0, 3 épocas (282 pasos, aproximadamente 5 minutos en una GPU A10G), learning rate 1e-5, precisión bf16 y fine-tuning completo (no LoRA). El conjunto de entrenamiento consta de 1.500 instancias de un solo turno extraídas de la distribución de tareas del entorno Harbor `Sasikanth/first-step-memorization-harbor`, con familias de tareas que incluyen el caso directo `z` y el caso con ruido previo (ecuación 2), dimensiones d ∈ {2, 4} y constantes de schedule elegidas para que √ᾱ y √(1−ᾱ) sean decimales exactos.
 
-Los datos de entrenamiento son 1.500 instancias de un solo turno extraidas de la distribucion de tareas del entorno: familias de tarea con z directo y con ruido forward (ecuacion 2), dimension d en {2, 4}, y constantes de schedule elegidas para que las raices cuadradas sean decimales exactos. Las completions son trazas paso a paso exactas generadas por la solucion de referencia del oraculo del entorno (`solution/solve.sh`), de modo que el verificador del entorno puntuaria cada objetivo de entrenamiento con 1.0. No se aplico RLHF ni DPO; el autor documento dos intentos de GRPO con resultados negativos: el primero con varianza de recompensa cero y el segundo sin mejora respecto al base en evaluacion retenida.
+Las completaciones de entrenamiento son trazas paso a paso generadas por la solución de referencia oracle del propio entorno (`solution/solve.sh`), de modo que el verificador del entorno puntuaría cada objetivo de entrenamiento con 1,0. La pérdida bajó de 0,19 a 0,16 y la precisión de token se mantuvo entre 0,92 y 0,94. El autor documenta además dos intentos de GRPO en un modelo separado (`qwen2.5-0.5b-first-step-grpo`): el primero con recompensa de distancia final tuvo varianza de recompensa nula en todos los pasos; el segundo, con recompensa componente a componente y crédito parcial, no colapsó pero quedó exactamente al nivel base en evaluación held-out. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional de un solo turno, heredada del modelo base Qwen2.5-0.5B-Instruct.
-- Calculo de la prediccion limpia de primer paso de un modelo de difusion a partir de constantes de schedule y vectores latentes, segun la ecuacion 4 del paper.
-- Aplicacion opcional de ruido forward (ecuacion 2) antes del calculo.
-- Produccion de trazas paso a paso con el formato del entorno de entrenamiento.
-- Soporte de tool calling / function calling: no documentado en la informacion proporcionada para este ajuste.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el entrenamiento es de un solo turno.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto conversacional de un solo turno, heredada del modelo base Instruct.
+- Cálculo de la predicción limpia de primer paso `x̂ = (z − c·ε_c)/s` a partir de constantes de schedule y vectores, con trazas paso a paso.
+- Aplicación opcional de ruido directo según la ecuación 2 antes del cálculo.
+- Evaluación de distancia entre el latente estimado y un latente objetivo (tarea de transferencia, sin lift observado).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible más allá de la traza aritmética de la tarea.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales: modo de razonamiento paso a paso orientado a la tarea de difusión; sin visión ni audio.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de investigacion sobre entornos de RL: el modelo sirve como punto de partida para comparar SFT con trazas de oraculo frente a GRPO u otros metodos en la misma tarea de estimacion de primer paso.
-- Estudio de reward hacking: el modelo y su `eval_results.json` documentan controles de linea base constante, diversidad de respuestas y ausencia de fuga de test, utiles como referencia metodologica.
-- Evaluacion de verificadores de recompensa: permite comprobar si un verificador puntua correctamente trazas aritmeticas de multiples digitos y si el modelo aprende formato o correccion.
-- Docencia sobre ajuste fino supervisado: ejemplo reproducible de SFT completo en una GPU consumer o de gama media (A10G) con TRL.
-- Investigacion sobre limites de modelos pequenos en aritmetica: el resultado (mejora de 0,013 a 0,039 en la subtarea componente a componente, transferencia nula a la tarea de distancia) es un dato concreto sobre el techo de un modelo de 0,5B sin calculadora.
-- Punto de partida para curricula de aritmetica: el autor sugiere entrenar primero aritmetica entera y decimal exacta antes de la tarea del entorno, lo que convierte este modelo en baseline para ese tipo de curriculum.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion ni tareas generales de texto; su alcance es el descrito.
+- Reproducción de experimentos del artículo *How Diffusion Models Memorize*: el modelo puede generar las trazas de cálculo de la ecuación 4 para verificar resultados de forma independiente en un pipeline de investigación, aunque con precisión aritmética limitada.
+- Docencia y divulgación sobre modelos de difusión: sirve como ejemplo ejecutable de cómo se calcula la predicción limpia de primer paso a partir de constantes de schedule, útil en materiales formativos.
+- Estudio de entornos de RL: el modelo y su entorno Harbor asociado permiten analizar cómo se comporta un modelo de 0,5B ante tareas de aritmética exacta y dónde está el techo de recompensa.
+- Investigación sobre reward hacking: los controles documentados (baseline constante, diversidad de respuestas, pool held-out disjunto) sirven como plantilla para diseñar verificadores robustos en otros entornos.
+- Prototipado de pipelines de evaluación con TRL: el script de SFT y las métricas de evaluación publicadas (`eval_results.json`) pueden reutilizarse como referencia para experimentos similares con modelos pequeños.
+- Generación de trazas sintéticas de aritmética de difusión para aumentar datasets de entrenamiento de modelos mayores, dado que las trazas oracle son correctas por construcción.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor sobre conjuntos retenidos con semillas disjuntas (entrenamiento desde 123.000, evaluacion desde 901.000):
+Resultados del verificador del entorno sobre instancias held-out con pool de semillas disjunto (semillas de entrenamiento 123.000+, semillas de evaluación 901.000+):
 
-| Conjunto retenido | Base | Entrenado | Linea base constante |
+| Conjunto held-out | Base | Entrenado | Baseline constante |
 |---|---|---|---|
-| Primario: x̂ componente a componente (48 instancias, d en {2, 4, 8}) | 0,013 (parse 0,646) | 0,039 (parse 0,792) | 0,0 |
-| Transferencia: distancia completa ‖x̂−x⋆‖/√d (16 instancias) | 0,0 | 0,0 | no aplica |
+| Primario — x̂ componente a componente, ecuación 4 (48 instancias, d ∈ {2,4,8}) | 0,013 (parse 0,646) | 0,039 (parse 0,792) | 0,0 |
+| Transferencia — distancia completa ‖x̂−x⋆‖/√d (16 instancias) | 0,0 | 0,0 | no aplica |
 
-El autor senala que la recompensa esta limitada por la precision aritmetica de multiples digitos, no por el formato (tasa de parseo del 79 %) ni por la varianza de la recompensa. Se observaron 38 respuestas unicas sobre 48 instancias retenidas parseadas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor interpreta el resultado como un lift pequeño pero real (aproximadamente 3 veces la recompensa base, +15 puntos de tasa de parseo) en la sub-habilidad componente a componente, y transferencia nula a la tarea de distancia completa. La recompensa está limitada por la precisión aritmética de coma flotante de varios dígitos, no por el formato ni por la varianza de la recompensa. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1 GB para los pesos, mas overhead de activaciones y KV cache; en la practica cabe en GPUs con 4 GB o mas.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM; el entrenamiento se realizo en una A10G.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060 o superiores; tambien en CPU con llama.cpp u Ollama si se convierte a GGUF.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); vLLM, llama.cpp y Ollama no estan documentados para este ajuste, pero el base Qwen2.5-0.5B-Instruct es compatible con ellos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1 GB en bf16 (494M parámetros × 2 bytes) más overhead de activaciones y contexto; alrededor de 0,5 GB en cuantización de 8 bits y 0,3 GB en 4 bits, aunque el autor no publica versiones cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el entrenamiento se realizó en una A10G en unos 5 minutos, lo que indica que una RTX 3060, RTX 4060 o RTX 4090 son suficientes para inferencia e incluso para fine-tuning completo.
+- Cabe holgadamente en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); vLLM, llama.cpp y Ollama no están confirmados en la información disponible.
+- Latencia y throughput estimados: no disponibles; el entrenamiento de 282 pasos en A10G sugiere un throughput alto para inferencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sasikanth/qwen2.5-0.5b-first-step-sft | 494 M | no disponible | 0,039 en subtarea componente a componente; 0,0 en distancia completa | apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-0.5B-Instruct (base) | 494 M | no disponible | 0,013 en subtarea componente a componente; 0,0 en distancia completa | apache-2.0 | Hugging Face |
-| Sasikanth/qwen2.5-0.5b-first-step-grpo | 494 M | no disponible | Sin mejora respecto al base en evaluacion retenida (dos intentos de GRPO) | no disponible | Hugging Face |
+| `Sasikanth/qwen2.5-0.5b-first-step-sft` | 494M | no disponible | Aritmética de difusión (primer paso) | Apache 2.0 | Hugging Face |
+| `Qwen/Qwen2.5-0.5B-Instruct` | 494M | 32.768 tokens (según la familia Qwen2.5) | Propósito general, conversacional | Apache 2.0 | Hugging Face |
+| `Sasikanth/qwen2.5-0.5b-first-step-grpo` | 494M | no disponible | Aritmética de difusión (intentos GRPO, sin lift) | Apache 2.0 | Hugging Face |
 
-No se dispone de comparaciones con modelos de mayor tamano en la misma tarea dentro de la informacion proporcionada.
+La comparativa con otros modelos de 0,5B de propósito general (SmolLM2-360M, Llama-3.2-1B) no está disponible en la información proporcionada. Frente a su modelo base, la diferencia es la especialización en la tarea de primer paso, con un lift medido de 0,013 a 0,039 en la recompensa componente a componente.
 
 ## Limitaciones y advertencias
 
-- El modelo no generaliza a la tarea completa de distancia: la recompensa en el conjunto de transferencia es 0,0 tanto en el base como en el entrenado.
-- La recompensa esta acotada por la precision aritmetica de multiples digitos; un modelo de 0,5B sin calculadora no resuelve la tarea de forma fiable.
-- La tasa de parseo en el conjunto primario es del 79,2 %, por lo que una parte de las generaciones no sigue el formato esperado.
-- El entrenamiento se limita a un solo turno y a familias de tarea con d en {2, 4}; no hay evidencia de generalizacion a otras dimensiones o schedules.
-- No hay datos publicados sobre sesgos, alucinacion o comportamiento multilingue para este ajuste; se heredan los del base Qwen2.5-0.5B-Instruct, no documentados aqui.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo no esta pensado para produccion y su utilidad fuera del entorno de investigacion es marginal.
-- Los intentos de GRPO documentados por el autor no produjeron mejora; el unico metodo con lift fue el SFT con trazas de oraculo.
-- El tag `neurips-2026` y las fechas de creacion (2026-12-07) deben tratarse con cautela; verificar la vigencia de los enlaces antes de citarlos.
+- Precisión aritmética insuficiente: el modelo no generaliza a la tarea de distancia completa (recompensa 0,0) y su recompensa componente a componente sigue siendo baja (0,039), limitada por la aritmética de coma flotante de varios dígitos.
+- Tasa de parseo del 79,2% en held-out: aproximadamente una de cada cinco generaciones no se puede interpretar con el verificador.
+- Riesgo de alucinación: al ser un modelo de 0,5B entrenado con trazas oracle, puede producir pasos plausibles pero numéricamente incorrectos sin señal de incertidumbre.
+- Sesgos conocidos: no documentados en la información disponible; hereda los del modelo base Qwen2.5-0.5B-Instruct.
+- Limitaciones de contexto e idioma: no se publican; el modelo base Qwen2.5 soporta varios idiomas, pero el ajuste fino se realizó solo sobre tareas en inglés técnico.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo está diseñado para investigación y no se recomienda para producción en tareas distintas de la especializada.
+- Caveat para producción: los intentos de GRPO no produjeron lift; el autor recomienda añadir una calculadora o herramienta al entorno, usar un modelo base mayor o un currículo de aritmética exacta antes de esperar mejoras.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-sft
-- Resultados de evaluacion: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-sft/blob/main/eval_results.json
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Entorno de RL: https://huggingface.co/datasets/Sasikanth/first-step-memorization-harbor
-- Intento de GRPO: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-grpo
-- Datos de reproduccion de la Fig. 1(a): https://huggingface.co/datasets/Sasikanth/sd14-fig1a-reproduction-results
-- Paper: https://arxiv.org/abs/2509.25705
+- Entorno Harbor: https://huggingface.co/datasets/Sasikanth/first-step-memorization-harbor
+- Modelo con intentos GRPO: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-grpo
+- Datos de reproducción de la Figura 1(a): https://huggingface.co/datasets/Sasikanth/sd14-fig1a-reproduction-results
+- Artículo: https://arxiv.org/abs/2509.25705
+- Página del artículo en Hugging Face: https://huggingface.co/papers/2509.25705
+- Resultados de evaluación: https://huggingface.co/Sasikanth/qwen2.5-0.5b-first-step-sft/blob/main/eval_results.json

@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Transliteration-4B es un modelo de 4.205.751.296 parámetros desarrollado por UnimeType, un ajuste fino del modelo base Qwen/Qwen3.5-4B orientado a una tarea muy concreta: convertir texto escrito con caracteres latinos (pinyin, romaji, hindi romanizado, hinglish y arabizi) a los sistemas de escritura nativos correspondientes (chino, japonés, hindi y árabe). No es un modelo de traducción ni de razonamiento general, sino una herramienta de transliteración que debe preservar intactos los elementos que no forman parte de la conversión: palabras inglesas claras, URLs, código, números, puntuación y saltos de línea.
+Transliteration-4B es un modelo de lenguaje especializado en transliteración, desarrollado por UnimeType. Su tarea concreta es convertir texto escrito con caracteres latinos (pinyin, romaji, hindi romanizado, hinglish y arabizi) a los sistemas de escritura nativos correspondientes: chino simplificado, japonés, hindi (devanagari) y árabe. No se trata de un modelo conversacional generalista, sino de una herramienta de conversión de escritura con instrucciones de sistema específicas por tarea.
 
-El modelo se publica en varios formatos (safetensors, GGUF Q8_0 para llama.cpp y una versión MLX de 6 bits para Apple Silicon) y está pensado para ejecutarse en local, incluso en un portátil. La model card advierte explícitamente de que no hay una puntuación de precisión completa para esta release safetensors y de que existen errores conocidos en entradas cortas ambiguas en inglés, en la elección de dialecto y ortografía del árabe, y en la preservación de puntuación y emojis en japonés.
+El modelo se construye mediante un ajuste fino con LoRA sobre Qwen/Qwen3.5-4B, un transformer de 4.205.751.296 parámetros (aproximadamente 4,2 mil millones) con arquitectura qwen3_5_text. Los pesos se distribuyen en formato safetensors en bf16, con un total de 426 tensores (402 en BF16 y 24 en FP32), y el repositorio ocupa 16,8 GB. La licencia es Apache 2.0.
 
-Es relevante ahora porque cubre un nicho poco atendido por los modelos generalistas (la transliteración de teclado) y porque su tamaño de 4B permite despliegue en hardware de consumo. El autor indica además que existe una generación más reciente, Transliteration 2.0 (v2.1), con mejores métricas declaradas.
+Su relevancia radica en resolver un problema práctico de entrada de texto: los usuarios que escriben en teclados latinos necesitan convertir sus mensajes a la escritura nativa sin cambiar de teclado ni recurrir a servicios en la nube. El modelo está pensado para ejecución local (on-device) y su model card documenta explícitamente sus límites de preservación de inglés, URLs, código, números y puntuación. Existen versiones posteriores (2.0 v2.1 y 3.0) que el autor recomienda para nuevos desarrollos; este repositorio se conserva por reproducibilidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5, tipo `qwen3_5_text`) |
-| Parámetros totales | 4.205.751.296 |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer decoder-only, tipo qwen3_5_text (Qwen3.5) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | safetensors en punto flotante (BF16/FP32), GGUF Q8_0, MLX 6 bits |
-| Idiomas soportados | en, zh, ja, hi, ar |
+| Tipos de cuantizacion | safetensors en bf16 (principal); GGUF Q8_0 para llama.cpp; MLX 6-bit para Apple silicon |
+| Idiomas soportados | en, zh, ja, hi, ar (entrada latina: pinyin, romaji, hindi romanizado, hinglish, arabizi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (402 tensores BF16 y 24 FP32), GGUF, MLX |
+| Formato de pesos | safetensors (bf16, 426 tensores: 402 BF16 + 24 FP32); GGUF; MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only derivado de Qwen3.5-4B, cargado mediante la clase `Qwen3_5ForCausalLM` de Transformers o mediante el loader `qwen3_5` de MLX-LM. El ajuste fino se realizó con LoRA sobre una base Qwen3.5-4B cuantizada a 4 bits, seguida de una fusión en punto flotante. La model card subraya que el almacenamiento en punto flotante no recupera la precisión previa a la cuantización del modelo base original.
+El modelo es un transformer decoder-only basado en Qwen3.5-4B, con la arquitectura de texto qwen3_5_text. El ajuste fino se realizó mediante LoRA sobre una base Qwen3.5-4B cuantizada a 4 bits, seguida de una fusión en coma flotante. El resultado se exportó al formato de modelo de texto de Hugging Face conservando los pesos ajustados. Es importante señalar que el almacenamiento en coma flotante no restaura la precisión previa a la cuantización de la base original, y que esta exportación no es una desquantización del modelo MLX 6-bit público ni el modelo base Qwen sin ajustar.
 
-El checkpoint exportado conserva 426 tensores (402 en BF16 y 24 en FP32) y pasó una comprobación exacta de ida y vuelta contra la fuente ajustada retenida. No se registró la revisión exacta del snapshot base original; el archivo PROVENANCE.json identifica la fuente retenida por SHA-256. El modelo es solo de texto y no incluye pesos de visión ni auxiliares MTP. El dataset de entrenamiento no se ha publicado: el repositorio contiene pesos, documentación, procedencia, sumas de verificación y licencia, pero no datos, scripts de generación de datos, código de entrenamiento ni registros de entrenamiento. No se detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO.
+El modelo es exclusivamente de texto: no contiene pesos de visión ni pesos auxiliares MTP. La revisión exacta del snapshot base original no quedó registrada; el archivo PROVENANCE.json identifica la fuente retenida mediante SHA-256, y SHA256SUMS lista las sumas de comprobación de los archivos públicos. Los pesos exportados superaron una comprobación de ida y vuelta exacta de 426 tensores contra la fuente ajustada retenida. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Transliteración de pinyin a chino simplificado.
-- Transliteración de romaji a japonés (hiragana).
+- Transliteración de pinyin a chino simplificado, con preservación de palabras inglesas claras, URLs, código, números, puntuación y saltos de línea.
+- Transliteración de romaji a japonés.
 - Transliteración de hindi romanizado e hinglish a devanagari.
 - Transliteración de arabizi a escritura árabe.
-- Preservación (no garantizada) de palabras inglesas claras, URLs, código, números, puntuación y saltos de línea durante la conversión.
-- Conversión orientada a tarea única: la model card indica que el modelo es para "Convert", no para "Polish" ni "Explain".
-- Formato conversacional con plantilla de chat (`apply_chat_template`) y soporte de `enable_thinking=False`.
-- Multilingüe en el sentido de que maneja pares latino→escritura nativa para en, zh, ja, hi y ar.
-- No dispone de tool calling, function calling, capacidades de agente, visión ni audio según la información disponible.
+- Conversión con instrucción de sistema por tarea: el prompt define el par origen-destino y el modelo devuelve solo el texto convertido.
+- Modo de pensamiento desactivable mediante el parámetro enable_thinking=False del chat template; el ejemplo de uso lo desactiva explícitamente.
+- Generación de texto con formato conversacional (chat template de Qwen).
+- No dispone de tool calling ni function calling documentados.
+- No dispone de capacidades de agente ni de razonamiento multi-paso documentadas.
+- No dispone de visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Teclados y métodos de entrada en móvil y escritorio: el modelo puede integrarse en la app de teclado de UnimeType para convertir lo que el usuario escribe en caracteres latinos a la escritura nativa en tiempo de escritura, con un modelo de 4B que cabe en hardware moderado.
-- Conversión por lotes de mensajes de chat: procesar historiales de conversación donde los usuarios escriben en pinyin, romaji, hinglish o arabizi y generar versiones en escritura nativa preservando enlaces y código.
-- Preprocesado de datos para NLP multilingüe: normalizar corpus de redes sociales escritos en transliteración latina antes de alimentar pipelines de análisis de sentimiento o clasificación en chino, japonés, hindi o árabe.
-- Herramientas web de conversión sin instalación: el autor ofrece conversores online (pinyin a chino, romaji a hiragana, inglés a hindi, translit a cirílico) que pueden apoyarse en este modelo para la conversión en servidor.
-- Asistencia a hablantes de la diáspora: usuarios que escriben su lengua materna con caracteres latinos pueden obtener la forma nativa para publicar en redes o enviar mensajes, manteniendo el inglés y los enlaces intactos.
-- Automatización de soporte multilingüe: en un sistema de atención al cliente, convertir mensajes de entrada romanizados a la escritura nativa antes de pasarlos a un modelo o a un agente humano que trabaje en esa escritura.
+- Teclados móviles y de escritorio: integración en la aplicación UnimeType Keyboard para que un usuario que escribe en pinyin obtenga caracteres chinos en el campo de texto, con el modelo ejecutándose localmente y sin enviar pulsaciones a un servidor.
+- Herramientas de conversión en línea: los conversores gratuitos del autor (pinyin a chino, romaji a hiragana, inglés a hindi, translit a cirílico) pueden servirse con este modelo o sus versiones posteriores para conversiones puntuales sin instalación.
+- Procesamiento por lotes de mensajes de chat: normalizar conversaciones multilingües donde los usuarios escribieron en hinglish o arabizi, convirtiendo cada mensaje a la escritura nativa antes de indexarlo o analizarlo.
+- Preprocesamiento para pipelines de NLP: transformar entradas romanizadas a devanagari o árabe antes de pasarlas a modelos de análisis de sentimiento o clasificación entrenados en la escritura nativa.
+- Aplicaciones de accesibilidad: permitir que usuarios con teclados latinos redacten en su escritura materna sin aprender un teclado nuevo, con la conversión ejecutada en el dispositivo.
+- Entornos con restricciones de privacidad: despliegue local en portátiles Apple silicon (MLX) o en servidores propios (transformers, llama.cpp) para que el texto del usuario no salga de la infraestructura controlada.
+- Generación de datos de entrenamiento: producir pares romanizado-escritura nativa para aumentar corpus de transliteración, revisando manualmente las salidas por los errores conocidos en entradas cortas ambiguas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para esta release safetensors. La model card indica explícitamente que no hay una puntuación de precisión de suite completa para esta versión y que las puntuaciones de las versiones MLX 6 bits y GGUF Q8_0 no establecen su precisión. Como referencia del autor (no de este checkpoint), la generación Transliteration 2.0 (v2.1) declara un 88,4 % de precisión estricta en 4 idiomas y un 93,2 % de precisión de caracteres en frases largas multiclausura, con una mejora de +32,8 % sobre v1.0. No se ofrecen cifras de latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay una puntuación de precisión del conjunto completo para esta versión safetensors, y que las puntuaciones de las versiones MLX 6-bit y GGUF Q8_0 no establecen su precisión. Como referencia del linaje, la model card cita para la versión 2.0 (v2.1) un 88,4 % de precisión estricta en 4 idiomas y un 93,2 % de precisión por carácter en frases largas multiclausura, con +32,8 % sobre la v1.0, pero esos datos no son aplicables a este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el autor no hace ninguna afirmación de memoria mínima ni de velocidad. Por el tamaño (4,2B parámetros), en BF16 se necesitan aproximadamente 8,4 GB solo para pesos, más overhead de contexto y activaciones.
-- GPU recomendadas: no disponible. El autor no especifica GPU NVIDIA o AMD recomendadas.
-- Consumer GPU: no verificado oficialmente. El modelo se cargó y ejecutó en un Apple M5 Pro con 48 GB de memoria usando MLX-LM 0.31.3 / MLX 0.32.2.
-- Opciones de despliegue: MLX-LM (Apple Silicon), Transformers 5.16.1 con PyTorch 2.11.0 (carga verificada, sin benchmark de inferencia), llama.cpp mediante el GGUF Q8_0. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. La inferencia en NVIDIA CUDA, AMD ROCm, iOS y Android no está verificada.
+- VRAM estimada para inferencia en bf16: aproximadamente 8,4 GB solo para pesos (4,2 mil millones de parámetros × 2 bytes), más overhead de activaciones y caché KV; el autor no publica una cifra mínima de memoria.
+- GPU recomendadas: el autor no documenta GPU concretas. La verificación de carga se realizó con Transformers 5.16.1 y PyTorch 2.11.0, y el ejemplo de ejecución con MLX-LM 0.31.3 / MLX 0.32.2 en un Apple M5 Pro con 48 GB de memoria.
+- Cabe en GPU de consumo: con cuantización Q8_0 (GGUF) o 6-bit (MLX) los requisitos bajan respecto a bf16; el autor no publica cifras de VRAM para esas variantes.
+- Opciones de despliegue: MLX-LM (Apple silicon), Transformers con Qwen3_5ForCausalLM, llama.cpp mediante el archivo GGUF Q8_0. Inferencia en NVIDIA CUDA, AMD ROCm, iOS y Android no está verificada.
+- Latencia y throughput: no disponibles. El autor no hace ninguna afirmación de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UnimeType Transliteration-4B | 4,2B | no disponible | Transliteración latino→nativo | Apache 2.0 | Safetensors, GGUF, MLX |
-| UnimeType Transliteration-2.0-4B | no disponible | no disponible | Transliteración (v2.1, más reciente) | no disponible en la información | Safetensors |
-| UnimeType Transliteration-2.0-0.8B | no disponible | no disponible | Transliteración ultraligera | no disponible en la información | no disponible |
-| Qwen/Qwen3.5-4B (base) | 4B (clase) | no disponible | Generación de texto general | Apache 2.0 | Hugging Face |
+| UnimeType Transliteration-4B (este) | 4,2 B | no disponible | Transliteración pinyin/romaji/hindi/arabizi a 4 escrituras | Apache 2.0 | Safetensors, GGUF, MLX |
+| UnimeType Transliteration-2.0-4B (v2.1) | 4 B (clase) | no disponible | Misma tarea, 4 idiomas; 88,4 % precisión estricta reportada | Apache 2.0 | Safetensors y variantes |
+| UnimeType Transliteration-2.0-0.8B | 0,8 B (clase) | no disponible | Misma tarea en versión ultraligera | Apache 2.0 | Safetensors |
+| UnimeType Transliteration-3.0-4B | 4 B (clase) | no disponible | Motor de 12 idiomas; hasta +16 pp de precisión ciega sobre versiones previas | Apache 2.0 | Safetensors |
+| Qwen/Qwen3.5-4B | 4 B (clase) | no disponible | Modelo base generalista de texto | no disponible en la información | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+La comparativa con modelos de otros autores dedicados a transliteración no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay puntuación de precisión completa para esta release safetensors; las métricas de otras versiones no son extrapolables.
-- Errores conocidos en entradas cortas ambiguas en inglés.
-- Errores en la elección de dialecto y ortografía del árabe.
-- Problemas de preservación de puntuación y emojis en japonés.
-- En una prueba de producción con contexto árabe, el modelo devolvió un salto de línea extra y falló la comprobación de formato de salida; el GGUF BF16 reprodujo el mismo fallo.
-- La preservación de enlaces, código, números, puntuación y saltos de línea no está garantizada; hay que revisar la salida antes de aceptarla.
-- El ajuste fino partió de una base cuantizada a 4 bits; el almacenamiento en punto flotante no restaura la precisión original del modelo base.
-- El dataset de entrenamiento no es público, lo que limita la auditoría de sesgos y composición.
-- Aunque la licencia es Apache 2.0, conviene verificar los términos del modelo base Qwen3.5-4B incluidos en LICENSE antes de uso comercial.
-- Modelo solo de texto: no soporta visión, audio ni tool calling.
-- La inferencia en CUDA, ROCm, iOS y Android no está verificada por el autor.
+- No hay puntuación de precisión del conjunto completo para esta exportación safetensors; las métricas de las variantes MLX 6-bit y GGUF Q8_0 no son trasladables.
+- En la validación de producción, un caso de contexto en árabe devolvió un salto de línea final extra y falló la comprobación de formato de salida; la exportación GGUF BF16 reprodujo el mismo fallo.
+- Errores documentados en entradas cortas ambiguas en inglés, en la elección de dialecto y ortografía del árabe, y en la preservación de puntuación o emojis en japonés.
+- La preservación de inglés, URLs, código, números, puntuación y saltos de línea no está garantizada; hay que revisar la salida antes de aceptar sustituciones.
+- El ajuste se hizo sobre una base cuantizada a 4 bits; el almacenamiento en coma flotante no recupera la precisión previa a la cuantización.
+- La revisión exacta del snapshot base original no se registró; la procedencia se documenta solo por hash SHA-256.
+- Modelo exclusivamente de texto: no admite visión ni audio.
+- No hay soporte documentado de tool calling, agentes ni razonamiento multi-paso; no debe emplearse como modelo conversacional generalista.
+- Inferencia en CUDA, ROCm, iOS y Android no verificada; el autor no ofrece garantías de memoria ni de velocidad.
+- Licencia Apache 2.0: permite uso comercial, pero el autor recomienda migrar a las versiones 2.0 o 3.0, que este repositorio solo conserva por reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UnimeType/Transliteration-4B-Safetensors
 - Versión GGUF: https://huggingface.co/UnimeType/Transliteration-4B-GGUF/tree/main
 - Versión MLX: https://huggingface.co/UnimeType/Transliteration-4B/tree/main
-- Generación más reciente 2.0-4B: https://huggingface.co/UnimeType/Transliteration-2.0-4B-Safetensors
-- Versión ultraligera 2.0-0.8B: https://huggingface.co/UnimeType/Transliteration-2.0-0.8B
+- Versión 2.0 v2.1 (4B): https://huggingface.co/UnimeType/Transliteration-2.0-4B-Safetensors
+- Versión 2.0 ultraligera (0.8B): https://huggingface.co/UnimeType/Transliteration-2.0-0.8B
+- Versión 3.0 (4B): https://huggingface.co/UnimeType/Transliteration-3.0-4B-Safetensors
+- Colección Transliteration 3.0: https://huggingface.co/collections/UnimeType/unimetype-transliteration-30-6b195ff092b85e9a6d3a7a80
 - Playground interactivo: https://huggingface.co/spaces/UnimeType/Transliteration-Playground
-- Descarga de la app de teclado: https://unimetype.com/download
+- Descarga de la aplicación UnimeType Keyboard: https://unimetype.com/download
 - Conversor pinyin a chino: https://unimetype.com/tools/pinyin-to-chinese
 - Conversor romaji a hiragana: https://unimetype.com/tools/romaji-to-hiragana
 - Conversor inglés a hindi: https://unimetype.com/tools/english-to-hindi
 - Conversor translit a cirílico: https://unimetype.com/tools/translit-to-cyrillic
-- Guía de MLX: https://unimetype.com/docs/ai-service-models-and-credits
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Web del autor: https://unimetype.com/

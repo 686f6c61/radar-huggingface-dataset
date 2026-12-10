@@ -5,7 +5,7 @@
   "author": "PL-HFT",
   "url": "https://huggingface.co/PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria",
   "created_at": "2026-11-17T11:27:01.000Z",
-  "updated_at": "2026-11-17T11:27:21.000Z",
+  "updated_at": "2026-12-10T02:05:40.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -29,8 +29,8 @@
     "rnnt",
     "streaming-asr",
     "ko",
-    "base_model:PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-lora",
-    "base_model:merge:PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-lora",
+    "base_model:PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-LoRA",
+    "base_model:merge:PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-LoRA",
     "base_model:nvidia/nemotron-3.5-asr-streaming-0.6b",
     "base_model:merge:nvidia/nemotron-3.5-asr-streaming-0.6b",
     "license:other",
@@ -45,7 +45,7 @@
   "storage_bytes": 5105161184,
   "storage_human": "5.1 GB",
   "context_length": null,
-  "base_model": "nvidia/nemotron-3.5-asr-streaming-0.6b, PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-lora",
+  "base_model": "nvidia/nemotron-3.5-asr-streaming-0.6b, PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-LoRA",
   "formats": [
     "safetensors"
   ],

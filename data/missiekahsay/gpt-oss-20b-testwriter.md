@@ -2,89 +2,90 @@
 
 ## Resumen
 
-gpt-oss-20b-testwriter es un ajuste fino de openai/gpt-oss-20b orientado a una tarea muy concreta: generar baterias de tests unitarios en Python que detecten bugs. Dado el nombre y la firma de una funcion junto con su contrato descrito en lenguaje natural, el modelo produce como maximo 8 casos de prueba en formato JSON. Lo desarrolla el usuario missiekahsay para la White Circle Halo Competition (pista ft-gpt-oss) y lo entrena con la herramienta Halo 1.3.0.
+gpt-oss-20b-testwriter es un ajuste fino de openai/gpt-oss-20b, el modelo abierto de 20.900 millones de parametros publicado por OpenAI. Lo desarrolla el usuario missiekahsay y esta especializado en una tarea muy concreta: generar casos de prueba unitarios en Python a partir de la firma de una funcion y su contrato descrito en lenguaje natural. El modelo produce como maximo 8 casos de prueba en formato JSON, disenados para que cada caso sea correcto frente a cualquier implementacion valida y, a la vez, permita discriminar implementaciones defectuosas.
 
-El modelo parte de los pesos BF16 de gpt-oss-20b (20.914.757.184 parametros, unos 20,9 mil millones) y aplica un ajuste en dos etapas: primero SFT sobre respuestas propias que obtuvieron puntuacion perfecta y despues GRPO offline sobre grupos de respuestas autogeneradas recompensadas por su puntuacion estricta. El resultado es un checkpoint especializado, no un modelo generalista: conserva la arquitectura y la ventana de contexto del modelo base, pero su comportamiento esta optimizado para la generacion de tests.
+El ajuste se realizo en dos etapas sobre una unica GPU B200, con LoRA de rango 64 y alpha 128 (fusionado en un checkpoint BF16 tras cada etapa, semilla 42): primero un SFT sobre las propias respuestas del modelo que obtuvieron puntuacion 1.0, y despues un GRPO offline sobre grupos de respuestas recompensadas por su puntuacion estricta. El modelo se creo para la White Circle Halo Competition (pista ft-gpt-oss) y se entreno con la herramienta Halo 1.3.0.
 
-Es relevante ahora porque demuestra un patron de especializacion barato y reproducible sobre un modelo abierto con licencia Apache-2.0, usando LoRA r64 con fusion a BF16 y entrenamiento en una sola GPU B200. Para equipos que evaluan modelos pequenos y abiertos en tareas de verificacion de codigo, sirve como referencia de hasta donde llega el ajuste fino con RL sobre un modelo de 20B.
+Es relevante porque ejemplifica el patron de especializacion de un modelo abierto grande mediante RL sobre recompensas verificables, aplicado a un dominio donde la correccion es medible (generacion de tests). La licencia Apache-2.0 heredada del modelo base facilita su uso comercial, aunque su alcance esta deliberadamente acotado a la generacion de tests unitarios en Python.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | gpt-oss (transformer, modelo base openai/gpt-oss-20b); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 20.914.757.184 (20,9B) |
+| Arquitectura | Transformer (gpt-oss, modelo base openai/gpt-oss-20b); detalles internos de la arquitectura no disponibles en la informacion proporcionada |
+| Parametros totales | 20.914.757.184 (20,9 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint publicado esta en BF16; el modelo base admite cuantizaciones de la comunidad, no confirmadas aqui) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible (los pesos publicados estan en safetensors; el modelo base admite cuantizacion, pero no se detalla en la informacion) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (tamano del repo: 41,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de openai/gpt-oss-20b, un transformer de unos 20,9 mil millones de parametros. La model card no detalla la composicion interna (atencion, posible mezcla de expertos, atencion lineal u otras innovaciones), por lo que esos extremos quedan como no disponibles. El checkpoint distribuido esta en BF16 y se sirve con transformers o con vLLM usando la plantilla de chat propia de gpt-oss.
+El modelo parte de openai/gpt-oss-20b, concretamente de los pesos BF16 de unsloth/gpt-oss-20b-BF16. El ajuste fino se realizo con LoRA de rango 64 y alpha 128, fusionado en un checkpoint BF16 tras cada etapa, con semilla 42, sobre una GPU B200. El entrenamiento consta de dos etapas: una primera de SFT sobre las respuestas del propio modelo que alcanzaron puntuacion 1.0 en la tarea, y una segunda de GRPO offline sobre grupos de respuestas generadas por el modelo y recompensadas segun su puntuacion estricta. Los datos de entrenamiento estan en el dataset missiekahsay/testwriter-train, con configuraciones separadas para SFT y GRPO.
 
-El entrenamiento se hizo en dos etapas sobre una sola GPU B200, con LoRA de rango 64 y alpha 128, fusionando el adaptador en un checkpoint BF16 despues de cada etapa y con semilla 42. La etapa 1 es SFT desde unsloth/gpt-oss-20b-BF16 (los pesos BF16 de openai/gpt-oss-20b) sobre las propias respuestas del modelo que alcanzaron puntuacion 1.0 en la tarea. La etapa 2 es GRPO offline sobre grupos de respuestas autogeneradas, recompensadas por su puntuacion estricta. El checkpoint publicado es el ultimo guardado de la etapa 2. Las recetas y el comando de entrenamiento estan en la carpeta `testwriter/` del codigo de la submission.
+La innovacion tecnica principal no esta en la arquitectura (heredada del modelo base) sino en el procedimiento de alineacion: el uso de recompensas verificables sobre la calidad de los tests generados, combinando SFT sobre ejemplos perfectos y GRPO sobre grupos autogenerados. El modelo se entreno y midio con una plantilla de chat propia (chat_template.jinja) y con esfuerzo de razonamiento medio.
 
 ## Capacidades
 
-- Generacion de tests unitarios en Python: a partir de la firma de una funcion y su contrato en palabras, produce hasta 8 casos de prueba en JSON.
-- Razonamiento sobre especificaciones: interpreta el contrato descrito en lenguaje natural para derivar casos validos.
-- Discriminacion de implementaciones correctas frente a defectuosas: la calidad se mide por si cada caso es correcto para toda implementacion correcta y por si la bateria distingue las implementaciones con bugs.
-- Salida estructurada: el formato de respuesta es JSON, lo que facilita su consumo programatico.
-- Herencia del modelo base: al ser un ajuste de gpt-oss-20b, conserva las capacidades generales del base (generacion de texto, codigo, etiquetas think, tool calling), aunque la model card no las documenta de forma explicita para este checkpoint.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento: se sirve con esfuerzo de razonamiento medio segun la model card.
+- Generacion de tests unitarios en Python: dado el signature de una funcion y su contrato en palabras, produce hasta 8 casos de prueba en JSON.
+- Razonamiento sobre contratos funcionales: interpreta la descripcion en lenguaje natural para derivar casos validos.
+- Discriminacion de bugs: los tests generados buscan distinguir implementaciones correctas de defectuosas.
+- Salida estructurada en JSON, apta para consumo programatico.
+- Hereda del modelo base las capacidades generales de gpt-oss-20b (generacion de texto, razonamiento, codigo), aunque el ajuste esta orientado a la tarea de tests.
+- Soporte de tool calling y de agentes: no disponible en la informacion proporcionada para este ajuste.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento (etiquetas think): el modelo base lo incorpora; en este ajuste se sirve con esfuerzo de razonamiento medio segun la model card.
 
 ## Casos de uso
 
-- Generacion automatica de tests en pipelines de CI: el modelo recibe la firma y el contrato de cada funcion y devuelve un JSON con hasta 8 casos, que se pueden volcar a pytest y ejecutar en cada pull request para detectar regresiones.
-- Evaluacion de candidatos en competiciones de codigo: dada una implementacion propuesta, la bateria generada permite comprobar si cumple el contrato y separar soluciones correctas de las defectuosas, util en entornos tipo benchmark.
-- Aumento de cobertura en bases de codigo legacy: para funciones sin tests, se describe su contrato y el modelo propone casos que cubren entradas limite y caminos alternativos.
-- Docencia y revision de ejercicios: el modelo genera casos de prueba a partir del enunciado de un problema, lo que permite corregir automaticamente las entregas de alumnos.
-- Verificacion de contratos en APIs internas: a partir de la firma y la descripcion de una funcion de servicio, se generan casos que validan el comportamiento esperado antes de desplegar.
-- Aprendizaje por refuerzo con recompensa verificable: el modelo sirve como generador de tests en bucles de entrenamiento donde la recompensa depende de la calidad de la bateria, tal como se uso en su propia etapa GRPO.
-- Prototipado rapido de suites de prueba: en una sola pasada y con salida JSON, se obtiene un borrador de suite que el ingeniero revisa y amplia.
+- Generacion automatizada de tests en pipelines de CI: el modelo recibe la firma y el contrato de una funcion y devuelve un conjunto JSON de casos que se pueden inyectar en el pipeline de pruebas para detectar regresiones.
+- Auditoria de cobertura frente a implementaciones defectuosas: los tests se disenan para separar implementaciones correctas de las que no lo son, lo que resulta util en revisiones de codigo y en la evaluacion de candidatos generados por otros modelos.
+- Docencia y formacion: a partir de un contrato escrito, el modelo produce ejemplos de casos de prueba que sirven como material didactico sobre testing basado en especificaciones.
+- Evaluacion de modelos generadores de codigo: los tests generados pueden usarse como banco de pruebas para medir si una implementacion sintetizada cumple su contrato.
+- Prototipado rapido de suites de pruebas: para funciones nuevas sin tests, el modelo ofrece un punto de partida que el desarrollador revisa y completa.
+- Integracion en herramientas de desarrollo: al devolver JSON estructurado, se puede conectar a editores o bots de revision que propongan tests en pull requests.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe la metrica de la competicion (puntuacion estricta de la bateria de tests) sin cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la tarea y el metodo de entrenamiento, pero no incluye tablas con metricas numericas (MMLU, HumanEval, GSM8K ni metricas propias de la tarea de tests).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 42 GB solo para pesos (20,9B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda disponer de 48 GB o mas.
-- VRAM estimada con cuantizacion de 8 bits: unos 21 GB de pesos; con 4 bits, unos 11 GB, aunque estas cuantizaciones no estan confirmadas para este checkpoint.
-- GPU recomendadas: B200 (usada en entrenamiento), H100, A100 de 80 GB o A100 de 40 GB en BF16 con margen ajustado.
-- GPU de consumo: en BF16 no cabe en tarjetas de 24 GB; con cuantizacion agresiva podria caber en una RTX 4090 o RTX 3090, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: vLLM con la plantilla de chat de gpt-oss (recomendado por el autor), transformers con la libreria indicada; llama.cpp u Ollama no estan confirmados.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 20,9 mil millones de parametros en BF16 el checkpoint ocupa aproximadamente 41,9 GB, por lo que la inferencia en BF16 requiere al menos esa cantidad de memoria mas overhead.
+- GPU recomendadas: el entrenamiento se realizo en una B200; para inferencia en BF16 se necesitan GPU de clase A100 80 GB o H100. No se detalla una recomendacion oficial de inferencia.
+- Cabe en GPU de consumo: no disponible; con cuantizacion a 4 bits podria caber en GPUs de 24 GB, pero la informacion no lo confirma.
+- Opciones de despliegue: la model card indica servir el modelo como se sirve gpt-oss-20b, con vLLM y la plantilla de chat de Halo (chat_template.jinja) y esfuerzo de razonamiento medio. Otras opciones (llama.cpp, Ollama, TGI) no se mencionan.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gpt-oss-20b-testwriter | 20,9B | no disponible | Tests unitarios en Python | Apache-2.0 | Hugging Face |
-| openai/gpt-oss-20b | 20,9B | no disponible | Proposito general | Apache-2.0 | Hugging Face |
-| missiekahsay/gpt-oss-20b-testwriter-sft | 20,9B | no disponible | Tests unitarios (etapa SFT) | Apache-2.0 | Hugging Face |
+| gpt-oss-20b-testwriter | 20,9 mil millones | no disponible | Tests unitarios Python | Apache-2.0 | Hugging Face |
+| openai/gpt-oss-20b (base) | 20,9 mil millones | no disponible en esta ficha | Proposito general | Apache-2.0 | Hugging Face |
+| missiekahsay/gpt-oss-20b-testwriter-sft | 20,9 mil millones | no disponible | Tests unitarios Python (etapa SFT) | Apache-2.0 | Hugging Face |
 
-La comparativa con alternativas de otros autores no esta disponible en la informacion proporcionada. Frente al modelo base, la diferencia es la especializacion en generacion de tests y el entrenamiento con GRPO; frente al checkpoint SFT, la etapa GRPO anade optimizacion por recompensa.
+La comparacion con alternativas de otros autores no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el ajuste esta pensado para generar tests en Python a partir de firmas y contratos; su rendimiento en otras tareas no esta documentado y puede haberse degradado respecto al base.
-- Salida limitada: como maximo 8 casos de prueba por peticion, lo que puede ser insuficiente para funciones con muchos caminos.
-- Riesgo de alucinacion: puede generar casos que no respeten el contrato o que asuman comportamientos no especificados; se recomienda revision humana o validacion automatica.
-- Sesgos: no se documentan sesgos conocidos, pero al heredar el modelo base puede reproducir los sesgos de sus datos de entrenamiento.
-- Idiomas: no se especifican idiomas soportados; la tarea esta descrita en ingles y el codigo es Python.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base openai/gpt-oss-20b.
-- Madurez: el repositorio tiene 2 descargas y 0 likes, y se creo en diciembre de 2026; no hay evidencia de uso en produccion.
-- Dependencia de la plantilla de chat: el autor indica que se sirva con la plantilla de gpt-oss y esfuerzo de razonamiento medio; usar otra configuracion puede alterar los resultados.
+- Alcance restringido: el modelo esta ajustado para generar tests unitarios en Python a partir de firmas y contratos; su rendimiento fuera de esa tarea no esta documentado.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir casos de prueba que no respeten el contrato o que asuman comportamientos no especificados.
+- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada.
+- Idioma: los idiomas soportados no estan declarados; la tarea de entrenamiento esta en ingles segun los ejemplos de la model card.
+- Contexto: la longitud de contexto no se especifica en la informacion disponible.
+- Licencia: Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base openai/gpt-oss-20b.
+- Produccion: la model card no incluye evaluaciones de robustez, latencia ni throughput; conviene validar el modelo en el dominio propio antes de desplegarlo.
+- Madurez: el repositorio tiene 26 descargas y 0 likes, lo que sugiere un uso limitado y poca validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/missiekahsay/gpt-oss-20b-testwriter
-- Checkpoint SFT: https://huggingface.co/missiekahsay/gpt-oss-20b-testwriter-sft
-- Dataset de entrenamiento: https://huggingface.co/datasets/missiekahsay/testwriter-train
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Pesos BF16 del base usados en SFT: https://huggingface.co/unsloth/gpt-oss-20b-BF16
+- Pesos BF16 de partida: https://huggingface.co/unsloth/gpt-oss-20b-BF16
+- Checkpoint de la etapa SFT: https://huggingface.co/missiekahsay/gpt-oss-20b-testwriter-sft
+- Dataset de entrenamiento: https://huggingface.co/datasets/missiekahsay/testwriter-train
+- Codigo (carpeta testwriter, rama work): https://github.com/MissieKahsay/halo/tree/work/testwriter
+- Writeup: https://huggingface.co/spaces/missiekahsay/testwriter

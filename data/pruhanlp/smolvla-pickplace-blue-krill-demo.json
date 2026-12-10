@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Login - Tayo",
-      "url": "https://app.tayohr.io/my/account",
-      "snippet": "Provide the email address you use to login here. Back to LoginConfirm. Your Email. Your Name. Your Last Name. Password. Confirm …"
-    },
-    {
-      "title": "Sign up login - Tayo",
-      "url": "https://app.tayohr.io/web/signup",
-      "snippet": "Already have an account? Sign up."
-    },
-    {
-      "title": "Tayo - Login",
-      "url": "https://tayo.cloud/login",
-      "snippet": "Tayo: 24/7 property management! See https://tayo-software.com."
-    },
-    {
-      "title": "CTG – Humanitarian Enablers | Tayo",
-      "url": "https://ctg.org/work-with-us/tayo/",
-      "snippet": "HOW TO LOG IN TO TAYO Once your contract begins you will receive log-in access via a welcome email from helpdesk@ctg.org. …"
-    },
-    {
-      "title": "TAYO.pro",
-      "url": "https://app.tayo.pro/",
-      "snippet": "TAYO.pro - The solution for professional contractors"
-    }
-  ]
+  "sources": []
 }

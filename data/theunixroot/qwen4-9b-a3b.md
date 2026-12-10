@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Qwen4-9B-A3B es un artefacto de investigación publicado por el usuario Theunixroot en Hugging Face: se trata de una versión podada estructuralmente del modelo Qwen/Qwen4-35B-A3B, reducida de 256 a 48 expertos por capa sin ningún tipo de entrenamiento posterior (cero pasos de gradiente). El resultado es un Mixture-of-Experts de 9.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, manteniendo la arquitectura Qwen4MoeForCausalLM y la licencia Apache 2.0 del modelo base. El autor lo etiqueta explícitamente como "research artifact, not a chat model" y advierte que no supera la puerta de coherencia (perplejidad 3 veces la del profesor, batería greedy de 6/12 con 4 respuestas en bucles de repetición).
+Qwen4-9B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) derivado de Qwen/Qwen4-35B-A3B mediante poda estructural de expertos y un ajuste fino posterior de "sanación". Lo desarrolla el usuario independiente Theunixroot dentro de su colección Edge & MoE Compression Lab, y su objetivo es demostrar que es posible reducir un MoE de 35B parámetros totales (256 expertos por capa) a uno de 9,0B totales (48 expertos por capa, top-8 de enrutamiento, 40 capas) manteniendo una coherencia aceptable con un coste de entrenamiento mínimo.
 
-El interés técnico del checkpoint reside en que documenta de forma reproducible el paso de poda aislado, antes del "healing pass" que da lugar al modelo curado publicado en la rama principal. La selección de expertos se realizó con el criterio C3b (variante suma del saliency REAP, arXiv 2510.13999) sobre un corpus de calibración multilingüe de 98.304 tokens, y se compactó la tabla de embeddings por capa (PLE) del profesor de aproximadamente 20.500 millones de parámetros a 151,7 millones mediante una tabla de n-gramas de 1.185.792 × 128 filas.
+El modelo conserva aproximadamente 3B parámetros activos por token, está pensado solo para texto (se eliminaron la torre de visión y las cabezas MTP) y se distribuye en safetensors BF16 (5 shards, 16,8 GiB) y un GGUF cuantizado Q4_K_M (5,2 GiB) con la arquitectura `qwen4exp` de llama.cpp. La sanación se hizo con una H100 durante 84 minutos y unos 4,6 EUR, sobre 13,1M tokens de datos abiertos.
 
-La relevancia es doble: por un lado sirve como referencia metodológica para estudiar la poda de MoE sin coste de entrenamiento; por otro, sus resultados negativos (las variantes en forma cerrada de la PLE compacta no superan la selección top-1, y la similitud coseno no correlaciona con la perplejidad) delimitan el techo alcanzable sin gradientes. No es un modelo para producción ni para conversación directa.
+Es relevante ahora como caso de estudio reproducible de compresión de MoE: el autor publica mediciones negativas, comparativas entre la versión sin entrenamiento (v2) y la sanada (v3), y una evaluación fuera de distribución. No obstante, no se ejecutaron benchmarks estándar (MMLU, GSM8K, HumanEval), por lo que sus capacidades no están validadas más allá de la perplejidad y de una batería corta de prompts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForCausalLM (`qwen4_moe_text`), Mixture-of-Experts con 40 capas y 48 expertos enrutados por capa, top-8 |
-| Parametros totales | 8.999.892.131 (9,0B) |
-| Parametros activos | ~3B por token (top-8 sobre 48 expertos) |
+| Arquitectura | Transformer MoE (qwen4_moe_text), 40 capas, 48 expertos enrutados por capa, top-8 routing |
+| Parametros totales | 8.999.892.131 (≈9,0B) |
+| Parametros activos | ≈3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 nativo; el autor menciona una conversion Q4_K_M (norm gate 154/154 PASS) y un tercero publica una version IQ1_S |
-| Idiomas soportados | no disponible en la model card (el corpus de calibracion cubre EN, ES, codigo, etiquetas think y chat) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (5 shards, BF16, 17.999.784.472 bytes); existe conversion GGUF Q4_K_M |
+| Tipos de cuantizacion | BF16 (safetensors) y Q4_K_M (GGUF) |
+| Idiomas soportados | no disponible (datos de entrenamiento con EN 35 %, ES 20 %, code 20 %, think 20 %, chat 5 %) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16, 5 shards) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE derivado del profesor Qwen4-35B-A3B. La poda reduce los expertos enrutados de 256 a 48 por capa, recortando las filas del router con los mismos índices y copiando los pesos de los expertos conservados byte a byte, sin recuantizar. El top-k de enrutamiento se mantiene en 8. Se eliminaron la torre de visión y las cabezas `mtp.*`. Los tensores se conservan en BF16 original, salvo tres buffers de n-gramas en I64.
+El modelo es un MoE de tipo transformer con 40 capas y 48 expertos enrutados por capa con enrutamiento top-8, derivado del profesor Qwen4-35B-A3B (256 expertos por capa). La poda se realizó con el criterio REAP-total, reduciendo de 256 a 48 expertos por capa, y se conservó una tabla PLE n-gram compacta. La versión v2, sin ningún paso de gradiente, no es coherente por sí sola y se mantiene solo con fines de estudio en la etiqueta `v2-zero-train`. La v3 (este repositorio) añade una sanación de nivel 1: 200 pasos × 65.536 tokens = 13,1M tokens en una H100 (Scaleway), con 712M parámetros entrenables (7,9 % del total), que incluyen la tabla PLE compacta, proyecciones PLE, routers, hyper-connections y normas, más LoRA r=16 (α=32) sobre atención, DeltaNet, expertos compartidos y los 48 expertos fusionados, todo fusionado en los pesos BF16.
 
-La selección de expertos emplea el criterio C3b = REAP-total (suma sobre tokens enrutados de la puerta del router multiplicada por la norma L2 de la salida del experto), calculado sobre un corpus de calibración multidisciplinar de 98.304 tokens. La tabla PLE del profesor (unos 20.500 millones de parámetros) se sustituye por una tabla compacta de 1.185.792 × 128 filas con `ngram_vocab_size_base = 74000` (151,7 millones de parámetros); cada slot agrupa unas 26 filas del profesor y conserva el vector del n-grama colisionante más frecuente, con frecuencias extraídas de un corpus de 4,01 millones de tokens. No hay ningún paso de entrenamiento, RLHF ni DPO: es cirugía estructural pura sobre pesos preentrenados.
+El entrenamiento usó entropía cruzada simple, sin destilación del profesor, sobre 23,9M tokens de datos abiertos (fineweb-edu, fineweb-2, finemath, tulu-3-sft-mixture, codeparrot-clean, CodeFeedback-Filtered-Instruction, OpenR1-Math-220k y ultrachat_200k), deduplicados contra los fragmentos de evaluación. La mezcla fue EN 35 %, ES 20 %, código 20 %, etiquetas think 20 % y chat 5 %. Se eliminaron la torre de visión y las cabezas MTP, por lo que el modelo es solo texto. El autor advierte que la perplejidad en etiquetas think (2,18) es inferior a la del profesor (4,64), lo que atribuye a adaptación a la distribución OpenR1 y a su plantilla de chat, no a una mejora real del razonamiento.
 
 ## Capacidades
 
-- Generación de texto base: el modelo produce texto, pero el autor advierte que no es apto para chat directo (falla la puerta de coherencia).
-- Razonamiento: el dominio de etiquetas think es el mejor recuperado (perplejidad 5,38 frente a 4,64 del profesor, 1,16×).
-- Código: perplejidad de 14,1 frente a 3,36 del profesor en el dominio de código.
-- Multilingüe: calibrado con corpus EN/ES; el inglés es el dominio más débil (5,9× el profesor en los chunks base).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo no supera la coherencia mínima.
-- Capacidades especiales: ninguna; es un checkpoint de investigación para reproducir el paso de poda.
-- Visión y audio: no soportados (torre de visión eliminada).
+- Generación de texto conversacional en inglés, español y código, con calidad desigual según el dominio (el inglés es el más débil).
+- Razonamiento con etiquetas think: el modelo fue entrenado con un 20 % de datos de razonamiento y muestra perplejidad baja en ese dominio, aunque el autor no lo interpreta como mejora real de razonamiento.
+- Generación de código: batería Q4_K_M con 10/12 aciertos en prompts greedy, incluida una función Python válida (`is_even`).
+- Respuestas estructuradas: produce JSON correcto en el ejemplo de Roma (`{"city": "Rome", "country": "Italy"}`).
+- Aritmética simple y sentido común básico: resuelve el problema de los huevos (necesita 4, tiene 2, comprar 2).
+- Multilingüe limitado: español presente en el entrenamiento (20 %) y con perplejidad OOD de 19,59 en Wikipedia en español, pero sin lista oficial de idiomas.
+- No soporta visión ni audio (torre de visión eliminada).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Estudio de métodos de poda MoE: sirve como checkpoint de referencia exacto para reproducir la selección C3b y comparar contra otras estrategias (softmax mass, top-8 retention) bajo el mismo harness fp32 por capas.
-- Reproducción de experimentos de PLE compacta: permite verificar que la selección top-1 por slot es el techo sin entrenamiento y que las variantes en forma cerrada (media ponderada, shrinkage, medias afiladas) no mejoran la perplejidad.
-- Investigación sobre criterios de saliency: útil para contrastar REAP-total frente a alternativas y documentar que la retención de activaciones top-8 no predice la perplejidad final (27,16 vs 20,77 PPL base 8).
-- Base para un healing pass: es el punto de partida exacto del proceso de curación que produce el modelo de la rama principal; un investigador puede aplicar sus propios pasos de gradiente y medir la mejora.
-- Análisis de fidelidad de tablas n-grama: el checkpoint y sus ablaciones permiten estudiar cuánto aporta una tabla PLE compacta (solo el 12-30 % de las consultas devuelven el vector idéntico del profesor y aun así la tabla es fuertemente útil).
-- Docencia y divulgación técnica: ejemplo real y medido de que la poda sin entrenamiento degrada la perplejidad 3× y rompe la coherencia, útil para explicar por qué el fine-tuning de reparación es necesario en pipelines de compresión de MoE.
+- Estudio de compresión de MoE: usar el modelo como referencia reproducible para comparar poda con y sin sanación, ya que el autor publica scripts, mediciones y resultados negativos en el repositorio AI-infra-study.
+- Despliegue en hardware de gama baja: el GGUF Q4_K_M de 5,2 GiB permite ejecutar un MoE de 9B en equipos con poca VRAM usando llama.cpp con la arquitectura `qwen4exp`, aunque el autor no midió VRAM ni tok/s.
+- Generación de código asistida en local: la batería de 12 prompts greedy con 10 aciertos y 0 bucles sugiere utilidad para autocompletar funciones sencillas y generar JSON en pipelines ligeros.
+- Prototipado de asistentes conversacionales en español: con un 20 % de datos en español y perplejidad OOD de 19,59 en Wikipedia en español, sirve para experimentos de chat de bajo coste, no para producción crítica.
+- Investigación sobre recetas de sanación: el ajuste con 712M parámetros entrenables (LoRA r=16 fusionado) y 4,6 EUR de coste es un caso práctico para estudiar cuánto entrenamiento necesita un MoE podado para recuperar coherencia.
+- Evaluación de la degradación por dominio: comparar la perplejidad EN/ES/código/think frente al profesor permite analizar qué dominios sufren más con la poda de expertos.
+- Docencia y divulgación: el modelo y sus tablas de perplejidad (base 8 chunks, 16 chunks, OOD de 24 chunks) son material didáctico para explicar routing, poda y cuantización.
 
 ## Benchmarks y rendimiento
 
-Resultados del harness fp32 capa por capa, 16 chunks retenidos de 256 tokens, deduplicados contra el corpus de calibración (solapamiento de 8-gramas ≤ 0,02). Profesor = Qwen4-35B-A3B BF16 con su PLE exacta.
+No se han publicado resultados de benchmarks estándar (MMLU, GSM8K, HumanEval) en la información disponible. El autor indica explícitamente que no ejecutó ninguno y que no reclama ninguno. Las únicas métricas publicadas son de perplejidad y una batería corta de prompts:
 
-| Metrica | Profesor 35B-A3B | v1 (softmax mass) | v2 (este tag) | AGofficial/Qwen4-9b-Preview |
-|---|---:|---:|---:|---:|
-| PPL, 8 chunks base | 6,92 | 35,45 (5,1×) | 20,77 (3,0×) | no medido |
-| PPL, 16 chunks | 7,45 | 63,12 | 34,15 (−46 % vs v1) | no medido |
-| EN | 12,7 | 153,6 | 74,8 | no medido |
-| ES | 11,6 | 31,3 | 32,7 | no medido |
-| Codigo | 3,36 | 17,4 | 14,1 | no medido |
-| Etiquetas think | 4,64 | 18,9 | 5,38 (1,16×) | no medido |
-| Bateria greedy Q4_K_M (aciertos / bucles) | — | 4/12 / 6 | 6/12 / 4 | 7/12 / 5 (IQ1_S) |
-| Puerta de coherencia (PPL ≤ 2,5×, ≥ 7/12, ≤ 2 bucles) | — | falla | falla (`COHERENT: false`) | falla |
+| Metrica | Profesor 35B-A3B | v2 (sin entrenamiento) | v3 (este modelo) |
+|---|---|---|---|
+| PPL, base 8 chunks | 6,92 | 20,77 (3,0×) | 10,30 (1,49×) |
+| PPL, 16 chunks | 7,45 | 34,15 | 16,13 (2,17×) |
+| EN / ES / code / think (2 chunks cada uno) | 12,7 / 11,6 / 3,36 / 4,64 | 74,8 / 32,7 / 14,1 / 5,38 | 37,3 / 18,4 / 7,52 / 2,18 |
+| EN extra (8 chunks) | 8,01 | 56,2 | 25,3 (3,15×) |
+| Batería Q4_K_M 12 prompts: aciertos / bucles | n/a | 6/12 / 4 | 10/12 / 0 |
+| Puerta de coherencia (PPL ≤ 2,5× profesor, ≥ 7/12, ≤ 2 bucles) | n/a | falla | pasa |
 
-Ablaciones de PLE (diagnóstico, no checkpoints):
+| PPL fuera de distribución (24 chunks × 256) | EN | ES | code | total 24 |
+|---|---|---|---|---|
+| v2 | 84,55 | 49,12 | 8,63 | 32,97 |
+| v3 | 33,33 | 19,59 | 4,75 | 14,58 |
 
-| Variante | Resultado |
-|---|---|
-| v2 tal cual (PLE compacta, vector top-1 por slot) | PPL base 8: 20,77 (3,0×) |
-| v2 con PLE exacta del profesor | PPL base 8: 15,73 (2,27×); 16 chunks: 25,53 |
-| v1 con PLE de `layers.1` a cero | 186,8 vs 37,9 con su PLE compacta (≈5× peor) |
-| v1 con PLE exacta del profesor | 35,9 vs 51,3 con la compacta (−30 %) |
+Sanidad instruct (5 prompts cortos, greedy, Q4_K_M): 4/5 correctos y concisos. El fallo es la autoría del Quijote ("William Quixote").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: unos 18 GB solo de pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB para contexto corto.
-- Cuantización Q4_K_M: reduce el peso a aproximadamente 5-6 GB, apto para GPUs de consumo con 8-12 GB.
-- GPUs recomendadas: A100 40/80 GB o H100 para BF16 sin cuantizar; RTX 4090 (24 GB) para BF16 con contexto moderado; RTX 3090/4080 o superiores para Q4_K_M.
-- Cabe en GPU de consumo: sí, en cuantización Q4_K_M en tarjetas de 8 GB o más; en BF16 requiere 24 GB o más.
-- Opciones de despliegue: transformers (librería declarada), llama.cpp (existe conversión Q4_K_M validada con norm gate 154/154), vLLM y TGI no confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no medida por el autor. Como referencia de tamaño, BF16 ocupa 16,8 GiB y Q4_K_M 5,2 GiB; a ello hay que sumar overhead de contexto y caché KV.
+- GPU recomendadas: no disponible. El autor no publicó recomendaciones ni midió latencia ni throughput.
+- ¿Cabe en GPU de consumo? El GGUF Q4_K_M de 5,2 GiB es compatible en términos de tamaño con GPUs de 8 GB o más, pero no hay confirmación oficial ni mediciones.
+- Opciones de despliegue: llama.cpp con soporte de la arquitectura `qwen4exp` (probado con ggml-org/llama.cpp commit `fda623a`); transformers para los safetensors BF16. No se mencionan vLLM, TGI, Ollama ni otras herramientas.
+- Latencia y throughput: no medidos (el autor indica explícitamente "VRAM/RAM and tok/s were not measured").
+- Comando de ejemplo: `./llama-cli -m Qwen4-9B-v3-Q4_K_M.gguf -rea off --temp 0 -n 128 -p "Return only a JSON object with keys city and country for Rome."`
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Qwen4-9B-A3B (este tag) | 9,0B / ~3B | no disponible | Apache 2.0 | Checkpoint de investigación, falla coherencia |
-| Qwen/Qwen4-35B-A3B (profesor) | 35B / ~3B | no disponible | Apache 2.0 | Modelo base completo, PPL 6,92 en 8 chunks |
-| AGofficial/Qwen4-9b-Preview | no disponible | no disponible | no disponible | Cirugía cero-entrenamiento sobre IQ1_S, 7/12 en batería greedy, solapamiento de expertos del 17,9 % con este modelo |
-| Rama main de Theunixroot/Qwen4-9B-A3B (v3-healed) | 9,0B / ~3B | no disponible | Apache 2.0 | Versión curada con healing pass, coherente según el autor |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-9B-A3B (este) | 9,0B | ≈3B | no disponible | Apache 2.0 | HF (safetensors + GGUF) | MoE podado y sanado; sin benchmarks estándar |
+| Qwen4-35B-A3B (profesor) | 35B | ≈3B | no disponible | Apache 2.0 | HF | 256 expertos por capa; PPL base 6,92 |
+| v2 zero-training (mismo repo) | 9,0B | ≈3B | no disponible | Apache 2.0 | HF (tag v2-zero-train) | Sin entrenamiento; no coherente; PPL 20,77 |
+
+No se dispone de datos de otros modelos comparables de la misma categoría (MoE de ~9B con ~3B activos) en la información proporcionada, por lo que la comparativa se limita al linaje del propio modelo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: el autor lo declara explícitamente como artefacto de investigación y advierte de que falla la puerta de coherencia (`COHERENT: false`).
-- Perplejidad 3,0× la del profesor en los chunks base y hasta 5,9× en inglés; 4 de 12 respuestas de la batería greedy caen en bucles de repetición.
-- La tabla PLE compacta cuesta aproximadamente un 25 % de perplejidad (20,77 frente a 15,73 con la PLE exacta); incluso el techo con PLE exacta (2,27×) es la única variante que queda por debajo de la puerta de 2,5×.
-- El inglés es el dominio más degradado; el español apenas mejora respecto a v1 (32,7 frente a 31,3).
-- Riesgo elevado de alucinación y de degeneración en generaciones largas por los bucles de repetición observados.
-- Sesgos conocidos: no documentados en la información disponible; hereda los del modelo base Qwen4-35B-A3B.
-- Licencia Apache 2.0 permite uso comercial, pero el propio autor desaconseja su uso en producción; el uso comercial del checkpoint sin curar no es razonable por su falta de coherencia.
-- La torre de visión y las cabezas `mtp.*` fueron eliminadas, por lo que no hay capacidades multimodales ni de predicción multi-token.
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+- No se ejecutaron benchmarks estándar (MMLU, GSM8K, HumanEval); no hay evidencia de rendimiento más allá de perplejidad y 12 prompts greedy.
+- El inglés es el dominio más débil: 3,15× la perplejidad del profesor en los chunks extra en inglés.
+- La perplejidad en etiquetas think (2,18) es inferior a la del profesor (4,64), lo que el autor atribuye a adaptación a la distribución OpenR1 y no a mejor razonamiento; no debe interpretarse como mejora.
+- Los 16 chunks de la puerta de coherencia provienen de las mismas distribuciones que el corpus de entrenamiento (sin pasajes copiados), por lo que la evaluación no es totalmente independiente; la tabla OOD es la referencia independiente.
+- Riesgo de alucinación demostrado: el modelo atribuye el Quijote a "William Quixote".
+- Idiomas soportados no documentados oficialmente; el español está presente en el entrenamiento pero sin garantías.
+- Longitud de contexto no disponible.
+- Requiere una build de llama.cpp con la arquitectura `qwen4exp`; no funcionará en versiones antiguas.
+- Sin visión ni audio (torre de visión y cabezas MTP eliminadas).
+- Sin soporte documentado de tool calling ni de agentes multi-paso.
+- Licencia Apache 2.0, que permite uso comercial, pero el autor no ofrece garantías de calidad para producción.
+- El modelo base es de la familia Qwen4; todo el crédito del modelo original corresponde al equipo Qwen.
 
 ## Enlaces
 
-- Hugging Face (este tag v2): https://huggingface.co/Theunixroot/Qwen4-9B-A3B
-- Rama principal con el modelo curado (tag v3-healed): https://huggingface.co/Theunixroot/Qwen4-9B-A3B
+- Hugging Face: https://huggingface.co/Theunixroot/Qwen4-9B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper del criterio REAP: https://arxiv.org/abs/2510.13999
-- Modelo de referencia de terceros: AGofficial/Qwen4-9b-Preview (enlace no disponible en la información proporcionada)
+- Repositorio de estudio (scripts, mediciones y resultados negativos): https://github.com/TheUnixRoot/AI-infra-study
+- Colección Edge & MoE Compression Lab: https://huggingface.co/collections/Theunixroot/edge-and-moe-compression-lab-gtx-1050-and-low-budget-h100-6b17ede5715c776528152679
+- Rama v2 zero-training: https://huggingface.co/Theunixroot/Qwen4-9B-A3B/tree/v2-zero-train
+- llama.cpp (arquitectura qwen4exp, commit fda623a): https://github.com/ggml-org/llama.cpp

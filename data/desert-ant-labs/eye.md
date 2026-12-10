@@ -2,57 +2,58 @@
 
 ## Resumen
 
-Eye es un modelo de clasificación de imágenes desarrollado por Desert Ant Labs, diseñado específicamente para el análisis de fotografías en el propio dispositivo (on-device). A diferencia de los grandes modelos multimodales, Eye se centra en una tarea concreta: etiquetar, puntuar y recortar fotos de forma local, sin enviar datos a la nube. El modelo identifica el tipo de imagen (captura de pantalla, recibo, selfi, documento), el contenido (558 escenas distintas), la calidad técnica (desenfoque, ojos cerrados) y la presencia de personas, mascotas y rostros, todo ello con confianzas calibradas.
+Eye es un modelo de clasificación de imágenes diseñado para ejecutarse íntegramente en el dispositivo ("on-device"). Lo desarrolla desert-ant-labs y se distribuye en formato LiteRT/TFLite, con soporte para Core ML y despliegue en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node. Su función es etiquetar, puntuar y recortar fotografías: identificar el tipo de imagen (captura de pantalla, recibo, selfi, documento), el contenido (hasta 558 escenas), la calidad técnica (desenfoque, ojos cerrados, inclinación) y la presencia de personas, mascotas y rostros, todo con confidencias calibradas.
 
-La relevancia de Eye radica en su enfoque de privacidad y eficiencia: se distribuye como pesos LiteRT/TFLite y Core ML, con tamaños de repositorio de 0,2 GB, lo que permite su ejecución en dispositivos móviles y de escritorio sin necesidad de GPU dedicada. El modelo está en estado beta y su licencia es "source-available" (código disponible pero no open source pleno), lo que condiciona su uso comercial.
+El modelo resuelve un problema concreto de las aplicaciones que gestionan fotolibrerías: clasificar y filtrar imágenes localmente, sin enviar datos a la nube, con latencia baja y sin coste de inferencia por servidor. Cada etiqueta incluye una confianza entre 0 y 1 calibrada de forma que los mismos umbrales (0,5 recomendado y 0,9 estricto) funcionan para todas las etiquetas, lo que simplifica la lógica de filtrado en producción.
 
-La arquitectura subyacente no se detalla en la información proporcionada, pero por el pipeline y los formatos (LiteRT, TFLite, Core ML) se infiere un modelo de visión compacto optimizado para inferencia en el borde. No se especifican parámetros totales, longitud de contexto ni datos de entrenamiento en la model card.
+El repositorio ocupa 0,2 GB y el modelo está en estado beta. No se especifican en la información disponible la arquitectura interna, el número de parámetros ni la longitud de contexto (no aplica al ser un modelo de visión). Es relevante ahora porque ofrece una alternativa de análisis fotográfico local, multiplataforma y con API unificada en Swift, Kotlin y JavaScript, orientada a aplicaciones móviles y de escritorio que necesitan privacidad y funcionamiento sin conexión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de visión para clasificación de imágenes, optimizado para LiteRT/TFLite y Core ML) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | No disponible (se distribuye en formato LiteRT/TFLite y Core ML, probablemente cuantizado para on-device) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | desert-ant-labs-source-available (licencia personalizada, enlace: https://license.desertant.com/) |
-| Formato de pesos | LiteRT, TFLite, Core ML |
+| Arquitectura | no disponible (modelo de visión para clasificación de imágenes, empaquetado en LiteRT/TFLite) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantización | no disponible (formato LiteRT/TFLite; el SDK selecciona aceleración WebGPU o WebAssembly en navegador) |
+| Idiomas soportados | no disponible (las etiquetas de salida están en inglés en la API) |
+| Licencia | desert-ant-labs-source-available (licencia de código disponible para fuente, con enlace a license.desertant.com) |
+| Formato de pesos | LiteRT/TFLite; soporte Core ML; pesos publicados en la etiqueta v1.1.0 |
+| Plataformas | iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador, Node |
+| Tamaño del repositorio | 0,2 GB |
+| Pipeline | image-classification |
+| Estado | beta |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona información detallada sobre la arquitectura interna (tipo de backbone, número de capas, mecanismos de atención) ni sobre el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO). La model card indica que el modelo genera etiquetas con confianzas calibradas, lo que sugiere un entrenamiento supervisado con calibración de probabilidades, probablemente mediante técnicas de calibración post-entrenamiento (temperature scaling o similar) para que los umbrales de 0,5 y 0,9 sean consistentes entre etiquetas.
+No se dispone de información sobre la arquitectura interna del modelo (tipo de red, número de capas, mecanismo de atención o diseño de la cabeza de clasificación). El modelo se distribuye en formato LiteRT/TFLite, lo que indica una orientación a inferencia eficiente en dispositivos con recursos limitados, y cuenta con soporte para Core ML en el ecosistema Apple. El SDK que lo acompaña decodifica archivos y datos respetando la orientación EXIF, mantiene la resolución completa de píxeles en `UIImage` y permite cancelar el análisis mediante `CancellationError`, lo que sugiere un diseño pensado para integrarse en flujos de trabajo asíncronos de aplicaciones móviles.
 
-El modelo está optimizado para inferencia en el borde: se ejecuta en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node. En navegador utiliza WebGPU o WebAssembly, y en el resto de plataformas emplea los runtimes nativos de LiteRT o Core ML. Esta orientación a dispositivos implica un diseño compacto, probablemente con cuantización y poda, aunque no se especifican los detalles técnicos.
+Tampoco se detallan los datos de entrenamiento: no se indica el número de imágenes, la composición del dataset, si hubo ajuste fino con preferencias humanas ni técnicas de aumento de datos. La información disponible se limita a las capacidades de salida: 558 escenas, etiquetas de tipo de foto, calidad, personas, rostros y contenido sensible, con confianzas calibradas. La calibración de confidencias es la innovación técnica más destacable documentada: permite usar umbrales idénticos (0,5 y 0,9) en todas las etiquetas, lo que reduce la necesidad de ajustar umbrales por clase en producción.
 
 ## Capacidades
 
-- Clasificación de imágenes en 558 escenas distintas (playa, perro, etc.) con confianza calibrada.
-- Detección del tipo de foto: selfi, captura de pantalla, recibo, documento, tarjeta de identificación, pizarra, mapa, gráfico, meme, ilustración, referencia médica, etc.
-- Evaluación de calidad fotográfica: nitidez, desenfoque, bokeh, momento cumbre, rotación.
-- Análisis de personas: presencia de personas, foto grupal (tres o más rostros), retrato (un rostro principal), sonrisas, ojos cerrados, todos sonriendo, todos mirando.
-- Análisis facial por rostro: ojos cerrados, sonrisa, mirando a cámara, mirando hacia otro lado, feliz, sorprendido.
-- Detección de contenido sensible (etiqueta `sensitive` con subcategorías no detalladas).
-- Puntuación estética (0-1, percentil de calidad estética).
-- Detección de mascotas y personas.
-- Selección de recortes (bestCrop) para miniaturas cuadradas u otras relaciones de aspecto.
-- Detección de duplicados y selección del mejor de una ráfaga (burst).
-- Soporte de orientación EXIF y rotación automática.
-- Ejecución on-device en múltiples plataformas (iOS, Android, web, escritorio).
-- No soporta generación de texto, razonamiento, código, matemáticas ni tool calling (es un modelo de visión especializado).
+- Clasificación del tipo de foto: `photo`, `selfie`, `screenshot`, `photo_of_screen`, `receipt`, `document`, `id_card`, `whiteboard`, `map`, `chart_or_slide`, `meme_or_graphic`, `illustration_or_art`, entre otras, más la etiqueta `reference` para capturas tomadas para recordar algo.
+- Detección de escenas: hasta 558 escenas distintas (por ejemplo `beach`, `dog`), con confianza calibrada.
+- Evaluación de calidad: `sharp`, `blurry` (marco blando sin sujeto nítido), `bokeh` (sujeto nítido sobre fondo suave), `peak_moment`, `rotated`.
+- Análisis de personas: `people`, `group_shot` (tres o más rostros), `portrait` (un rostro principal), `smiling`, `eyes_closed`, `everyone_smiling`, `everyone_looking`, `candid`.
+- Análisis de rostros individuales: `eyes_closed`, `smiling`, `looking_at_camera`, `looking_away`, `happy`, `surprised`, accesibles por cada objeto `Face`.
+- Detección de contenido sensible: etiqueta `sensitive` (agrupa varias categorías) con umbral estricto recomendado para acciones automáticas.
+- Puntuación estética: `scores.aesthetic` (por ejemplo 0,81 indica que la foto es mejor que el 81 % de las fotos).
+- Selección de recorte: `bestCrop(aspect:)` devuelve el mejor recorte para una relación de aspecto dada, en coordenadas normalizadas 0–1.
+- Detección de rotación: `rotation` indica el giro necesario para enderezar la imagen.
+- Agrupación de duplicados: `Eye.duplicates(in:dates:)` devuelve grupos de índices ordenados, con el mejor primero; `Eye.best(of:)` selecciona la mejor toma de una ráfaga.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades de texto; es un modelo exclusivamente de visión.
 
 ## Casos de uso
 
-- Organización automática de bibliotecas fotográficas: el modelo etiqueta cada foto con escenas, tipo y calidad, permitiendo filtrar por "perro", "playa" o "recibo" sin conexión. Es adecuado porque funciona on-device y respeta la privacidad.
-- Limpieza de galería: identifica fotos accidentales, borrosas, con los ojos cerrados o duplicadas, y sugiere cuáles eliminar. La confianza calibrada permite usar el umbral estricto (0,9) para acciones destructivas.
-- Creación de miniaturas inteligentes: `bestCrop` selecciona el mejor recorte cuadrado para avatares o vistas previas, útil en apps de galería o redes sociales.
-- Moderación de contenido sensible: la etiqueta `sensitive` con umbral estricto permite ocultar o marcar fotos potencialmente delicadas antes de mostrarlas, sin enviar imágenes a servidores externos.
-- Selección de la mejor foto de una ráfaga: `Eye.best(of: burst)` elige la toma con mejor calidad técnica y momento cumbre, útil en apps de cámara o edición.
-- Archivado de documentos y recibos: detecta capturas de pantalla, recibos y documentos para clasificarlos automáticamente en carpetas o para OCR posterior.
-- Filtrado en apps de citas o redes sociales: detecta selfis, grupos, sonrisas y ojos cerrados para mejorar la presentación de perfiles.
-- Análisis de calidad en pipelines de fotografía profesional: puntuación estética y detección de desenfoque para preseccionar imágenes antes de edición.
+- Gestión automática de fotolibrerías: la aplicación analiza cada foto localmente y agrupa duplicados y ráfagas con `Eye.duplicates` y `Eye.best`, permitiendo al usuario conservar la mejor toma sin subir imágenes a la nube; encaja por su ejecución on-device y su API de agrupación.
+- Archivado de capturas y documentos: filtrar con `has(.screenshot)`, `has(.receipt)` o `has(.document)` para mover recibos, capturas y documentos a carpetas o flujos de digitalización, aprovechando la clasificación de tipo de foto con confianza calibrada.
+- Curación de contenido sensible: usar `has(.sensitive, .strict)` con el umbral 0,9 antes de ocultar o eliminar contenido automáticamente, ya que el propio modelo recomienda el umbral estricto para acciones que actúan sin preguntar.
+- Selección de miniaturas y recortes: generar miniaturas cuadradas o con relación de aspecto fija mediante `bestCrop(aspect: 1)`, útil en galerías, redes sociales o catálogos de producto donde se necesita un encuadre consistente.
+- Control de calidad en captura: detectar `blurry`, `eyes_closed` o `rotated` en el momento de la captura para pedir al usuario que repita la foto, mejorando la tasa de imágenes utilizables en aplicaciones de documentación o retrato.
+- Búsqueda y filtrado por contenido: indexar localmente las etiquetas de escena (558 escenas) y de personas (`group_shot`, `portrait`, `smiling`) para ofrecer búsqueda semántica en la galería sin conexión.
+- Aplicaciones de privacidad y cumplimiento: procesar fotos en el dispositivo en iOS, Android o escritorio para evitar el envío de datos personales a servidores, con soporte de WebGPU o WebAssembly en navegador según disponibilidad.
 
 ## Benchmarks y rendimiento
 
@@ -60,41 +61,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, pero al ser un modelo LiteRT/TFLite de 0,2 GB de repositorio, se espera que quepa en memoria de dispositivos móviles (menos de 1 GB de RAM).
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU de móviles y en GPU integradas. En navegador puede usar WebGPU.
-- Cabe en GPU consumer: sí, y en la mayoría de dispositivos móviles sin GPU dedicada.
-- Opciones de despliegue: SDKs propios para Swift (iOS/macOS/tvOS/visionOS), Kotlin (Android), JavaScript (navegador y Node). Usa LiteRT/TFLite y Core ML como runtimes.
-- Latencia y throughput: no disponibles. Al ser on-device, la latencia depende del dispositivo; se espera del orden de milisegundos a decenas de milisegundos por imagen en móviles modernos.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 0,2 GB, por lo que el modelo cabe holgadamente en memoria de dispositivos móviles y equipos de escritorio, pero no se detalla el consumo exacto.
+- GPU recomendadas: no disponible; el modelo está pensado para ejecución on-device en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
+- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño del repositorio (0,2 GB) y el formato LiteRT/TFLite, pero no se confirma en la información disponible.
+- Opciones de despliegue: SDK propio con paquetes Swift (`desert-ant-core` desde 6.1.0), Kotlin (`ai.desertant:eye` con BOM 6.1.0) y JavaScript (`@desert-ant-labs/eye` con `@litertjs/core` en navegador y núcleo nativo precompilado en Node). En navegador usa WebGPU si está disponible y WebAssembly en caso contrario, seleccionable con `accelerator: "wasm"` o `"webgpu"`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Eye (Desert Ant Labs) | Clasificador de imágenes on-device | No disponible | No aplica | Source-available | Hugging Face, SDKs |
-| CLIP (OpenAI) | Visión-lenguaje | 150M-400M | No aplica | MIT (variantes) | Hugging Face |
-| MobileNetV3 | Clasificador de imágenes | 1.5M-5.4M | No aplica | Apache 2.0 | TensorFlow Hub |
-| NIMA (Google) | Evaluación estética | No disponible | No aplica | No disponible | Investigación |
-
-Eye se diferencia de CLIP en que no es un modelo visión-lenguaje general, sino un clasificador especializado con etiquetas predefinidas y confianzas calibradas. Frente a MobileNetV3, Eye ofrece un conjunto de etiquetas mucho más específico para fotografía (calidad, rostros, escenas) y está empaquetado con SDKs multiplataforma. La licencia source-available es más restrictiva que Apache 2.0 o MIT.
+No se dispone de información sobre modelos comparables en la documentación proporcionada; no disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia source-available: no es open source plena; el uso comercial puede estar restringido. Consultar el enlace de licencia antes de integrar en productos.
-- Modelo en estado beta: puede contener errores o cambios incompatibles en futuras versiones.
-- No es un modelo de propósito general: no genera texto, no responde preguntas, no razona. Solo clasifica imágenes según etiquetas predefinidas.
-- Riesgo de falsos positivos/negativos en etiquetas sensibles: aunque la confianza está calibrada, el umbral estricto (0,9) reduce pero no elimina errores.
-- Sesgos potenciales: no se documentan sesgos demográficos o culturales en la model card; al ser un modelo entrenado con datos no especificados, puede tener sesgos en la detección de rostros o escenas.
-- Limitaciones de idioma: no aplica (no procesa texto).
-- Dependencia de plataformas: los SDKs están atados a versiones específicas de Swift, Kotlin y JavaScript; la integración en Linux/Windows requiere pasar píxeles decodificados manualmente.
-- No se especifican requisitos de memoria exactos ni latencia, lo que dificulta la planificación de producción.
-- La model card no detalla el proceso de entrenamiento ni la composición del dataset, lo que limita la evaluación de su robustez.
+- El modelo está en estado beta; su API y comportamiento pueden cambiar.
+- No se documentan sesgos conocidos ni la composición del dataset de entrenamiento, por lo que no es posible evaluar sesgos demográficos o culturales en las etiquetas de personas, rostros o escenas.
+- Riesgo de alucinación: al ser un clasificador de imágenes, el riesgo se traduce en falsos positivos y falsos negativos; las confidencias están calibradas, pero se recomienda el umbral estricto (0,9) para acciones automáticas como ocultar o eliminar.
+- Limitaciones de idioma: las etiquetas de la API están en inglés y no se documentan otros idiomas de salida.
+- Restricciones de licencia: la licencia es `desert-ant-labs-source-available`, con enlace a license.desertant.com; no se detallan en la información disponible las condiciones exactas para uso comercial, por lo que debe revisarse antes de producción.
+- En Linux y Windows es necesario pasar píxeles ya decodificados (`ImagePixels`) en lugar de archivos, lo que añade trabajo de integración.
+- En navegador, el rendimiento depende de la disponibilidad de WebGPU; sin ella se usa WebAssembly, con posible menor throughput.
+- No se especifican requisitos mínimos de versión de sistema operativo ni de hardware más allá de las plataformas listadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/desert-ant-labs/eye
+- Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/eye
+- Pesos v1.1.0: https://huggingface.co/desert-ant-labs/eye/tree/v1.1.0
 - Demo: https://desertant.com/models/eye/
 - Licencia: https://license.desertant.com/
 - Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
-- Documentación de requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
-- Documentación de Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
-- Documentación de JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
+- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
+- Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
+- Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
+- Documentación fuente del modelo: https://github.com/Desert-Ant-Labs/desert-ant-core (docs/models/eye.md)

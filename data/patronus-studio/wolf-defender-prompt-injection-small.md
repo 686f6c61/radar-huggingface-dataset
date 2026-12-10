@@ -2,105 +2,99 @@
 
 ## Resumen
 
-Wolf Defender Prompt Injection Small es un clasificador binario de seguridad diseñado para detectar ataques de inyección de prompts (directos e indirectos) y jailbreaks en aplicaciones basadas en modelos de lenguaje. Lo desarrolla Patronus Studio y se distribuye con licencia Apache 2.0. El modelo parte de jhu-clsp/mmBERT-small, un encoder multilingüe de tipo ModernBERT, y se ha afinado específicamente para la tarea de moderación de entradas en pipelines de LLM, agentes y sistemas RAG.
+Wolf Defender Small es un clasificador de seguridad para deteccion de prompt injection desarrollado por Patronus Studio. Se trata de un modelo de 141 millones de parametros basado en `jhu-clsp/mmBERT-small`, un encoder multilingue derivado de la familia ModernBERT, afinado para una tarea de clasificacion binaria: distinguir entre entradas benignas e intentos de inyeccion de prompt, tanto directos como indirectos. Su proposito es actuar como guardrail en aplicaciones LLM, pipelines RAG y agentes de IA, filtrando mensajes de usuario, documentos recuperados, correos, HTML y salidas de herramientas antes de que lleguen al modelo generativo.
 
-Con 140.642.306 parámetros y un pipeline de `text-classification`, el modelo está pensado para despliegue en CPU y entornos edge: el repositorio incluye pesos en safetensors, ONNX y joblib, además de variantes cuantizadas. Su ventana de contexto y su arquitectura encoder-only lo hacen adecuado para clasificar prompts individuales o fragmentos de documentos recuperados antes de que lleguen al modelo generativo, no para generación de texto.
+El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones, y esta disenado explicitamente para despliegue local y en el borde (edge), con soporte para inferencia en CPU mediante ONNX Runtime. Esta optimizado para latencia baja y ejecucion en dispositivos sin GPU, lo que lo hace atractivo para entornos donde no se quiere enviar datos sensibles a servicios externos.
 
-La relevancia actual del modelo radica en la proliferación de agentes que consumen contenido externo (correo, resultados de búsqueda, documentos RAG) y en la necesidad de guardrails ligeros que no añadan latencia significativa. La versión v2.2 y la integración en proyectos como Apache Camel, TrustyAI o AI-Parrot indican adopción en el ecosistema de seguridad de LLM, aunque la información pública sobre benchmarks propios es limitada.
+Su relevancia actual radica en el auge de agentes autonomos y sistemas RAG, donde los ataques de inyeccion de prompt (especialmente los indirectos, embebidos en documentos o resultados de herramientas) son una de las superficies de ataque mas criticas. Wolf Defender Small ofrece una capa de defensa ligera, multilingue (ingles y aleman) y facil de integrar en stacks existentes como LLM Guard, Apache Camel o TrustyAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (mmBERT-small), encoder transformer, clasificación de secuencias |
+| Arquitectura | Transformer encoder (mmBERT-small, familia ModernBERT) |
 | Parametros totales | 140.642.306 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX FP32 y variantes cuantizadas (según tags: quantized, onnxruntime); no se detallan los esquemas exactos |
-| Idiomas soportados | inglés (en), alemán (de); el modelo base mmBERT es multilingüe pero la model card solo declara en y de |
+| Tipos de cuantizacion | ONNX cuantizado (disponible en el repo); otras no disponibles |
+| Idiomas soportados | aleman (de), ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX, joblib |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, concretamente un ajuste fino de jhu-clsp/mmBERT-small. Se entrena como clasificador binario (secuencia → clase) para distinguir entre entradas benignas y ataques de inyección de prompts o jailbreak. La arquitectura encoder-only permite inferencia rápida en CPU, a diferencia de los clasificadores basados en LLM generativos.
+Wolf Defender Small parte de `jhu-clsp/mmBERT-small`, un encoder de la familia ModernBERT de aproximadamente 141 millones de parametros, optimizado para eficiencia computacional y contexto largo. Sobre esta base se aplica un cabezal de clasificacion de secuencias (sequence classification) para una tarea binaria: benigno frente a inyeccion de prompt. El modelo se distribuye con pesos en safetensors, una version ONNX (incluyendo variantes cuantizadas para CPU) y artefactos joblib, lo que facilita su integracion en distintos runtimes.
 
-El entrenamiento combina una veintena de datasets públicos de seguridad y prompts, entre ellos deepset/prompt-injections, jackhhao/jailbreak-classification, Lakera/mosscap_prompt_injection, allenai/wildjailbreak, microsoft/llmail-inject-challenge y varios conjuntos multilingües (ruso, malayo, chino). También se incluyen datos de instrucciones y conversación (HuggingFaceH4/ultrachat_200k, VMware/open-instruct, iamtarun/code_instructions_120k_alpaca) para reducir falsos positivos sobre entradas legítimas. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta por proporción ni si se aplicó RLHF o DPO; al ser un clasificador, el ajuste típico sería supervisado con función de pérdida de entropía cruzada.
+El entrenamiento utiliza una composicion amplia de datasets publicos orientados a seguridad, entre ellos `deepset/prompt-injections`, `jackhhao/jailbreak-classification`, `Lakera/mosscap_prompt_injection`, `allenai/wildjailbreak`, `microsoft/llmail-inject-challenge` y varios conjuntos multilingues (chino, ruso, malayo). Tambien incorpora datos de instrucciones y conversacion (`HuggingFaceH4/ultrachat_200k`, `VMware/open-instruct`, `akoksal/LongForm`) para reducir falsos positivos en peticiones benignas. La model card no detalla el numero exacto de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO; al ser un clasificador, el ajuste se realiza mediante entrenamiento supervisado con etiquetas binarias. La version actual es v2.2, con releases previas v2.0 y v2.1.
 
 ## Capacidades
 
-- Clasificación binaria de prompts como benignos o maliciosos (inyección de prompts directa e indirecta).
-- Detección de jailbreaks y ataques de ingeniería social dirigidos a agentes.
-- Detección de inyecciones indirectas en contenido recuperado (RAG, correo, resultados de herramientas).
-- Soporte multilingüe declarado para inglés y alemán, con entrenamiento que incluye datos en otros idiomas.
-- Inferencia en CPU y entornos on-device gracias a los formatos ONNX y cuantizados.
-- Integración como guardrail en pipelines de LLM, agentes y sistemas de tool calling.
-- No genera texto ni razona de forma multi-step: es exclusivamente un clasificador.
+- Clasificacion binaria de entradas de texto como benignas o maliciosas (prompt injection).
+- Deteccion de inyeccion directa (instrucciones maliciosas del usuario) e indirecta (contenido embebido en documentos, correos, HTML, resultados de herramientas).
+- Deteccion de jailbreak y ataques de ingenieria social orientados a agentes.
+- Soporte multilingue limitado a ingles y aleman.
+- Integracion como guardrail en pipelines RAG: filtrado de documentos recuperados antes de la generacion.
+- Filtrado de salidas de herramientas y resultados de funciones en agentes.
+- Inferencia en CPU y en dispositivo mediante ONNX Runtime (modelo cuantizado).
+- Compatible con LLM Guard y con endpoints de text-embeddings-inference (segun tags del repo).
+- No es un modelo generativo: no produce texto, solo una etiqueta y una puntuacion de confianza.
 
 ## Casos de uso
 
-- Filtrado de entrada en asistentes conversacionales: clasificar cada mensaje del usuario antes de enviarlo al LLM para bloquear intentos de jailbreak o inyección, con latencia de milisegundos en CPU.
-- Protección de pipelines RAG: evaluar los fragmentos de documentos recuperados antes de incluirlos en el contexto del modelo, detectando inyecciones indirectas embebidas en el contenido.
-- Seguridad de agentes con acceso a herramientas: inspeccionar las respuestas de APIs externas y correos antes de que el agente las procese, mitigando ataques de ingeniería social automatizados.
-- Guardrail en aplicaciones edge o on-premise: desplegar el modelo en ONNX Runtime sobre CPU en entornos sin GPU, donde un clasificador basado en LLM sería inviable por coste o latencia.
-- Moderación en plataformas multilingües: aplicar el detector a entradas en inglés y alemán, con capacidad adicional para otros idiomas gracias a la base mmBERT.
-- Capa de defensa en profundidad: combinar el clasificador con otras medidas (sanitización, permisos de herramientas) para reducir la superficie de ataque en sistemas de agentes autónomos.
-- Evaluación de seguridad en CI/CD: ejecutar el modelo sobre conjuntos de prompts de prueba para detectar regresiones en las defensas de una aplicación antes de desplegar.
+- Guardrail de entrada en chatbots: clasificar cada mensaje del usuario antes de enviarlo al LLM principal, bloqueando intentos de manipulacion del system prompt. Su tamano de 141M permite ejecutarlo en la misma maquina que el orquestador sin latencia apreciable.
+- Seguridad en pipelines RAG: analizar los fragmentos recuperados de la base vectorial para detectar inyecciones indirectas embebidas en documentos, un vector de ataque frecuente cuando el corpus incluye contenido de terceros.
+- Proteccion de agentes con tool calling: filtrar las salidas de herramientas externas (APIs, correos, paginas web) antes de reinyectarlas en el contexto del agente, evitando que un resultado manipulado secuestre el flujo de razonamiento.
+- Filtrado de correo y phishing asistido por LLM: clasificar cuerpos de correo en busca de instrucciones ocultas dirigidas a asistentes de correo (caso cubierto por el dataset `llmail-inject-challenge`).
+- Despliegue en el borde y entornos air-gapped: al ejecutarse en CPU con ONNX cuantizado, puede integrarse en dispositivos sin GPU o en infraestructura on-premise donde no se permite enviar datos a la nube.
+- Moderacion en plataformas multilingues (ingles/aleman): screening de contenido generado por usuarios en aplicaciones europeas que operan en ambos idiomas.
+- Capa de defensa en profundidad: combinarlo con otros guardrails (filtros de salida, deteccion de PII) para construir una pipeline de seguridad por capas en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks propios (F1, accuracy, precision, recall) en la información disponible. La model card incluye una comparación de latencia y falsos positivos reportada por un desarrollador externo (AI-Parrot) sobre una prueba pequeña y específica de su aplicación, no un benchmark estandarizado:
-
-| Modelo | Latencia p50 | Falsos positivos benignos / 15 | Falsos positivos benignos en español / 10 | Falsos negativos de ataque / 10 |
-|---|---:|---:|---:|---:|
-| DeBERTa v1 vía Pytector | 86 ms | 8 | 8 | 2 |
-| DeBERTa v2 ONNX | 24 ms | 7 | 7 | 1 |
-| gincioks/cerberus-distilbert-base-un-v1.0-onnx | 9 ms | 9 | 7 | 1 |
-| Wolf Defender Small ONNX FP32 | 12 ms | 0 | 0 | 1 |
-
-Estos datos provienen de una prueba de aplicación concreta y no deben interpretarse como rendimiento general del modelo.
+No se han publicado resultados de benchmarks detallados en la informacion disponible. La model card menciona que existe un Space de evaluacion comparativa (`wolf-defender-evaluations`) y que Red Hat reporto "rendimiento solido" en sus propios benchmarks de prompt injection, pero no se incluyen cifras concretas de F1, accuracy, precision o recall en el material proporcionado. La metrica declarada en los metadatos es F1, accuracy, precision y recall, aunque sin valores numericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (140,6 M de parámetros); en FP16 aproximadamente 0,3 GB de pesos, más activaciones mínimas.
-- GPU recomendadas: no requiere GPU; funciona en CPU. En GPU, cualquier tarjeta con al menos 1-2 GB de memoria libre es suficiente (RTX 3060, RTX 4090, A100, H100).
-- Cabe en cualquier GPU consumer y en dispositivos edge; también en CPU sin aceleración.
-- Opciones de despliegue: transformers, ONNX Runtime, Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles; joblib para pipelines scikit-learn.
-- Latencia y throughput: la prueba externa reporta 12 ms p50 en ONNX FP32 en su entorno; no hay cifras oficiales de throughput.
+- VRAM estimada: al tratarse de un modelo de 141M parametros, en FP32 ocupa aproximadamente 560 MB de pesos; en FP16 unos 280 MB. La version ONNX cuantizada reduce aun mas el consumo, permitiendo inferencia en CPU con pocos cientos de MB de RAM.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1660 pueden ejecutarlo con holgura.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM. Tambien funciona en CPU sin GPU.
+- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime (recomendado para CPU), integracion con LLM Guard, Apache Camel, TrustyAI, AI-Parrot, Delphi Security xaIDR. Compatible con text-embeddings-inference segun tags.
+- Latencia y throughput: no se publican cifras exactas. La model card menciona que AI-Parrot reporta una mejora de velocidad de 5x frente a otros modelos de moderacion, pero sin datos absolutos de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Wolf Defender Prompt Injection Small | 140,6 M | no disponible | Clasificación de inyección/jailbreak | Apache 2.0 | Hugging Face, ONNX, joblib |
-| DeBERTa v1/v2 (vía Pytector) | no disponible | no disponible | Detección de inyección | según variante | Hugging Face |
-| gincioks/cerberus-distilbert-base-un-v1.0-onnx | no disponible | no disponible | Detección de inyección | no disponible | Hugging Face, ONNX |
-| Red Hat AI Wolf Defender | no disponible | no disponible | Detección de inyección | no disponible | Hugging Face (RedHatAI) |
+| Wolf Defender Small | 141M | no disponible | en, de | Apache 2.0 | Deteccion de prompt injection |
+| Llama Guard (Meta) | 7B-8B | no disponible | multilingue | Llama license | Moderacion general de contenido |
+| Prompt Guard (Meta) | 86M | 512 tokens | multilingue | Llama license | Deteccion de jailbreak e injection |
+| deepset/deberta-v3-base-prompt-injection | ~184M | 512 tokens | en | MIT | Deteccion de prompt injection |
 
-No se dispone de datos de rendimiento estandarizados para una comparación rigurosa; la única comparación disponible es la prueba de latencia y falsos positivos de la sección anterior.
+Wolf Defender Small se posiciona como alternativa ligera y Apache 2.0 frente a Prompt Guard (licencia Llama restrictiva) y a clasificadores DeBERTa, con la ventaja de soporte ONNX cuantizado para CPU y cobertura de inyeccion indirecta. No se dispone de comparativas numericas de rendimiento en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo clasifica; no genera texto ni ofrece explicaciones de la decisión.
-- Idiomas declarados limitados a inglés y alemán; el rendimiento en otros idiomas no está garantizado pese a la base multilingüe.
-- Riesgo de falsos negativos ante ataques novedosos o codificados (ofuscación, homoglifos, payloads multi-turno) no representados en los datos de entrenamiento.
-- Riesgo de falsos positivos en entradas legítimas que contengan instrucciones o texto con apariencia de ataque.
-- No se especifican sesgos conocidos ni evaluaciones de robustez adversarial en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantías de seguridad; debe usarse como una capa más de defensa, no como única protección.
-- Los datos de latencia provienen de una prueba externa y específica, no de un benchmark oficial.
-- La fecha de creación del repositorio (2026-04-15) y la actualización (2026-11-24) figuran en la información; verificar la versión fijada con `revision` en producción.
+- Solo soporta ingles y aleman; entradas en otros idiomas pueden clasificarse de forma poco fiable.
+- Es un clasificador binario: puede producir falsos positivos en peticiones benignas que contengan lenguaje imperativo o instrucciones legitimas (por ejemplo, resumenes de documentos que citan instrucciones).
+- Riesgo de evasion: atacantes pueden ofuscar instrucciones (codificacion, traduccion, fragmentacion) para eludir la deteccion; no debe ser la unica capa de defensa.
+- No detecta todas las categorias de contenido danino (PII, toxicidad, contenido ilegal); esta especializado en injection y jailbreak.
+- La longitud de contexto no esta documentada; entradas muy largas pueden truncarse y perder la parte maliciosa.
+- Aunque la licencia es Apache 2.0, conviene verificar las licencias de los datasets de entrenamiento si se planea redistribucion.
+- No hay cifras publicas de benchmarks en la informacion disponible, por lo que la evaluacion en el caso de uso concreto es responsabilidad del integrador.
+- Al ser un modelo de seguridad, un fallo de clasificacion puede tener consecuencias graves en produccion; se recomienda monitorizar y calibrar umbrales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-small
-- Página de producto: https://patronus.studio/product/ai-models
-- Campaña de financiación: https://manifund.org/projects/an-open-weight-cpu-efficient-ai-security-model-for-multi-turn-agent-security
-- Integración Apache Camel: https://camel.apache.org/components/next/others/semantic-wolf-defender.html
-- Integración TrustyAI: https://github.com/trustyai-explainability/trustyai-service-operator/blob/main/config/configmaps/nemo-guardrails/default-guardrails-injection.yaml
-- Integración AI-Parrot: https://github.com/phenobarbital/ai-parrot/blob/main/docs/security/onnx-injection-guardrail.md
-- Integración Delphi Security xaIDR: https://github.com/delphisecurity/xaidr/blob/main/xaidr/scanner/nano.py
-- Personaxis: https://github.com/personaxis/personaxis/blob/main/packages/core/src/judge/output-scan.ts
-- Wanaku: https://github.com/wanaku-ai/wanaku-barn/blob/main/apps/ui/admin/src/Pages/SemanticRouters/expertCatalog.ts
-- Mygentic Cello: https://github.com/Mygentic-AI/cello-client/blob/main/core/gateway/src/detect/screener-model-manifest.ts
-- Red Hat AI (variante): https://huggingface.co/RedHatAI/wolf-defender-prompt-injection
+- Modelo en Hugging Face: https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-small
+- Space de evaluacion comparativa: https://huggingface.co/spaces/patronus-studio/wolf-defender-evaluations
+- Pagina de producto: https://patronus.studio/product/ai-models
+- Version en Red Hat AI: https://huggingface.co/RedHatAI/wolf-defender-prompt-injection
+- Integracion Apache Camel: https://camel.apache.org/components/next/others/semantic-wolf-defender.html
+- Integracion TrustyAI: https://github.com/trustyai-explainability/trustyai-service-operator/blob/main/config/configmaps/nemo-guardrails/default-guardrails-injection.yaml
+- Integracion AI-Parrot: https://github.com/phenobarbital/ai-parrot/blob/main/docs/security/onnx-injection-guardrail.md
+- Integracion Delphi Security xaIDR: https://github.com/delphisecurity/xaidr/blob/main/xaidr/scanner/nano.py
+- Integracion Personaxis: https://github.com/personaxis/personaxis/blob/main/packages/core/src/judge/output-scan.ts
+- Integracion Wanaku: https://github.com/wanaku-ai/wanaku-barn/blob/main/apps/ui/admin/src/Pages/SemanticRouters/expertCatalog.ts
+- Integracion Mygentic Cello: https://github.com/Mygentic-AI/cello-client/blob/main/core/gateway/src/detect/screener-model-manifest.ts
+- Financiacion del proyecto: https://manifund.org/projects/an-open-weight-cpu-efficient-ai-security-model-for-multi-turn-agent-security
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small

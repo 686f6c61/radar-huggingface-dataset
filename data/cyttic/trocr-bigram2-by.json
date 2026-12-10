@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cyttic/trocr-noise-bigram2 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-noise-bigram2",
-      "snippet": "trocr-noise-bigram2 This model is a fine-tuned version of cyttic/exp2-frozen-benyehuda-cont on an unknown dataset. It achieves the following results on the evaluation set:"
-    },
-    {
-      "title": "Trocr Noise Bigram2 by cyttic — VRAM 1.2GB | LLM Explorer",
-      "url": "https://llm-explorer.com/model/cyttic%2Ftrocr-noise-bigram2,1C5ZARvy8spQHtjj1b8MEk",
-      "snippet": "Trocr Noise Bigram2 is an open-source 299.5m LLM by cyttic. VRAM 1.2GB. Compare benchmarks, capabilities, and deployment details on LLM Explorer."
-    },
-    {
-      "title": "cyttic/trocr-bigram2-ep3 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-bigram2-ep3",
-      "snippet": "trocr-bigram2-ep3 This model is a fine-tuned version of cyttic/trocr-noise-bigram2 on an unknown dataset. It achieves the following results on the evaluation set:"
-    },
-    {
-      "title": "GitHub - Nava-s/Handwritten-text: Starting from https://github.com ...",
-      "url": "https://github.com/Nava-s/Handwritten-text",
-      "snippet": "This repository contains the implementation of the TrOCR model for handwritten text recognition. The TrOCR model is a state-of-the-art transformer-based Optical Character Recognition (OCR) model that has been pre-trained on a large corpus of handwritten text images."
-    },
-    {
-      "title": "Deep Dive into AI: Building a Bigram Language Model and ... - Medium",
-      "url": "https://medium.com/@adachoudhry26/deep-dive-into-ai-building-a-bigram-language-model-and-practicing-patience-9341838063f7",
-      "snippet": "Deep Dive into AI: Building a Bigram Language Model and Practicing Patience! Welcome or welcome back to the Deep Dive into AI tutorial series where I go deep into the fundamentals of neural ..."
-    }
-  ]
+  "sources": []
 }

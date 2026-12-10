@@ -2,53 +2,56 @@
 
 ## Resumen
 
-SadikAI nano multilingual es un modelo de lenguaje causal de tipo transformer entrenado desde cero por el autor independiente SadikNawazAI. Con aproximadamente 7,87 millones de parametros totales, es un modelo de escala muy reducida, orientado a continuar texto breve en ingles, hindi y hinglish, ademas de fragmentos de codigo. Se distribuye bajo licencia MIT tanto en formato de pesos PyTorch como en una build GGUF cuantizada en F32 pensada para llama.cpp y Ollama.
+SadikAI Nano Multilingual es un modelo de lenguaje decoder-only de 7,9 millones de parametros entrenado desde cero por Sadik Nawaz, un autor de 11 anos, sobre texto en ingles, hindi, hinglish y codigo. La arquitectura es compatible con Llama (RMSNorm, RoPE, GQA, SwiGLU y embeddings atados), y esta publicacion anade un checkpoint estandar `LlamaForCausalLM` para Hugging Face, de modo que los mismos pesos se ejecutan en Transformers, vLLM, llama.cpp, Ollama y LM Studio.
 
-El modelo no es un asistente instruido: es un modelo base de prediccion del siguiente token con una ventana de contexto de 256 tokens y una plantilla de prompt cruda. Su interes practico reside en su extrema ligereza (un GGUF de 32,6 MB que corre en CPU sin GPU) y en que se publica junto a una aplicacion de chat local completa que aporta capas curadas de matematicas, codigo, memoria entre sesiones, busqueda web y generacion de imagenes, audio y documentos. Es decir, el modelo de lenguaje cubre solo la generacion de texto creativo y continuacion, mientras que el resto de capacidades las resuelve el andamiaje de la aplicacion.
+El modelo es deliberadamente diminuto: 7.866.048 parametros totales (1.574.592 no pertenecientes a los embeddings), 4 capas, dimension oculta de 192, 6 cabezas de atencion con 2 cabezas KV (GQA) y un vocabulario de 32.768 tokens mediante BPE a nivel de byte. Su ventana de contexto es de solo 256 tokens, una decision explicita del autor.
 
-Por su tamano y su naturaleza de modelo base, resulta relevante como ejemplo didactico de entrenamiento desde cero, como base para experimentos de continuacion de texto en entornos sin GPU y como caso de estudio de empaquetado de un modelo pequeno con su ecosistema de despliegue (Ollama, GGUF, app local). No compite en capacidades con modelos de miles de millones de parametros.
+Es relevante ahora como ejemplo didactico y de ingenieria: demuestra el ciclo completo de un modelo from scratch (tokenizador, entrenamiento, conversion a safetensors y GGUF, plantilla de chat, despliegue en Docker y vLLM) con un coste de inferencia practicamente nulo. El propio autor lo etiqueta con honestidad como un modelo base de prediccion del siguiente token, no como un chatbot que sigue instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (decoder-only), entrenado desde cero |
-| Parametros totales | 7.866.048 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only estilo Llama (RMSNorm, RoPE, GQA, SwiGLU, embeddings atados) |
+| Parametros totales | 7.866.048 (1.574.592 sin embeddings) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | F32 (GGUF publicado); no se documentan otras cuantizaciones |
-| Idiomas soportados | Ingles (en), hindi (hi), hinglish; fragmentos de codigo |
+| Tipos de cuantizacion | GGUF F32 publicado (32,6 MB, 38 tensores); otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles, hindi, hinglish y codigo |
 | Licencia | MIT |
-| Formato de pesos | Checkpoint PyTorch (`weights.pt`), GGUF (`sadik-ai-nano-multilingual-f32.gguf`, 39 tensores) |
+| Formato de pesos | safetensors (Transformers) y GGUF (F32) |
+| Capas / dimension / cabezas | 4 / 192 / 6 (GQA con 2 cabezas KV) |
 | Vocabulario | 32.768 tokens (BPE a nivel de byte) |
-| Tamano del repo | 0,1 GB |
+| RoPE | base 10000, half-split, dimension de cabeza 32 |
+| Normalizacion | RMSNorm |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only entrenado desde cero, con un tokenizador BPE a nivel de byte de 32.768 entradas de vocabulario. La model card no detalla el numero de capas, dimensiones ocultas ni cabezas de atencion, ni especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. Se menciona un archivo `DATA_SOURCES.md` con las fuentes y licencias de los datos, pero su contenido no esta incluido en la informacion disponible.
+El modelo sigue una arquitectura transformer decoder-only con las convenciones de Llama: normalizacion RMSNorm, embeddings rotatorios (RoPE) con base 10000 y esquema half-split sobre una dimension de cabeza de 32, atencion con query grouping (6 cabezas de consulta y 2 cabezas KV), activacion SwiGLU y pesos de embedding atados entre la capa de entrada y la de salida. Consta de 4 capas con dimension oculta de 192. El tokenizador es un BPE a nivel de byte con 32.768 entradas, entrenado sobre ingles, hindi y codigo.
 
-No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal ni arquitecturas hibridas. La ventana de contexto de 256 tokens y la plantilla de prompt cruda se describen explicitamente como decisiones intencionales del diseno de un modelo base de siguiente token.
+El autor indica que el modelo se entreno desde cero, aunque la informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. La publicacion de esta version no modifica los pesos originales: solo reorganiza el checkpoint en el formato `LlamaForCausalLM` y anade `config.json`, `model.safetensors`, `tokenizer_config.json`, `special_tokens_map.json` y `generation_config.json`. El autor verifica que, sobre el prompt de validacion "The sun is", los logits del checkpoint de Hugging Face coinciden exactamente con la implementacion original (diferencia absoluta maxima de 0.0 e idéntico argmax).
 
 ## Capacidades
 
-- Continuacion de texto breve en ingles, hindi y hinglish.
-- Generacion de textos creativos cortos: historias y poemas, segun la model card.
-- Continuacion de fragmentos de codigo.
-- Modelo base de prediccion del siguiente token, sin ajuste por instrucciones.
+- Generacion de texto por continuacion de prompt (modelo base de prediccion del siguiente token).
+- Escritura de relatos y poemas cortos, segun el autor.
+- Cobertura multilingue limitada a ingles, hindi y hinglish.
+- Generacion de fragmentos de codigo dentro de la distribucion de entrenamiento.
+- No dispone de plantilla de chat en el tokenizador; se incluye `base_chat_template.jinja` para interfaces de chat, pero no convierte el modelo en instructivo.
 - No soporta de forma fiable tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico por si mismo.
-- Capacidades multilingues limitadas a ingles, hindi y hinglish.
-- No dispone de modo de razonamiento (thinking), vision ni audio; las capacidades de imagen, voz y documentos descritas pertenecen a la aplicacion de chat que acompana al modelo, no al modelo de lenguaje.
+- No soporta razonamiento multi-paso ni modo thinking.
+- No tiene vision ni audio.
+- Las funciones de memoria, busqueda web, matematicas, codigo y generacion de medios que aparecen en la aplicacion `app/` son caracteristicas de la aplicacion, no capacidades de los 7,9 millones de pesos.
 
 ## Casos de uso
 
-- Experimentacion educativa con entrenamiento desde cero: sirve para estudiar el ciclo completo de un transformer pequeno (tokenizador, checkpoint, exportacion a GGUF) sin necesidad de infraestructura de GPU.
-- Continuacion de texto creativo en local: dado un prompt breve en ingles o hindi, el modelo genera continuaciones de poesia o relato corto, adecuado para demos sin conexion.
-- Generacion de texto en dispositivos sin GPU: el GGUF F32 de 32,6 MB se ejecuta en CPU mediante Ollama o llama.cpp, util para entornos embebidos o de recursos muy limitados.
-- Prototipado de aplicaciones de chat locales: la release incluye `app/chat_server.py`, que anade memoria entre sesiones, busqueda web, matematicas, codigo y exportacion de PDF/Word/Excel/CSV; el modelo aporta la capa de generacion de texto.
-- Pruebas de pipelines de despliegue: permite validar flujos de publicacion en Hugging Face Hub, creacion de Modelfile de Ollama y verificacion de checksums (`SHA256SUMS`) con un artefacto minimo.
-- Base para fine-tuning de bajo coste: con menos de 8 millones de parametros, es viable reentrenarlo o ajustarlo en hardware de consumo para tareas de continuacion de dominio especifico en ingles o hindi.
-- Demostracion de limitaciones de modelos base: util en docencia para ilustrar por que un modelo sin instruccion no responde preguntas factuales ni sigue instrucciones complejas.
+- Material didactico de entrenamiento: sirve para explicar el ciclo completo de un modelo from scratch (tokenizacion, entrenamiento, conversion a safetensors y GGUF, plantilla de chat y despliegue) con un coste de computo minimo en CPU.
+- Pruebas de integracion de pipelines: al ser un `LlamaForCausalLM` estandar, permite validar extremo a extremo cadenas con Transformers, vLLM, llama.cpp, Ollama, LM Studio y Docker sin depender de GPU.
+- Demostraciones en vivo y talleres: el GGUF F32 de 32,6 MB se ejecuta en CPU y arranca en segundos, lo que facilita sesiones formativas o charlas sin infraestructura.
+- Prototipado de interfaces de chat: la plantilla `base_chat_template.jinja` y el `docker-compose.yml` con llama.cpp y Open WebUI permiten montar una UI de chat funcional en local para probar flujos de producto.
+- Generacion de texto creativo muy acotado: continuacion de prompts para relatos y poemas breves dentro de la ventana de 256 tokens, util como ejemplo de salida de un modelo pequeno.
+- Verificacion de paridad de pesos: el checkpoint permite comprobar que una reimplementacion propia produce los mismos logits que la version de referencia, como hizo el autor con el prompt "The sun is".
+- Benchmarking de infraestructura ligera: sirve para medir latencia y throughput de servidores OpenAI-compatibles (llama-server, vLLM) en entornos sin GPU antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -56,34 +59,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula en el caso del GGUF F32, que corre en CPU; el checkpoint PyTorch de ~8M parametros ocupa del orden de decenas de MB en memoria.
-- GPU recomendadas: no se requieren; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) puede ejecutarlo, pero es innecesaria.
-- Cabe en cualquier GPU consumer y en CPU sin GPU, incluido hardware de bajas prestaciones.
-- Opciones de despliegue: Ollama (`ollama run hf.co/SadikNawazAI/sadik-ai-nano-multilingual`), llama.cpp mediante el GGUF, y el script `generate.py` con PyTorch (`python generate.py --say "hello" --max-new-tokens 80`). No se documenta soporte de vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera una latencia muy baja en CPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: practicamente nula. El GGUF F32 ocupa 32,6 MB y el checkpoint safetensors en float32 ronda los 31 MB de pesos, por lo que cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (por ejemplo, una RTX 3060 o superior) es mas que suficiente; tambien funciona en CPU y en un runtime gratuito de Google Colab.
+- Cabe en GPU consumer: si, en todas; tambien en CPU y en entornos embebidos.
+- Opciones de despliegue: Transformers, llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio, vLLM (`vllm serve --max-model-len 256`), Docker Compose con llama.cpp y Open WebUI, y el cuaderno de Colab incluido.
+- Latencia y throughput estimados: no disponibles. Con 4 capas y 256 tokens de contexto, la latencia esperada es de milisegundos por token en CPU, pero no se han publicado cifras medidas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. A modo de referencia estructural, se compara con alternativas de la misma categoria de modelos muy pequenos o base:
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SadikAI nano multilingual | 7,87 M | 256 tokens | MIT | Hugging Face, GGUF, Ollama | Modelo base, sin instruccion; incluye app local |
-| Alternativas de <100M parametros | no disponible | no disponible | no disponible | no disponible | No se aportan datos comparativos en la informacion disponible |
+| SadikAI Nano Multilingual | 7,9 M | 256 | MIT | Hugging Face, GGUF, Ollama, vLLM | Modelo base from scratch, ingles/hindi/codigo |
+| TinyLlama 1.1B | 1,1 B | 2048 | Apache 2.0 | Hugging Face, GGUF | Modelo base mucho mayor, mayor calidad de texto |
+| SmolLM-135M | 135 M | 2048 | Apache 2.0 | Hugging Face, GGUF | Base pequeno de Hugging Face, mas capaz |
+| Qwen2.5-0.5B | 0,5 B | 32768 | Apache 2.0 | Hugging Face, GGUF | Base multilingue con contexto largo |
+
+La comparacion es asimetrica: SadikAI Nano es dos ordenes de magnitud menor que las alternativas y su contexto es de 256 tokens frente a los miles de tokens de los modelos citados. Su interes es didactico y de integracion, no de calidad de generacion.
 
 ## Limitaciones y advertencias
 
-- No es un asistente instruido: no sigue de forma fiable instrucciones complejas ni responde preguntas factuales, tal como advierte el propio autor.
-- Ventana de contexto de solo 256 tokens, insuficiente para conversaciones multi-turno largas o documentos extensos.
-- Riesgo alto de alucinacion y de texto incoherente fuera de los dominios de continuacion para los que fue entrenado.
-- Cobertura linguistica limitada a ingles, hindi y hinglish; el castellano no esta soportado.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado desde cero con datos no detallados, el riesgo de sesgos derivados del corpus es dificil de evaluar.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias de calidad ni de idoneidad para produccion.
-- Las capacidades de matematicas, codigo, busqueda web, imagen, audio y documentos provienen de la aplicacion acompanante y de capas curadas, no del modelo; no deben atribuirse al modelo de lenguaje.
-- No se documentan cuantizaciones distintas de F32, lo que limita opciones de optimizacion de memoria mas alla del propio tamano reducido.
+- Es un modelo base, no un modelo instructivo: continua texto y no responde de forma fiable a preguntas ni sigue instrucciones.
+- Alucina con frecuencia y su calidad de generacion es muy inferior a la de modelos modernos, tal como reconoce el autor.
+- La ventana de contexto de 256 tokens es intencional y muy limitada; no admite conversaciones largas ni documentos extensos.
+- Cobertura multilingue restringida a ingles, hindi y hinglish; el castellano no esta soportado de forma explicita.
+- No se han publicado detalles sobre el dataset de entrenamiento, por lo que no se puede evaluar la presencia de sesgos ni de datos problematicos.
+- Las capacidades de la aplicacion `app/` (memoria, busqueda web, matematicas, generacion de medios) no provienen de los pesos y no deben atribuirse al modelo.
+- Licencia MIT: permite uso comercial y modificacion, pero el modelo no es adecuado para produccion por su calidad y tamano.
+- El soporte en vLLM no ha sido verificado por el autor, aunque la arquitectura es un Llama estandar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SadikNawazAI/sadik-ai-nano-multilingual
-- Ejecucion con Ollama: `ollama run hf.co/SadikNawazAI/sadik-ai-nano-multilingual`
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos distintos de la pagina del modelo en Hugging Face.
+- Repositorio de la aplicacion de chat incluida en el repo (carpeta `app/`)
+- Cuaderno de Colab: `SadikAI_Colab.ipynb` en el repositorio del modelo
+- Plantilla de chat: `base_chat_template.jinja` en el repositorio del modelo
+- Configuracion Docker: `docker-compose.yml` en el repositorio del modelo
+- Modelfile de Ollama: `Modelfile` en el repositorio del modelo
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

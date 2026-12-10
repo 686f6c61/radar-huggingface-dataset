@@ -5,7 +5,7 @@
   "author": "jacgalnot",
   "url": "https://huggingface.co/jacgalnot/Qwen4-35B-A3B-Unbound-INT6-DenseINT8-QEngine",
   "created_at": "2026-12-08T22:05:39.000Z",
-  "updated_at": "2026-12-08T22:20:37.000Z",
+  "updated_at": "2026-12-09T23:28:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

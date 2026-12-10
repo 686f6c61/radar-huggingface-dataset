@@ -2,113 +2,111 @@
 
 ## Resumen
 
-RPBizkit-v10-12B es un merge experimental de pesos publicado por el usuario RicardoEstep en Hugging Face, orientado a generación de texto conversacional y roleplay (RP) sin censura. Se construye sobre la arquitectura Mistral NeMo y cuenta con 12 247 782 400 parámetros (aproximadamente 12,2 B), con un vocabulario y embeddings de 131 072 entradas. El autor afirma que el modelo "debería" soportar una ventana de contexto completa de 128 000 tokens, aunque no aporta verificación empírica de ello.
+RPBizkit-v10-12B es un modelo de lenguaje de 12.247.782.400 parámetros publicado por el usuario RicardoEstep en Hugging Face. Se trata de un merge experimental de doce modelos derivados de Mistral Nemo, orientados a roleplay (RP) y a generación de texto sin censura. No es un modelo entrenado desde cero, sino una combinación de pesos existentes mediante la técnica Model Stock implementada en Mergekit, tomando como base TheDrummer/UnslopNemo-12B-v4.1.
 
-El modelo no se ha entrenado desde cero: es el resultado de fusionar doce modelos base especializados en conversación de rol mediante mergekit, utilizando el método Model Stock (arXiv:2403.19522). El modelo base de la fusión es TheDrummer/UnslopNemo-12B-v4.1, y a él se incorporan pesos de NeverSleep/Lumimaid-v0.2-12B, anthracite-org/magnum-v2-12b, Gryphe/Pantheon-RP-1.6.1-12b-Nemo, allura-org/MN-12b-RP-Ink, LatitudeGames/Muse-12B y otros siete modelos de la misma familia, todos ellos derivados de Mistral NeMo 12B.
+El modelo hereda la arquitectura transformer de Mistral Nemo, con un tokenizador de 131.072 entradas y una ventana de contexto que el autor declara de 128K tokens, aunque no aporta verificación independiente de ese extremo. Su propósito declarado es ofrecer "creatividad estable" en escenarios de roleplay oscuro, corrigiendo problemas de merges anteriores (versiones V6 y V9) y eliminando la necesidad del parche fix_mistral_regex.
 
-Su relevancia es acotada: se trata de un artefacto de nicho (168 descargas y 1 like en el momento de redactar esta ficha) que sirve como ejemplo práctico de fusión multi-modelo con Model Stock y de gestión limpia del tokenizador en la familia Mistral NeMo. Lleva la etiqueta `not-for-all-audiences`, por lo que no está pensado para aplicaciones de producción generalistas. No se declara licencia ni lista de idiomas soportados.
+Es relevante ahora únicamente dentro del ecosistema de modelos comunitarios para roleplay: no cuenta con benchmarks estándar de razonamiento o código, tiene 14 descargas y 0 likes en el momento de la consulta, y su licencia no está especificada. La model card advierte explícitamente de contenido no apto para todas las audiencias y remite a una versión posterior (RPBizkit-v11-12B-Base).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso tipo Mistral NeMo (derivado por fusión de pesos) |
-| Parametros totales | 12 247 782 400 (≈12,2 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | El autor indica "se supone" que soporta 128 000 tokens; no verificado ni disponible de forma oficial |
-| Tipos de cuantizacion | No disponible en el repositorio principal; existe un repositorio GGUF separado (RicardoEstep/RPBizkit-v10-12B-GGUF) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (biblioteca transformers); existe versión GGUF en repositorio aparte |
-| Tamano del repositorio | 24,5 GB |
-| Tipo de dato de los pesos | bfloat16 |
-| Tamano de vocabulario | 131 072 tokens |
-| Metodo de fusion | Model Stock (mergekit), normalizado, con `filter_wise: true` e `int8_mask: false` |
-| Modelo base de la fusion | TheDrummer/UnslopNemo-12B-v4.1 |
-| Plantilla de chat | Sin plantilla activa por defecto; el autor recomienda Alpaca con entradas RAW. Existe plantilla opcional Mistral V3 en `optional_chat_template.jinja.7z` |
+| Arquitectura | Transformer decoder-only (Mistral Nemo) |
+| Parametros totales | 12.247.782.400 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128K tokens declarados por el autor (no verificado) |
+| Tipos de cuantizacion | GGUF Q8_0 publicado por el autor; otras cuantizaciones no disponibles |
+| Idiomas soportados | no disponible (la model card no especifica) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (repo de 24,5 GB); GGUF en repo separado |
+| Tamano del vocabulario | 131.072 tokens |
+| Metodo de creacion | Merge Model Stock con Mergekit |
+| Modelo base del merge | TheDrummer/UnslopNemo-12B-v4.1 |
+| dtype del merge | bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso decoder-only de la familia Mistral NeMo, con aproximadamente 12,2 B de parámetros y vocabulario de 131 072 tokens. No se ha realizado entrenamiento adicional sobre el modelo resultante: los pesos se obtienen exclusivamente mediante fusión. La receta declarada usa mergekit con el método `model_stock`, `normalize: true`, `filter_wise: true` e `int8_mask: false`, tomando como modelo base TheDrummer/UnslopNemo-12B-v4.1 y fijando `tokenizer_source: base` para preservar el tokenizador original. El tipo de dato de salida es bfloat16.
+El modelo no ha sido entrenado: es el resultado de un merge de pesos con el método Model Stock (arXiv:2403.19522) ejecutado con Mergekit. La configuración publicada especifica merge_method: model_stock, base_model TheDrummer/UnslopNemo-12B-v4.1, tokenizer_source: base, normalize: true, int8_mask: false, filter_wise: true y dtype: bfloat16. Se combinan once modelos adicionales sobre la base: anthracite-org/magnum-v2-12b, LatitudeGames/Muse-12B, Gryphe/Pantheon-RP-1.6.1-12b-Nemo, allura-org/MN-12b-RP-Ink, MuXodious/Wayfarer-2-12B-absolute-heresy, SicariusSicariiStuff/Impish_Bloodmoon_12B, NeverSleep/Lumimaid-v0.2-12B, Lambent/arsenic-nemo-unleashed-12B, ReadyArt/Omega-Darker_The-Final-Directive-12B, HumanLLMs/Human-Like-Mistral-Nemo-Instruct-2407 y ArliAI/Mistral-Nemo-12B-ArliAI-RPMax-v1.2.
 
-Los doce modelos fusionados son: UnslopNemo-12B-v4.1, NeverSleep/Lumimaid-v0.2-12B, Lambent/arsenic-nemo-unleashed-12B, allura-org/MN-12b-RP-Ink, LatitudeGames/Muse-12B, SicariusSicariiStuff/Impish_Bloodmoon_12B, ReadyArt/Omega-Darker_The-Final-Directive-12B, HumanLLMs/Human-Like-Mistral-Nemo-Instruct-2407, anthracite-org/magnum-v2-12b, Gryphe/Pantheon-RP-1.6.1-12b-Nemo, ArliAI/Mistral-Nemo-12B-ArliAI-RPMax-v1.2 y MuXodious/Wayfarer-2-12B-absolute-heresy.
-
-El autor describe el resultado como una fusión con "pesos podados" orientada a mantener estabilidad y creatividad a partes iguales, y señala como innovación práctica la ausencia del problema asociado al parche `fix_mistral_regex` que afecta a otros merges de la misma familia. No se documenta composición del dataset, número de tokens de entrenamiento, ni uso de RLHF o DPO, porque ninguna de esas etapas se ha aplicado al artefacto publicado.
+Todos los modelos de origen descienden de Mistral Nemo, por lo que comparten arquitectura, tokenizador y dimensionalidad, lo que hace viable la fusión directa de tensores. El autor afirma que los pesos fueron "podados" para retener creatividad estable y que el tokenizador y los embeddings (131.072 entradas) están limpios, sin el problema que requería el parche fix_mistral_regex. No se documenta ningún proceso de RLHF, DPO ni fine-tuning posterior al merge, ni se detalla la composición de datos de los modelos de origen más allá de su orientación a roleplay.
 
 ## Capacidades
 
-- Generación de texto conversacional y narrativo orientado a roleplay, con foco en estilos "dark RP" según la propia descripción del autor.
-- Continuación de diálogos multi-turno con personajes y trasfondo narrativo.
-- Generación creativa y ficción, incluyendo contenido sin censura (el repositorio lleva la etiqueta `not-for-all-audiences`).
-- Instrucción general básica heredada de los modelos base de la familia Mistral NeMo Instruct.
-- Soporte declarado de ventana de contexto de hasta 128 000 tokens, aunque el autor no aporta verificación y la propia model card lo formula como una suposición.
-- Tokenizador limpio con vocabulario de 131 072 entradas y embeddings consistentes con el modelo base.
-- Compatibilidad con text-generation-inference y con endpoints compatibles según las etiquetas del repositorio.
-- Compatibilidad con la plantilla opcional Mistral V3 (`optional_chat_template.jinja.7z`), además de la recomendación de usar Alpaca con entradas RAW.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto narrativo y dialogo multi-turno orientado a roleplay, con enfasis declarado en escenarios "oscuros" o sin censura.
+- Escritura creativa y continuacion de ficcion con consistencia de personaje a lo largo de contextos largos (hasta 128K tokens declarados).
+- Roleplay conversacional con plantilla Alpaca (con entradas RAW) recomendada por el autor; el modelo tambien admite la plantilla opcional Mistral V3 en formato jinja si se descomprime.
+- Generacion de texto general, heredada de los modelos Nemo subyacentes.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- No se documenta capacidad de vision, audio ni modo thinking.
+- Capacidades multilingues: no disponibles (la model card no las especifica; Mistral Nemo soporta varios idiomas, pero no hay confirmacion para este merge).
 
 ## Casos de uso
 
-- Roleplay conversacional de personaje único: el modelo está fusionado específicamente a partir de doce modelos de RP, por lo que mantiene coherencia de personaje en diálogos largos y admite estilos narrativos que los modelos instruct generalistas rechazan.
-- Escritura creativa de ficción adulta: la etiqueta `not-for-all-audiences` y la composición de los modelos base lo sitúan como herramienta para narrativa sin restricciones temáticas, útil en entornos controlados y con audiencia advertida.
-- Investigación sobre técnicas de fusión de modelos: sirve como caso reproducible de aplicación de Model Stock con mergekit sobre doce checkpoints de la misma familia, con configuración YAML publicada, para estudiar efectos de la normalización y del filtrado por pesos.
-- Estudio de deriva de tokenizador en merges: al fijar `tokenizer_source: base` y trabajar con vocabulario de 131 072 entradas, es un ejemplo útil para analizar cómo evitar desalineaciones de embeddings en fusiones multi-modelo.
-- Generación de diálogos sintéticos para evaluación de modelos de rol: puede emplearse para producir corpus conversacionales de referencia frente a los que comparar otros merges de Mistral NeMo.
-- Despliegue local en hardware de consumo para experimentación: al existir una versión GGUF, se puede ejecutar en equipos con GPU de gama alta o incluso en configuraciones mixtas CPU/GPU, siempre que el caso de uso no requiera garantías de producción.
-- Prototipado de asistentes de personaje en videojuegos o experiencias interactivas narrativas: la ventana teórica de 128 000 tokens permitiría mantener un trasfondo extenso en contexto, aunque esta capacidad no está verificada y debe probarse antes de comprometerse con ella.
+- Roleplay conversacional de larga duracion: el modelo mantiene personajes y tramas a lo largo de sesiones extensas gracias a la ventana de contexto declarada de 128K tokens, lo que permite conservar el historial completo sin resumir.
+- Escritura de ficcion interactiva: adecuado para generar narrativa ramificada o aventuras de texto donde el usuario dirige la historia y el modelo responde en personaje.
+- Prototipado de chatbots de personaje: util para desarrolladores que quieran probar rapidamente un asistente con personalidad definida antes de invertir en fine-tuning propio, dado que el merge ya incorpora estilos de doce modelos RP.
+- Generacion de dialogos para guiones o videojuegos: puede producir variantes de dialogo con tono consistente para personajes no jugadores en prototipos.
+- Investigacion sobre merges de modelos: sirve como caso de estudio reproducible de la tecnica Model Stock con Mergekit, ya que la configuracion YAML completa esta publicada.
+- Experimentacion con cuantizacion en hardware modesto: al existir una version GGUF Q8_0 y ser un modelo de 12B, permite desplegar en GPU de consumo para pruebas de inferencia local.
+- Generacion de contenido creativo sin filtros para entornos controlados: util en investigacion sobre comportamiento de modelos sin alineacion, siempre que se respeten las advertencias de contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica cuantitativa, y al tratarse de una fusión de pesos sin entrenamiento adicional no existen curvas de entrenamiento ni evaluaciones asociadas.
+El autor publica una evaluacion rapida con lm-evaluation-harness sobre el modelo cuantizado Q8_0, con ventana de 8K y ejecutada en una instancia gratuita de Google Colab con GPU T4. La model card la etiqueta como "64-Shot + 5318008 Seed", aunque la tabla muestra n-shot 0.
+
+| Tarea | Metrica | n-shot | Puntuacion |
+|---|---|---|---|
+| Hellaswag | acc | 0 | 54,69% |
+| Hellaswag | acc_norm | 0 | 76,56% |
+| ifeval v4 | inst_level_loose_acc | 0 | 26,26% |
+| ifeval v4 | inst_level_strict_acc | 0 | 22,22% |
+| ifeval v4 | prompt_level_loose_acc | 0 | 17,19% |
+| ifeval v4 | prompt_level_strict_acc | 0 | 15,62% |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otras tareas de razonamiento o codigo en la informacion disponible. Los resultados de ifeval son bajos, lo que sugiere poca adherencia a instrucciones estrictas, coherente con un modelo orientado a roleplay.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: en torno a 24,5 GB de pesos más overhead de activaciones y caché KV, lo que en la práctica exige 28-32 GB de VRAM para secuencias largas.
-- Cuantizaciones GGUF: la versión Q8_0 ronda los 13 GB, Q6_K alrededor de 10 GB, Q5_K_M en torno a 8,7 GB, Q4_K_M aproximadamente 7,5 GB y Q3_K_M cerca de 5,5 GB. Estas cifras son estimaciones según el tamaño de parámetros y no proceden de la model card.
-- GPU recomendadas para bfloat16 completo: A100 40 GB, A100 80 GB, H100 80 GB, L40S 48 GB o dos RTX 4090 de 24 GB en paralelo con tensor parallelism.
-- GPU de consumo: una RTX 4090 o RTX 3090 de 24 GB no aloja los pesos bfloat16 completos, pero sí ejecuta cuantizaciones Q4_K_M o Q5_K_M con comodidad. Una RTX 4080 de 16 GB puede con Q4_K_M si se limita la longitud de contexto.
-- Opciones de despliegue: transformers con safetensors, llama.cpp u Ollama con la versión GGUF, y text-generation-inference para servir los pesos originales (el repositorio está etiquetado como compatible con TGI y con endpoints compatibles).
-- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada en bfloat16: unos 24,5 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 32 GB para contexto corto y bastante mas para contextos largos.
+- VRAM estimada en Q8_0: aproximadamente 13 GB de pesos, viable en GPUs de 16 GB o mas.
+- VRAM estimada en Q4_K_M (si se genera la cuantizacion): en torno a 7-8 GB, viable en GPUs de consumo de 8-12 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para bfloat16 con contexto largo; RTX 4090 (24 GB) para bfloat16 con contexto moderado o Q8_0 con contexto amplio; RTX 3090, 4080 o 4070 Ti para cuantizaciones Q8_0 y Q6.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores usando GGUF Q4/Q5.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI para safetensors en bfloat16; transformers directamente con la libreria indicada en la model card.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Notas |
 |---|---|---|---|---|---|
-| RicardoEstep/RPBizkit-v10-12B | 12,2 B | 128 000 tokens según autor, no verificado | No disponible | Pesos safetensors + GGUF | Fusión Model Stock de 12 modelos RP |
-| Mistral-Nemo-Instruct-2407 | 12,2 B | 128 000 tokens | Apache 2.0 | Pesos oficiales | Modelo instruct generalista original de la familia |
-| NeverSleep/Lumimaid-v0.2-12B | 12,2 B | 128 000 tokens (heredado de Mistral NeMo) | No disponible de forma explícita en esta ficha | Pesos safetensors | Uno de los doce componentes de la fusión, orientado a RP |
-| anthracite-org/magnum-v2-12b | 12,2 B | 128 000 tokens (heredado) | No disponible de forma explícita en esta ficha | Pesos safetensors | Otro de los componentes, especializado en prosa y rol |
+| RPBizkit-v10-12B | 12,25B | 128K declarados | Merge RP (Model Stock) | no disponible | 14 descargas, 0 likes |
+| TheDrummer/UnslopNemo-12B-v4.1 | 12B aprox. | no disponible | Fine-tune RP | no disponible | Modelo base del merge |
+| NeverSleep/Lumimaid-v0.2-12B | 12B aprox. | no disponible | Fine-tune RP | no disponible | Uno de los doce componentes |
+| anthracite-org/magnum-v2-12b | 12B aprox. | no disponible | Fine-tune RP | no disponible | Uno de los doce componentes |
 
-No se dispone de comparativas de rendimiento cuantitativas entre estos modelos dentro de la información proporcionada.
+La comparativa se limita a los modelos de origen porque no se dispone de datos verificables de benchmarks ni de licencia para alternativas externas. Todos comparten la base Mistral Nemo de 12B y estan orientados a roleplay; la diferencia principal de RPBizkit-v10 es su naturaleza de merge multiple, no un entrenamiento adicional.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan análisis de sesgo. Al ser una fusión de doce modelos de roleplay sin censura, es previsible la reproducción de estereotipos y contenido potencialmente ofensivo presentes en los corpus de los modelos base.
-- Riesgo de alucinación: elevado en tareas factuales, ya que ninguno de los modelos fusionados está orientado a precisión factual y la fusión no incorpora ninguna etapa de alineamiento adicional.
-- Contenido para adultos: el repositorio incluye la etiqueta `not-for-all-audiences`. No es apto para aplicaciones orientadas al público general, menores o entornos sin moderación.
-- Licencia: no disponible. La ausencia de licencia explícita impide asumir derechos de uso comercial, por lo que cualquier despliegue en producción requiere contactar con el autor o abstenerse.
-- Idiomas: no disponibles. No se puede confirmar el nivel de competencia en castellano ni en otros idiomas distintos del inglés.
-- Contexto: la ventana de 128 000 tokens figura en la model card como una suposición del autor, no como una capacidad verificada. Conviene validarla empíricamente antes de diseñar flujos dependientes de contexto largo.
-- Plantilla de chat: la configuración por defecto está modificada para no usar plantilla. Si se integra con frameworks que esperan una plantilla estándar, es necesario aplicar manualmente Alpaca con entradas RAW o desplegar la plantilla Mistral V3 opcional; de lo contrario, la calidad de las respuestas puede degradarse.
-- Cifras de cuantización y hardware: las estimaciones de VRAM y los tamaños de las cuantizaciones GGUF son aproximaciones derivadas del número de parámetros, no mediciones publicadas por el autor.
-- Trazabilidad: al ser una fusión de pesos sin entrenamiento adicional, no existe información sobre composición del dataset ni sobre procesos de RLHF o DPO aplicados al artefacto final.
+- Contenido no apto para todas las audiencias: la model card incluye la etiqueta not-for-all-audiences y el autor declara que el modelo esta orientado a roleplay oscuro y sin censura.
+- Licencia no especificada: no se indica licencia en la model card ni en los metadatos, lo que impide determinar si el uso comercial esta permitido. Conviene contactar con el autor o asumir riesgo legal antes de usarlo en produccion.
+- Riesgo de alucinacion elevado: al ser un merge sin entrenamiento adicional ni alineacion documentada, no hay garantias de veracidad factual.
+- Baja adherencia a instrucciones: los resultados de ifeval (15,62%-26,26%) indican que el modelo puede ignorar instrucciones estrictas, lo que lo hace poco adecuado para tareas de produccion que requieran formato o cumplimiento preciso.
+- Contexto de 128K no verificado: el autor afirma que "se supone" que soporta 128K, pero no aporta pruebas; los benchmarks se ejecutaron con 8K.
+- Idiomas no documentados: no hay confirmacion de calidad multilingue para este merge concreto.
+- Sin soporte documentado de tool calling ni agentes: no es adecuado para pipelines de automatizacion que requieran function calling.
+- Modelo experimental y obsoleto: el autor remite a RPBizkit-v11-12B-Base como nueva version, por lo que v10 no recibira mantenimiento.
+- Requiere plantilla de chat especifica: el autor recomienda Alpaca con entradas RAW y advierte que la configuracion por defecto esta ajustada para no usar plantilla; usarlo con la plantilla equivocada degrada la calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RicardoEstep/RPBizkit-v10-12B
-- Versión GGUF: https://huggingface.co/RicardoEstep/RPBizkit-v10-12B-GGUF
+- Version GGUF: https://huggingface.co/RicardoEstep/RPBizkit-v10-12B-GGUF
+- Version posterior: https://huggingface.co/RicardoEstep/RPBizkit-v11-12B-Base
 - Plantilla de chat opcional (Mistral V3): https://huggingface.co/RicardoEstep/RPBizkit-v10-12B/resolve/main/optional_chat_template.jinja.7z
-- Paper del método Model Stock: https://arxiv.org/abs/2403.19522
-- Repositorio de mergekit: https://github.com/cg123/mergekit
-- TheDrummer/UnslopNemo-12B-v4.1 (modelo base de la fusión): https://huggingface.co/TheDrummer/UnslopNemo-12B-v4.1
-- NeverSleep/Lumimaid-v0.2-12B: https://huggingface.co/NeverSleep/Lumimaid-v0.2-12B
-- Lambent/arsenic-nemo-unleashed-12B: https://huggingface.co/Lambent/arsenic-nemo-unleashed-12B
-- allura-org/MN-12b-RP-Ink: https://huggingface.co/allura-org/MN-12b-RP-Ink
-- LatitudeGames/Muse-12B: https://huggingface.co/LatitudeGames/Muse-12B
-- SicariusSicariiStuff/Impish_Bloodmoon_12B: https://huggingface.co/SicariusSicariiStuff/Impish_Bloodmoon_12B
-- ReadyArt/Omega-Darker_The-Final-Directive-12B: https://huggingface.co/ReadyArt/Omega-Darker_The-Final-Directive-12B
-- HumanLLMs/Human-Like-Mistral-Nemo-Instruct-2407: https://huggingface.co/HumanLLMs/Human-Like-Mistral-Nemo-Instruct-2407
-- anthracite-org/magnum-v2-12b: https://huggingface.co/anthracite-org/magnum-v2-12b
-- Gryphe/Pantheon-RP-1.6.1-12b-Nemo: https://huggingface.co/Gryphe/Pantheon-RP-1.6.1-12b-Nemo
-- ArliAI/Mistral-Nemo-12B-ArliAI-RPMax-v1.2: https://huggingface.co/ArliAI/Mistral-Nemo-12B-ArliAI-RPMax-v1.2
-- MuXodious/Wayfarer-2-12B-absolute-heresy: https://huggingface.co/MuXodious/Wayfarer-2-12B-absolute-heresy
+- Paper Model Stock: https://arxiv.org/abs/2403.19522
+- Repositorio Mergekit: https://github.com/cg123/mergekit
+- Modelo base del merge: https://huggingface.co/TheDrummer/UnslopNemo-12B-v4.1
+- Componentes del merge: https://huggingface.co/NeverSleep/Lumimaid-v0.2-12B, https://huggingface.co/Lambent/arsenic-nemo-unleashed-12B, https://huggingface.co/allura-org/MN-12b-RP-Ink, https://huggingface.co/LatitudeGames/Muse-12B, https://huggingface.co/SicariusSicariiStuff/Impish_Bloodmoon_12B, https://huggingface.co/ReadyArt/Omega-Darker_The-Final-Directive-12B, https://huggingface.co/HumanLLMs/Human-Like-Mistral-Nemo-Instruct-2407, https://huggingface.co/anthracite-org/magnum-v2-12b, https://huggingface.co/Gryphe/Pantheon-RP-1.6.1-12b-Nemo, https://huggingface.co/ArliAI/Mistral-Nemo-12B-ArliAI-RPMax-v1.2, https://huggingface.co/MuXodious/Wayfarer-2-12B-absolute-heresy

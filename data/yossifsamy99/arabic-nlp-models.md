@@ -2,83 +2,100 @@
 
 ## Resumen
 
-`YossifSamy99/arabic-nlp-models` es un repositorio de modelos de procesamiento de lenguaje natural para arabe publicado en Hugging Face por el usuario YossifSamy99. Segun los metadatos, contiene pesos en formato safetensors con 109.082.882 parametros (aproximadamente 109 millones) y una arquitectura de tipo BERT, ademas de artefactos en formato joblib, lo que sugiere la presencia de clasificadores o pipelines de scikit-learn empaquetados junto al modelo neuronal. El tamano total del repositorio es de 0,5 GB.
+`YossifSamy99/arabic-nlp-models` es un repositorio de Hugging Face que agrupa cuatro artefactos de modelos entrenados para análisis de sentimiento en árabe, presentados por su autor como un benchmark de cuatro paradigmas de aprendizaje automático. Los cuatro modelos se entrenaron y evaluaron sobre el mismo corpus de aproximadamente 58.000 tuits en árabe con partición 80/10/10, lo que da un conjunto de test de 11.520 tuits. El repositorio no contiene un único modelo, sino cuatro pipelines distintos: un CAMeLBERT-Mix afinado, una Bi-LSTM en PyTorch, un pipeline TF-IDF con regresión logística y un clasificador FastText con regresión logística.
 
-El modelo se distribuye bajo licencia MIT, lo que permite uso comercial y modificacion sin restricciones practicas mas alla de la atribucion. La model card publicada es practicamente vacia: solo declara la licencia y no incluye informacion sobre datos de entrenamiento, idiomas, tareas soportadas ni resultados de evaluacion. Esto limita seriamente cualquier evaluacion rigurosa y obliga a tratar el repositorio como un artefacto experimental o de investigacion mas que como un modelo listo para produccion.
+El componente principal es el CAMeLBERT-Mix afinado, un transformer BERT de 109.082.882 parámetros en formato safetensors, que alcanza un 94,42 % de exactitud y un F1 macro de 0,9442 en el conjunto de test. Los otros tres modelos son alternativas ligeras de menor coste computacional pero también de menor rendimiento, con exactitudes entre el 69,90 % y el 78,26 %. El repositorio ocupa 0,5 GB e incluye tanto pesos como vocabularios y pipelines serializados.
 
-La relevancia actual del modelo es limitada: con cero descargas y cero likes en el momento de la consulta, y sin documentacion tecnica, no hay evidencia publica de su calidad ni de su comportamiento en tareas arabes estandar. Su interes principal es como ejemplo de empaquetado de modelos BERT de tamano medio para arabe, pero cualquier adopcion requeriria una validacion propia por parte del equipo que lo evalue.
+La relevancia de este repositorio es principalmente práctica y comparativa: ofrece en un mismo paquete varias aproximaciones al mismo problema con métricas homogéneas, lo que facilita evaluar el compromiso entre precisión y latencia en producción. Está publicado con licencia MIT y pensado para alimentar una demo interactiva alojada en un Space de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder, segun tag `bert`) |
-| Parametros totales | 109.082.882 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | CAMeLBERT-Mix (transformer BERT); Bi-LSTM; TF-IDF + regresión logística; FastText + regresión logística |
+| Parametros totales | 109.082.882 (CAMeLBERT-Mix, safetensors); no disponible para el resto |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (max_length usado en el ejemplo de inferencia para CAMeLBERT) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (presumiblemente arabe por el nombre del repositorio; no confirmado en la model card) |
+| Idiomas soportados | árabe (ar) |
 | Licencia | MIT |
-| Formato de pesos | safetensors y joblib |
+| Formato de pesos | safetensors (CAMeLBERT); PyTorch `.pt` (Bi-LSTM); joblib (TF-IDF y FastText); binario FastText `cc.ar.300.bin` |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion disponible sobre la arquitectura es el tag `bert` de Hugging Face y el recuento de parametros (109.082.882), compatible con un BERT-base ampliado o con un vocabulario arabe extenso. No se dispone de datos sobre el numero de capas, dimensiones ocultas, numero de cabezas de atencion ni sobre la longitud maxima de secuencia. La presencia de archivos joblib indica que el repositorio incluye ademas artefactos serializados de scikit-learn, probablemente clasificadores lineales o pipelines de preprocesamiento entrenados sobre representaciones del modelo.
+El repositorio combina cuatro paradigmas. El modelo principal es un CAMeLBERT-Mix, un BERT preentrenado específicamente en árabe y afinado para clasificación de secuencias con `AutoModelForSequenceClassification`. Los otros tres son modelos clásicos o neuronales ligeros: una Bi-LSTM en PyTorch con vocabulario serializado en joblib, un pipeline TF-IDF con regresión logística de scikit-learn y un clasificador FastText sobre embeddings `cc.ar.300.bin` con regresión logística.
 
-No hay informacion publicada sobre el corpus de entrenamiento: se desconoce el numero de tokens, la composicion del dataset, si hubo preentrenamiento desde cero o fine-tuning sobre un checkpoint existente, y si se aplicaron tecnicas de RLHF, DPO u otro tipo de alineacion. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o variantes de eficiencia. En ausencia de estos datos, cualquier afirmacion sobre el proceso de entrenamiento seria especulativa.
+Todos se entrenaron sobre el dataset `mksaad/arabic-sentiment-twitter-corpus`, con aproximadamente 58.000 tuits árabes y partición 80/10/10 (11.520 tuits de test). La model card menciona dos pipelines de preprocesado distintos, `clean_classical` y `clean_transformer`, implementados en el repositorio de GitHub del proyecto. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no procede en un clasificador de este tipo). Tampoco se especifican hiperparámetros, épocas ni estrategia de ajuste fino.
 
 ## Capacidades
 
-- Generacion de representaciones contextuales de texto arabe mediante un encoder tipo BERT, adecuadas para tareas de clasificacion, extraccion de caracteristicas y similitud semantica.
-- Clasificacion de texto potencialmente disponible a traves de los artefactos joblib incluidos, aunque se desconoce que etiquetas o tareas cubren.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; la arquitectura encoder-only no esta disenada para generacion autoregresiva.
-- Capacidades multilingues: no confirmadas; el nombre del repositorio sugiere arabe, pero la model card no especifica idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Clasificación de sentimiento en árabe (text-classification) sobre texto corto tipo tuit.
+- Cuatro implementaciones alternativas con distinto compromiso precisión/latencia.
+- Preprocesado específico para árabe con dos variantes (`clean_classical` y `clean_transformer`).
+- Inferencia en CPU viable para los tres modelos ligeros (latencia de 0,24 a 3,65 ms).
+- Manejo de texto con emojis y dialecto egipcio en los ejemplos de la model card.
+- Integración con el ecosistema Transformers/PyTorch para CAMeLBERT y con scikit-learn/FastText para el resto.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Clasificacion de documentos arabes: el modelo puede emplearse para extraer embeddings de parrafos y alimentar un clasificador supervisado (por ejemplo, deteccion de tematica o filtrado de spam), aprovechando su naturaleza de encoder y su tamano moderado para inferencia en CPU.
-- Analisis de sentimiento en resenas y redes sociales en arabe: con un fine-tuning sobre un corpus etiquetado, el checkpoint de 109 millones de parametros es manejable en una sola GPU consumer y permite iterar rapidamente.
-- Busqueda semantica y recuperacion de informacion: los embeddings generados pueden indexarse en una base vectorial para construir un motor de busqueda sobre documentacion en arabe, siempre que se valide la calidad de las representaciones con un conjunto propio.
-- Etiquetado de entidades nombradas (NER): el modelo sirve como base para una cabeza de token classification orientada a nombres de personas, organizaciones y lugares en textos arabes.
-- Preprocesamiento en pipelines de NLP arabe: los artefactos joblib pueden integrarse en flujos de scikit-learn existentes para normalizacion, vectorizacion o clasificacion ligera en entornos con recursos limitados.
-- Prototipado academico: util como punto de partida para experimentos de investigacion sobre arabe en entornos con presupuesto de computo reducido, dado su tamano de 0,5 GB y licencia permisiva.
+- Moderación y análisis de opinión en redes sociales: clasificación de tuits en árabe a gran escala con el modelo FastText o TF-IDF, que procesan cada muestra en menos de 1 ms en CPU y permiten filtrar volúmenes elevados en tiempo real.
+- Monitorización de reputación de marca: el CAMeLBERT-Mix afinado, con 94,42 % de exactitud, es adecuado para analizar menciones de clientes en árabe y agregar sentimiento por producto o campaña.
+- Enrutado de atención al cliente: usar el clasificador ligero como primera etapa para detectar quejas negativas y derivarlas a agentes humanos, reservando el transformer para los casos ambiguos.
+- Etiquetado asistido de datasets: emplear CAMeLBERT-Mix para preetiquetar grandes corpus de tuits árabes antes de una revisión humana, reduciendo el coste de anotación.
+- Investigación comparativa de paradigmas NLP: el repositorio sirve como base reproducible para estudiar el compromiso entre modelos clásicos y transformers en árabe, con métricas homogéneas sobre el mismo test.
+- Demo interactiva y docencia: el Space `arabic-sentiment-arena` permite probar los cuatro modelos en vivo, útil para formación o para mostrar diferencias de rendimiento y latencia.
+- Análisis de sentimiento en entornos con recursos limitados: los modelos FastText y TF-IDF caben en CPU y permiten despliegues en dispositivos sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados en la model card sobre 11.520 tuits de test:
+
+| Modelo | Framework | Exactitud test | F1 macro | Latencia CPU |
+|---|---|---|---|---|
+| CAMeLBERT-Mix (fine-tuned) | Transformers / PyTorch | 94,42 % | 0,9442 | 94,72 ms |
+| Bi-LSTM | PyTorch | 78,26 % | 0,7823 | 3,65 ms |
+| TF-IDF + regresión logística | Scikit-Learn | 78,04 % | 0,7802 | 0,79 ms |
+| FastText + regresión logística | FastText / Scikit-Learn | 69,90 % | 0,6989 | 0,24 ms |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision FP32: aproximadamente 0,44 GB solo para pesos (109 millones de parametros x 4 bytes), mas activaciones y overhead del runtime; en la practica, entre 1 y 2 GB para secuencias cortas.
-- VRAM estimada en FP16/BF16: aproximadamente 0,22 GB para pesos, con un total practico por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); tambien es viable en CPU para lotes pequenos.
-- Cabe holgadamente en GPU consumer, incluidas GPUs de gama de entrada con 4-6 GB de VRAM.
-- Opciones de despliegue: `transformers` con PyTorch, ONNX Runtime, y serializacion via joblib para los artefactos de scikit-learn. No hay evidencia de soporte para vLLM o llama.cpp, que estan orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles; dependeran del hardware y de la longitud de secuencia, pero para un encoder de este tamano se esperan latencias de milisegundos por lote en GPU.
+- CAMeLBERT-Mix (109 M parámetros): inferencia en FP32 requiere aproximadamente 0,4-0,5 GB de VRAM, más overhead de activaciones; cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090) y también en CPU, con latencia reportada de 94,72 ms por muestra en CPU.
+- Bi-LSTM: ejecutable en CPU con latencia de 3,65 ms; no requiere GPU.
+- TF-IDF + regresión logística: latencia de 0,79 ms en CPU; sin requisitos de GPU.
+- FastText: latencia de 0,24 ms en CPU; el binario `cc.ar.300.bin` ocupa varios cientos de MB en disco.
+- Despliegue: Transformers/PyTorch para CAMeLBERT; scikit-learn y FastText para el resto. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un clasificador de este tamaño.
+- Throughput estimado: no disponible de forma agregada; a partir de las latencias individuales, los modelos ligeros permiten miles de predicciones por segundo en CPU, mientras que CAMeLBERT ronda las decenas por segundo en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| YossifSamy99/arabic-nlp-models | 109.082.882 | no disponible | MIT | Hugging Face, sin descargas ni documentacion |
-| aubmindlab/bert-base-arabertv02 | no disponible en esta ficha | no disponible | no disponible | Hugging Face, ampliamente utilizado en NLP arabe |
-| CAMeL-Lab/bert-base-arabic-camelbert-mix | no disponible en esta ficha | no disponible | no disponible | Hugging Face, con model card documentada |
+| Modelo | Parámetros | Contexto | Exactitud (test propio) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CAMeLBERT-Mix fine-tuned (este repo) | 109 M | 128 tokens | 94,42 % | MIT | Hugging Face |
+| Bi-LSTM (este repo) | no disponible | secuencia fija | 78,26 % | MIT | Hugging Face |
+| TF-IDF + LR (este repo) | no disponible | no aplica | 78,04 % | MIT | Hugging Face |
+| FastText + LR (este repo) | no disponible | no aplica | 69,90 % | MIT | Hugging Face |
 
-La comparacion cuantitativa no es posible con la informacion disponible: no se han publicado metricas del modelo evaluado ni se dispone de los datos tecnicos de las alternativas en el material proporcionado. La diferencia principal observable es de documentacion y adopcion: los modelos ArabicBERT y CAMeL-BERT cuentan con model cards detalladas y uso comunitario, mientras que este repositorio carece de ambas cosas.
+No se dispone de datos de benchmarks comparables con otros modelos de análisis de sentimiento en árabe en la información proporcionada; la comparativa se limita a los cuatro artefactos del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan datos de entrenamiento, idiomas, tareas ni metricas, lo que impide evaluar sesgos y calidad.
-- Riesgo elevado de comportamiento impredecible en produccion al no existir validacion publica ni resultados de benchmarks.
-- Posibles sesgos derivados de un corpus de entrenamiento desconocido; no es posible auditarlos.
-- Riesgo de alucinacion no aplicable en sentido estricto al ser un encoder, pero si riesgo de clasificaciones erroneas o embeddings de baja calidad en dominios no cubiertos.
-- Limitaciones de contexto e idioma desconocidas; el nombre sugiere arabe, pero no se confirma ni se detalla la variedad dialectal cubierta.
-- Licencia MIT permisiva para uso comercial, pero la ausencia de documentacion traslada al adoptante toda la responsabilidad sobre el rendimiento y la legalidad de los datos subyacentes.
-- Los artefactos joblib pueden introducir riesgos de seguridad al deserializarse; conviene auditar su contenido antes de cargarlos en entornos de produccion.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de mantenimiento por parte del autor.
+- El repositorio agrupa cuatro modelos distintos bajo un mismo ID; es necesario especificar el subdirectorio (`camelbert`, `bilstm`, `tfidf`, `fasttext`) al cargar.
+- El rendimiento está medido únicamente sobre el dataset `mksaad/arabic-sentiment-twitter-corpus`; la generalización a otros dominios (noticias, reseñas, dialectos distintos del egipcio) no está validada.
+- El modelo se limita a texto corto; el ejemplo de inferencia trunca a 128 tokens, por lo que textos largos pueden perder información.
+- Solo se declara soporte de árabe; no hay evaluación multilingüe.
+- Los modelos ligeros (FastText, TF-IDF, Bi-LSTM) presentan exactitudes notablemente inferiores (69,90 %-78,26 %) y pueden fallar en sarcasmo, ironía o dialectos no representados.
+- Riesgo de sesgo derivado del corpus de tuits: la distribución de opiniones y dialectos del dataset condiciona las predicciones.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza en casos límite.
+- Licencia MIT permite uso comercial, pero conviene verificar las licencias de los artefactos base (CAMeLBERT, `cc.ar.300.bin` de FastText) antes de un despliegue en producción.
+- El repositorio tiene un uso muy bajo (14 descargas, 0 likes) y fue creado en noviembre de 2026 según los metadatos; no hay evidencia de mantenimiento continuado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YossifSamy99/arabic-nlp-models
+- Repositorio Hugging Face: https://huggingface.co/YossifSamy99/arabic-nlp-models
+- Demo interactiva (Space): https://huggingface.co/spaces/YossifSamy99/arabic-sentiment-arena
+- Código fuente y notebook de entrenamiento: https://github.com/yossifSamy99/arabic-sentiment-arena
+- Wrappers de inferencia: https://github.com/yossifSamy99/arabic-sentiment-arena/blob/main/core/wrappers.py
+- Dataset: https://huggingface.co/datasets/mksaad/arabic-sentiment-twitter-corpus

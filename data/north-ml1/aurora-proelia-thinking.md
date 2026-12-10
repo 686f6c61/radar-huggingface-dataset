@@ -2,74 +2,91 @@
 
 ## Resumen
 
-Aurora Proelia Thinking es una variante experimental de razonamiento del modelo compacto Aurora Proelia, desarrollada por North ML. Se trata de un ajuste fino supervisado de 221 millones de parámetros (según los pesos safetensors) orientado a mejorar la resolución de problemas matemáticos paso a paso, manteniendo el comportamiento conversacional conciso del modelo original. El modelo se entrenó sobre 500 trazas de razonamiento verificadas del subconjunto `default` de OpenR1-Math-220k, generadas por DeepSeek R1 y filtradas mediante verificación matemática automatizada, más un pequeño conjunto de replay de 40 conversaciones del modelo base.
+Aurora Proelia Thinking es un ajuste fino experimental del modelo Aurora Proelia, un modelo de lenguaje causal en ingles de 207M de parametros desarrollado por North ML. Este checkpoint parte del modelo base `North-ML1/Aurora-Proelia` y se ha especializado en razonamiento matematico paso a paso mediante un ajuste fino supervisado con enmascaramiento de respuesta sobre 500 trazas verificadas de razonamiento matematico. El objetivo declarado es mejorar la resolucion de problemas multi-paso sin perder el comportamiento conversacional conciso del modelo original.
 
-La relevancia de este modelo radica en su enfoque: demostrar que es posible incorporar capacidades de razonamiento estructurado en modelos de tamaño reducido mediante ajuste fino con datos de alta calidad, sin necesidad de arquitecturas masivas. Es un experimento de investigación, no un modelo de producción, y el propio autor advierte que sigue cometiendo errores en aritmética exacta, demostraciones largas y hechos poco frecuentes. La licencia es restrictiva: no se concede ninguna licencia de código abierto, y los derechos de redistribución quedan reservados por North ML.
+La relevancia de este modelo es acotada y debe entenderse en su contexto: se trata de un experimento de investigacion a pequena escala, no de un modelo de razonamiento de frontera. El autor lo presenta explicitamente como un fine-tune de investigacion, con 221.278.208 parametros reales en safetensors (frente a los 207M nominales del modelo base) y un repositorio de 0,9 GB. Su interes practico reside en servir como plataforma ligera para experimentar con tecnicas de destilacion de trazas de razonamiento en modelos pequenos y para prototipado local en hardware modesto.
+
+El modelo esta entrenado exclusivamente en ingles, emplea la libreria transformers con codigo personalizado (`trust_remote_code=True`) y se distribuye bajo una licencia restrictiva que no concede derechos de codigo abierto. Con 14 descargas en el momento de la consulta y sin resultados de benchmarks publicados, debe tratarse como una pieza de investigacion reproducible mas que como un componente listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (decoder-only), inferido por la etiqueta `causal-lm` |
+| Arquitectura | Transformer causal (causal-lm), arquitectura personalizada `ember_proelia` con `custom_code` |
 | Parametros totales | 221.278.208 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin cuantizaciones publicadas) |
-| Idiomas soportados | Ingles |
-| Licencia | Otras (propietaria; sin licencia de codigo abierto, derechos reservados por North ML) |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo de la model card usa `torch.float32`) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | other (sin licencia de codigo abierto concedida; derechos reservados por North ML) |
+| Formato de pesos | safetensors (repo de 0,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal de tipo decoder-only, aunque no se especifican detalles adicionales sobre la arquitectura interna (número de capas, dimensiones de atención, etc.). Se trata de un ajuste fino del modelo base Aurora Proelia, que a su vez es un modelo de lenguaje compacto de aproximadamente 207 millones de parámetros (el recuento real de safetensors es ligeramente superior, 221M, posiblemente debido a embeddings o cabezales adicionales).
+El modelo es un transformer causal autorregresivo con una arquitectura propia identificada como `ember_proelia`, que requiere cargar codigo personalizado desde el repositorio (`trust_remote_code=True`). No se dispone de informacion publica sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni vocabulario. El checkpoint Thinking hereda la arquitectura del modelo base Aurora Proelia y anade un ajuste fino especifico para razonamiento.
 
-El entrenamiento utilizó un método de ajuste fino supervisado con enmascaramiento de respuestas (*response-masked SFT*), aplicado sobre 500 ejemplos de razonamiento matemático verificados del dataset OpenR1-Math-220k, más 40 ejemplos de comportamiento del modelo base (identidad, hechos y conversación) reproducidos dos veces. El entrenamiento se realizó en Apple Silicon MPS con una tasa de aprendizaje de 2e-7. La pérdida en el conjunto de validación pasó de 2.648 a 2.309, lo que indica una mejora en la modelización del lenguaje, aunque no es una métrica de rendimiento en tareas de razonamiento. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación.
+El entrenamiento consistio en un ajuste fino supervisado con enmascaramiento de respuesta (response-masked SFT) sobre 500 ejemplos verificados del subconjunto `default` del dataset `open-r1/OpenR1-Math-220k`, cuyas trazas fueron generadas por DeepSeek R1 y filtradas mediante verificacion matematica automatizada. Para preservar el comportamiento conversacional se anadio un conjunto de replay de 40 ejemplos de identidad, factuales y conversacionales de Proelia, repetidos dos veces. El entrenamiento se ejecuto en Apple Silicon con backend MPS, con una tasa de aprendizaje de 2e-7, y la perdida en el conjunto retenido bajo de 2.648 a 2.309. No se menciona uso de RLHF ni DPO, ni se detalla el volumen total de tokens de entrenamiento (aunque por el tamano del dataset, 500 ejemplos, es necesariamente reducido).
 
 ## Capacidades
 
-- Generacion de texto en ingles con estilo conversacional conciso.
-- Razonamiento paso a paso para problemas matematicos y tecnicos sencillos, gracias al ajuste con trazas de DeepSeek R1.
-- Mantiene el comportamiento de chat del modelo base en conversaciones ordinarias, aunque puede responder directamente sin mostrar una traza visible de razonamiento.
-- Capacidad multilingue limitada: solo ingles confirmado.
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio.
-- No se menciona soporte para modos especiales de pensamiento (thinking mode) mas alla de la generacion de pasos intermedios.
+- Generacion de texto conversacional en ingles con respuestas concisas, heredada del modelo base.
+- Razonamiento matematico multi-paso: el ajuste fino busca producir trazas de resolucion de problemas, aunque el autor advierte que el modelo puede responder directamente sin mostrar el razonamiento visible.
+- Resolucion de problemas tecnicos y de aritmetica basica en formato de chat.
+- Plantilla de chat integrada (`apply_chat_template`) compatible con el formato de mensajes rol/contenido de transformers.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso autonomo: no disponible; el autor indica explicitamente que no es un agente autonomo.
+- Capacidades multilingues: limitadas al ingles.
+- Capacidades especiales: variante de "thinking" orientada a trazas de razonamiento matematico; sin vision ni audio.
 
 ## Casos de uso
 
-- Experimentos educativos en aulas o talleres: el modelo puede utilizarse para ilustrar como un LLM pequeno aborda problemas matematicos simples, mostrando sus aciertos y errores, sin necesidad de infraestructura costosa.
-- Prototipos de razonamiento ligero: integracion en aplicaciones de demostracion que requieran generar explicaciones paso a paso para operaciones aritmeticas basicas, con la advertencia de validar los resultados.
-- Investigacion en ajuste fino: como punto de partida para estudiar el impacto de datos de razonamiento verificados en modelos compactos, comparando con el modelo base Aurora Proelia.
-- Generacion de datos sinteticos de entrenamiento: el modelo puede producir trazas de razonamiento (aunque imperfectas) que luego se filtren o corrijan para alimentar otros modelos.
-- Asistente de estudio offline: en entornos sin conexion, puede ayudar a practicar la resolucion de ecuaciones lineales o problemas de reparto, siempre que el usuario verifique cada respuesta.
-- Benchmark de evaluacion de modelos pequenos: sirve como caso de estudio para medir la degradacion de rendimiento en tareas de razonamiento frente a modelos de mayor tamano.
+- Prototipado de razonamiento matematico en local: el modelo permite experimentar con prompts de aritmetica y problemas de varios pasos en un portatil con Apple Silicon, usando el ejemplo de la model card como punto de partida.
+- Investigacion sobre destilacion de trazas: sirve para estudiar como un modelo de 221M parametros absorbe trazas generadas por DeepSeek R1 y verificar empiricamente la perdida retenida reportada.
+- Educacion y demostraciones: util para ilustrar en clase o talleres como un fine-tune pequeno modifica el comportamiento de un modelo base y que limites aparecen en aritmetica exacta.
+- Evaluacion de pipelines de verificacion: al ser un modelo con errores frecuentes en calculo, es un buen banco de pruebas para capas de validacion automatica de respuestas en aplicaciones educativas.
+- Generacion de borradores de soluciones tecnicas: para prompts de matematicas o problemas tecnicos donde un humano revisara y corregira la salida, integrado en un flujo con retrieval y validacion posterior.
+- Comparacion de variantes de un mismo modelo base: permite contrastar el comportamiento conversacional de Aurora Proelia frente a su variante Thinking en tareas de chat y razonamiento, con el mismo tokenizador y plantilla.
+- Experimentos de bajo coste en entornos con GPU consumer: su tamano permite ejecutar inferencia en CPU o en GPUs modestas, lo que lo hace adecuado para pruebas de concepto sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida en el conjunto de validacion (de 2.648 a 2.309), que no es comparable con evaluaciones estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo reportado por el autor es la perdida en conjunto retenido, que paso de 2.648 a 2.309 tras el ajuste fino. No hay cifras de MMLU, GSM8K, HumanEval ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un modelo de 221M de parametros, en precision fp32 ocupa aproximadamente 884 MB, y en fp16 unos 442 MB. Con cuantizacion de 8 bits podria reducirse a unos 220 MB, aunque no se han publicado cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente para inferencia en fp32. Tarjetas consumer como NVIDIA GTX 1050 Ti, RTX 2060 o superiores, o incluso Apple Silicon con MPS, pueden ejecutarlo sin problemas.
-- Cabe en GPUs consumer de gama baja y tambien en CPU, aunque con mayor latencia.
-- Opciones de despliegue: el ejemplo oficial usa Transformers con `trust_remote_code=True`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, pero al ser un modelo safetensors estandar, podria adaptarse a estos entornos si se convierte a los formatos adecuados.
-- Latencia y throughput: no hay datos oficiales. En una GPU moderna, la generacion de 128 tokens deberia completarse en menos de un segundo, pero no se puede confirmar sin pruebas.
+- VRAM estimada para inferencia en float32: aproximadamente 0,9 GB solo para pesos (221M parametros x 4 bytes), mas overhead de activaciones y cache; en la practica, menos de 2 GB en la mayoria de configuraciones.
+- En cuantizacion de 8 bits o 4 bits, si se generan pesos compatibles, el modelo cabria en menos de 0,5 GB, aunque no se han publicado pesos cuantizados en el repositorio.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor entreno en Apple Silicon MPS, lo que indica que el modelo esta pensado para hardware de consumo.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM, y tambien en CPU.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, y la dependencia de codigo personalizado complica la conversion a GGUF.
+- Latencia y throughput: no disponibles. El ejemplo de la model card usa `use_cache=False` y `do_sample=False`, lo que sugiere generacion determinista y sin cache KV, con impacto negativo en velocidad.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos directamente comparables en la documentacion proporcionada. Aurora Proelia Thinking es un ajuste fino experimental de un modelo propio de North ML, y no se han publicado comparaciones con otras alternativas de tamano similar (por ejemplo, TinyLlama, Qwen2-0.5B o modelos de razonamiento compactos). Por tanto, esta seccion queda pendiente de datos externos.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aurora Proelia Thinking | 221M | no disponible | Razonamiento matematico via SFT | other (derechos reservados) | Hugging Face, 14 descargas |
+| Aurora Proelia (base) | 207M | no disponible | Chat general en ingles | other | Hugging Face |
+| SmolLM2-135M-Instruct | 135M | 8K (segun su model card publica) | Chat e instrucciones | Apache 2.0 | Hugging Face, ampliamente usado |
+| Qwen2.5-0.5B-Instruct | 494M | 32K (segun su model card publica) | Chat multilingue e instrucciones | Apache 2.0 | Hugging Face, ampliamente usado |
+
+La comparativa es orientativa: no existen datos de benchmarks publicados para Aurora Proelia Thinking que permitan una comparacion de rendimiento rigurosa con SmolLM2 o Qwen2.5. La diferencia principal frente a estos es la licencia restrictiva y la ausencia de ecosistema de cuantizaciones y herramientas de despliegue.
 
 ## Limitaciones y advertencias
 
-- Errores frecuentes en aritmetica exacta, demostraciones matematicas largas y hechos poco comunes.
-- Puede responder directamente sin mostrar una traza de razonamiento, lo que dificulta la depuracion de sus respuestas.
-- No es una calculadora, buscador, agente autonomo ni fuente de hechos verificados. Para preguntas actuales o especializadas se recomienda anadir una capa de recuperacion y validar las respuestas.
-- La licencia es propietaria: no se concede ninguna licencia de codigo abierto, y los derechos de redistribucion estan reservados por North ML. Esto impide su uso comercial o su integracion en proyectos de codigo abierto sin autorizacion explicita.
-- Solo soporta ingles, por lo que no es adecuado para aplicaciones multilingue.
-- El modelo es un experimento de investigacion; no se recomienda su uso en produccion sin una evaluacion exhaustiva.
+- El autor advierte de errores frecuentes en aritmetica exacta, pruebas largas y hechos poco conocidos; no debe usarse como calculadora ni como fuente de verdad.
+- Riesgo elevado de alucinacion en preguntas factuales o especializadas; se recomienda anadir una capa de retrieval y validar la respuesta final.
+- Puede responder directamente sin mostrar traza de razonamiento, lo que reduce la utilidad del modo "thinking" en algunos prompts.
+- Entrenado solo en ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- La licencia `other` no concede derechos de codigo abierto: la redistribucion y el uso comercial quedan reservados por North ML, por lo que no es apto para produccion sin acuerdo explicito.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar el repositorio antes de desplegarlo.
+- El ajuste fino se hizo sobre solo 500 ejemplos y 40 de replay, con una tasa de aprendizaje muy baja (2e-7); la mejora en razonamiento es limitada y no comparable a modelos de mayor escala.
+- No hay informacion sobre sesgos, contexto maximo ni cuantizaciones oficiales, lo que dificulta planificar su integracion en pipelines existentes.
+- El ejemplo de la model card desactiva la cache KV (`use_cache=False`), lo que penaliza la latencia en generaciones largas.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: North-ML1/Aurora-Proelia-Thinking](https://huggingface.co/North-ML1/Aurora-Proelia-Thinking)
-- [Modelo base: North-ML1/Aurora-Proelia](https://huggingface.co/North-ML1/Aurora-Proelia)
-- [Dataset de entrenamiento: open-r1/OpenR1-Math-220k](https://huggingface.co/datasets/open-r1/OpenR1-Math-220k)
+- Modelo en Hugging Face: https://huggingface.co/North-ML1/Aurora-Proelia-Thinking
+- Modelo base Aurora Proelia: https://huggingface.co/North-ML1/Aurora-Proelia
+- Organizacion North ML: https://huggingface.co/North-ML1
+- Dataset de razonamiento OpenR1-Math-220k: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k

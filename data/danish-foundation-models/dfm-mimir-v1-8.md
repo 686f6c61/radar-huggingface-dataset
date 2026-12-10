@@ -2,90 +2,112 @@
 
 ## Resumen
 
-DFM-Mimir-v1.8 es un checkpoint de la familia HRM-Text desarrollado por Danish Foundation Models, un consorcio danes centrado en modelos de lenguaje para lenguas nordicas. Se trata de la continuacion del checkpoint XL en su version EMA en el paso 3.800.000, exportado como pesos de inferencia en BF16 con 1.786.775.040 parametros totales. No es la arquitectura Mini mas pequena, sino la variante XL de mayor capacidad.
+DFM-Mimir-v1.8 es un modelo de generacion de texto desarrollado por Danish Foundation Models, un colectivo centrado en modelos de lenguaje para lenguas nordicas. Se trata de la version XL del checkpoint continuado de la familia Mimir, exportada en el paso 3.800.000 de entrenamiento con 1.786.775.040 parametros totales en pesos BF16. El modelo emplea una arquitectura HRM-Text (hierarchical recurrent model) con objetivo PrefixLM, lo que lo aleja del transformer decoder convencional y exige runtimes especificos que soporten dicha arquitectura.
 
-El modelo emplea una arquitectura de computacion recurrente jerarquica (HRM, Hierarchical Recurrent Model) con objetivo de entrenamiento PrefixLM, lo que lo aleja del transformer decoder-only convencional. Su vocabulario es de 262.144 tokens (tokenizer completo de Gemma) y su contexto por defecto es de 4.096 tokens, aunque las evaluaciones se realizaron con una ventana ampliada a 8.192 tokens mediante override explicito.
+El modelo resuelve el problema de generacion de texto multilingue con enfasis en danes e ingles, e incorpora un tokenizador Gemma completo con vocabulario de 262.144 tokens y renderizado nativo de chat. Su contexto por defecto es de 4.096 tokens, ampliable a 8.192 mediante override explicito en la configuracion de servicio. La licencia Apache-2.0 sobre los pesos facilita su adopcion comercial, aunque las condiciones de los materiales de entrenamiento y del tokenizador upstream siguen siendo relevantes de forma independiente.
 
-Su relevancia actual radica en dos factores: por un lado, es uno de los pocos modelos abiertos entrenados especificamente sobre datos daneses con acuerdos de licencia (DBC/Lex.dk) ademas de fuentes publicas, lo que lo hace util para investigacion en lenguas de bajos recursos; por otro, su naturaleza arquitectonica atipica exige runtimes especificos (Transformers 5.17.0 y vLLM 0.31.0 con soporte HRM), lo que lo convierte en un caso de estudio interesante sobre portabilidad de arquitecturas no estandar.
+La relevancia actual del modelo reside en su combinacion de tamano moderado (1,8 mil millones de parametros) con resultados competitivos frente a modelos notablemente mayores en tareas de razonamiento y codigo, segun las evaluaciones publicadas por el autor. No obstante, su despliegue requiere un runtime HRM-aware y no es compatible con instalaciones estandar de Transformers o vLLM sin soporte especifico, lo que limita su adopcion inmediata.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HRM-Text (Hierarchical Recurrent Model) con objetivo PrefixLM, H=2, L=3 |
+| Arquitectura | HRM-Text (hierarchical recurrent model) con objetivo PrefixLM; H=2, L=3 |
 | Parametros totales | 1.786.775.040 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens por defecto; 8.192 en configuracion de evaluacion |
-| Tipos de cuantizacion | no disponible (exportado en BF16) |
-| Idiomas soportados | no disponible (entrenado con mezcla DFM15/MTC v1.8, incluye material danes) |
-| Licencia | Apache-2.0 (pesos); tokenizer sujeto a terminos upstream |
+| Longitud de contexto | 4.096 tokens por defecto; 8.192 mediante override en evaluacion |
+| Tipos de cuantizacion | no disponible (solo se publican pesos BF16) |
+| Idiomas soportados | multilingue; evaluacion centrada en danes e ingles |
+| Licencia | Apache-2.0 (pesos); tokenizador con terminos upstream propios |
 | Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-HRM-Text sustituye el apilamiento plano de capas transformer por computacion recurrente jerarquica: la configuracion registra H=2 y L=3, es decir, dos niveles de recurrencia con tres iteraciones o capas internas por nivel. El objetivo de entrenamiento es PrefixLM, en el que una porcion inicial de la secuencia actua como prefijo con atencion bidireccional y el resto se genera de forma autoregresiva, lo que encaja con casos de continuacion condicionada y chat. El vocabulario de 262.144 tokens corresponde al tokenizer completo de Gemma, con renderizado nativo de chat y modo thinking desactivado.
+El modelo se basa en HRM-Text, una arquitectura de computacion recurrente jerarquica que se aparta del transformer decoder clasico. La configuracion registra H=2 y L=3, un vocabulario de 262.144 tokens procedente del tokenizador Gemma completo y un contexto por defecto de 4.096 tokens. El objetivo de entrenamiento es PrefixLM, lo que permite tratar prefijos como contexto bidireccional y el resto como generacion autoregresiva. El renderizado de chat es nativo y el modo thinking esta desactivado por defecto.
 
-La mezcla final de entrenamiento es DFM15 (MTC v1.8), que combina fuentes publicas con material respaldado por acuerdos con DBC y Lex.dk. La model card advierte explicitamente que las descargas publicas no bastan para reconstruir esa porcion del corpus. No se documentan en la informacion disponible el numero total de tokens vistos, la presencia de RLHF/DPO ni innovaciones adicionales como decodificacion especulativa o atencion lineal. El checkpoint publicado es el EMA del paso 3.800.000, sin estado del optimizador.
+El entrenamiento utiliza la mezcla final DFM15 (MTC v1.8), que combina fuentes publicas con material respaldado por acuerdos de DBC y Lex.dk. El autor advierte que las descargas publicas por si solas no permiten reconstruir esa parte del corpus. No se especifica el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO. La implementacion del runtime y los detalles de arquitectura estan documentados en los repositorios HRM-Text y Mimir del laboratorio Schneiderkamp.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con soporte de PrefixLM para continuaciones condicionadas.
-- Conversacion multi-turno mediante plantilla de chat nativa (`chat_template.jinja`) con `enable_thinking=false`.
-- Capacidad multilingue declarada en los tags del repositorio, aunque la lista concreta de idiomas no esta disponible.
-- Integracion con servidor compatible con la API OpenAI a traves de vLLM con soporte HRM.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso explicito.
-- No se documenta un modo thinking activo; de hecho, el despliegue recomendado lo desactiva por defecto.
+- Generacion de texto multilingue con especial cobertura de danes e ingles.
+- Razonamiento de sentido comun y comprension lectora (BoolQ, Winogrande, PIQA-da).
+- Razonamiento matematico (GSM8K) y generacion de codigo (HumanEval).
+- Correccion gramatical y tareas linguisticas especificas del danes (GEC-DaLA).
+- Renderizado nativo de chat conversacional multi-turno mediante plantilla Jinja.
+- Modo thinking desactivado por defecto; no se documenta activacion alternativa.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en lenguas nordicas: el modelo se puede emplear para estudiar el comportamiento de arquitecturas recurrentes jerarquicas sobre danes, comparando su rendimiento con transformers decoder-only de tamano similar en tareas de EuroEval.
-- Generacion de texto danes en dominios especializados: gracias a la inclusion de material de DBC y Lex.dk en el entrenamiento, es adecuado para prototipos de redaccion y resumen en contextos editoriales o lexicograficos daneses.
-- Evaluacion comparativa de arquitecturas: sirve como baseline no convencional en estudios que midan el impacto del objetivo PrefixLM frente a causal LM estandar con el mismo tokenizer de Gemma.
-- Servicio de chat experimental: con el comando vLLM documentado (puerto 8200, `max-model-len 8192`, `max-num-seqs 64`) se puede desplegar un endpoint compatible con OpenAI para pruebas internas de conversacion.
-- Reproduccion de resultados de EuroEval: el repositorio incluye los resultados zero-shot y few-shot en `evaluations/`, lo que permite reproducir y auditar las evaluaciones publicadas.
-- Analisis de tokenizacion: al usar el tokenizer completo de Gemma con `fix_mistral_regex=false`, es util para estudiar el efecto de la tokenizacion en modelos multilingues cuando se preserva la configuracion de entrenamiento.
-- Fine-tuning controlado: con licencia Apache-2.0 sobre los pesos, se puede adaptar a tareas danesas especificas, siempre que se cuente con un runtime HRM compatible.
+- Generacion de texto en danes para medios y editoriales: el modelo rinde de forma destacada en tareas de danes (71,19 en la evaluacion semantica-v1) y puede emplearse para redaccion asistida y resumen de documentos en esa lengua.
+- Correccion gramatical automatizada en danes: con 88,57 de exactitud en GEC-DaLA, es adecuado para herramientas de revision ortografica y gramatical integradas en editores o plataformas de publicacion.
+- Asistencia conversacional multilingue: su plantilla de chat nativa y su contexto de 4.096 a 8.192 tokens permiten gestionar dialogos multi-turno en aplicaciones de atencion al cliente para el mercado nordico.
+- Generacion de codigo en pipelines de desarrollo: con 76,22 de tasa de paso en HumanEval, puede integrarse como asistente de autocompletado o generacion de tests en entornos con runtime HRM compatible.
+- Razonamiento matematico en entornos educativos: los 89,08 de GSM8K lo hacen util para tutoria automatizada de problemas aritmeticos de nivel escolar.
+- Clasificacion y respuesta a preguntas sobre documentos: los resultados en BoolQ (90,15) y Winogrande (80,90) lo respaldan para tareas de comprension lectora y QA extractivo en produccion.
+- Investigacion en arquitecturas recurrentes: al ser un checkpoint abierto de HRM-Text, sirve como base para experimentacion academica sobre modelos no transformer con licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-La model card menciona resultados de EuroEval zero-shot y few-shot en el directorio `evaluations/`, pero no se incluyen las cifras concretas en la informacion proporcionada. Tampoco se aportan resultados de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos.
+Resultados por tarea (porcentajes; BoolQ, Winogrande, GSM8K y PIQA-da en exactitud, HumanEval en tasa de paso de tests, GEC-DaLA en exact match):
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo y checkpoint | BoolQ | Winogrande | GSM8K | HumanEval | GEC-DaLA | PIQA-da |
+|---|---:|---:|---:|---:|---:|---:|
+| DFM-Mimir-v1.8 · 3.800.000 | 90,15 | 80,90 | 89,08 | 76,22 | 88,57 | 62,04 |
+| Qwen 3.5 9B | 89,30 | 75,14 | 95,53 | 87,80 | 51,95 | 62,04 |
+| Gemma 4 E4B | 85,24 | 63,97 | 91,96 | 84,76 | 49,41 | 71,30 |
+
+Comparativa integrada en entrenamiento (evaluacion semantic-v1, porcentajes):
+
+| Modelo | Global | Danes | Ingles | Matematicas/Codigo |
+|---|---:|---:|---:|---:|
+| DFM-Mimir-v1.8 · 3.800.000 | 69,90 | 71,19 | 77,58 | 75,78 |
+| Qwen 3.5 9B · thinking desactivado | 70,60 | 67,56 | 77,29 | 61,08 |
+| Gemma 4 E4B · thinking desactivado | 69,42 | 65,53 | 71,42 | 57,45 |
+
+El autor advierte que los protocolos de prompting, numero de ejemplos y presupuestos de decodificacion pueden diferir entre ejecuciones y que la auditoria del corpus DFM15 detecto solapamiento de entrenamiento en varias tareas de evaluacion, por lo que las cifras deben interpretarse como comparaciones descriptivas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1.786.775.040 parametros en BF16, los pesos ocupan aproximadamente 3,57 GB; el repositorio completo pesa 3,6 GB. A ello hay que sumar cache KV y overhead del runtime, por lo que se recomienda un minimo de 8-12 GB de VRAM para contexto corto y concurrencia baja.
-- GPU recomendadas: el comando documentado usa `--tensor-parallel-size 1`, por lo que una sola GPU es suficiente. Una RTX 4090 (24 GB) o A100 40 GB cubren holgadamente el modelo con contexto de 8K y 64 secuencias concurrentes; una H100 no es necesaria salvo para mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4090) para contexto moderado; con 8 GB el margen es ajustado.
-- Opciones de despliegue: vLLM 0.31.0 con soporte HRM especifico (documentado); Transformers 5.17.0 con runtime HRM. No se documenta soporte en llama.cpp, Ollama ni TGI, y la model card advierte que una instalacion sin modificar no soporta esta arquitectura.
-- Latencia y throughput estimados: no disponibles. El comando de referencia fija `--max-num-seqs 64`, `--max-num-batched-tokens 8192`, `--enforce-eager` y desactiva prefix caching y chunked prefill, lo que sugiere un rendimiento inferior al de un transformer estandar con las mismas optimizaciones.
+- VRAM estimada para inferencia en BF16: aproximadamente 3,6 GB solo para pesos (1,79 mil millones de parametros a 2 bytes), mas memoria para KV cache y activaciones segun contexto y concurrencia.
+- GPU recomendadas: el autor no especifica modelos concretos; la configuracion de referencia usa tensor-parallel-size 1 y gpu-memory-utilization 0,95, lo que sugiere que cabe en una sola GPU de gama media-alta.
+- Cabe en GPU de consumo: probablemente si, dado el tamano de pesos, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: vLLM 0.31.0 con soporte HRM especifico y Transformers 5.17.0; no se garantiza compatibilidad con instalaciones sin modificar. llama.cpp, Ollama y TGI no estan documentados como soportados.
+- Latencia y throughput: no disponibles. La configuracion de referencia limita a max-num-seqs 64 y max-num-batched-tokens 8192 con enforce-eager.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Global (semantic-v1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DFM-Mimir-v1.8 | 1,79 B | 4.096 (8.192 en evaluacion) | HRM-Text / PrefixLM | Apache-2.0 | Hugging Face, runtime HRM requerido |
-| Gemma 2 2B | 2,6 B | 8.192 | Transformer decoder-only | Gemma Terms | Hugging Face, ecosistema amplio |
-| Qwen2.5 1.5B | 1,54 B | 32.768 | Transformer decoder-only | Apache-2.0 | Hugging Face, vLLM/llama.cpp/Ollama |
-| SmolLM2 1.7B | 1,71 B | 8.192 | Transformer decoder-only | Apache-2.0 | Hugging Face, ecosistema amplio |
+| DFM-Mimir-v1.8 | 1,79 B | 4.096 (8.192 con override) | 69,90 | Apache-2.0 | Hugging Face, runtime HRM requerido |
+| Qwen 3.5 9B | 9 B (aprox.) | no disponible | 70,60 | no disponible | Hugging Face |
+| Gemma 4 E4B | no disponible | no disponible | 69,42 | no disponible | Hugging Face |
 
-La comparativa se limita a parametros, contexto y licencia porque no hay cifras de benchmarks publicadas en la informacion disponible para DFM-Mimir-v1.8. Frente a las alternativas, la principal desventaja operativa es la necesidad de un runtime HRM especifico, mientras que la ventaja es su especializacion en datos daneses con acuerdos de licencia.
+DFM-Mimir-v1.8 logra un rendimiento global comparable a modelos de mayor tamano con una fraccion de los parametros, y supera a ambos en danes y en el agregado de matematicas y codigo. Sin embargo, Qwen 3.5 9B y Gemma 4 E4B lo superan en GSM8K y HumanEval, y su despliegue es mas sencillo al no requerir un runtime propietario.
 
 ## Limitaciones y advertencias
 
-- La model card reconoce explicitamente que el modelo puede producir respuestas incorrectas o no respaldadas; el riesgo de alucinacion no esta cuantificado.
-- La cobertura de benchmarks (EuroEval) no garantiza capacidad general en todas las tareas o idiomas.
-- Requiere un runtime HRM con soporte PrefixLM; Transformers 5.17.0 y vLLM 0.31.0 no bastan por si solos si no incluyen el soporte especifico. El repositorio no ofrece cargador automatico de codigo remoto.
-- El contexto por defecto es de solo 4.096 tokens; ampliarlo a 8.192 exige un override de `max_position_embeddings` que reproduce la configuracion de evaluacion, no el comportamiento nativo exportado.
-- Activar `fix_mistral_regex=true` altera la tokenizacion respecto al entrenamiento y a las evaluaciones reportadas; debe mantenerse en `false`.
-- La licencia Apache-2.0 cubre los pesos, pero el tokenizer de Gemma y el material DBC/Lex.dk tienen terminos upstream propios que deben revisarse para uso comercial.
-- El corpus de entrenamiento no es totalmente reproducible con descargas publicas, lo que limita la auditoria externa.
-- No se documentan sesgos conocidos, pero la dependencia de fuentes danesas y de acuerdos editoriales sugiere un sesgo hacia ese dominio y lengua.
-- El checkpoint es un EMA del paso 3.800.000 sin estado del optimizador, por lo que no esta pensado para reanudar entrenamiento directamente.
-- El modelo esta marcado con 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria independiente.
+- Requiere un runtime HRM-aware con soporte PrefixLM; las instalaciones estandar de Transformers o vLLM pueden no cargarlo correctamente.
+- El repositorio no incluye cargador automatico de codigo remoto, lo que complica el arranque.
+- El autor reconoce que el modelo puede producir respuestas incorrectas o no respaldadas por evidencia.
+- La cobertura de benchmarks no garantiza capacidad general en todas las tareas o idiomas.
+- Se detecto solapamiento de entrenamiento con varias tareas de evaluacion en el corpus DFM15, lo que puede inflar las puntuaciones publicadas.
+- El contexto por defecto es de 4.096 tokens; ampliarlo a 8.192 requiere override explicito y no cambia el valor exportado.
+- El modo thinking esta desactivado y no se documenta una via para activarlo.
+- La licencia Apache-2.0 cubre los pesos, pero los terminos del tokenizador upstream y de los materiales de entrenamiento (DBC, Lex.dk) aplican de forma independiente.
+- No se han publicado datos sobre sesgos, cuantizaciones ni rendimiento en produccion.
+- El tamano del repositorio (418,2 GB) incluye artefactos de evaluacion y checksums, no solo los pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/danish-foundation-models/DFM-Mimir-v1.8
-- Repositorio HRM-Text: https://github.com/schneiderkamplab/HRM-Text
-- Repositorio Mimir: https://github.com/schneiderkamplab/Mimir
+- [Modelo en Hugging Face](https://huggingface.co/danish-foundation-models/DFM-Mimir-v1.8)
+- [Repositorio HRM-Text](https://github.com/schneiderkamplab/HRM-Text)
+- [Repositorio Mimir](https://github.com/schneiderkamplab/Mimir)
+- [Resultados por checkpoint](checkpoint-evaluations/index.md)
+- [CSV de resultados por checkpoint](checkpoint-evaluations/index.csv)
+- [Resultados por tarea y fuentes](checkpoint-evaluations/comparison.csv)
+- [Protocolos de referencia](https://huggingface.co/danish-foundation-models/DFM-Mimir-v1.5/blob/521b40b36a79918014544b970d4c2669ff1530eb/README.md#protocol-and-interpretation)
+- [Metricas del paso 3.800.000](checkpoint-evaluations/step-3800000.json)
+- [Revisiones y metricas de referencia semantic-v1](checkpoint-evaluations/semantic-v1-baselines.json)

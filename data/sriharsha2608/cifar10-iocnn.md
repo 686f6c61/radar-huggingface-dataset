@@ -2,86 +2,90 @@
 
 ## Resumen
 
-cifar10-iocnn es una red neuronal de clasificación de imágenes entrenada sobre el conjunto de datos CIFAR-10, publicada en Hugging Face por el usuario SriHarsha2608 bajo licencia MIT. El modelo implementa una arquitectura de convexidad entrada-salida (IOC-NN, Input-Output Convex Neural Network), una familia de redes cuya función de salida es convexa respecto a la entrada, lo que aporta garantías teóricas de estabilidad y unicidad en problemas de optimización y clasificación. La red tiene solo tres capas densas (3072 → 128 → 64 → 10) y 402.250 parámetros totales, con activaciones ELU y pesos intermedios restringidos a valores no negativos.
+CIFAR-10 IOC-NN es un clasificador de imagenes de tipo perceptron multicapa (fully connected) entrenado sobre el conjunto de datos CIFAR-10. Lo publica el usuario SriHarsha2608 en Hugging Face como parte de la asignacion 4 de la asignatura SMAI (pregunta 1), por lo que se trata de un artefacto academico mas que de un modelo orientado a produccion. La arquitectura es una red densa de tres capas con activacion ELU en las capas ocultas, con un total de 402.250 parametros.
 
-El modelo no es un modelo generativo ni un transformer: es un clasificador de propósito específico para las 10 clases de CIFAR-10 (avión, automóvil, pájaro, gato, ciervo, perro, rana, caballo, barco y camión). Su relevancia es principalmente académica y didáctica: sirve como referencia reproducible de una IOC-NN sobre un benchmark estándar, con pesos disponibles tanto en formato PyTorch (`state_dict`) como en NumPy (`.npz`). No hay información sobre idiomas, ya que la tarea es puramente de visión por computador.
+El modelo resuelve la tarea de clasificacion de imagenes en 10 clases (avion, automovil, pajaro, gato, ciervo, perro, rana, caballo, barco y camion) a partir de imagenes de 32x32 pixeles en color, es decir, vectores de entrada de 3072 dimensiones. Se entreno durante 100 epocas sobre las etiquetas limpias del conjunto de entrenamiento de CIFAR-10 (el autor indica p = 0, probablemente referido a un parametro de ruido de etiquetas). La precision final reportada en test es de 0,4571.
 
-El repositorio está vacío en el momento de la consulta (tamaño 0.0 GB, 0 descargas, 0 likes), creado el 27 de octubre de 2026. Esto implica que, aunque la model card describe los ficheros incluidos, no se dispone de artefactos verificables ni de métricas de rendimiento publicadas.
+Su relevancia es limitada fuera del ambito docente: sirve como referencia de linea base para comparar con arquitecturas convolucionales o transformers de vision sobre el mismo dataset, y como ejemplo reproducible de entrenamiento y exportacion de pesos en varios formatos (PyTorch y NumPy). No dispone de model card detallada sobre datos de entrenamiento, sesgos o limitaciones, y el repositorio ocupa 0,0 GB segun la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red densa (MLP) con convexidad entrada-salida (IOC-NN); 3072 → 128 → 64 → 10, activaciones ELU, pesos intermedios no negativos |
+| Arquitectura | Perceptron multicapa (fully connected), 3072 -> 128 -> 64 -> 10, activacion ELU en capas ocultas |
 | Parametros totales | 402.250 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de secuencia; entrada fija de 32×32×3 píxeles) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (tarea de clasificación de imágenes, sin procesamiento de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de clasificacion de imagenes, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en float64 en PyTorch y NumPy) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `state_dict` (`.pt`) y arrays NumPy (`.npz`) |
+| Formato de pesos | `model.pt` (state_dict de PyTorch, float64), `model.npz` (pesos NumPy, W con forma (n_in, n_out)) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un perceptrón multicapa de tres capas completamente conectadas: una capa de entrada de 3072 dimensiones (imágenes RGB de 32×32 aplanadas), dos capas ocultas de 128 y 64 neuronas con activación ELU, y una capa de salida de 10 neuronas correspondientes a las clases de CIFAR-10. La propiedad IOC se impone restringiendo los pesos intermedios a valores no negativos, lo que hace que la salida sea convexa respecto a la entrada; esta restricción es la innovación técnica central del modelo y permite, en principio, resolver la clasificación como un problema de optimización convexa con garantías de unicidad.
+La red es un perceptron multicapa completamente conectado con dos capas ocultas de 128 y 64 neuronas respectivamente, y una capa de salida de 10 neuronas correspondiente a las clases de CIFAR-10. La entrada se aplana a un vector de 3072 dimensiones (32x32x3). Las capas ocultas usan activacion ELU. El recuento de parametros (402.250) es coherente con esta topologia incluyendo sesgos: 3072x128 + 128 + 128x64 + 64 + 64x10 + 10 = 402.250.
 
-El entrenamiento se realizó sobre CIFAR-10 (60.000 imágenes, 50.000 de entrenamiento y 10.000 de test). El preprocesamiento documentado es: aplanado de la imagen a 3072 dimensiones, escalado a [0, 1] dividiendo por 255,0 y estandarización por característica usando la media y desviación típica del split de entrenamiento (con divisor 1 para características de desviación cero). No se especifica en la información disponible el número de épocas, el optimizador, la tasa de aprendizaje, si se aplicó data augmentation ni si hubo regularización más allá de la restricción de no negatividad. Tampoco se indica si se usó RLHF, DPO o cualquier técnica de alineación, algo que no aplica a un clasificador supervisado.
+El entrenamiento se realizo durante 100 epocas sobre las etiquetas limpias del conjunto de entrenamiento de CIFAR-10 (p = 0). El autor no detalla en la model card el optimizador, la tasa de aprendizaje, el tamano de lote ni si se aplico aumento de datos o regularizacion. Tampoco se especifica si hubo ajuste fino con RLHF/DPO (no aplica a un clasificador de este tipo). El repositorio incluye un fichero `preprocessing.npz` con la media y la desviacion tipica por columna, lo que indica que la normalizacion se calculo sobre el conjunto de entrenamiento y debe replicarse en inferencia.
 
 ## Capacidades
 
-- Clasificación de imágenes en 10 clases de CIFAR-10 (avión, automóvil, pájaro, gato, ciervo, perro, rana, caballo, barco, camión).
-- Inferencia sobre imágenes RGB de 32×32 píxeles, con salida de 10 logits/probabilidades por imagen.
-- Exportación de pesos en dos ecosistemas: PyTorch (`.pt`) y NumPy (`.npz`), lo que permite reimplementar la inferencia sin dependencia de PyTorch.
-- Propiedad de convexidad entrada-salida, útil para análisis teórico y para formulaciones de optimización.
+- Clasificacion de imagenes de 32x32 pixeles en color en una de las 10 clases de CIFAR-10.
+- Inferencia determinista a partir de pesos exportados en PyTorch y NumPy.
+- Reproducibilidad del preprocesado mediante `preprocessing.npz` (media y desviacion tipica por columna).
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agente.
-- No tiene capacidades multilingües ni procesamiento de texto.
-- No dispone de modo de razonamiento (thinking mode), visión general o audio más allá de la clasificación de imágenes de entrada fija.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene capacidades multilingues ni de generacion de texto.
+- No dispone de modo thinking, vision avanzada, audio ni otras capacidades especiales.
+- No soporta imagenes de resolucion distinta de 32x32 sin redimensionado previo.
 
 ## Casos de uso
 
-- Docencia y reproducción de investigación en convexidad: sirve como ejemplo mínimo y verificable de IOC-NN sobre un benchmark conocido, con 402.250 parámetros, para cursos de aprendizaje profundo y artículos sobre redes convexas.
-- Prototipado rápido de clasificación de imágenes de baja resolución: el modelo puede clasificar recortes de 32×32 en pipelines de experimentación, con una huella de memoria mínima (menos de 2 MB de pesos en float32).
-- Validación de pipelines de preprocesamiento: el procedimiento documentado (aplanado, escalado a [0, 1] y estandarización por característica) permite contrastar implementaciones propias de normalización contra los pesos `.npz`.
-- Integración en entornos sin PyTorch: la versión `.npz` permite ejecutar la inferencia con NumPy puro en sistemas embebidos o servicios ligeros donde instalar PyTorch no es viable.
-- Base para estudios de robustez y estabilidad numérica: la restricción de pesos no negativos y la convexidad permiten analizar sensibilidad a perturbaciones de entrada en un entorno controlado.
-- Comparación de arquitecturas en CIFAR-10: como línea base de bajo coste computacional frente a CNN y transformers de visión en experimentos de ablación.
+- Linea base academica para comparar con CNN y transformers de vision sobre CIFAR-10: permite medir la ganancia de arquitecturas convolucionales frente a una red densa con la misma particion de datos.
+- Docencia y ejercicios de aprendizaje profundo: el modelo y sus pesos en NumPy sirven para ilustrar el flujo completo de entrenamiento, preprocesado y exportacion.
+- Pruebas de pipelines de inferencia ligeros: al tener 402.250 parametros, se puede ejecutar en CPU en milisegundos y validar integraciones de servicio sin coste de GPU.
+- Verificacion de preprocesado: el fichero `preprocessing.npz` permite comprobar que una implementacion de inferencia replica exactamente la normalizacion usada en entrenamiento.
+- Experimentos de cuantizacion y compresion: al ser un modelo pequeno, es util para estudiar el impacto de reducir precision (por ejemplo, de float64 a float32 o int8) en la precision de clasificacion.
+- Reproduccion de resultados: con `model.pt` y `config.json` se puede reproducir la precision de test reportada (0,4571) y auditar el proceso de evaluacion.
+- Prototipado de clasificadores de bajo coste en entornos educativos o de investigacion con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye precisión en test, matriz de confusión ni comparación con otras arquitecturas sobre CIFAR-10.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| CIFAR-10 test accuracy | 0,4571 | Precision final reportada por el autor |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,6 MB para los pesos en float32 (402.250 parámetros × 4 bytes); el coste dominante es la activación de la capa de entrada (3072 valores), por lo que la huella total en memoria es inferior a 10 MB.
-- GPU recomendadas: cualquier GPU, incluida una GTX 1050 o una iGPU moderna; el modelo es trivial para A100, H100 o RTX 4090, que quedarían enormemente infrautilizadas.
-- Cabe en cualquier GPU de consumo y también en CPU; no requiere GPU dedicada.
-- Opciones de despliegue: PyTorch nativo (`state_dict`), NumPy puro (`.npz`), exportación a ONNX u otros formatos previa conversión manual; vLLM, llama.cpp, Ollama y TGI no son aplicables porque no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño (tres multiplicaciones matriciales de 3072×128, 128×64 y 64×10) se espera latencia de microsegundos a milisegundos por lote en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 10 MB con pesos en float64 (402.250 parametros x 8 bytes); practicamente despreciable.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere GPU dedicada.
+- Cabe en cualquier GPU de consumo, e incluso en CPU y en dispositivos embebidos.
+- Opciones de despliegue: PyTorch nativo, NumPy (carga directa de `model.npz`), ONNX Runtime si se exporta, o TorchScript.
+- Latencia y throughput estimados: no disponibles de forma oficial; por el tamano del modelo, la inferencia por lote en CPU deberia situarse en el orden de microsegundos a milisegundos por imagen, aunque no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision CIFAR-10 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cifar10-iocnn | 402.250 | 32×32×3 fija | No publicado | MIT | Hugging Face (repo vacío) |
-| ResNet-20 (CIFAR-10) | ~270.000 | 32×32×3 | ~91-92 % top-1 (referencia habitual de la literatura) | Varía según implementación | Múltiples repos públicos |
-| VGG-11 (CIFAR-10) | ~9,2 M | 32×32×3 | ~92-93 % top-1 (referencia habitual) | Varía según implementación | Múltiples repos públicos |
+| CIFAR-10 IOC-NN | 402.250 | no aplica | 0,4571 | MIT | Hugging Face |
+| ResNet-20 (referencia clasica) | ~0,27 M | no aplica | no disponible en la informacion proporcionada | no disponible | Implementaciones publicas |
+| VGG-11 (referencia clasica) | ~9,2 M | no aplica | no disponible en la informacion proporcionada | no disponible | Implementaciones publicas |
 
-Nota: los valores de precisión de ResNet-20 y VGG-11 son referencias generales de la literatura sobre CIFAR-10, no resultados medidos en esta ficha; no se dispone de una comparación directa publicada con cifar10-iocnn. La principal diferencia de este modelo es su propiedad de convexidad entrada-salida, ausente en las CNN convencionales.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada; la comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- No hay métricas de precisión publicadas; no es posible evaluar su calidad frente a CNN estándar en CIFAR-10.
-- El repositorio figura con tamaño 0.0 GB y 0 descargas, por lo que los ficheros `.pt` y `.npz` descritos en la model card pueden no estar accesibles o verificables.
-- La arquitectura MLP sin convoluciones ni atención pierde la estructura espacial de la imagen, lo que limita su precisión frente a CNN y transformers de visión.
-- La restricción de pesos no negativos reduce la capacidad expresiva y puede provocar infraajuste en clases visualmente complejas.
-- Entrada fija de 32×32×3: no admite imágenes de otras resoluciones sin remuestreo previo.
-- No procesa texto ni otros idiomas; no es adecuado para tareas de lenguaje.
-- Riesgo de alucinación no aplica (no es generativo), pero la calibración de probabilidades no está documentada.
-- Sesgos conocidos: no documentados; CIFAR-10 tiene desequilibrios y sesgos de anotación que el modelo heredaría, sin que el autor los describa.
-- Licencia MIT: permite uso comercial y modificación con atribución y conservación del aviso de copyright; aun así, la ausencia de métricas hace arriesgado su uso en producción sin evaluación propia.
+- Precision de test baja (0,4571), muy por debajo de clasificadores convolucionales modernos sobre CIFAR-10; no es adecuado para uso en produccion.
+- Modelo puramente denso: no explota la estructura espacial de la imagen, lo que limita su capacidad de generalizacion.
+- Entrada fija de 32x32x3; cualquier imagen distinta requiere redimensionado y normalizacion con la media y desviacion tipica de `preprocessing.npz`.
+- No hay informacion sobre sesgos del dataset ni sobre la composicion de las clases mas alla de CIFAR-10.
+- Riesgo de alucinacion no aplica (no genera texto), pero si de clasificaciones erroneas con alta confianza.
+- Licencia MIT permite uso comercial, pero el modelo se publica como artefacto academico sin garantias.
+- Repositorio de 0,0 GB y solo 8 descargas: no hay evidencia de validacion por parte de la comunidad.
+- No se documentan hiperparametros de entrenamiento ni semillas, lo que dificulta la reproduccion exacta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SriHarsha2608/cifar10-iocnn
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/SriHarsha2608/cifar10-iocnn
+- Dataset CIFAR-10: https://www.cs.toronto.edu/~kriz/cifar.html

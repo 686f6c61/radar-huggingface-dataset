@@ -2,56 +2,49 @@
 
 ## Resumen
 
-Wuro-Mali-Tanle-v0 es un ajuste fino (fine-tuning) del modelo base maya-research/maya1, publicado por el usuario Panga-Azazia en Hugging Face. Se trata de un modelo de generacion de texto de aproximadamente 3.300 millones de parametros (3.300.928.512 segun los pesos en safetensors), etiquetado con la arquitectura llama y entrenado con la libreria Unsloth, segun los tags del repositorio. El pipeline declarado es text-generation y esta pensado para uso conversacional.
+Wuro-Mali-Tanle-v0 es un modelo de texto a voz (TTS) basado en un LLM, desarrollado por Panga-Azazia como un ajuste fino (finetune) del modelo RobotsMali/Wuro, que a su vez deriva de maya-research/maya1. Su objetivo es la sintesis de voz para lenguas de Mali y de Africa Occidental, un ambito con muy poca cobertura en los sistemas TTS comerciales. El modelo se publica bajo licencia Apache 2.0 y esta orientado a la generacion de audio hablado a partir de texto en idiomas como bambara (bm), bomu (bmq), bobo (bbo), mossi (mos), dogon (dts), kaocine (kao), fulfulde (ffm) y el ingles (en).
 
-El modelo se distribuye bajo licencia Apache 2.0, pero el acceso es restringido: es un repositorio gated que exige aceptar las condiciones en Hugging Face antes de descargar los pesos. El unico idioma declarado es el ingles (en), y el repositorio ocupa 6,6 GB, un tamano coherente con pesos en precision de 16 bits para un modelo de esta escala.
+El modelo cuenta con aproximadamente 3.300 millones de parametros en formato safetensors (13,2 GB de repositorio) y se distribuye a traves de la libreria transformers, con compatibilidad con text-generation-inference y endpoints. La ficha oficial lo etiqueta como text-to-speech y llm-based-tts, lo que indica que la sintesis se aborda como una tarea de generacion de tokens de audio condicionada por texto, un enfoque que ha ganado traccion frente a los pipelines TTS clasicos.
 
-La relevancia de esta ficha es limitada y conviene ser explicito: el modelo no tiene descargas ni likes en el momento de la consulta (0 y 0 respectivamente), no se han publicado resultados de benchmarks en la informacion disponible y no se documentan detalles de contexto, dataset de entrenamiento ni proceso de alineacion. Por tanto, debe evaluarse como un experimento de fine-tuning de la comunidad, no como un modelo listo para produccion sin validacion previa.
+Es relevante ahora porque cubre un hueco claro: la mayoria de los TTS open source se centran en ingles, chino o grandes lenguas europeas, y los idiomas malienses apenas tienen recursos. Wuro-Mali-Tanle-v0 ofrece una base ajustada especificamente para ese contexto, aunque su acceso esta restringido en Hugging Face y requiere aceptar condiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | llama (transformer decoder-only, segun el tag del repositorio) |
-| Parametros totales | 3.300.928.512 (aproximadamente 3,3 B) |
-| Parametros activos | no aplica (no se indica que sea un modelo MoE) |
+| Arquitectura | LLM para TTS (basado en maya-research/maya1, finetune de RobotsMali/Wuro) |
+| Parametros totales | 3.300.928.512 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors; no se listan GGUF ni cuantizaciones precalculadas) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | bm (bambara), bmq (bomu), en (ingles), myk, bbo (bobo), mos (mossi), dts (dogon), kao (kaocine), ffm (fulfulde) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | maya-research/maya1 (fine-tune) |
-| Tamano del repositorio | 6,6 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
-| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo permite afirmar que se trata de un modelo transformer de tipo decoder-only con arquitectura etiquetada como llama y aproximadamente 3,3 mil millones de parametros. El tag `unsloth` indica que el ajuste fino se realizo con la libreria Unsloth, habitualmente empleada para fine-tuning eficiente en memoria mediante tecnicas como LoRA o QLoRA, aunque no se especifica la tecnica concreta, el rango, ni si el resultado es un merge completo de pesos (el tamano del repositorio, 6,6 GB, es compatible con pesos completos en 16 bits).
+El modelo sigue el paradigma de TTS basado en LLM: en lugar de un pipeline acustico clasico (texto a fonemas, fonemas a mel-espectrograma y vocoder), se emplea un modelo de lenguaje que genera directamente representaciones de audio condicionadas por el texto de entrada. La base es maya-research/maya1, un modelo multimodal orientado a voz, sobre el que se ha realizado un finetune especifico (RobotsMali/Wuro) y posteriormente un ajuste adicional por parte de Panga-Azazia para el conjunto de lenguas malienses.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO u otra alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa. El modelo base es maya-research/maya1, cuyas caracteristicas no se detallan en la informacion proporcionada. Tampoco se documenta el proceso de tokenizacion ni el vocabulario empleado.
+No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Los tags del repositorio mencionan el uso de Unsloth para el entrenamiento, lo que sugiere un ajuste eficiente en memoria, y la presencia de text-generation-inference indica que el modelo puede servirse como un LLM estandar. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` y el pipeline `text-generation` indican uso orientado a dialogos multi-turno, sin que se detallen plantillas de chat ni formato de prompt.
-- Modelo base de tipo instruct/chat: al ser un fine-tune de maya-research/maya1, hereda las capacidades del modelo base, que no se especifican en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo se declara ingles (en). No hay evidencia de soporte para otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Compatibilidad de despliegue: los tags incluyen `text-generation-inference` y `endpoints_compatible`, lo que sugiere compatibilidad con TGI y con Inference Endpoints de Hugging Face.
+- Sintesis de voz (text-to-speech) a partir de texto en lenguas malienses y en ingles.
+- Generacion de audio hablado mediante el paradigma llm-based-tts, lo que permite integrarse en stacks de transformers.
+- Soporte multilingue limitado a los idiomas listados: bambara, bomu, bobo, mossi, dogon, kaocine, fulfulde, myk e ingles.
+- Compatibilidad con text-generation-inference y endpoints, lo que facilita el despliegue como servicio.
+- Al estar basado en un LLM, potencialmente hereda capacidades de generacion de texto del modelo base, aunque no se documentan explicitamente.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio de entrada.
 
 ## Casos de uso
 
-Dado que no hay benchmarks, documentacion de contexto ni ejemplos publicados, los casos siguientes son escenarios plausibles para un modelo conversacional de 3,3 B, no aplicaciones validadas. Requieren evaluacion previa por parte del equipo que lo adopte.
-
-- Prototipado rapido de asistentes conversacionales en ingles: el tamano de 3,3 B permite iterar en una unica GPU de gama media, con coste bajo por prueba, antes de decidir si se escala a un modelo mayor.
-- Fine-tuning posterior especifico de dominio: al ser un modelo pequeno y con licencia Apache 2.0, puede servir como punto de partida para especializaciones adicionales sobre un dominio concreto (legal, sanitario, atencion al cliente) sin costes de licencia.
-- Generacion de texto en lote (resumen, reescritura, clasificacion generativa): con un throughput potencialmente alto por su tamano reducido, es adecuado para tareas offline donde la latencia no es critica, siempre que la calidad se valide contra una referencia.
-- Experimentacion academica y reproducibilidad: util como baseline ligero en estudios comparativos de tecnicas de fine-tuning, dado que declara el modelo base y la herramienta de entrenamiento.
-- Despliegue en entornos con recursos limitados: una unica GPU consumer o incluso CPU con cuantizacion a 4 bits puede alojar el modelo, lo que habilita demos locales y entornos de desarrollo sin infraestructura dedicada.
-- Chatbot interno de bajo riesgo: para asistentes de documentacion o ayuda interna donde los errores sean reversibles y exista supervision humana, aprovechando la licencia permisiva.
-- Componente de generacion en pipelines con TGI: el tag `text-generation-inference` apunta a su uso como backend de un servicio HTTP de generacion dentro de una arquitectura ya basada en TGI.
+- Audiolibros y narracion en bambara: el modelo puede convertir texto escrito en bambara a voz, util para producir contenido educativo y literario para hablantes de esa lengua, donde hay escasez de voces sinteticas.
+- Accesibilidad para personas con discapacidad visual en Mali: lectura en voz alta de documentos y noticias en lenguas locales, aprovechando el soporte de varios idiomas malienses en un unico modelo.
+- Locucion automatica para radio comunitaria: generacion de boletines y avisos en mossi, dogon o fulfulde, reduciendo el coste de produccion de audio en emisoras locales.
+- Asistentes de voz para servicios publicos: integracion en lineas de atencion o aplicaciones moviles que respondan en la lengua del usuario, con el ingles como idioma de respaldo.
+- Doblaje y subtitulado accesible: conversion de guiones a voz en kaocine o bobo para contenido formativo, usando la salida del modelo como pista de audio base.
+- Investigacion en TTS de bajos recursos: servir como punto de partida para experimentos de adaptacion a nuevas lenguas africanas, dado que es un finetune abierto sobre una base conocida.
+- Prototipado de interfaces conversacionales multilingues: al ser compatible con text-generation-inference, puede desplegarse detras de una API y combinarse con un ASR para construir un pipeline de voz completo.
 
 ## Benchmarks y rendimiento
 
@@ -59,39 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximaciones calculadas a partir del numero de parametros, no medidas sobre este modelo concreto):
-  - FP16/BF16: aproximadamente 6,6 GB solo para pesos, mas memoria para cache KV y activaciones (dependiente de la longitud de contexto, que no se conoce).
-  - Int8: aproximadamente 3,3 GB de pesos.
-  - 4 bits: aproximadamente 1,7-2 GB de pesos.
-- GPU recomendadas: no disponibles como dato del autor. Por tamano, encaja con comodidad en RTX 4090, RTX 3090, A100 40/80 GB, H100 y L40S; tambien en GPUs de 16 GB (RTX 4060 Ti 16 GB, RTX A4000) y en GPUs de 12 GB (RTX 3060 12 GB) en FP16 con contexto moderado.
-- Cabe en GPU consumer: si. En 4 bits es viable incluso en GPUs de 8 GB, asumiendo que la longitud de contexto permita mantener la cache KV dentro de ese presupuesto.
-- Opciones de despliegue: transformers (libreria declarada), Text Generation Inference (tag `text-generation-inference`), Inference Endpoints (tag `endpoints_compatible`). vLLM, llama.cpp y Ollama son tecnicamente viables por tamano, pero no estan confirmados por el autor y requeririan conversion a GGUF en el caso de llama.cpp/Ollama; no se publican artefactos GGUF en el repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precision completa (fp16): aproximadamente 6,6 GB solo para pesos, mas overhead de activaciones y cache, por lo que se recomiendan 12-16 GB como minimo.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 para despliegues de produccion; RTX 3090/4080 para experimentacion.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en fp16; con cuantizacion a 8 bits o 4 bits podria caber en 8 GB, aunque no se documentan formatos de cuantizacion oficiales.
+- Opciones de despliegue: transformers, text-generation-inference (segun los tags), y potencialmente vLLM o llama.cpp si se generan pesos compatibles, aunque no esta confirmado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de modelos comparables dentro de la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Datos de rendimiento |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Panga-Azazia/Wuro-Mali-Tanle-v0 | 3,3 B | no disponible | apache-2.0 | gated | no disponible |
-| Llama 3.2 3B (referencia de categoria por tamano) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible |
-| Qwen2.5 3B (referencia de categoria por tamano) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible |
-| maya-research/maya1 (modelo base) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Wuro-Mali-Tanle-v0 | 3.300 M | no disponible | Lenguas malienses + en | Apache 2.0 | Gated en HF |
+| RobotsMali/Wuro (base) | no disponible | no disponible | Lenguas malienses | no disponible | HF |
+| maya-research/maya1 (base) | no disponible | no disponible | Multilingue | no disponible | HF |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card descriptiva, ni dataset, ni hiperparametros, ni proceso de alineacion publicados. Cualquier afirmacion sobre su comportamiento debe obtenerse por evaluacion propia.
-- Sesgos conocidos: no disponible. Al no documentarse la composicion del dataset de ajuste fino, no es posible acotar sesgos de dominio, idioma, genero, etnia o ideologia.
-- Riesgo de alucinacion: no cuantificado. Un fine-tune comunitario sin evaluacion publicada de factualidad debe asumirse con riesgo elevado de generar contenido incorrecto con apariencia de verosimilitud.
-- Limitacion de idioma: solo se declara ingles. El uso en castellano u otros idiomas no esta soportado oficialmente y probablemente degrade la calidad, especialmente si el vocabulario del modelo base esta orientado al ingles. Nota: el nombre del modelo (Wuro-Mali-Tanle) sugiere un contexto linguistico de Africa Occidental, pero el repositorio declara unicamente `en`; no hay informacion que permita confirmar ni desmentir esta discrepancia.
-- Limitacion de contexto: longitud de contexto no disponible, lo que impide garantizar conversaciones largas o procesamiento de documentos extensos.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, permisiva para uso comercial. Sin embargo, el acceso es gated y esta sujeto a las condiciones adicionales que el autor establezca en Hugging Face; conviene revisarlas antes de un uso comercial. Ademas, debe verificarse la licencia del modelo base maya-research/maya1, ya que un fine-tune no puede relajar las condiciones del modelo original.
-- Advertencia para produccion: con 0 descargas y 0 likes, el modelo carece de validacion por parte de la comunidad. No se recomienda desplegarlo en produccion sin una bateria propia de evaluaciones (calidad, factualidad, seguridad, sesgo) y sin fijar una revision concreta del repositorio, dado que el autor puede modificar los pesos sin aviso.
-- Trazabilidad: no se indica la revision (commit) de los pesos ni la fecha exacta del entrenamiento; la fecha de creacion del repositorio figura como 2026-09-14.
+- El acceso al modelo esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo.
+- La informacion sobre el dataset de entrenamiento, el numero de tokens y las tecnicas de alineacion es inexistente, lo que dificulta evaluar sesgos y calidad.
+- Riesgo de alucinacion en la generacion de audio: al ser un modelo generativo, puede producir pronunciaciones incorrectas o artefactos en palabras poco frecuentes.
+- Cobertura limitada a los idiomas listados; no se garantiza un comportamiento correcto fuera de ellos.
+- No se documentan pruebas de robustez ante texto con ruido, abreviaturas o code-switching entre lenguas.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base (maya1) y del finetune intermedio (Wuro) por si imponen restricciones adicionales.
+- El numero de descargas (12) y la ausencia de likes sugieren poca validacion por parte de la comunidad; no hay evidencia de uso en produccion.
+- No se dispone de informacion sobre latencia, throughput ni calidad perceptual (MOS) del audio generado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Panga-Azazia/Wuro-Mali-Tanle-v0
-- Modelo base declarado: maya-research/maya1 (referenciado en los tags del repositorio; no se ha recuperado su URL en la busqueda web)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/Panga-Azazia/Wuro-Mali-Tanle-v0
+- Modelo base intermedio: https://huggingface.co/RobotsMali/Wuro
+- Modelo base original: https://huggingface.co/maya-research/maya1

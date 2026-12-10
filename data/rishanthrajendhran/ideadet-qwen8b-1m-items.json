@@ -48,31 +48,5 @@
   "renamed_to": "rishanthrajendhran/IdeaLens-Qwen3.5-9B-PerItem",
   "renamed_at": "2026-11-15T08:29:09.723Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "rishanthrajendhran (Rishanth Rajendhran) - Hugging Face",
-      "url": "https://huggingface.co/rishanthrajendhran",
-      "snippet": "rishanthrajendhran Follow 0 followers · 1 following https://rishanthrajendhran.github.io/ rishanthrajendh rishanthrajendhran"
-    },
-    {
-      "title": "Rishanth Rajendhran",
-      "url": "https://rishanthrajendhran.github.io/",
-      "snippet": "My research focuses on analysing and improving generations by large language models, particularly long-context reasoning, factuality, and reinforcement learning from human/AI feedback."
-    },
-    {
-      "title": "rishanthrajendhran (Rishanth Rajendhran) - Hugging Face",
-      "url": "https://huggingface.co/rishanthrajendhran/datasets",
-      "snippet": "rishanthrajendhran&#x27;s datasets2 Sort: Recently updated rishanthrajendhran/POLARIS Viewer •Updated 22 days ago•1.57k• 83"
-    },
-    {
-      "title": "RishanthRajendhran (Rishanth Rajendhran) · GitHub",
-      "url": "https://github.com/RishanthRajendhran/",
-      "snippet": "RishanthRajendhran has 44 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google&#x27;s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    }
-  ]
+  "sources": []
 }

@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "chisboiz111/poca-SoccerTwos-v2 · Hugging Face",
-      "url": "https://huggingface.co/chisboiz111/poca-SoccerTwos-v2",
-      "snippet": "poca Agent playing SoccerTwos This is a trained model of a poca agent playing SoccerTwos using the Unity ML-Agents Library."
-    },
-    {
-      "title": "keerthimalladi/poca-SoccerTwos · Hugging Face",
-      "url": "https://huggingface.co/keerthimalladi/poca-SoccerTwos",
-      "snippet": "This model was trained using Unity ML-Agents with MA-POCA algorithm for the SoccerTwos environment in the Hugging Face AI vs AI Challenge."
-    },
-    {
-      "title": "poca-SoccerTwos — MMLU 100, HumanEval 100 | Deploy Guide & Hardware Fit ...",
-      "url": "https://openmodelmap.com/model/zhiliang1/poca-soccertwos",
-      "snippet": "poca-SoccerTwos is primarily used for reinforcement-learning. poca-SoccerTwos is an agent model released by zhiliang1, excelling in soccer two-pass combinations and suitable for training football tactical AI."
-    },
-    {
-      "title": "poca-SoccerTwos Open-Source Deep Reinforcement Learning Model ...",
-      "url": "https://model.aibase.com/models/details/1915692709983182850",
-      "snippet": "🚀 ML-Agents: Poca Agent Playing SoccerTwos This is a trained model of a poca agent playing SoccerTwos using the Unity ML-Agents Library, enabling deep reinforcement learning in the SoccerTwos environment."
-    },
-    {
-      "title": "poca-SoccerTwos Open-source Agent - Free Deployment for Enhanced ...",
-      "url": "https://model.aibase.com/models/details/1927650001010561024",
-      "snippet": "🚀 Poca Agent Playing SoccerTwos This is a trained model of a poca agent playing SoccerTwos using the Unity ML-Agents Library. It demonstrates the application of deep reinforcement learning in the SoccerTwos environment."
-    }
-  ]
+  "sources": []
 }

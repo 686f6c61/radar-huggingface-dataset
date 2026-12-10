@@ -2,77 +2,89 @@
 
 ## Resumen
 
-Joseph31415926/nllb_hieroglyph es un modelo de traducción automática neuronal especializado en traducir jeroglíficos egipcios al inglés y viceversa. Está basado en la arquitectura de Facebook NLLB-200 distilled 600M, un modelo de la familia M2M-100 diseñado para traducción multilingüe de alta eficiencia. El modelo fue publicado en julio de 2025 por el usuario Joseph31415926 en Hugging Face y cuenta con 622,3 millones de parámetros.
+El modelo `Joseph31415926/nllb_hieroglyph` es un checkpoint de la familia M2M-100 publicada en Hugging Face bajo la etiqueta `m2m_100`, orientado a tareas de traduccion automatica mediante `text2text-generation`. Lo ha subido el usuario Joseph31415926 y, por el nombre, parece un ajuste fino del modelo NLLB (No Language Left Behind) de Meta orientado a la traduccion de jeroglificos, aunque la model card no lo confirma en ningun momento. El repositorio tiene 12 descargas y 0 likes, y se creo el 8 de octubre de 2026.
 
-La relevancia de este modelo reside en su dominio específico: la traducción de una lengua antigua con un sistema de escritura complejo como los jeroglíficos egipcios. A diferencia de los modelos de traducción generalistas, este modelo ha sido ajustado (fine-tuned) para una tarea muy concreta, lo que lo convierte en una herramienta potencialmente útil para egiptólogos, historiadores y desarrolladores de aplicaciones educativas o de investigación.
+El checkpoint contiene 630.576.128 parametros en formato safetensors, un tamano que encaja con la variante `facebook/nllb-200-distilled-600M` (600M de parametros), no con el modelo NLLB-200 completo de 54B. El repo ocupa 2,5 GB, lo que sugiere pesos en precision fp32 ademas de los ficheros auxiliares del tokenizer.
 
-Sin embargo, la información pública disponible es escasa: la model card es una plantilla automática con campos sin rellenar, no se especifica la licencia, los idiomas exactos soportados ni el proceso de entrenamiento. El tamaño del repositorio (293 GB) sugiere que contiene múltiples versiones de los pesos en formato safetensors, posiblemente en varias precisiones.
+La relevancia practica es limitada y hay que ser honesto: la model card es la plantilla autogenerada de Hugging Face sin rellenar, no hay licencia declarada, no hay idiomas declarados, no hay benchmarks ni documentacion de entrenamiento. Cualquier uso en produccion exigiria una evaluacion manual previa y una verificacion juridica de la licencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | M2M-100 (encoder-decoder transformer) |
-| Parametros totales | 622.307.328 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | jeroglificos egipcios e ingles (segun la descripcion; no se especifican variantes) |
+| Arquitectura | M2M-100 (transformer encoder-decoder, segun el tag `m2m_100` de la libreria transformers) |
+| Parametros totales | 630.576.128 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (M2M-100 usa posiciones sinusoidales; el maximo tipico del tokenizer M2M-100 es de 1024 tokens, pero no se confirma en la model card) |
+| Tipos de cuantizacion | no disponible oficialmente; al ser compatible con transformers puede convertirse a int8/fp16, y a GGUF mediante herramientas externas |
+| Idiomas soportados | no disponibles (el nombre sugiere jeroglificos y probablemente alguna lengua moderna, sin confirmar) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 2,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en facebook/nllb-200-distilled-600M, un modelo de la familia M2M-100 desarrollado por Meta AI para traduccion multilingue. La arquitectura es un transformer encoder-decoder con atencion completa, entrenado originalmente con 200 idiomas y destilado a 600 millones de parametros para reducir el coste de inferencia manteniendo calidad.
+El tag `m2m_100` y la clase de pipeline `text2text-generation` apuntan a un transformer encoder-decoder de traduccion. M2M-100, descrito en el paper arXiv:1910.09700 (Fan et al., 2020), usa un encoder y un decoder con atencion multi-cabeza estandar, embeddings compartidos entre lenguas y un tokenizador SentencePiece con vocabulario multilingue. El checkpoint de 630M parametros es coherente con la variante destilada de NLLB.
 
-El proceso de ajuste fino realizado por el autor para adaptar el modelo a jeroglificos egipcios no esta documentado en la model card. No se proporciona informacion sobre el dataset de entrenamiento, el numero de tokens, las tecnicas de alineacion (RLHF, DPO) ni los hiperparametros utilizados. Dado que se trata de un modelo de traduccion entre un lenguaje antiguo y uno moderno, es probable que el entrenamiento se haya realizado con pares de textos jeroglificos transcritos y su traduccion al ingles, pero este extremo no puede confirmarse.
+No hay informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si hubo RLHF, DPO o ajuste supervisado. Tampoco se documenta el proceso de conversion a jeroglificos ni el par de lenguas objetivo. Todo lo relativo al entrenamiento figura como `[More Information Needed]` en la model card.
 
 ## Capacidades
 
-- Traduccion de jeroglificos egipcios a ingles y viceversa, segun la descripcion del modelo.
-- Generacion de texto en ingles a partir de entrada en jerarquia y en jerarquia a partir de ingles.
-- Soporte de tareas de traduccion directa (text2text-generation) mediante la libreria transformers.
-- No se ha documentado soporte para tool calling, funciones o capacidades de agente.
-- No se ha documentado capacidad de vision (no procesa imagenes de jeroglifos, solo texto).
+- Traduccion automatica texto a texto, presumiblemente entre jeroglificos y alguna lengua moderna, aunque no se especifica.
+- Generacion condicionada por un prefijo de idioma de origen, mecanismo habitual en M2M-100 y NLLB.
+- Al ser un modelo de 630M parametros, no se esperan capacidades de razonamiento, codigo ni matematicas mas alla de lo que pueda arrastrar el modelo base.
+- No hay evidencia de soporte de tool calling ni de function calling.
+- No hay evidencia de modo de razonamiento explicito ni de etiquetas think.
+- Capacidades multilingues: no confirmadas; el modelo base NLLB cubre 200 lenguas, pero el ajuste fino puede haber degradado la mayoria.
+- No se documentan capacidades de vision ni de audio.
 
 ## Casos de uso
 
-- **Investigacion egiptologica**: el modelo puede asistir a egiptologos en la traduccion de inscripciones de templos, tumbas o papiros, acelerando la transcripcion inicial de textos jeroglificos a ingles.
-- **Educacion y divulgacion**: plataformas educativas pueden integrar el modelo para permitir a estudiantes de egiptologia practicar la traduccion de frases jeroglificas y recibir una version en ingles.
-- **Digitalizacion de archivos**: instituciones culturales con colecciones de textos jeroglificos digitalizados pueden usar el modelo como primera pasada de traduccion antes de revision humana.
-- **Restauracion y preservacion**: proyectos de conservacion digital que necesiten indexar o catalogar contenido jeroglifico con descripciones en ingles.
-- **Traduccion de textos academicos**: investigadores que necesiten traducir citas jeroglificas dentro de articulos o libros sin depender de un egiptologo humano para cada pasaje.
-- **Aplicaciones de museos interactivos**: aplicaciones moviles o instalaciones de museos que ofrezcan traducciones instantaneas de piezas con inscripciones jeroglificos.
+- Traduccion experimental de inscripciones jeroglificas: el modelo podria usarse como primer paso para generar una traduccion aproximada de textos cortos, siempre con revision por un egiptologo, dado que no hay evaluacion publicada.
+- Prototipado de pipelines de traduccion con transformers: al ser un checkpoint pequeno (630M), se puede cargar en una GPU consumer y probar rapidamente si el ajuste funciona antes de invertir en modelos mayores.
+- Investigacion academica sobre traduccion de lenguas con pocos recursos: sirve como punto de partida para comparar con otros ajustes de NLLB sobre corpus historicos.
+- Generacion de datos sinteticos para aumentar corpus de jeroglificos: se pueden producir pares adicionales que luego se filtren manualmente.
+- Educacion y divulgacion: una demo interactiva que muestre la dificultad de la traduccion automatica de lenguas antiguas.
+- Benchmark interno de robustez: util para comprobar como se degrada un modelo NLLB destilado cuando se ajusta con datos muy especializados y escasos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se conocen metricas de calidad como BLEU, chrF o COMET para este modelo, ni comparaciones con otras soluciones de traduccion de jeroglificos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: con 622 millones de parametros, el modelo en precision fp16 ocupa aproximadamente 1,2 GB en memoria. Sin embargo, el tamaño del repositorio (293 GB) sugiere que se almacenan multiples cuantizaciones o versiones, lo que no implica que la inferencia necesite esa memoria.
-- **GPU recomendadas**: una GPU consumer de gama media como la RTX 3060 (12 GB) o superior es suficiente para inferencia en fp16. Una RTX 4090 permitiria procesar lotes grandes.
-- **Compatibilidad con consumer GPU**: si, el modelo es relativamente pequeño y cabe en cualquier GPU moderna con al menos 4 GB de VRAM.
-- **Opciones de despliegue**: es compatible con la librería transformers de Hugging Face, por lo que se puede servir con vLLM, TGI, o en entornos locales con PyTorch. No se ha documentado compatibilidad con llama.cpp o GGUF, pero el formato safetensors es estandar.
-- **Latencia y throughput**: no disponible. Al ser un modelo de 600M de parametros, la latencia en una GPU moderna deberia ser del orden de milisegundos por secuencia, pero no hay datos publicados.
+- VRAM estimada para inferencia en fp32: unos 2,5 GB solo de pesos, mas activaciones y cache de atencion; con 4 GB de VRAM deberia bastar para secuencias cortas.
+- VRAM estimada en fp16: alrededor de 1,3 GB de pesos; cabe en cualquier GPU consumer moderna.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060, RTX 4090, A10, L4, A100 o H100; cualquiera con al menos 4 GB de VRAM sirve.
+- Cabe en GPU consumer: si, practicamente en todas las de los ultimos cinco anos.
+- Opciones de despliegue: transformers con `pipeline("text2text-generation")`, vLLM (soporte de encoder-decoder limitado, verificar), TGI (soporte de encoder-decoder limitado), llama.cpp/Ollama solo si se convierte a GGUF.
+- Latencia y throughput: no disponibles; para un modelo de 630M en una RTX 4090 se puede esperar un throughput de decenas a cientos de tokens por segundo, pero no hay medicion publicada.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables especificamente orientados a la traduccion de jeroglificos egipcios. El modelo base facebook/nllb-200-distilled-600M es una alternativa generalista que soporta 200 idiomas pero no jeroglificos. Otras alternativas como Google Translate o herramientas especializadas de egiptologia no son modelos abiertos comparables. Por tanto, la comparativa no esta disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Joseph31415926/nllb_hieroglyph | 630M | no disponible | no disponible | Hugging Face, 12 descargas |
+| facebook/nllb-200-distilled-600M | 600M | 1024 tokens (tokenizer) | CC-BY-NC 4.0 | Hugging Face, ampliamente usado |
+| facebook/m2m100_418M | 418M | 1024 tokens | MIT | Hugging Face |
+| Helsinki-NLP/opus-mt-* | variable (70M-300M) | 512 tokens | CC-BY 4.0 | Hugging Face |
+
+El checkpoint aqui descrito no aporta datos de rendimiento que permitan compararlo cuantitativamente con estas alternativas; la comparacion es estructural.
 
 ## Limitaciones y advertencias
 
-- **Sesgos y precision**: no hay informacion sobre la calidad de las traducciones ni sobre los datos de entrenamiento. Es probable que el modelo tenga limitaciones en la interpretacion de jeroglificos con variantes foneticas, ideogramas o contexto cultural.
-- **Riesgo de alucinacion**: como modelo de lenguaje, puede generar traducciones plausibles pero incorrectas, especialmente con textos fragmentarios o ambiguos.
-- **Alcance limitado**: solo cubre la traduccion entre jeroglificos y ingles; no soporta otros idiomas modernos ni variantes del egipcio antiguo (hieratico, demotico).
-- **Licencia**: no se especifica licencia. Esto impide su uso comercial sin una aclaracion del autor. Se recomienda contactar con el autor antes de integrarlo en produccion.
-- **Informacion documental**: la model card es una plantilla generada automaticamente, sin datos de entrenamiento, evaluacion ni limitaciones. Esto dificulta la confianza en el modelo para usos criticos.
-- **Tamaño del repositorio**: el repositorio ocupa 293 GB, lo que puede indicar multiples versiones o pesos redundantes; se debe descargar solo el checkpoint necesario para inferencia.
+- La model card es la plantilla autogenerada y no contiene informacion sustantiva: no hay descripcion, ni datos de entrenamiento, ni evaluacion.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
+- Idiomas no declarados: no se sabe que pares de lenguas cubre ni con que calidad.
+- Riesgo alto de alucinacion en traduccion de jeroglificos: sin evaluacion, no hay forma de saber si las salidas son fieles o inventadas.
+- Sesgos desconocidos: al no documentarse el corpus, no se pueden evaluar sesgos culturales ni historicos.
+- Contexto limitado por el tokenizer heredado de M2M-100, en torno a 1024 tokens; textos largos requeriran segmentacion.
+- Repositorio con muy poca traccion (12 descargas, 0 likes): no hay comunidad que haya validado el modelo.
+- Fecha de creacion futura respecto a la mayoria de checkpoints publicos (2026), lo que puede indicar un experimento personal sin mantenimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Joseph31415926/nllb_hieroglyph
-- Paper de M2M-100 (arquitectura base): arXiv:1910.09700
-- Modelo base: https://huggingface.co/facebook/nllb-200-distilled-600M
-
-No se encontraron repositorios de codigo, demos o blogs asociados al modelo.
+- Modelo en Hugging Face: https://huggingface.co/Joseph31415926/nllb_hieroglyph
+- Paper de M2M-100 (referenciado en los tags): https://arxiv.org/abs/1910.09700
+- Modelo base probable (NLLB-200 distilled 600M): https://huggingface.co/facebook/nllb-200-distilled-600M
+- Modelo base alternativo (M2M-100 418M): https://huggingface.co/facebook/m2m100_418M
+- Calculadora de impacto de carbono citada en la model card: https://mlco2.github.io/impact

@@ -2,52 +2,53 @@
 
 ## Resumen
 
-PrismParse-35B-A3B es un modelo de lenguaje y vision (VLM) especializado en OCR y parseo de documentos, desarrollado por el usuario flintglass. La version aqui descrita es una cuantizacion GGUF realizada por mradermacher sobre el modelo base original, orientada a su despliegue eficiente en entornos con recursos limitados. El modelo esta disenado para tareas de extraccion estructurada de informacion a partir de imagenes de documentos: tablas, facturas, formulas LaTeX y preguntas sobre documentos (DocVQA).
+PrismParse-35B-A3B es un modelo de lenguaje y visión (VLM) especializado en OCR y parseo de documentos, desarrollado por el usuario flintglass. La versión aquí descrita es una conversión a formato GGUF realizada por mradermacher, que aplica cuantizaciones con imatrix para facilitar su despliegue en entornos con recursos limitados. El modelo resuelve el problema de extraer información estructurada de documentos complejos: tablas, facturas, fórmulas LaTeX y preguntas sobre documentos (DocVQA).
 
-La arquitectura es de tipo Mixture of Experts (MoE), con 34.660.610.688 parametros totales y aproximadamente 3.000 millones de parametros activos por token (el sufijo A3B indica esta activacion). Segun las etiquetas del autor, deriva de la familia Qwen3.5, lo que sugiere una base transformer con atencion estandar y capacidades multimodales. El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+La arquitectura es un transformer de tipo mezcla de expertos (MoE), con 34.660.610.688 parámetros totales y una designación A3B que sugiere aproximadamente 3.000 millones de parámetros activos por token. Está construido sobre la base Qwen3.5, según las etiquetas del repositorio, y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-La relevancia de esta ficha radica en que el repositorio original tiene muy poca documentacion tecnica publicada: no se detallan resultados de benchmarks, composicion del dataset de entrenamiento ni especificaciones completas de contexto. Esta cuantizacion i1-GGUF de mradermacher emplea calibracion con imatrix para preservar la calidad en tasas de compresion agresivas, un aspecto critico en modelos MoE donde los expertos menos activos pueden degradarse desproporcionadamente.
+Su relevancia actual radica en dos factores: por un lado, la especialización vertical en parsing documental, una de las tareas con mayor demanda empresarial; por otro, la disponibilidad de cuantizaciones GGUF desde 7,6 GB hasta 28,6 GB, que permiten ejecutar un modelo de 35B en hardware de consumo con pérdida de calidad controlada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, multimodal (VLM), base Qwen3.5 segun etiquetas |
-| Parametros totales | 34.660.610.688 (34,66 B) |
-| Parametros activos | ~3 B (sufijo A3B) |
+| Arquitectura | Transformer MoE (mezcla de expertos), base Qwen3.5 |
+| Parametros totales | 34.660.610.688 (~34,7B) |
+| Parametros activos | ~3B (designacion A3B, dato no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1 (imatrix): Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | ingles y multilingue (sin listado detallado) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | Ingles y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); pesos originales en safetensors en el modelo base |
+| Formato de pesos | GGUF (cuantizado con imatrix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts multimodal con 34,66 mil millones de parametros totales y aproximadamente 3 mil millones activos por token. La etiqueta qwen3.5 en el repositorio sugiere que la arquitectura deriva de la familia Qwen 3.5, aunque no se dispone de documentacion oficial que confirme la estructura exacta de capas, el numero de expertos por capa ni el mecanismo de enrutamiento. La componente de vision se distribuye mediante archivos mmproj separados en el repositorio estatico de cuantizaciones, lo que confirma que se trata de un VLM con proyector visual independiente.
+El modelo es un transformer con arquitectura de mezcla de expertos (MoE). La nomenclatura 35B-A3B indica 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. La etiqueta `qwen3.5` en el repositorio sugiere que la arquitectura deriva de la familia Qwen3.5, aunque la model card no detalla la configuración interna de expertos, el número de capas ni la dimensión de los embeddings.
 
-No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Las etiquetas del autor (ocr, document-parsing, table-extraction, invoice-extraction, latex-ocr, docvqa) indican un ajuste fino orientado a tareas de extraccion de informacion documental, probablemente mediante instrucciones supervisadas sobre pares imagen-texto. La cuantizacion i1 de mradermacher emplea calibracion imatrix generada con el propio modelo, lo que mejora la preservacion de pesos en cuantizaciones de baja precision respecto a cuantizaciones estaticas.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Las etiquetas del repositorio (`ocr`, `document-parsing`, `table-extraction`, `invoice-extraction`, `latex-ocr`, `docvqa`) indican un ajuste específico orientado a tareas de visión y extracción documental. La cuantización se ha realizado con imatrix, un método que calcula una matriz de importancia para preservar los pesos más relevantes en cuantizaciones agresivas.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos.
-- Parseo estructurado de documentos: extraccion de campos, secciones y jerarquias.
-- Extraccion de tablas a formatos estructurados (Markdown, CSV, JSON).
-- Extraccion de datos de facturas (invoice extraction): campos como importes, fechas, emisores y lineas de detalle.
-- OCR de formulas matematicas a LaTeX.
-- Document VQA: respuesta a preguntas formuladas sobre el contenido de una imagen de documento.
-- Generacion de texto conversacional multi-turno.
-- Soporte multilingue segun etiquetas, aunque el autor solo declara ingles de forma explicita.
-- Capacidades de tool calling y agentes: no confirmadas en la informacion disponible.
+- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos.
+- Parseo de documentos estructurados: extracción de campos y secciones.
+- Extracción de tablas a partir de imágenes o PDFs.
+- Extracción de datos de facturas (invoice extraction).
+- OCR de fórmulas matemáticas y conversión a LaTeX.
+- Respuesta a preguntas sobre documentos (DocVQA).
+- Procesamiento de entrada visual (VLM), combinando imagen y texto.
+- Conversación multi-turno (etiqueta `conversational`).
+- Soporte multilingüe, con ingles como idioma principal.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
 
 ## Casos de uso
 
-- Digitalizacion de facturas en departamentos de contabilidad: el modelo recibe la imagen de la factura y devuelve los campos estructurados (numero, fecha, importes, lineas de detalle), lo que permite alimentar un ERP sin intervencion manual. Es adecuado por su ajuste especifico en invoice-extraction.
-- Extraccion de tablas de informes financieros: a partir de capturas o escaneos de PDF, el modelo transcribe tablas a Markdown o JSON para su posterior carga en bases de datos o hojas de calculo.
-- Conversion de articulos cientificos a LaTeX: el modelo puede transcribir formulas y ecuaciones de imagenes a codigo LaTeX, util para investigadores que digitalizan documentos impresos o capturas de pantalla.
-- Atencion al cliente sobre documentos: un usuario sube una imagen de su contrato o recibo y el modelo responde preguntas concretas sobre clausulas o importes (DocVQA), reduciendo la carga del equipo de soporte.
-- Procesamiento por lotes de archivos historicos: el modelo puede integrarse en pipelines de digitalizacion masiva de archivos escaneados, extrayendo metadatos y texto estructurado de cada pagina.
-- Validacion de documentos en procesos KYC: verificacion de que los datos extraidos de un documento de identidad o comprobante coinciden con los introducidos por el usuario, usando el modelo como extractor previo a las reglas de negocio.
-- Automatizacion de la entrada de datos en back-office: su naturaleza MoE con ~3 B de parametros activos permite desplegarlo en infraestructura modesta manteniendo calidad de un modelo de 35 B, lo que lo hace viable para volumenes altos de documentos diarios.
+- Digitalización de facturas en un ERP: el modelo recibe la imagen de la factura y devuelve los campos estructurados (emisor, CIF, base imponible, IVA, total), eliminando plantillas de OCR posicional específicas por proveedor.
+- Extracción de tablas de informes financieros: convierte tablas en imágenes de PDF a CSV o Markdown, adecuado para pipelines de análisis de datos donde el formato de origen varía entre trimestres.
+- Conversión de apuntes científicos a LaTeX: el modelo reconoce fórmulas manuscritas o impresas y las transcribe a LaTeX, útil para digitalizar material académico y publicaciones.
+- Atención al cliente sobre documentación: con la etiqueta `conversational`, puede responder preguntas multi-turno sobre un contrato o póliza aportada como imagen, integrado en un chatbot de soporte.
+- Automatización de DocVQA en seguros: responder preguntas del tipo "¿cuál es la fecha de vencimiento de esta póliza?" directamente sobre el escaneo, reduciendo la revisión manual.
+- Procesamiento por lotes en local: con la cuantización Q4_K_M (21,3 GB) puede desplegarse en una estación de trabajo con una sola GPU de 24 GB para digitalizar archivos documentales sin enviar datos a la nube.
+- Preprocesado para RAG documental: extraer texto y estructura de PDFs escaneados antes de indexarlos en un sistema de recuperación aumentada.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Para el modelo completo en Q4_K_M se estiman aproximadamente 20-22 GB; en Q2_K, en torno a 12-13 GB; en Q6_K, unos 28-30 GB. Estas cifras son estimaciones a partir del tamano de parametros y no estan confirmadas por el autor.
-- GPU recomendadas: A100 40 GB o H100 para cuantizaciones altas (Q6_K, Q5_K_M) con contexto largo; RTX 4090 (24 GB) para Q4_K_M; RTX 3090 (24 GB) equivalente.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas para cuantizaciones Q4 y Q5; en tarjetas de 12-16 GB solo con cuantizaciones IQ2/IQ3, con perdida notable de calidad.
-- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, llama-cpp-python), asi como servidores compatibles con la API de endpoints. Para el modelo base en safetensors, vLLM o TGI si soportan la arquitectura Qwen3.5 multimodal.
-- Latencia y throughput: no disponibles. Al ser MoE con ~3 B activos, el throughput por token deberia ser sustancialmente mayor que un denso de 35 B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia según cuantización: IQ1_S ~7,6 GB, IQ2_M ~11,8 GB, IQ3_M ~15,5 GB, IQ4_XS ~18,8 GB, Q4_K_M ~21,3 GB, Q5_K_M ~24,8 GB, Q6_K ~28,6 GB. Añadir margen para el contexto KV cache y el proyector visual.
+- GPU recomendadas: A100 40/80 GB o H100 para la versión Q6_K con contexto largo; RTX 4090 (24 GB) para Q4_K_M o Q5_K_S; RTX 3090 (24 GB) equivalente.
+- GPU de consumo: sí, cabe en RTX 4090/3090 con Q4_K_M; en GPUs de 16 GB solo con cuantizaciones IQ3 o inferiores, con pérdida de calidad notable.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el repo original (no cuantizado) usa transformers.
+- Latencia y throughput: no disponible. Al ser MoE con ~3B activos, la velocidad por token debería ser superior a la de un modelo denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Especialidad | Licencia |
 |---|---|---|---|---|
-| PrismParse-35B-A3B (este) | 34,66 B totales / ~3 B activos | no disponible | Apache 2.0 | OCR y parseo de documentos |
-| Qwen2.5-VL-32B | 32 B densos | 128 K (segun documentacion publica de Qwen) | Apache 2.0 | VLM generalista |
-| InternVL2.5-38B | 38 B densos | 32 K (segun documentacion publica) | MIT | VLM generalista |
-| Nougat / Donut | <1 B | limitado | MIT / Apache 2.0 | OCR academico especializado |
+| PrismParse-35B-A3B (este) | ~34,7B (MoE, ~3B activos) | no disponible | OCR, parseo documental, DocVQA | Apache 2.0 |
+| Qwen2.5-VL-32B | 32B denso | 128K (según familia) | VLM generalista | Apache 2.0 |
+| InternVL2.5-38B | 38B denso | no disponible | VLM generalista | MIT |
+| Pixtral-12B | 12B denso | 128K | VLM generalista | Apache 2.0 |
 
-La comparativa con modelos generalistas es aproximada: PrismParse esta especializado en documentos y su naturaleza MoE le otorga una ventaja de eficiencia en inferencia frente a densos de tamano similar. No se dispone de datos de rendimiento comparativo publicados.
+Los datos de los modelos comparables corresponden a sus familias publicadas; no se dispone de comparaciones directas de rendimiento con PrismParse en la información proporcionada. La ventaja diferencial de PrismParse es la especialización en parsing documental y su eficiencia MoE, que reduce el coste de inferencia frente a los VLM densos de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados que permitan verificar la calidad real en tareas de OCR o DocVQA frente a alternativas.
-- El autor solo declara ingles de forma explicita; el soporte multilingue es una etiqueta sin detalle, por lo que el rendimiento en castellano no esta garantizado.
-- La longitud de contexto no esta documentada, lo que impide planificar su uso con documentos de muchas paginas.
-- Riesgo de alucinacion en la extraccion de campos: en documentos con baja calidad de escaneo o tablas complejas, el modelo puede inventar valores; se recomienda validacion posterior.
-- Las cuantizaciones IQ1 e IQ2 pueden degradar significativamente la calidad en tareas de OCR, donde la precision en la transcripcion es critica; se recomienda Q4_K_M o superior para produccion.
-- Los archivos mmproj (proyector visual) estan en el repositorio estatico, no en este; es necesario descargarlos por separado para usar la componente de vision.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base no incluye garantias ni soporte oficial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- No se han publicado evaluaciones independientes de sesgo ni de tasas de alucinación; en tareas de extracción documental, un campo inventado puede tener consecuencias directas en facturación o contabilidad.
+- El idioma principal es el inglés; el soporte multilingüe está declarado pero no cuantificado, por lo que el rendimiento en castellano no está verificado.
+- La longitud de contexto no está documentada, lo que impide planificar el procesamiento de documentos de muchas páginas sin pruebas previas.
+- Las cuantizaciones por debajo de Q4 pierden calidad de forma apreciable; el propio autor advierte que IQ1 e IQ2 son "para desesperados" y que Q2_K_S es de muy baja calidad.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia de los datos de entrenamiento del modelo base, no detallada en la model card.
+- El repositorio ocupa 371,2 GB por incluir todas las cuantizaciones; la descarga debe hacerse archivo por archivo.
+- El modelo no incluye información sobre el proyector visual en las cuantizaciones (etiqueta `skip_mmproj` vacía), por lo que la capacidad de visión debe validarse con el runtime elegido.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/PrismParse-35B-A3B-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/PrismParse-35B-A3B-i1-GGUF
 - Modelo base: https://huggingface.co/flintglass/PrismParse-35B-A3B
-- Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/PrismParse-35B-A3B-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#PrismParse-35B-A3B-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/PrismParse-35B-A3B-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#PrismParse-35B-A3B-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Notas sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

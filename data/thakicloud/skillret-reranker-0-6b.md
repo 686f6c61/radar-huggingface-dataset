@@ -2,103 +2,109 @@
 
 ## Resumen
 
-SkillRet-Reranker-0.6B es un modelo de reranking (cross-encoder) desarrollado por ThakiCloud, especializado en la recuperación de *skills* (habilidades) para agentes de IA. Dado un requerimiento de usuario en lenguaje natural y un documento de skill candidato, el modelo puntúa la relevancia y utilidad del skill para esa petición. Se presenta como la segunda etapa de un pipeline de recuperación de dos fases, situándose detrás de un retriever de primera etapa como SkillRet-Embedding-0.6B o SkillRet-Embedding-8B.
+SkillRet-Reranker-0.6B es un modelo de reranking (cross-encoder) especializado en la recuperación de skills para agentes LLM. Lo desarrolla ThakiCloud y se obtiene por fine-tuning de Qwen/Qwen3-Reranker-0.6B sobre el split de entrenamiento del benchmark SkillRet. Su función es puntuar pares (petición del usuario, documento de skill) y ordenar los candidatos que devuelve un recuperador de primera etapa, como SkillRet-Embedding-0.6B o SkillRet-Embedding-8B.
 
-El modelo es un fine-tuning de Qwen/Qwen3-Reranker-0.6B, con 595.776.512 parámetros totales (aproximadamente 0,6B) y una longitud máxima de secuencia de 8.192 tokens. Mantiene la interfaz de puntuación del Qwen3-Reranker original: el score se obtiene de la probabilidad del token `yes` frente al token `no`, lo que lo hace compatible con el código de inferencia existente para la familia Qwen3-Reranker.
+El modelo resuelve un problema concreto en pipelines de agentes: cuando un agente debe seleccionar entre miles de skills disponibles (herramientas, procedimientos o documentos SKILL.md), un embedding de primera etapa recupera un conjunto amplio de candidatos y este reranker decide cuáles son realmente relevantes. Con 595.776.512 parámetros y una interfaz de scoring heredada de Qwen3-Reranker (probabilidad del token `yes` frente a `no`), se posiciona como una segunda etapa ligera y desplegable en CPU.
 
-Su relevancia actual radica en que forma parte de la publicación del benchmark SkillRet (arXiv:2605.05726), un conjunto de datos a gran escala para evaluar sistemas de recuperación de skills en agentes LLM. El modelo está pensado para entornos donde un agente debe seleccionar, entre miles de skills disponibles, cuáles son pertinentes para una tarea concreta, y se distribuye con licencia Apache 2.0.
+Es relevante ahora porque la familia SkillRet apuesta por modelos pequeños que funcionan sin GPU: la recuperación de skills en agentes es una tarea de alto volumen y baja latencia que no justifica modelos de 8B en cada consulta. El modelo se publica bajo licencia Apache 2.0 y está documentado en el informe técnico SkillRet (arXiv:2605.05726).
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), adaptado como cross-encoder de ranking |
+| Arquitectura | Transformer decoder-only (Qwen3) configurado como cross-encoder de scoring |
 | Parámetros totales | 595.776.512 |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (longitud máxima de secuencia en entrenamiento e inferencia) |
-| Tipos de cuantización | no disponible (el repo contiene safetensors en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Longitud de contexto | 8.192 tokens en el ejemplo de uso (max_length) |
+| Tipos de cuantización | no disponible (pesos en safetensors, bfloat16 en el ejemplo) |
+| Idiomas soportados | inglés |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamaño del repositorio | 1,2 GB |
+| Pipeline | text-ranking |
+| Modelo base | Qwen/Qwen3-Reranker-0.6B |
+| Dataset de entrenamiento | ThakiCloud/SKILLRET |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-Reranker-0.6B, un transformer decoder-only de la familia Qwen3 reutilizado como cross-encoder: la query y el documento se concatenan en un único prompt con formato de chat (`<Instruct>`, `<Query>`, `<Document>`), y la puntuación de relevancia se extrae de los logits del último token, comparando la probabilidad de `yes` frente a `no` mediante un log-softmax sobre ambos. No se trata de un modelo generativo en producción, sino de un scorer de pares query-documento.
+El modelo parte de Qwen3-Reranker-0.6B, un transformer decoder-only que se emplea como cross-encoder: se concatenan instrucción, consulta y documento en una plantilla de chat de Qwen, y la puntuación de relevancia se obtiene de la probabilidad relativa de los tokens `yes` y `no` en la última posición. La plantilla incluye etiquetas think vacías antes de la respuesta, tal como espera el modelo base.
 
-El fine-tuning se realizó sobre el split de entrenamiento del benchmark SkillRet, con 63.259 queries y 10.123 skills. El objetivo es entropía cruzada binaria sobre P(`yes`) para cada par query-skill. Los negativos duros se minaron a partir de cuatro retrievers (SkillRet-Embedding-0.6B, SkillRet-Embedding-8B, Qwen3-Embedding-8B y harrier-oss-v1-0.6b): se fusionaron los rangos 21-60 de cada retriever en un pool de candidatos no relevantes y se muestrearon 15 negativos por positivo. El entrenamiento se ejecutó en 4 GPUs NVIDIA B200 con DDP, batch efectivo de 384 (96 por dispositivo), learning rate 2e-5, warmup ratio 0,1, una época, precisión BF16 y longitud máxima de 8.192 tokens. Cada documento de skill se formatea como `name | description | SKILL.md body`, la misma representación que usan los modelos de embedding de SkillRet.
+El fine-tuning se realizó sobre el split de entrenamiento del benchmark SkillRet, con 63.259 consultas y 10.123 skills, usando entropía cruzada binaria sobre P(`yes`) para cada par consulta-skill. Los negativos duros se minaron a partir de cuatro recuperadores (SkillRet-Embedding-0.6B, SkillRet-Embedding-8B, Qwen3-Embedding-8B y harrier-oss-v1-0.6b): se fusionaron los rangos 21-60 de cada uno en un pool de candidatos no relevantes y se muestrearon 15 negativos por positivo. Cada skill se representa como `name | description | SKILL.md body`, la misma representación que usan los modelos de embedding de la familia.
 
 ## Capacidades
 
-- Puntuación de relevancia query-skill mediante cross-encoding, con salida en el rango [0, 1] (probabilidad de `yes`).
-- Reranking de candidatos devueltos por un retriever de primera etapa (diseñado para rescoring del top-20).
-- Manejo de documentos de skill largos gracias a la ventana de 8.192 tokens.
-- Compatibilidad con la interfaz de puntuación de Qwen3-Reranker (mismo formato de prompt y extracción de logits).
-- Integración en pipelines de recuperación de dos etapas (embedding + reranker).
-- Soporte de procesamiento por lotes de pares query-documento con padding y truncación `longest_first`.
-- No se documentan capacidades de generación de texto, tool calling, agentes multi-paso, visión, audio ni modo thinking más allá del bloque `<think>` vacío usado en el formato de prompt.
+- Reranking de pares consulta-skill: devuelve una puntuación de relevancia en [0, 1] por cada par, lista para ordenar candidatos.
+- Segunda etapa en pipelines de recuperación: diseñado para reordenar el top-20 devuelto por un retriever de primera etapa.
+- Comprensión de peticiones de usuario en lenguaje natural y de documentos de skill estructurados (nombre, descripción y cuerpo SKILL.md).
+- Scoring por lotes: la función de ejemplo procesa una lista de documentos por consulta en una sola pasada.
+- Integración con Transformers mediante AutoModelForCausalLM y AutoTokenizer.
+- No soporta tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido: es un modelo de ranking, no un generador de propósito general.
+- Capacidad multilingüe limitada al inglés según la model card.
 
 ## Casos de uso
 
-- Selección de skills en agentes LLM: dado un requerimiento de usuario, el agente recupera primero un conjunto amplio de skills candidatas con un modelo de embedding y luego usa este reranker para ordenar el top-20 y elegir las más pertinentes antes de ejecutar la tarea.
-- Enrutamiento de herramientas en asistentes: en un sistema con catálogo de herramientas o skills, el modelo puntúa qué herramienta encaja mejor con la petición, reduciendo llamadas erróneas a funciones irrelevantes.
-- Construcción de sistemas RAG sobre documentación de skills: el reranker afina la recuperación de fragmentos de `SKILL.md` para que el agente reciba contexto relevante y no ruido.
-- Evaluación y benchmarking de retrievers: al ser parte del release de SkillRet, se usa para medir la calidad de pipelines de recuperación de skills con métricas NDCG, Recall y Completeness.
-- Filtrado de candidatos en pipelines de CI/CD de agentes: integrado como etapa de scoring para validar que las skills registradas en un repositorio se recuperan correctamente ante consultas de prueba.
-- Despliegue en CPU o GPUs modestas para prototipos: con 0,6B parámetros, permite montar un pipeline de dos etapas en infraestructura limitada, aceptando la latencia adicional del reranking.
-- Deduplicación y ordenación de resultados en buscadores internos de skills: el score continuo permite umbralizar y descartar candidatos por debajo de una probabilidad de relevancia.
+- Selección de herramientas en agentes LLM: tras recuperar 20-60 skills candidatas con un embedding, el reranker las reordena para que el agente invoque la más adecuada; su tamaño de 0,6B permite ejecutarlo en cada turno sin penalizar la latencia.
+- Enrutado de peticiones en plataformas de skills: en un catálogo de miles de skills (el benchmark evalúa sobre 6.006), el modelo decide qué skill responde mejor a cada consulta entrante antes de derivarla al ejecutor correspondiente.
+- Despliegue en CPU para servicios de alto volumen: al ser un modelo pequeño, puede servirse en infraestructura sin GPU, lo que abarata la etapa de reranking en sistemas con muchas consultas por segundo.
+- Filtrado de ruido en recuperación híbrida: combinado con Qwen3-Embedding-8B o SkillRet-Embedding-8B como primera etapa, corrige falsos positivos que el embedding coloca en posiciones altas.
+- Construcción de asistentes de documentación interna: dado un repositorio de procedimientos (SKILL.md), el modelo puntúa qué documento responde a la pregunta del empleado y permite mostrar los tres primeros con confianza calibrada.
+- Evaluación y depuración de pipelines de agentes: sus puntuaciones permiten medir si la primera etapa recupera los candidatos correctos y aislar si un fallo viene del retriever o del selector final.
+- Prototipado rápido de sistemas RAG de skills: la interfaz de scoring es idéntica a la de Qwen3-Reranker, por lo que se puede sustituir el modelo base por este fine-tuning sin cambiar el código de integración.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el split de evaluación del benchmark SkillRet (4.392 queries, 6.006 skills), con el reranker re-puntuando el top-20 devuelto por SkillRet-Embedding-8B:
+Resultados declarados por el autor en el split de evaluación de SkillRet (4.392 consultas, 6.006 skills), rerankeando el top-20 de SkillRet-Embedding-8B. No son resultados de MTEB y no están verificados de forma independiente.
 
-| Modelo | NDCG@5 | NDCG@10 | NDCG@15 |
-|---|---|---|---|
-| SkillRet-Embedding-8B, sin reranking | 0,8458 | 0,8644 | 0,8695 |
-| + SkillRet-Reranker-0.6B (este modelo) | 0,8610 | 0,8774 | 0,8821 |
+| Métrica | Valor |
+|---|---|
+| nDCG@5 | 0,8610 |
+| nDCG@10 | 0,8774 |
+| nDCG@15 | 0,8821 |
+| Recall@5 | 0,8928 |
+| Recall@10 | 0,9357 |
+| Recall@15 | 0,9510 |
+| Completeness@5 | 0,8206 |
+| Completeness@10 | 0,8896 |
+| Completeness@15 | 0,9128 |
 
-Métricas completas del modelo:
-
-| Métrica | @5 | @10 | @15 |
-|---|---|---|---|
-| NDCG | 0,8610 | 0,8774 | 0,8821 |
-| Recall | 0,8928 | 0,9357 | 0,9510 |
-| Completeness | 0,8206 | 0,8896 | 0,9128 |
+Latencia declarada: aproximadamente 0,8 s por consulta al repuntuar 20 candidatos en una GPU B200.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en BF16 (pesos de 0,6B), más memoria para activaciones y lotes de pares de hasta 8.192 tokens; con lotes grandes la VRAM efectiva puede superar varios GB.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para lotes pequeños; el entrenamiento se realizó en 4× NVIDIA B200, pero la inferencia no requiere ese hardware.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o similares con suficiente VRAM para el tamaño de lote elegido.
-- Opciones de despliegue: transformers (código de referencia de la model card); no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI, y al no publicarse pesos GGUF no se garantiza su uso en llama.cpp/Ollama.
-- Latencia y throughput: según el autor, re-puntuar 20 candidatos tarda aproximadamente 0,8 s por query en una B200; en GPUs de consumo la latencia será mayor y en CPU puede ser prohibitiva para despliegues sensibles a latencia.
+- VRAM estimada en bfloat16: en torno a 1,2 GB de pesos más overhead de activaciones y KV cache; cabe holgadamente en cualquier GPU consumer con 4 GB o más.
+- GPU recomendadas: cualquier GPU moderna; el autor reporta 0,8 s por consulta con 20 candidatos en una B200. En RTX 4090, A100 o H100 el rendimiento será sobradamente suficiente para uso interactivo.
+- CPU: el modelo está pensado para ejecutarse en CPU según el blog de ingeniería de ThakiCloud; el throughput exacto en CPU no está disponible.
+- Despliegue: Transformers (probado en la model card), con posibilidad de exportar a otros runtimes; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI, por lo que deben validarse.
+- Cuantización: no se publican variantes GGUF ni cuantizadas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Notas |
 |---|---|---|---|---|---|
-| SkillRet-Reranker-0.6B | 0,6B | 8.192 | Reranker de skills para agentes | Apache 2.0 | Hugging Face (ThakiCloud) |
-| Qwen3-Reranker-0.6B | 0,6B | no disponible en la información proporcionada | Reranker genérico | no disponible en la información proporcionada | Hugging Face (Qwen) |
-| SkillRet-Embedding-0.6B | 0,6B | no disponible en la información proporcionada | Retriever de primera etapa (embedding) | no disponible en la información proporcionada | Hugging Face (ThakiCloud) |
-| SkillRet-Embedding-8B | 8B | no disponible en la información proporcionada | Retriever de primera etapa (embedding) | no disponible en la información proporcionada | Hugging Face (ThakiCloud) |
+| SkillRet-Reranker-0.6B | 0,6B | 8.192 tokens (ejemplo) | Reranking de skills | Apache 2.0 | Fine-tune de Qwen3-Reranker-0.6B sobre SkillRet |
+| Qwen3-Reranker-0.6B | 0,6B | no disponible | Reranking general | Apache 2.0 | Modelo base; interfaz de scoring idéntica |
+| SkillRet-Embedding-0.6B | 0,6B | no disponible | Recuperación de primera etapa | no disponible | Bi-encoder; complementario, no sustituto |
+| SkillRet-Embedding-8B | 7,6B | no disponible | Recuperación de primera etapa | no disponible | Mayor coste; el reranker evalúa su top-20 |
 
 ## Limitaciones y advertencias
 
-- Optimizado para consultas y skills en inglés; el rendimiento en otros idiomas no está documentado y probablemente sea inferior.
-- El reranking es sustancialmente más lento que la recuperación de primera etapa: unos 0,8 s por query para 20 candidatos en una B200, lo que puede ser inadecuado en despliegues sensibles a latencia, donde conviene usar solo el modelo de embedding.
-- Riesgo de alucinación no aplica en el sentido generativo, pero el score puede ser poco fiable fuera de la distribución del benchmark SkillRet (dominios o formatos de skill distintos).
-- La calidad depende de la etapa de recuperación previa: si el retriever de primera etapa no incluye el skill correcto en el top-20, el reranker no puede recuperarlo.
-- No se documentan sesgos específicos; al entrenarse sobre un dataset concreto de skills, puede heredar sesgos de composición de ese corpus.
-- Licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantías ni soporte por parte del autor.
-- No se publican pesos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue en entornos sin GPUs o con herramientas que dependan de esos formatos.
-- El uso de `AutoModelForCausalLM` con la extracción de logits del último token requiere replicar exactamente el formato de prompt; desviaciones en el template pueden degradar la puntuación.
+- Solo inglés: la model card declara únicamente este idioma, por lo que el rendimiento en castellano u otros idiomas no está validado.
+- Dominio restringido: está entrenado para recuperación de skills de agentes; su comportamiento en reranking genérico (búsqueda web, RAG de documentos) no se ha evaluado.
+- Métricas no verificadas: los resultados del model-index están marcados como no verificados y provienen del propio autor; no hay comparación independiente con otros rerankers.
+- Riesgo de alucinación bajo: al ser un cross-encoder de scoring no genera texto libre, pero puede asignar puntuaciones altas a skills superficialmente similares si el solapamiento léxico es alto.
+- Sesgos: no se documentan análisis de sesgo; al entrenarse sobre un benchmark sintético o curado de skills, puede heredar los sesgos de su composición.
+- Dependencia de la primera etapa: su calidad está acotada por el top-20 que recibe; si el retriever no incluye la skill correcta, el reranker no puede recuperarla.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset SkillRet si se redistribuye el modelo entrenado.
+- Sin soporte documentado para cuantización ni para servidores de inferencia de alto rendimiento; en producción habría que validar el pipeline de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThakiCloud/SKILLRET-Reranker-0.6B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+- Recuperador de primera etapa 0.6B: https://huggingface.co/ThakiCloud/SKILLRET-Embedding-0.6B
+- Recuperador de primera etapa 8B: https://huggingface.co/ThakiCloud/SKILLRET-Embedding-8B
+- Colección de la familia SkillRet: https://huggingface.co/collections/ThakiCloud/skillret-agent-skill-retrieval-6a9e6ef5b1f1e4eb3954848a
 - Dataset SkillRet: https://huggingface.co/datasets/ThakiCloud/SKILLRET
-- Retriever SkillRet-Embedding-0.6B: https://huggingface.co/ThakiCloud/SKILLRET-Embedding-0.6B
-- Retriever SkillRet-Embedding-8B: https://huggingface.co/ThakiCloud/SKILLRET-Embedding-8B
-- arXiv (informe técnico): https://arxiv.org/abs/2605.05726
-- Blog técnico (inglés): https://thakicloud.com/tech-blog/en/llmops/skillret-small-family-cpu-skill-retrieval/
-- Blog técnico (coreano): https://thakicloud.com/tech-blog/ko/llmops/skillret-small-family-cpu-skill-retrieval/
+- Informe técnico (arXiv): https://arxiv.org/abs/2605.05726
+- Blog de ingeniería (inglés): https://thakicloud.com/tech-blog/en/llmops/skillret-small-family-cpu-skill-retrieval/
+- Blog de ingeniería (coreano): https://thakicloud.com/tech-blog/ko/llmops/skillret-small-family-cpu-skill-retrieval/

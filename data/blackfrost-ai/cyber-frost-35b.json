@@ -36,9 +36,9 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 351,
-  "downloads_30d": 1728,
-  "trending_score": 141,
+  "likes": 360,
+  "downloads_30d": 1964,
+  "trending_score": 143,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
   "storage_bytes": 124204275842,
@@ -57,5 +57,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Zero Knowledge Proofs for KYC Compliance - Medium",
+      "url": "https://medium.com/@charles.adjovu/zero-knowledge-proofs-for-kyc-compliance-b83a130fe745",
+      "snippet": "Mar 20, 2022 · Zero knowledge proofs can improve compliance with KYC procedures while also reducing the risk of cyberattacks on …"
+    }
+  ]
 }

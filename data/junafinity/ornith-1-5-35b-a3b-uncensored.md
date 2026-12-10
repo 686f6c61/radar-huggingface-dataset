@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-uncensored es una variante del modelo Ornith-1.5-35B-A3B, desarrollada por el usuario junafinity mediante un proceso de abliteration (abliterix) para eliminar los mecanismos de censura y rechazo del modelo original. El modelo base, creado por ornith-ai, es un modelo de razonamiento multimodal de tipo mixture-of-experts (MoE) con aproximadamente 35.950 millones de parámetros totales, de los cuales solo unos 3.000 millones se activan por token. Está diseñado para tareas de razonamiento complejo, generación de código, agente autónomo y comprensión de imágenes, y forma parte de la familia Ornith-1.5 que introduce un bucle de auto-mejora (self-scaffolding y self-improvement).
+Ornith-1.5-35B-A3B-uncensored es un ajuste fino (finetune) del modelo multimodal Ornith-1.5-35B-A3B, desarrollado por el usuario junafinity y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de una variante "abliterated" y "uncensored", es decir, con las capas de rechazo y alineación de seguridad atenuadas o eliminadas mediante técnicas de abliteration, orientada a usos donde el modelo base aplicaría filtros de contenido. El modelo conserva la arquitectura del original, identificada en los metadatos como `qwen3_5_moe`, lo que sugiere una arquitectura Mixture of Experts derivada de la familia Qwen 3.5.
 
-La relevancia de esta versión "uncensored" radica en que elimina las restricciones de contenido del modelo base, lo que permite su uso en escenarios donde se requiere generación de texto sin filtros, como investigación de seguridad, análisis de contenido sensible o desarrollo creativo sin limitaciones. El modelo está disponible bajo licencia Apache 2.0, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face. Se distribuye en formato safetensors y existe una versión cuantizada GGUF-8bit del mismo autor.
+El modelo cuenta con 35.951.822.704 parámetros totales según los pesos en safetensors, y el sufijo A3B indica aproximadamente 3.000 millones de parámetros activos por token, coherente con un diseño MoE disperso. El repositorio ocupa 71,9 GB, lo que corresponde a pesos en precisión de 16 bits. La pipeline declarada es `image-text-to-text`, por lo que mantiene capacidad de entrada de imágenes junto con texto.
+
+Su relevancia es acotada: se publicó el 24 de agosto de 2026 y se actualizó el 1 de noviembre de 2026, con solo 11 descargas y 3 likes en el momento de la consulta. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face. Es un modelo de nicho, sin documentación pública de benchmarks ni model card detallada en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en Qwen3.5-MoE, multimodal (image-text-to-text) |
-| Parametros totales | 35.951.822.704 (~35,95B) |
-| Parametros activos | ~3B por token |
+| Arquitectura | Mixture of Experts (tag `qwen3_5_moe`, derivada de Qwen 3.5) |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | aproximadamente 3B (por el sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repo principal; existe version GGUF-8bit (junafinity/Ornith-1.5-35B-A3B-uncensored-GGUF-8bit) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bf16/fp16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (y GGUF en la version cuantizada) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Ornith-1.5-35B-A3B-uncensored hereda la arquitectura MoE del modelo base, que a su vez se basa en la familia Qwen3.5-MoE. El modelo activa aproximadamente 3.000 millones de parámetros por token, lo que permite un rendimiento comparable a modelos densos de 30-35B con un coste computacional muy inferior. El entrenamiento del modelo base sigue el marco de "self-scaffolding" introducido en Ornith-1.0, extendido a un bucle de auto-mejora: el modelo propone nuevas tareas, genera scaffolds específicos para cada tarea y produce rollouts de soluciones para aprendizaje por refuerzo, generando continuamente nuevas experiencias de aprendizaje. La versión "uncensored" se obtiene mediante abliteration, una técnica que modifica los pesos del modelo para eliminar las activaciones asociadas al rechazo de contenido, sin reentrenamiento adicional. El modelo es multimodal, capaz de procesar entradas de imagen y texto, y por defecto genera un bloque de razonamiento ("thinking") antes de la respuesta final.
+La arquitectura es un transformer con mezcla de expertos (MoE), según el tag `qwen3_5_moe`, heredada del modelo base ornith-ai/Ornith-1.5-35B-A3B. Con 35.951 millones de parámetros totales y aproximadamente 3.000 millones activos por token, el modelo sigue el patrón de dispersión típico de la familia Qwen 3.5 MoE: un router selecciona un subconjunto de expertos por token, lo que reduce el coste de cómputo en inferencia frente a un modelo denso del mismo tamaño. Incorpora codificador visual, dado que la pipeline es `image-text-to-text`.
+
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. El ajuste de junafinity se describe como "abliterated" y "uncensored", lo que implica una modificación de los pesos orientada a suprimir la dirección de rechazo aprendida durante el alineamiento; no se detalla la metodología concreta (por ejemplo, si se aplicó abliteration por proyección ortogonal sobre las direcciones de rechazo, LoRA de desalineación u otro procedimiento). Tampoco se documenta el dataset de ajuste ni el número de pasos.
 
 ## Capacidades
 
-- Razonamiento complejo: genera cadenas de pensamiento explícitas antes de responder, lo que mejora la precisión en problemas de lógica, matemáticas y análisis.
-- Generación de código: soporta tareas de programación, depuración y explicación de código, con buen rendimiento en benchmarks de coding según la documentación del fabricante.
-- Tool calling: el modelo puede emitir bloques `<tool_call>` que se pueden parsear como llamadas a herramientas estilo OpenAI, permitiendo integración con APIs y agentes.
-- Agente autónomo: gracias a su capacidad de razonamiento multi-paso y tool calling, puede ejecutar tareas complejas que requieren planificación y uso de herramientas externas.
-- Multimodal (visión): acepta imágenes como entrada junto con texto, permitiendo descripción de imágenes, respuesta a preguntas visuales y análisis de documentos escaneados.
-- Sin censura: al estar abliterated, no rechaza contenido sensible, violento, sexual o políticamente incorrecto, lo que lo hace útil para investigación y generación creativa sin restricciones.
-- Multilingüe: aunque no se especifican los idiomas soportados, al estar basado en Qwen3.5-MoE es probable que herede un amplio soporte multilingüe, pero este dato no está confirmado.
+- Generación de texto conversacional multi-turno, con pipeline declarada `conversational`.
+- Comprensión de imágenes combinada con texto (image-text-to-text), incluyendo descripción, respuesta a preguntas visuales y razonamiento sobre contenido gráfico.
+- Razonamiento y matemáticas heredados del modelo base Qwen 3.5, aunque sin métricas publicadas para esta variante.
+- Generación de código, presumiblemente con las mismas capacidades que el modelo base.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible; el tag `endpoints_compatible` sugiere compatibilidad con la infraestructura de Inference Endpoints de Hugging Face.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para esta variante.
+- Multilingüismo: no disponible; los idiomas no están declarados en los metadatos.
+- Modo "uncensored": ausencia o atenuación de rechazos ante peticiones que el modelo base declinaría.
 
 ## Casos de uso
 
-- Investigación en seguridad de IA: el modelo sin censura permite estudiar comportamientos de generación de contenido dañino, sesgos y alucinaciones en un entorno controlado, sin que el modelo rechace las preguntas.
-- Generación creativa sin restricciones: escritores y guionistas pueden usar el modelo para explorar temas tabú, violencia gráfica o contenido adulto en narrativas, sin que el modelo se niegue a continuar.
-- Desarrollo de agentes autónomos: su soporte de tool calling y razonamiento multi-paso lo hace adecuado para construir asistentes que interactúan con APIs, bases de datos y servicios web, ejecutando tareas de varios pasos.
-- Análisis de documentos visuales: al ser multimodal, puede procesar capturas de pantalla, diagramas, gráficos y documentos escaneados, extrayendo información y respondiendo preguntas sobre ellos.
-- Generación de código en entornos sin restricciones: equipos de desarrollo pueden usarlo para generar código ofensivo (pentesting), scripts de automatización o exploits educativos, donde un modelo censurado se negaría.
-- Chatbots y asistentes para audiencias adultas: el modelo puede alimentar chatbots de rol o entretenimiento para adultos, donde la ausencia de censura es un requisito funcional.
-- Evaluación de alineación y seguridad: investigadores pueden comparar el comportamiento del modelo abliterated frente al original para medir el impacto de la abliteration en la utilidad y la seguridad.
+- Investigación sobre alineación y seguridad: el modelo sirve como objeto de estudio para analizar cómo la abliteration afecta a la distribución de respuestas, la calibración y la tasa de rechazos en comparación con el modelo base. Es adecuado porque permite medir el delta entre un modelo alineado y su variante abliterated con la misma arquitectura y pesos de partida.
+- Generación de contenido creativo sin filtros editoriales: escritura de ficción, guiones o narrativa con temáticas adultas o violentas que el modelo base rechazaría. El contexto MoE con 3B activos permite iterar con latencia moderada.
+- Análisis de imágenes en flujos de trabajo de investigación: descripción y extracción de información de capturas, diagramas o fotografías dentro de pipelines de anotación, aprovechando la entrada multimodal.
+- Red teaming y pruebas de robustez: generación de prompts adversarios y evaluación de la resistencia de sistemas de moderación, usando el modelo como generador de contenido límite en entornos controlados.
+- Experimentación con arquitecturas MoE multimodales: al tener 35B totales y 3B activos, es un banco de pruebas asequible para estudiar routing de expertos, cuantización de modelos dispersos y despliegue con vLLM.
+- Prototipado de asistentes conversacionales especializados: en dominios donde los filtros genéricos resultan contraproducentes (por ejemplo, asistencia en ciberseguridad ofensiva autorizada o análisis de malware), el modelo puede mantener conversaciones multi-turno sin bloqueos.
+- Evaluación comparativa de finetunes comunitarios: útil para medir la degradación de capacidades (benchmarks estándar) tras un proceso de abliteration respecto al original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La documentacion del fabricante (imagen Docker de ornith-ai) afirma que el modelo base "activa solo ~3B parametros por token, y supera significativamente a su homologo Qwen 3.6-35B en todos los benchmarks de codigo y agente, y supera a modelos densos como Gemma 4-31B y Muse Glimmer-30B por amplio margen". Sin embargo, no se proporcionan cifras concretas. Se recomienda consultar la pagina oficial de Ornith-1.5 para obtener datos de evaluacion detallados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 35,95B parametros. En precision fp16/bf16, el peso ocupa aproximadamente 72 GB (coincide con el tamano del repo de 71,9 GB). Con cuantizacion de 8 bits, se reduce a ~36 GB; con 4 bits, ~18 GB.
-- GPU recomendadas: para fp16 se necesitan GPUs de datacenter como A100 80GB, H100 80GB o A6000 48GB (con offloading). Para 8 bits, una RTX 4090 24GB no es suficiente (necesita 36GB), pero una RTX 6000 Ada 48GB o A6000 48GB si lo permiten. Para 4 bits, una RTX 4090 24GB o RTX 3090 24GB pueden funcionar con cuantizacion y posible offloading.
-- Si cabe en consumer GPU: solo con cuantizacion agresiva (4 bits) y posiblemente con offloading a RAM. No es realista para GPUs de 8-16 GB.
-- Opciones de despliegue: al ser un modelo transformers, se puede servir con vLLM, TGI o llama.cpp (para GGUF). La version GGUF-8bit esta disponible para su uso con llama.cpp y Ollama.
-- Latencia y throughput: no disponibles. Al ser MoE con solo ~3B activos, la latencia por token deberia ser significativamente menor que la de un modelo denso de 35B, pero no hay datos publicados.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 72 GB solo para pesos, más overhead de KV cache y activaciones; requiere al menos 80 GB y, en la práctica, 2× A100 80 GB o 1× H100 80 GB con margen ajustado.
+- Cuantización a 8 bits (INT8/FP8): alrededor de 36 GB de pesos, viable en una A100 40 GB o H100 80 GB con holgura.
+- Cuantización a 4 bits (GPTQ/AWQ/GGUF Q4): alrededor de 18-20 GB, lo que permite ejecución en una RTX 4090 (24 GB) o RTX 3090, siempre que existan pesos cuantizados publicados; no se confirma su disponibilidad en el repositorio.
+- GPU recomendadas: H100 80 GB, A100 80 GB, A100 40 GB (con cuantización), L40S 48 GB (con cuantización), RTX 4090 24 GB (solo con cuantización agresiva y contexto reducido).
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización a 4 bits y ventana de contexto limitada; no en bf16.
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI para servir en producción con soporte MoE, llama.cpp/Ollama solo si se generan GGUF (no confirmado). El tag `endpoints_compatible` indica compatibilidad con Hugging Face Inference Endpoints.
+- Latencia y throughput: no disponibles. Con 3B parámetros activos, el throughput esperado es comparable al de un modelo denso de 3-4B en cómputo, pero condicionado por el ancho de banda de memoria al cargar los 35B totales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-uncensored | 35,95B | ~3B | no disponible | Apache 2.0 | MoE multimodal, abliterated, sin censura |
-| Qwen 3.6-35B | ~35B (estimado) | no disponible | no disponible | no disponible | Modelo denso o MoE de referencia, superado por Ornith-1.5 segun el fabricante |
-| Gemma 4-31B | ~31B (estimado) | no disponible | no disponible | no disponible | Modelo denso de Google, superado por Ornith-1.5 segun el fabricante |
-| Muse Glimmer-30B | ~30B (estimado) | no disponible | no disponible | no disponible | Modelo denso, superado por Ornith-1.5 segun el fabricante |
+| Ornith-1.5-35B-A3B-uncensored (este) | 35,9B totales / ~3B activos | no disponible | Apache 2.0 | Gated | Finetune abliterated multimodal |
+| ornith-ai/Ornith-1.5-35B-A3B | 35,9B totales / ~3B activos | no disponible | no disponible | no disponible | Modelo base alineado, con filtros de seguridad |
+| Qwen 3.5 MoE de referencia (familia) | variable | no disponible | Apache 2.0 (habitual en la familia) | Abierto | Arquitectura de origen; sin datos de esta variante |
 
-No se dispone de datos verificables de estos modelos comparables en la informacion proporcionada. Las afirmaciones de superioridad provienen de la documentacion oficial de ornith-ai y no han sido contrastadas con benchmarks independientes.
+No se dispone de datos de rendimiento comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated, lo que requiere aceptar condiciones en Hugging Face antes de poder descargar el modelo.
-- Sesgos y alucinaciones: al ser una version abliterated, el modelo puede generar contenido ofensivo, incorrecto o peligroso sin filtro. No se han publicado evaluaciones de sesgo para esta variante.
-- Riesgo de alucinacion: como cualquier LLM, puede inventar hechos, citas o codigo que no funciona. La ausencia de censura no implica mayor veracidad.
-- Limitaciones de contexto: se desconoce la longitud de contexto soportada, lo que puede afectar a tareas que requieren ventanas largas.
-- Idiomas: no se ha confirmado el conjunto de idiomas soportados, aunque probablemente herede el multilingüismo de Qwen3.5-MoE.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial sin restricciones, pero el acceso gated puede limitar la redistribucion.
-- Produccion: al ser una variante "uncensored", no es recomendable para aplicaciones orientadas al publico general sin moderacion adicional, ya que puede generar contenido inapropiado.
-- Fecha de creacion: el modelo fue creado en agosto de 2026, por lo que es muy reciente y puede tener problemas no detectados.
+- La abliteration degrada la alineación de seguridad: el modelo puede producir contenido dañino, ilegal o sexualmente explícito sin rechazo. No es apto para aplicaciones de cara al público sin moderación externa.
+- Riesgo elevado de alucinación: no hay benchmarks publicados que verifiquen la fidelidad factual tras el finetune; el proceso de abliteration puede afectar a la coherencia en tareas de razonamiento.
+- Idiomas no declarados: no se puede asumir un rendimiento multilingüe equivalente al del modelo base.
+- Longitud de contexto no documentada: no se debe asumir la ventana del modelo base sin verificar la configuración de `config.json`.
+- Licencia Apache 2.0 permite uso comercial, pero el despliegue de contenido generado sin filtros puede contravenir normativas locales (por ejemplo, la Ley de Servicios Digitales de la UE o la regulación sobre contenido generado).
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la distribución automatizada.
+- Comunidad mínima (11 descargas, 3 likes): no hay validación externa, informes de errores ni garantías de mantenimiento.
+- Tamaño del repositorio de 71,9 GB: descarga costosa y almacenamiento significativo; no se confirma la disponibilidad de cuantizaciones oficiales.
+- Sin model card detallada: se desconoce el dataset de ajuste, los hiperparámetros y la metodología exacta de abliteration, lo que dificulta la auditoría.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/junafinity/Ornith-1.5-35B-A3B-uncensored
-- Version GGUF-8bit: https://huggingface.co/junafinity/Ornith-1.5-35B-A3B-uncensored-GGUF-8bit
-- Coleccion Ornith-1.5 de ornith-ai: https://huggingface.co/collections/ornith-ai/ornith-15
-- Pagina oficial de Ornith-1.5: https://ornith.ai/ornith_1_5.html
-- Imagen Docker de ornith-ai: https://hub.docker.com/r/ai/ornith-1.5
-- Modelo base en ModelScope: https://www.modelscope.cn/models/ornith-ai/Ornith-1.5-35B-A3B
+- [Hugging Face: junafinity/Ornith-1.5-35B-A3B-uncensored](https://huggingface.co/junafinity/Ornith-1.5-35B-A3B-uncensored)
+- [Modelo base: ornith-ai/Ornith-1.5-35B-A3B](https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B)

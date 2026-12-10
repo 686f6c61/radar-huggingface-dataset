@@ -2,67 +2,67 @@
 
 ## Resumen
 
-Sovereign CTI-NER v1 es un adaptador LoRA de rango 16 para reconocimiento de entidades nombradas (NER) en el dominio de inteligencia de amenazas (cyber threat intelligence, CTI). Lo desarrolla el operador OSINTelligence sobre el modelo base Qwen/Qwen3.5-0.8B-Base, un transformer decoder de 0,8 mil millones de parámetros. El adaptador resuelve la extracción de entidades estructuradas en 11 clases alineadas con un subconjunto de STIX 2.1 (`attack_pattern`, `campaign`, `identity`, `indicator`, `infrastructure`, `intrusion_set`, `location`, `malware`, `threat_actor`, `tool`, `vulnerability`), emitiendo JSON conforme al esquema mediante una gramática GBNF impuesta en el servidor.
+Sovereign CTI-NER v1 es un adaptador LoRA de rango 16 para reconocimiento de entidades nombradas (NER) en el dominio de inteligencia de amenazas ciberneticas (CTI). Lo desarrolla OSINTelligence sobre el modelo base Qwen/Qwen3.5-0.8B-Base, y su funcion es extraer entidades de texto CTI y emitirlas como JSON conforme a un subconjunto de 11 clases de la taxonomia STIX 2.1, con la salida restringida por una gramatica GBNF.
 
-El enfoque es relevante porque sustituye el pipeline clásico de token-classification con encoder (que requiere una capa de ensamblado de spans posterior) por un decoder que genera directamente JSON válido bajo restricción gramatical. Según la model card, el adaptador supera a un orquestador de 9B del propio operador en F1 relajado de entidad (0,7198 frente a 0,2576) con un modelo 11 veces menor y un consumo de VRAM de 1,5 GB frente a 8,9 GB.
+El modelo resuelve un problema concreto: sustituir a un orquestador de 9B parametros en la tarea de extraccion de entidades, reduciendo el coste de inferencia de 8,9 GB de VRAM a aproximadamente 1,5 GB mas 0,02 GB del adaptador, y mejorando al mismo tiempo la calidad de la extraccion. Segun la model card, el adaptador obtiene un F1 relajado de 0,7198 frente al 0,2576 del modelo de 9B, con una tasa de validez de esquema del 0,9990.
 
-El adaptador tiene 6.389.760 parámetros entrenables (unos 12,8 MB en GGUF) y se distribuye como adaptador PEFT, no como modelo fusionado: requiere el modelo base para funcionar. La licencia es Apache 2.0 y el corpus de entrenamiento se declara íntegramente soberano, sin modelo profesor externo en ninguna fase.
+Es relevante porque demuestra un enfoque de "decoder-class NER" con decodificacion restringida por gramatica: en lugar de un pipeline encoder de clasificacion de tokens con un ensamblado posterior de spans, el modelo genera directamente JSON valido. El adaptador ocupa 12,8 MB en formato GGUF y esta pensado para ejecutarse en llama.cpp con la gramatica `schema.gbnf`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16) sobre transformer decoder Qwen3.5-0.8B-Base |
-| Parámetros totales | 6.389.760 (adaptador); modelo base de 0,82 B |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantización | GGUF (adaptador de 12,8 MB); cuantización del modelo base no especificada |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder Qwen3.5-0.8B-Base |
+| Parametros totales | 6.389.760 (adaptador); modelo base 0,82 B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrenado con seq len 4096) |
+| Tipos de cuantizacion | GGUF (artefacto `cti_ner-v1.gguf`); safetensors para el adaptador |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, 25,6 MB) y GGUF (cti_ner-v1.gguf, 12,8 MB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, 25.587.104 bytes) y GGUF (`cti_ner-v1.gguf`, 12.793.216 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 32 y dropout 0,05 aplicado sobre los módulos de atención y MLP del modelo base: q, k, v, o, gate, up y down. La innovación principal no está en la arquitectura, sino en el modo de decodificación: el modelo emite JSON estructurado bajo una gramática GBNF (`schema.gbnf`, 917 bytes) impuesta por el servidor, lo que garantiza validez de esquema sin capa de post-procesado. Se trata, por tanto, de NER de clase decoder en lugar de token-classification de encoder.
+El adaptador es un LoRA de rango 16, alpha 32 y dropout 0,05, aplicado sobre los modulos q, k, v, o, gate, up y down del modelo base Qwen3.5-0.8B-Base. Se entreno durante 3 epocas (1.329 pasos) con batch 2 y acumulacion 8 (efectivo 16), learning rate 2e-4 con schedule coseno y warmup del 3 %, optimizador paged AdamW de 8 bits, longitud de secuencia 4096 y semilla 20260413. El entrenamiento duro 13.061,61 s (unas 3,6 horas) en una unica RTX 5070 de 12 GB (Blackwell sm_120) y termino con una perdida final de 0,6369. La perdida se enmascara unicamente sobre la salida JSON estructurada; el texto de sistema y el pasaje son contexto.
 
-El entrenamiento usó el corpus v6 con 8.088 filas (7.086 de entrenamiento y 1.002 de test), en tres niveles: 762 filas del corpus del operador (descripciones de técnicas MITRE ATT&CK y pasajes sintéticos recasteados a 11 clases), 7.288 filas de corpus públicos con licencia permisiva (CyNER, MIT, y AttackER, CC BY 4.0) y 38 etiquetas plateadas soberanas generadas por el propio modelo de 9B del operador con confianza ≥ 0,80. Se descartaron tres fuentes por falta de licencia (DNRTI, APTNER y el artefacto de armonización CyberNER). La pérdida se enmascaró solo sobre la salida JSON estructurada. Se realizaron 3 épocas y 1.329 pasos con batch efectivo de 16, LR 2e-4, schedule coseno, warmup del 3 %, optimizador paged AdamW de 8 bits, longitud de secuencia 4.096 y semilla 20260413, durante 13.061,61 s (unas 3,6 h) en una única RTX 5070 de 12 GB (Blackwell sm_120). La pérdida final fue 0,6368799946916291.
+El corpus v6 consta de 8.088 filas (7.086 de entrenamiento y 1.002 de test) en tres niveles: 762 filas del corpus propio del operador (descripciones de tecnicas MITRE ATT&CK y pasajes sinteticos recasteados a 11 clases), 7.288 filas de corpus publicos con licencia permisiva proyectados a 11 clases, y 38 etiquetas plateadas generadas por el propio modelo de 9B del operador con gramatica GBNF y confianza igual o superior a 0,80. Las fuentes del nivel 2 auditadas y utilizadas son CyNER (MIT) y AttackER (CC BY 4.0); se excluyeron DNRTI, APTNER y el artefacto de armonizacion CyberNER por carecer de licencia. La innovacion tecnica principal es la decodificacion restringida por gramatica GBNF, que fuerza la conformidad con el esquema JSON en la propia decodificacion.
 
 ## Capacidades
 
-- Extracción de entidades nombradas en 11 clases del subconjunto STIX 2.1, devolviendo `{text, category, start, end}`.
-- Generación de JSON conforme a esquema bajo gramática GBNF, con tasa de validez de esquema de 0,9990.
-- Reconocimiento de indicadores, malware, patrones de ataque, herramientas, vulnerabilidades, actores de amenaza, campañas, infraestructuras, identidades, intrusion sets y localizaciones.
-- Integración con llama.cpp mediante el adaptador GGUF y decodificación restringida.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidades multilingües: no disponibles (la model card no especifica idiomas).
+- Extraccion de entidades nombradas en texto CTI, devolviendo `{text, category, start, end}`.
+- Clasificacion en 11 categorias STIX 2.1: attack_pattern, campaign, identity, indicator, infrastructure, intrusion_set, location, malware, threat_actor, tool y vulnerability.
+- Generacion nativa de JSON conforme al esquema bajo gramatica GBNF, sin capa posterior de ensamblado de spans.
+- Tarea de token-classification segun el pipeline declarado en el Hub.
+- Capacidades multilingues: no disponible.
+- Tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Enriquecimiento de informes CTI: el modelo procesa pasajes de informes de amenazas y devuelve entidades etiquetadas listas para mapear a objetos STIX 2.1, con spans y categorías que se pueden normalizar aguas abajo.
-- Construcción de grafos de amenazas: las entidades extraídas (malware, intrusion_set, threat_actor) alimentan un grafo de conocimiento que relaciona campañas con infraestructuras e indicadores, aprovechando la alta F1 en `intrusion_set` (0,914) y `malware` (0,795).
-- Alimentación de plataformas TIP: el JSON conforme al esquema se ingesta directamente en herramientas de Threat Intelligence Platform sin capa de parseo intermedio, gracias a la tasa de validez de 0,9990.
-- Monitorización de fuentes OSINT: el adaptador, con 1,5 GB de VRAM, se puede desplegar en paralelo sobre múltiples feeds para extraer indicadores y actores de forma continua en hardware modesto.
-- Etiquetado asistido de corpus: sirve como preetiquetador para revisión humana en pipelines de curación de datos CTI, reduciendo el coste de anotación manual de entidades.
-- Despliegue en entornos con restricciones de soberanía: al no depender de un modelo profesor externo y caber en una GPU de consumo, encaja en despliegues on-premise donde no se permite enviar datos a APIs de terceros.
-- Extracción de vulnerabilidades y patrones de ataque: útil para poblar bases de datos de CVEs y técnicas MITRE ATT&CK a partir de descripciones textuales, aunque con F1 más moderada en `vulnerability` (0,596) y `attack_pattern` (0,742).
+- Enriquecimiento de informes de amenazas: el modelo procesa pasajes de CTI y extrae entidades tipadas que se pueden volcar directamente a un grafo STIX 2.1, gracias a su salida JSON conforme al esquema.
+- Automatizacion de pipelines SOC: integrado en llama.cpp con la gramatica `schema.gbnf`, permite extraer indicadores y actores de alertas en tiempo casi real con un consumo de VRAM de aproximadamente 1,5 GB.
+- Normalizacion de feeds OSINT: convierte texto libre de blogs y avisos en entidades estructuradas para correlacion con plataformas de threat intelligence, reduciendo el coste frente a un modelo de 9B.
+- Etiquetado asistido de corpus: sirve como extractor de spans para generar datos de entrenamiento o validacion en proyectos de NER de ciberseguridad, dado su F1 relajado de 0,7198.
+- Despliegue en entornos con recursos limitados: al caber en una GPU de consumo de 12 GB junto con el modelo base, permite ejecutar extraccion de entidades en estaciones de trabajo sin infraestructura dedicada.
+- Mapeo a MITRE ATT&CK: la clase attack_pattern permite vincular pasajes de inteligencia con tecnicas de ATT&CK para priorizacion de detecciones.
+- Extraccion de vulnerabilidades y malware: las clases vulnerability y malware (F1 0,596 y 0,795 respectivamente) permiten alimentar bases de datos de CVE y familias de malware a partir de informes.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el split de test v6 (n = 1.002), comparados con el orquestador de 9B del operador con idéntico sustrato, gramática y prompts:
+Resultados sobre el split de test v6 (n = 1.002), comparados con el orquestador de 9B con json_schema:
 
-| Métrica | Baseline (9B + json_schema) | Adaptador (0,8B + GBNF) | Δ |
+| Metrica | Baseline (9B + json_schema) | Este adaptador (0.8B + GBNF) | Delta |
 |---|---|---|---|
-| F1 relajado de entidad | 0,2576 | 0,7198 | +0,462 (2,79×) |
-| F1 estricto de entidad | 0,0516 | 0,1520 | +0,100 (2,95×) |
+| F1 relajado de entidades | 0,2576 | 0,7198 | +0,462 (2,79x) |
+| F1 estricto de entidades | 0,0516 | 0,1520 | +0,100 (2,95x) |
 | Tasa de validez de esquema | 0,9970 | 0,9990 | +0,0020 |
-| Latencia p50 | 4.539 ms | 4.068 ms | −471 ms (10 % más rápido) |
-| Latencia p95 | 9.509 ms | 11.349 ms | +1.840 ms (20 % más lento en cola) |
-| Parámetros | 9,0 B | 0,82 B + adaptador de 12,8 MB | 11× menor |
+| Latencia p50 | 4.539 ms | 4.068 ms | -471 ms (10 % mas rapido) |
+| Latencia p95 | 9.509 ms | 11.349 ms | +1.840 ms (20 % mas lento) |
+| Parametros | 9,0 B | 0,82 B + 12,8 MB | 11x menor |
 | VRAM | 8,9 GB | 1,5 GB + 0,02 GB | 8,5 GB liberados |
 
 F1 relajado por clase:
 
-| Categoría | P | R | F1 |
+| Categoria | P | R | F1 |
 |---|---|---|---|
 | intrusion_set | 0,949 | 0,882 | 0,914 |
 | malware | 0,754 | 0,841 | 0,795 |
@@ -78,38 +78,39 @@ F1 relajado por clase:
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,5 GB para el modelo base más 0,02 GB para el adaptador, según la model card (total aproximado de 1,52 GB).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento se realizó en una RTX 5070 de 12 GB (Blackwell sm_120).
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 2 GB o más (por ejemplo, RTX 3060, RTX 4060, RTX 5070).
-- Opciones de despliegue: llama.cpp con decodificación restringida GBNF y el archivo GGUF; PEFT con transformers para cargar el adaptador safetensors sobre el modelo base.
-- Latencia: p50 de 4.068 ms y p95 de 11.349 ms en el entorno de evaluación del operador; no se documenta throughput.
+- VRAM estimada para inferencia: aproximadamente 1,5 GB para el modelo base mas 0,02 GB para el adaptador, segun la model card.
+- GPU recomendadas: el entrenamiento se realizo en una RTX 5070 de 12 GB; para inferencia basta una GPU de consumo con al menos 2 GB de VRAM libre.
+- Cabe en GPU de consumo: si, incluida la RTX 5070 y previsiblemente cualquier GPU moderna con 4 GB o mas.
+- Opciones de despliegue: llama.cpp con el artefacto GGUF y la gramatica `schema.gbnf`; el adaptador PEFT en safetensors requiere cargar el modelo base Qwen3.5-0.8B-Base.
+- Latencia y throughput: p50 de 4.068 ms y p95 de 11.349 ms en el banco de pruebas descrito; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 relajado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 relajado (v6) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sovereign CTI-NER v1 | 0,82 B + adaptador | 4.096 | 0,7198 | Apache 2.0 | Hugging Face |
-| Orquestador 9B del operador (baseline) | 9,0 B | no disponible | 0,2576 | no disponible | no disponible |
-| CyNER (referencia de corpus) | no disponible | no disponible | no disponible | MIT | no disponible |
-| AttackER (referencia de corpus) | no disponible | no disponible | no disponible | CC BY 4.0 | no disponible |
+| Sovereign CTI-NER v1 (este) | 0,82 B + 12,8 MB adaptador | no disponible | 0,7198 | apache-2.0 | Hugging Face |
+| Orquestador 9B del operador | 9,0 B | no disponible | 0,2576 | no disponible | no disponible |
+| CyNER (fuente de datos, no comparable como modelo) | no disponible | no disponible | no disponible | MIT | no disponible |
+| AttackER (fuente de datos, no comparable como modelo) | no disponible | no disponible | no disponible | CC BY 4.0 | no disponible |
 
-No se dispone de datos de benchmarks de modelos NER CTI alternativos en la información proporcionada; CyNER y AttackER se citan únicamente como fuentes de corpus, no como comparativas de rendimiento.
+No se dispone de datos de benchmarks de otros modelos NER de ciberseguridad en la informacion proporcionada para una comparativa adicional.
 
 ## Limitaciones y advertencias
 
-- El F1 estricto es bajo (0,1520): los límites de span son imprecisos y suelen desviarse por espacios en blanco o puntuación final; los consumidores deben renormalizar spans.
-- Las clases `campaign` (F1 0,182) e `infrastructure` (F1 0,189) son claramente débiles por escasez de datos; el baseline de 9B es aún peor en ambas (0,000 y 0,011), lo que sugiere un techo marcado por los datos.
-- La cola de latencia p95 empeora un 20 % respecto al baseline de 9B (11.349 ms frente a 9.509 ms).
-- Es un adaptador, no un modelo fusionado: requiere descargar y cargar Qwen/Qwen3.5-0.8B-Base.
-- El corpus de etiquetas plateadas es muy reducido (38 filas) y proviene del propio modelo del operador, lo que puede sesgar el adaptador hacia su registro.
-- Riesgo de alucinación de entidades no documentado explícitamente; la gramática garantiza validez de esquema, no corrección semántica.
-- Idiomas soportados no disponibles; el rendimiento fuera del inglés no está evaluado.
-- La licencia Apache 2.0 permite uso comercial, pero las fuentes de corpus CC BY 4.0 (AttackER) exigen que la atribución viaje con los derivados redistribuidos.
-- Los archivos JSON de configuración sustituyen rutas locales absolutas por el ID canónico del Hub; los pesos son idénticos byte a byte a los artefactos sellados según los SHA-256 declarados.
+- Es un adaptador, no un modelo fusionado: requiere cargar Qwen/Qwen3.5-0.8B-Base por separado.
+- El F1 estricto es bajo (0,1520): los limites de span son imprecisos y pueden desviarse por espacios en blanco o puntuacion final; conviene renormalizar spans en el consumidor.
+- Las clases campaign e infrastructure tienen F1 muy bajo (0,182 y 0,189) por escasez de datos de entrenamiento; el autor atribuye el problema a la escasez de datos y no al enfoque.
+- La latencia p95 es un 20 % peor que la del baseline de 9B (11.349 ms frente a 9.509 ms), lo que puede afectar a sistemas con requisitos estrictos de cola.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; la gramatica garantiza validez de esquema, no veracidad de las entidades extraidas.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; el corpus de entrenamiento parece orientado a contenido en ingles.
+- Restricciones de licencia: el adaptador es apache-2.0, pero las fuentes del nivel 2 incluyen AttackER bajo CC BY 4.0, cuya atribucion debe acompanar a cualquier redistribucion de derivados.
+- El corpus de etiquetas plateadas se genero con el propio modelo de 9B del operador, lo que puede introducir sesgo hacia su registro.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OSINTelligence/sovereign-cti-ner-v1
+- Hugging Face: https://huggingface.co/OSINTelligence/sovereign-cti-ner-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Paper CyNER (Alam et al. 2022): https://arxiv.org/abs/2204.05754
-- Paper AttackER (Deka et al. 2024): https://arxiv.org/abs/2408.05999
+- Capitulo asociado: https://osintelligence-llc.gitbook.io/osintelligence/part-iv-the-evidence-what-worked/14-sovereign-cti-ner
+- CyNER (paper): https://arxiv.org/abs/2204.05754
+- AttackER (paper): https://arxiv.org/abs/2408.05999

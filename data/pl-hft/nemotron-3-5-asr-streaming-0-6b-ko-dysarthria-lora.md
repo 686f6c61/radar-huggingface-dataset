@@ -2,97 +2,101 @@
 
 ## Resumen
 
-El modelo `PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-lora` es un adaptador LoRA de reconocimiento automático del habla (ASR) en coreano, especializado en habla disártrica, desarrollado por el usuario PL-HFT. Se construye sobre el modelo base `nvidia/nemotron-3.5-asr-streaming-0.6b` de NVIDIA, un sistema ASR en streaming con arquitectura Cache-Aware FastConformer de 24 capas y decodificador RNNT, y añade un ajuste fino sobre un corpus combinado de habla disártrica y habla típica coreana.
+El modelo `PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-lora` es un adaptador LoRA de reconocimiento automatico del habla (ASR) para coreano, especializado en habla disartrica (trastornos motores del habla). Lo desarrolla el usuario PL-HFT y se construye sobre el modelo base `nvidia/nemotron-3.5-asr-streaming-0.6b`, un FastConformer de 24 capas con decodificador RNNT y capacidad de streaming. El adaptador anade 12,58 millones de parametros entrenables (1,93 % del total) mediante PEFT LoRA inyectado en el encoder.
 
-El adaptador resuelve un problema concreto: los sistemas ASR generalistas rinden peor con habla disártrica (alteraciones motoras del habla), por lo que este LoRA busca mejorar la transcripción de personas con disartria sin degradar el rendimiento sobre habla típica. El entrenamiento se realizó durante una única época con una tasa de aprendizaje conservadora (min_lr = 1.0e-06 tras el warmup), lo que produjo una mejora modesta pero medible: el CER en el test combinado pasó del 7,11 % en zero-shot al 6,82 %.
+El problema que aborda es la baja precision de los ASR genericos ante habla disartrica, donde la articulacion atipica degrada la tasa de error. El adaptador se entrena sobre un corpus combinado de habla disartrica y habla tipica coreana (perfiles de AI-Hub 013 y 109), buscando no sacrificar el rendimiento en habla normal mientras mejora la inteligibilidad patologica. Es relevante para aplicaciones de accesibilidad, transcripcion clinica y sistemas de comunicacion asistida en coreano.
 
-Técnicamente es relevante porque demuestra un flujo de adaptación PEFT sobre un modelo NeMo RNNT en streaming, con solo un 1,93 % de parámetros entrenables (12,58 M sobre 650,58 M), y porque publica métricas separadas para disartria, habla típica y un conjunto externo de conferencias, lo que permite evaluar la generalización del ajuste. El repositorio ocupa 0,1 GB e incluye pesos en safetensors y en formato PyTorch original.
+El modelo mantiene la configuracion de streaming del base (`att_context_size=[56, 13]`, `target_lang="ko-KR"`), lo que permite inferencia en tiempo real con latencia reducida. El adaptador se distribuye en safetensors y en el formato `.pt` original de NeMo, y requiere un procedimiento de carga especifico mediante `inject_adapter_in_model` en lugar del `PeftModel` estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cache-Aware FastConformer (24 capas) + decodificador RNNT, adaptador PEFT LoRA |
+| Arquitectura | Cache-Aware FastConformer (24 capas) + decodificador RNNT, adaptador LoRA |
 | Parametros totales | 650.580.000 (modelo base) |
-| Parametros activos | no disponible (no es MoE); parametros entrenables del adaptador: 12.582.912 (1,9341 %) |
-| Longitud de contexto | `att_context_size=[56, 13]` (ventana de atención en streaming); segmentos de audio de hasta 29,5 s |
+| Parametros activos | 12.582.912 entrenables en el adaptador (1,9341 %) |
+| Longitud de contexto | `att_context_size=[56, 13]` (ventana de atencion en streaming); segmentos de audio de hasta 29,5 s |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (ko); prompt de inferencia `ko-KR` |
-| Licencia | openmdw-1.1 (heredada del modelo base NVIDIA) |
-| Formato de pesos | safetensors (`adapter_model.safetensors`) y PyTorch (`adapter_model.pt`) |
+| Idiomas soportados | Coreano (ko), `target_lang="ko-KR"` |
+| Licencia | OpenMDW-1.1 (`license: other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | `adapter_model.safetensors` (recomendado) y `adapter_model.pt` (original NeMo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un `EncDecRNNTBPEModel` de NeMo con encoder Cache-Aware FastConformer de 24 capas y decodificador RNNT con tokenización BPE. El adaptador LoRA se inyecta mediante `peft.inject_adapter_in_model(...)` sobre 96 módulos lineales (`linear_q`, `linear_k`, `linear_v`, `linear_out`, `linear_fc1`, `linear_fc2`) con `r=64`, `lora_alpha=128`, `lora_dropout=0.05` y `bias="none"`. El entrenamiento se realizó durante 1 época sobre el perfil `combine` del proyecto PL-HFT, que mezcla habla disártrica (AI-Hub 013) y habla típica (AI-Hub 109) en coreano. La configuración de streaming usa `att_context_size=[56, 13]` y prompt de idioma `ko-KR`. El contrato de audio exige 16 kHz mono y segmentos de hasta 29,5 s.
+El modelo base es un `EncDecRNNTBPEModel` de NeMo: un encoder FastConformer con atencion cache-aware de 24 capas y un decodificador RNNT con tokenizacion BPE. La configuracion de contexto de atencion `[56, 13]` habilita streaming con una ventana limitada, lo que reduce la latencia frente a un encoder de atencion completa. El adaptador LoRA se inyecta con `peft.inject_adapter_in_model(...)` sobre las proyecciones `linear_q`, `linear_k`, `linear_v`, `linear_out`, `linear_fc1` y `linear_fc2`, con `r=64`, `lora_alpha=128`, `lora_dropout=0.05` y `bias="none"`. Segun la model card, se aplicaron 96 proyecciones `self_attn` del encoder en las 24 capas.
 
-La innovación principal no está en la arquitectura, sino en el flujo de adaptación: se demuestra que un adaptador LoRA puede inyectarse en un modelo NeMo RNNT (no en un transformer Hugging Face estándar) y cargarse con safetensors, lo que facilita el despliegue seguro. El autor advierte que la tasa de aprendizaje se mantuvo en `min_lr = 1.0e-06` tras el warmup, lo que produjo actualizaciones conservadoras y una mejora limitada frente al baseline zero-shot.
+El entrenamiento consistio en una unica epoca sobre un corpus combinado de habla disartrica y tipica coreana (perfil `combine` del proyecto PL-HFT, fuentes AI-Hub 013 y 109). La model card advierte de que el scheduler de NeMo mantuvo la tasa de aprendizaje en `min_lr = 1.0e-06` tras el calentamiento, lo que produjo actualizaciones conservadoras y una mejora modesta sobre la linea base zero-shot: de 7,11 % a 6,82 % de CER en el test combinado. No se documentan etapas de RLHF, DPO ni decodificacion especulativa.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en coreano, con especial atención a habla disártrica.
-- Transcripción en streaming gracias a la ventana de atención `[56, 13]` del encoder Cache-Aware FastConformer.
-- Manejo de segmentos de audio de hasta 29,5 s a 16 kHz mono.
-- Soporte de prompt de idioma (`ko-KR`) para condicionar la decodificación.
-- Adaptación PEFT cargable sobre el modelo base sin reentrenar los 650,58 M de parámetros.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de ASR.
+- Reconocimiento automatico del habla en coreano, con enfasis en habla disartrica.
+- Transcripcion en streaming gracias a la atencion cache-aware del encoder FastConformer.
+- Procesamiento de segmentos de audio de hasta 29,5 s a 16 kHz mono.
+- Salida con tokenizacion BPE mediante el decodificador RNNT.
+- Idioma fijado mediante prompt `target_lang="ko-KR"`.
+- No soporta tool calling ni function calling (es un modelo puramente ASR).
+- No soporta razonamiento multi-paso ni modo thinking.
+- No tiene capacidades de vision ni audio mas alla de la transcripcion de voz.
+- No se documentan capacidades multilingues: solo coreano.
 
 ## Casos de uso
 
-- Transcripción de habla disártrica en entornos clínicos o de rehabilitación: el adaptador mejora el CER sobre el test de disartria (AI-Hub 013) hasta el 7,22 %, lo que lo hace adecuado para dictado asistido de pacientes con alteraciones motoras del habla.
-- Subtitulado en streaming de conversaciones coreanas: la ventana de atención `[56, 13]` y el formato RNNT permiten decodificación incremental con baja latencia en aplicaciones de subtitulado en vivo.
-- Sistemas de accesibilidad para personas con disartria: integración en interfaces de voz a texto que necesitan un modelo especializado en habla atípica sin sacrificar el rendimiento en habla típica (CER 6,57 % en AI-Hub 109).
-- Transcripción de reuniones y clases en coreano: el conjunto externo de conferencias (AI-Hub 71627) muestra un CER del 14,08 %, útil para actas automáticas con revisión humana.
-- Investigación en ASR adaptativo: el adaptador sirve como referencia reproducible de inyección LoRA sobre NeMo RNNT con safetensors, útil para experimentos de dominio.
-- Evaluación comparativa de robustez ASR: al publicar métricas separadas para disartria, habla típica y dominio externo, permite medir la generalización de un ajuste fino en condiciones controladas.
+- Accesibilidad para personas con disartria: transcripcion de voz con articulacion atipica en aplicaciones de comunicacion asistida, aprovechando el ajuste especifico sobre el corpus disartrico.
+- Subtitulado en tiempo real de intervenciones de hablantes con trastornos motores del habla: el modo streaming y la ventana `[56, 13]` permiten baja latencia en entornos de videollamada o eventos.
+- Documentacion clinica: transcripcion de sesiones de logopedia o evaluacion fonoaudiologica donde el paciente presenta disartria, con CER reportado del 7,22 % en el test especifico.
+- Asistentes de voz para pacientes con movilidad reducida: el modelo puede alimentar interfaces de control por voz en coreano con habla degradada.
+- Transcripcion de clases y conferencias en coreano: el modelo reporta un CER del 14,08 % en un test externo de habla de conferencias (AI-Hub 71627), adecuado para actas automaticas con revision posterior.
+- Investigacion en ASR clinico: el adaptador sirve como punto de partida para experimentos de fine-tuning sobre habla patologica, dado su bajo coste de parametros entrenables (1,93 %).
+- Integracion en pipelines de transcripcion por lotes: al ser un adaptador LoRA sobre NeMo, puede combinarse con el modelo base para procesar grabaciones de habla tipica y disartrica en un mismo flujo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model-index (no verificados):
+Resultados declarados por el autor en la model card (`verified: false`):
 
-| Dataset | Split | N | CER (%) | WER (%) |
-|---|---|---|---|---|
-| Combined Dysarthria + Typical (AI-Hub 013 + 109) | test | 38.599 | 6,82 | 23,75 |
-| Dysarthria (AI-Hub 013) | test | 15.495 | 7,22 | 24,25 |
-| Typical (AI-Hub 109) | test | 23.104 | 6,57 | 23,42 |
-| External Korean Lecture (AI-Hub 71627) | test | 10.000 | 14,08 | 34,97 |
+| Dataset de test | N | CER (%) | WER (%) |
+|---|---|---|---|
+| Combinado disartria + habla tipica (AI-Hub 013 + 109) | 38.599 | 6,82 | 23,75 |
+| Disartria coreana (AI-Hub 013) | 15.495 | 7,22 | 24,25 |
+| Habla tipica coreana (AI-Hub 109) | 23.104 | 6,57 | 23,42 |
+| Habla de conferencias externa (AI-Hub 71627) | 10.000 | 14,08 | 34,97 |
 
-El autor indica que el baseline zero-shot sobre el test combinado era 7,11 % CER, frente al 6,82 % tras el ajuste LoRA.
+La model card indica que la linea base zero-shot obtenia 7,11 % de CER en el test combinado, frente al 6,82 % del adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base tiene 650,58 M de parámetros y el adaptador añade 12,58 M, por lo que en fp32 el conjunto ronda los 2,6 GB de pesos, y en fp16 aproximadamente 1,3 GB, sin contar activaciones ni buffers de streaming.
-- GPU recomendadas: no disponible; por tamaño, cabría en GPU de consumo como RTX 3060/4060 en adelante, aunque no se confirma en la información.
-- Cabe en consumer GPU: probable por el tamaño del modelo base, pero no confirmado explícitamente.
-- Opciones de despliegue: NeMo Toolkit (`nemo_toolkit[asr]`), con carga vía `EncDecRNNTBPEModel.from_pretrained` + `inject_adapter_in_model` + `set_peft_model_state_dict`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 650,58 M de parametros totales, la inferencia en fp32 requeriria aproximadamente 2,6 GB solo para pesos, mas activaciones y buffers de streaming.
+- GPU recomendadas: no disponible. Por tamano, el modelo es compatible con GPU de consumo (RTX 3060, RTX 4090) y con aceleradores de datacenter (A100, H100) para despliegues de alto throughput.
+- Cabe en GPU de consumo: si, por el reducido numero de parametros, aunque no se documentan requisitos oficiales.
+- Opciones de despliegue: NeMo (`nemo_toolkit[asr]`) con PEFT para cargar el adaptador; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo ASR y no un LLM.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / streaming | CER coreano | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CER (disartria coreana) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-lora | 650,58 M base + 12,58 M adaptador | `[56, 13]`, streaming | 6,82 % combinado; 7,22 % disartria | openmdw-1.1 | Hugging Face |
-| nvidia/nemotron-3.5-asr-streaming-0.6b (base zero-shot) | 650,58 M | `[56, 13]`, streaming | 7,11 % combinado (según el autor) | openmdw-1.1 | Hugging Face |
-| Otros ASR coreanos especializados en disartria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-lora | 650,58 M (12,58 M entrenables) | `[56, 13]` streaming | 7,22 % | OpenMDW-1.1 | Hugging Face |
+| nvidia/nemotron-3.5-asr-streaming-0.6b (base) | 650,58 M | `[56, 13]` streaming | 7,11 % (combinado, zero-shot) | OpenMDW-1.1 | Hugging Face |
+| PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria (merged) | 650,58 M | `[56, 13]` streaming | no disponible | OpenMDW-1.1 | Hugging Face |
+
+No se dispone de datos de otros modelos ASR coreanos especializados en disartria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Mejora modesta: el CER combinado baja de 7,11 % a 6,82 %; el autor atribuye el resultado a la tasa de aprendizaje conservadora (`min_lr = 1.0e-06`) durante la única época de entrenamiento.
-- Carga no estándar: no funciona con `PeftModel.from_pretrained(...)`; requiere el flujo NeMo + `inject_adapter_in_model` + `set_peft_model_state_dict`.
-- Solo coreano (`ko`): no se documenta soporte multilingüe.
-- Dependencia del prompt de idioma `ko-KR` y de la configuración `att_context_size=[56, 13]`; otros ajustes pueden degradar el rendimiento.
-- Los textos de salida pueden incluir etiquetas de control tipo `<ko-KR>` que deben eliminarse con regex antes de usarse.
-- Rendimiento claramente inferior en dominio externo (CER 14,08 % en conferencias) frente a los conjuntos de test internos, lo que sugiere sensibilidad al dominio.
-- Métricas no verificadas (`verified: false` en la model-index): no han sido auditadas de forma independiente.
-- Licencia openmdw-1.1 heredada del modelo base: conviene revisar sus términos para uso comercial antes de desplegar en producción.
-- Riesgo de sesgo hacia las características de los corpus AI-Hub 013 y 109, que pueden no representar toda la variabilidad del habla disártrica coreana.
-- No se documentan mecanismos de mitigación de alucinaciones ni de sesgos demográficos.
+- La mejora sobre la linea base es modesta (7,11 % a 6,82 % de CER) debido a que el scheduler mantuvo `min_lr = 1.0e-06` tras el calentamiento, segun reconoce la model card.
+- Entrenamiento de una sola epoca, lo que limita la convergencia del adaptador.
+- Solo soporta coreano; no hay capacidades multilingues documentadas.
+- Requiere un procedimiento de carga no estandar (`inject_adapter_in_model`), incompatible con `PeftModel.from_pretrained(...)`.
+- El WER es elevado (23-35 %) incluso con CER bajo, lo que sugiere errores en palabras completas que pueden afectar a transcripciones literales.
+- El CER del 14,08 % en habla de conferencias externa indica una degradacion notable fuera del dominio de entrenamiento.
+- Riesgo de sesgo hacia las caracteristicas de los corpus AI-Hub 013 y 109; el rendimiento en otras variedades de disartria o acentos no esta documentado.
+- Licencia OpenMDW-1.1: es necesario revisar sus terminos para uso comercial, ya que la model card la etiqueta como `license: other`.
+- No se documentan resultados de benchmarks verificados de forma independiente (`verified: false` en todos los resultados).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria-lora
 - Modelo base: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Licencia openmdw-1.1 (referencia en el modelo base): https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Modelo fusionado (merged): https://huggingface.co/PL-HFT/nemotron-3.5-asr-streaming-0.6b-ko-dysarthria
+- Coleccion "Korean Dysarthria Speech Recognition (ASR)": https://huggingface.co/collections/PL-HFT/korean-dysarthria-speech-recognition-asr-6b1a088111a2ac5d849700d7
+- Licencia OpenMDW-1.1: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
 - NeMo Toolkit: https://github.com/NVIDIA-NeMo/NeMo
-- PEFT: https://github.com/huggingface/peft
-- safetensors: https://github.com/huggingface/safetensors
-- Korean model card (referenciada en el README): ./README.ko.md

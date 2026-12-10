@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-8bit",
+  "slug": "divinetribe-litagent-single-sft-9b-lgb6a0-2n-12-04-2026-mlx-8bit",
+  "author": "divinetribe",
+  "url": "https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-8bit",
+  "created_at": "2026-12-09T19:19:06.000Z",
+  "updated_at": "2026-12-09T23:03:26.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx-vlm",
+  "languages": [],
+  "tags": [
+    "mlx-vlm",
+    "safetensors",
+    "qwen3_5",
+    "mlx",
+    "vision",
+    "multimodal",
+    "image-text-to-text",
+    "apple-silicon",
+    "qwen",
+    "conversational",
+    "base_model:allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026",
+    "base_model:quantized:allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026",
+    "license:other",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 10446580254,
+  "storage_human": "10.4 GB",
+  "context_length": null,
+  "base_model": "allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "20 Lazy Dinners For When You Simply Cannot Be Bothered - Delish",
+      "url": "https://www.delish.com/cooking/recipe-ideas/g69290004/lazy-dinner-recipes/",
+      "snippet": "Apr 14, 2026 · On days when I really can’t be bothered, I turn to these 20 easy, lazy-day recipes full of hands-off﻿, quick, low …"
+    },
+    {
+      "title": "70 Easy Dinner Ideas - therealfooddietitians.com",
+      "url": "https://therealfooddietitians.com/easy-dinner-ideas/",
+      "snippet": "Jun 5, 2026 · Looking for easy dinner ideas? This roundup of 70 delicious, family-friendly recipes makes weeknight cooking simple …"
+    },
+    {
+      "title": "23 Easy Dinner Ideas You Can Get on the Table Fast",
+      "url": "https://www.bonappetit.com/gallery/easy-dinner-ideas",
+      "snippet": "Jan 23, 2026 · 23 Easy Dinner Ideas You Can Get on the Table Fast Weeknight pumpkin chili, Instant Pot carnitas, 15-minute …"
+    },
+    {
+      "title": "40 Quick Dinner Ideas for Busy Weeknights | The Kitchn",
+      "url": "https://www.thekitchn.com/quick-dinner-ideas-weeknight-dinner-recipes-224029",
+      "snippet": "Apr 1, 2026 · Make these quick dinner recipes for those busy weeknights when you don't want to spend forever in the kitchen."
+    }
+  ]
+}

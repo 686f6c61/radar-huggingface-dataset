@@ -2,93 +2,88 @@
 
 ## Resumen
 
-ATPO-G-Qwen2.5-VL-7B-r5 es un ajuste fino del modelo multimodal Qwen2.5-VL-7B-Instruct, publicado por el usuario BruceYg, orientado a la deteccion multi-etiqueta de seguridad en video (multi-label video safety detection). El modelo parte de los pesos del modelo base de Alibaba (vision-language transformer con 8.292.166.656 parametros, aproximadamente 8,29 mil millones) y se entrena mediante Adaptive Tversky Policy Optimization (ATPO), una tecnica de aprendizaje por refuerzo que modula las penalizaciones por falsos positivos y falsos negativos para controlar el compromiso precision-recall. La variante ATPO-G emplea Global Adaptive Tversky Reward (G-ATR).
+ATPO-G-Qwen2.5-VL-7B-r5 es un ajuste fino de Qwen2.5-VL-7B-Instruct orientado a la deteccion multi-etiqueta de seguridad en video. Lo desarrolla Guangyu Yang y colaboradores (repositorio publicado bajo el usuario BruceYg) y aplica Adaptive Tversky Policy Optimization (ATPO), una tecnica de aprendizaje por refuerzo que adapta dinamicamente las penalizaciones por falsos positivos y falsos negativos para controlar el equilibrio precision-recall durante el entrenamiento.
 
-El problema que aborda es la clasificacion de contenido audiovisual potencialmente inseguro con multiples etiquetas simultaneas, un escenario donde los enfoques supervisados clasicos no permiten ajustar de forma explicita el equilibrio entre precision y recall. Al integrar esa capacidad de control en la fase de RL, el modelo busca ofrecer un comportamiento mas configurable que un clasificador convencional.
+El sufijo `r5` indica un objetivo global de ratio FN/FP de 5.0, es decir, se prioriza la precision global para reducir falsos positivos a costa de una cierta perdida de recall. La variante G (Global Adaptive Tversky Reward) agrega los errores de todas las categorias antes de aplicar el objetivo, segun se describe en la seccion 4.4.1 del articulo asociado.
 
-El repositorio contiene pesos fusionados en BF16, ficheros de tokenizer y configuraciones de processor, y se distribuye bajo licencia Apache 2.0. Aunque la ficha no aporta mediciones de contexto ni resultados de benchmarks, el modelo hereda la arquitectura y las capacidades multimodales del Qwen2.5-VL-7B-Instruct. Es relevante ahora como ejemplo de aplicacion de RL con recompensas asimetricas a tareas de moderacion de video, un area con pocos modelos abiertos especificos.
+El modelo parte de la arquitectura Qwen2.5-VL de 7B parametros (8.292 millones reales en los pesos safetensors) y conserva sus capacidades multimodales de imagen, texto y video. Es relevante porque demuestra como el RL con recompensas configurables permite ajustar el comportamiento de un detector de seguridad hacia distintos regimenes de precision/recall sin reentrenar desde cero, algo util en moderacion de contenido donde el coste de un falso positivo difiere del de un falso negativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (encoder ViT + decoder LLM Qwen2.5 + merger MLP), heredada del modelo base Qwen2.5-VL-7B-Instruct |
-| Parametros totales | 8.292.166.656 (aproximadamente 8,29 mil millones) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-VL-7B-Instruct soporta contextos largos de hasta 128K tokens) |
-| Tipos de cuantizacion | el repositorio solo publica pesos fusionados en BF16; no se listan cuantizaciones propias (existen cuantizaciones GGUF de la comunidad para el modelo base) |
+| Arquitectura | Transformer multimodal Qwen2.5-VL (vision-language), ajustado con RL (ATPO) |
+| Parametros totales | 8.292.166.656 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16 fusionado) |
+| Formato de pesos | safetensors (BF16, pesos fusionados) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del Qwen2.5-VL-7B-Instruct, un modelo vision-language que combina un encoder de vision tipo ViT con procesamiento de resolucion dinamica, un decoder de lenguaje basado en Qwen2.5 y un modulo merger MLP que proyecta las representaciones visuales al espacio del lenguaje. El modelo base incorpora codificacion temporal nativa, lo que permite procesar video ademas de imagenes individuales. Sobre esta base, el autor aplica un ajuste fino por aprendizaje por refuerzo en lugar de un fine-tuning supervisado convencional.
+El modelo hereda la arquitectura Qwen2.5-VL-7B-Instruct, un transformer multimodal que procesa imagen, texto y video. Sobre esa base se aplica un ajuste fino mediante Adaptive Tversky Policy Optimization (ATPO), un esquema de aprendizaje por refuerzo en el que la recompensa se construye a partir del indice de Tversky, lo que permite ponderar de forma asimetrica falsos positivos y falsos negativos. En la variante G-ATR, esa ponderacion se calcula sobre los errores agregados de todas las categorias, y el objetivo de ratio FN/FP se fija en 5.0 para esta version concreta.
 
-El entrenamiento utiliza Adaptive Tversky Policy Optimization (ATPO), descrito en el articulo "Controllable Multi-label Video Safety Detection via Adaptive Tversky Policy Optimization". La variante ATPO-G incorpora Global Adaptive Tversky Reward (G-ATR), que adapta dinamicamente las penalizaciones por falsos positivos y falsos negativos durante el RL para orientar el compromiso precision-recall. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon etapas adicionales de RLHF o DPO.
+La innovacion principal es la controlabilidad del trade-off precision-recall: en lugar de entrenar un detector con un umbral fijo, el RL empuja al modelo hacia un regimen de errores determinado por el ratio objetivo. El repositorio contiene unicamente los pesos fusionados en BF16, tokenizer y configuraciones de processor; no se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset de video ni si hubo etapas adicionales de SFT o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal sobre imagenes y video, heredadas del modelo base Qwen2.5-VL-7B-Instruct.
-- Deteccion multi-etiqueta de seguridad en video: asignacion simultanea de varias etiquetas de contenido potencialmente inseguro a un clip o secuencia.
-- Control del compromiso precision-recall mediante la recompensa adaptativa (G-ATR), lo que permite orientar el modelo hacia mayor precision o mayor recall durante el entrenamiento.
-- Comprension de video con codificacion temporal nativa (procesamiento de secuencias de fotogramas).
-- Capacidades de clasificacion multietiqueta (tag multi-label-classification).
-- Soporte presumible de tool calling y function calling, heredado del modelo base; no confirmado de forma especifica en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Deteccion multi-etiqueta de seguridad en video: clasifica contenido de video frente a multiples categorias de riesgo simultaneamente.
+- Generacion de texto e interaccion multimodal imagen-texto heredadas de Qwen2.5-VL-7B-Instruct.
+- Procesamiento de video como entrada, con soporte de razonamiento sobre secuencias temporales.
+- Ajuste controlado de precision/recall mediante el ratio objetivo FN/FP (5.0 en esta version).
+- Capacidades multilingues: no disponibles de forma explicita en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada para este ajuste.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Moderacion automatica de plataformas de video: el modelo puede etiquetar clips con multiples categorias de riesgo simultaneamente, aprovechando la clasificacion multietiqueta y la codificacion temporal nativa para evaluar secuencias completas.
-- Filtrado previo a publicacion (pre-moderation): integrado en el pipeline de subida de contenido para marcar videos que requieran revision humana, con un umbral de precision/recall ajustable segun la politica de la plataforma.
-- Revision de contenido en tiempo real en streaming: analisis de segmentos de video para detectar infracciones, apoyandose en la comprension temporal del modelo base.
-- Auditoria de catalogos historicos: procesamiento por lotes de bibliotecas de video ya publicadas para reclasificar contenido segun nuevas politicas de seguridad.
-- Sistemas de control de calidad de datasets de video: uso del modelo como anotador automatico multietiqueta para pre-etiquetar grandes volumenes antes de la revision humana.
-- Investigacion en RL para vision-lenguaje: la variante con G-ATR sirve como caso de estudio reproducible para analizar como las recompensas asimetricas afectan al comportamiento precision-recall en tareas de clasificacion.
-- Deteccion de contenido sensible en entornos educativos o corporativos: filtrado de material de video subido a plataformas internas con criterios de seguridad configurables.
+- Moderacion de contenido en plataformas de video: el modelo etiqueta clips frente a multiples categorias de riesgo en una sola pasada, y el regimen de alta precision de la variante r5 reduce las retiradas erroneas de contenido legitimo.
+- Revision previa a publicacion en redes sociales: se usa como filtro de primera linea para marcar videos sospechosos antes de la revision humana, priorizando no bloquear contenido valido.
+- Monitorizacion de emisiones en directo: el modelo puede analizar fotogramas o segmentos de stream y emitir etiquetas de seguridad multi-etiqueta para alertar a operadores.
+- Auditoria de bibliotecas de video corporativas: clasificacion por lotes de archivos archivados para detectar material que incumpla politicas internas, con trazabilidad por categoria.
+- Investigacion en seguridad multimodal: sirve como linea base reproducible para estudiar el efecto del ratio FN/FP en el rendimiento de deteccion, gracias a la formulacion ATPO del articulo.
+- Generacion de datasets etiquetados: el modelo puede pre-etiquetar grandes volumenes de video para construir conjuntos de entrenamiento, con la ventaja de poder elegir el punto de operacion precision-recall segun la fase del pipeline.
+- Filtrado en pipelines de curacion de datos: descartar clips no aptos antes de alimentar otros modelos multimodales, reduciendo coste computacional aguas abajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, F1, MMLU, HumanEval ni ningun otro dato cuantitativo, y el repositorio no proporciona tablas comparativas frente al modelo base ni frente a clasificadores alternativos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo (arXiv:2610.02019) para la evaluacion, pero no incluye tablas de metricas en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: alrededor de 17-20 GB solo para los pesos (8,29 mil millones de parametros en BF16), mas el consumo adicional del encoder de vision y del cache KV, especialmente en procesos de video con muchos fotogramas.
-- Cuantizacion 8 bits: aproximadamente 9-11 GB de pesos.
-- Cuantizacion 4 bits: aproximadamente 5-7 GB de pesos.
-- GPU recomendadas: NVIDIA A100 40/80 GB, H100, L40S para despliegue en produccion; RTX 4090 (24 GB) es suficiente para inferencia en BF16 de imagenes, con margen limitado para video de muchos fotogramas.
-- En GPU de consumo: cabe en RTX 4090 y A6000 en BF16; en tarjetas de 12-16 GB (RTX 4080, 4070 Ti) seria necesario cuantizar a 8 o 4 bits.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible), vLLM (soporte multimodal del base Qwen2.5-VL), llama.cpp/Ollama mediante cuantizaciones GGUF del modelo base. El repositorio no incluye pesos GGUF propios.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 16,6 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas para video con varios fotogramas.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 9-10 GB de pesos; en 4 bits, en torno a 5-6 GB, aunque no se publican pesos cuantizados oficiales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S para despliegue en produccion; RTX 4090 (24 GB) viable en BF16 para secuencias cortas.
+- GPU de consumo: cabe en RTX 4090 y potencialmente en RTX 3090 (24 GB) en BF16 con cuidado en la longitud de contexto; en GPUs de 16 GB requeriria cuantizacion.
+- Opciones de despliegue: transformers, text-generation-inference (el repo declara compatibilidad con endpoints), vLLM y llama.cpp/Ollama si se generan pesos GGUF (no publicados).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ATPO-G-Qwen2.5-VL-7B-r5 | ~8,29 B | no disponible (base: hasta 128K) | Clasificacion multi-etiqueta de seguridad en video (RL) | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-VL-7B-Instruct | ~8,29 B | no disponible en los datos (documentado hasta 128K en el base) | Vision-language generalista, imagen y video | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-VL-3B-Instruct | ~3 B | no disponible | Vision-language generalista, version reducida | Apache 2.0 | Hugging Face |
-
-Los datos de rendimiento comparativo no estan disponibles. La comparativa se limita a parametros, tarea y licencia; no se dispone de cifras de precision, recall ni benchmarks que permitan una comparacion cuantitativa.
+| ATPO-G-Qwen2.5-VL-7B-r5 | 8,29 B | no disponible | Deteccion multi-etiqueta de seguridad en video con RL (ATPO) | apache-2.0 | Hugging Face (13 descargas) |
+| Qwen2.5-VL-7B-Instruct (base) | 7 B aprox. | no disponible | VLM generalista imagen/video/texto | apache-2.0 | Hugging Face, ampliamente usado |
+| Qwen2.5-VL-3B-Instruct | 3 B aprox. | no disponible | VLM generalista de menor tamano | apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No se publican resultados de benchmarks ni metricas de evaluacion, por lo que su rendimiento real en tareas de seguridad de video no esta verificado de forma independiente.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Riesgo de alucinacion y de falsos positivos/negativos inherente a los modelos generativos multimodales; la recompensa adaptativa mitiga pero no elimina este problema.
-- No se especifican los idiomas soportados ni la composicion del dataset de entrenamiento, lo que dificulta evaluar sesgos culturales o linguisticos.
-- El ajuste esta especializado en deteccion de seguridad en video; su uso como modelo generalista puede degradar las capacidades del base original.
-- La informacion de fechas y el identificador arXiv (2610.02019) no permiten confirmar de forma estandar la trazabilidad del articulo; conviene verificar la fuente antes de citarla.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte, y no se documentan responsabilidades sobre el contenido clasificado.
-- No se documentan requisitos minimos de hardware ni limites de longitud de video, lo que complica el dimensionamiento en produccion.
-- Para produccion en moderacion de contenido, se recomienda revision humana en los casos marcados, dado que la clasificacion automatica de seguridad tiene consecuencias sensibles.
+- El objetivo r5 prioriza precision sobre recall: puede dejar pasar contenido inseguro (falsos negativos) para evitar falsos positivos, algo inadecuado en escenarios donde el coste del FN es alto.
+- Es un ajuste fino especializado; su rendimiento fuera del dominio de seguridad en video puede degradarse respecto al modelo base.
+- Riesgo de alucinacion inherente a los modelos generativos multimodales, especialmente en descripciones de contenido ambiguo o de baja calidad.
+- No se documentan sesgos conocidos ni la composicion del dataset de entrenamiento, lo que dificulta evaluar sesgos de categoria, idioma o demografia.
+- Idiomas soportados no declarados; el comportamiento multilingue no esta garantizado.
+- Longitud de contexto y soporte de tool calling no documentados para este ajuste.
+- Licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre el cumplimiento normativo de las decisiones de moderacion.
+- El repositorio tiene muy pocas descargas y likes (13 y 0 respectivamente), por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BruceYg/ATPO-G-Qwen2.5-VL-7B-r5
+- Hugging Face: https://huggingface.co/BruceYg/ATPO-G-Qwen2.5-VL-7B-r5
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Articulo (paper): https://arxiv.org/abs/2610.02019
+- Articulo: https://arxiv.org/abs/2610.02019
+- Version HTML del articulo: https://arxiv.org/html/2610.02019v1
 - Codigo: https://github.com/BruceYg/ATPO
 - Pagina del proyecto: https://bruceyg.github.io/ATPO-project-page/
-- Endpoint de inferencia en FriendliAI: https://friendli.ai/models/BruceYg/ATPO-G-Qwen2.5-VL-7B
-- Cuantizaciones GGUF del modelo base: https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF

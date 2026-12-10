@@ -2,92 +2,106 @@
 
 ## Resumen
 
-Perception Encoder (PE) es una familia de torres de visión (image towers) publicada por Meta en 2025 (Bolya et al.) y redistribuida en este repositorio por el proyecto fastforks. No se trata de un modelo generativo de texto, sino de un extractor de características visuales basado en Vision Transformer con RoPE 2D, diseñado para producir representaciones de imagen de alta calidad utilizables como backbone en tareas de visión por computador. El repositorio `fastforks/perception-encoder` es únicamente una model card: no aloja pesos, sino que documenta cómo descargar los pesos originales del autor desde Hugging Face (repositorios `timm/vit_pe_*`) y verificarlos mediante SHA-256.
+Perception Encoder es una familia de torres de visión (image towers) basadas en Vision Transformer con RoPE 2D, publicada por Meta en 2025 (Bolya et al.) y redistribuida por el proyecto fastforks. El repositorio `fastforks/perception-encoder` no contiene pesos: es una model card que actúa como índice de verificación, descargando los pesos originales desde los repositorios de `timm` y validándolos contra hashes SHA-256. El modelo resuelve la extracción de características visuales, tanto en forma de embedding global de imagen como de características densas por parche, para tareas de recuperación, clasificación, detección y segmentación.
 
-La familia se divide en dos variantes funcionales. PE core está entrenada con objetivos contrastivos imagen-texto y produce un embedding global de imagen mediante attention pooling, lo que la hace adecuada para clasificación zero-shot, retrieval y tareas de alineación multimodal. PE spatial está destilada a partir de PE core con alineación de características de máscara de SAM 2, y ofrece características densas por parche orientadas a detección y segmentación, sin pooler aprendido (el `pooler_output` es la media de los tokens de parche, al estilo de timm).
+La familia se divide en dos variantes: PE core, entrenada con objetivos contrastivos y con un embedding obtenido mediante attention pooling, orientada a representaciones globales de imagen; y PE spatial, que produce características densas alineadas con máscaras de SAM 2 y cuyo `pooler_output` es la media de los tokens de parche (sin pooler aprendido, al estilo de timm). Ambas variantes están disponibles en cinco tamaños (tiny, small, base, large y gigantic) con resoluciones de parche y entrada que van desde 16 px/224 px hasta 14 px/448 px.
 
-El interés actual de esta ficha es doble: por un lado, documenta una familia de encoders visuales de referencia con licencia Apache-2.0 y uso comercial permitido; por otro lado, el repositorio en sí es un ejemplo de empaquetado ligero que separa la definición del modelo (código y metadatos) de los pesos, delegando la descarga y verificación en el runtime de fastforks. Existen diez variantes que cubren desde configuraciones tiny hasta gigantic, con resoluciones de parche y entrada que van de 224 a 512 píxeles.
+El modelo es relevante porque ofrece un backbone visual de propósito general con licencia Apache-2.0, soporte de resolución arbitraria mediante RoPE 2D y pesos verificables criptográficamente. Su integración con el ecosistema timm y con el runtime fastforks (backends `portable` y `kernels`) lo hace adecuado para pipelines de visión en producción que necesitan extracción de features reproducible y auditable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) con RoPE 2D; PE core con attention pooling, PE spatial con pooler tipo timm (media de tokens de parche) |
-| Parametros totales | no disponible (la model card no publica recuentos por variante; las variantes van de tiny a gigantic) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión); entrada de cualquier tamaño H x W >= 1, redimensionada o rellenada internamente |
-| Tipos de cuantizacion | no disponible (la model card solo documenta ejecución en fp16 en las pruebas de memoria) |
-| Idiomas soportados | no disponible (modelo de imagen; no procesa texto de forma nativa) |
-| Licencia | Apache-2.0 (código y pesos; uso comercial permitido según la tabla de variantes) |
-| Formato de pesos | safetensors (pesos originales del autor, no alojados en este repositorio) |
+| Arquitectura | Vision Transformer (ViT) con RoPE 2D; dos variantes (core con attention pooling, spatial con pooler de media de parches) |
+| Parametros totales | No disponible (cinco tamanos: tiny, small, base, large, gigantic; cifras por variante no publicadas en la informacion disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada de imagen de cualquier H x W >= 1, redimensionada o con padding interno |
+| Tipos de cuantizacion | No disponible (la model card solo documenta pruebas en fp16) |
+| Idiomas soportados | No aplica (modelo de vision; sin capacidades de texto) |
+| Licencia | Apache-2.0 (pesos y codigo); el paquete de codigo original se describe como "research-use" |
+| Formato de pesos | safetensors (pesos alojados en repositorios `timm/*.fb`, no en este repo) |
+
+Variantes disponibles (prefijo `pe-core-` y `pe-spatial-`): `t16-384`/`t16-512`, `s16-384`/`s16-512`, `b16-224`/`b16-512`, `l14-336`/`l14-448`, `g14-448`/`g14-448`. Todas con licencia Apache-2.0 y uso comercial permitido segun la tabla de la model card.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Vision Transformer estándar con parches no solapados y codificación posicional mediante RoPE 2D, lo que permite procesar imágenes de cualquier resolución sin reentrenar el encoder posicional. PE core se entrena con un objetivo contrastivo sobre miles de millones de pares imagen-texto web curados con el pipeline MetaCLIP, seguido de un ajuste fino con pares vídeo-texto. PE spatial se obtiene por destilación desde PE core-G (la variante gigantic) alineando las características densas con las características de máscara de SAM 2, siguiendo el artículo original de Perception Encoder. Los datos de entrenamiento no están publicados.
+La arquitectura es un Vision Transformer con codificacion posicional rotatoria 2D (RoPE 2D), lo que permite procesar imagenes de cualquier resolucion sin reentrenar el modelo y generar tokens a cualquier tamano. La variante PE core emplea un objetivo contrastivo imagen-texto y produce un embedding de imagen mediante attention pooling. La variante PE spatial deriva de PE core-G mediante destilacion con alineacion de caracteristicas de mascara de SAM 2, y expone caracteristicas densas por parche; su `pooler_output` es la media de los tokens de parche, sin pooler aprendido.
 
-La innovación técnica principal es la combinación de RoPE 2D con dos cabezas de salida diferenciadas: un embedding global por attention pooling para tareas de alineación semántica y un conjunto de características densas por parche para tareas de localización. El repositorio fastforks añade una capa de empaquetado que ofrece dos backends (`portable` y `kernels`) y verifica la integridad de los pesos descargados mediante SHA-256 contra los hashes registrados en `card.toml`. Las salidas expuestas son `last_hidden_state`, `pooler_output` y `hidden_states`.
+En cuanto a datos, PE core se entreno con miles de millones de pares imagen-texto web curados con el pipeline MetaCLIP, seguido de un ajuste fino con datos video-texto. PE spatial se obtiene por destilacion desde PE core-G con alineacion a caracteristicas de mascara de SAM 2. Los datasets de entrenamiento no se han publicado. No se documenta en la informacion disponible el uso de RLHF ni DPO, algo esperable en un modelo puramente visual. La innovacion tecnica destacable es la combinacion de RoPE 2D con soporte de resolucion arbitraria y la separacion explicita entre features globales (core) y densas (spatial) dentro de una misma familia.
 
 ## Capacidades
 
-- Extracción de características globales de imagen (embedding de imagen) mediante PE core, útil para clasificación, retrieval y alineación con texto.
-- Extracción de características densas por parche mediante PE spatial, orientadas a detección de objetos y segmentación.
-- Procesamiento de imágenes de cualquier tamaño H x W >= 1, con redimensionado o padding interno; probado hasta 3000x4000 en varias variantes.
-- Soporte de dos backends de ejecución: `portable` (PyTorch estándar) y `kernels` (kernels optimizados publicados en `fastforks/kernels`).
-- Salidas múltiples (`last_hidden_state`, `pooler_output`, `hidden_states`) compatibles con el ecosistema timm.
-- No soporta tool calling, agentes, razonamiento multi-step ni generación de texto: es exclusivamente un encoder visual.
-- No dispone de capacidades multilingües ni de procesamiento de audio.
+- Extraccion de caracteristicas globales de imagen (embedding de imagen) mediante la variante PE core, util para recuperacion, clasificacion y similitud visual.
+- Extraccion de caracteristicas densas por parche mediante PE spatial, orientada a deteccion y segmentacion.
+- Procesamiento de imagenes de resolucion arbitraria (cualquier H x W >= 1), con redimensionado o padding interno gestionado por el modelo.
+- Salidas multiple: `last_hidden_state`, `pooler_output` y `hidden_states`.
+- Dos backends de ejecucion: `portable` y `kernels` (kernel optimizados publicados en `fastforks/kernels`).
+- Verificacion de integridad de pesos mediante SHA-256 contra la model card.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un encoder visual.
 
 ## Casos de uso
 
-- Búsqueda visual y retrieval imagen-imagen o imagen-texto: el embedding global de PE core permite indexar un catálogo de imágenes y recuperar las más similares mediante similitud coseno, con la ventaja de que el modelo acepta resoluciones variables sin recodificar posiciones.
-- Clasificación zero-shot de imágenes: usando PE core junto con prototipos textuales, se puede clasificar contenido visual sin entrenamiento específico, aprovechando el entrenamiento contrastivo con pares imagen-texto de MetaCLIP.
-- Detección de objetos y segmentación: PE spatial proporciona características densas por parche alineadas con SAM 2, lo que permite conectarlo como backbone a cabezas de detección o segmentación existentes.
-- Moderación de contenido visual: el encoder puede generar embeddings de imágenes para alimentar clasificadores ligeros de contenido sensible, con la ventaja de que la licencia Apache-2.0 permite uso comercial.
-- Preprocesado en pipelines multimodales: PE core puede actuar como torre de visión de un sistema VLM, sustituyendo al encoder por defecto y aprovechando su robustez a resoluciones arbitrarias.
-- Análisis de imágenes de alta resolución en medicina o industria: la capacidad de procesar entradas de hasta 3000x4000 con consumo moderado de memoria (por ejemplo, 1,2 GiB en `pe-core-s16-384`) permite analizar imágenes satelitales, radiografías o inspecciones industriales sin trocear en exceso.
-- Extracción de características para clustering y deduplicación de imágenes a gran escala, usando las variantes tiny o small para maximizar throughput.
+- Busqueda visual y recuperacion de imagenes: usar PE core para generar embeddings globales de un catalogo de imagenes y construir un indice vectorial; la ventana de resolucion arbitraria permite indexar desde miniaturas hasta fotos de alta resolucion sin recortes manuales.
+- Moderacion de contenido visual: clasificar imagenes por similitud contra un conjunto de referencia etiquetado, aprovechando el embedding contrastivo de PE core y su licencia Apache-2.0 para uso comercial.
+- Deteccion de objetos y segmentacion: emplear PE spatial como backbone de un cabezal de deteccion o segmentacion, ya que sus caracteristicas densas estan alineadas con mascaras de SAM 2 y conservan informacion espacial por parche.
+- Preprocesado para pipelines multimodales: extraer features de imagen con PE core o spatial para alimentar un LLM multimodal o un sistema de captioning, sustituyendo al encoder visual por un backbone verificable y con pesos auditables por hash.
+- Control de calidad industrial: comparar imagenes de producto contra una referencia mediante similitud de embeddings para detectar defectos o desviaciones, con la variante tiny o small para inferencia de baja latencia en GPUs de consumo.
+- Deduplicacion de datasets de imagen: calcular embeddings globales a gran escala con la variante tiny (0,8 GiB de pico en 3000x4000 segun la model card) y agrupar por similitud para eliminar duplicados antes del entrenamiento.
+- Analisis de imagenes medicas o satelitales de alta resolucion: PE core y spatial procesan entradas de hasta 3000x4000 sin reescalado obligatorio, lo que permite conservar detalle fino en teledeteccion o microscopia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye mediciones de tiempo y memoria de inferencia sobre imágenes sintéticas de 224x224, pero la tabla aparece truncada en la información proporcionada y no permite extraer cifras completas. Tampoco se incluyen resultados de MMLU, HumanEval, GSM8K ni métricas de detección o segmentación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye mediciones de velocidad y memoria sobre entradas sinteticas de 224x224 y datos de pico de memoria por variante en una RTX 5060 Ti de 16 GB con fp16:
+
+| Variante | Entrada probada | Pico asignado | Pico reservado |
+|---|---|---|---|
+| `pe-core-t16-384` | 3000x4000 | 0,8 GiB | 1,1 GiB |
+| `pe-core-s16-384` | 3000x4000 | 1,2 GiB | 1,3 GiB |
+| `pe-core-b16-224` | 3000x4000 | 2,0 GiB | 2,3 GiB |
+| `pe-core-l14-336` | 3000x4000 | 3,5 GiB | 3,8 GiB |
+| `pe-core-g14-448` | 3000x4000 | 7,7 GiB | 10,2 GiB |
+| `pe-spatial-t16-512` | 3000x4000 | 0,8 GiB | 1,0 GiB |
+| `pe-spatial-s16-512` | 3000x4000 | 1,2 GiB | 1,3 GiB |
+| `pe-spatial-b16-512` | 3000x4000 | 2,0 GiB | 2,3 GiB |
+| `pe-spatial-l14-448` | 3000x4000 | 3,4 GiB | 3,7 GiB |
+| `pe-spatial-g14-448` | 1988x2880 | 5,6 GiB | 5,8 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16 (mediciones de la model card, backend portable, RTX 5060 Ti 16 GB, entrada 3000x4000): `pe-core-t16-384` 0,8 GiB asignados (1,1 reservados); `pe-core-s16-384` 1,2 GiB (1,3); `pe-core-b16-224` 2,0 GiB (2,3); `pe-core-l14-336` 3,5 GiB (3,8); `pe-core-g14-448` 7,7 GiB (10,2); `pe-spatial-t16-512` 0,8 GiB (1,0); `pe-spatial-s16-512` 1,2 GiB (1,3); `pe-spatial-b16-512` 2,0 GiB (2,3); `pe-spatial-l14-448` 3,4 GiB (3,7); `pe-spatial-g14-448` 5,6 GiB (5,8) con entrada 1988x2880.
-- GPU recomendadas: las variantes tiny y small caben en GPUs de consumo con 4-8 GB; base y large requieren 8-16 GB; la variante gigantic necesita al menos 12 GB para resoluciones altas y se recomienda A100 o H100 para producción.
-- Cabe en GPU de consumo: sí, todas las variantes tiny, small y base en una RTX 3060/4060/5060 Ti de 8-16 GB; large en una RTX 4090; gigantic en una RTX 4090 con margen ajustado o en A100/H100.
-- Opciones de despliegue: el paquete fastforks con backends `portable` y `kernels`; los pesos originales son compatibles con timm y PyTorch, por lo que pueden servirse con TorchServe o un servidor FastAPI propio. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo de texto.
-- Latencia y throughput: la model card incluye una tabla de tiempos por modelo en fp32 y fp16, pero la información proporcionada está truncada y no permite reproducir las cifras.
+- VRAM estimada: desde 0,8 GiB de pico (variantes tiny en 3000x4000, fp16) hasta 7,7 GiB (PE core gigantic en 3000x4000) y 5,6 GiB (PE spatial gigantic en 1988x2880), segun mediciones en RTX 5060 Ti de 16 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GiB de VRAM para variantes tiny y small; 4-8 GiB para base y large; 8-12 GiB para gigantic. Las mediciones de referencia se hicieron en una RTX 5060 Ti de 16 GB.
+- Cabe en GPU de consumo: si, todas las variantes caben en GPUs de consumo modernas con 8 GB o mas; las variantes tiny, small y base caben incluso en GPUs de 4-6 GB.
+- Opciones de despliegue: runtime fastforks con backends `portable` y `kernels`; integracion con timm (los pesos originales son repositorios `timm/*.fb`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que es un encoder visual y no un modelo generativo.
+- Latencia y throughput: la model card incluye una tabla de tiempos para entradas sinteticas de 224x224 (original fp32, original, portable y kernels) que aparece truncada en la informacion disponible; no se pueden citar cifras concretas de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Perception Encoder (esta ficha) | no disponible (tiny a gigantic) | cualquier H x W >= 1 | Apache-2.0 | Pesos en repos timm; card en fastforks |
-| DINOv2 (Meta) | no disponible en la información | resolución fija por variante | Apache-2.0 | Pesos públicos en Hugging Face |
-| SigLIP (Google) | no disponible en la información | resolución fija por variante | Apache-2.0 | Pesos públicos en Hugging Face |
-| CLIP (OpenAI) | no disponible en la información | 224x224 típicamente | MIT | Pesos públicos en Hugging Face |
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Perception Encoder (este) | No disponible (5 tamanos) | Imagen de cualquier H x W | Apache-2.0 | Pesos en repos timm, verificados por SHA-256 | Features globales y densas; RoPE 2D |
+| DINOv2 (Meta) | No disponible en la informacion | Imagen de resolucion fija | Apache-2.0 | Pesos publicos | Backbone visual de proposito general; sin variante densa alineada a SAM 2 documentada aqui |
+| CLIP ViT (OpenAI) | No disponible en la informacion | Imagen de resolucion fija | MIT (segun version) | Pesos publicos | Enfoque contrastivo imagen-texto; sin soporte de resolucion arbitraria documentado aqui |
+| SAM 2 image encoder (Meta) | No disponible en la informacion | Imagen de resolucion fija | Apache-2.0 (segun version) | Pesos publicos | Orientado a segmentacion; PE spatial se destila contra sus mascaras |
 
-La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada. La ventaja diferencial de Perception Encoder frente a DINOv2, SigLIP y CLIP es la combinación de RoPE 2D (resolución arbitraria) con dos variantes especializadas (core para embedding global y spatial para características densas), además de la alineación con SAM 2 en la variante spatial.
+Las cifras de parametros y rendimiento de los modelos comparados no estan disponibles en la informacion proporcionada; la comparativa se limita a licencia, disponibilidad y enfoque arquitectonico.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: es solo una model card. Cualquier uso requiere descargar los pesos desde los repositorios `timm/vit_pe_*` y verificar su SHA-256.
-- El modelo es exclusivamente un encoder visual: no genera texto, no razona, no soporta tool calling ni agentes. No debe evaluarse con benchmarks de lenguaje.
-- Riesgo de sesgo: al entrenarse con miles de millones de pares imagen-texto web curados con MetaCLIP, puede heredar sesgos de representación demográficos, culturales y geográficos presentes en esos datos.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero las características densas pueden producir activaciones espurias en regiones sin objeto relevante.
-- Limitaciones de idioma: no procesa texto de forma nativa; cualquier componente textual debe aportarlo otro modelo.
-- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, pero la model card advierte que el paquete de código original se registra como "research-use package" y recomienda revisar las cadenas de licencia antes de cualquier otro uso.
-- Los datos de entrenamiento no están publicados, lo que dificulta auditorías de sesgo y reproducibilidad.
-- En producción, la variante gigantic a resoluciones altas puede superar los 10 GiB reservados, lo que exige planificación de memoria y posiblemente tensor parallelism o batch size 1.
-- La tabla de tiempos y memoria de la model card está truncada en la información disponible; no se deben asumir cifras de latencia sin medirlas en el hardware objetivo.
+- El repositorio no aloja pesos: es solo una model card. Cualquier uso requiere descargar los pesos desde los repositorios de `timm` y verificar los hashes SHA-256 indicados.
+- La model card original califica el paquete de codigo como "research-use package" y recomienda revisar las cadenas de licencia antes de cualquier otro uso, aunque los pesos figuran como Apache-2.0 con uso comercial permitido.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso; cualquier caso de uso debe plantearse como extraccion de features.
+- Los datasets de entrenamiento no se han publicado, lo que impide auditar sesgos de dominio, composicion demografica o cobertura geografica.
+- Riesgo de sesgo heredado de los pares imagen-texto web curados con MetaCLIP y del ajuste con video-texto; no se documentan evaluaciones de equidad en la informacion disponible.
+- El rendimiento en resoluciones muy altas esta medido solo hasta 3000x4000 (y 1988x2880 para PE spatial gigantic); entradas mayores pueden agotar memoria.
+- No se documentan tipos de cuantizacion soportados mas alla de fp16 en las pruebas de memoria; el despliegue en precision reducida (int8, int4) no esta validado en la informacion disponible.
+- La integracion depende del runtime fastforks y de sus kernels; no se documenta compatibilidad con vLLM, TGI, llama.cpp ni Ollama.
 
 ## Enlaces
 
 - Model card en Hugging Face: https://huggingface.co/fastforks/perception-encoder
-- Repositorio de código fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original (pytorch-image-models, commit 0df212b369a5): https://github.com/huggingface/pytorch-image-models
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
+- Codigo original (timm, commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
 - Pesos PE core base: https://huggingface.co/timm/vit_pe_core_base_patch16_224.fb
 - Pesos PE core gigantic: https://huggingface.co/timm/vit_pe_core_gigantic_patch14_448.fb
 - Pesos PE core large: https://huggingface.co/timm/vit_pe_core_large_patch14_336.fb
@@ -98,4 +112,4 @@ La comparación cuantitativa de rendimiento entre estos modelos no está disponi
 - Pesos PE spatial large: https://huggingface.co/timm/vit_pe_spatial_large_patch14_448.fb
 - Pesos PE spatial small: https://huggingface.co/timm/vit_pe_spatial_small_patch16_512.fb
 - Pesos PE spatial tiny: https://huggingface.co/timm/vit_pe_spatial_tiny_patch16_512.fb
-- Evidencia de licencia (README de PE core small): https://huggingface.co/timm/vit_pe_core_small_patch16_384.fb/blob/255fa76e26fdf8daa47e0d607da46b7051879045/README.md
+- Evidencia de licencia: https://huggingface.co/timm/vit_pe_core_small_patch16_384.fb/blob/255fa76e26fdf8daa47e0d607da46b7051879045/README.md

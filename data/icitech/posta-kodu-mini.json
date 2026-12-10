@@ -5,7 +5,7 @@
   "author": "icitech",
   "url": "https://huggingface.co/icitech/posta-kodu-mini",
   "created_at": "2026-12-09T18:25:40.000Z",
-  "updated_at": "2026-12-09T18:26:42.000Z",
+  "updated_at": "2026-12-09T21:25:20.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "transformers",
+    "onnx",
     "safetensors",
     "turkish",
     "address-parsing",
@@ -23,8 +24,9 @@
     "reranker",
     "text-classification",
     "tr",
+    "en",
     "base_model:ytu-ce-cosmos/turkish-mini-bert-uncased",
-    "base_model:finetune:ytu-ce-cosmos/turkish-mini-bert-uncased",
+    "base_model:quantized:ytu-ce-cosmos/turkish-mini-bert-uncased",
     "license:other",
     "endpoints_compatible",
     "region:us"
@@ -34,11 +36,12 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 76952737,
-  "storage_human": "77 MB",
+  "storage_bytes": 135099870,
+  "storage_human": "135 MB",
   "context_length": null,
   "base_model": "ytu-ce-cosmos/turkish-mini-bert-uncased",
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

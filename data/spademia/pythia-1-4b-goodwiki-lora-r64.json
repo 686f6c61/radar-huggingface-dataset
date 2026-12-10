@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "spadeMIA/pythia-1.4b-goodwiki-lora-r16-a64 · Hugging Face",
-      "url": "https://huggingface.co/spadeMIA/pythia-1.4b-goodwiki-lora-r16-a64",
-      "snippet": "Instructions to use spadeMIA/pythia-1.4b-goodwiki-lora-r16-a64 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "spadeMIA/pythia-1.4b-goodwiki-lora-r64 · Hugging Face",
-      "url": "https://huggingface.co/spadeMIA/pythia-1.4b-goodwiki-lora-r64",
-      "snippet": "spadeMIA / pythia-1.4b-goodwiki-lora-r64 like 0 Follow Spade Lab&#x27;s MIA 3 Safetensors Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "GitHub - EleutherAI/pythia: The hub for EleutherAI&#x27;s work on ...",
-      "url": "https://github.com/EleutherAI/pythia",
-      "snippet": "The Pythia suite was developed with the explicit purpose of enabling research in interpretability, learning dynamics, and ethics and transparency for which existing model suites were inadequate. The key features of the Pythia suite are: All models, data, and code used in the paper are publicly released, enabling full reproducibility of results."
-    },
-    {
-      "title": "awesome-llm-model-zoo/architectures/pythia-1.4b at main · neurarch-ai ...",
-      "url": "https://github.com/neurarch-ai/awesome-llm-model-zoo/tree/main/architectures/pythia-1.4b",
-      "snippet": "One rung of EleutherAI&#x27;s Pythia suite, the interpretability-and-training-dynamics workhorse: an identical GPT-NeoX architecture trained at 8 sizes on the exact same data order, with 154 checkpoints each. The 1.4B is the popular mid-size."
-    },
-    {
-      "title": "Pythia 1.4B by EleutherAI — VRAM 2.9GB, 2K context | LLM Explorer",
-      "url": "https://llm-explorer.com/model/EleutherAI%2Fpythia-1.4b,W90pxU316vZ9fjBYtbxor",
-      "snippet": "Pythia 1.4B is an open-source 1.4b LLM by EleutherAI. VRAM 2.9GB, 2K context. Compare benchmarks, capabilities, and deployment details on LLM Explorer."
-    }
-  ]
+  "sources": []
 }

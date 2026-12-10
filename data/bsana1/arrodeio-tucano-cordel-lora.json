@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 15,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "České televizní programy - tvprogram.iDNES.cz",
-      "url": "https://tvprogram.idnes.cz/?cat=cz",
-      "snippet": "Temné síly 04:55 Sci-fi film USA (2018). Velký TV program oblíbených stanic s možností vyhledávání podle denní doby, dnů nebo …"
-    },
-    {
-      "title": "České programy | tv-program.sk",
-      "url": "https://tv-program.sk/ceske-stanice/",
-      "snippet": "Aktuálny televízny program pre kategóriu České stanice na celý týždeň s podrobnými informáciami o reláciách, seriáloch a filmoch."
-    },
-    {
-      "title": "ČESKé PROGRAMY v TV, České stanice | TV Program",
-      "url": "https://tv-program.aktuality.sk/ceske-stanice/",
-      "snippet": "Pozrite si prehľadný zoznam televíznych staníc pre České programy a vyberte si ich aktuálny TV program na celý týždeň."
-    },
-    {
-      "title": "TV program české televizní stanice a programy dnes, večer, zítra a na ...",
-      "url": "https://tv.seznam.cz/sekce/stanice-ceske-100001",
-      "snippet": "Odhalte, co vrahy a vražedkyně vedlo ke spáchání trestných zločinů… (65 min) dokument České TV stanice a kanály. Televizní …"
-    },
-    {
-      "title": "České stanice dnes v TV | Teleprogram.sk",
-      "url": "https://teleprogram.sk/ceske/",
-      "snippet": "Komisař Stan se společně se svým přítelem inspektorem Simonem rozhodnou jednou provždy skoncovat s policejní kariérou."
-    }
-  ]
+  "sources": []
 }

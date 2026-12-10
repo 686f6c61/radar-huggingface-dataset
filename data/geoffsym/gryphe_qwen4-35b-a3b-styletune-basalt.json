@@ -5,7 +5,7 @@
   "author": "geoffsym",
   "url": "https://huggingface.co/geoffsym/Gryphe_Qwen4-35B-A3B-StyleTune-basalt",
   "created_at": "2026-12-07T17:31:30.000Z",
-  "updated_at": "2026-12-08T16:48:03.000Z",
+  "updated_at": "2026-12-10T04:45:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

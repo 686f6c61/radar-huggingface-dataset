@@ -5,7 +5,7 @@
   "author": "mr-andrey-isachenko",
   "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-GLM-4.5-Air-106B-A12B-Abliterated-Unslop-v3-GGUF",
   "created_at": "2026-11-28T22:28:37.000Z",
-  "updated_at": "2026-12-08T21:17:54.000Z",
+  "updated_at": "2026-12-09T09:39:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -49,7 +49,7 @@
     "imatrix"
   ],
   "likes": 1,
-  "downloads_30d": 16124,
+  "downloads_30d": 17515,
   "trending_score": 0,
   "parameters": 110468824832,
   "parameters_human": "110.47B",

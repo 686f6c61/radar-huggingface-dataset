@@ -2,107 +2,95 @@
 
 ## Resumen
 
-Ego4WAM-Joint es un modelo de visión-lenguaje-acción (VLA) con capacidad de world model, desarrollado por HorizonRobotics y publicado bajo licencia Apache-2.0. Se trata de un modelo de robótica que combina un transformer de difusión de vídeo (Video DiT derivado de Wan2.2 TI2V-5B) con un cabezal de acciones (Action DiT) dentro de un framework de Mixture-of-Transformers (MoT) de 30 capas, todo ello gobernado por un encoder de texto UMT5-XXL de Google. El modelo genera trayectorias de acción para robots manipuladores a partir de observaciones visuales multimodales (cámara cenital y muñecas izquierda y derecha) y de instrucciones en lenguaje natural.
+Ego4WAM es un modelo unificado de mundo y accion (world-action model, WAM) desarrollado por HorizonRobotics para aprendizaje de robots a partir de datos humanos egocentricos. El trabajo estudia que factores importan al escalar datos humanos de primera persona para robotica: alineacion humano-robot, duracion del dato, diversidad de tareas y supervision disponible. El modelo se construye sobre el difusor de video Wan2.2-TI2V-5B y el codificador de texto UMT5-XXL, e incorpora un modulo de accion especifico para control de robots.
 
-El checkpoint liberado contiene 13.456.608.092 parámetros en BF16 (2.092 tensores, 25,07 GiB), e incluye los pesos del Video DiT, el VAE, el text encoder UMT5, el Action DiT y un encoder propioceptivo, de modo que no es necesario descargar backbones adicionales. La inferencia se realiza mediante flow matching con un sampler Euler de 20 pasos, con un horizonte de acción de 32 pasos y una dimensión de estado/acción de 32.
+Tecnicamente es un transformer de difusion con dos ramas DiT (una para video y otra para accion), proyeccion de estado y VAE, empaquetado en la libreria `starvla` (namespace Python `starVLA`) y orientado a evaluacion en el simulador RoboDojo. No es un modelo `AutoModel` estandar de Transformers, sino un bundle con configuracion de inferencia propia. El repositorio incluye dos variantes: una inicializacion solo-video (Base) y una politica postentrenada en RoboDojo (Joint) lista para inferencia.
 
-Su relevancia actual radica en la línea de investigación de los World Action Models (WAM): el modelo no solo predice acciones, sino que aprende simultáneamente a reconstruir estados futuros del entorno, lo que según el paper asociado (arXiv 2607.08436) mejora la transferencia desde datos egocéntricos humanos desalineados hacia políticas robóticas. La variante "Joint" emplea atención síncrona y conjunta entre los tokens de vídeo y de acción, en lugar de tratar ambos dominios de forma separada.
+La relevancia del modelo radica en su enfoque: en lugar de entrenar directamente con datos de robot, aprovecha video humano egocentrico como preentrenamiento y luego alinea con acciones de robot. Con 13.456.608.092 parametros reales en safetensors y un horizonte de accion de 32 pasos con muestreador Euler de 20 pasos, Ego4WAM es una referencia para investigacion en vision-language-action (VLA) y modelos de mundo aplicados a robotica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT) con Video DiT + Action DiT; flow matching (atención conjunta vídeo/acción) |
-| Parametros totales | 13.456.608.092 (2.092 tensores en BF16) |
-| Parametros activos | no aplica (no es un modelo MoE disperso; es MoT denso) |
+| Arquitectura | Transformer de difusion con doble rama DiT (Video DiT + Action DiT), VAE y codificador de texto UMT5; framework StarVLA |
+| Parametros totales | 13.456.608.092 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint publicado se distribuye en BF16) |
-| Idiomas soportados | no disponible (usa el tokenizer de UMT5, que es multilingüe, pero no se declaran idiomas) |
-| Licencia | apache-2.0 (pesos); código fuente de Ego4WAM bajo MIT |
-| Formato de pesos | safetensors (BF16), con `inference_config.yaml` y `model_assets/` en el repositorio |
-| Dimension de estado / accion | 32 / 32 |
-| Horizonte de accion | 32 |
-| Capas MoT | 30 (hidden size de vídeo 3.072; hidden size de acción 1.024) |
-| Muestreo | flow matching con Euler de 20 pasos |
-| Entradas de camara | cabeza, muñeca izquierda y muñeca derecha (RGB) |
-| Salida de ejecucion RoboDojo | primeras 14 dimensiones tras normalización inversa |
-| Prefijos del state dict | `backbone.` (1.266), `action_model.` (824), `proprio_encoder.` (2) |
-| SHA-256 de `model.safetensors` | ae1b4595e1909e4573ad3214e1c5112f1920a34675340f6adfd4f2e9ec6c12c4 |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizacion indicada) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (pesos y codigo propio de Ego4WAM); componentes heredados (StarVLA, FastWAM, Wan2.2, UMT5) sujetos a sus propias licencias |
+| Formato de pesos | safetensors (model.safetensors de 26.913.478.024 bytes por variante) |
+| Tamano del repo | 53.8 GB |
+| Modelo base | Wan-AI/Wan2.2-TI2V-5B-Diffusers, google/umt5-xxl |
+| Libreria | starvla |
+| Pipeline | robotics |
+| Fecha de creacion | 2026-09-29 |
+| Ultima actualizacion | 2026-10-21 |
 
 ## Arquitectura y entrenamiento
 
-Ego4WAM-Joint se construye sobre el framework StarVLA y combina componentes de generación de vídeo con un cabezal de control robótico. El núcleo es un Mixture-of-Transformers de 30 capas que procesa en paralelo tokens de vídeo (hidden size 3.072) y tokens de acción (hidden size 1.024). En la variante Joint, la atención entre ambos flujos es síncrona y conjunta, de manera que el modelo razona de forma acoplada sobre la dinámica visual y la secuencia de acciones. El checkpoint empaqueta el Video DiT, el VAE, el text encoder UMT5-XXL, el Action DiT y el encoder propioceptivo en un único `state dict` que se carga con `strict=True`.
+Ego4WAM sigue una arquitectura de modelo de mundo y accion unificada. Cada checkpoint contiene un Video DiT, un Action DiT, una proyeccion de estado, un VAE y los pesos de UMT5. El modelo parte de Wan2.2-TI2V-5B-Diffusers como inicializacion de video y de UMT5-XXL como codificador de texto. La rama de accion opera sobre representaciones de estado/accion de 32 dimensiones con un horizonte de 32 pasos, y el servidor de RoboDojo convierte las predicciones a la salida de control articular de 14 dimensiones. Las entradas son observaciones RGB de cabeza, muneca izquierda y muneca derecha, ademas de estado y geometria del entorno.
 
-Según el paper asociado (EgoWAM: World Action Models Beyond Pixels with In-the-Wild Egocentric Data, arXiv 2607.08436), la familia EgoWAM se apoya en un backbone Heterogeneous Pretrained Transformer (HPT) con stems específicos por cuerpo robótico que alimentan un tronco compartido, y dispone de dos cabezales de lectura: un cabezal de acción compartido basado en conditional flow matching y un cabezal de world model intercambiable que reconstruye la observación futura. La hipótesis central es que la supervisión mediante world model desacopla el contenido transferible (objetos, escenas, semántica de tarea) de los factores no transferibles (morfología humana, movimiento de cabeza, estilo de comportamiento) presentes en vídeo egocéntrico humano. El paper indica que objetivos como DINO o flujo 3D superan a los objetivos basados en píxeles, aunque no se proporcionan cifras concretas en la información disponible. No se detallan en la model card el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
+El entrenamiento se organiza en dos etapas: una inicializacion solo-video (Ego4WAM_VideoPretrained) y un postentrenamiento en RoboDojo (Ego4WAM_VideoPretrained_RoboDojoJoint). El paper investiga como influyen la alineacion humano-robot, la duracion del dato, la diversidad de tareas y la supervision disponible en el valor del dato humano egocentrico. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon RLHF o DPO. La inferencia usa un muestreador Euler fijo de 20 pasos.
 
 ## Capacidades
 
-- Generación de acciones robóticas multi-paso: produce secuencias de acción de horizonte 32 a partir de observaciones RGB y de una instrucción de lenguaje natural.
-- World modeling: reconstruye observaciones futuras mediante un cabezal de world model condicionado en los tokens de futuro del tronco compartido.
-- Fusión multimodal de tres cámaras: procesa vistas de cabeza y de ambas muñecas de forma simultánea.
-- Percepción propioceptiva: incorpora un encoder propioceptivo que integra el estado del robot en la predicción.
-- Condicionamiento por lenguaje natural: emplea el text encoder UMT5-XXL, por lo que puede seguir instrucciones textuales de tarea.
-- Control continuo mediante flow matching: genera trayectorias continuas con un sampler Euler de 20 pasos en lugar de tokens discretos.
-- Transferencia desde datos egocéntricos humanos: diseñado para aprovechar vídeo egocéntrico con morfología distinta a la del robot objetivo.
-- Ejecución en RoboDojo: la salida se recorta a las primeras 14 dimensiones tras la normalización inversa para su uso directo en ese entorno de evaluación.
-- Tool calling: no disponible.
-- Soporte de agentes multi-step basado en llamadas a herramientas: no disponible.
-- Capacidades de audio: no disponibles.
+- Generacion de video condicionada y modelado de mundo a partir de observaciones visuales.
+- Prediccion de acciones de robot en espacio de 32 dimensiones con horizonte de 32 pasos.
+- Control de robot a partir de observaciones multi-camara (cabeza y dos munecas) mas estado y geometria del entorno.
+- Inicializacion video-pretrained reutilizable para postentrenamiento Base o Joint.
+- Evaluacion integrada en el simulador RoboDojo mediante scripts de policy-server.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision general, audio ni modo thinking.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Manipulación robótica por imitación: el modelo puede actuar como política de control en un brazo manipulador, generando trayectorias de 32 pasos a partir de tres vistas de cámara y una instrucción textual, lo que permite tareas de pick-and-place y ensamblaje sin ingeniería de recompensas.
-- Aprendizaje a partir de vídeo egocéntrico humano: al incorporar un cabezal de world model, el modelo puede entrenarse con grabaciones egocéntricas de operarios humanos cuyas cámaras y morfología no coinciden con las del robot, reduciendo la necesidad de teleoperación costosa.
-- Evaluación comparativa en RoboDojo: gracias a que la salida se ajusta a las primeras 14 dimensiones del espacio de acción de RoboDojo, el modelo puede desplegarse directamente como baseline o candidato en ese benchmark de manipulación.
-- Investigación en world models para robótica: el cabezal de world model permite estudiar qué representaciones de futuro (píxeles, DINO, flujo 3D) ofrecen mejor señal de supervisión para políticas, un eje central del paper asociado.
-- Predicción anticipada de estados del entorno: en aplicaciones de planificación, el modelo puede usarse para anticipar la evolución de la escena antes de ejecutar la acción, útil en entornos con objetos en movimiento.
-- Prototipado de políticas condicionadas por lenguaje: equipos de investigación pueden evaluar cómo distintas instrucciones textuales modifican la trayectoria generada, aprovechando el encoder UMT5-XXL integrado.
-- Reutilización del backbone de vídeo: al derivar de Wan2.2 TI2V-5B, investigaciones centradas en generación de vídeo condicionada pueden reutilizar el Video DiT como componente, aunque el checkpoint está orientado a control robótico.
-- Formación y reproducción de experimentos: al publicarse el `state dict` completo con VAE, tokenizer y configs offline, un laboratorio puede reproducir el pipeline sin dependencias de descargas externas, lo que facilita la verificación de resultados.
+- Investigacion en aprendizaje por imitacion desde video humano: el modelo permite estudiar el impacto de la duracion y diversidad del dato egocentrico en el rendimiento de politicas roboticas, usando la variante VideoPretrained como inicializacion.
+- Evaluacion de politicas VLA en simulacion: la variante Joint se despliega con los scripts de RoboDojo para medir rendimiento en tareas de manipulacion con observaciones multi-camara.
+- Preentrenamiento de politicas con datos humanos: sirve como punto de partida para postentrenamiento con datos de robot, reduciendo la dependencia de teleoperacion costosa.
+- Modelado de mundo para planificacion: la rama de video DiT permite generar predicciones visuales que pueden usarse para evaluar la coherencia de acciones antes de ejecutarlas.
+- Transferencia humano-robot: el modelo esta disenado para alinear representaciones de video egocentrico humano con acciones de robot, util en laboratorios que recopilan datos con wearables.
+- Benchmarking de metodos de robotica: al estar empaquetado con configuracion fija (32-D estado/accion, 20 pasos Euler), facilita comparaciones reproducibles entre metodos de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La información proporcionada (model card y resultados de búsqueda) menciona cualitativamente que los objetivos DINO y de flujo 3D superan a los objetivos basados en píxeles para la supervisión del world model, pero no incluye cifras de MMLU, HumanEval, GSM8K ni métricas de manipulación como tasas de éxito en RoboDojo. No se presentan por tanto tablas comparativas numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluacion en RoboDojo, pero no incluye cifras numericas de rendimiento ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 25 GiB solo para los pesos (`model.safetensors` pesa 25,07 GiB), más el espacio para activaciones, VAE y el pipeline de flow matching; se recomienda un mínimo de 32 GB de VRAM para un despliegue cómodo.
-- GPU recomendadas: A100 40/80 GB y H100 para inferencia en BF16 sin compromisos; GPU de 32 GB (por ejemplo V100 32 GB o A100 40 GB) como mínimo práctico.
-- GPU de consumo: una RTX 4090 con 24 GB no puede alojar los pesos en BF16 sin offloading a CPU o cuantización, ya que los pesos por sí solos superan su capacidad. No se documentan cuantizaciones oficiales para este checkpoint.
-- Opciones de despliegue: el modelo se carga mediante la librería `starvla`, usando `baseframework.from_pretrained` sobre el fichero `model.safetensors`; el resto de componentes (VAE, text encoder, tokenizer) se resuelven desde `model_assets/`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de modelo de difusión/VLA.
-- Latencia y throughput: no disponibles. El único dato relacionado es que el muestreo emplea flow matching con un sampler Euler de 20 pasos, lo que implica 20 evaluaciones del modelo por cada bloque de 32 acciones.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 13.456.608.092 parametros y pesos safetensors de 26.913.478.024 bytes por variante, se requiere al menos el equivalente a los pesos en precision nativa; no se documentan cuantizaciones oficiales.
+- GPU recomendadas: no disponible. Por el tamano del modelo y el repo de 53.8 GB, se espera necesidad de GPUs de datacenter (A100, H100) para inferencia comoda.
+- Cabe en consumer GPU: no confirmado; el tamano de pesos y la ausencia de cuantizaciones oficiales lo hacen poco probable en GPUs de consumo sin adaptaciones.
+- Opciones de despliegue: scripts de policy-server de RoboDojo incluidos en la release de codigo; carga mediante `baseframework.from_pretrained` de `starVLA`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos directamente comparables de la misma categoría (VLA con world model). La comparación se limita a los componentes base declarados:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ego4WAM-Joint | 13.456.608.092 | no disponible | apache-2.0 | Hugging Face (HorizonRobotics/Ego4WAM) | VLA con world model, MoT de 30 capas, flow matching |
-| Wan-AI/Wan2.2-TI2V-5B-Diffusers | ~5B | no disponible | no disponible | Hugging Face | Backbone de generación de vídeo del que deriva el Video DiT |
-| google/umt5-xxl | no disponible | no disponible | no disponible | Hugging Face | Encoder de texto multilingüe usado para el condicionamiento por lenguaje |
+| Ego4WAM | 13.456.608.092 | no disponible | World-action model para robotica | Apache-2.0 | Hugging Face, bundle starvla |
+| Wan2.2-TI2V-5B-Diffusers | no disponible en esta ficha | no disponible | Generacion de video | no disponible en esta ficha | Hugging Face |
+| StarVLA (framework) | no disponible | no disponible | Framework VLA | licencia original | release de codigo |
 
-Para alternativas de la misma categoría (por ejemplo otras políticas VLA con horizonte de acción comparable), no hay datos en la información disponible que permitan una comparación rigurosa.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con otros modelos VLA o world-action de la misma categoria. Los datos de parametros, contexto y rendimiento de las alternativas no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card. Al entrenarse previsiblemente con datos egocéntricos humanos, puede heredar sesgos de comportamiento y estilo de los operarios que aparezcan en el corpus.
-- Riesgo de alucinación: como política generativa basada en difusión, puede producir trayectorias plausibles pero incorrectas para la tarea, especialmente ante objetos o configuraciones de escena no vistas.
-- Limitaciones de contexto e idioma: la longitud de contexto no está publicada y no se declaran idiomas soportados; aunque UMT5-XXL es multilingüe, no hay garantía de que el condicionamiento textual funcione correctamente en castellano u otros idiomas.
-- Dependencia del hardware de captura: el modelo espera exactamente tres vistas RGB (cabeza y dos muñecas); un montaje distinto exigiría adaptación del pipeline.
-- Especificidad de acción: la salida para RoboDojo se recorta a las primeras 14 dimensiones tras la normalización inversa, de modo que reutilizarlo en otro robot requiere reinterpretar el espacio de acción.
-- Restricciones de licencia: los pesos se publican bajo Apache-2.0, lo que permite uso comercial, pero el código de Ego4WAM está bajo MIT y el modelo construye sobre StarVLA, Wan2.2 TI2V-5B y UMT5-XXL; al redistribuir trabajos derivados debe conservarse la atribución de esos componentes upstream.
-- Carga estricta del `state dict`: la carga se realiza con `strict=True`, por lo que cualquier modificación de la geometría del modelo romperá la inicialización.
-- Madurez del release: el repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, y la fecha del modelo es posterior a la de la información disponible, lo que sugiere un lanzamiento muy reciente sin validación independiente publicada.
-- Ausencia de métricas: no hay benchmarks publicados, por lo que no es posible estimar de antemano su tasa de éxito en producción.
+- No es un bundle estandar de Transformers `AutoModel`; requiere la libreria `starvla` y su configuracion de inferencia especifica.
+- La variante VideoPretrained no es una politica postentrenada para acciones de robot; usarla como tal es un error de uso.
+- La release no incluye los checkpoints RoboDojo inicializados en Wan ni los pesos Base video-pretrained de RoboDojo.
+- La evaluacion esta ligada a una version fijada de RoboDojo; no apunta al protocolo oficial actual de leaderboard ni al reentrenamiento con datos sincronizados mas recientes.
+- Un smoke test de una sola tarea no reproduce el rendimiento de la suite completa.
+- Las semillas del entorno no fijan por si solas el flujo RNG del modelo, lo que afecta a la reproducibilidad.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma; al ser un modelo de robotica y no de texto general, estos riesgos no aplican de la forma habitual.
+- Restricciones de licencia: los pesos y el codigo propio son Apache-2.0, pero Wan2.2, UMT5, datasets, SDKs de simulador y assets de benchmark mantienen sus propios terminos; revisar NOTICE y LICENSES antes de uso comercial.
+- No se documentan cuantizaciones oficiales, lo que limita el despliegue en hardware modesto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HorizonRobotics/Ego4WAM
-- Perfil de la organización: https://huggingface.co/HorizonRobotics
-- Paper EgoWAM en arXiv: https://arxiv.org/abs/2607.08436
-- Versión HTML del paper: https://arxiv.org/html/2607.08436v1
-- Página del proyecto EgoWAM: https://gatech-rl2.github.io/egowam.github.io/
-- Resumen en Emergent Mind: https://www.emergentmind.com/papers/2607.08436
-- Modelo base de vídeo: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
-- Encoder de texto base: https://huggingface.co/google/umt5-xxl
+- Hugging Face: https://huggingface.co/HorizonRobotics/Ego4WAM
+- Paper: https://arxiv.org/abs/2609.40341
+- Project page: https://sunzhihao18.github.io/Ego4WAM/
+- Modelo base de video: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
+- Codificador de texto: https://huggingface.co/google/umt5-xxl
+- Revision plana inicial: `262306ba29e9a4581ac5f714b90711498917444f`

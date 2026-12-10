@@ -2,130 +2,109 @@
 
 ## Resumen
 
-MiniMax-H3-Pruned es una variante podada y refactorizada numéricamente de MiniMax-H3, el modelo de difusión multimodal de generación conjunta de vídeo y audio de MiniMax. No lo publica el equipo original, sino el usuario Ziyaad30, y se distribuye en formato diffusers con dos particiones DiT (`transformer/` y `transformer_ref/`) y un acondicionador de texto truncado. El modelo base tiene 33,14 B de parámetros por partición DiT; esta versión baja a 20,11 B por partición, lo que reduce cada partición de 66,28 GB a 40,24 GB (52 GB menos entre las dos) y recorta el `text_encoder/` de 66,71 GB a 52,48 GB.
+MiniMax-H3-Pruned es una variante podada del modelo generativo multimodal MiniMax-H3 de MiniMaxAI, publicada por el usuario Ziyaad30 en Hugging Face. Se trata de una adaptación en formato diffusers en la que las proyecciones de entrada AdaLN de los bloques DiT se han reducido a su rango alcanzable, eliminando 13.030 millones de parámetros (el 39,3 % del checkpoint original) sin cambios visibles en la salida. El resultado son dos particiones DiT de 20.110 millones de parámetros cada una, frente a los 33.140 millones del modelo liberado, con un ahorro de 52 GB en el repositorio.
 
-La poda no elimina capas de atención ni expertos: elimina el rango redundante de las proyecciones AdaLN. Cada uno de los 50 bloques del DiT contiene un `adaln_proj.linear` con forma `Linear(2688 → 96768)`, más un `norm_out.linear` adicional: en total 13,03 B de parámetros, el 39,3 % del checkpoint. Las 51 proyecciones leen el mismo vector de entrada, `silu(time_embedder(t))`, que depende únicamente del escalar de tiempo, de modo que su rango alcanzable es una curva unidimensional en R^2688. El autor pliega esas proyecciones sobre un subespacio afín de 8 dimensiones que cubre la curva con un error RMS relativo de 1,45e-5, unas 250 veces por debajo de un paso de redondeo en bfloat16, y sustituye el MLP de tiempo por una tabla de 1025 entradas interpoladas linealmente.
+El modelo resuelve un problema práctico de despliegue: MiniMax-H3 original ocupa 133 GB en bfloat16 y requiere infraestructura de gama alta para cargarse. Esta poda reduce el peso de las particiones transformer y transformer_ref de 66,28 GB a 40,24 GB cada una, y trunca además el codificador de texto Qwen3-VL a sus primeras 51 capas de decodificador (52,48 GB frente a 66,71 GB), manteniendo las representaciones de embedding bit a bit idénticas a las del condicionador original.
 
-El resultado es relevante para quien despliegue H3: se comporta como un reemplazo directo (mismos VAE, planificadores, tokenizador y procesador, referenciados al repositorio original), admite todos los LoRA publicados para H3 y ocupa bastante menos almacenamiento. A cambio, la licencia sigue siendo la community license de MiniMax y no hay cuantizaciones publicadas: todo el peso se distribuye en bfloat16.
+La relevancia actual radica en que demuestra una técnica de compresión numéricamente justificada: la aproximación introducida por el plegado (1,715e-3 frente a la evaluación exacta en float64) es aproximadamente 250 veces menor que un paso de redondeo en bfloat16 (3,9e-3), lo que hace que el modelo podado quede más cerca del resultado exacto que el modelo liberado en las 51 proyecciones medidas. Es, por tanto, un caso de estudio de poda estructural segura para modelos de difusión de vídeo y audio.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) multimodal de vídeo y audio con proyecciones AdaLN plegadas sobre un subespacio afín de rango 8; acondicionador Qwen3-VL truncado (capas de decodificador 0-50); pipeline modular de diffusers |
-| Parámetros totales | 20.111.462.920 (~20,11 B) según el índice safetensors del repositorio; el autor indica 20,11 B por partición DiT, frente a 33,14 B por partición del modelo publicado |
-| Parámetros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | no disponible; el repositorio no documenta ventana de contexto y la generación se define por resolución y número de fotogramas (el ejemplo del autor usa 960x544 y 124 fotogramas) |
-| Tipos de cuantización | no disponible; los pesos se publican en bfloat16 y el autor anuncia una variante con acondicionador cuantizado como trabajo futuro |
+| Arquitectura | DiT (Diffusion Transformer) multimodal con proyecciones AdaLN podadas a rango 8, más condicionador Qwen3-VL truncado |
+| Parámetros totales | 20.111.462.920 por partición DiT (transformer y transformer_ref) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | bfloat16 en el condicionador; cuantización del condicionador planificada como variante separada, no disponible aún |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (etiquetada como `license: other`) |
-| Formato de pesos | safetensors en formato diffusers (`transformer/`, `transformer_ref/`, `text_encoder/`) |
-| Modelo base | MiniMaxAI/MiniMax-H3 |
-| Tamaño del repositorio | 133,0 GB |
-| Pipeline declarado | image-text-to-video |
-| Fecha declarada de publicación | 2026-10-09 |
+| Licencia | minimax-h3-community-license-agreement (other) |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un DiT de difusión para vídeo con audio, con 50 bloques. La innovación de esta variante es puramente de compresión numérica, no de entrenamiento: no se ha reentrenado ni ajustado nada. Cada bloque incorpora `adaln_proj.linear`, una capa `Linear(2688 → 96768)`, y `norm_out.linear` añade una más, sumando 51 proyecciones y 13,03 B de parámetros (39,3 % del checkpoint). Todas ellas reciben el mismo vector `silu(time_embedder(t))`, función exclusiva del escalar de tiempo, por lo que el conjunto de valores que pueden tomar vive en una curva unidimensional dentro de R^2688. El autor ajusta un subespacio afín de 8 dimensiones que cubre esa curva con un error RMS relativo de 1,45e-5 y reescribe cada proyección `W @ x + b`, con `x = mean + c @ basis`, como `(W @ basis.T) @ c + (b + W @ mean)`. El MLP de tiempo se reemplaza por una tabla de 1025 coordenadas `c(t)` con interpolación lineal, y cada proyección AdaLN pasa a aceptar una entrada de anchura 8 en lugar de 2688.
+El modelo base MiniMax-H3 es un transformer de difusión (DiT) para generación conjunta de vídeo y audio, condicionado por un codificador de texto multimodal Qwen3-VL. La innovación de esta variante no está en el entrenamiento, sino en la compresión post-hoc: cada uno de los 50 bloques del DiT contiene una proyección `adaln_proj.linear` de 2688 a 96768 dimensiones, y `norm_out.linear` añade una más. Las 51 proyecciones leen el mismo vector `silu(time_embedder(t))`, que depende únicamente del escalar de timestep, por lo que el conjunto de valores que pueden tomar vive en una curva unidimensional dentro de R^2688.
 
-El acondicionador también se trunca. H3 condiciona sobre el estado oculto sin normalizar tras la capa 50 del decodificador del acondicionador Qwen3-VL (`hidden_states[50]`), de modo que las capas 51-63 y la cabeza de lenguaje no pueden influir en el condicionamiento y se eliminan. El `text_encoder/` incluye las capas 0-50 y mantiene bfloat16; sus embeddings son bit a bit idénticos a los del acondicionador publicado, tanto en presentaciones sólo texto como con visión. Los dos VAE, los dos planificadores, el tokenizador y el procesador no se duplican: `modular_model_index.json` los apunta a MiniMaxAI/MiniMax-H3. La compatibilidad con LoRA es explícita: los LoRA entrenados sobre el modelo podado cargan de forma nativa y los entrenados sobre el publicado se proyectan.
+El autor ajusta un subespacio afín de 8 dimensiones que cubre esa curva con un error RMS relativo de 1,45e-5, y pliega las proyecciones sobre él mediante la identidad `W @ x + b` con `x = mean + c @ basis`, que se convierte en `(W @ basis.T) @ c + (b + W @ mean)`. El MLP de timestep se sustituye por una tabla de 1025 entradas de coordenadas `c(t)` con interpolación lineal, y cada proyección AdaLN pasa a aceptar una entrada de 8 dimensiones en lugar de 2688. El condicionador se trunca en la capa 50 del decodificador de Qwen3-VL porque MiniMax-H3 condiciona sobre `hidden_states[50]` sin normalizar; las capas 51-63 y la cabeza del modelo de lenguaje no pueden alcanzar el condicionamiento y se eliminan. No se dispone de información sobre el dataset de entrenamiento original ni sobre fases de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) y de imagen (image-to-video).
-- Generación conjunta de vídeo y audio a partir de texto (text-to-audio-video) e imagen (image-to-audio-video).
-- Generación con referencia (reference-to-audio-video), pensada para mantener identidad o estilo a partir de material de referencia.
-- Condicionamiento combinado de imagen y texto (image-text-to-video), con codificación visual y textual mediante el acondicionador Qwen3-VL truncado.
-- Carga de LoRA: los entrenados sobre esta variante cargan de forma nativa; los entrenados sobre el modelo publicado se proyectan al subespacio plegado.
-- Salidas con audio sincronizado en la misma pasada, con latentes de audio y de vídeo separados.
-- Compatibilidad con backends de atención FlashAttention-3 y nativo (el autor usa ambos como control experimental).
-- Tool calling, function calling y uso como agente: no documentado; el modelo es un pipeline de difusión, no un modelo de lenguaje con interfaz de herramientas.
-- Capacidades multilingües: no disponibles (los idiomas no están documentados en la información proporcionada).
+- Generación de vídeo a partir de texto (text-to-video).
+- Generación de vídeo a partir de imagen (image-to-video).
+- Generación conjunta de vídeo y audio a partir de texto, imagen o referencia (text-to-audio-video, image-to-audio-video, reference-to-audio-video).
+- Generación multimodal imagen-texto-a-vídeo.
+- Compatibilidad con LoRA: carga nativamente LoRA entrenados sobre el modelo podado y proyecta LoRA entrenados sobre el modelo liberado.
+- Condicionamiento multimodal mediante el codificador Qwen3-VL truncado, con presentaciones solo de texto y con visión.
+- No se dispone de información sobre tool calling, function calling, razonamiento multi-paso ni modo thinking en la documentación disponible.
 
 ## Casos de uso
 
-- Publicidad y prototipado audiovisual: generar clips de 124 fotogramas a 960x544 con audio en 10 pasos de muestreo, tal como documenta el autor, para validar una idea creativa antes de producir con herramientas convencionales.
-- Animación de imágenes fijas: usar image-to-audio-video o image-to-video para convertir fotografías de producto o ilustraciones en clips con movimiento y banda sonora, sin entrenamiento adicional.
-- Series cortas con personaje consistente: emplear la ruta reference-to-audio-video para conservar rasgos de identidad entre planos y evitar el coste de un fine-tuning completo.
-- Base para fine-tuning con LoRA en dominio propio: al cargar los LoRA publicados de H3, se puede reutilizar o adaptar trabajo previo sobre el modelo original sin partir de cero.
-- Sustitución directa en pipelines diffusers existentes: los VAE, planificadores, tokenizador y procesador se resuelven contra MiniMaxAI/MiniMax-H3, de modo que un `ModularPipeline` ya escrito puede apuntar a esta variante y ahorrar 52 GB de almacenamiento por réplica.
-- Reducción de coste en despliegues multirréplica: con particiones DiT de 40,24 GB en lugar de 66,28 GB, el mismo presupuesto de disco y de transferencia de red permite almacenar o servir más versiones del modelo en un clúster de GPU.
-- Etiquetado y previsualización de catálogos: generar variantes de vídeo con audio para pruebas A/B de creatividades, donde el cuello de botella es el coste por inferencia y no la calidad final.
-- Investigación en compresión de modelos de difusión: la metodología de plegado de proyecciones AdaLN dependientes de un escalar es replicable en otros DiT con AdaLN, y el repositorio documenta el protocolo de medida de fidelidad.
+- Generación de vídeo publicitario a partir de texto: el modelo produce clips de 960x544 y 124 fotogramas en 10 pasos de difusión, adecuado para prototipado rápido de anuncios con audio sincronizado.
+- Doblaje y sonorización automática: la variante text-to-audio-video permite generar vídeo con pista de audio en una sola pasada, útil para crear contenido formativo o divulgativo sin pipeline separado de TTS.
+- Animación de imágenes fijas para redes sociales: image-to-video convierte fotografías o ilustraciones en clips animados, aprovechando el condicionamiento visual del codificador Qwen3-VL truncado.
+- Iteración con LoRA sobre estilos de marca: al cargar LoRA entrenados sobre el modelo liberado mediante proyección, un estudio puede reutilizar adaptadores existentes sin reentrenar sobre la variante podada.
+- Despliegue en infraestructura con VRAM limitada: la reducción de 52 GB permite cargar las particiones DiT en nodos con menos memoria que los 133 GB del repositorio original, manteniendo fidelidad numérica verificada.
+- Investigación en compresión de modelos generativos: el repositorio documenta métricas de fidelidad (residual de subespacio, comparación contra float64, divergencia de latentes con control de FlashAttention-3) que sirven como referencia metodológica para podas estructurales.
+- Generación de referencia a audio-vídeo para previsualización de guiones: el modo reference-to-audio-video permite partir de material de referencia y obtener una versión generada con audio, útil en preproducción audiovisual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible; no son aplicables a un modelo de difusión. El autor sí publica medidas de fidelidad numérica y de divergencia extremo a extremo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí publica métricas de fidelidad numérica de la poda:
 
-Fidelidad de las 51 proyecciones AdaLN, evaluadas sobre 200 pasos de tiempo fuera de rejilla y comparadas con una evaluación exacta en float64:
-
-| Métrica | `transformer` | `transformer_ref` |
+| Métrica | transformer | transformer_ref |
 |---|---|---|
-| Residuo del subespacio de rango 8 (sin redondeo de almacenamiento) | 1,51e-5 | 1,29e-5 |
+| Residual del subespacio de rango 8 (sin redondeo de almacenamiento) | 1,51e-5 | 1,29e-5 |
 | Podado frente a float64 exacto, peor de 51 módulos | 1,715e-3 | 1,715e-3 |
-| Publicado frente a float64 exacto, peor de 51 módulos | 1,751e-3 | 1,758e-3 |
-| Módulos en los que el podado está más cerca del exacto | 51/51 | 51/51 |
-| Podado frente a publicado, peor de 51 módulos | 1,35e-3 | 1,41e-3 |
+| Liberado frente a float64 exacto, peor de 51 módulos | 1,751e-3 | 1,758e-3 |
+| Módulos donde el podado está más cerca del exacto que el liberado | 51/51 | 51/51 |
+| Podado frente a liberado, peor de 51 módulos | 1,35e-3 | 1,41e-3 |
 
-Latentes de vídeo, misma semilla, t2va, 10 pasos, 960x544, 124 fotogramas, seed 42:
-
-| Comparación | Coseno | L2 relativa | Máx. abs. |
+| Latentes de vídeo (t2va, 10 pasos, 960x544, 124 fotogramas, semilla 42) | Coseno | L2 relativa | Máx. abs. |
 |---|---|---|---|
-| Publicado (FA3) frente a publicado (nativo), mismo peso (control) | 0,99248 | 0,1227 | 7,66 |
-| Publicado (FA3) frente a podado (FA3) | 0,99128 | 0,1321 | 8,59 |
-| Publicado (nativo) frente a podado (FA3) | 0,99274 | 0,1205 | 7,71 |
+| Liberado (FA3) vs liberado (nativo), control con los mismos pesos | 0,99248 | 0,1227 | 7,66 |
+| Liberado (FA3) vs podado (FA3), el plegado | 0,99128 | 0,1321 | 8,59 |
+| Liberado (nativo) vs podado (FA3) | 0,99274 | 0,1205 | 7,71 |
 
-Latentes de audio, mismo ajuste experimental:
-
-| Comparación | Coseno | L2 relativa | Máx. abs. |
+| Latentes de audio | Coseno | L2 relativa | Máx. abs. |
 |---|---|---|---|
-| Publicado (FA3) frente a publicado (nativo), mismo peso (control) | 0,99964 | 0,0292 | 0,255 |
-| Publicado (FA3) frente a podado (FA3) | 0,99911 | 0,0437 | 0,358 |
-| Publicado (nativo) frente a podado (FA3) | 0,99972 | 0,0236 | 0,157 |
+| Liberado (FA3) vs liberado (nativo), control | 0,99964 | 0,0292 | 0,255 |
+| Liberado (FA3) vs podado (FA3), el plegado | 0,99911 | 0,0437 | 0,358 |
+| Liberado (nativo) vs podado (FA3) | 0,99972 | 0,0236 | 0,157 |
 
-La desviación estándar de los latentes de vídeo es 2,146331 en el modelo publicado y 2,146338 en el podado.
+La desviación típica de los latentes de vídeo es 2,146331 en el liberado frente a 2,146338 en el podado.
 
 ## Requisitos de hardware
 
-- Tamaño en disco del repositorio completo: 133,0 GB.
-- Pesos de cada partición DiT en bfloat16: 40,24 GB (`transformer/`) y 40,24 GB (`transformer_ref/`).
-- Acondicionador de texto truncado: 52,48 GB en bfloat16.
-- Estimación derivada de los tamaños de fichero: cargar simultáneamente las dos particiones DiT y el acondicionador en bfloat16 supera los 130 GB de pesos, por encima de la VRAM de una GPU única de 80 GB (H100, A100 80 GB); se requiere reparto multi-GPU u offloading a CPU.
-- Una sola partición DiT más el acondicionador ronda los 92 GB en bf16 si se mantienen ambos residentes en memoria de acelerador, de nuevo por encima de una GPU de 80 GB.
-- GPU de consumo: no cabe en bfloat16 en una RTX 4090 (24 GB) ni en una RTX 5090. No hay cuantizaciones publicadas (GGUF, FP8 ni similares) que abran esa vía; una ejecución con offloading secuencial sería viable en teoría pero con una penalización de latencia no medida por el autor.
-- Opciones de despliegue: diffusers con `ModularPipeline` y `ComponentsManager`, resolviendo VAE, planificadores, tokenizador y procesador desde MiniMaxAI/MiniMax-H3. Backends de atención validados: FlashAttention-3 y nativo.
-- vLLM, TGI, llama.cpp y Ollama no son aplicables: es un pipeline de difusión, no un modelo de lenguaje autorregresivo.
-- Latencia y throughput: no disponibles. El autor documenta una configuración de 10 pasos a 960x544 con 124 fotogramas y una condicionamiento cacheado, pero no publica tiempos de ejecución ni consumo.
+- VRAM estimada para inferencia: el repositorio completo ocupa 133 GB en bfloat16; las dos particiones DiT podadas suman 80,48 GB y el condicionador truncado 52,48 GB. La carga completa requiere previsiblemente más de 130 GB de memoria de GPU o descarga por etapas.
+- GPU recomendadas: no se especifican en la información disponible; por el volumen de pesos, se requiere hardware de clase A100 80 GB, H100 80 GB o configuraciones multi-GPU.
+- Cabe en GPU de consumo: no, con los datos disponibles; ninguna GPU de consumo actual dispone de la VRAM necesaria para el conjunto completo en bfloat16.
+- Opciones de despliegue: diffusers con `ComponentsManager` y `ModularPipeline`, según el ejemplo de uso de la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor documenta una configuración de referencia de 10 pasos, resolución 960x544 y 124 fotogramas, sin tiempos de ejecución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros DiT por partición | Tamaño `transformer/` | Tamaño `text_encoder/` | Licencia | Formato |
-|---|---|---|---|---|---|
-| Ziyaad30/MiniMax-H3-Pruned | 20,11 B | 40,24 GB | 52,48 GB (truncado, capas 0-50) | minimax-h3-community-license-agreement | safetensors / diffusers |
-| MiniMaxAI/MiniMax-H3 (publicado) | 33,14 B | 66,28 GB | 66,71 GB | minimax-h3-community-license-agreement | safetensors / diffusers |
+| Modelo | Parámetros DiT por partición | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniMax-H3-Pruned (este) | 20,11 B | no disponible | minimax-h3-community-license-agreement | Hugging Face, diffusers |
+| MiniMaxAI/MiniMax-H3 (original) | 33,14 B | no disponible | minimax-h3-community-license-agreement | Hugging Face, diffusers |
+| multimodalart/MiniMax-H3-Pruned (clon de origen) | no disponible | no disponible | no disponible | Hugging Face |
 
-Diferencias clave frente al modelo del que deriva: 39,3 % menos parámetros en la ruta AdaLN, 52 GB menos entre las dos particiones DiT, 14,23 GB menos en el acondicionador, compatibilidad con los LoRA publicados y comportamiento numérico prácticamente equivalente en bfloat16. Los componentes no duplicados (VAE, planificadores, tokenizador, procesador) son exactamente los mismos, porque se referencian al repositorio original.
-
-No se dispone de datos verificables de otros modelos comparables de generación conjunta de vídeo y audio en la información proporcionada, por lo que no se incluyen en la comparativa.
+No se dispone de información sobre otros modelos comparables de generación conjunta de vídeo y audio en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es bit a bit idéntico al modelo publicado. Es una refactorización de una función numérica: redondear los pesos plegados a bfloat16 produce bits distintos. El autor argumenta que la aproximación introducida queda unas 250 veces por debajo de un paso de redondeo de los pesos que sustituye, pero la equivalencia exacta no está garantizada.
-- Dependencia obligatoria del repositorio base: sin MiniMaxAI/MiniMax-H3 no se pueden cargar los VAE, los planificadores, el tokenizador ni el procesador.
-- Las trayectorias de difusión de 10 pasos amplifican cualquier perturbación de nivel bfloat16. La L2 relativa en latentes de vídeo frente al podado (0,1321) es del mismo orden que la del control con pesos idénticos y distinto kernel de atención (0,1227), pero sigue siendo una divergencia perceptible en el espacio latente.
-- La fidelidad medida cubre únicamente la ruta AdaLN plegada (51 módulos en 200 pasos de tiempo). No hay verificación publicada de otras rutas del modelo.
-- Sin benchmarks estándar ni evaluación humana de calidad de vídeo o de audio. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación independiente de la comunidad.
-- El autor es un usuario particular (Ziyaad30), no el equipo de MiniMax. La variante no está respaldada oficialmente por el desarrollador del modelo base.
-- Licencia `minimax-h3-community-license-agreement`: hay que revisar sus términos antes de cualquier uso comercial, ya que no es una licencia de código abierto permisiva.
-- Sólo se distribuyen pesos en bfloat16. No hay cuantizaciones publicadas, lo que limita el despliegue en GPU de consumo y encarece la inferencia en la nube.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe más allá de lo que herede el acondicionador Qwen3-VL.
-- Tamaño del repositorio elevado (133 GB), con implicaciones de ancho de banda y tiempo de descarga en despliegues automatizados.
-- Riesgo de artefactos o inconsistencias temporales inherentes a la generación de vídeo: la información proporcionada no incluye una evaluación específica de sesgos, alucinación visual ni coherencia de audio.
+- La poda no es bit a bit: redondear los pesos plegados a bfloat16 produce bits distintos a los del modelo liberado, aunque la aproximación introducida es unas 250 veces menor que un paso de redondeo.
+- El condicionador truncado solo es válido si se usa `hidden_states[50]` como entrada de condicionamiento; modificaciones del pipeline que requieran capas posteriores no funcionarán.
+- El repositorio no duplica los VAE, schedulers, tokenizer ni processor: `modular_model_index.json` los apunta a MiniMaxAI/MiniMax-H3, por lo que la carga depende de la disponibilidad de ese repositorio.
+- La licencia minimax-h3-community-license-agreement es de tipo "other" y no se detallan en la información disponible las restricciones para uso comercial; debe consultarse el enlace de licencia antes de desplegar en producción.
+- No se dispone de información sobre sesgos, idiomas soportados ni riesgo de alucinación específicos del modelo.
+- El modelo tiene 10 descargas y 1 like en el momento de la consulta, por lo que la validación por parte de la comunidad es muy limitada.
+- La cuantización del condicionador está planificada pero no disponible, pendiente de medición de calidad.
+- El autor advierte que una trayectoria de difusión de 10 pasos amplifica cualquier perturbación de nivel bfloat16; los números de divergencia deben interpretarse en relación con el control de FlashAttention-3, no como valores absolutos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ziyaad30/MiniMax-H3-Pruned
+- Repositorio Hugging Face: https://huggingface.co/Ziyaad30/MiniMax-H3-Pruned
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
 - Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- Repositorio de origen del clon: https://huggingface.co/multimodalart/MiniMax-H3-Pruned

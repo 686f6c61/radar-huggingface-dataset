@@ -2,131 +2,91 @@
 
 ## Resumen
 
-Qwen2.5-VL-7B-Instruct es un modelo multimodal de visión y lenguaje desarrollado por el equipo Qwen de Alibaba Cloud. Este repositorio en Hugging Face es una copia subida por el usuario `chibifire` del modelo original, que está disponible en `Qwen/Qwen2.5-VL-7B-Instruct`. El modelo está diseñado para tareas de comprensión visual avanzada, incluyendo análisis de imágenes, documentos, gráficos, vídeos largos y uso como agente visual capaz de interactuar con interfaces de ordenador y teléfono.
+Qwen2.5-VL-7B-Instruct es un modelo multimodal de tipo vision-lenguaje desarrollado por el equipo Qwen (Alibaba). Lee imagenes, video y texto, y genera texto. Este repositorio concreto, `chibifire/Qwen2.5-VL-7B-Instruct`, es un espejo (mirror) de los pesos oficiales en formato Transformers safetensors, publicado por un tercero para disponer de una copia fijada de los pesos originales para inferencia local y conversion.
 
-La arquitectura combina un codificador visual (ViT) optimizado con atención de ventana, SwiGLU y RMSNorm, y un modelo de lenguaje Qwen2.5. El modelo cuenta con 8.292.166.656 parámetros totales (aunque se comercializa como 7B), y está licenciado bajo Apache 2.0. Es una versión instruction-tuned, pensada para seguir instrucciones multimodales y generar salidas estructuradas.
+El modelo resuelve tareas que combinan comprension visual y razonamiento textual: descripcion de imagenes, respuesta a preguntas sobre documentos, lectura de capturas de pantalla o diagramas, y analisis de video. Al estar afinado con instrucciones (Instruct), esta pensado para su uso directo en dialogos y pipelines de agentes, no como modelo base.
 
-La relevancia de este modelo radica en sus mejoras respecto a Qwen2-VL, especialmente en la comprensión de vídeos de más de una hora, la localización visual precisa (bounding boxes, puntos), la generación de salidas JSON estructuradas y su capacidad agéntica para razonar y dirigir herramientas. Es una opción sólida para aplicaciones de automatización visual, análisis documental y agentes multimodales.
+Con 8.292.166.656 parametros totales y un repositorio de 16,6 GB, es un modelo de tamano medio que cabe en GPU de consumo con cuantizacion. Su licencia Apache 2.0 y su integracion con `transformers` lo hacen relevante para prototipado rapido y despliegue en produccion sin restricciones comerciales adicionales. La model card del espejo no detalla la longitud de contexto ni la composicion del dataset, por lo que esos datos se marcan como no disponibles en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) con ViT optimizado y LLM Qwen2.5 |
+| Arquitectura | no disponible (modelo vision-lenguaje basado en transformer, clase `Qwen2_5_VLForConditionalGeneration`) |
 | Parametros totales | 8.292.166.656 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (los pesos se distribuyen en safetensors; la cuantizacion depende de la herramienta de conversion) |
+| Idiomas soportados | en (segun la model card del espejo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (con tokenizer, chat template, processor config y generation config) |
 
 ## Arquitectura y entrenamiento
 
-El modelo Qwen2.5-VL-7B-Instruct se basa en una arquitectura multimodal que extiende la resolución dinámica al dominio temporal mediante muestreo dinámico de FPS, lo que permite comprender vídeos a diferentes velocidades de muestreo. La mRoPE (rotary position embedding multimodal) se actualiza en la dimensión temporal con IDs y alineación de tiempo absoluto, permitiendo al modelo aprender secuencias temporales y velocidades, y localizar momentos específicos en vídeos.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo vision-lenguaje cargado mediante la clase `Qwen2_5_VLForConditionalGeneration` de la libreria `transformers`, que procesa imagenes, video y texto y emite texto. No se especifican en la model card del espejo el numero de capas, el tipo de encoder visual, la estrategia de atencion ni la longitud de contexto.
 
-El codificador visual ViT se ha optimizado con atención de ventana para mejorar la velocidad de entrenamiento e inferencia, y se ha alineado estructuralmente con el LLM Qwen2.5 mediante el uso de SwiGLU y RMSNorm. El modelo es la versión instruction-tuned de 7B de la familia Qwen2.5-VL, que también incluye variantes de 3B y 72B. Los datos de entrenamiento y el proceso de alineación (RLHF, DPO) no se detallan en la información disponible.
+Tampoco se documentan en esta informacion el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La model card remite a la model card oficial de Qwen y al blog del equipo para esos detalles. El espejo se limita a replicar los pesos upstream en formato safetensors junto con los ficheros de configuracion necesarios para la inferencia.
 
 ## Capacidades
 
-- Comprensión visual avanzada: reconocimiento de objetos, análisis de textos, gráficos, iconos, diagramas y diseños en imágenes.
-- Capacidad agéntica: actúa como agente visual que razona y dirige herramientas de forma dinámica, con soporte para uso de ordenador y de teléfono.
-- Comprensión de vídeos largos: puede procesar vídeos de más de una hora y capturar eventos localizando los segmentos relevantes.
-- Localización visual: genera bounding boxes o puntos para localizar objetos en imágenes, con salidas JSON estables para coordenadas y atributos.
-- Salidas estructuradas: para documentos como facturas, formularios y tablas, puede generar el contenido en formato estructurado.
-- Soporte de tool calling y razonamiento multi-paso: integrado en su capacidad agéntica.
-- Capacidades multilingües: el repositorio indica únicamente `en`, aunque el modelo original de Qwen es multilingüe.
+- Generacion de texto condicionada por imagen: descripcion, respuesta a preguntas visuales y extraccion de informacion de imagenes.
+- Comprension de video: el modelo acepta entrada de video ademas de imagen y texto.
+- Dialogo multi-turno en formato conversacional (pipeline `image-text-to-text`).
+- Uso directo como modelo instruct, sin necesidad de afinado adicional para tareas de instruccion generales.
+- Compatibilidad con `transformers` y con `text-generation-inference` (tag `text-generation-inference` y `endpoints_compatible`).
+- Soporte de plantilla de chat y processor incluidos en el repositorio.
+- Capacidades multilingues: la model card declara unicamente ingles (`en`).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis documental financiero: el modelo extrae contenido estructurado de facturas, formularios y tablas, facilitando la automatización de procesos contables y de auditoría.
-- Automatizacion de interfaces de usuario: gracias a su capacidad agéntica, puede navegar por aplicaciones de ordenador y móvil, ejecutando tareas como rellenar formularios o buscar información.
-- Analisis de video de vigilancia: permite localizar eventos concretos en grabaciones largas, identificando el segmento temporal donde ocurre una acción relevante.
-- OCR avanzado en entornos complejos: procesa imágenes con gráficos, iconos y diseños no triviales, mejorando la extracción de texto en capturas de pantalla, carteles y documentos escaneados.
-- Asistente de accesibilidad visual: describe escenas, objetos y textos en imágenes para ayudar a personas con discapacidad visual en su vida diaria.
-- Automatizacion de QA visual en comercio electronico: analiza capturas de productos, compara características visuales y genera descripciones o alertas de calidad.
-- Investigacion academica: interpreta figuras, diagramas y tablas en articulos cientificos, ayudando a resumir resultados y extraer datos cuantitativos.
+- Extraccion de datos de documentos escaneados: el modelo puede recibir la imagen de una factura o formulario y devolver los campos relevantes en texto estructurado, lo que simplifica pipelines de digitalizacion sin OCR separado.
+- Atencion al cliente con soporte visual: un usuario envia una captura de pantalla de un error y el modelo la interpreta y responde en el mismo hilo conversacional, aprovechando su formato instruct y su naturaleza multimodal.
+- Analisis de capturas de interfaz para QA: comparar disenos o detectar diferencias entre versiones de una UI a partir de imagenes, util en equipos de producto y control de calidad.
+- Descripcion automatica de imagenes para accesibilidad: generar texto alternativo para catalogos, galerias o repositorios de contenido visual, con la ventaja de una licencia Apache 2.0 sin restricciones comerciales.
+- Analisis de video para resumenes: procesar clips y producir descripciones o resumenes de eventos, aplicable a moderacion de contenido o a catalogacion de archivos audiovisuales.
+- Prototipado rapido de agentes multimodales: al integrarse con `transformers` y TGI, sirve para validar flujos de agente que combinan texto e imagen antes de escalar a modelos mayores.
+- Conversion y cuantizacion local: al ser un espejo en safetensors, es adecuado como punto de partida para generar versiones GGUF o cuantizadas para despliegue en hardware limitado.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados proceden de la model card del modelo original. Se comparan con modelos multimodales de tamaño similar.
-
-| Benchmark | InternVL2.5-8B | MiniCPM-o 2.6 | GPT-4o-mini | Qwen2-VL-7B | Qwen2.5-VL-7B |
-|---|---|---|---|---|---|
-| MMMU (val) | 56 | 50.4 | 60 | 54.1 | 58.6 |
-| MMMU-Pro (val) | 34.3 | - | 37.6 | 30.5 | 41.0 |
-| DocVQA (test) | 93 | 93 | - | 94.5 | 95.7 |
-| InfoVQA (test) | 77.6 | - | - | 76.5 | 82.6 |
-| ChartQA (test) | 84.8 | - | - | 83.0 | 87.3 |
-| TextVQA (val) | 79.1 | 80.1 | - | 84.3 | 84.9 |
-| OCRBench | 822 | 852 | 785 | 845 | 864 |
-| CC_OCR | 57.7 | - | - | 61.6 | 77.8 |
-| MMStar | 62.8 | - | - | 60.7 | 63.9 |
-| MMBench-V1.1-En (test) | 79.4 | 78.0 | 76.0 | 80.7 | 82.6 |
-| MMVet (GPT-4-Turbo) | 54.2 | 60.0 | 66.9 | 62.0 | 67.1 |
-| HallBench (avg) | 45.2 | 48.1 | 46.1 | 50.6 | 52.9 |
-| MathVista (testmini) | 58.3 | 60.6 | 52.4 | 58.2 | 68.2 |
-| MathVision | - | - | - | 16.3 | 25.07 |
-
-Benchmarks de video:
-
-| Benchmark | Qwen2-VL-7B | Qwen2.5-VL-7B |
-|---|---|---|
-| MVBench | 67.0 | 69.6 |
-| PerceptionTest (test) | 66.9 | 70.5 |
-| Video-MME (wo/w subs) | 63.3/69.0 | 65.1/71.6 |
-| LVBench | - | 45.3 |
-| LongVideoBench | - | 54.7 |
-| MMBench-Video | 1.44 | 1.79 |
-| TempCompass | - | 71.7 |
-| MLVU | - | 70.2 |
-| CharadesSTA/mIoU | - | 43.6 |
-
-Benchmarks de agente:
-
-| Benchmark | Qwen2.5-VL-7B |
-|---|---|
-| ScreenSpot | 84.7 |
-| ScreenSpot Pro | 29.0 |
-| AITZ_EM | 81.9 |
-| Android Control High_EM | 60.1 |
-| Android Control Low_EM | 93.7 |
-| AndroidWorld_SR | 25.5 |
-| MobileMiniWob++_SR | 91.4 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~16.6 GB en FP16 (calculo directo de los pesos). Con cuantizacion 4-bit, la estimacion es de ~4.2 GB, aunque no hay datos oficiales de cuantizacion disponibles.
-- GPU recomendadas: A100 40GB, H100 80GB, RTX 4090 24GB (con cuantizacion).
-- Compatibilidad con GPU de consumo: si, en RTX 3090 o RTX 4090 con cuantizacion de 4 u 8 bits.
-- Opciones de despliegue: transformers (via Hugging Face), vLLM, text-generation-inference (TGI), endpoints compatibles.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 16,6 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda una GPU con 24 GB o mas.
+- VRAM estimada con cuantizacion a 8 bits: en torno a 8-9 GB para pesos, mas overhead; viable en GPUs de 12-16 GB.
+- VRAM estimada con cuantizacion a 4 bits: en torno a 4-5 GB para pesos, mas overhead; puede caber en GPUs de consumo de 8 GB, con margen limitado.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para produccion; RTX 4090 (24 GB) para fp16 en una sola tarjeta; RTX 3090 (24 GB) como alternativa.
+- GPU de consumo: si cabe en RTX 4090 y RTX 3090 en fp16; en RTX 4070 Ti o inferiores requiere cuantizacion.
+- Opciones de despliegue: `transformers` (soporte nativo), `text-generation-inference` (tag declarado), y conversion a formatos como GGUF para llama.cpp u Ollama (no documentado en la model card, pero posible a partir de los pesos safetensors).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-El modelo se compara con otras alternativas multimodales de tamano similar, como InternVL2.5-8B, MiniCPM-o 2.6 y Qwen2-VL-7B. En los benchmarks de imagen, Qwen2.5-VL-7B supera a Qwen2-VL-7B en practicamente todas las tareas, especialmente en DocVQA, ChartQA y MathVista. Frente a InternVL2.5-8B, obtiene mejores resultados en MMMU-Pro, DocVQA, InfoVQA, ChartQA, OCRBench y MathVista. En benchmarks de video, mejora claramente a Qwen2-VL-7B en MVBench, PerceptionTest y Video-MME.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen2.5-VL-7B-Instruct | 8.29B | No disponible | Apache 2.0 | Hugging Face |
-| Qwen2-VL-7B-Instruct | 7B | No disponible | Apache 2.0 | Hugging Face |
-| InternVL2.5-8B | 8B | No disponible | No disponible | Hugging Face |
-| MiniCPM-o 2.6 | No disponible | No disponible | No disponible | Hugging Face |
+| chibifire/Qwen2.5-VL-7B-Instruct (este repo) | 8.292.166.656 | no disponible | Apache 2.0 | Hugging Face, espejo de terceros |
+| Qwen/Qwen2.5-VL-7B-Instruct (upstream) | no disponible en esta informacion | no disponible | Apache 2.0 | Hugging Face, repositorio oficial |
+| Otros modelos vision-lenguaje de ~7B | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparacion documentada con certeza es con el repositorio upstream de Qwen, del que este es un espejo. No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: inherente en modelos de vision y lenguaje, especialmente en descripciones de objetos ambiguos o de baja resolucion.
-- Limitaciones de contexto o idioma: el repositorio indica solo `en` como idioma soportado; aunque el modelo original es multilingue, esta copia puede no reflejar todas las capacidades.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos completos.
-- Advertencia importante: este repositorio es una copia subida por un usuario no oficial (`chibifire`). No hay garantia de integridad de los pesos ni de que coincidan exactamente con el modelo original. Se recomienda usar el repositorio oficial `Qwen/Qwen2.5-VL-7B-Instruct` para entornos de produccion.
+- La model card del espejo solo declara soporte de ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- No se especifica la longitud de contexto, lo que impide planificar tareas con documentos o videos largos sin verificacion previa.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en la interpretacion de imagenes con texto pequeno o baja resolucion.
+- Al ser un espejo de terceros, la trazabilidad y las actualizaciones dependen del autor del repositorio, no del equipo Qwen; conviene verificar la integridad de los pesos frente al repositorio oficial.
+- La licencia Apache 2.0 permite uso comercial, pero los terminos viajan con los pesos y deben conservarse al redistribuir.
+- No hay informacion sobre sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad en la informacion disponible.
+- El numero de descargas (12) y de likes (0) indica que es un repositorio practicamente sin uso comunitario, por lo que no hay validacion externa de su correcto funcionamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/chibifire/Qwen2.5-VL-7B-Instruct
-- Repositorio oficial del modelo: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Blog de Qwen2.5-VL: https://qwenlm.github.io/blog/qwen2.5-vl/
-- GitHub de Qwen2.5-VL: https://github.com/QwenLM/Qwen2.5-VL
-- Paper Qwen-VL (arXiv:2309.00071): https://arxiv.org/abs/2309.00071
-- Paper Qwen2-VL (arXiv:2409.12191): https://arxiv.org/abs/2409.12191
-- Paper Qwen-LM (arXiv:2308.12966): https://arxiv.org/abs/2308.12966
+- Repositorio del espejo: https://huggingface.co/chibifire/Qwen2.5-VL-7B-Instruct
+- Modelo upstream oficial: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
+- Codigo upstream: https://github.com/QwenLM/Qwen2.5-VL
+- Blog del equipo Qwen: https://qwenlm.github.io/blog/qwen2.5-vl/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

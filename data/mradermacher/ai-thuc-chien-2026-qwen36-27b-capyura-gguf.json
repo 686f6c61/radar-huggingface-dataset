@@ -22,7 +22,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 785,
+  "downloads_30d": 997,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -42,5 +42,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "What is KYC in Crypto? (2026 guide) - ValueWalk",
+      "url": "https://www.valuewalk.com/cryptocurrency/what-is-kyc-crypto/",
+      "snippet": "Oct 20, 2026 · Discover KYC in crypto: its meaning, processes, benefits, and role in combating fraud and ensuring compliance in the …Read more"
+    },
+    {
+      "title": "Crypto KYC Requirements Explained - microblink.com",
+      "url": "https://microblink.com/resources/blog/kyc-crypto/",
+      "snippet": "Nov 17, 2026 · Crypto businesses operate in a different regulatory environment than banks or payment providers, which means their …Read more"
+    }
+  ]
 }

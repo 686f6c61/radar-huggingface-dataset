@@ -37,8 +37,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 116,
-  "downloads_30d": 887,
+  "likes": 119,
+  "downloads_30d": 1519,
   "trending_score": 50.4,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -58,31 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OrcaRouter — Built for Privacy and Security, on every AI Model & API",
-      "url": "https://www.orcarouter.ai/",
-      "snippet": "OrcaRouter is a production AI gateway: one OpenAI-compatible endpoint with adaptive routing, load balancing, automatic failover, …"
-    },
-    {
-      "title": "OrcaRouter — Confidentialité et sécurité sur chaque modèle d'IA et API",
-      "url": "https://www.orcarouter.ai/fr",
-      "snippet": "OrcaRouter est une passerelle IA de production : un point d'accès compatible OpenAI avec routage adaptatif, répartition de charge, …"
-    },
-    {
-      "title": "Welcome to OrcaRouter - OrcaRouter",
-      "url": "https://docs.orcarouter.ai/introduction",
-      "snippet": "OrcaRouter exposes OpenAI, Anthropic, and Gemini surfaces directly, and translates between them when you call across protocols …"
-    },
-    {
-      "title": "Bienvenue sur OrcaRouter - OrcaRouter",
-      "url": "https://docs.orcarouter.ai/fr/introduction",
-      "snippet": "Routage intelligent Chaînes de repli via extra_body.models, routeurs nommés et orcarouter/auto pour sélectionner le modèle vivant …"
-    },
-    {
-      "title": "GitHub - Continuum-AI-Corp/OrcaRouter-Lite: Self-hosted LLM router …",
-      "url": "https://github.com/Continuum-AI-Corp/OrcaRouter-Lite",
-      "snippet": "OrcaRouter is the hosted gateway behind Lite's safety net: one key for every model, failover between providers, free models to start, …"
-    }
-  ]
+  "sources": []
 }

@@ -2,76 +2,86 @@
 
 ## Resumen
 
-El modelo `SOTAagi2030/pipe-leak-triage`, desarrollado por SOTAagi2030, es un clasificador de audio destinado al triaje de inspecciones acústicas municipales. Su objetivo principal es priorizar grabaciones para su revisión humana, identificando posibles fugas en tuberías. Según la model card, el modelo obtiene un Macro F1 de 0,9163 y una tasa de fallos críticos de 0,0325, con una puntuación de utilidad de 0,90000 sobre un conjunto de 3 registros de etiquetas. Está publicado con licencia Apache 2.0 y etiquetado en formato TFLite. No se dispone de información sobre su arquitectura ni el número de parámetros.
+Pipe Leak Triage es un modelo de clasificacion de audio publicado en Hugging Face por el usuario SOTAagi2030 bajo licencia Apache 2.0. Su proposito declarado es la triage de inspeccion acustica municipal: dado un registro de audio, el modelo asigna una etiqueta que permite priorizar que grabaciones deben revisarse primero por un operador humano. No es un sistema de control ni de corte automatico; la propia model card lo restringe explicitamente a priorizacion de revision.
 
-Este modelo es relevante en el contexto de la monitorización de infraestructuras urbanas, donde la detección temprana de fugas puede reducir costes y evitar daños. Su uso está pensado para asistir a técnicos en la revisión de grabaciones acústicas, no para tomar decisiones autónomas.
+El artefacto se distribuye en formato TFLite, lo que lo orienta a inferencia en dispositivos de borde o entornos con recursos limitados, mas que a despliegues en servidores con GPU. El repositorio ocupa 0.0 GB y registra 16 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy incipiente.
+
+La informacion publica es extremadamente escasa: no se detalla arquitectura, numero de parametros, longitud de contexto (no aplica en clasificacion de audio), idiomas ni composicion del dataset de entrenamiento. La model card se limita a declarar una submission aprobada (`birch-12`) con tres metricas agregadas y tres clases de etiqueta. Cualquier evaluacion seria requiere por tanto contacto con el autor o acceso a artefactos no publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (formato de despliegue TFLite) |
 | Parametros totales | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no aplica (clasificacion de audio) |
+| Tipos de cuantizacion | no disponible (TFLite admite float32, float16 e int8, pero no se especifica cual se usa) |
+| Idiomas soportados | no disponible (la tarea es acustica, no linguistica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (segun etiquetas del repositorio) |
+| Formato de pesos | TFLite |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado información sobre la arquitectura del modelo ni sobre los datos de entrenamiento en la model card o en los metadatos. La model card indica únicamente métricas de evaluación: Macro F1 de 0,9163, tasa de fallos críticos de 0,0325 y una puntuación de utilidad de 0,90000, sobre un conjunto de 3 registros de etiquetas. No se mencionan técnicas como RLHF o DPO. El repositorio tiene un tamaño de 0.0 GB, lo que sugiere que los pesos podrían no estar publicados en el repositorio.
+No se ha publicado informacion sobre la arquitectura interna del modelo. El tag de pipeline es `audio-classification` y el formato de pesos es TFLite, lo que sugiere un modelo compacto pensado para ejecucion en el dispositivo, pero no se confirma si se trata de una CNN sobre espectrogramas, un modelo tipo YAMNet o PANNs adaptado, o una arquitectura mas reciente.
+
+Tampoco se documentan el volumen de datos de entrenamiento, la composicion del dataset, el preprocesado de audio (frecuencia de muestreo, ventana, caracteristicas de entrada) ni si hubo ajuste fino supervisado, aumento de datos o calibracion de umbrales. La unica informacion de evaluacion es la submission `birch-12`, con Macro F1 de 0.9163, tasa de fallo critico de 0.0325 y utility score de 0.90000 sobre tres clases de etiqueta.
 
 ## Capacidades
 
-- Clasificación de señales acústicas para el triaje de inspecciones de tuberías.
-- Priorización de grabaciones según la probabilidad de fuga, facilitando la revisión humana.
-- Integración en pipelines de inspección acústica municipal.
-- No se documenta soporte para tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades de visión, texto ni multilingües; es un modelo de audio.
-- La model card advierte explícitamente que no debe utilizarse como comando autónomo de cierre.
+- Clasificacion de audio en tres clases de etiqueta (los nombres de las clases no se publican).
+- Triage u ordenacion de prioridad de grabaciones para revision humana.
+- Inferencia en formato TFLite, adecuada para despliegue en dispositivos de borde y entornos con poca memoria.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta capacidad de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue (la tarea es acustica).
+- No se documenta vision, audio generativo, modo thinking ni capacidades multimodales mas alla de la entrada de audio.
 
 ## Casos de uso
 
-- Priorización de grabaciones de inspección acústica en redes de agua municipales: el modelo clasifica las grabaciones y las ordena por probabilidad de fuga, permitiendo a los técnicos revisar primero las más críticas.
-- Detección temprana de fugas en tuberías de gas: el modelo puede integrarse en sistemas de monitorización acústica para filtrar señales relevantes y reducir el volumen de datos a analizar manualmente.
-- Mantenimiento predictivo de infraestructura subterránea: mediante el análisis de sonidos captados en puntos de acceso, el modelo ayuda a planificar inspecciones preventivas en zonas con alta probabilidad de fuga.
-- Monitorización remota en ciudades inteligentes: el modelo puede ejecutarse en dispositivos embebidos o en el borde, enviando únicamente las grabaciones priorizadas a los centros de control.
-- Apoyo a técnicos de campo en la revisión de grabaciones acústicas: el modelo reduce el tiempo de análisis al descartar automáticamente señales que no sugieren fugas, permitiendo una revisión más rápida de las grabaciones restantes.
-- Automatización del triaje en sistemas de inspección de alcantarillado: el modelo puede procesar grandes volúmenes de grabaciones acústicas y priorizar las que requieren intervención humana inmediata.
+- Priorizacion de inspecciones de red municipal: el modelo puntua grabaciones acusticas recogidas en campo y las ordena para que los operarios revisen primero las de mayor probabilidad de fuga, reduciendo el tiempo de triage manual.
+- Filtrado previo en plataformas de sensorizado acustico: integrado en el pipeline de ingesta, descarta o etiqueta registros antes de almacenarlos, lo que reduce coste de almacenamiento y de revision.
+- Despliegue en dispositivos de borde: al distribuirse en TFLite, puede ejecutarse en gateways o equipos de campo con CPU y memoria limitadas, sin depender de conectividad a un servidor central.
+- Apoyo a mantenimiento predictivo de infraestructura hidraulica: las grabaciones etiquetadas como prioritarias alimentan ordenes de trabajo de inspeccion presencial.
+- Analisis retrospectivo de historicos de audio: permite reclasificar archivos ya recogidos para detectar patrones de fuga no identificados en su momento.
+- Investigacion en acustica urbana: sirve como linea base reproducible (licencia Apache 2.0) para comparar metodos de deteccion de fugas en entornos municipales.
+- No debe usarse como sistema de corte o cierre automatico de valvulas: la model card lo prohibe explicitamente.
 
 ## Benchmarks y rendimiento
 
-Se han publicado las siguientes métricas en la model card del modelo:
-
 | Metrica | Valor |
 |---|---|
-| Macro F1 | 0,9163 |
-| Tasa de fallos criticos | 0,0325 |
-| Puntuacion de utilidad | 0,90000 |
-| Registros de etiquetas | 3 |
+| Macro F1 | 0.9163 |
+| Tasa de fallo critico | 0.0325 |
+| Utility score | 0.90000 |
+| Numero de clases | 3 |
 
-No se dispone de comparaciones con otros modelos en la información proporcionada.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible. Las cifras anteriores proceden de la submission `birch-12` declarada por el autor y no se acompanan de descripcion del conjunto de evaluacion, del protocolo de medida ni de intervalos de confianza.
 
 ## Requisitos de hardware
 
-No disponible. El modelo está etiquetado con el formato TFLite, lo que sugiere un despliegue ligero, pero no se proporcionan requisitos de VRAM, GPU recomendadas, latencia, throughput ni opciones de despliegue específicas.
+- VRAM estimada: no disponible; al ser TFLite, el modelo puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no aplica para el formato publicado; para entrenamiento o reentrenamiento no hay informacion.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el formato TFLite y el tamano de repositorio de 0.0 GB, pero no se confirma.
+- Opciones de despliegue: TensorFlow Lite runtime (Android, Linux, microcontroladores), TensorFlow Lite Interpreter en Python, y potencialmente LiteRT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a clasificacion de audio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en los datos proporcionados. No se pueden establecer comparativas fiables.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (deteccion acustica de fugas o clasificacion de audio municipal) ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card indica explícitamente: "do not use the output as an autonomous shutoff command". El modelo no debe utilizarse para tomar decisiones autónomas de cierre de válvulas o sistemas.
-- El repositorio tiene un tamaño de 0.0 GB, lo que podría indicar que los pesos no están disponibles o que el modelo está publicado de forma incompleta.
-- No se proporciona información sobre el conjunto de entrenamiento, por lo que no es posible evaluar sesgos ni generalización fuera del contexto de inspección acústica municipal.
-- Las métricas de rendimiento se basan en un conjunto de solo 3 registros de etiquetas, por lo que la estimación de F1 y otras métricas tiene una incertidumbre estadística considerable.
-- Al ser un clasificador de audio, no ofrece capacidades de texto, visión ni lenguaje, y no soporta tool calling ni agentes.
-- No se documentan limitaciones de contexto ni de idioma, ya que no aplican a este tipo de modelo.
+- La model card prohibe explicitamente usar la salida como comando autonomo de cierre o corte; el modelo solo prioriza revision.
+- No se documentan sesgos conocidos, pero al no publicarse la composicion del dataset no puede evaluarse su representatividad respecto a distintos tipos de tuberia, materiales, presiones o entornos acusticos.
+- Riesgo de alucinacion en sentido estricto no aplica a un clasificador, pero si existe riesgo de falsos negativos criticos; la tasa de fallo critico declarada es 0.0325, es decir, aproximadamente un 3,25 % de casos criticos no detectados.
+- Las metricas declaradas no incluyen protocolo de evaluacion ni tamano del conjunto de test, por lo que no son verificables de forma independiente.
+- No se especifican los nombres ni la semantica de las tres clases de etiqueta, lo que dificulta la integracion sin documentacion adicional del autor.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion tecnica y de datos de entrenamiento limita la trazabilidad para entornos regulados.
+- Adopcion practicamente nula (16 descargas, 0 likes), sin senales de validacion por parte de la comunidad.
+- No hay informacion sobre idiomas ni sobre robustez frente a ruido de fondo, condiciones meteorologicas o variaciones de sensor.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/SOTAagi2030/pipe-leak-triage
-- Perfil del autor: https://huggingface.co/SOTAagi2030
-- Modelos del autor: https://huggingface.co/SOTAagi2030/models
+- Modelo en Hugging Face: https://huggingface.co/SOTAagi2030/pipe-leak-triage
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.

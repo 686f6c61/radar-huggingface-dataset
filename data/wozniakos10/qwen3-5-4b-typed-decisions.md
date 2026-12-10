@@ -2,109 +2,94 @@
 
 ## Resumen
 
-Qwen3.5-4B-typed-decisions es un adaptador LoRA con cabeza de decisión entrenado por el usuario wozniakos10 sobre el modelo base unsloth/Qwen3.5-4B. No es un modelo generativo al uso: en lugar de producir texto libre, recibe una pregunta tipada junto con sus posibles respuestas y devuelve, en un único forward pass, una distribución de probabilidad sobre cada opción. Su pipeline declarado en Hugging Face es zero-shot-classification y el repositorio contiene únicamente los adaptadores LoRA y la cabeza de decisión (0,3 GB), no los pesos completos del modelo base.
+Qwen3.5-4B-typed-decisions es un adaptador LoRA con cabeza de decisión entrenado por el usuario wozniakos10 sobre el modelo base unsloth/Qwen3.5-4B, empleando la librería Unsloth y el dataset LocalLLaMA/typed-decisions. No es un modelo generativo en el sentido habitual: en lugar de producir texto libre, responde a preguntas tipadas sobre una entrada y devuelve una distribución de probabilidad sobre las respuestas posibles en un único forward pass. Esto lo convierte en una pieza de infraestructura para sistemas que necesitan juicios estructurados y calibrados en lugar de generación abierta.
 
-El modelo cubre tres tipos de pregunta: noul (sí/no con probabilidad de "sí"), choice (una opción entre criterios con nombre) y score (posición en una escala ordenada con probabilidad por nivel). La innovación práctica es que las preguntas y los criterios se definen en tiempo de inferencia, de modo que se pueden añadir nuevas etiquetas sin reentrenar. Esto lo sitúa como una pieza de infraestructura para enrutado, triaje, etiquetado y filtrado dentro de pipelines de software, más que como un asistente conversacional.
+El modelo soporta tres tipos de pregunta: binaria (sí/no), de elección entre criterios nombrados y de puntuación sobre una escala ordenada. Las preguntas y los criterios se proporcionan en tiempo de inferencia, de modo que no hace falta reentrenar para añadir nuevas etiquetas. Está pensado para enrutamiento, triaje, etiquetado y filtrado, es decir, tareas donde el código consumidor necesita una probabilidad numérica y no una frase.
 
-El entrenamiento se realizó con Unsloth sobre el dataset LocalLLaMA/typed-decisions (configuración "all", split de entrenamiento), con 240 pasos, 1,71 épocas, rango LoRA 16 y longitud máxima de secuencia de 2048 tokens. La licencia es Apache 2.0, heredada del modelo base, y el único idioma declarado es el inglés. El modelo es muy reciente (creado en octubre de 2026) y no registra descargas ni "likes" en el momento de redactar esta ficha.
+La relevancia actual reside en su enfoque: extraer decisiones estructuradas de un LLM de 4B parámetros mediante una cabeza de decisión dedicada, con licencia Apache 2.0 y un tamaño de repositorio de solo 0,3 GB al distribuirse como adaptadores. El modelo está entrenado únicamente en inglés y declara resultados de accuracy de 0,7725 sobre el split de test del benchmark typed-decisions.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base transformer (Qwen3.5-4B) con adaptadores LoRA y cabeza de decisión de disposición "clef"; no es una arquitectura MoE ni SSM según la información disponible |
-| Parametros totales | No disponible de forma explícita; aproximadamente 4.000 millones en el modelo base por nomenclatura, más la cabeza de decisión (hidden_size 2560, width 512, 4 capas, 8 cabezas, feedforward 2048) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (longitud máxima de secuencia usada en entrenamiento); la ventana del modelo base no se especifica en la información disponible |
-| Tipos de cuantizacion | Carga en 4 bits soportada en el ejemplo oficial (load_in_4bit = True); no se detallan otros esquemas (GPTQ, AWQ, GGUF) |
-| Idiomas soportados | Inglés (en); otros idiomas no han sido probados según el autor |
-| Licencia | Apache 2.0 (heredada del modelo base); revisar los términos de LocalLLaMA/typed-decisions para uso comercial |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA más cabeza de decisión), librería peft y Unsloth |
+| Arquitectura | Transformer decoder (base Qwen3.5-4B) con adaptadores LoRA y cabeza de decisión; layout de decisión `clef` |
+| Parametros totales | 4B en el modelo base; el repositorio contiene solo adaptadores LoRA y cabeza de decisión (0,3 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens (longitud máxima de secuencia en entrenamiento) |
+| Tipos de cuantizacion | carga en 4 bits vía Unsloth (`load_in_4bit=True`); no se documentan otros formatos |
+| Idiomas soportados | en (inglés); otros idiomas no probados |
+| Licencia | apache-2.0 (heredada del modelo base; verificar términos del dataset) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA + cabeza de decisión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer generativo estándar en su salida: sobre el modelo base unsloth/Qwen3.5-4B se monta una cabeza de decisión con disposición "clef", hidden_size de 2560, anchura de 512, 2 capas de enrutado (routing_layers), 4 capas, 8 cabezas de atención y feedforward de 2048. La salida es una probabilidad por respuesta candidata en un solo forward pass, lo que evita la generación autoregresiva y reduce la latencia frente a enfoques de prompting para clasificación. Los adaptadores LoRA se entrenaron con rango 16, alpha 16 y dropout 0.
+El modelo parte de unsloth/Qwen3.5-4B, un transformer decoder de 4B parámetros, y le añade adaptadores LoRA (r=16, alpha=16, dropout=0) junto con una cabeza de decisión específica. La cabeza tiene hidden_size 2560, anchura 512, 2 capas de routing, 4 capas, 8 cabezas de atención y feedforward de 2048. El layout de decisión es `clef`. El resultado es un modelo que, dada una entrada y un conjunto de preguntas tipadas, emite probabilidades por respuesta en un solo paso hacia delante, sin decodificación autoregresiva.
 
-El entrenamiento se llevó a cabo con Unsloth (DecisionTrainer) sobre la configuración "all" y el split "train" del dataset LocalLLaMA/typed-decisions, con una parte de las filas reservada mediante FastDecisionModel.split_holdout. Los hiperparámetros reportados son 240 pasos, 1,71 épocas, tasa de aprendizaje 2e-5 con scheduler coseno, 10 pasos de warmup, weight decay 0,01, batch por dispositivo 2, acumulación de gradiente 4, longitud máxima 2048 y semilla 3407. La pérdida final de entrenamiento fue 0,7875 y la pérdida en el conjunto reservado en la última evaluación, 0,8747. No se menciona RLHF, DPO ni decodificación especulativa; las probabilidades de salida no están calibradas por temperatura.
+El entrenamiento se realizó con `DecisionTrainer` de Unsloth sobre el split `train`, configuración `all`, del dataset LocalLLaMA/typed-decisions, con 240 pasos, 1,71 épocas, learning rate de 2e-5 para los adaptadores LoRA y 1e-4 para la cabeza de decisión, scheduler coseno, 10 pasos de warmup, weight decay 0,01, batch size 2 por dispositivo, acumulación de gradiente 4, longitud máxima 2048 y semilla 3407. Parte de las filas de entrenamiento se reservó mediante `FastDecisionModel.split_holdout`. La pérdida final de entrenamiento fue 0,7875 y la pérdida en el conjunto reservado en la última evaluación fue 0,8747. No se menciona RLHF ni DPO, y las probabilidades de salida no han sido calibradas por temperatura.
 
 ## Capacidades
 
-- Clasificación con respuesta tipada: preguntas de tipo noul (sí/no con probabilidad de "sí"), choice (selección entre criterios nombrados) y score (posición en una escala ordenada).
-- Definición de preguntas y criterios en tiempo de inferencia, sin reentrenamiento para nuevas etiquetas.
-- Salida de probabilidades por clase, no solo la etiqueta ganadora, lo que permite aplicar umbrales y abstención.
-- Múltiples preguntas simultáneas sobre la misma entrada: el ejemplo oficial consulta equipo, necesidad de reembolso y urgencia en una sola llamada.
-- Clasificación zero-shot según el pipeline declarado en Hugging Face.
-- Capacidad multilingüe: no disponible; entrenado y validado únicamente en inglés.
-- Tool calling, function calling, uso como agente, razonamiento multi-paso, visión, audio y modo "thinking": no disponibles en la información proporcionada; el modelo está orientado a producir juicios, no texto ni acciones.
+- Clasificación zero-shot con preguntas definidas en tiempo de inferencia: el usuario aporta instrucciones y criterios, sin reentrenamiento.
+- Preguntas binarias (`noul`): probabilidad de que la respuesta sea sí.
+- Preguntas de elección (`choice`): distribución de probabilidad entre opciones nombradas con criterios descriptivos.
+- Preguntas de puntuación (`score`): distribución sobre niveles de una escala ordenada.
+- Salida estructurada con probabilidades por respuesta, apta para consumo directo por código.
+- Múltiples preguntas por entrada en una sola petición (el ejemplo de la model card evalúa tres preguntas simultáneamente).
+- No genera texto libre: su función es emitir juicios probabilísticos, no respuestas redactadas.
+- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: dado un mensaje de cliente, el modelo devuelve la probabilidad de que corresponda a facturación, soporte técnico o ventas, permitiendo asignar la cola con un umbral de confianza definido por el equipo.
-- Triaje de urgencia: con una pregunta de tipo score sobre una escala ("no urgente", "pronto", "hoy") se puede priorizar la cola de atención antes de que un humano lea el caso, aprovechando que la salida es una distribución y no una etiqueta rígida.
-- Detección de intención de reembolso, cancelación o escalado: preguntas de tipo noul sobre el texto entrante permiten disparar flujos automáticos solo cuando la probabilidad supera un umbral validado.
-- Etiquetado y anotación de datasets: aplicar decenas de criterios configurables sobre corpus en inglés para preetiquetar datos antes de la revisión humana, reduciendo el coste de anotación.
-- Moderación y filtrado de contenido: clasificar textos según criterios definidos en inferencia (spam, abuso, contenido fuera de política) y descartar automáticamente los casos de alta confianza.
-- Cualificación de leads comerciales: una pregunta de tipo score sobre interés y otra de tipo choice sobre segmento permiten puntuar formularios o correos entrantes sin reentrenar el modelo al cambiar la política comercial.
-- Enrutado dentro de pipelines de agentes: usar la salida probabilística como señal para decidir qué herramienta o subflujo activar, en lugar de pedir a un LLM generativo que emita una decisión en texto libre y parsearla después.
-- Investigación sobre calibración y clasificación zero-shot: al publicar métricas de accuracy y ECE sin calibrar, sirve como punto de partida para estudiar calibración de cabezas de decisión sobre modelos pequeños.
+- Enrutamiento de tickets de soporte: clasificar una consulta entrante entre equipos (facturación, técnico, ventas) con una probabilidad por equipo, usando preguntas de tipo `choice`; el sistema de ticketing puede asignar automáticamente cuando la probabilidad supera un umbral.
+- Triaje de urgencia: aplicar una pregunta de tipo `score` sobre una escala ("no urgente", "pronto", "hoy") para priorizar la cola de atención; la distribución permite ordenar casos en lugar de usar una etiqueta rígida.
+- Detección de intención de reembolso o cancelación: pregunta binaria `noul` sobre si el cliente solicita un reembolso, integrada en un flujo de atención al cliente para activar el protocolo correspondiente.
+- Etiquetado y filtrado de contenido: clasificar documentos o mensajes según criterios definidos en inferencia (por ejemplo, categorías de moderación) sin reentrenar al cambiar las etiquetas.
+- Enrutamiento en pipelines de agentes: usar las probabilidades como señal para decidir qué herramienta o subagente invoca un orquestador, aprovechando que la salida es numérica y consumible por código.
+- Extracción de señales estructuradas en ETL: enriquecer registros con decisiones tipadas (categoría, urgencia, intención) en un paso de procesamiento por lotes, con la ventaja de que las preguntas se ajustan por configuración.
+- Validación y control de calidad: comprobar si un texto cumple criterios definidos (por ejemplo, si una reseña contiene una queja) mediante preguntas binarias con umbral configurable.
 
 ## Benchmarks y rendimiento
 
-Resultados de FastDecisionModel.evaluate sobre la configuración "all" y el split "test" de LocalLLaMA/typed-decisions, tal como los reporta el autor:
+Resultados declarados por el autor sobre el split `test` de la configuración `all` de LocalLLaMA/typed-decisions (400 casos, 2.000 decisiones). El modelo fue fine-tuneado sobre el split `train`, por lo que no son resultados zero-shot. Las métricas no están verificadas de forma independiente (`verified: false`).
 
 | Metrica | Valor |
 |---|---|
-| accuracy | 0,7715 |
-| ece (expected calibration error) | 0,1381 |
-| loss | 0,8664 |
-| record_accuracy | 0,345 |
+| Accuracy | 0,7725 |
+| KL from gold | 0,0992 |
+| Brier | 0,0543 |
+| ECE (expected calibration error) | 0,1387 |
 
-| Metrica de entrenamiento | Valor |
-|---|---|
-| Pérdida final de entrenamiento | 0,7875 |
-| Pérdida en conjunto reservado (última evaluación) | 0,8747 |
-| Pasos de entrenamiento | 240 |
-| Épocas | 1,71 |
-
-No hay resultados comparativos con MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible, ni cifras publicadas frente a modelos alternativos de clasificación. No se han publicado datos de latencia o throughput.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0,3 GB porque contiene solo adaptadores LoRA y la cabeza de decisión; hay que sumar los pesos del modelo base unsloth/Qwen3.5-4B.
-- VRAM estimada para inferencia: en carga de 4 bits, entre 4 y 6 GB en total (pesos del modelo base más adaptadores, cabeza de decisión y activaciones con contexto de hasta 2048 tokens). En precisión completa (fp16), en torno a 9-11 GB. Son estimaciones derivadas del tamaño del modelo base, no cifras publicadas por el autor.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM resulta suficiente para la carga cuantizada a 4 bits; para fp16 se recomienda 16 GB o más (RTX 4090, A100, H100, L40S).
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) usando cuantización de 4 bits.
-- Opciones de despliegue: la ruta documentada es Unsloth con FastDecisionModel.from_pretrained y FastDecisionModel.for_inference, más el método predict. No se confirma soporte en vLLM, llama.cpp, Ollama o TGI, ya que la cabeza de decisión requiere código específico de Unsloth; en la información disponible figura como no disponible.
-- Latencia y throughput estimados: no disponibles. El diseño de un solo forward pass sin generación autoregresiva sugiere menor coste que un LLM generativo del mismo tamaño, pero no hay mediciones publicadas.
+- VRAM estimada: el modelo base es de 4B parámetros; en 4 bits (carga recomendada por la model card) se sitúa en torno a 2,5-3 GB de pesos, más overhead de activaciones y de la cabeza de decisión. En 16 bits (versión merged) se estima en torno a 8-9 GB solo para pesos.
+- GPU recomendadas: cualquier GPU consumer con al menos 8 GB de VRAM para la versión 4 bits (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090); para la versión merged en 16 bits, 12-16 GB o más. En servidor, A100 o H100 para despliegues por lotes.
+- Cabe en GPU consumer: sí, en 4 bits cabe en GPUs de 8 GB o más; en 16 bits requiere 12 GB o más.
+- Opciones de despliegue: la model card documenta el uso mediante Unsloth (`FastDecisionModel`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador con cabeza de decisión custom no es directamente compatible con servidores de inferencia estándar de texto.
+- Latencia y throughput: no disponible en la información proporcionada. Al resolver todas las preguntas en un único forward pass, la latencia por petición debería ser menor que la de un modelo generativo equivalente, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados comparativos ni de especificaciones de modelos alternativos en la información proporcionada. La única comparación documentable es con el modelo base del que deriva:
-
-| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-4B-typed-decisions | ~4B (base) + cabeza de decisión | 2048 tokens en entrenamiento | Probabilidad por respuesta tipada | Apache 2.0 | Adaptador en Hugging Face (0 descargas) |
-| unsloth/Qwen3.5-4B | No disponible en la información | No disponible | Texto generado | No disponible en la información | Modelo base público referenciado |
-| Alternativas de clasificación zero-shot de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base unsloth/Qwen3.5-4B es un transformer de 4B parámetros bajo licencia Apache 2.0, pero no es un modelo de decisión tipada y no se han aportado métricas comparables sobre typed-decisions. La comparativa con alternativas de la misma categoría (modelos de clasificación zero-shot o cabezas de decisión) queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Las probabilidades no están calibradas por temperatura; el ECE reportado es 0,1381, por lo que los umbrales de decisión deben validarse sobre datos propios antes de usarse en producción.
-- Entrenado únicamente con datos en inglés; el comportamiento en otros idiomas no ha sido probado.
-- Las entradas de más de 2048 tokens quedan fuera del rango entrenado y no hay garantía de comportamiento correcto.
-- Las salidas son juicios probabilísticos, no hechos: el autor recomienda mantener revisión humana en decisiones de alto impacto.
-- El ratio record_accuracy es 0,345, muy inferior al accuracy de 0,7715, lo que indica que el acierto a nivel de registro completo (todas las preguntas de un caso correctas a la vez) es notablemente menor que el acierto por pregunta.
-- Licencia Apache 2.0 heredada del modelo base, pero el autor advierte de que hay que revisar los términos del dataset LocalLLaMA/typed-decisions antes de un uso comercial.
-- Riesgo de alucinación: al no generar texto libre el riesgo se traslada a falsos positivos en la clasificación; no hay sección específica sobre sesgos conocidos en la información disponible.
-- Sesgos conocidos: no disponibles. No se documenta ningún análisis de sesgo demográfico, temático o de dominio.
-- Repositorio sin descargas ni "likes" y con fecha de creación muy reciente (octubre de 2026), por lo que no existe validación externa ni comunidad que haya replicado los resultados.
-- Dependencia de código específico de Unsloth para la cabeza de decisión, lo que limita la portabilidad a otros runners de inferencia.
+- Las probabilidades no están calibradas por temperatura; el ECE de 0,1387 indica desviación entre confianza y acierto, por lo que hay que validar umbrales sobre datos propios antes de confiar en ellos.
+- Entrenado solo con datos en inglés; el comportamiento en otros idiomas no está probado.
+- Las entradas de más de 2048 tokens quedan fuera del rango de entrenamiento.
+- Las salidas son juicios, no hechos; el autor recomienda mantener supervisión humana en decisiones de alto riesgo.
+- Los resultados de benchmark son declarados por el autor y no verificados de forma independiente; además, el modelo se entrenó sobre el split `train` del mismo dataset, por lo que no son zero-shot.
+- La licencia Apache 2.0 se hereda del modelo base, pero el autor advierte de verificar los términos de LocalLLaMA/typed-decisions antes de un uso comercial.
+- El repositorio contiene solo adaptadores y cabeza de decisión; requiere cargar el modelo base y usar la API de Unsloth, lo que limita la portabilidad a otros stacks de inferencia.
+- No es un modelo generativo: no sirve para producir texto libre, resúmenes ni diálogo abierto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wozniakos10/Qwen3.5-4B-typed-decisions
+- Versión merged en 16 bits: https://huggingface.co/wozniakos10/Qwen3.5-4B-typed-decisions-merged
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
 - Dataset de entrenamiento: https://huggingface.co/datasets/LocalLLaMA/typed-decisions
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Predicciones de evaluación: https://huggingface.co/wozniakos10/Qwen3.5-4B-typed-decisions/blob/main/eval_predictions.jsonl
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
 - Guía de Unsloth para entrenar modelos de decisión: https://unsloth.ai/docs/basics/train-your-own-decision-model-with-unsloth
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace relevante sobre este modelo; los resultados devueltos corresponden a páginas de ayuda de YouTube y no guardan relación con el modelo.

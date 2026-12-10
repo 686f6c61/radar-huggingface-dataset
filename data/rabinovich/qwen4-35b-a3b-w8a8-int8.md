@@ -2,87 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W8A8-INT8 es una cuantizacion INT8 (esquema W8A8, pesos y activaciones de 8 bits) publicada por el usuario Rabinovich sobre un supuesto modelo base Qwen4-35B-A3B. Por la nomenclatura, el modelo de referencia seria un transformer de tipo mezcla de expertos (MoE) con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones de parametros activos por token, desarrollado por el equipo Qwen de Alibaba. La ficha del repositorio, sin embargo, no incluye model card tecnica, pipeline declarado, idiomas ni ningun dato de entrenamiento o evaluacion.
+Qwen4-35B-A3B-W8A8-INT8 es una version cuantizada a INT8 (W8A8) del modelo multimodal Qwen4-35B-A3B desarrollado por Qwen (Alibaba). La cuantizacion la firma el usuario Rabinovich y se distribuye en formato compressed-tensors, lista para servirse con vLLM. El modelo base es un transformer MoE hibrido con atencion lineal Gated DeltaNet combinada con Qwen Sparse Attention, disenado para entrada de texto, imagen y video con salida de texto.
 
-La relevancia de esta publicacion es limitada y debe tratarse con cautela: el repositorio no presenta descargas, likes, documentacion ni resultados de benchmarks, y la model card se reduce a la declaracion de licencia Apache 2.0. No hay evidencia en la informacion disponible de que exista un modelo oficial denominado Qwen4-35B-A3B, por lo que la existencia, procedencia y calidad de los pesos no pueden verificarse.
+El checkpoint conserva la ventana de contexto nativa de 1.048.576 tokens del modelo original y activa aproximadamente 3B parametros por token sobre un total de 35B, lo que lo hace atractivo para despliegues de alta concurrencia con requisitos de memoria contenidos. La cuantizacion reduce el peso en disco de 113,6 GB a 80,8 GB (33 shards) manteniendo en BF16 las partes sensibles: encoder de vision, atencion, hiperconexiones, routers, embeddings y la tabla PLE.
 
-En la practica, esta ficha solo puede confirmar el identificador del repositorio, el autor, la licencia declarada y el esquema de cuantizacion sugerido por el nombre. Cualquier uso en produccion requeriria auditoria previa de los pesos, validacion de la tokenizer y comprobacion de que el checkpoint carga correctamente en un runtime compatible.
+Su relevancia practica radica en que la perdida de calidad frente al BF16 de referencia es marginal segun la evaluacion del autor (media de 80,41% frente a 80,10% en 11 benchmarks), lo que permite servir un modelo de 35B con contexto de un millon de tokens en infraestructura mas modesta sin renunciar a capacidades multimodales ni a razonamiento en modo thinking.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura sugiere transformer MoE) |
-| Parametros totales | no disponible (la nomenclatura sugiere ~35B) |
-| Parametros activos | no disponible (la nomenclatura sugiere ~3B, MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A8 INT8 (pesos y activaciones de 8 bits) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Qwen4MoeForConditionalGeneration (MoE hibrido: Gated DeltaNet + Qwen Sparse Attention) |
+| Parametros totales | 35B (segun model card); 56.823.261.843 tensores en safetensors incluyendo embeddings n-gram y MTP |
+| Parametros activos | ~3B por token (top-8 de 256 expertos enrutados + 1 compartido); 20B en embedding n-gram PLE y 2B en MTP |
+| Longitud de contexto | 1.048.576 tokens nativos |
+| Tipos de cuantizacion | W8A8 INT8 (pesos INT8 simetricos por canal estaticos con escalas FP32, activaciones INT8 simetricas por token dinamicas); resto en BF16 |
+| Idiomas soportados | Ingles y chino (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el sufijo W8A8-INT8 sugiere checkpoint cuantizado, formato concreto sin especificar) |
+| Formato de pesos | safetensors en formato compressed-tensors (int-quantized), 33 shards, 80,8 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador "35B-A3B" sigue la convencion habitual de los modelos MoE de Qwen (parametros totales - parametros activos), lo que apuntaria a un transformer con capas de mezcla de expertos y enrutamiento por token, pero no hay confirmacion documental en el repositorio. El sufijo W8A8-INT8 indica una cuantizacion post-entrenamiento con pesos y activaciones en entero de 8 bits, tipica de pipelines de compresion para inferencia en GPUs con soporte de kernels INT8 (por ejemplo, vLLM o TensorRT-LLM).
+El modelo base emplea una arquitectura MoE hibrida de 40 capas de lenguaje organizadas en 10 bloques de la forma 3 x (Gated DeltaNet -> MoE) seguidos de 1 x (Qwen Sparse Attention -> MoE). Cada capa MoE contiene 256 expertos enrutados con activacion top-8 mas un experto compartido. Incorpora ademas hiperconexiones residuales con 4 flujos, un embedding n-gram PLE de 128 shards en la capa 2, un encoder de vision de 27 bloques y una capa MTP nativa para decodificacion especulativa.
 
-No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Tampoco se especifica la herramienta de cuantizacion utilizada, los grupos de cuantizacion ni si se aplico calibracion con un dataset concreto.
+La cuantizacion post-entrenamiento aplica W8A8 INT8 exclusivamente a las proyecciones gate_proj, up_proj y down_proj de los expertos enrutados en las 40 capas y en la capa MTP, sin omitir capas y sin calibracion basada en texto. Mantiene en BF16 la atencion (Gated DeltaNet y Qwen Sparse Attention con su indexer), hiperconexiones, expertos compartidos, routers, normas, embeddings de tokens, lm_head, tensores MTP no expertos, el encoder de vision completo y la tabla PLE. La KV cache no esta cuantizada. Los detalles de entrenamiento del modelo original (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por documentacion; inferible solo por la familia de modelos a la que alude el nombre.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Generacion de texto con modo thinking (etiquetas think) para razonamiento multi-paso.
+- Razonamiento matematico avanzado: AIME, MATH-500 y GSM8K con resultados de referencia.
+- Generacion y comprension de codigo: LiveCodeBench v6 con Pass@1 del 63,33%.
+- Entrada multimodal: imagen y video, con salida de texto.
+- Comprension de documentos y OCR: evaluado en OCRBench v2 y MMMU-Pro.
+- Razonamiento visual y espacial: MathVista, MMStar, RealWorldQA.
+- Contexto ultralargo de hasta 1.048.576 tokens para documentos extensos o conversaciones prolongadas.
+- Capacidad multilingue limitada a ingles y chino segun la model card.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible de forma explicita, aunque el modo thinking y la capa MTP facilitan flujos iterativos.
 
 ## Casos de uso
 
-- Evaluacion de cuantizacion INT8: comparar la calidad de este checkpoint W8A8 frente al modelo base en tareas de generacion, si se dispone del base original para la comparacion.
-- Pruebas de carga en runtimes INT8: validar que el checkpoint se carga en vLLM o TensorRT-LLM con kernels de 8 bits y medir latencia y memoria.
-- Investigacion sobre degradacion por cuantizacion: analizar la perdida de calidad en tareas de razonamiento y codigo respecto a pesos en BF16.
-- Despliegue experimental en entornos con VRAM limitada: el formato INT8 reduce el footprint frente a BF16, lo que permitiria probar modelos de ~35B en GPUs de 48-80 GB, siempre que el checkpoint sea valido.
-- Benchmarking interno de infraestructura: usar el modelo como carga de trabajo para medir throughput en servidores con aceleracion INT8.
-- Auditoria de seguridad de checkpoints de terceros: inspeccionar pesos, tokenizer y configuracion antes de cualquier uso, dado que el repositorio no ofrece garantias de procedencia.
+- Analisis de documentos extensos: gracias al contexto de 1.048.576 tokens, el modelo puede procesar libros completos, expedientes o bases de codigo en una sola pasada sin troceado, manteniendo coherencia entre secciones.
+- Atencion al cliente multimodal: gestion de conversaciones multi-turno con imagenes adjuntas (capturas, fotos de producto, tickets) aprovechando el encoder de vision de 27 bloques y el contexto largo para historiales completos.
+- Generacion de codigo en produccion: con un Pass@1 de 63,33% en LiveCodeBench v6, es adecuado para autocompletado, revision de PRs y generacion de tests en pipelines de CI/CD servido mediante vLLM.
+- Razonamiento matematico y cientifico asistido: los resultados en AIME (87,92% Avg@8) y GPQA Diamond (78,79%) lo hacen util para tutoria tecnica, verificacion de derivaciones y resolucion de problemas de nivel universitario.
+- Procesamiento de video para analisis de contenido: al aceptar video como entrada, sirve para resumir reuniones grabadas, extraer acciones de tutoriales o auditar material audiovisual.
+- Extraccion de informacion de documentos escaneados: OCRBench v2 (71,79%) y MMMU-Pro (74,00%) permiten construir pipelines de digitalizacion de facturas, formularios e informes con componentes visuales.
+- Despliegue de alto throughput con vLLM: la cuantizacion W8A8 reduce el peso a 80,8 GB y permite mayor concurrencia por GPU, adecuado para servicios con muchos usuarios simultaneos y requisitos de latencia ajustados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion en modo thinking frente al checkpoint BF16 de referencia, segun la model card del autor:
+
+| Benchmark | Protocolo | W8A8 INT8 | BF16 referencia |
+|---|---|---:|---:|
+| AIME 2025 + 2026 | 60 problemas x 8 rollouts, temp=0.6, top_p=0.95, max_tokens=38912 (Avg@8 / Maj@8) | 87,92% / 93,33% | 87,50% / 91,67% |
+| GPQA Diamond | 198 problemas, temp=0.0, max_tokens=12288 | 78,79% | 79,80% |
+| MATH-500 (nivel 4-5) | 120 problemas, temp=0.0, max_tokens=12288 | 80,00% | 80,00% |
+| MMLU-Pro | 200 problemas (10 opciones), temp=0.0, max_tokens=6144 | 83,50% | 82,50% |
+| GSM8K | Split completo de 1.319 ejemplos (5-shot), temp=0.0 | 95,45% | 95,68% |
+| LiveCodeBench v6 | 120 problemas, Pass@1 con tests unitarios, temp=0.0, max_tokens=32768 | 63,33% | 63,33% |
+| MMMU-Pro | 250 problemas (150 Standard-10 + 100 Vision), temp=0.0, max_tokens=8192 | 74,00% | 69,20% |
+| MathVista | 180 problemas, temp=0.0, max_tokens=8192 | 87,22% | 86,67% |
+| OCRBench v2 | 180 problemas, temp=0.0, max_tokens=4096 | 71,79% | 73,97% |
+| MMStar | 200 problemas, temp=0.0, max_tokens=4096 | 78,50% | 79,50% |
+| RealWorldQA | 100 problemas, temp=0.0, max_tokens=4096 | 84,00% | 83,00% |
+| Media (11 benchmarks, AIME Avg@8) | - | 80,41% | 80,10% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: con ~35B parametros en INT8, el peso ronda los 35 GB; anadiendo overhead de activaciones y KV cache, se recomienda un minimo de 48 GB de VRAM para contexto corto.
-- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB; en consumer, RTX 6000 Ada 48 GB o configuraciones multi-GPU con 2x RTX 4090 24 GB (sujeto a soporte de paralelismo del runtime).
-- Consumer GPU: no cabe en una unica RTX 4090 de 24 GB en INT8; requeriria cuantizacion adicional a 4 bits para intentarlo.
-- Opciones de despliegue: vLLM y TensorRT-LLM son los candidatos naturales para W8A8 INT8; llama.cpp y Ollama no soportan de forma nativa este esquema sin reconversion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 81 GB solo para pesos en INT8; con KV cache y overhead de vLLM, prever al menos 96-100 GB para contexto moderado y bastante mas para contexto de 1M tokens.
+- GPU recomendadas: H100 80GB (una unidad justa, dos para margen), H200 141GB, A100 80GB (una unidad al limite o dos en tensor parallel), B200.
+- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en RTX 5090; requeriria offloading a CPU/RAM con penalizacion severa de latencia.
+- Opciones de despliegue: vLLM es la via principal (libreria declarada y formato compressed-tensors); llama.cpp, Ollama o TGI no estan confirmados para este checkpoint INT8.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la arquitectura activa ~3B parametros por token y la capa MTP permite decodificacion especulativa, lo que deberia mejorar el throughput frente a un denso de 35B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Rabinovich/Qwen4-35B-A3B-W8A8-INT8 | no disponible (~35B segun nombre) | no disponible | Apache 2.0 | Repositorio sin descargas ni documentacion |
-| Qwen oficial (familia MoE, p. ej. Qwen3-30B-A3B) | ~30B totales / ~3B activos | 32K-128K segun variante | Apache 2.0 | Hugging Face, ampliamente documentado |
-| Mixtral 8x7B | ~47B totales / ~13B activos | 32K | Apache 2.0 | Hugging Face, documentado |
-| DeepSeek-V2-Lite | ~16B totales / ~2,4B activos | 32K | Licencia propia | Hugging Face, documentado |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-W8A8-INT8 (este) | 35B | ~3B | 1.048.576 | Apache 2.0 | safetensors INT8 compressed-tensors | Multimodal, modo thinking, MTP |
+| Qwen4-35B-A3B (BF16) | 35B | ~3B | 1.048.576 | Apache 2.0 | safetensors BF16 | Referencia de calidad; 113,6 GB |
+| Otros MoE de ~30-40B con ~3B activos | no disponible | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
-La comparativa es orientativa: el checkpoint de Rabinovich no aporta datos verificables de arquitectura ni rendimiento, por lo que la comparacion con modelos oficiales solo puede hacerse por convencion de nomenclatura.
+No se dispone de datos de benchmarks de terceros en la informacion proporcionada para establecer comparaciones adicionales con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre entrenamiento, datos, alineacion ni evaluacion.
-- Procedencia no verificada: no hay evidencia de que exista un modelo oficial Qwen4-35B-A3B; el checkpoint podria ser sintetico, incompleto o no cargar.
-- Cero descargas y cero likes: no hay senal de validacion por parte de la comunidad.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni pruebas.
-- Sesgos: no documentados.
-- Idiomas: no declarados; no se puede garantizar cobertura multilingue.
-- Licencia Apache 2.0 declarada, pero al no poder verificar la cadena de procedencia de los pesos, el uso comercial conlleva riesgo legal.
-- La cuantizacion INT8 puede degradar tareas sensibles (matematicas, codigo) respecto al modelo base; sin datos de evaluacion no es posible cuantificar la perdida.
-- No usar en produccion sin auditoria previa de pesos, tokenizer y configuracion.
+- Idiomas: solo ingles y chino declarados; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
+- Alucinacion: no se han publicado tasas de alucinacion; como todo modelo generativo, requiere verificacion en contextos factuales.
+- Sesgos: no se documentan evaluaciones de sesgo o toxicidad en la model card.
+- Cuantizacion: aunque la perdida media es minima, hay degradaciones puntuales (OCRBench v2 baja 2,18 puntos, MMStar 1 punto, GPQA Diamond 1,01 puntos) que pueden importar en tareas de OCR o razonamiento cientifico.
+- Contexto: aunque soporta 1M tokens nativamente, el coste de KV cache en BF16 a esa longitud es muy elevado y puede hacer inviable el despliegue en una sola GPU.
+- Tool calling y comportamiento agentico: no documentados explicitamente; conviene validarlos antes de usarlos en produccion.
+- Licencia Apache 2.0: permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el checkpoint derivado; verificar la model card del modelo base para condiciones adicionales.
+- Madurez: el repositorio tiene 42 descargas y 2 likes, creado en diciembre de 2026; es un artefacto reciente con poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Rabinovich/Qwen4-35B-A3B-W8A8-INT8
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos relacionados con este modelo.
+- Hugging Face del checkpoint: https://huggingface.co/Rabinovich/Qwen4-35B-A3B-W8A8-INT8
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Formato compressed-tensors: https://github.com/neuralmagic/compressed-tensors
+- Papers, blogs o demos adicionales: no disponibles en la informacion proporcionada.

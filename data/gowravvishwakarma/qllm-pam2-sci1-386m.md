@@ -2,130 +2,89 @@
 
 ## Resumen
 
-SCI-1 (PAM-2, 386M) es un modelo de lenguaje recurrente de 385.817.038 parámetros desarrollado por gowravvishwakarma, construido sobre Phase-Associative Memory (PAM-2), la variante de valor real del linaje qllm2 `v13_sempty`. No es un transformer ni un Mamba: no hay atención. Todo el pasado se almacena en siete memorias matriciales de tamano fijo (6 cuadernos con regla delta + 1 memoria de eco, cada una de 8 cabezas × 128 × 128), lo que supone 3,5 MiB de estado por secuencia en fp32 independientemente de la longitud de contexto, con coste constante por token.
+qllm-pam2-sci1-386m es un modelo de generacion de texto de 386 millones de parametros desarrollado por el usuario gowravvishwakarma en Hugging Face. Se trata de un modelo experimental que no sigue la arquitectura transformer clasica, sino que implementa Phase-Associative Memory (PAM2) con regla delta, un mecanismo de memoria asociativa por fases que prescinde del mecanismo de atencion tradicional. Forma parte del proyecto QLLM, una linea de investigacion sobre arquitecturas alternativas al transformer.
 
-El modelo resuelve el problema de mantener reglas y hechos aprendidos en el prompt mas alla de la ventana de entrenamiento. Entrenado únicamente con ventanas de 4.096 tokens, conserva reglas inferidas de ejemplos dispersos hasta 2× y 4× esa longitud (0,94 y 0,69 en desplazamiento simbólico; 0,99 y 0,89 en mapas afines) y recupera un hecho declarado hasta 8× (0,78 a 32k). Es un checkpoint de investigación, no un asistente pulido: es un modelo base cuyo mix de preentrenamiento incluye datos de chat en formato ChatML, y el autor anuncia una versión con SFT por separado.
+El modelo esta orientado a generacion de texto en ingles y se distribuye con licencia MIT, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face. Con 386 millones de parametros y un tamano de repositorio de 1,5 GB, se situa en la categoria de modelos pequenos, adecuados para experimentacion e inferencia en hardware modesto.
 
-Su relevancia actual radica en que ofrece una alternativa sin caché KV a los transformers y a los modelos de espacio de estados, con estado de inferencia constante y evidencia controlada de generalización en longitud. Los pesos se distribuyen como un único fichero PyTorch fp32 de 1,54 GB, con licencia MIT.
+Su relevancia radica en su caracter no convencional: propone una arquitectura attention-free y no-transformer que busca resolver las limitaciones de coste cuadratico de la atencion mediante memoria asociativa por fases. El modelo referencia el paper arXiv:2604.05030 y esta etiquetado con conceptos como o1-inference y delta-rule, lo que sugiere interes en razonamiento iterativo y actualizacion de estado. No se dispone de informacion publica sobre el volumen de entrenamiento ni sobre resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Recurrente con Phase-Associative Memory (PAM-2), sin atención, no transformer |
-| Parametros totales | 385.817.038 (embedding de entrada/salida atado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Entrenado con 4.096 tokens; evaluado hasta 32.768 tokens (8×) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos fp32) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Phase-Associative Memory (PAM2) con regla delta; attention-free, no-transformer |
+| Parametros totales | 386 millones (386M) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`sci1_386m_49b.pt`, fp32, 1,54 GB; contiene `config` + `model_state_dict` + paso/tokens) |
+| Formato de pesos | no disponible (repo de 1,5 GB; probablemente safetensors, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-SCI-1 abandona la atención por completo. El estado recurrente se compone de siete memorias matriciales de tamano fijo: seis cuadernos que aplican la regla delta y una memoria de eco, cada uno con 8 cabezas de 128 × 128. El estado total es de 3,5 MiB por secuencia en fp32 sea cual sea la longitud de contexto, y el coste computacional por token es constante. La variante PAM-2 es la rama de valor real del trabajo qllm2, descrito en el paper arXiv:2604.05030.
+La arquitectura se basa en Phase-Associative Memory (PAM2), un mecanismo de memoria asociativa que sustituye la atencion por un esquema de almacenamiento y recuperacion de asociaciones mediante fases. Incorpora la llamada regla delta (delta-rule), un mecanismo de actualizacion de estado que permite modificar la memoria de forma incremental en lugar de recalcularla por completo, lo que en principio reduce el coste computacional frente a la atencion cuadratica. El modelo se etiqueta explicitamente como attention-free y non-transformer, lo que lo situa en la familia de arquitecturas alternativas (junto a SSM, RWKV o retencion lineal).
 
-El entrenamiento comprende 749.500 pasos y 49,12B tokens con longitud de secuencia de 4.096. El mix de preentrenamiento incluye web, libros, código, documentos con ejemplos resueltos de reglas (desplazamiento simbólico y mapas afines) y datos de chat en formato ChatML. El vocabulario es GPT-2 BPE ampliado a 50.261 tokens con cuatro tokens adicionales: inicio y fin de ChatML y las etiquetas de pensamiento (ids 50257-50260). No se documenta en la información disponible el uso de RLHF o DPO; el autor describe el checkpoint como modelo base y anuncia una versión SFT aparte.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. La etiqueta o1-inference sugiere que el modelo puede estar disenado para inferencia con razonamiento iterativo o cadenas de pensamiento, pero no hay documentacion publica que lo confirme. El paper de referencia es arXiv:2604.05030, que presumiblemente describe el mecanismo PAM2, aunque su contenido no esta disponible en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con finalización de texto plano.
-- Conversación en formato ChatML, incluyendo las etiquetas de pensamiento incluidas en el vocabulario.
-- Inferencia de reglas en contexto a partir de ejemplos dispersos (desplazamiento simbólico y mapas afines), generalizando a valores de regla no vistos en entrenamiento.
-- Recuperación exacta de pares clave-valor en contextos largos, con precisión de 1,00 hasta 2k tokens y 0,78 a 32k.
-- Razonamiento de un solo paso orientado a selección entre candidatos (tarea de 8 opciones).
-- Capacidad multilingüe: no disponible; solo se declara inglés.
+- Generacion de texto en ingles: el pipeline declarado es text-generation y el unico idioma soportado es el ingles.
+- Arquitectura attention-free: no emplea atencion tradicional, lo que puede ofrecer ventajas de eficiencia en secuencias largas, aunque no se documenta la longitud de contexto efectiva.
+- Memoria asociativa por fases: capacidad teorica de recuperar asociaciones aprendidas mediante el mecanismo PAM2 y la regla delta.
+- Inferencia orientada a razonamiento: la etiqueta o1-inference apunta a un diseno para razonamiento iterativo, sin detalles publicos.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales: estado de inferencia de tamano fijo sin caché KV; no hay visión ni audio.
+- Soporte de agentes y razonamiento multi-paso: no disponible (la etiqueta o1-inference sugiere interes, pero no se confirma).
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Evaluación de arquitecturas sin atención: el modelo sirve como referencia reproducible para medir generalización en longitud frente a transformers y modelos de espacio de estados, gracias a su estado fijo de 3,5 MiB y a los resultados publicados con semillas y checkpoint verificable.
-- Recuperación de hechos en documentos largos con memoria acotada: en escenarios donde el coste de caché KV es prohibitivo (servicios con muchas secuencias concurrentes), el estado constante por secuencia permite mantener conversaciones o contextos de decenas de miles de tokens con 3,5 MiB por petición.
-- Investigación en aprendizaje en contexto: los documentos con ejemplos resueltos de reglas permiten estudiar cómo un modelo recurrente infiere y aplica reglas dispersas más allá de su ventana de entrenamiento.
-- Prototipado de asistentes conversacionales en inglés: al incluir ChatML en el mix de preentrenamiento, puede sostener conversaciones multi-turno básicas para demos y pruebas de integración antes de pasar a un modelo ajustado.
-- Experimentos de destilación y comparación de recetas: al compartir tokenizador GPT-2 BPE y código con la línea qllm2, es útil para comparar recetas de entrenamiento con presupuestos de datos equivalentes.
-- Docencia y reproducción de resultados: el fichero único fp32 con configuración y estado facilita reproducir las tablas del model card en entornos de laboratorio con una sola GPU.
+- Investigacion en arquitecturas alternativas al transformer: el modelo sirve como banco de pruebas para estudiar el comportamiento de PAM2 y la regla delta frente a la atencion clasica, permitiendo comparar curvas de perdida, estabilidad y eficiencia en secuencias largas.
+- Experimentacion academica con modelos no-transformer: investigadores pueden reproducir o extender los experimentos del paper arXiv:2604.05030 usando este checkpoint de 386M como punto de partida.
+- Generacion de texto en ingles en entornos de recursos limitados: con 386M de parametros, el modelo puede ejecutarse en GPU de consumo si se confirma el formato de pesos y la cuantizacion disponible, aunque esto no esta documentado.
+- Pruebas de concepto de inferencia iterativa: la etiqueta o1-inference permite explorar si el modelo mantiene coherencia en cadenas de razonamiento multi-paso, aunque sin benchmarks publicos los resultados son inciertos.
+- Educacion y divulgacion: util para explicar mecanismos de memoria asociativa y reglas de actualizacion de estado en cursos de aprendizaje profundo, al ser un modelo pequeno y de licencia permisiva.
+- Fine-tuning ligero sobre dominios especificos en ingles: su tamano reducido y licencia MIT facilitan el ajuste en tareas de generacion de texto acotadas, siempre que se valide previamente su calidad base.
 
 ## Benchmarks y rendimiento
 
-Evaluación zero-shot sobre este checkpoint, con conjuntos completos de validación/test y métrica única por fila (HellaSwag y PIQA con accuracy normalizada por longitud, ARC-easy con accuracy simple):
-
-| Modelo | HellaSwag | ARC-easy | PIQA |
-|---|---|---|---|
-| SCI-1, 386M, 49B tokens | 0,372 | 0,559 | 0,636 |
-| Pythia-410M a 10,5B tokens (referencia) | 0,297 | 0,434 | 0,607 |
-| Pythia-410M final, 300B tokens (referencia) | 0,406 | 0,519 | 0,672 |
-
-Accuracy simple de SCI-1: HellaSwag 0,320, PIQA 0,638.
-
-Regla inferida en contexto (8 ejemplos dispersos, 8 candidatos, azar 0,125; n = 400 por celda):
-
-| Dispersión de ejemplos | × longitud de entrenamiento | Desplazamiento simbólico | Mapa afín |
-|---|---|---|---|
-| 0 (adyacentes) | – | 1,00 | 1,00 |
-| 2.048 tokens | 0,5× | 0,98 | 1,00 |
-| 4.096 tokens | 1× | 0,97 | 1,00 |
-| 8.192 tokens | 2× | 0,94 | 0,99 |
-| 16.384 tokens | 4× | 0,69 | 0,89 |
-| 32.768 tokens | 8× | 0,20 | 0,58 |
-
-Recuperación exacta de pares clave-valor (n = 360 por longitud):
-
-| Contexto | 128–2k | 4k (1×) | 8k (2×) | 16k (4×) | 32k (8×) |
-|---|---|---|---|---|---|
-| Accuracy | 1,00 | 0,99 | 0,98 | 0,94 | 0,78 |
-
-A 32k la precisión depende de la posición del hecho: 0,58 al inicio, 0,77 en el medio y 1,00 cerca del final.
-
-Comparación controlada a ~103M parámetros con receta, código, tokenizador y datos idénticos (no es una comparación con este checkpoint):
-
-| A ~103M, mismos datos | PAM-2 | Transformer++ | Mamba-2 |
-|---|---|---|---|
-| Regla desde 8 ejemplos, 2k–4k (1,0B tokens) | 0,52 | 0,07 | 0,15 |
-| Igual, 600M tokens (3 semillas para PAM-2) | 0,65 / 0,69 / 0,74 | 0,13 | 0,10–0,12 |
-| Igual, 1,5B tokens | 0,58 | 0,05 | 0,03 |
-| Recuerdo de hechos a 16k = 4× ventana (1,0B tokens) | 0,41 | 0,13 | 0,15 |
-| Recuerdo a 16k con documentos de reglas en los datos de todos | 0,79–0,87 | 0,08 | 0,42 |
-| Media de seis benchmarks (3B tokens) | 0,403 | 0,406 | 0,415 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos fp32 ocupan 1,54 GB; con overhead de activaciones y estado recurrente (3,5 MiB por secuencia) la inferencia cabe holgadamente en GPUs de 8 GB. No se publican cuantizaciones, por lo que no hay estimaciones para fp16, int8 o int4.
-- GPU recomendadas: cualquier GPU con al menos 4–8 GB de VRAM para fp32; una RTX 4090 o A100/H100 no son necesarias para el modelo, pero aceleran el throughput en evaluación por lotes.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o superiores (por ejemplo RTX 3060, RTX 4060, RTX 4090).
-- Opciones de despliegue: los pesos se distribuyen como checkpoint PyTorch propio (`sci1_386m_49b.pt`) con código en github.com/gowrav-vishwakarma/qllm2; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponible. La arquitectura garantiza coste por token constante y estado independiente de la longitud de contexto, pero no se publican cifras medidas.
+- VRAM estimada para inferencia: no disponible con precision. Para un modelo de 386M en FP16 se requieren aproximadamente 0,8 GB de pesos; en FP32, unos 1,5 GB; en cuantizacion de 8 bits, alrededor de 0,4 GB; en 4 bits, unos 0,2 GB. Estas cifras son estimaciones teoricas basadas en el numero de parametros, no datos confirmados del modelo.
+- GPU recomendadas: no disponible. Por tamano, cualquier GPU con al menos 2-4 GB de VRAM deberia poder alojar los pesos, pero la compatibilidad con kernels especificos de PAM2 no esta documentada.
+- Cabe en GPU de consumo: probablemente si (RTX 3060, RTX 4060, etc.), sujeto a que exista implementacion compatible con la arquitectura.
+- Opciones de despliegue: no disponible. No se confirma soporte para vLLM, llama.cpp, Ollama o TGI; al ser una arquitectura no-transformer, es probable que requiera codigo de inferencia especifico del proyecto QLLM.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SCI-1 (PAM-2) | 386M | Entrenado a 4k; evaluado a 32k | HellaSwag 0,372, ARC-e 0,559, PIQA 0,636 | MIT | Hugging Face, pesos fp32 |
-| Pythia-410M | 410M | 2.048 tokens | HellaSwag 0,406, ARC-e 0,519, PIQA 0,672 (300B tokens) | Apache 2.0 (referencia habitual) | Hugging Face |
-| PAM-2 ~103M (misma receta) | ~103M | 4k de entrenamiento | Regla 2k–4k: 0,52–0,74; recuerdo a 16k: 0,41 | MIT (línea qllm2) | Repositorio del autor |
-| Transformer++ ~103M (misma receta) | ~103M | 4k | Regla 2k–4k: 0,05–0,13; recuerdo a 16k: 0,13 | no disponible | Repositorio del autor |
-| Mamba-2 ~103M (misma receta) | ~103M | 4k | Regla 2k–4k: 0,03–0,15; recuerdo a 16k: 0,15–0,42 | no disponible | Repositorio del autor |
+| qllm-pam2-sci1-386m | 386M | no disponible | PAM2 (attention-free) | MIT | Gated en Hugging Face |
+| Qwen2.5-0.5B | 494M | 32K (tipico en la familia) | Transformer | Apache 2.0 | Publico |
+| SmolLM2-360M | 360M | 8K (tipico) | Transformer | Apache 2.0 | Publico |
+| RWKV-6 (variantes pequenas) | ~400M-1.5B | variable | RNN lineal | Apache 2.0 | Publico |
 
-No se dispone de un Transformer++ ni un Mamba-2 a 386M en la información proporcionada; las comparaciones controladas del autor se limitan a ~103M.
+Nota: los datos de los modelos comparables corresponden a conocimiento general de la familia y no se han verificado en la informacion proporcionada; se incluyen solo como referencia de categoria. No hay benchmarks del modelo qllm-pam2-sci1-386m que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de investigación, no un asistente ajustado; el autor anuncia una versión SFT por separado.
-- Solo declara inglés; no hay evidencia de capacidades multilingües.
-- El prompt few-shot abierto en otros formatos es mucho más débil a este tamano que el formato de ejemplos resueltos usado en las evaluaciones.
-- La generalización en longitud decae: la regla inferida cae a 0,69 (desplazamiento) y 0,89 (afín) a 4× y a 0,20 y 0,58 a 8×; el recuerdo exacto baja a 0,78 a 32k y depende de la posición del hecho (0,58 al inicio).
-- Un hecho escrito en prosa y preguntado en lenguaje natural no se conserva a esas longitudes, según el propio model card.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo base sin ajuste, es esperable en generación abierta.
-- Sesgos conocidos: no documentados; el mix incluye web, libros, código y chat, con los sesgos habituales de esos datos.
-- Licencia MIT: permite uso comercial, pero el modelo no está validado para producción y carece de garantías.
-- No se publican cuantizaciones ni soporte para runners estándar (vLLM, llama.cpp, Ollama, TGI), lo que limita su despliegue fuera del código del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el uso automatizado.
+- Sin benchmarks publicos: no hay resultados de MMLU, HumanEval, GSM8K ni otras evaluaciones, por lo que su calidad real es desconocida.
+- Documentacion escasa: no se detallan contexto, datos de entrenamiento, cuantizaciones ni formato de pesos, lo que dificulta su integracion en produccion.
+- Solo ingles: no soporta castellano ni otros idiomas segun los metadatos.
+- Arquitectura no estandar: al ser attention-free y no-transformer, es probable que no funcione con herramientas habituales (vLLM, llama.cpp, TGI) sin adaptaciones especificas.
+- Riesgo de alucinacion: inherente a los modelos generativos de este tamano, agravado por la ausencia de evaluaciones publicas.
+- Sesgos conocidos: no documentados; al entrenarse presumiblemente con datos en ingles, puede reflejar sesgos de ese corpus.
+- Licencia MIT: permisiva para uso comercial, pero el acceso gated y la falta de garantias tecnicas aconsejan validacion exhaustiva antes de desplegarlo.
+- Madurez: modelo experimental con 12 descargas y 1 like en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gowravvishwakarma/qllm-pam2-sci1-386m
-- Modelo anterior de la línea (PAM V11, complejo): https://huggingface.co/gowravvishwakarma/qllm-pam-v11-e3k3-chat
-- Código qllm2 (carpeta `v13_sempty/`, notas `v16/`): https://github.com/gowrav-vishwakarma/qllm2
-- Paper de PAM: https://arxiv.org/abs/2604.05030
+- Hugging Face: https://huggingface.co/gowravvishwakarma/qllm-pam2-sci1-386m
+- Paper de referencia: https://arxiv.org/abs/2604.05030
+- Repositorio del proyecto QLLM: no disponible en la informacion proporcionada
+- Demo o space asociado: no disponible en la informacion proporcionada

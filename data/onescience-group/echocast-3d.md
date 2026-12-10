@@ -2,110 +2,94 @@
 
 ## Resumen
 
-EchoCast-3D es un modelo generativo de difusion para el *nowcasting* probabilistico de radar meteorologico en tres dimensiones. A partir de tres volumenes de radar historicos (equivalentes a 18 minutos de observacion), genera cinco volumenes futuros que cubren los 30 minutos siguientes, aprendiendo de forma conjunta la evolucion espaciotemporal de los ecos de precipitacion y la estructura vertical de las tormentas. El modelo lo publica el grupo OneScience-Group como reproduccion de ingenieria independiente de las especificaciones del articulo "Generative machine learning for skilful 3D radar nowcasting" (DOI 10.1038/s41612-026-01407-7), propuesto por equipos de la Academia China de Ciencias, la Universidad de Hohai e instituciones colaboradoras.
+EchoCast-3D es un modelo generativo de difusion para el *nowcasting* (prediccion a muy corto plazo) de radar meteorologico en tres dimensiones. Lo desarrolla OneScience-Group como reproduccion de ingenieria de un metodo propuesto por equipos del Instituto de Ciencias de la Atmosfera de la Academia China de Ciencias, la Universidad de Hohai e instituciones colaboradoras, publicado en *npj Climate and Atmospheric Science*. El modelo genera cinco volumenes de radar probabilisticos futuros a partir de tres escaneos 3D historicos, cubriendo una ventana de 18 minutos de pasado a 30 minutos de futuro.
 
-Tecnicamente se apoya en un transformer de difusion con enmascaramiento de tokens (MaskDiT). Cada bloque *wedge* de multiples elevaciones se codifica como un token unificado; el modelo combina *score matching* sobre los tokens no enmascarados con una reconstruccion ponderada (peso 0.1) sobre el 75% de tokens enmascarados aleatoriamente. Esa doble tarea permite que el mismo modelo haga prediccion y reconstruccion de datos faltantes, de modo que puede formar conjuntos (*ensembles*) completos incluso cuando la observacion de entrada tiene huecos.
+La relevancia del modelo reside en que aborda simultaneamente dos problemas dificiles del *nowcasting*: la evolucion espacio-temporal de las tormentas convectivas y la reconstruccion de datos faltantes. Para ello codifica bloques en cuña multi-elevacion como tokens unificados y aprende conjuntamente la evolucion del eco radar y la recuperacion de huecos mediante difusion MaskDiT y reconstruccion enmascarada, con un 75% de tokens enmascarados durante el entrenamiento.
 
-El repositorio de Hugging Face no incluye pesos preentrenados: se distribuye como codigo y scripts de entrenamiento, inferencia y evaluacion sobre un conjunto de datos sintetico de validacion de ingenieria. Su relevancia actual esta en el nicho de la prediccion inmediata de conveccion severa, donde la incertidumbre y la geometria 3D del radar importan tanto como la habilidad predictiva puntual. La licencia es Apache 2.0 y el pipeline de Hugging Face no esta declarado.
+Se trata de un modelo de nicho cientifico (ciencias de la Tierra) y no de un modelo de lenguaje: no procesa texto ni dispone de ventana de contexto en el sentido habitual de los LLM. El repositorio de Hugging Face contiene codigo de entrenamiento e inferencia, pero no incluye pesos preentrenados oficiales, y el conjunto de datos incluido es sintetico y destinado unicamente a validacion de ingenieria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion con enmascaramiento de tokens (MaskDiT) sobre bloques *wedge* multi-elevacion tokenizados |
+| Arquitectura | MaskDiT (Diffusion Transformer enmascarado) sobre tokens de bloques en cuna multi-elevacion |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica en el sentido de los LLM. Ventana temporal: 3 volumenes historicos (18 minutos) como condicionamiento y 5 volumenes objetivo (30 minutos). Secuencia de 24.320 tokens con parcheo 3x3 en la configuracion sintetica; el articulo reporta 24.400 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en tokens; protocolo de 3 frames historicos (18 min) a 5 frames futuros (30 min) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (idioma declarado en la model card; el modelo opera sobre volumenes de radar, no sobre texto) |
+| Idiomas soportados | en (documentacion); el modelo no procesa lenguaje natural |
 | Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint de PyTorch (`.pt`, ruta `result/checkpoints/echocast_3d.pt`); no se incluyen pesos preentrenados en el repositorio |
-| Framework | PyTorch |
-| Dominio | Ciencias de la Tierra, nowcasting de radar, conveccion severa |
-| Modalidad de entrada | Tres volumenes de radar 3D historicos mas sus mascaras de validez |
-| Modalidad de salida | Cinco volumenes de radar 3D probabilisticos (ensemble de difusion) |
-| Ordenacion de salida | *lead*, elevacion, azimut y rango |
-| Resolucion de datos (dataset sintetico) | Cuatro elevaciones con 366/366/363/363 azimuts y 180/180/120/120 bins de rango |
-| Cadencia temporal | Volumenes cada 6 minutos |
-| Metricas de evaluacion | CRPS, MAE, RMSE (ensemble) y CSI, FAR, POD a umbrales de 20, 30 y 40 dBZ |
-| Pipeline de Hugging Face | no disponible |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion en Hugging Face | 2026-09-16 |
+| Formato de pesos | PyTorch (`result/checkpoints/echocast_3d.pt`); no se distribuyen pesos preentrenados |
 
 ## Arquitectura y entrenamiento
 
-EchoCast-3D es un modelo de difusion construido sobre un backbone transformer (DiT) con enmascaramiento de tokens. La representacion de entrada no es una imagen 2D: cada barrido de radar en varias elevaciones se trocea en bloques *wedge* que se codifican como tokens unificados, de modo que el modelo atiende simultaneamente a la evolucion temporal del eco y a la estructura vertical de la tormenta. Con parcheo 3x3, la configuracion sintetica del repositorio produce 24.320 tokens por muestra, frente a los 24.400 que reporta el articulo para la configuracion oficial; la diferencia se debe a la reduccion de muestras y escala en el *script* de validacion.
+EchoCast-3D emplea una arquitectura de difusion basada en MaskDiT. La entrada son volumenes de radar de cuatro elevaciones (con 366/366/363/363 azimuts y 180/180/120/120 bins de rango en la configuracion de validacion), que se dividen en parches de 3x3 y se codifican como tokens unificados. Con esta configuracion de validacion se obtienen 24.320 tokens, frente a los 24.400 que reporta el articulo. La salida son cinco volumenes futuros generados por denoising iterativo desde ruido gaussiano 3D, lo que permite construir ensembles ejecutando la inferencia con distintas semillas aleatorias.
 
-El entrenamiento combina dos objetivos: *score matching* de difusion sobre los tokens no enmascarados y una reconstruccion enmascarada con peso 0.1 aplicada al 75% de tokens enmascarados aleatoriamente. Esa formulacion conjunta es la que habilita la tolerancia a huecos en la observacion. La inferencia parte de ruido gaussiano 3D y desenaliza iterativamente los cinco volumenes futuros; el uso de semillas aleatorias distintas da lugar al ensemble probabilistico. Los valores por defecto del repositorio reducen la dimension oculta, la profundidad del DiT, el numero de cabezas, los pasos de difusion, el numero de muestras y las epocas, conservando la geometria de radar y el protocolo de tres a cinco frames: la model card insiste en que esos resultados solo validan la ingenieria y no representan el rendimiento del articulo. No se detalla en la informacion disponible la composicion exacta del dataset de entrenamiento original (mas alla de que son volumenes de cuatro elevaciones de la Administracion Meteorologica de China), ni si hubo etapas de ajuste por RLHF/DPO, que en este dominio no serian aplicables.
+El entrenamiento combina *score matching* sobre los tokens no enmascarados con una reconstruccion ponderada con peso 0,1 sobre el 75% de tokens enmascarados aleatoriamente. Esta doble objetivo es lo que permite que el modelo recupere huecos en las observaciones mientras aprende la dinamica del eco. El articulo entrena y evalua con volumenes de radar de cuatro elevaciones de la Administracion Meteorologica de China (CMA). El repositorio incluye un dataset sintetico de ocho volumenes consecutivos de seis minutos, con reduccion de muestras, escala del modelo, pasos de difusion y epocas, cuyo unico proposito es validar el pipeline (MaskDiT, reconstruccion de huecos, entrenamiento por difusion, inferencia de ensemble y evaluacion).
 
 ## Capacidades
 
-- Nowcasting 3D de radar: genera cinco volumenes futuros a partir de tres volumenes historicos, cubriendo de 18 minutos hacia atras a 30 minutos hacia delante.
-- Prediccion probabilistica por ensemble: multiples ejecuciones con semillas distintas producen una distribucion de escenarios, no una unica prediccion determinista.
-- Reconstruccion de datos faltantes: reconstruccion de tokens enmascarados al 75% integrada en el mismo proceso de difusion, lo que permite formar ensembles completos aunque la observacion tenga huecos.
-- Modelado de estructura vertical: la tokenizacion de bloques multi-elevacion preserva informacion de las cuatro elevaciones del radar.
-- Entrenamiento distribuido: soporte de `torchrun` con `--nproc_per_node=8` y `--nnodes=1` para entrenamiento multi-GPU y gestion de checkpoints.
-- Evaluacion integrada: calculo de CRPS, MAE y RMSE para el ensemble y de CSI, FAR y POD a 20, 30 y 40 dBZ, ademas de ratios de cobertura del ensemble por *lead* y elevacion.
-- Visualizacion comparativa: generacion de figuras de reflectividad compuesta observada frente a la media del ensemble.
-- Ejecucion en aceleradores GPU y DCU (con DTK 25.04.2 o superior).
-- No dispone de capacidades de generacion de texto, codigo, matematicas, vision general, *tool calling* ni razonamiento multi-paso conversacional; es un modelo de dominio especifico.
+- Generacion de cinco volumenes de radar 3D futuros y probabilisticos a partir de tres frames historicos.
+- Reconstruccion conjunta de datos faltantes mediante enmascaramiento del 75% de tokens durante el entrenamiento.
+- Formacion de ensembles probabilisticos mediante multiples semillas de inferencia.
+- Prediccion de la evolucion de la conveccion severa y de la estructura vertical de la tormenta.
+- Soporte de entrenamiento distribuido multi-GPU mediante `torchrun`.
+- Evaluacion integrada con metricas CRPS, MAE, RMSE, CSI, FAR y POD a umbrales de 20, 30 y 40 dBZ.
+- Visualizacion comparativa de reflectividad compuesta observada frente a la media del ensemble.
+- Compatibilidad con entornos GPU y DCU (aceleradores domesticos, con DTK 25.04.2 o superior).
+- No soporta *tool calling*, agentes, razonamiento multi-paso en lenguaje natural, vision general ni audio.
 
 ## Casos de uso
 
-- Aviso temprano de conveccion severa: el modelo produce cinco volumenes a 6 minutos de cadencia, lo que permite a un servicio meteorologico anticipar la intensificacion de celulas convectivas con una ventana de 30 minutos y estimar la incertidumbre mediante el ensemble.
-- Prediccion probabilistica por conjuntos en operacion: gracias a que cada semilla genera una trayectoria de desenalidacion distinta, se pueden calcular CRPS y ratios de cobertura para comunicar riesgo en lugar de un unico escenario determinista.
-- Radar con cobertura incompleta: cuando parte de los barridos llega corrupta o ausente, la tarea de reconstruccion enmascarada permite seguir generando un ensemble completo, algo critico en redes de radar con mantenimiento irregular.
-- Validacion local de geometria *packed-wedge*: el repositorio incluye la geometria real de los bloques, de modo que un grupo puede comprobar que sus propios datos encajan en el formato antes de escalar el entrenamiento.
-- Reproduccion e investigacion en difusion aplicada a geociencias: sirve como base para estudiar el efecto del enmascaramiento, el numero de pasos de difusion o la profundidad del DiT en la calidad del nowcasting.
-- Puesta a punto sobre datos propios de una agencia meteorologica: el flujo `scripts/train.py` y `torchrun` permite reentrenar el modelo sobre un archivo de radar regional distinto del CMA, siempre que se respete el protocolo de tres frames historicos y cinco objetivos.
-- Formacion de estudiantes y validacion de infraestructura: el conjunto sintetico de ocho volumenes consecutivos permite verificar el pipeline completo (datos, entrenamiento, inferencia, metricas y visualizacion) en CPU o en una unica GPU sin necesidad de datos reales.
-- Integracion en plataformas de computacion cientifica: la ejecucion en el entorno OneScience/OneCode y el soporte de DCU facilitan el despliegue en clusters con aceleradores domesticos que no sean NVIDIA.
+- **Nowcasting operativo de radar 3D**: generar predicciones probabilisticas de volumenes de radar a 30 minutos vista para alimentar sistemas de alerta temprana de conveccion severa, aprovechando la ventana de 18 minutos de observaciones historicas.
+- **Prediccion robusta a huecos de datos**: en redes de radar con cobertura incompleta o fallos de escaneo, el modelo reconstruye y predice simultaneamente gracias al entrenamiento con enmascaramiento del 75% de tokens, evitando descartar episodios con datos parciales.
+- **Generacion de ensembles para incertidumbre**: ejecutar la inferencia con distintas semillas produce un ensemble que permite estimar la dispersion de la prediccion y calcular CRPS, util para comunicar incertidumbre en avisos meteorologicos.
+- **Validacion local sobre geometria real**: el pipeline incluye evaluacion con geometria de cuñas empaquetadas reales, lo que permite validar el modelo contra observaciones de una red de radar concreta antes de su adopcion.
+- **Investigacion en modelos generativos para ciencias de la Tierra**: servir como base reproducible para experimentar con MaskDiT, difusion y reconstruccion enmascarada aplicadas a datos geoespaciales volumetricos.
+- **Prototipado y formacion en AI4S**: el repositorio y el entorno OneCode permiten validar el flujo completo (datos, entrenamiento, inferencia, metricas y visualizacion) con un dataset sintetico pequeno antes de escalar a datos reales.
+- **Entrenamiento distribuido a escala**: el soporte de `torchrun` con 8 procesos por nodo facilita reentrenar el modelo sobre volumenes de datos mayores en clusters GPU o DCU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el conjunto de datos incluido es sintetico y que los resultados obtenidos con la configuracion por defecto (dimension oculta, profundidad del DiT, cabezas, pasos de difusion, muestras y epocas reducidas) validan unicamente la ingenieria y no representan el rendimiento formal del articulo. Tampoco se proporciona ninguna URL confirmada de pesos preentrenados con la que reproducir las cifras de la publicacion.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio advierte explicitamente que los resultados obtenidos con el dataset sintetico validan unicamente la ingenieria del pipeline y no representan el rendimiento formal del articulo. Las metricas que el codigo calcula son CRPS, MAE, RMSE, CSI, FAR y POD a 20, 30 y 40 dBZ, pero no se proporcionan valores numericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publican cifras de memoria ni de tamano del checkpoint.
-- GPU o DCU recomendadas: la model card recomienda una GPU o una DCU, sin especificar modelos concretos (A100, H100, RTX 4090 u otros).
-- CPU: viable para validacion de conectividad con la configuracion de muestra pequena incluida por defecto.
-- Encaje en GPU de consumo: no confirmado en la informacion disponible; la reduccion de dimension oculta, profundidad, cabezas y pasos de difusion en la configuracion por defecto sugiere que el modo de validacion es ligero, pero no se aportan cifras.
-- DCU: requiere DTK 25.04.2 o superior (o la version recomendada por OneScience para el cluster en uso), instalado previamente.
-- Entorno: Python 3.11 con `pip install onescience[earth-gpu]` o `onescience[earth-dcu]` desde el indice de OneScience; para GPU, el entorno Conda incluye `libstdcxx-ng=12`, `libgcc-ng=12`, `gcc_linux-64=12` y `gxx_linux-64=12`.
-- Despliegue: no se contemplan servidores de inferencia tipo vLLM, TGI, llama.cpp u Ollama (no aplicables a este dominio). El despliegue se realiza mediante los *scripts* del repositorio (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) y `torchrun` para distribucion multi-nodo/nodo unico.
-- Latencia y throughput: no disponibles. Dependen del numero de pasos de difusion, del tamano del ensemble y del hardware, y no se publican mediciones.
+- Se recomienda GPU o DCU para entrenamiento e inferencia; la CPU solo sirve para validacion de conectividad con la configuracion de muestra pequena por defecto.
+- VRAM estimada: no disponible. Depende del tamano del modelo, del numero de pasos de difusion y de la resolucion del volumen; el repositorio reduce la escala del modelo en la configuracion de validacion.
+- GPU recomendadas: no disponibles de forma explicita. El flujo multi-GPU documentado usa `torchrun` con 8 procesos por nodo, lo que sugiere nodos con 8 aceleradores (A100, H100 u equivalentes) para el entrenamiento a escala del articulo.
+- DCU: requiere DTK 25.04.2 o superior, o la version recomendada por OneScience para el cluster en uso.
+- Despliegue: scripts de Python (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) sobre el paquete `onescience[earth-gpu]` o `onescience[earth-dcu]`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada. La model card y el material consultado no incluyen tablas frente a otros modelos de nowcasting de radar. En la literatura del area existen propuestas generativas para nowcasting de precipitacion a partir de radar, pero no se dispone de especificaciones, metricas ni condiciones de licencia de esas alternativas dentro de la informacion consultada, por lo que cualquier comparacion numerica seria inventada.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, el propio articulo situa el metodo en la linea de los modelos generativos de *nowcasting* de radar 2D y 3D, pero sin cifras disponibles aqui.
 
-| Modelo | Parametros | Contexto / ventana | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EchoCast-3D | no disponible | 18 min de historial, 30 min de prediccion | no disponible | Apache 2.0 | Codigo y scripts; sin pesos preentrenados confirmados |
-| Alternativas de nowcasting generativo (p. ej. propuestas de la literatura) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| EchoCast-3D | no disponible | 3 frames historicos a 5 futuros | no disponible | Apache 2.0 | Codigo en HF; pesos no incluidos |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia de pesos preentrenados: la model card afirma que el articulo no proporciona una URL publica confirmada de pesos y que no hay ningun archivo bajo `weight/`. Usar el modelo en produccion exige entrenarlo desde cero.
-- Dataset de validacion sintetico: los ocho volumenes de seis minutos incluidos son datos sinteticos que no representan la distribucion ni la escala oficial del radar de la Administracion Meteorologica de China.
-- Escala reducida: la configuracion por defecto disminuye dimension oculta, profundidad del DiT, cabezas, pasos de difusion, muestras y epocas; los resultados que se obtengan con ella no son extrapolables al rendimiento del articulo.
-- Reproduccion independiente: el repositorio se declara como reproduccion de ingenieria de las especificaciones publicas, no como implementacion oficial de los autores del paper.
-- Licencia del articulo sin confirmar: la model card se interrumpe en la frase sobre la licencia del paper ("The original paper is licensed und..."), por lo que conviene verificar las condiciones de la publicacion antes de un uso comercial del metodo.
-- Dominio restringido: el modelo trabaja con volumenes de radar de cuatro elevaciones con geometria concreta (366/366/363/363 azimuts y 180/180/120/120 bins). Aplicarlo a otras redes de radar o a otras geometrias requiere adaptar la tokenizacion y reentrenar.
-- Sesgo geografico y climatico: al entrenarse y evaluarse sobre datos de una unica agencia nacional, el comportamiento puede degradarse en regimenes meteorologicos distintos de los de la region de entrenamiento.
-- Calibracion del ensemble: la cobertura y la dispersion del ensemble deben validarse por *lead* y elevacion con las metricas incluidas; no hay evidencia publicada de calibracion fuera del conjunto de evaluacion original.
-- Riesgo de predicciones poco realistas en casos extremos: como todo modelo generativo, puede producir estructuras de eco plausibles pero fisicamente inconsistentes en situaciones de conveccion extrema poco representadas.
-- Idiomas: la documentacion esta solo en ingles y no existe soporte multi-idioma.
-- Adopcion nula verificada: cero descargas y cero likes en el momento de la consulta, sin validacion externa por parte de la comunidad.
-- Dependencia de infraestructura: el despliegue en DCU exige DTK 25.04.2 o superior y un entorno Conda con versiones concretas de GCC, lo que anade complejidad operativa.
+- No se distribuyen pesos preentrenados: el articulo no proporciona una URL publica confirmada y el directorio `weight/` esta vacio. Es necesario entrenar desde cero.
+- El dataset incluido es sintetico y reducido (muestras, escala del modelo, pasos de difusion y epocas), por lo que no reproduce las distribuciones ni la escala oficiales del radar de la CMA.
+- Los resultados obtenidos con el dataset sintetico no representan el rendimiento del articulo y no deben citarse como validacion cientifica.
+- El modelo esta especializado en radar meteorologico y no es un modelo de lenguaje: no admite prompts en lenguaje natural, *tool calling* ni tareas generales.
+- La documentacion esta solo en ingles.
+- El modelo esta entrenado y evaluado con datos de la CMA y cuatro elevaciones; su transferencia a otras redes de radar o geometrias requiere reentrenamiento o validacion local.
+- Riesgo de alucinacion en el sentido generativo: al ser un modelo de difusion, puede producir estructuras de eco plausibles pero no observadas, especialmente en regimenes poco representados en el entrenamiento.
+- No se han documentado sesgos especificos ni evaluaciones de robustez fuera del dominio de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial del codigo, pero la licencia del articulo original figura truncada en la model card y conviene verificarla antes de reutilizar resultados o derivados.
+- Para produccion se requiere validacion local con geometria de radar real y calculo de metricas de ensemble antes de cualquier uso operativo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OneScience-Group/EchoCast-3D
+- Hugging Face: https://huggingface.co/OneScience-Group/EchoCast-3D
 - Articulo: Generative machine learning for skilful 3D radar nowcasting: https://doi.org/10.1038/s41612-026-01407-7
-- Entorno de programacion OneCode (OneScience): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
-- Repositorio principal en GitHub: https://github.com/onescience-ai/OneScience
-- Repositorio de *skills* en GitHub: https://github.com/onescience-ai/oneskills
-- Repositorio principal en Gitee: https://gitee.com/onescience-ai/onescience
-- Repositorio de *skills* en Gitee: https://gitee.com/onescience-ai/oneskills
+- OneCode (entorno AI4S): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- OneScience en GitHub: https://github.com/onescience-ai/OneScience
+- OneSkills en GitHub: https://github.com/onescience-ai/oneskills
+- OneScience en Gitee: https://gitee.com/onescience-ai/onescience
+- OneSkills en Gitee: https://gitee.com/onescience-ai/oneskills

@@ -5,7 +5,7 @@
   "author": "mitomtuna",
   "url": "https://huggingface.co/mitomtuna/Ergo-MXFP4-FLARE",
   "created_at": "2026-12-08T01:52:08.000Z",
-  "updated_at": "2026-12-08T20:38:21.000Z",
+  "updated_at": "2026-12-10T11:14:20.000Z",
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -22,7 +22,7 @@
     "dspark",
     "text-generation",
     "base_model:Amazon-FMR/Ergo",
-    "base_model:finetune:Amazon-FMR/Ergo",
+    "base_model:quantized:Amazon-FMR/Ergo",
     "license:other",
     "8-bit",
     "region:us"
@@ -35,7 +35,7 @@
   "storage_bytes": 1196294898353,
   "storage_human": "1196.3 GB",
   "context_length": null,
-  "base_model": "Amazon-FMR/Ergo, Amazon-FMR/Ergo-dspark",
+  "base_model": "Amazon-FMR/Ergo",
   "formats": [
     "safetensors"
   ],

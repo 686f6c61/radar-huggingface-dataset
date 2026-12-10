@@ -2,95 +2,95 @@
 
 ## Resumen
 
-SkySense es un modelo fundacional de teledetección multimodal y temporal desarrollado por Ant Group, la Universidad de Wuhan y MYbank, presentado en CVPR 2024. Su objetivo es proporcionar representaciones unificadas para la interpretación universal de imágenes de observación de la Tierra, abordando tareas como clasificación, segmentación semántica, detección de objetos y detección de cambios. El modelo integra de forma conjunta imágenes ópticas de alta resolución, series temporales multiespectrales de Sentinel-2, series temporales SAR de Sentinel-1 y contexto geográfico.
+SkySense es un modelo fundacional de teledetección multimodal orientado a la interpretación general de observaciones de la Tierra. Lo desarrolla un equipo de investigación de la Universidad de Wuhan, la Universidad de Ciencia y Tecnología de Huazhong y otras instituciones, y su paper asociado es arXiv:2312.10115. El modelo resuelve el problema de unificar en un único espacio de representación datos heterogéneos: imágenes RGB de alta resolución, radar Sentinel-1 y multiespectral Sentinel-2, junto con información temporal y geográfica.
 
-El modelo fue preentrenado con 21,5 millones de grupos de muestras temporales multimodales espacialmente registradas, lo que le permite operar tanto en modo unimodal como multimodal, y tanto en escenarios estáticos como temporales. Según fuentes de prensa, el modelo cuenta con 2 mil millones de parámetros y su rendimiento supera al de modelos similares en 17 escenarios de prueba. La versión publicada en este repositorio de Hugging Face incluye el código de entrenamiento, inferencia y evaluación, aunque los pesos preentrenados originales se proporcionarán en una actualización futura.
+La arquitectura combina codificación espacial independiente por modalidad, agregación temporal intra-modalidad, fusión cruzada entre modalidades y modelado de prototipos geográficos. Está pensado para aprendizaje de representaciones y para tareas posteriores de segmentación semántica de cobertura del suelo, detección de objetos geográficos y detección de cambios en la superficie terrestre.
 
-La relevancia actual de SkySense radica en que aborda uno de los retos principales de la teledetección: la fusión efectiva de múltiples fuentes de datos heterogéneas (óptico, multiespectral y SAR) con información temporal, algo esencial para aplicaciones como monitorización de cultivos, gestión de desastres o seguimiento del cambio climático. El repositorio incluye además soporte para entornos GPU y DCU, y una integración con la plataforma OneCode de OneScience.
+Es relevante ahora porque los modelos fundacionales de observación de la Tierra permiten reutilizar un mismo backbone en múltiples tareas downstream con ajuste fino ligero, reduciendo el coste de entrenar modelos específicos por sensor y por región. El repositorio de Hugging Face distribuye el código de entrenamiento, inferencia y evaluación, aunque los pesos entrenados aún no están publicados en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (diseño basado en ViT, con módulos de fusión cross-modal y temporal) |
-| Parametros totales | 2 mil millones (según fuentes de prensa; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés, para documentación y etiquetas; el modelo procesa imágenes) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (checkpoints .pt; safetensors no especificado) |
+| Arquitectura | Transformer multimodal con codificación espacial independiente por modalidad, agregación temporal y fusión cruzada |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto); secuencias de 20 pasos Sentinel-2 y 10 pasos Sentinel-1 |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en (inglés, en documentación y metadatos) |
+| Licencia | other (licencia personalizada, consultar términos del repositorio) |
+| Formato de pesos | checkpoint PyTorch (`.pt`); pesos aún no publicados en `weight/` |
 
 ## Arquitectura y entrenamiento
 
-SkySense emplea una arquitectura Transformer multimodal diseñada para procesar conjuntamente cuatro modalidades de entrada: imágenes ópticas de alta resolución, series temporales multiespectrales de Sentinel-2, series temporales SAR de Sentinel-1 y contexto geográfico. El modelo integra módulos de fusión cross-modal y atención temporal para aprender representaciones unificadas que capturen tanto la información espacial como la evolución temporal de las escenas observadas.
+SkySense es un modelo fundacional multimodal basado en transformers. Procesa cada modalidad por separado mediante un codificador espacial independiente: RGB de alta resolución a 224×224 con 3 canales, Sentinel-2 con 20 pasos temporales de 10 bandas a 64×64, y Sentinel-1 con 10 pasos temporales de 2 bandas a 64×64. Cada modalidad incorpora codificación de fechas (`dates_hr`, `dates_s2`, `dates_s1`) y agregación temporal intra-modalidad, tras lo cual una etapa de fusión cruzada combina las representaciones. El modelo añade además modelado de prototipos geográficos mediante un identificador de región (`region`), lo que permite adaptar las representaciones al contexto geográfico.
 
-El preentrenamiento se realizó sobre 21,5 millones de grupos de muestras multimodales temporalmente registradas, que incluyen datos de Sentinel-1 y Sentinel-2 (disponibles a través de Copernicus Data Space) e imágenes comerciales de alta resolución como WorldView. El conjunto de datos completo registrado no está disponible públicamente. El repositorio incluye un script para generar datos sintéticos (NPZ) que permiten validar el pipeline completo de entrenamiento, inferencia, evaluación y visualización, aunque estos datos sintéticos no reproducen los resultados del paper.
-
-Una innovación destacable es el diseño orientado a la fusión multimodal con información temporal, que permite al modelo manejar tanto escenarios unimodales como multimodales, y tanto imágenes estáticas como series temporales. El modelo fue desarrollado originalmente por Ant Group, la Universidad de Wuhan y MYbank, y el paper correspondiente fue aceptado en CVPR 2024. Una versión mejorada, SkySense++, fue publicada posteriormente en Nature Machine Intelligence 2025, con preentrenamiento sobre 27 millones de imágenes multimodales.
+El entrenamiento se realizó con datos de teledetección multimodal de gran escala y series temporales, según indica la model card. La optimización conjunta combina un objetivo de segmentación semántica con un objetivo de alineamiento de representaciones entre modalidades. No se especifican en la información disponible el número exacto de tokens, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO, algo esperable en un modelo de visión y no de lenguaje. El repositorio incluye datos sintéticos que preservan las especificaciones del paper para validar el flujo de entrenamiento e inferencia.
 
 ## Capacidades
 
-- Segmentación semántica de imágenes de teledetección: fusión de características ópticas, multiespectrales y SAR para predecir clases de cobertura terrestre a nivel de píxel.
-- Clasificación de imágenes de teledetección, tanto unimodal como multimodal, en escenarios estáticos y temporales.
-- Detección de objetos en imágenes de observación de la Tierra.
-- Detección de cambios entre imágenes temporales, aprovechando la información temporal de las series de Sentinel-1 y Sentinel-2.
-- Representación unificada para múltiples tareas de interpretación de observación de la Tierra, lo que permite su adaptación a tareas downstream mediante fine-tuning.
-- Capacidad de procesar múltiples modalidades de entrada: óptico de alta resolución, multiespectral, SAR y contexto geográfico.
-- Soporte para entrenamiento distribuido multi-GPU con `torchrun`.
-- Compatibilidad con entornos GPU (CUDA) y DCU (con DTK 25.04.2 o superior).
+- Fusión multimodal de observaciones de alta resolución, Sentinel-1 (radar) y Sentinel-2 (multiespectral).
+- Modelado multi-temporal de secuencias satelitales mediante codificación de fechas y agregación temporal.
+- Segmentación semántica de alta resolución para mapas de cobertura del suelo.
+- Detección de objetos geográficos tras ajuste fino (aeronaves, barcos, vehículos).
+- Detección de cambios en la superficie terrestre a partir de observaciones multi-temporales.
+- Aprendizaje de representaciones transferibles para tareas downstream de observación de la Tierra.
+- Evaluación integrada con métricas de precisión por píxel, IoU por clase y mIoU.
+- Soporte de entrenamiento multi-GPU mediante `torchrun`.
+- Soporte de hardware GPU y DCU (aceleradores nacionales, con DTK 25.04.2 o superior).
+- No se documentan capacidades de generación de texto, tool calling, agentes ni modo thinking.
 
 ## Casos de uso
 
-- Monitorización agrícola: el modelo puede clasificar tipos de cultivo y detectar cambios fenológicos combinando series temporales de Sentinel-2 y Sentinel-1, lo que permite estimar superficies cultivadas y detectar anomalías en el crecimiento.
-- Gestión de desastres naturales: la fusión de imágenes ópticas y SAR permite evaluar daños tras inundaciones o terremotos incluso con cobertura nubosa, ya que el SAR penetra las nubes.
-- Cartografía de cobertura terrestre: segmentación semántica de alta resolución para actualizar mapas de uso del suelo, integrando datos ópticos comerciales y multiespectrales de Sentinel-2.
-- Detección de deforestación: el análisis temporal de series de imágenes permite identificar cambios en la cobertura forestal a lo largo del tiempo, combinando información óptica y SAR.
-- Seguimiento urbano: detección de cambios en áreas urbanas mediante comparación de imágenes temporales, útil para planificación urbana y control de expansión.
-- Investigación climática: análisis de series temporales de variables biofísicas (como humedad del suelo o biomasa) derivadas de datos SAR y multiespectrales para estudios de cambio climático.
-- Validación de pipelines de IA4S: el repositorio incluye datos sintéticos para validar el flujo completo de entrenamiento, inferencia y evaluación sin necesidad de datos reales, útil para desarrollo y pruebas.
+- Segmentación de cobertura del suelo a escala regional: el modelo genera mapas de clases a resolución 224×224 combinando RGB, Sentinel-1 y Sentinel-2, lo que permite clasificar usos del suelo con información óptica y radar complementaria en zonas con nubosidad frecuente.
+- Monitorización agrícola multi-temporal: gracias a los 20 pasos temporales de Sentinel-2 y los 10 de Sentinel-1, se puede seguir la evolución de cultivos a lo largo de una campaña y detectar anomalías de crecimiento.
+- Detección de cambios en entornos urbanos: ajustando el backbone con datos etiquetados de dos fechas, se identifican nuevas construcciones y modificaciones de cobertura del suelo para planificación municipal.
+- Detección de objetos en imágenes satelitales: el ajuste fino de las representaciones multimodales permite localizar aeronaves en aeropuertos, barcos en puertos o vehículos en infraestructuras logísticas.
+- Respuesta ante emergencias y desastres: la fusión de radar y óptico permite evaluar daños en superficies inundadas o incendiadas incluso con cobertura nubosa parcial, donde la imagen óptica sola sería insuficiente.
+- Validación de pipelines de IA4S: los datos sintéticos incluidos permiten verificar los flujos de entrenamiento, inferencia y evaluación en un entorno de ingeniería antes de escalar a datos reales, útil en equipos que despliegan infraestructura de cómputo científico.
+- Investigación en representaciones geoespaciales: el modelado de prototipos geográficos y el alineamiento entre modalidades sirven como base para experimentos de transferencia a nuevas regiones y sensores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible en la model card del repositorio. Según fuentes de prensa, el modelo supera a modelos similares en 17 escenarios de prueba, pero no se proporcionan cifras concretas. El paper original (arXiv:2312.10115) contiene los resultados detallados de los experimentos, pero no están incluidos en la documentación del repositorio. La versión mejorada SkySense++ (Nature Machine Intelligence 2025) reporta capacidades robustas de generalización y few-shot, pero los datos específicos no están disponibles en los materiales proporcionados.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio indica explícitamente que los resultados sobre datos sintéticos solo validan el flujo de ingeniería y no representan el rendimiento del paper.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para entrenamiento e inferencia completos; la CPU puede usarse para importación y verificación de conectividad a pequeña escala, pero el entrenamiento e inferencia completos serán lentos.
-- Para usuarios de DCU, se requiere DTK 25.04.2 o superior, o la versión recomendada por OneScience que coincida con el clúster.
-- El entorno de entrenamiento se instala mediante `pip install onescience[earth-gpu]` (para GPU) o `onescience[earth-dcu]` (para DCU), con Python 3.11.
-- El entrenamiento multi-GPU se lanza con `torchrun --nproc_per_node=8`, lo que sugiere que el modelo puede distribuirse en múltiples GPUs.
-- No se especifican requisitos de VRAM concretos ni GPUs recomendadas por modelo (A100, H100, RTX 4090, etc.).
-- No se mencionan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI; el repositorio proporciona scripts propios de entrenamiento e inferencia.
-- No se proporcionan datos de latencia o throughput.
+- VRAM estimada para inferencia: no disponible (depende del tamaño del backbone, no especificado).
+- GPU recomendadas: se indica una GPU o DCU; no se detallan modelos concretos como A100, H100 o RTX 4090.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del modelo no está publicado.
+- Aceleradores DCU: requieren DTK 25.04.2 o superior, o la versión recomendada por OneScience para el clúster en uso.
+- CPU: válida solo para validación de conectividad con configuración pequeña; entrenamiento e inferencia completos resultan lentos.
+- Despliegue: scripts propios (`scripts/train.py`, `scripts/inference.py`, `scripts/result.py`) sobre PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de lenguaje.
+- Entrenamiento distribuido: `torchrun --nproc_per_node=8 scripts/train.py` para 8 procesos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Modalidades | Preentrenamiento | Publicación | Licencia |
+| Modelo | Modalidades | Contexto temporal | Tarea principal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SkySense | 2 mil millones (según prensa) | Óptico HR, Sentinel-2, Sentinel-1 SAR, contexto geográfico | 21,5 M grupos de muestras | CVPR 2024 | Apache 2.0 |
-| SkySense++ | no disponible | Óptico, multiespectral, SAR | 27 M imágenes multimodales | Nature Machine Intelligence 2025 | no disponible |
-| Otros modelos de teledetección (p.ej., SatMAE, Scale-MAE) | no disponible | Principalmente óptico/multiespectral | Varía | Varía | Varía |
+| SkySense | RGB HR, Sentinel-1, Sentinel-2 | 20 pasos S2, 10 pasos S1 | Segmentación semántica y representaciones | other | Código en HF; pesos pendientes |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a SkySense++ por ser la evolución directa del modelo. No se dispone de información suficiente sobre otros modelos comparables de la misma categoría en los materiales proporcionados.
+No se dispone en la información proporcionada de datos verificables sobre modelos comparables (parámetros, contexto o rendimiento) para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El conjunto de datos de preentrenamiento completo (21,5 millones de muestras registradas) no está disponible públicamente y no se incluye en el repositorio. Los usuarios deben preparar sus propios datos siguiendo las indicaciones del README.
-- Los pesos preentrenados originales no están disponibles en el repositorio; se proporcionarán en una actualización futura. Los checkpoints generados con datos sintéticos solo validan el pipeline y no proporcionan capacidades reales de interpretación.
-- Los datos sintéticos generados con `scripts/fake_data.py` no reproducen los resultados del paper y no deben usarse para evaluar el rendimiento real del modelo.
-- Los datos de origen (Sentinel-1, Sentinel-2, WorldView) están sujetos a licencias aplicables que los usuarios deben cumplir; el procesamiento completo (filtrado de nubes, corrección radiométrica, registro espacial, remuestreo, recorte, normalización y preparación de etiquetas) debe realizarse de forma independiente.
-- El modelo está orientado a imágenes de teledetección; no es un modelo de lenguaje y no soporta tareas de generación de texto o conversación.
-- No se proporcionan datos sobre sesgos, riesgos de alucinación o limitaciones de contexto en la documentación disponible.
-- La documentación está en inglés; no hay soporte oficial en español.
-- El repositorio está etiquetado con `region:us`, lo que puede implicar consideraciones de cumplimiento normativo para usuarios fuera de Estados Unidos.
+- Los pesos entrenados no están publicados todavía; el repositorio solo permite validar el flujo con datos sintéticos.
+- Los resultados sobre datos sintéticos no reflejan el rendimiento del paper ni deben usarse como referencia de calidad.
+- El protocolo de datos exige convertir los datasets reales a formato NPZ con una estructura concreta; no se distribuye el formato original de descarga.
+- La licencia es "other": es imprescindible revisar los términos antes de cualquier uso comercial.
+- El modelo está orientado a observación de la Tierra y no ofrece capacidades de lenguaje, agentes ni tool calling.
+- La información disponible está en inglés y no se documentan evaluaciones multilingües.
+- No se detallan sesgos del dataset ni cobertura geográfica; el modelado por prototipos geográficos puede introducir sesgos hacia las regiones sobrerrepresentadas en el entrenamiento.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí existe riesgo de predicciones erróneas en clases poco representadas o en sensores con distribuciones distintas a las del entrenamiento.
+- El tamaño del modelo y los requisitos de memoria no están publicados, lo que dificulta planificar el despliegue.
+- La dependencia de aceleradores DCU requiere una versión concreta de DTK, lo que puede limitar la portabilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OneScience-Group/SkySense
-- Paper original (arXiv): https://arxiv.org/abs/2312.10115
-- Repositorio oficial SkySense (GitHub): https://github.com/Jack-bo1220/SkySense
-- Repositorio SkySense++ (GitHub): https://github.com/kang-wu/SkySensePlusPlus
-- Paper SkySense++ (Nature Machine Intelligence): https://www.nature.com/articles/s42256-025-01078-8
-- Noticia sobre SkySense (1ai.net): https://www.1ai.net/en/newsflashes/4659.html
-- Organización OneScience en Hugging Face: https://huggingface.co/OneScience-Group/models
+- Hugging Face: https://huggingface.co/OneScience-Group/SkySense
+- Paper: https://arxiv.org/abs/2312.10115
+- Entorno OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Repositorio principal OneScience en Gitee: https://gitee.com/onescien (URL truncada en la información disponible)
+- Repositorio de skills OneScience: no disponible (URL truncada en la información disponible)

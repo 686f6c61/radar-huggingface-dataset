@@ -1,99 +1,109 @@
 # mangaba-ai/brier-zero
 
 ## Resumen
-Brier-zero es un adaptador LoRA de Mangaba AI para decisiones tipadas y calibradas en portugués. Se orienta a las salidas choice/score/noul del formato de la API de Jev y se entrena para optimizar el Brier score, una métrica de calibración probabilística. Los metadatos de Hugging Face lo vinculan a mlx-community/Qwen3-4B-Instruct-2507-4bit y el repositorio ocupa 0,1 GB, así que no contiene los pesos completos del modelo base.
 
-La relevancia está en flujos de clasificación y decisión donde importa la probabilidad calibrada, no solo la etiqueta, con inferencia local en Apple Silicon mediante MLX y foco en portugués. No se dispone de longitud de contexto, parámetros del adaptador ni detalles de entrenamiento. El acceso es restringido (gated), la licencia es propietaria y no hay benchmarks publicados; además, una fuente externa cita Qwen3-1.7B + LoRA frente al Qwen3-4B de los metadatos, una discrepancia no aclarada.
+Brier-0 es un adaptador LoRA sobre el modelo cuantizado a 4 bits mlx-community/Qwen3-4B-Instruct-2507-4bit, desarrollado por mangaba-ai (Mangaba AI, en constitución, con titularidad registrada a nombre de su fundador Dheiver Santos). No es un modelo generativo de propósito general: es un modelo de decisión que produce etiquetas tipadas en portugués con probabilidades calibradas, orientado a tareas de clasificación y elección entre opciones predefinidas. Sucesor del Brier v5, incorpora una fase de destilación desde un modelo profesor de mayor tamaño (mangaba-titan, identificado como Qwen3.5-122B-A10B) servido en la infraestructura propia de Mangaba AI con 2 GPU NVIDIA L40S.
+
+La propuesta diferencial es doble. Por un lado, el ajuste optimiza explícitamente la calibración mediante la inclusión del Brier score en la pérdida y un mecanismo de consistencia entre dos órdenes de presentación de las opciones, lo que reduce el sesgo de posición del profesor y del alumno. Por otro, el paquete `brier` permite ejecutar el modelo en modo cascada (`zero`), consultando al profesor cuando la confianza del alumno cae por debajo de 0,9 (aproximadamente el 36 % de las preguntas), o en modo local puro (`zero-local`).
+
+El modelo es relevante para equipos que necesitan decisiones estructuradas y auditables en portugués (enrutamiento de tickets, clasificación de sentimiento, puntuaciones escalares) con una huella de despliegue pequeña, pero su licencia es propietaria y el acceso está restringido mediante gate. El repositorio ocupa 0,1 GB y el modelo base es un transformer denso de 4 000 millones de parámetros en formato MLX de 4 bits.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen3-4B-Instruct-2507-4bit (transformer decoder-only de la familia Qwen3); no se detalla la arquitectura interna del adaptador |
-| Parámetros totales | No disponible para el adaptador; el modelo base se denomina Qwen3-4B (4B según nomenclatura) |
-| Parámetros activos | No aplica; no hay evidencia de arquitectura MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible para el adaptador; el modelo base es una variante MLX de 4 bits |
-| Idiomas soportados | Portugués (pt); no se documentan otros idiomas |
-| Licencia | mangaba-ai-proprietaria; Hugging Face indica license:other. Uso comercial no especificado |
-| Formato de pesos | No disponible; repositorio de 0,1 GB descrito como LoRA/MLX, sin confirmación del formato exacto (safetensors, GGUF, etc.) |
+| Arquitectura | Transformer denso (Qwen3-4B-Instruct-2507) con adaptador LoRA; pesos base cuantizados a 4 bits en formato MLX |
+| Parámetros totales | 4 000 millones (modelo base); tamaño del adaptador no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 4 bits (formato MLX del modelo base); no se detallan otras variantes |
+| Idiomas soportados | portugués (pt) |
+| Licencia | mangaba-ai-proprietaria (licencia "other" con acceso mediante gate) |
+| Formato de pesos | adaptador LoRA sobre pesos MLX de 4 bits; no se especifica safetensors ni GGUF |
 | Modelo base | mlx-community/Qwen3-4B-Instruct-2507-4bit |
-| Tarea | Clasificación y decisión calibrada (choice/score/noul) según fuentes externas |
-| Pipeline de Hugging Face | No disponible |
-| Acceso | Restringido (gated); requiere aceptar condiciones en Hugging Face |
+| Modelo profesor (destilación) | mangaba-titan (Qwen3.5-122B-A10B) |
+| Tareas soportadas | `choice`, `score`, `noul` (elección, puntuación y nulo) |
 | Tamaño del repositorio | 0,1 GB |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
-Brier-zero se publica como un adaptador LoRA sobre mlx-community/Qwen3-4B-Instruct-2507-4bit, un transformer decoder-only de la familia Qwen3. La información disponible no detalla capas, dimensión oculta, mecanismo de atención ni longitud de contexto. El adaptador se describe en fuentes externas como LoRA en MLX para decisiones tipadas choice/score/noul en portugués, con entrenamiento orientado a optimizar el Brier score; la etiqueta distillation sugiere un proceso de destilación, pero no se indica profesor, corpus ni metodología.
 
-No hay datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineamiento (RLHF/DPO) ni evaluación de calibración. El repositorio de 0,1 GB es coherente con un adaptador y no con pesos completos, pero no se confirma el formato exacto. Existe una discrepancia: el README de GitHub del proyecto Brier menciona Qwen3-1.7B + LoRA, mientras que los metadatos de Hugging Face de brier-zero indican Qwen3-4B-Instruct-2507-4bit.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso de 4 000 millones de parámetros, en su versión cuantizada a 4 bits para MLX. Sobre esa base se aplica un ajuste LoRA que especializa el modelo en la emisión de decisiones tipadas con distribución de probabilidad sobre las opciones presentadas. La innovación principal no está en la arquitectura, sino en el procedimiento de destilación y en la función de pérdida.
+
+El entrenamiento combina datos etiquetados con destilación desde mangaba-titan. El profesor se consulta únicamente en las tareas donde es fuerte (elección y sí/no) y solo cuando su respuesta coincide con la etiqueta de referencia; en tareas de escala el profesor es más débil que el alumno y no se usa. Para eliminar el sesgo de posición, la distribución del profesor sobre las etiquetas se calcula como media de dos órdenes de presentación de las opciones. En los casos donde los anotadores discrepan, el objetivo pasa a ser la salida del profesor. La pérdida incorpora el Brier score y un término de consistencia entre dos órdenes de opciones. El umbral de cascada (0,9) se seleccionó exclusivamente sobre el conjunto de validación.
 
 ## Capacidades
-- Clasificación y decisión tipada: salidas choice/score/noul según la documentación del proyecto Brier.
-- Calibración probabilística: entrenamiento declarado para optimizar el Brier score, orientado a probabilidades calibradas.
-- Formato de API Jev: salidas en el formato TypeSafe de Jev, según las fuentes externas.
-- Portugués: único idioma declarado en Hugging Face (pt).
-- Inferencia local en Apple Silicon: el modelo base es MLX de 4 bits y el adaptador se describe como LoRA en MLX.
-- No se documentan tool calling, function calling, agentes, razonamiento multi-paso, visión, audio, código, matemáticas ni modo thinking para este adaptador.
-- No se documenta generación de texto libre; el foco es la clasificación y la decisión calibrada.
+
+- Clasificación con elección entre opciones (`choice`): devuelve la etiqueta seleccionada junto con probabilidades calibradas.
+- Puntuación escalar (`score`): asigna valores numéricos calibrados a un texto según criterios definidos.
+- Respuesta nula (`noul`): permite que el modelo decline decidir cuando ninguna opción es adecuada.
+- Calibración probabilística: el error de calibración esperado (ECE) en el conjunto sintético baja de 0,055 en v5 a 0,028 en Brier-0.
+- Cascada opcional: en preguntas de elección y sí/no con confianza inferior a 0,9 consulta al profesor vía endpoint compatible con OpenAI; sin clave o con el profesor caído, responde solo el alumno e informa del motivo en `cascata.falhas`.
+- Idioma: portugués exclusivamente.
+- No se documentan capacidades de generación libre, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso. El modelo está diseñado para emitir decisiones estructuradas, no texto abierto.
 
 ## Casos de uso
-- Triaje de tickets de soporte en portugués: el modelo clasifica el mensaje en categorías y urgencia, y la probabilidad calibrada permite enviar a revisión humana los casos con confianza baja.
-- Moderación de comentarios: asigna etiquetas de política y un score calibrado; los moderadores priorizan los casos cercanos al umbral.
-- Scoring de leads en CRM: genera un score calibrado de interés o propensión para ordenar colas comerciales con umbrales auditables.
-- Enrutamiento documental: clasifica facturas, contratos o reclamaciones en portugués; la salida noul permite marcar "no clasificable" en lugar de forzar una categoría.
-- Análisis de encuestas y NPS: clasifica respuestas abiertas y estima la probabilidad de cada categoría para segmentar manteniendo la incertidumbre.
-- Priorización en cumplimiento: ordena casos por probabilidad calibrada de riesgo y deriva los más inciertos a analistas humanos.
-- Decisiones locales con privacidad: ejecuta la clasificación en un Mac Apple Silicon sin enviar texto sensible a la nube.
-- Evaluación de calibración: sirve como referencia en experimentos con texto portugués y Brier score, si se dispone del modelo base y del adaptador.
+
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del cliente y un conjunto de sectores (`suporte`, `logistica`, etc.) y devuelve la etiqueta con probabilidad. El ejemplo de la model card ilustra exactamente este escenario; la calibración permite fijar umbrales de derivación a revisión humana.
+- Clasificación de sentimiento en portugués: útil para monitorización de reseñas y redes sociales, aunque la model card advierte que en tweetSentBR la cascada rinde peor que el modo local, por lo que se recomienda `zero-local` en ese dominio.
+- Puntuación de severidad o urgencia: la tarea `score` permite asignar valores calibrados a textos (por ejemplo, gravedad de una incidencia) y ordenar la cola de atención.
+- Filtrado previo en pipelines de atención al cliente: con un modelo de 4 000 millones de parámetros en 4 bits, el coste por decisión es bajo y permite clasificar grandes volúmenes antes de invocar modelos mayores.
+- Evaluación de respuestas en sistemas de anotación: la calibración explícita y el ECE bajo facilitan el uso como juez automático con umbrales de confianza documentados.
+- Detección de casos ambiguos: la opción `noul` y la cascada permiten derivar a un modelo mayor o a un humano las decisiones de baja confianza, reduciendo errores silenciosos en producción.
+- Clasificación de reclamaciones con daños: el dominio B2W (entregas y averías) está representado en el entrenamiento desde v5, por lo que el modelo es adecuado para ese tipo de textos, aunque esa misma inclusión invalida el B2W como benchmark limpio.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
 
-| Benchmark | Resultado | Comparación |
-|---|---|---|
-| MMLU | No disponible | Sin datos publicados |
-| HumanEval | No disponible | Sin datos; el enfoque no es generación de código |
-| GSM8K | No disponible | Sin datos; el enfoque no es matemáticas |
-| Brier score | No disponible | Métrica objetivo declarada, sin valor publicado |
-| Evaluación de calibración en portugués | No disponible | No se describe conjunto de evaluación ni resultados |
+Resultados publicados en la model card (mismos ítems de evaluación que la referencia Jev):
+
+| Conjunto | Brier-0 cascada | Brier-0 local | Brier v5 | Jev (referencia) |
+|---|---|---|---|---|
+| Sintético, subconjunto limpio (n=590) | 92,0 % | 89,3 % | 88,6 % | 91,5 % |
+| Sintético, completo (n=779) | 81,4 % | 79,3 % | 77,5 % | 79,5 % |
+| ASSIN2 (n=500) | 78,8 % | 78,6 % | 78,6 % | 78,2 % |
+| B2W (n=500) | 74,8 % | 75,8 % | 75,8 % | 66,8 % |
+| tweetSentBR (n=250) | 66,0 % | 68,8 % | 70,8 % | 67,6 % |
+
+Advertencias del autor sobre estas cifras: el subconjunto limpio son 590 preguntas donde los anotadores coinciden; en las 189 restantes del sintético el oro está contestado y todos los modelos aciertan entre el 42 % y el 48 %. La diferencia de la cascada frente a Jev en el subconjunto limpio (+0,5) no es estadísticamente significativa. La cascada empeora en B2W y tweetSentBR porque en esos dominios el profesor es más débil que el alumno. La parte de entrenamiento de B2W está incluida en el entrenamiento desde v5, de modo que B2W no es una evaluación fuera de dominio. No se han medido todavía en Brier-0 la resistencia a inyección de prompts ni el comportamiento con textos largos; los datos existentes de esas pruebas corresponden a v5.
 
 ## Requisitos de hardware
-- Modelo base necesario: mlx-community/Qwen3-4B-Instruct-2507-4bit (4 bits, MLX). El adaptador ocupa 0,1 GB.
-- VRAM o memoria unificada: no hay medición oficial. Como estimación a partir de un modelo de 4B en 4 bits, caben esperar 2-3 GB para los pesos y del orden de 4-8 GB en total para contexto moderado; el contexto largo aumenta la caché KV. No es una medición de brier-zero.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con MLX, por ser el entorno del modelo base. NVIDIA A100, H100 o RTX 4090 no están confirmadas para este adaptador MLX; requerirían conversión.
-- GPU consumer: no hay confirmación de que funcione en RTX 4090, RTX 3090 o similares; el formato MLX está orientado a Apple Silicon.
-- Despliegue: MLX en macOS; posible uso con Transformers si se convierte el adaptador, no confirmado. vLLM, TGI, llama.cpp y Ollama no están documentados.
-- Latencia y throughput: no disponible.
+
+- El modelo base es de 4 000 millones de parámetros en 4 bits, con un repositorio de 0,1 GB para el adaptador; los pesos base deben descargarse aparte.
+- VRAM estimada para inferencia local: el formato MLX de 4 bits apunta a Apple Silicon; no se publican requisitos de VRAM para GPU NVIDIA.
+- GPU recomendadas: no disponibles para inferencia local. El profesor de la cascada se sirve en 2 GPU NVIDIA L40S en la infraestructura de Mangaba AI, pero esa es la infraestructura del proveedor, no un requisito del alumno.
+- Despliegue: el paquete oficial es `brier` (instalación vía `pip install "brier @ git+https://github.com/Mangaba-ai/brier"`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- La cascada requiere la variable `BRIER_PROFESSOR_CHAVE` y un endpoint compatible con OpenAI; por defecto apunta a `https://llm-gpu.mangaba.ia.br/v1` con el modelo `mangaba-qwen35-122b`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Brier-zero | Adaptador sobre Qwen3-4B; repo de 0,1 GB | No disponible | No disponible | Propietaria / gated | Hugging Face, acceso restringido |
-| Qwen3-4B-Instruct-2507-4bit | 4B | No disponible | No disponible | No disponible | Hugging Face (mlx-community) |
-| Brier (GitHub) | Qwen3-1.7B + LoRA según README | No disponible | No disponible | No disponible | GitHub |
+| Brier-0 | 4 000 M (base) + LoRA | no disponible | Clasificación y decisión calibrada en portugués | Propietaria, acceso mediante gate | Hugging Face con solicitud |
+| Qwen3-4B-Instruct-2507 | 4 000 M | no disponible en esta ficha | Generación de propósito general | Según el modelo base (other) | Pública |
+| Brier v5 | no disponible | no disponible | Versión anterior del mismo modelo de decisión | Propietaria | No disponible en la información proporcionada |
+| Jev (referencia) | no disponible | no disponible | Modelo de decisión usado como referencia de evaluación | no disponible | no disponible |
 
-No hay benchmarks que permitan comparar rendimiento. La comparativa se limita a arquitectura, licencia y disponibilidad. La relación exacta entre brier-zero y el proyecto Brier de GitHub no está documentada.
+No se dispone de datos suficientes para comparar con clasificadores dedicados de la misma categoría (por ejemplo, modelos de sentimiento en portugués tipo BERTimbau) en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
-- Licencia propietaria y acceso gated: no se detallan condiciones de uso comercial, redistribución ni creación de derivados.
-- Sin benchmarks ni validación independiente de calibración; no se publica Brier score, accuracy ni curvas de fiabilidad.
-- El adaptador no es autónomo: necesita el modelo base MLX de 4 bits y un entorno compatible; no se confirma que funcione en GPU NVIDIA.
-- Solo portugués; no hay datos sobre variantes dialectales (Brasil/Portugal) ni robustez ante jerga o dominios especializados.
-- La cuantización 4-bit del modelo base puede afectar la calibración; no se ha evaluado para este adaptador.
-- Sesgos y composición del dataset desconocidos; no hay información sobre anotadores, criterios de etiquetado ni dominios de entrenamiento.
-- Discrepancia entre Qwen3-4B en Hugging Face y Qwen3-1.7B en el README de GitHub; el sufijo "zero" no está documentado.
-- Riesgo de sobreconfianza o descalibración fuera de distribución; requiere umbrales, monitorización y revisión humana.
-- No usar en decisiones de alto riesgo (crédito, salud, legal) sin validación específica y cumplimiento normativo.
+
+- Licencia propietaria de Mangaba AI: el uso comercial requiere plan y autorización; el acceso está protegido por gate con campos de empresa y uso previsto.
+- La titularidad del modelo está registrada a nombre del fundador hasta la constitución formal de la empresa, lo que puede afectar a la seguridad jurídica de contratos de licencia.
+- Idioma limitado al portugués; no se documenta soporte de otros idiomas.
+- Riesgo de alucinación no evaluado en Brier-0: la resistencia a inyección de prompts y el comportamiento con textos largos no se han medido en esta versión.
+- La cascada empeora el rendimiento en B2W y tweetSentBR; para evaluación y redes sociales el autor recomienda explícitamente el modo `zero-local`.
+- El resultado en B2W no es una medida fuera de dominio porque su parte de entrenamiento está incluida en el corpus desde v5.
+- El subconjunto sintético limpio excluye 189 preguntas con anotación contestada, donde todos los modelos rinden entre el 42 % y el 48 %; el rendimiento en casos ambiguos es bajo.
+- La cascada depende de un endpoint externo; sin clave o con el profesor caído, la calidad cae al modo local, aunque el sistema lo notifica en `cascata.falhas`.
+- El formato MLX de 4 bits limita el despliegue a entornos Apple Silicon salvo conversión no documentada.
+- No se especifican sesgos conocidos ni composición detallada del dataset de entrenamiento.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/mangaba-ai/brier-zero
+
+- Modelo en Hugging Face: https://huggingface.co/mangaba-ai/brier-zero
 - Modelo base: https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit
-- Repositorio GitHub: https://github.com/Mangaba-ai/brier
-- README del proyecto: https://github.com/Mangaba-ai/brier/blob/main/README.md
-- Organización GitHub: https://github.com/mangaba-ai
-- Ficha en metatext.io: https://metatext.io/decision-models/use-cases/projects/brier
-- Ficha en JevDirectory: https://www.jevdirectory.org/resources/mangaba-ai-brier
-- Ficha en JevList: https://jevlist.ai/projects/brier
+- Repositorio del paquete `brier`: https://github.com/Mangaba-ai/brier
+- Licencia: https://github.com/Mangaba-ai/brier/blob/main/LICENSE
+- Informe técnico (Space): https://huggingface.co/spaces/mangaba-ai/brier-zero-artigo
+- Planes y licenciamiento: https://brier.mangaba.ia.br/pt#planos
+- Sitio de Mangaba AI: https://mangaba.ia.br

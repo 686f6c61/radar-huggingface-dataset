@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Curaçao: the Caribbean Getaway to Feel for Yourself",
-      "url": "https://www.curacao.com/en/",
-      "snippet": "Here in Curacao, you're free to explore every inch of our Caribbean paradise. Start planning your trip today, and Feel It For Yourself."
-    },
-    {
-      "title": "APEX Abstracts | Honors College - UMass Dartmouth",
-      "url": "https://www.umassd.edu/honors/apex/apex-abstracts/",
-      "snippet": "28.04.2026 ... Due to climate change, the amount and strength of global climate disasters have increased significantly in recent decades, resulting in big ..."
-    },
-    {
-      "title": "Curaçao, férias no Caribe. Sinta Você Mesmo",
-      "url": "https://www.curacao.com/pt/",
-      "snippet": "Aqui em Curacao, você está livre para explorar cada centímetro deste paraíso. Comece planejando sua viagem hoje mesmo e sinta …"
-    },
-    {
-      "title": "All inclusive | Curacao, the Caribbean Getaway",
-      "url": "https://www.curacao.com/en/category/all-inclusive",
-      "snippet": "Hotels and resorts offering all-inclusive. Baoase Curaçao is a unique vacation experience offering the intimacy of a private…"
-    },
-    {
-      "title": "Curaçao: Vacaciones en el Caribe. Siéntelo por ti mismo",
-      "url": "https://www.curacao.com/es/",
-      "snippet": "Aquí en Curazao, eres libre de explorar cada centímetro de nuestro paraíso caribeño. Comienza a planificar tu viaje hoy y siéntelo …"
-    }
-  ]
+  "sources": []
 }

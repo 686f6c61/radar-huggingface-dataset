@@ -2,89 +2,98 @@
 
 ## Resumen
 
-rodent-classifier-yolo-m-224 es un clasificador de imagenes basado en la arquitectura YOLO26 en su variante de clasificacion (yolo26m-cls), exportado a ONNX por el usuario MaHaWo. Su proposito declarado es actuar como modelo de prueba dentro del pipeline sentinel-rat-ml-pipeline: recibe un recorte (crop) de un animal detectado previamente y lo asigna a una de 20 clases taxonomicas, que incluyen roedores (Mus musculus, Rattus norvegicus, Rattus rattus), mustelidos y otros mamiferos, aves, serpientes y hasta una clase "Car" no animal.
+Rodent classifier yolo-m-224 (version 0.1) es un modelo de clasificación de imágenes desarrollado por MaHaWo como parte del proyecto sentinel-rat-ml-pipeline. Se trata de un clasificador que recibe un recorte (crop) de un animal detectado previamente y lo asigna a una de 20 clases taxonómicas, que incluyen roedores (Mus musculus, Rattus norvegicus, Rattus rattus), serpientes venenosas y no venenosas, aves y otros vertebrados, además de una clase "Car" para descartes.
 
-El modelo es un clasificador de imagenes de 224 x 224 pixeles con salida softmax de 20 clases, entrenado durante 60 epocas (mejor epoca 56) a partir del checkpoint preentrenado yolo26m-cls.pt con Ultralytics 8.4.102. No se documentan los datos de entrenamiento ni el desglose del dataset, lo que junto con la etiqueta "test model" de la model card limita seriamente su uso mas alla de la validacion de infraestructura.
+El modelo se construye mediante fine-tuning del checkpoint preentrenado `yolo26m-cls.pt` de Ultralytics, exportado a ONNX (opset 20) para su despliegue. Trabaja sobre entradas RGB de 224 x 224 píxeles y produce un vector de 20 probabilidades tras una capa softmax. Su relevancia es limitada: el propio autor lo etiqueta explícitamente como modelo de prueba para validar la infraestructura del pipeline, no para uso en producción.
 
-Es relevante ahora unicamente como referencia tecnica de integracion: muestra el formato de empaquetado (ONNX opset 20 + config.yaml de serving) que el pipeline espera, y ofrece metricas de validacion (top-1 0.89176, top-5 0.98901) que sirven como linea base, aunque no son resultados de test independientes. No es un modelo para produccion ni para decisiones ecologicas.
+No dispone de información sobre composición del dataset de entrenamiento, calibración ni resultados en test independiente. Las métricas publicadas (top-1 de 0,89176) proceden del split de validación empleado para seleccionar el checkpoint, por lo que están optimistamente sesgadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 variante clasificacion (yolo26m-cls), exportada a ONNX |
+| Arquitectura | CNN de clasificación (Ultralytics YOLO26m-cls, exportada a ONNX) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada fija 224 x 224) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224 x 224) |
 | Tipos de cuantizacion | no disponible (solo se distribuye el grafo ONNX en float32) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Idiomas soportados | no aplica (clasificación de imágenes) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX (opset 20), tensor de entrada `images` float32 [1, 3, 224, 224], salida `output0` float32 [1, 20] |
+| Formato de pesos | ONNX (opset 20) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la tarea de clasificacion de Ultralytics YOLO26 en tamano "m" (medium), es decir, una red convolucional de clasificacion de imagenes, no un detector. El grafo exportado termina en una capa softmax que produce directamente probabilidades sobre las 20 clases. El preprocesado es fijo: redimensionar el lado corto a 224, recorte central a 224 x 224 y escalado de pixeles a [0, 1]; el recorte central descarta los extremos del lado largo en imagenes no cuadradas.
+El modelo es una red convolucional de clasificación derivada de la familia YOLO26 de Ultralytics, en su variante `m` (medium) para tarea de clasificación. La entrada es un tensor `images` float32 de forma `[1, 3, 224, 224]`; el preprocesado indicado consiste en redimensionar el lado corto a 224, recorte central a 224 x 224 y escalado de píxeles a `[0, 1]`. La salida es el tensor `output0` de forma `[1, 20]` con probabilidades tras softmax.
 
-El entrenamiento parte del checkpoint preentrenado yolo26m-cls.pt, con Ultralytics 8.4.102, 60 epocas con paciencia de early stopping de 20, batch y optimizador automaticos y semilla 0 determinista. La composicion del dataset de entrenamiento no esta documentada. No se menciona RLHF, DPO ni tecnicas de alineacion, algo esperable en un clasificador visual. Tampoco se documenta calibracion de las probabilidades (la model card indica explicitamente "Calibration: None"), por lo que las salidas softmax no deben interpretarse como probabilidades calibradas.
+El entrenamiento se realizó con Ultralytics 8.4.102 durante 60 épocas con early stopping (paciencia 20), batch y optimizador automáticos y semilla 0 determinista. El mejor checkpoint corresponde a la época 56. La composición del dataset de entrenamiento no está documentada, ya que el autor lo declara explícitamente como modelo de prueba. No se reporta uso de RLHF, DPO ni técnicas de alineación, algo esperable en un clasificador de visión.
 
 ## Capacidades
 
-- Clasificacion de imagenes en 20 clases taxonomicas fijas (roedores, aves, serpientes, mamiferos y una clase "Car").
-- Entrada de imagen RGB con preprocesado determinista (resize + center crop + escalado a [0, 1]).
-- Salida de distribucion de probabilidad sobre las 20 clases mediante softmax.
+- Clasificación de imágenes en 20 clases taxonómicas (roedores, serpientes, aves, cánidos, félidos, varánidos y una clase "Car").
+- Entrada de un único crop RGB de 224 x 224 con recorte central.
+- Salida de distribución de probabilidad sobre las 20 clases (softmax).
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (no procesa texto).
-- No dispone de modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla de la clasificacion.
-- No existe clase "unknown" ni "empty": siempre asigna probabilidad a una de las 20 clases.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No tiene capacidades multilingües (no procesa texto).
+- No dispone de modo thinking, visión general, audio ni otras modalidades.
+- No incluye clase "unknown" ni "empty": siempre asigna probabilidad a alguna de las 20 clases.
 
 ## Casos de uso
 
-- Validacion de infraestructura del pipeline: el caso de uso declarado es probar sentinel-rat-ml-pipeline de extremo a extremo, verificando que el contrato de entrada/salida (tensor `images` [1, 3, 224, 224] y `output0` [1, 20]) y el config.yaml de serving se respetan correctamente.
-- Pruebas de integracion ONNX Runtime: sirve para validar el despliegue de grafos ONNX opset 20 en el runtime objetivo antes de sustituirlo por un modelo entrenado con datos reales.
-- Clasificacion de recortes en trampas camara (camera-trap) en fase de prototipo: dado un crop de animal detectado por un detector previo, el modelo asigna una de las 20 especies, util para probar el flujo deteccion-clasificacion sin depender de un modelo definitivo.
-- Filtrado de falsos positivos en deteccion: la clase "Car" permite comprobar si el pipeline descarta correctamente recortes que no son animales, aunque el modelo no ofrece clase "unknown".
-- Benchmark interno de latencia: al ser un ONNX de clasificacion a 224 x 224, permite medir throughput y latencia del hardware objetivo con una carga realista y ligera.
-- Docencia y ejemplos de despliegue: util como ejemplo minimo de modelo ONNX con manifiesto de serving para demostrar el formato de empaquetado (model.onnx + config.yaml) en talleres o documentacion interna.
+- Validación de pipelines de camera-trap: el modelo sirve como componente de prueba en sentinel-rat-ml-pipeline para verificar el flujo detección-recorte-clasificación antes de sustituirlo por un modelo de producción.
+- Clasificación de roedores en imágenes de trampa cámara: distingue entre Mus musculus, Rattus norvegicus y Rattus rattus en crops bien encuadrados, útil como primer filtro en estudios de fauna.
+- Descarte de falsos positivos del detector: la clase "Car" permite etiquetar recortes que corresponden a vehículos y no a animales, ayudando a limpiar detecciones espurias.
+- Identificación preliminar de ofidios: puede separar especies venenosas (Naja naja, Daboia russelii, Bungarus caeruleus, Vipera berus) de no venenosas en contextos de monitorización, siempre con validación humana.
+- Monitorización de biodiversidad en entornos urbanos y periurbanos: clasificación de aves (Ardea cinerea, Ciconia ciconia, Pavo cristatus, Centropus sinensis) y mamíferos (Vulpes vulpes, Felis catus, Canis familiaris) en estudios ecológicos exploratorios.
+- Pruebas de integración de exportación ONNX: útil para verificar que el runtime ONNX del pipeline carga correctamente grafos exportados desde Ultralytics con opset 20.
 
 ## Benchmarks y rendimiento
 
-Metricas del checkpoint exportado (mejor epoca, 56 de 60) sobre el split de validacion usado durante el entrenamiento. El propio autor advierte que el split de validacion se uso para seleccionar el checkpoint, por lo que no son resultados de test independientes.
-
 | Metrica | Valor |
 |---|---|
-| Top-1 accuracy | 0.89176 |
-| Top-5 accuracy | 0.98901 |
-| Validation loss | 0.47456 |
+| Top-1 accuracy (validación) | 0,89176 |
+| Top-5 accuracy (validación) | 0,98901 |
+| Validation loss | 0,47456 |
+| Epoca del mejor checkpoint | 56 de 60 |
 
-No se han publicado resultados de benchmarks frente a modelos comparables en la informacion disponible.
+Estos resultados proceden del split de validación usado para seleccionar el checkpoint, por lo que no constituyen una evaluación independiente. No se han publicado resultados en test independiente ni comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision al no documentarse el numero de parametros; para un clasificador YOLO26 de tamano "m" a 224 x 224 en float32, la huella es del orden de cientos de MB, pero es una estimacion no confirmada por el autor.
-- GPU recomendadas: no disponibles; cualquier GPU con soporte ONNX Runtime (CUDA o CPU) deberia poder ejecutar el grafo.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano reducido del grafo, aunque no hay datos confirmados.
-- Opciones de despliegue: ONNX Runtime (principal, dado el formato), y en general cualquier runtime compatible con ONNX opset 20; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador visual).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja, en torno a 0,5-1 GB para el grafo ONNX en float32 con batch 1 (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime, incluidas NVIDIA T4, L4, A10, A100 y H100; también funciona en CPU.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en iGPU.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT previa conversión, OpenVINO; no se distribuyen pesos GGUF ni plantillas para vLLM, llama.cpp, Ollama o TGI (no aplicables a un clasificador de visión).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de otros clasificadores de camera-trap comparables (por ejemplo, variantes de YOLO-cls o clasificadores de especies) con los que contrastar parametros, contexto o rendimiento.
+| Modelo | Parametros | Entrada | Clases | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rodent_classifier_test (este) | no disponible | 224 x 224 | 20 | AGPL-3.0 | Hugging Face (ONNX) |
+| YOLO26m-cls (Ultralytics, base) | no disponible | 224 x 224 | 1000 (ImageNet) | AGPL-3.0 | Ultralytics / Hugging Face |
+| MegaDetector (Microsoft) | no disponible | variable | detección de animales/personas/vehículos | MIT | GitHub |
+| SpeciesNet (Google) | no disponible | variable | miles de especies | no disponible | Kaggle / GitHub |
+
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de prueba (test model) no validado para decisiones ecologicas, de control de plagas o de seguridad, incluida la identificacion de serpientes venenosas.
-- No se documentan los datos de entrenamiento, por lo que se desconocen sesgos de dataset, desbalance de clases y cobertura geografica o de iluminacion.
-- Las metricas de validacion no son independientes: el split de validacion se uso para seleccionar el checkpoint.
-- No existe clase "unknown" ni "empty": cualquier entrada recibe una de las 20 etiquetas, lo que provoca clasificaciones forzadas en imagenes fuera de distribucion.
-- Fuera de alcance: especies no incluidas en la lista de 20 clases, angulos de camara que no permitan ver rasgos de cara o cabeza, e identificacion o seguimiento de individuos.
-- Sin calibracion de probabilidades: las salidas softmax no deben usarse como confianza calibrada en umbrales de produccion.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el software que lo integre y se distribuya o exponga por red; revisar compatibilidad antes de uso comercial.
-- El preprocesado con recorte central descarta informacion del lado largo de imagenes no cuadradas, lo que puede degradar la clasificacion en crops alargados.
+- Modelo de prueba: el autor lo declara explícitamente no apto para producción y no validado para decisiones ecológicas, de control de plagas o de seguridad.
+- Riesgo de identificación errónea de serpientes venenosas: el modelo puede confundir especies con implicaciones de seguridad; requiere validación por expertos.
+- Métricas sesgadas: la accuracy reportada se calcula sobre el split de validación usado para seleccionar el checkpoint, sin test independiente.
+- Sesgo de dominio: no se documenta la distribución del dataset de entrenamiento, por lo que se desconoce la cobertura geográfica, de iluminación, de ángulos de cámara o de calidad de imagen.
+- Restricción de encuadre: requiere que el recorte muestre rasgos de cara o cabeza; ángulos que los oculten degradan el rendimiento.
+- Sin clase "unknown": siempre asigna una de las 20 clases, lo que provoca falsos positivos ante especies fuera del catálogo.
+- Sin calibración: las probabilidades no están calibradas, por lo que no deben interpretarse como confianza fiable.
+- Sin identificación individual: no está diseñado para seguimiento ni reidentificación de individuos.
+- Licencia AGPL-3.0: el uso comercial en servicios en red exige liberar el código fuente derivado bajo la misma licencia; revisar implicaciones antes de integrarlo en productos propietarios.
+- Idiomas y texto: no aplica; no procesa lenguaje natural.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MaHaWo/rodent_classifier_test
-- Ultralytics (framework de entrenamiento y exportacion): https://github.com/ultralytics/ultralytics
+- Ultralytics (framework y checkpoints YOLO26): https://github.com/ultralytics/ultralytics
+- Documentación de Ultralytics sobre clasificación: https://docs.ultralytics.com/tasks/classify/
 - ONNX Runtime: https://onnxruntime.ai/
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios del pipeline sentinel-rat-ml-pipeline ni demos adicionales.
+- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html

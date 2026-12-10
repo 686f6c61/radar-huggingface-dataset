@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "micdun/rpc_full_dense_fp32_btx-rownorm-rp_lr2e-4",
+  "slug": "micdun-rpc_full_dense_fp32_btx-rownorm-rp_lr2e-4",
+  "author": "micdun",
+  "url": "https://huggingface.co/micdun/rpc_full_dense_fp32_btx-rownorm-rp_lr2e-4",
+  "created_at": "2026-12-10T04:39:04.000Z",
+  "updated_at": "2026-12-10T05:12:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "flex_qwen2_5_vl_moe",
+    "base_model:Qwen/Qwen2.5-VL-3B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-VL-3B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9465572864,
+  "parameters_human": "9.47B",
+  "storage_bytes": 18942749512,
+  "storage_human": "18.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

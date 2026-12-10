@@ -47,7 +47,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 862,
+  "downloads_30d": 1027,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -69,9 +69,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Store Finder - Lidl US",
-      "url": "https://www.lidl.com/c/store-finder/s10089075",
-      "snippet": "Store Finder & Opening Hours Search by your Zip Code or City to find your nearest Lidl and start saving!"
+      "title": "Hyperliquid — Builder Codes, Deep Liquidity, API Trading",
+      "url": "https://eng-hyperliquid.com/",
+      "snippet": "Hyperliquid supports builder codes, deep book liquidity across 300 markets, and API-native trading access for external tools, …"
     }
   ]
 }

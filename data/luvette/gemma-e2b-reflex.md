@@ -2,106 +2,109 @@
 
 ## Resumen
 
-Gemma E2B Reflex es un adaptador de investigación publicado por el usuario luvette sobre el modelo base google/gemma-4-E2B-it. No es un modelo nuevo entrenado desde cero, sino un retrofit de profundidad recurrente (recurrent-depth) que añade un segundo pase sobre cuatro capas del decodificador congelado del modelo base (capas 19 a 22), mediado por una red de transición de estado (STN) de 296K parámetros. El objetivo es mejorar el razonamiento matemático medido sin reentrenar el backbone ni alterar el uso de VRAM.
+Gemma E2B Reflex es un adaptador de investigación publicado por el usuario luvette sobre el modelo base google/gemma-4-E2B-it. No es un modelo nuevo ni un fine-tuning convencional: se trata de un retrofit de profundidad recurrente (recurrent-depth) que envuelve cuatro capas del decodificador del modelo congelado (capas 19 a 22) y las ejecuta una segunda vez a través de una red de transición de estados (STN) de 296K parámetros. El objetivo es mejorar el razonamiento matemático sin reentrenar el backbone ni alterar el caché KV.
 
-La propuesta es técnicamente contenida: el backbone de 4,65B parámetros y la tabla de embeddings por capa de 2,35B permanecen congelados, y solo se entrenan la STN, las compuertas escalares y la compuerta de tarea. Con P inicializada a cero, el modelo en R=2 es bit-idéntico al base en el arranque, de modo que el entrenamiento solo puede añadir una corrección. Sobre GSM8K el autor reporta una mejora de 68,8 % a 75,2 % en el conjunto sellado agrupado (n=359, McNemar p=0,0106), con un 18 % menos de tokens generados y un 11 % menos de tiempo por problema.
+La propuesta es relevante por su enfoque minimalista y medible: con solo 296K parámetros entrenables y unos 2 minutos de entrenamiento en una RTX 3070, el autor reporta una mejora en GSM8K de 68,8 % a 75,2 % en un split sellado agrupado, una reducción del 18 % en tokens generados y una mejora del 11 % en tiempo extremo a extremo por problema, manteniendo el mismo consumo de VRAM (4,59 GB). A R=1 el comportamiento es bit-idéntico al modelo base, lo que convierte al adaptador en una corrección opcional y reversible.
 
-Es relevante ahora como pieza de investigación sobre razonamiento latente y recurrencia selectiva en modelos pequeños, no como sustituto de asistente general. El propio autor lo etiqueta como research preview, con una advertencia explícita: la mejora no es uniforme entre subconjuntos y una de las dos particiones selladas no muestra ganancia significativa. El repositorio incluye además un espejo del checkpoint base bajo los Términos de Uso de Gemma para permitir la ejecución con una sola descarga.
+El modelo se distribuye como research preview, no como un asistente de propósito general mejorado. El checkpoint base no se aloja en el repositorio: Reflex descarga google/gemma-4-E2B-it desde el repositorio oficial en el primer uso, sujeto a los Términos de Uso de Gemma. El repositorio ocupa 10,3 GB y la licencia es Gemma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Gemma 4) con retrofit de profundidad recurrente sobre capas 19-22 y red de transición de estado (STN) |
-| Parametros totales | 4,65B en el backbone congelado + 2,35B de tabla de embeddings por capa + 296K de STN y compuertas entrenables |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base es Gemma 4 E2B; la model card no declara la ventana) |
-| Tipos de cuantizacion | No disponible (el autor reporta pesos en safetensors y ejecución en precisión nativa; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | Inglés (language: en) |
-| Licencia | Gemma Terms of Use (license: gemma) |
-| Formato de pesos | safetensors, PyTorch (library_name: pytorch) |
+| Arquitectura | Transformer decoder con retrofit de profundidad recurrente sobre capas 19-22 (Gemma 4) |
+| Parametros totales | 4,65 B de backbone congelado + 2,35 B de tabla de embeddings por capa + 296K del adaptador (STN y puertas) |
+| Parametros activos | No aplica (no es MoE); entrenables: 296K |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Gemma (Gemma Terms of Use) |
+| Formato de pesos | PyTorch (library_name: pytorch); el adaptador se distribuye como gemma4_reflex_adapter |
 
 ## Arquitectura y entrenamiento
 
-El modelo base no se modifica. Cuatro capas del decodificador (19 a 22) se envuelven en un núcleo recurrente y se ejecutan una vez más. La formulación es: h0 = Core(x0) en el pase 0; delta = P([RMSNorm(h); RMSNorm(x0)]) con una proyección de 1536 a 64 y de vuelta a 1536 con up-projection inicializada a cero; u = Core(x0 + delta) en el pase 1; y h = h + g · (u − h0), donde g combina una compuerta escalar aprendida y una compuerta a nivel de secuencia de 1,5K parámetros. La memoria de atención queda congelada en el pase 0: Gemma 4 comparte K/V entre las capas 15 y 34, y solo las capas 13 y 14 son productoras, por lo que la recurrencia solo puede alterar queries y MLPs, nunca la caché KV. El tamaño de caché no cambia (5,6 MB a 300 tokens).
+El modelo base permanece intacto. Cuatro capas del decodificador (19 a 22) se envuelven en un núcleo recurrente y se ejecutan una vez más. La actualización sigue el esquema: h0 = Core(x0) en la pasada 0; delta = P([RMSNorm(h); RMSNorm(x0)]) con una proyección 1536 → 64 → 1536 de inicialización cero en la up-projection; u = Core(x0 + delta) en la pasada 1 sobre el bloque preentrenado congelado; y h = h + g · (u − h0), donde g combina una puerta escalar aprendida y una puerta a nivel de secuencia de 1,5K parámetros. Con P = 0 la actualización es exactamente cero, de modo que en inicialización R=2 y R=3 son bit-idénticos al modelo base. La memoria de atención queda congelada en la pasada 0: Gemma 4 comparte K/V entre las capas 15 y 34, y las capas 13 y 14 son las únicas productoras, por lo que la recurrencia solo puede cambiar queries y MLPs, nunca el caché KV (5,6 MB a 300 tokens). En inferencia, la pasada extra cuesta un recorrido adicional de las capas 19 a 22 (aproximadamente +13 % de FLOPs por token) y 296K parámetros, sin añadir caché KV ni cambiar la VRAM.
 
-El entrenamiento usa 4.399 ejemplos de razonamiento verificados (GSM8K train 2.600, MATH-lighteval train 699 de niveles 1 a 4, SciQ 400, ARC-Challenge train 350, HellaSwag train 350) más 478 respuestas autogeneradas por el modelo base sobre prompts Dolly retenidos, en proporción 50:50. Cada ítem se filtró por respuesta final parseable y consistente, longitud concisa, ausencia de 8-gramas repetidos y ausencia de casi-duplicados respecto a los conjuntos de evaluación (coincidencia exacta y Jaccard 0,85 contra GSM8K test, MATH-500, ARC test y HellaSwag validation). El objetivo es entropía cruzada ponderada por span de respuesta (×4), peso ×2 en el token de parada y un hinge contrastivo en la posición de la respuesta final, sin término KL. El presupuesto es de 400 pasos, batch 1, secuencia 384, AdamW, sin LoRA (solo entrenan STN, compuertas y compuerta de tarea), aproximadamente 2 minutos en una RTX 3070. Todos los 4,65B del backbone y los 2,35B de la tabla de embeddings están congelados.
+El entrenamiento usó 4.399 ejemplos de razonamiento verificados (GSM8K train 2.600, MATH-lighteval train 699 de niveles 1 a 4, SciQ 400, ARC-Challenge train 350, HellaSwag train 350) más 478 respuestas autogeneradas por el modelo base sobre prompts de Dolly en ocho categorías, con ratio de muestreo 50:50. Cada ítem de razonamiento se filtró por respuesta final parseable y consistente, longitud concisa, ausencia de 8-gramas repetidos y ausencia de casi-duplicados de cualquier ítem de evaluación (coincidencia exacta y Jaccard 0,85 contra GSM8K test, MATH-500, ARC test y HellaSwag validation). El objetivo fue entropía cruzada ponderada por span de respuesta (×4), peso ×2 en el token de parada y un hinge contrastivo en la posición de la respuesta final (número correcto frente a distractores perturbados), sin término KL. Presupuesto: 400 pasos, batch 1, secuencia 384, AdamW, sin LoRA (solo entrenan la STN, las puertas y la puerta de tarea), unos 2 minutos en una RTX 3070. Todos los 4,65 B del backbone y los 2,35 B de la tabla de embeddings por capa permanecen congelados.
 
 ## Capacidades
 
-- Generación de texto en inglés con el modelo base Gemma 4 E2B intacto.
-- Razonamiento matemático de tipo GSM8K: el autor reporta mejora en precisión y reducción del 18 % en tokens generados.
-- Razonamiento de sentido común y ciencia a pequeña escala: ARC-Challenge y HellaSwag evaluados en subconjuntos de 150 ítems.
-- Conversación abierta: 0 % de respuestas vacías en 48 prompts Dolly retenidos, con longitud media reducida (129,6 a 114,8 tokens).
-- Recurrencia configurable: R=1 reproduce el modelo base de forma bit-idéntica (máx |Δ| = 0,0 verificado); R=2 activa el pase extra.
-- Compatibilidad con el ecosistema Gemma: tool calling, agentes y capacidades multilingües dependen del modelo base y no están documentadas ni validadas específicamente para este retrofit.
-- No se documentan capacidades de visión, audio ni modo thinking en la información disponible.
+- Generación de texto y razonamiento matemático de varios pasos, con mejora medida en GSM8K.
+- Razonamiento sobre preguntas de opción múltiple tipo ARC-Challenge y HellaSwag.
+- Generación de respuestas conversacionales de formato abierto (evaluado con 48 prompts de Dolly).
+- Modo recurrente configurable: R=1 reproduce el modelo base bit a bit; R=2 activa la corrección aprendida.
+- Reducción de tokens generados en tareas matemáticas (aproximadamente −18 % en GSM8K), lo que se traduce en menor latencia.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni multi-step reasoning más allá de la recurrencia interna.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No se documentan capacidades de visión, audio ni modo thinking explícito.
 
 ## Casos de uso
 
-- Investigación sobre razonamiento latente: el adaptador permite estudiar si un segundo pase sobre un bloque congelado aporta corrección medible, con controles paramétricos y de repetición directa incluidos en la model card.
-- Evaluación de eficiencia en generación matemática: útil para pipelines que resuelven problemas GSM8K con presupuesto de tokens ajustado, dado el 18 % menos de tokens y el 11 % menos de tiempo por problema reportados.
-- Reproducción de experimentos en hardware de consumo: el entrenamiento completo cabe en ~2 minutos en una RTX 3070 y la inferencia pico usa 4,59 GB de VRAM, lo que facilita la replicación académica.
-- Estudio de arquitecturas recurrentes en transformers pequeños: el diseño con atención congelada en el pase 0 y STN de cuello de botella sirve como banco de pruebas para variantes de profundidad recurrente.
-- Benchmarking de controles experimentales: los controles de la model card (paramétrico no recurrente, LoRA convencional, repetición directa de capas, recurrencia adaptativa por token) son un material útil para diseñar evaluaciones rigurosas de adaptadores.
-- Docencia y formación: ejemplo didáctico de cómo añadir capacidad computacional a un modelo congelado sin tocar el backbone ni la caché KV.
+- Evaluación de investigación en razonamiento matemático: el adaptador permite comparar el modelo base con y sin recurrencia sobre GSM8K usando los mismos protocolos de scripts/reflex_eval.py, con la ventaja de que R=1 es bit-idéntico al base y sirve como control perfecto.
+- Prototipado de bajo coste en hardware de consumo: con 4,59 GB de VRAM pico en una RTX 3070, un investigador puede reproducir el entrenamiento (unos 2 minutos) y la evaluación sin acceso a clústeres.
+- Reducción de latencia en pipelines de resolución de problemas aritméticos: la caída del 18 % en tokens generados y del 11 % en tiempo por problema hace que el adaptador sea adecuado para entornos donde el coste por consulta importa.
+- Estudio de arquitecturas recurrentes: sirve como banco de pruebas controlado para comparar recurrencia con STN frente a repetición directa de capas (que el autor reporta 5-6 puntos por debajo del base) y frente a LoRA convencional (neutral en sus pruebas).
+- Generación de respuestas conversacionales breves: en las 48 prompts de Dolly el modelo produce respuestas más cortas (114,8 tokens frente a 129,6) sin respuestas vacías, útil para asistentes de formato conciso.
+- Investigación sobre eficiencia de adaptadores: con solo 296K parámetros entrenables y sin tocar el backbone, es un caso de estudio para técnicas de adaptación mínima congelada.
+- Validación de metodología de evaluación: los splits sellados y los controles pareados con McNemar exacto permiten reutilizar el diseño experimental en otros modelos.
 
 ## Benchmarks y rendimiento
 
-| Medida | Base | Reflex (R=2) |
+| Métrica | Base | Reflex (R=2) |
 |---|---|---|
 | GSM8K, pooled sealed (n=359) | 68,8 % | 75,2 % (McNemar p=0,0106) |
 | GSM8K, dev (n=320) | 73,1 % | 78,1 % (p=0,044) |
-| GSM8K, tokens generados (media) | 300,9 | 248,0 (−18 %) |
-| GSM8K, tokens en respuestas correctas | 268,5 | 219,5 (−18 %) |
-| Segundos por problema (end-to-end) | 6,79 | 6,07 (−11 %) |
+| GSM8K tokens generados, media | 300,9 | 248,0 (−18 %) |
+| GSM8K tokens en respuestas correctas | 268,5 | 219,5 (−18 %) |
+| Segundos extremo a extremo por problema | 6,79 | 6,07 (−11 %) |
 | Respuestas correctas por GPU-segundo | 0,099 | 0,107 (+8 %) |
 | ARC-Challenge (n=150) | 74,7 % | 76,7 % |
 | HellaSwag (n=150) | 46,7 % | 53,3 % |
 | Conversación abierta (n=48) | 0 % vacías, 129,6 tok | 0 % vacías, 114,8 tok |
 | VRAM pico | 4,59 GB | 4,59 GB |
-| Throughput de decodificación (kernels exactos) | 43,9 tok/s | 41,2 tok/s |
-| R=1 frente al base | — | bit-idéntico |
+| Throughput de decodificación, kernels exactos | 43,9 tok/s | 41,2 tok/s |
+| R=1 frente al modelo base | — | bit-idéntico |
 
-Controles reportados por el autor: el control paramétrico no recurrente (misma P aplicada una vez en R=1) obtiene 73,2 % frente a 80,0 % de Reflex en 220 ítems dev (p=0,044) y 70,0 % frente a 82,5 % en dev-B; el LoRA convencional con mismos datos, objetivo y presupuesto resulta exactamente neutro (79,0 % frente a 79,0 % en 100 ítems, p=1,00; agrupado 75,7 % frente a 76,4 % en 140 ítems, p=1,00); la repetición directa de capas amortiguada sin STN queda 5-6 puntos por debajo del base (p=0,031); y la recurrencia adaptativa por token se rechaza porque el 97,2 % de los tokens de respuesta se benefician de R=2 y la sonda degenera con menos del 1 % de omisiones posibles. MATH-500 no se evaluó y no se hace ninguna afirmación sobre él.
+El propio autor advierte de que el resultado agrupado de GSM8K mezcla dos splits sellados que discrepan: 69,1 → 77,6 % (p=0,0046, n=259) y 68,0 → 69,0 % (p=1,00, n=100). La ganancia es real en promedio pero heterogénea entre conjuntos de preguntas, no un +6 uniforme. MATH-500 no se evaluó. No hay ejecuciones multi-semilla.
 
 ## Requisitos de hardware
 
-- VRAM pico medida: 4,59 GB en inferencia, idéntica al modelo base.
-- GPU de referencia del autor: una RTX 3070, con decodificación greedy y kernels exactos.
-- Cabe en GPU de consumo: sí, con al menos ~5 GB de VRAM libre; encaja en RTX 3070, RTX 4060 Ti 16 GB, RTX 4090 y similares.
-- Throughput de decodificación medido: 43,9 tok/s en el base y 41,2 tok/s en Reflex sobre RTX 3070.
-- Coste computacional del pase extra: aproximadamente +13 % de FLOPs por token, sin añadir caché KV.
-- Opciones de despliegue: el repositorio es PyTorch con safetensors y scripts de evaluación propios (scripts/reflex_eval.py); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Entrenamiento: 400 pasos, batch 1, secuencia 384, ~2 minutos en una RTX 3070.
+- VRAM estimada para inferencia: 4,59 GB pico medida en una RTX 3070 con el modelo base en precisión nativa.
+- GPU recomendadas: RTX 3070 (hardware de referencia del autor); cualquier GPU consumer con al menos 6 GB de VRAM debería poder ejecutarlo, aunque no se documentan pruebas en otras tarjetas.
+- Cabe en GPU consumer: sí, según la medición del autor en RTX 3070.
+- Opciones de despliegue: implementación de referencia en PyTorch incluida en el repositorio (scripts/reflex_eval.py); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 6,07 s por problema en GSM8K (frente a 6,79 s del base); 41,2 tok/s de decodificación con kernels exactos (frente a 43,9 tok/s del base). La pasada extra añade aproximadamente +13 % de FLOPs por token.
+- El adaptador descarga google/gemma-4-E2B-it en el primer uso, por lo que se necesita espacio en disco para el checkpoint base además de los 10,3 GB del repositorio.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma E2B Reflex (este) | 4,65B backbone + 296K STN | No disponible | 75,2 % (pooled sealed, n=359) | Gemma Terms of Use | Hugging Face (luvette/Gemma-E2B-Reflex) |
-| google/gemma-4-E2B-it (base) | 4,65B backbone | No disponible | 68,8 % (pooled sealed, n=359) | Gemma Terms of Use | Hugging Face (google) |
-| Reflex con control paramétrico no recurrente | Misma P, aplicada en R=1 | No disponible | 73,2 % (dev, n=220) | Gemma Terms of Use | No distribuido como checkpoint |
-| LoRA convencional sobre el base | Mismo presupuesto | No disponible | 79,0 % (split de 100 ítems) | Gemma Terms of Use | No distribuido como checkpoint |
+| Gemma E2B Reflex (R=2) | 4,65 B backbone + 296K adaptador | No disponible | 75,2 % (pooled sealed) | Gemma | Hugging Face (adaptador) |
+| google/gemma-4-E2B-it (base) | 4,65 B backbone + 2,35 B embeddings | No disponible | 68,8 % (pooled sealed) | Gemma | Hugging Face (oficial) |
+| Reflex con repetición directa de capas (control) | Mismo backbone | No disponible | 5-6 puntos por debajo del base | Gemma | No distribuido |
+| Reflex con LoRA convencional (control) | Mismo backbone | No disponible | 79,0 % vs 79,0 % (neutral) | Gemma | No distribuido |
 
-La comparativa con alternativas de terceros de la misma categoría (por ejemplo, otros modelos pequeños con razonamiento matemático) no está disponible en la información proporcionada. Los controles internos del autor son la referencia más directa y muestran que la ganancia no se explica solo por parámetros adicionales ni por ajuste fino convencional.
+No se dispone de datos de benchmarks de otros modelos de la misma categoría en la información proporcionada, por lo que la comparativa se limita a las variantes control del propio estudio.
 
 ## Limitaciones y advertencias
 
-- Es una research preview, no una mejora de asistente de propósito general; el autor lo indica explícitamente.
-- La mejora en GSM8K no es uniforme: las dos particiones selladas discrepan (69,1→77,6 %, p=0,0046, n=259; y 68,0→69,0 %, p=1,00, n=100). El promedio mejora, pero no es un +6 uniforme.
-- No hay ejecuciones multi-semilla; las particiones selladas se evaluaron una sola vez.
-- MATH-500 no se evaluó por presupuesto; no hay afirmación de rendimiento en matemáticas de nivel superior.
-- El modelo solo declara inglés; no se validan capacidades multilingües del base en este retrofit.
-- Riesgo de alucinación y sesgos heredados del modelo base Gemma 4 E2B, no caracterizados en esta model card.
-- La licencia es Gemma Terms of Use, con las restricciones de uso comercial que impone el titular del modelo base; el espejo del checkpoint bajo base_model/ está sujeto a esos mismos términos.
-- El adaptador depende de detalles internos de Gemma 4 (compartición de K/V entre capas 15 y 34, capas 13/14 como productoras); cambios en el base pueden romper la reproducibilidad bit a bit en R=1.
-- El repositorio pesa 10,3 GB por incluir el espejo del checkpoint base; la ruta solo-adaptador requiere descarga separada de Gemma.
-- No se documentan cuantizaciones ni despliegue en motores de inferencia estándar, lo que limita su uso en producción fuera de PyTorch.
+- Es un research preview, no un asistente de propósito general mejorado; el autor lo declara explícitamente.
+- La mejora en GSM8K es heterogénea: uno de los dos splits sellados no muestra ganancia significativa (68,0 → 69,0 %, p=1,00, n=100).
+- No se evaluó MATH-500; no hay ninguna afirmación de rendimiento en ese benchmark.
+- No hay ejecuciones multi-semilla; las comparaciones usan McNemar exacto sobre resultados pareados por ítem.
+- El modelo solo soporta inglés según la model card.
+- No se documentan capacidades de tool calling, agentes, visión ni audio.
+- El adaptador requiere descargar el checkpoint base de google/gemma-4-E2B-it, sujeto a los Términos de Uso de Gemma; el uso comercial queda condicionado por esa licencia.
+- El rendimiento se midió únicamente en una RTX 3070 con decodificación greedy y los protocolos del autor; no hay datos de latencia o throughput en otras GPU.
+- El control de recurrencia adaptativa por token fue rechazado por el autor: el 97,2 % de los tokens de respuesta se benefician de R=2, la sonda degenera y menos del 1 % de saltos son posibles, lo que sugiere que la recurrencia fija es la única configuración viable en este diseño.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones específicas de sesgo ni de tasa de alucinación en la información disponible.
+- El repositorio tiene 30 descargas y 0 likes en el momento de la consulta, lo que indica una validación externa muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/luvette/Gemma-E2B-Reflex
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Términos de Uso de Gemma: no disponible en la información proporcionada
-- Paper, blog o demo adicionales: no disponible en la información proporcionada
+- Términos de Uso de Gemma: incluidos en el repositorio como GEMMA_TERMS.md
+- Script de evaluación de referencia: scripts/reflex_eval.py (incluido en el repositorio)

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "waogood/MiniCPM4.1-8B",
+  "slug": "waogood-minicpm4-1-8b",
+  "author": "waogood",
+  "url": "https://huggingface.co/waogood/MiniCPM4.1-8B",
+  "created_at": "2026-12-10T11:22:57.000Z",
+  "updated_at": "2026-12-10T11:22:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "minicpm",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "zh",
+    "en",
+    "arxiv:2506.07900",
+    "arxiv:2509.24663",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8185253888,
+  "parameters_human": "8.19B",
+  "storage_bytes": 16371722772,
+  "storage_human": "16.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}
